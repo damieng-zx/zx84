@@ -234,17 +234,20 @@ function boot(s: Spectrum, disk: Uint8Array, frames = 1200): void {
 }
 
 describe.skipIf(!have(['48.rom', 'plus-d.rom', 'plus-d-system.bin']))('booting a +D disk (real G+DOS ROM)', () => {
-  const system = read('plus-d-system.bin');
+  // Read lazily, inside the tests: a describe body runs at collection time even
+  // when skipIf will skip the block, so a module-level read() would throw on a
+  // machine with no cached ROMs and fail the whole FILE instead of skipping it.
+  const system = () => read('plus-d-system.bin');
 
   it('the hosted ROM is the revision the fallback knows', () => {
     const s = machine('zx48k');
-    s.mgtPlusD.loadSystemFile(system);
+    s.mgtPlusD.loadSystemFile(system());
     expect(s.mgtPlusD.canSupplySystem).toBe(true);
   });
 
   it('a disk with its own +SYS file boots it and runs AUTO', () => {
     const s = machine('zx48k');
-    boot(s, mgtDisk([sysFile(system), autoFile()]));
+    boot(s, mgtDisk([sysFile(system()), autoFile()]));
     expect(plusDRam(s, MARKER)).toBe(D);
     expect(s.memory.readByte(0x4000)).toBe(0xFF);
   });
@@ -258,27 +261,27 @@ describe.skipIf(!have(['48.rom', 'plus-d.rom', 'plus-d-system.bin']))('booting a
 
   it('a disk without one boots from the supplied system file and runs its AUTO', () => {
     const s = machine('zx48k');
-    s.mgtPlusD.loadSystemFile(system);
+    s.mgtPlusD.loadSystemFile(system());
     boot(s, mgtDisk([autoFile()]));
     expect(plusDRam(s, MARKER)).toBe(D);
     // The system body is in place (its last byte is the ROM's checksum slot).
-    for (const a of [0x2080, 0x2800, 0x39FE]) expect(plusDRam(s, a)).toBe(system[a - 0x2000]);
+    for (const a of [0x2080, 0x2800, 0x39FE]) expect(plusDRam(s, a)).toBe(system()[a - 0x2000]);
     expect(s.memory.readByte(0x4000)).toBe(0xFF);
   });
 
   it('the loaded system survives the reset button', () => {
     const s = machine('zx48k');
-    s.mgtPlusD.loadSystemFile(system);
+    s.mgtPlusD.loadSystemFile(system());
     boot(s, mgtDisk([autoFile()]));
     s.reset();
     for (let f = 0; f < 150; f++) s.tick();
     expect(plusDRam(s, MARKER)).toBe(D);
-    expect(plusDRam(s, 0x2800)).toBe(system[0x0800]);
+    expect(plusDRam(s, 0x2800)).toBe(system()[0x0800]);
   });
 
   it('booting again starts from a powered-off +D, so the new disk is booted in full', () => {
     const s = machine('zx48k');
-    s.mgtPlusD.loadSystemFile(system);
+    s.mgtPlusD.loadSystemFile(system());
     boot(s, mgtDisk([autoFile()]));
     s.reset();
     s.mgtPlusD.systemFile = null;                    // the second boot must not find a system anywhere
@@ -289,7 +292,7 @@ describe.skipIf(!have(['48.rom', 'plus-d.rom', 'plus-d-system.bin']))('booting a
   describe.skipIf(!have(['128-0.rom', '128-1.rom']))('on a 128K', () => {
     it('selects 48 BASIC and boots the same way', () => {
       const s = machine('zx128k');
-      s.mgtPlusD.loadSystemFile(system);
+      s.mgtPlusD.loadSystemFile(system());
       boot(s, mgtDisk([autoFile()]), 1500);
       expect(plusDRam(s, MARKER)).toBe(D);
       expect(s.memory.readByte(0x4000)).toBe(0xFF);
