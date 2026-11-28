@@ -206,10 +206,25 @@ npm run deploy:catalog
 
 ## Workflow rules
 
+- **The shell is PowerShell, and `bash` on PATH is the wrong bash.** Commands run
+  through PowerShell on Windows. There is a usable Git bash, but you must give
+  its full path — the bare word `bash` resolves to WSL's
+  `C:\WINDOWS\system32\bash.exe`, which cannot see the repo or Windows paths:
+  `& 'C:\Program Files\Git\bin\bash.exe' -c 'cd /f/src/zx/zx84 && git status'`.
+  Use it whenever a command needs real bash quoting. Do not assume a step
+  "using bash" actually ran in bash: if it went through PowerShell, its quoting
+  rules were PowerShell's.
 - **No `cd` in commands.** Don't prefix commands with `cd /path &&`. It breaks the permission model. Qualify file paths on the command itself (e.g. `npx tsc --noEmit` run from the project root).
 - **Never commit.** Do not run `git add`, `git commit`, or `git push` unless the user explicitly asks. The user manages their own commits.
 - **Run the full test suite before any commit, and only commit when it's green.** Before running `git commit`, run `npx vitest run` and confirm `0 failed`. If anything fails — even a test unrelated to your change — stop and surface it; do not commit over red tests. `npx tsc --noEmit` should also be clean.
-- **When asked to commit, first write the commit message to a temp file, then use `git commit --only -F <file> -- <files>`.** The argument order is strict: options first (`--only`, `-F <file>`), then `--`, then file paths. Never place `-F` after `--` — it won't be recognised as an option there. Multiple Codex instances may share this working tree, so the index can already contain files staged by another instance. `git add` followed by `git commit` sweeps those in. `git commit --only -F $env:TEMP\commit-msg.txt -- AGENTS.md src/foo.ts` commits *only* the listed paths with the given message, leaving everything else in the index untouched. Always run `git diff --cached --name-only` first as a sanity check.
+- **Commit messages go in a file, every time — never as `-m "..."`.** Inline
+  `-m` is the single most reliable way to corrupt a commit: any quote, `$`,
+  backtick or non-ASCII character in the message is parsed by PowerShell first,
+  and a stray `"` silently turns words into pathspecs (`error: pathspec 'the'
+  did not match any file(s)`). Write the message to a file, then
+  `git commit --only -F <file> -- <files>`. The same applies to `gh pr create
+  --body-file` and to any heredoc — do not build either inline.
+- **`git commit --only -F <file> -- <files>`: options first, then `--`, then paths.** Never place `-F` after `--` — it won't be recognised as an option there. Multiple Codex instances may share this working tree, so the index can already contain files staged by another instance. `git add` followed by `git commit` sweeps those in. `git commit --only -F $env:TEMP\commit-msg.txt -- AGENTS.md src/foo.ts` commits *only* the listed paths with the given message, leaving everything else in the index untouched. Always run `git diff --cached --name-only` first as a sanity check.
 - **For PRs, write the description to a temp file and use `gh pr create` with `--body-file`.** The full command is `gh pr create --title "feat: short title" --body-file <tempfile> --base main`. Never inline multi-line descriptions in the shell command; they will be truncated or corrupted.
 - **Present options for non-trivial features.** If there are multiple reasonable approaches, describe them and let the user choose — don't silently pick the smallest diff.
 
