@@ -84,6 +84,7 @@ function makeSpectrumStub(model: unknown = 'zx128k') {
                     loadMDR: vi.fn(), toMDR: vi.fn(() => new Uint8Array(0)),
                     format: vi.fn(), eject: vi.fn(), inserted: false, writeProtected: false })) },
     currah: { enabled: false, loadROM: vi.fn(), loadSpeechROM: vi.fn(), romLoaded: false, speechRomLoaded: false },
+    ulaplus: { fitted: false },
     mixer: { beeperGain: 1, ayGain: 0 },
     contention: { frameStartTStates: 0, timing: { tStatesPerFrame: 70908 } },
     breakpoints: new Set<number>(),

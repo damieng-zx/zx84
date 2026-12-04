@@ -15,7 +15,7 @@ import { is128kClass, isPlus2AClass } from '@/models.ts';
 import { isTimex2068Class, timex2068IsNtsc, ramBankCountFor } from '@/machines/spectrum/models.ts';
 import { loadSNA } from '@/machines/spectrum/snapshots/sna.ts';
 import { loadZ80, saveZ80 } from '@/machines/spectrum/snapshots/z80format.ts';
-import { loadSZX, saveSZX, saveSZXSync, applySZXPaging } from '@/machines/spectrum/snapshots/szx.ts';
+import { loadSZX, saveSZX, saveSZXSync, applySZXPaging, type SZXBoard, type SZXUlaPlus } from '@/machines/spectrum/snapshots/szx.ts';
 import { loadSP } from '@/machines/spectrum/snapshots/sp.ts';
 import { hasBoardIssueOption, type SpectrumModel } from '@/machines/spectrum/models.ts';
 
@@ -92,6 +92,39 @@ export class SpectrumSnapshotService implements SnapshotService {
       const dockEmpty = !s.timex.exRom && mmu.cart === null;
       mmu.select(dockEmpty ? 0 : (f4 ?? 0), s.timex.exRom);
     }
+  }
+
+  /** The board state an .szx records beyond the CPU, memory and AY. */
+  private szxBoard(): SZXBoard {
+    const s = this.s;
+    const plus = s.ulaplus;
+    return {
+      portFE: s.ula.lastOut, issue2: s.boardIssue2, timexDec: s.timex?.dec, timexF4: s.memory.timexMmu?.f4,
+      ntsc: timex2068IsNtsc(s.locale),
+      ulaPlus: plus.fitted
+        ? { register: plus.register, paletteOn: plus.paletteOn, entries: plus.entries, portFF: s.timex?.dec ?? 0 }
+        : undefined,
+    };
+  }
+
+  /**
+   * Put back the ULAplus state an .szx recorded. A file whose PLTT block shows
+   * the palette in use (on, or any entry set) fits ULAplus if it is not fitted,
+   * and has the host record it as the Hardware-pane option, as for the board
+   * issue. A block with the palette off and all zero says nothing a program
+   * needs, so it fits nothing.
+   */
+  private applyUlaPlus(saved: SZXUlaPlus | undefined): void {
+    const s = this.s;
+    if (saved === undefined) return;
+    const used = saved.paletteOn || saved.entries.some(e => e !== 0);
+    if (!s.ulaplus.fitted) {
+      if (!used) return;
+      s.setUlaPlusFitted(true);
+      this.host()?.setFlagSetting?.('ulaplus', true);
+    }
+    s.ulaplus.restore(saved.register, saved.paletteOn, saved.entries);
+    s.syncUlaPlus();
   }
 
   /**
@@ -181,6 +214,7 @@ export class SpectrumSnapshotService implements SnapshotService {
         if (result.portFE !== undefined) s.ula.writePort(result.portFE);
         s.ula.borderColor = result.borderColor;
         this.applyTimexDec(result.timexDec, result.timexF4);
+        this.applyUlaPlus(result.ulaPlus);
         if (!result.is128K) this.applyBoardIssue(result.issue2);
         if (result.ayRegs) {
           s.ay.setRegisters(result.ayRegs);
@@ -239,7 +273,7 @@ export class SpectrumSnapshotService implements SnapshotService {
     const s = this.s;
     if (ext === 'szx' || ext === '.szx') {
       return saveSZX(s.cpu, s.memory, s.ula.borderColor, s.model, this.currentFrameStart(), s.ay.getRegisters(), s.ay.selectedReg,
-        { portFE: s.ula.lastOut, issue2: s.boardIssue2, timexDec: s.timex?.dec, timexF4: s.memory.timexMmu?.f4, ntsc: timex2068IsNtsc(s.locale) });
+        this.szxBoard());
     }
     if (ext === 'z80' || ext === '.z80') {
       // The format has no place for the 2068's port 0xF4 or its dock: SZX is its snapshot.
@@ -256,7 +290,7 @@ export class SpectrumSnapshotService implements SnapshotService {
     return saveSZXSync(
       s.cpu, s.memory, s.ula.borderColor, s.model as SpectrumModel,
       this.currentFrameStart(), s.ay.getRegisters(), s.ay.selectedReg,
-      { portFE: s.ula.lastOut, issue2: s.boardIssue2, timexDec: s.timex?.dec, timexF4: s.memory.timexMmu?.f4, ntsc: timex2068IsNtsc(s.locale) },
+      this.szxBoard(),
     );
   }
 
@@ -272,6 +306,7 @@ export class SpectrumSnapshotService implements SnapshotService {
     if (result.portFE !== undefined) s.ula.writePort(result.portFE);
     s.ula.borderColor = result.borderColor;
     this.applyTimexDec(result.timexDec, result.timexF4);
+    this.applyUlaPlus(result.ulaPlus);
     if (!result.is128K) this.applyBoardIssue(result.issue2);
     if (result.ayRegs) {
       s.ay.setRegisters(result.ayRegs);

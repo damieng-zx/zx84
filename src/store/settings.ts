@@ -115,6 +115,7 @@ export const SETTINGS = {
   'multiface': { def: 'off', pane: 'hardware', kind: 'bool' },
   'vtx5000': { def: 'off', pane: 'hardware', kind: 'bool' },
   'specdrum': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'ulaplus': { def: 'off', pane: 'hardware', kind: 'bool' },
   'spectrum-issue2': { def: 'off', pane: 'hardware', kind: 'bool' },
   'cpc-parados': { def: 'off', pane: 'hardware', kind: 'bool' },
   'cpc-crtc-type': { def: '0', pane: 'hardware', kind: 'string' },
@@ -588,6 +589,8 @@ export const [zx8xVsyncSound, setZx8xVsyncSound] = setting('zx8x-vsync-sound', s
 export const [aceRamPack, setAceRamPack] = setting('ace-ram-pack', savedText('ace-ram-pack') as 'none' | '16k' | '48k');
 export const [vtx5000Enabled, setVtx5000Enabled] = setting('vtx5000', savedFlag('vtx5000'));
 export const [specdrumEnabled, setSpecdrumEnabled] = setting('specdrum', savedFlag('specdrum'));
+/** ULAplus 64-colour palette fitted to the Spectrum (ports 0xBF3B / 0xFF3B). */
+export const [ulaPlusEnabled, setUlaPlusEnabled] = setting('ulaplus', savedFlag('ulaplus'));
 /** 16K/48K board issue: on = Issue 1/2 (port 0xFE bit 6 follows OUT bits 3 and 4),
  *  off = Issue 3 (bit 4 alone). */
 export const [spectrumIssue2, setSpectrumIssue2] = setting('spectrum-issue2', savedFlag('spectrum-issue2'));

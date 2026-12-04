@@ -7,6 +7,7 @@
  */
 
 import type { Spectrum } from '@/machines/spectrum/spectrum.ts';
+import { ULAPLUS_DATA_PORT, ULAPLUS_REGISTER_PORT } from '@/machines/spectrum/ulaplus.ts';
 
 /**
  * Override Z80 read8/write8 to apply per-access ULA contention and
@@ -145,6 +146,26 @@ export function installMemoryHooks(s: Spectrum): void {
 
 export function wirePortIO(s: Spectrum): void {
   const v = s.variant;
+  const plus = s.ulaplus;
+
+  /** ULAplus (when fitted): an OUT to its register or data port, decoded on all
+   *  16 address bits. Both have A0, A1 and A5 set, so nothing else on the board
+   *  decodes them. True if it was one of them. A data write that changes the
+   *  colours on screen renders up to the beam in the old ones first. */
+  function writeUlaPlus(port: number, val: number): boolean {
+    const p = port & 0xFFFF;
+    if (p === ULAPLUS_REGISTER_PORT) {
+      plus.selectRegister(val);
+      return true;
+    }
+    if (p === ULAPLUS_DATA_PORT) {
+      if (plus.changesPicture(val)) s.flushBeam();
+      plus.writeData(val);
+      s.syncUlaPlus();
+      return true;
+    }
+    return false;
+  }
 
   /** A write to the ULA port (0xFE): the beeper, MIC, the border colour. */
   function writeUla(val: number): void {
@@ -201,6 +222,9 @@ export function wirePortIO(s: Spectrum): void {
     const low = port & 0xFF;
     if (low === 0xFE) {
       writeUla(val);
+    } else if (plus.fitted && writeUlaPlus(port, val)) {
+      // ULAplus on a TC2048: its ports are fully decoded, so they are tested
+      // before the SCLD's low-byte-only ones below could claim them.
     } else if (low === 0xFF) {
       const timex = s.timex!;
       // The mode, the hi-res colour and the border it implies change what the
@@ -230,6 +254,7 @@ export function wirePortIO(s: Spectrum): void {
   function timexIn(port: number): number {
     const low = port & 0xFF;
     if (low === 0xFE) return readUla(port) & 0x5F;
+    if (plus.fitted && (port & 0xFFFF) === ULAPLUS_DATA_PORT) return plus.readData();
     if (low === 0xFF) return s.timex!.dec;
     if (mmu !== null) {
       if (low === 0xF4) return mmu.f4;
@@ -258,6 +283,8 @@ export function wirePortIO(s: Spectrum): void {
     if (s.portWatchpoints.size > 0) s.recordPortWatch(port & 0xFFFF, val, 'out');
 
     if (s.timex !== null) { timexOut(port, val); return; }
+
+    if (plus.fitted && writeUlaPlus(port, val)) return;
 
     // MGT +D ports (page out, WD1772 registers, control register). Handled
     // first and returned so a +D OUT can't also trip banking/AY decoding.
@@ -368,6 +395,10 @@ export function wirePortIO(s: Spectrum): void {
 
   function dispatch(port: number): number {
     if (s.timex !== null) return timexIn(port);
+
+    // ULAplus data port (the register port is write-only, so a read of it falls
+    // through to whatever else answers there: the floating bus on most boards).
+    if (plus.fitted && (port & 0xFFFF) === ULAPLUS_DATA_PORT) return plus.readData();
 
     // MGT +D ports (page in, WD1772 registers) take priority.
     if (s.mgtPlusD.enabled && s.mgtPlusD.matchPort(port)) {
