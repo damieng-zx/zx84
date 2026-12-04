@@ -1,6 +1,6 @@
 /**
  * Spectrum-specific Hardware-pane options: the 16K/48K board issue, and the
- * Multiface, VTX-5000 modem, MGT +D, ZX Interface 1 and Beta Disk toggles. Contributed to the generic Hardware
+ * Multiface, VTX-5000 modem, SpecDrum, ULAplus, MGT +D, ZX Interface 1 and Beta Disk toggles. Contributed to the generic Hardware
  * pane via the UI manifest (`src/ui/machine-ui.ts`).
  *
  * A machine `ui/` file — the only Spectrum files allowed to import solid-js and
@@ -144,6 +144,26 @@ export function SpectrumHardwareSection() {
             }}
           />
           SpecDrum
+        </label>
+      </div>
+      <div class="multiface-row">
+        <label
+          class="mf-check"
+          title="ULAplus — 64-colour palette (256 colours to choose from) on ports 0xBF3B / 0xFF3B, for software written for it"
+        >
+          <input
+            type="checkbox"
+            checked={settings.ulaPlusEnabled()}
+            onChange={(e) => {
+              const on = (e.target as HTMLInputElement).checked;
+              settings.setUlaPlusEnabled(on);
+              settings.persistSetting('ulaplus', on ? 'on' : 'off');
+              const s = activeSpectrum();
+              // No ROM and no reset needed: software finds it by its ports.
+              if (s) s.setUlaPlusFitted(on);
+            }}
+          />
+          ULAplus
         </label>
       </div>
       <Show when={isPlusDCapable(currentModel())}>

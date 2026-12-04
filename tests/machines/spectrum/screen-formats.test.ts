@@ -111,7 +111,8 @@ describe('reading a 12289-byte .scr: Timex hi-res', () => {
 
 describe('what is not an extended dump', () => {
   it('leaves standard sizes to the ordinary renderer', () => {
-    for (const n of [6144, 6912, 6976, 12290]) {
+    // (6976 is a standard screen plus a ULAplus palette: see ulaplus.test.ts.)
+    for (const n of [6144, 6912, 12290]) {
       expect(decodeExtendedScreen(new Uint8Array(n), 'scr'), `${n}-byte .scr`).toBeNull();
     }
     expect(decodeExtendedScreen(new Uint8Array(6912), 'mlt')).toBeNull();

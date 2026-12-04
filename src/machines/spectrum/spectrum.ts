@@ -76,6 +76,9 @@ import { betaRomInSystemRom, hasBoardIssueOption, isPentagonClass, isPlus2AClass
 import { withTrdosMenuEntry } from '@/machines/spectrum/pentagon-menu.ts';
 import { ScorpionBoard } from '@/machines/spectrum/scorpion.ts';
 import { Scld } from '@/machines/spectrum/scld.ts';
+import { UlaPlus } from '@/machines/spectrum/ulaplus.ts';
+import { spectrumChips } from '@/machines/spectrum/chip-dump.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
 import { encodeMlt, encodeScr, hiResLinear, type ScreenState } from '@/machines/spectrum/screen-formats.ts';
 import { IOActivity } from '@/machines/spectrum/activity.ts';
 
@@ -222,6 +225,25 @@ export class Spectrum extends Z80MachineBase implements Machine {
 
   /** Currah µSpeech (16K/48K/128K/+2) — SP0256-AL2 speech synthesiser + 2KB ROM. */
   currah = new CurrahUSpeech();
+
+  /** ULAplus 64-colour palette (ports 0xBF3B / 0xFF3B), fitted from settings. */
+  readonly ulaplus = new UlaPlus();
+
+  /** Hand the ULA the ULAplus palette while its palette mode is on. Called
+   *  after anything that can turn the mode on or off. */
+  syncUlaPlus(): void {
+    this.ula.plus = this.ulaplus.paletteOn ? this.ulaplus.rgba : null;
+  }
+
+  /** Fit or remove ULAplus live (Hardware pane, settings, a snapshot that used
+   *  one). Removing it turns its palette off; the entries are kept. */
+  setUlaPlusFitted(on: boolean): void {
+    if (on === this.ulaplus.fitted) return;
+    this.ulaplus.fitted = on;
+    if (!on) this.ulaplus.reset();
+    this.syncUlaPlus();
+    this.needsDisplay = true;
+  }
 
   /** Set by installMemoryHooks: how many bytes from the start of the displayed
    *  bank a CPU write must flush the beam for (bitmap + attributes). */
@@ -472,12 +494,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
   /** Nominal CPU clock (48K 3.5 MHz, 128K family 3.5469 MHz). */
   get cpuClockHz(): number { return this.tape.cpuClock; }
 
-  /** `.scr` export: the 6912-byte display file from the currently displayed bank. */
   /**
    * The screen on show as a file. `scr` is the 6912-byte dump, or the Timex /
    * multicolour size that holds the whole picture: 12288 bytes for an attribute
    * per 8x1 line (Timex hi-colour, the Pentagon 1024's multicolour), 12289 for
-   * Timex hi-res. `mlt` is the multicolour format (bitmap, then an attribute per
+   * Timex hi-res. While the ULAplus palette is on, its 64 entries follow (6976,
+   * 12352 and 12353 bytes). `mlt` is the multicolour format (bitmap, then an attribute per
    * line in plain order) and is null in hi-res, which has no attributes.
    */
   screenExportBytes(format: 'scr' | 'mlt' = 'scr'): Uint8Array | null {
@@ -485,6 +507,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       timexMode: this.ula.timexEnabled ? this.ula.timexMode : 0,
       hiResInk: this.ula.hiResInk,
       perByteAttributes: this.ula.attrPerByte,
+      ulaPlusPalette: this.ulaplus.paletteOn ? this.ulaplus.entries : null,
     };
     const bank = this.memory.screenBank;
     return format === 'mlt' ? encodeMlt(bank, state) : encodeScr(bank, state);
@@ -510,6 +533,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
     const hires = this.ula.isHiRes;
     return (OCR_GRIDS[grid].linear === true) === hires ? grid : hires ? '64x24h' : '32x24';
   }
+
+  /** The ULA (and ULAplus, when fitted) for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return spectrumChips(this); }
 
   /** RAM export: 0x4000-0xFFFF, or all 64K under +2A/+3 special paging. */
   ramExportBytes(): { data: Uint8Array; filename: string } {
@@ -538,6 +564,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // The SpecDrum needs no ROM, so it is fitted/removed live here (and read once
     // at build by prepare()).
     this.setSpecdrumFitted(view.get('specdrum', false));
+    this.setUlaPlusFitted(view.get('ulaplus', false));
     this.tapeFastRom = view.get('tape-instant-rom', true);
     this.tapeTurbo = view.get('tape-turbo-load', true);
     this.tapeSoundEnabled = view.get('tape-sound', true);
@@ -600,6 +627,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       this.fdc.forceReady[1] = view.get('drive-b-force-ready', false);
     }
     this.specdrum.enabled = view.get('specdrum', false);
+    this.setUlaPlusFitted(view.get('ulaplus', false));
     const reqs = buildSpectrumAuxRoms(this, view);
     // How many drives of the active disk subsystem (the +3's built-in pair, or
     // the +D / Beta Disk pair) are fitted. The unfitted select lines get no
@@ -754,6 +782,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.betaDisk.reset();
     this.scorpion?.reset();
     this.timex?.reset();
+    this.ulaplus.reset();
+    this.syncUlaPlus();
     this.syncPentagonVideo();
     // The µSpeech drops out on reset and its ROM maps itself in again on the first
     // interrupt (the M1 fetch at 0x0038).
