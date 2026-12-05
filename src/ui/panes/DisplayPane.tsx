@@ -4,6 +4,7 @@ import {
   scale, setScale, scalingMode, setScalingMode,
   borderSize, setBorderSize,
   renderer, webglAvailable, scanlineAccuracy, setScanlineAccuracy,
+  frameBlend, setFrameBlend,
   persistSetting, resetSettingsGroup,
 } from '@/store/settings.ts';
 import { machine } from '@/shell/context.ts';
@@ -142,6 +143,24 @@ export function DisplayPane() {
         </select>
       </div>
       </Show>
+      <div class="slider-row">
+        <span class="slider-label">Frame blend</span>
+        <select
+          id="frame-blend-select"
+          value={frameBlend() ? 'on' : 'off'}
+          title={'Blend each frame with the one before, as a CRT and the eye do for pictures that flip between two frames'
+            + (machineCaps().frameBlendHint ? ` (${machineCaps().frameBlendHint})` : '')}
+          onChange={(e) => {
+            const on = (e.target as HTMLSelectElement).value === 'on';
+            setFrameBlend(on);
+            persistSetting('frame-blend', on ? 'on' : 'off');
+            applyDisplaySettings();
+          }}
+        >
+          <option value="off">Off</option>
+          <option value="on">On</option>
+        </select>
+      </div>
       <div class="slider-row">
         <span class="slider-label">Renderer</span>
         <select id="renderer-select" value={renderer()} onChange={(e) => {

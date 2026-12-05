@@ -121,6 +121,10 @@ export interface Machine {
    *  gesture unlocks the AudioContext). No-op once audio is running. */
   initAudio(): void;
   setBorderSize(mode: BorderMode): void;
+  /** Show each frame blended with the one before it, as a CRT and the eye do
+   *  for pictures that flip between two frames (the Display pane's Frame
+   *  blend). What the machine draws, and the debug tools see, is unchanged. */
+  setFrameBlend(on: boolean): void;
   /** Run one frame (headless / test harness). */
   tick(): void;
   /** Run up to maxFrames, stopping early on a breakpoint/watchpoint hit. */
@@ -440,6 +444,10 @@ export interface MachineUiCapabilities {
    * is one control.
    */
   readonly accuracy: false | 'scanline' | 'raster' | 'contention';
+  /** What this machine's software uses the Display pane's Frame blend for,
+   *  added to its tooltip ("GigaScreen pictures and demos"). Every machine
+   *  offers the option; this only names the trick. */
+  readonly frameBlendHint?: string;
   /** Built-in floppy drives (A:/B:) are fitted. */
   readonly builtinDisk: boolean;
   /**
@@ -714,6 +722,21 @@ export interface MountResult {
    *  to `model` (rebuilding the machine if that needs a ROM it has not fetched),
    *  then re-dispatches the file once. `message` is what to show if that fails. */
   readonly needsDriveModel?: { readonly index: number; readonly model: string };
+  /** Set with `ok: true` when the file was a picture to look at, not media to
+   *  load (a Spectrum GigaScreen image): nothing was mounted, and the shell
+   *  shows it in the picture viewer. */
+  readonly picture?: MountedPicture;
+}
+
+/** A still picture a mount decoded for the viewer: RGBA, one byte a channel. */
+export interface MountedPicture {
+  readonly rgba: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+  /** Width of a pixel relative to its height (1 = square). */
+  readonly pixelAspect?: number;
+  /** Caption: the file name, and what it was read as. */
+  readonly title: string;
 }
 
 /**
