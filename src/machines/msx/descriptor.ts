@@ -26,6 +26,7 @@ const MSX_UI: MachineUiCapabilities = {
     ],
   },
   accuracy: false,
+  frameBlendHint: 'sprites flickered to show more than four on a line',
   // The floppy interface is a Hardware-pane option: the Drives pane shows only
   // while it is fitted (see the `requires` gate below).
   builtinDisk: true,

@@ -45,6 +45,8 @@ export const SETTINGS = {
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
   'atari-color-map': { def: 'tv', pane: 'display', kind: 'string' },
   'scanline-accuracy': { def: 'high', pane: 'display', kind: 'string' },
+  // Show each frame blended with the one before (GigaScreen, interlace, flicker).
+  'frame-blend': { def: 'off', pane: 'display', kind: 'bool' },
 
   // ── monitor
   'brightness': { def: '0', pane: 'monitor', kind: 'number' },
@@ -260,6 +262,8 @@ export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-m
  *  to its region's default for an id that region does not offer. */
 export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', savedText('atari-color-map'));
 export const [scanlineAccuracy, setScanlineAccuracy] = setting('scanline-accuracy', savedText('scanline-accuracy') as 'high' | 'mid' | 'low');
+/** Blend each frame with the one before (see machines/shared/frame-blend.ts). */
+export const [frameBlend, setFrameBlend] = setting('frame-blend', savedFlag('frame-blend'));
 
 // ── Sound settings ──────────────────────────────────────────────────────
 

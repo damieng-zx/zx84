@@ -641,6 +641,44 @@ input[type="file"] { display: none; }
   line-height: 0;
 }
 
+/* Picture viewer: a still image (a GigaScreen picture) over the screen. */
+.picture-viewer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #0a0b0e;
+  line-height: 1.3;
+  z-index: 5;
+}
+.picture-viewer canvas {
+  max-width: 100%;
+  max-height: calc(100% - 40px);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.picture-viewer-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #e9e9ef;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+}
+.picture-viewer-bar button {
+  font: inherit;
+  padding: 3px 10px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 0;
+  cursor: pointer;
+}
+.picture-viewer-bar button:hover { background: rgba(255, 255, 255, 0.1); }
+
 canvas#screen {
   box-sizing: content-box;
   image-rendering: pixelated;

@@ -39,6 +39,7 @@ import {
   setCurrentDiskInfoC, setCurrentDiskNameC, setCurrentDiskInfoD, setCurrentDiskNameD,
 } from '@/state/disk-state.ts';
 import { setTranscribeMode, transcribeMode } from '@/state/activity-state.ts';
+import { setViewedPicture } from '@/state/display-state.ts';
 import { machine, romData, setStatus, romManager } from '@/shell/context.ts';
 import { unpause } from '@/shell/lifecycle.ts';
 import { downloadFile } from '@/shell/download.ts';
@@ -216,6 +217,12 @@ async function reflectMount(
     return;
   }
   if (!result.ok || !machine) { setStatus(result.message); return; }
+  if (result.picture) {
+    // A picture to look at: nothing was loaded, so nothing to reflect or persist.
+    setViewedPicture(result.picture);
+    setStatus(result.message);
+    return;
+  }
   const m = machine;
   const persistMedia = m.descriptor.ui.persistMedia;
   const target = result.target ?? '';

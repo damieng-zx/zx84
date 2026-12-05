@@ -21,6 +21,7 @@ import type { TapeBlock } from '@/media/tape/tap.ts';
 import { parseFloppyImage } from '@/media/floppy/hfe.ts';
 import { parsePlusDMedia, parseBetaMedia, type SpectrumDiskService } from './disks.ts';
 import type { DeckTapeService } from '@/machines/shared/deck-tape-service.ts';
+import { decodeGigaScreenPicture } from '@/machines/spectrum/gigascreen-picture.ts';
 import type { SpectrumSnapshotService } from './snapshots.ts';
 import type { SpectrumRomService } from './roms.ts';
 
@@ -66,6 +67,13 @@ export class SpectrumMediaService implements MediaService {
     // A dock cartridge is a 2068 thing, but the extension is declared everywhere so a
     // dropped file reaches mount(), which names what it needs.
     out.push({ ext: '.dck', target: 'cartridge' });
+    // GigaScreen pictures, shown in the viewer (a GigaScreen .img is told from
+    // the +D's by its size; .img is declared above).
+    out.push(
+      { ext: '.gsc', target: 'picture' },
+      { ext: '.mg1', target: 'picture' }, { ext: '.mg2', target: 'picture' },
+      { ext: '.mg4', target: 'picture' }, { ext: '.mg8', target: 'picture' },
+    );
     return out;
   }
 
@@ -99,6 +107,19 @@ export class SpectrumMediaService implements MediaService {
         return fail(`${filename}: ${(e as Error).message}`);
       }
       return { ok: true, target: 'cartridge', message: `Cartridge: ${filename}` };
+    }
+
+    // GigaScreen pictures: nothing to mount, just a picture to show. Before the
+    // +D, which shares the .img extension (no disk image is a GigaScreen size).
+    if (/\.(img|gsc|mg[1248])$/i.test(filename)) {
+      const pic = decodeGigaScreenPicture(data, filename, s.ula.palette);
+      if (pic) {
+        return {
+          ok: true, target: 'picture', message: `Picture: ${filename}`,
+          picture: { rgba: pic.rgba, width: pic.width, height: pic.height, title: `${filename} (${pic.format})` },
+        };
+      }
+      if (!/\.img$/i.test(filename)) return fail(`Not a recognised GigaScreen picture: ${filename}`);
     }
 
     // Beta Disk (TR-DOS) images route to the WD1793.
