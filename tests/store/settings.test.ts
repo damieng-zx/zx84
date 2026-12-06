@@ -340,7 +340,7 @@ describe('settings — reset defaults vs initial defaults consistency', () => {
     }).toEqual(before);
   });
 
-  it('hardware pane: reset gives the same values as fresh boot', async () => {
+  it('peripherals pane: reset gives the same values as fresh boot', async () => {
     const s = await load();
     const before = {
       multifaceEnabled: s.multifaceEnabled(),
@@ -351,7 +351,7 @@ describe('settings — reset defaults vs initial defaults consistency', () => {
     };
     s.setMultifaceEnabled(true); s.setVtx5000Enabled(true);
     s.setMtxCpm(true); s.setMtx80Column(true); s.setMtx512kRam(true);
-    s.resetSettingsGroup('hardware');
+    s.resetSettingsGroup('peripherals');
     expect({
       multifaceEnabled: s.multifaceEnabled(),
       vtx5000Enabled: s.vtx5000Enabled(),
@@ -483,7 +483,7 @@ describe('settings — SpecDrum', () => {
     expect(s.specdrumVolume()).toBe(35);
   });
 
-  it('the Sound-pane reset restores the volume, the Hardware reset removes the board', async () => {
+  it('the Sound-pane reset restores the volume, the Peripherals reset removes the board', async () => {
     const s = await load();
     s.setSpecdrumVolume(10);
     s.persistSetting('specdrum-volume', 10);
@@ -491,6 +491,8 @@ describe('settings — SpecDrum', () => {
     expect(s.specdrumVolume()).toBe(100);
     s.setSpecdrumEnabled(true);
     s.resetSettingsGroup('hardware');
+    expect(s.specdrumEnabled()).toBe(true);     // an add-on, not a board option
+    s.resetSettingsGroup('peripherals');
     expect(s.specdrumEnabled()).toBe(false);
   });
 

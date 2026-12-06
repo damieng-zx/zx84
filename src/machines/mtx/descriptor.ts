@@ -6,6 +6,7 @@ import type { MachineModel } from '@/models.ts';
 import type { MtxModel } from './models.ts';
 import { isMtxModel } from './models.ts';
 import { MtxMachine } from './mtx-machine.ts';
+import { MTX_ADD_ONS } from './add-ons.ts';
 import {
   MTX_BORDER_LEFT, MTX_BORDER_TOP, MTX_SCREEN_HEIGHT, MTX_SCREEN_WIDTH,
 } from './constants.ts';
@@ -36,6 +37,7 @@ const MTX_UI: MachineUiCapabilities = {
   psgControls: ['sn-stereo', 'filter'],
   soundChip: 'SN76489',
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  peripherals: MTX_ADD_ONS,
   keyboardBus: 'matrix',
   // The MTX legend is its own (`#` and `£` are single caps, `;`/`+` share one):
   // the character decides the cell and its SHIFT.

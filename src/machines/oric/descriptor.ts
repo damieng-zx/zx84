@@ -18,6 +18,7 @@ import type {
 import type { MachineModel } from '@/models.ts';
 import { isOricModel, oricModelInfo, oricRomLabel, type OricModel } from './models.ts';
 import { OricMachine } from './oric-machine.ts';
+import { ORIC_ADD_ONS } from './add-ons.ts';
 import {
   ORIC_ACTIVE_HEIGHT, ORIC_ACTIVE_WIDTH, ORIC_BORDER_LEFT, ORIC_BORDER_TOP,
   ORIC_PIXEL_ASPECT_X, ORIC_SCREEN_HEIGHT, ORIC_SCREEN_WIDTH,
@@ -64,6 +65,7 @@ function oricUi(): MachineUiCapabilities {
     soundDevices: [{ id: 'psg', label: 'AY-3-8912', volumeSetting: 'beeper-volume' }],
     psgControls: ['filter'],
     statusLeds: ['kbd', 'load', 'chip', 'text'],
+    peripherals: ORIC_ADD_ONS,
     // VIA port B drives a row, the PSG's port A selects a column.
     keyboardBus: 'matrix',
     // The cassette hangs off VIA port B: PB6 motor, PB7 data out, CB1 data in.

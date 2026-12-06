@@ -366,6 +366,65 @@ export interface SoundDeviceInfo {
 
 export type PsgControl = 'stereo' | 'sn-stereo' | 'filter' | 'sid-model';
 
+/** The heading a Peripherals-pane entry is listed under. */
+export type PeripheralCategory =
+  | 'storage' | 'memory' | 'video' | 'sound' | 'input' | 'printer' | 'comms' | 'expansion' | 'utility';
+
+/**
+ * How fitting or removing a peripheral takes effect:
+ *
+ * - `live`    — the machine picks the setting up from the settings pump
+ *               (`applySettings`) and fits or removes the device at once.
+ * - `rebuild` — the machine is built again with the new fit, as if powered off
+ *               to plug it in (`prepare()` loads any ROM it needs). Mounted
+ *               disks carry across.
+ *
+ * Anything else (a live ROM load then a reset, say) is the machine's own
+ * applier, contributed through its `ui/` peripherals module.
+ */
+export type PeripheralFit = 'live' | 'rebuild';
+
+/** One choice of a peripheral that is chosen from a list rather than switched. */
+export interface PeripheralChoice {
+  readonly value: string;
+  readonly label: string;
+  readonly title?: string;
+}
+
+/**
+ * One add-on a machine can be fitted with — an interface, expansion card, RAM
+ * pack or other device that was sold separately — as
+ * `MachineUiCapabilities.peripherals` lists it. The Peripherals pane draws one
+ * row per entry and fits it through `setting`; the machine reads the same
+ * setting when it is built or in `applySettings`. Board facts that were never
+ * an add-on (a board issue, a CRTC type, on-board RAM) stay in the Hardware pane.
+ */
+export interface PeripheralInfo {
+  /** Stable id, unique within the machine (`multiface`, `plusd`, `disk2`, …). */
+  readonly id: string;
+  /** The device's name, as the pane shows it. */
+  readonly label: string;
+  /** What the device is and does (the row's tooltip). */
+  readonly title: string;
+  readonly category: PeripheralCategory;
+  /** The setting that fits it: a boolean (on = fitted) for a switch, or a
+   *  string holding one of `choices`. */
+  readonly setting: string;
+  /** For a device chosen from a list (a RAM pack size, a disc system). Omit
+   *  for an on/off device. */
+  readonly choices?: readonly PeripheralChoice[];
+  readonly fit: PeripheralFit;
+  /** Ids of peripherals that cannot be fitted alongside this one (they claim
+   *  the same ports or memory); fitting this one removes them. */
+  readonly excludes?: readonly string[];
+  /** A peripheral this one plugs into or works through: the row is shown only
+   *  while that is fitted (the Electron's DFS ROM on the Plus 3). */
+  readonly needs?: CapabilityGate;
+  /** `AuxRomRequest.failId` of the ROM it needs; while that ROM has failed to
+   *  load the row is disabled and shows the reason. */
+  readonly romFailId?: string;
+}
+
 /** One mouse interface a machine offers — see `MachineUiCapabilities.mouseTypes`.
  *  `id` is the mode string passed back through `InputService.mice`. */
 export interface MouseTypeInfo {
@@ -527,6 +586,12 @@ export interface MachineUiCapabilities {
    * Declare a device here and it gets its slider and persistence for free.
    */
   readonly soundDevices?: readonly SoundDeviceInfo[];
+  /**
+   * The add-ons this model can be fitted with, in the order the Peripherals
+   * pane lists them (it groups them by category). The pane is hidden for a
+   * model that lists none. See {@link PeripheralInfo}.
+   */
+  readonly peripherals?: readonly PeripheralInfo[];
   /**
    * Which of the Sound pane's PSG-shaping controls apply to this machine.
    *

@@ -9,6 +9,7 @@ import type { MachineModel } from '@/models.ts';
 import { isMsxModel, type MsxModel } from './models.ts';
 import { createMsxConfig } from './config.ts';
 import { MsxMachine } from './msx-machine.ts';
+import { MSX_ADD_ONS } from './add-ons.ts';
 import {
   MSX_SCREEN_WIDTH, MSX_SCREEN_HEIGHT, MSX_BORDER_LEFT, MSX_BORDER_TOP,
 } from './constants.ts';
@@ -52,6 +53,7 @@ const MSX_UI: MachineUiCapabilities = {
     { id: 'scc', label: 'Konami SCC (cartridge)', volumeSetting: 'scc-volume', maxVolume: 200 },
   ],
   statusLeds: ['kbd', 'load', 'chip', 'text'],
+  peripherals: MSX_ADD_ONS,
   keyboardBus: 'ula',
   // A pulse-level recorder (PSG register 14 bit 7, motor relay on PPI port C
   // bit 4) with the BIOS TAPION/TAPIN traps as the fast path for .cas.

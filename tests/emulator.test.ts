@@ -2054,7 +2054,7 @@ describe('loadMultifaceROM', () => {
     (globalThis as any).fetch = vi.fn(async () => ({ ok: false, status: 500 }));
     const ok = await loadMultifaceROM(s as any);
     expect(ok).toBe(false);
-    expect(emulator.multifaceRomFailed()).toMatch(/Failed to load/);
+    expect(emulator.auxRomFailure('multiface')).toMatch(/Failed to load/);
   });
 
   it('cache miss + fetch throws: returns false and sets failure', async () => {
@@ -2093,7 +2093,7 @@ describe('loadVTX5000ROM', () => {
     (globalThis as any).fetch = vi.fn(async () => ({ ok: false, status: 404 }));
     const ok = await loadVTX5000ROM(s as any);
     expect(ok).toBe(false);
-    expect(emulator.vtx5000RomFailed()).toMatch(/Failed to load/);
+    expect(emulator.auxRomFailure('vtx5000')).toMatch(/Failed to load/);
   });
 
   it('cache miss + fetch throws: sets failure', async () => {

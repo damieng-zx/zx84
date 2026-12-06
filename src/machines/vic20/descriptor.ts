@@ -14,6 +14,7 @@ import { vic20IsNtsc, vic20RomSources, type Vic20Model } from './models.ts';
 import { Vic20Machine } from './vic20-machine.ts';
 import { VIC20_JOY_PORT, VIC20_MOUSE_PADDLES } from './services/input.ts';
 import { VIC20_ROM_SIZE, vic20PixelAspect, vic20Screen, vic20Timing } from './constants.ts';
+import { VIC20_ADD_ONS } from './add-ons.ts';
 
 const VIC20_UI: MachineUiCapabilities = {
   hiddenPanes: ['microdrive-panel', 'sysvar-panel', 'font-panel'],
@@ -53,6 +54,7 @@ const VIC20_UI: MachineUiCapabilities = {
   soundChip: 'VIC',
   psgControls: [],
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  peripherals: VIC20_ADD_ONS,
   keyboardBus: 'matrix',
   // VIC-20 characters follow the Commodore legend (its `"` is SHIFT+2, and the
   // arithmetic caps are their own keys): the character decides.

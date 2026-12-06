@@ -12,6 +12,7 @@ import type {
 import type { MachineModel } from '@/models.ts';
 import { apple1ModelInfo, type Apple1Model } from './models.ts';
 import { Apple1Machine } from './apple1-machine.ts';
+import { APPLE1_ADD_ONS } from './add-ons.ts';
 import {
   APPLE1_ACTIVE_HEIGHT, APPLE1_ACTIVE_WIDTH, APPLE1_BORDER_LEFT, APPLE1_BORDER_TOP,
   APPLE1_PIXEL_ASPECT_X, APPLE1_ROM_SIZE, APPLE1_SCREEN_HEIGHT, APPLE1_SCREEN_WIDTH,
@@ -36,6 +37,7 @@ const APPLE1_UI: MachineUiCapabilities = {
   beeper: false,
   psgControls: [],
   statusLeds: ['kbd', 'text'],
+  peripherals: APPLE1_ADD_ONS,
   keyboardBus: 'matrix',
   tape: 'deck',
   tapeSound: false,

@@ -11,6 +11,7 @@ import { isCpcModel } from '@/models.ts';
 import type { SpectrumModel } from './models.ts';
 import { is128kClass, isUspeechCapable, isPlus2AClass, isScorpionClass, isTimexClass, isTimex2068Class, isPlus3, isInterface2Capable, romPageSlotCount } from './models.ts';
 import { TIMEX_JOY_LEFT, TIMEX_JOY_RIGHT } from './peripherals/joysticks.ts';
+import { spectrumAddOns } from './add-ons.ts';
 import { Spectrum } from './spectrum.ts';
 import { SCREEN_WIDTH, SCREEN_HEIGHT } from './ula.ts';
 
@@ -101,6 +102,7 @@ function spectrumUi(model: MachineModel): MachineUiCapabilities {
     // The 2068 mixes its AY to one speaker: there is no stereo to place.
     psgControls: isTimex2068Class(model) ? ['filter'] : ['stereo', 'filter'],
     soundDevices: spectrumSoundDevices(model),
+    peripherals: spectrumAddOns(model),
     statusLeds: spectrumStatusLeds(model),
     keyboardBus: 'ula',
     tape: 'deck',

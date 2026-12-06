@@ -8,6 +8,7 @@ import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilit
 import type { MachineModel } from '@/models.ts';
 import type { JupiterAceModel } from './models.ts';
 import { JupiterAceMachine } from './ace-machine.ts';
+import { ACE_ADD_ONS } from './add-ons.ts';
 import {
   ACE_SCREEN_WIDTH, ACE_SCREEN_HEIGHT, ACE_BORDER_LEFT, ACE_BORDER_TOP,
 } from './constants.ts';
@@ -36,6 +37,7 @@ const ACE_UI: MachineUiCapabilities = {
   // Buzzer, keyboard and the cassette port have activity to show; 'text'
   // toggles the screen-file transcription overlay.
   statusLeds: ['kbd', 'ear', 'load', 'beep', 'text'],
+  peripherals: ACE_ADD_ONS,
   keyboardBus: 'ula',
   tape: 'deck',
   // EAR input is not wired to the buzzer — the tape is silent while loading.

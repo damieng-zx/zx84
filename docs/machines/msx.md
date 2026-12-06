@@ -71,7 +71,7 @@ I/O ports are decoded on the low byte: VDP 0x98/0x99, PSG 0xA0/0xA1/0xA2, PPI 0x
 | Joystick, ports 1 and 2 | Input | `hx-10` | ✅ | Up/down/left/right, trigger A (fire) and trigger B (fire 2). The Joystick pane has no type selector: the player number picks the port |
 | Cartridge slot (slot 1) | ROM | `hx-10` | ✅ | `.rom` images; plain ROMs and ten mega-ROM boards (see below). Inserting or ejecting power-cycles the machine so the BIOS slot scan finds the cartridge |
 | Konami SCC | Sound | `hx-10` | ✅ | Built into the Konami SCC mapper: five wavetable channels mixed through the cartridge slot's sound line, with its own Sound-pane volume ("Konami SCC (cartridge)", up to 200 %) |
-| Floppy disk interface (slot 3) | Disk | `hx-10` | ✅ | Hardware-pane checkbox "Floppy (disk interface)", off by default. WD2793 with Disk BASIC ROM; two 3.5-inch drives A: and B:, per-drive write protect |
+| Floppy disk interface (slot 3) | Disk | `hx-10` | ✅ | Peripherals-pane checkbox "Disk interface", off by default. WD2793 with Disk BASIC ROM; two 3.5-inch drives A: and B:, per-drive write protect |
 
 **Cartridge handling.** A plain image is placed by its `AB` header (INIT/STATEMENT/DEVICE/TEXT pointers decide which 16 KB page it starts in; 8 KB images mirror across their page). A mega-ROM is any image over 64 KB, or a 64 KB image starting with `AB`; its mapper is guessed from the code and can be overridden (below). Mega-ROMs decode 0x4000-0xBFFF only; pages 0 and 3 read 0xFF. A reset keeps the cartridge in place, restores power-on banking and keeps battery SRAM.
 

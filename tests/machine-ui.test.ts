@@ -42,7 +42,8 @@ describe('machine-ui manifest', () => {
     expect(cpc.SysVars).toBeUndefined();
 
     expect(isLazyLoader(machineUi('einstein').HardwareSection)).toBe(true);
-    expect(isLazyLoader(machineUi('mtx').HardwareSection)).toBe(true);
+    // Every MTX option is an add-on: it has no Hardware-pane section at all.
+    expect(machineUi('mtx').HardwareSection).toBeUndefined();
 
     expect(isLazyLoader(machineUi('msx').Keyboard)).toBe(true);
 
@@ -50,18 +51,32 @@ describe('machine-ui manifest', () => {
     expect(isLazyLoader(machineUi('zx8x').HardwareSection)).toBe(true);
     expect(isLazyLoader(machineUi('zx8x').LibraryBrowser)).toBe(true);
 
-    expect(isLazyLoader(machineUi('lynx').HardwareSection)).toBe(true);
+    expect(machineUi('lynx').HardwareSection).toBeUndefined();
     expect(isLazyLoader(machineUi('lynx').Keyboard)).toBe(true);
 
     expect(isLazyLoader(machineUi('bbc').HardwareSection)).toBe(true);
     expect(isLazyLoader(machineUi('bbc').Keyboard)).toBe(true);
 
-    expect(isLazyLoader(machineUi('electron').HardwareSection)).toBe(true);
+    expect(machineUi('electron').HardwareSection).toBeUndefined();
     expect(isLazyLoader(machineUi('electron').Keyboard)).toBe(true);
   });
 
+  it('Peripherals is a plain dynamic-import thunk, only where a machine has its own pieces', () => {
+    // Not a lazy component: the Peripherals pane imports it and reads appliers,
+    // controls and accessories out of the module.
+    for (const kind of ['spectrum', 'cpc', 'msx', 'mtx', 'zx8x', 'bbc']) {
+      const load = machineUi(kind).Peripherals;
+      expect(typeof load, kind).toBe('function');
+      expect(isLazyLoader(load), kind).toBe(false);
+    }
+    // Their add-ons are all generic rows.
+    for (const kind of ['c64', 'apple2', 'electron', 'einstein', 'lynx']) {
+      expect(machineUi(kind).Peripherals, kind).toBeUndefined();
+    }
+  });
+
   it('exposes only known contribution keys per kind', () => {
-    const allowed = new Set(['HardwareSection', 'Keyboard', 'SysVars', 'LibraryBrowser', 'HuntFonts']);
+    const allowed = new Set(['HardwareSection', 'Peripherals', 'Keyboard', 'SysVars', 'LibraryBrowser', 'HuntFonts']);
     for (const kind of ['spectrum', 'cpc', 'einstein', 'msx', 'mtx', 'zx8x', 'lynx', 'bbc', 'electron']) {
       for (const key of Object.keys(machineUi(kind))) {
         expect(allowed.has(key)).toBe(true);
