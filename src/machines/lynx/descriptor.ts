@@ -6,6 +6,7 @@ import type { MachineModel } from '@/models.ts';
 import type { LynxModel } from './models.ts';
 import { isLynxModel, lynxHasDisk } from './models.ts';
 import { LynxMachine } from './lynx-machine.ts';
+import { LYNX_ADD_ONS } from './add-ons.ts';
 import {
   LYNX_ACTIVE_HEIGHT, LYNX_BORDER_TOP, LYNX_GEOMETRY_128, LYNX_GEOMETRY_48, LYNX_MAX_DRIVES,
 } from './constants.ts';
@@ -51,6 +52,7 @@ function lynxUi(model: LynxModel): MachineUiCapabilities {
     beeper: true,
     psgControls: [],
     statusLeds: disk ? ['kbd', 'load', 'dsk', 'text'] : ['kbd', 'load', 'text'],
+    peripherals: disk ? LYNX_ADD_ONS : [],
     keyboardBus: 'matrix',
     tape: 'deck',
     tapeSound: false,

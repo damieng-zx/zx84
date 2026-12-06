@@ -1,13 +1,12 @@
 /**
- * C128-specific Hardware-pane options: the VDC's RAM and chip, and the disk drive
- * on the serial bus. Contributed to the generic Hardware pane via the UI
- * manifest; each takes a whole row of the options grid. Which video chip the
- * canvas shows (40 or 80 columns) is the status bar's 40COL/80COL item.
+ * C128-specific Hardware-pane options: the VDC's RAM and chip. Contributed to
+ * the generic Hardware pane via the UI manifest; each takes a whole row of the
+ * options grid. Which video chip the canvas shows (40 or 80 columns) is the
+ * status bar's 40COL/80COL item. The disk drive on the serial bus is the
+ * Peripherals pane's (`add-ons.ts`).
  *
- * The VDC's RAM, its chip and the drive are fitted with the power off, so each
- * change rebuilds the machine (the Drives pane and the ROM pane follow, and a
- * disk in the drive is carried across). Which drive it is, a 1541, 1571 or
- * 1581, is the Drives pane's Model menu.
+ * The VDC's RAM and its chip are fitted with the power off, so each change
+ * rebuilds the machine (the Drives pane and the ROM pane follow).
  */
 
 import { currentModel } from '@/state/machine-state.ts';
@@ -66,24 +65,6 @@ export function C128HardwareSection() {
           <option value="8568">8568 (128DCR)</option>
           <option value="r7a">8563 R7A (early)</option>
         </select>
-      </div>
-      <div class="multiface-row c128-hw-row">
-        <label
-          class="mf-check"
-          title="Plug a disk drive (device 8) into the serial bus: a 1541, 1571 or 1581, chosen in the Drives pane (a 1571 is the 128's own)"
-        >
-          <input
-            type="checkbox"
-            checked={settings.c128Drive()}
-            onChange={(event) => {
-              const on = (event.target as HTMLInputElement).checked;
-              settings.setC128Drive(on);
-              settings.persistSetting('c128-drive', on ? 'on' : 'off');
-              rebuild();
-            }}
-          />
-          Disk drive (device 8)
-        </label>
       </div>
     </>
   );

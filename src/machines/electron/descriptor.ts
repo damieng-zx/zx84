@@ -13,6 +13,7 @@ import type { MachineModel } from '@/models.ts';
 import { ACORN_TAPE_EXTENSIONS } from '@/machines/shared/acorn-tape-service.ts';
 import type { ElectronModel } from './models.ts';
 import { ElectronMachine } from './electron-machine.ts';
+import { ELECTRON_ADD_ONS } from './add-ons.ts';
 import {
   ELECTRON_ACTIVE_HEIGHT, ELECTRON_ACTIVE_WIDTH, ELECTRON_BORDER_LEFT, ELECTRON_BORDER_TOP,
   ELECTRON_PIXEL_ASPECT_X, ELECTRON_SCREEN_HEIGHT, ELECTRON_SCREEN_WIDTH,
@@ -58,6 +59,7 @@ const ELECTRON_UI: MachineUiCapabilities = {
   beeper: true,
   psgControls: [],
   statusLeds: ['kbd', 'load', 'dsk', 'beep', 'text'],
+  peripherals: ELECTRON_ADD_ONS,
   keyboardBus: 'matrix',
   tape: 'deck',
   tapeSound: false,

@@ -5,6 +5,7 @@ import type {
 import type { MachineModel } from '@/models.ts';
 import type { EnterpriseModel } from './models.ts';
 import { EnterpriseMachine } from './enterprise-machine.ts';
+import { ENTERPRISE_ADD_ONS } from './add-ons.ts';
 import {
   EP_ACTIVE_HEIGHT, EP_ACTIVE_LEFT, EP_ACTIVE_TOP, EP_ACTIVE_WIDTH,
   EP_FRAME_HEIGHT, EP_FRAME_WIDTH,
@@ -36,6 +37,7 @@ const ENTERPRISE_UI: MachineUiCapabilities = {
   psgControls: [],
   soundChip: 'DAVE',
   statusLeds: ['kbd', 'load', 'dsk', 'chip'],
+  peripherals: ENTERPRISE_ADD_ONS,
   keyboardBus: 'matrix',
   // The Enterprise's two layers carry two characters per cap, and a typed
   // character picks the layer as well as the key: the character decides.

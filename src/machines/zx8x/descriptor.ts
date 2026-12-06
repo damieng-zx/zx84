@@ -3,6 +3,7 @@ import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilit
 import type { MachineModel } from '@/models.ts';
 import { isZx80, isZx81Class, isZx8xModel, type Zx8xModel } from './models.ts';
 import { Zx8xMachine } from './zx8x-machine.ts';
+import { zx8xAddOns } from './add-ons.ts';
 import {
   ZX8X_ACTIVE_HEIGHT, ZX8X_ACTIVE_WIDTH, ZX8X_BORDER_LEFT, ZX8X_BORDER_TOP,
   ZX8X_SCREEN_HEIGHT, ZX8X_SCREEN_WIDTH,
@@ -61,7 +62,7 @@ export function zx8xDescriptor(model: MachineModel, locale: MachineLocale = 'uk'
       activeWidth: ZX8X_ACTIVE_WIDTH, activeHeight: ZX8X_ACTIVE_HEIGHT,
       borderLeft: ZX8X_BORDER_LEFT, borderTop: ZX8X_BORDER_TOP,
     },
-    ui: UI,
+    ui: { ...UI, peripherals: zx8xAddOns(model) },
   };
 }
 

@@ -22,8 +22,7 @@ import {
   setRomSlots,
   setSidewaysRomSlots,
   setCartridgeName,
-  setMultifaceRomFailed, setVtx5000RomFailed, setParadosRomFailed,
-  setPlusDRomFailed, setInterface1RomFailed, setBetaDiskRomFailed, setMsxDiskRomFailed, setUspeechRomFailed,
+  setAuxRomFailure,
 } from '@/state/machine-state.ts';
 import {
   romManager, machine, setRomData,
@@ -269,18 +268,6 @@ export async function ensure128kROM(): Promise<boolean> {
 // The peripheral-specific knowledge (URL, cache key, chip wiring, messages)
 // stays in the machine folder — this loop is machine-agnostic.
 
-/** Failure-signal setters keyed by AuxRomRequest.failId. Peripheral-keyed, not
- *  machine-kind-keyed: any machine may contribute a request under these ids. */
-const FAIL_SETTERS: Record<string, (msg: string) => void> = {
-  multiface: setMultifaceRomFailed,
-  vtx5000: setVtx5000RomFailed,
-  plusd: setPlusDRomFailed,
-  betadisk: setBetaDiskRomFailed,
-  interface1: setInterface1RomFailed,
-  uspeech: setUspeechRomFailed,
-  parados: setParadosRomFailed,
-  msxdisk: setMsxDiskRomFailed,
-};
 
 /** Fetch (IndexedDB-cached, CDN on miss) and wire in one peripheral ROM.
  *  Returns true on success. */
@@ -298,14 +285,14 @@ export async function loadAuxRom(r: AuxRomRequest, isCurrent: () => boolean = ()
       if (!isCurrent()) return false;
       console.warn(`Failed to fetch ${r.failId} ROM:`, err);
       setStatus(r.failMsg);
-      FAIL_SETTERS[r.failId]?.(r.failMsg);
+      setAuxRomFailure(r.failId, r.failMsg);
       return false;
     }
   }
   if (!isCurrent()) return false;
   r.apply(data);
   setStatus(r.loadedMsg(data.length));
-  FAIL_SETTERS[r.failId]?.('');
+  setAuxRomFailure(r.failId, '');
   return true;
 }
 

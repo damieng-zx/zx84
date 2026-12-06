@@ -143,6 +143,21 @@ components) — that manifest is the single sanctioned exception to
 "components never import a machine folder". A `ui/` file that needs its concrete
 machine narrows the shell's handle itself (see `spectrum/ui/active.ts`).
 
+**Add-ons go in the Peripherals pane, not a Hardware-pane section.** Anything
+that was sold separately — a disk or microdrive interface, an expansion card, a
+RAM pack, a sound or speech board, a printer, a freeze cartridge — is declared
+as data: list it in `descriptor.ui.peripherals` (a `PeripheralInfo` each; keep
+the list in the machine's `add-ons.ts`) and give its setting
+`pane: 'peripherals'` in `src/store/settings.ts`. The pane draws a switch or a
+list for it and fits it by its `fit` (`live` re-pumps `applySettings`, `rebuild`
+rebuilds the machine), removing whatever its `excludes` names. Only if it needs
+more — a ROM load then a reset, a freeze button, a printout, several rows on one
+setting — add a `ui/add-ons.tsx` exporting a `PeripheralUi` (appliers, controls,
+accessories, details by peripheral id) and register it as the manifest's
+`Peripherals` loader. `tests/shell/peripherals.test.ts` checks every model's
+list against the settings catalogue. The Hardware pane keeps only facts of the
+board itself (a board issue, a CRTC type, the RAM on the board).
+
 ### 5. Optional new `debug/<family>/` (new CPU family)
 
 If your machine's CPU isn't already supported (i.e. not `z80`):

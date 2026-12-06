@@ -13,6 +13,7 @@ import type { MachineModel } from '@/models.ts';
 import type { BbcModel } from './models.ts';
 import { ACORN_TAPE_EXTENSIONS } from '@/machines/shared/acorn-tape-service.ts';
 import { BbcMachine } from './bbc-machine.ts';
+import { BBC_ADD_ONS } from './add-ons.ts';
 import {
   BBC_ACTIVE_WIDTH, BBC_BORDER_LEFT, BBC_LAYOUT_1X, BBC_SCREEN_WIDTH, type BbcLayout,
 } from './constants.ts';
@@ -52,6 +53,7 @@ const BBC_B_UI: MachineUiCapabilities = {
   psgControls: ['sn-stereo', 'filter'],
   soundChip: 'SN76489',
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  peripherals: BBC_ADD_ONS,
   keyboardBus: 'matrix',
   tape: 'deck',
   tapeSound: false,

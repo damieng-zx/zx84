@@ -15,6 +15,7 @@ import { plus4IsNtsc, plus4RomSize, plus4RomSources, type Plus4Model } from './m
 import { Plus4Machine } from './plus4-machine.ts';
 import { PLUS4_JOY_PORT1, PLUS4_JOY_PORT2 } from './services/input.ts';
 import { plus4PixelAspect, plus4Screen, plus4Timing } from './constants.ts';
+import { PLUS4_ADD_ONS } from './add-ons.ts';
 
 const PLUS4_UI: MachineUiCapabilities = {
   hiddenPanes: ['microdrive-panel', 'sysvar-panel', 'font-panel'],
@@ -53,6 +54,7 @@ const PLUS4_UI: MachineUiCapabilities = {
   soundChip: 'TED',
   psgControls: [],
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  peripherals: PLUS4_ADD_ONS,
   keyboardBus: 'matrix',
   tape: 'deck',
   tapeSound: true,

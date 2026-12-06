@@ -164,35 +164,18 @@ const _clockSpeedText = createSignal('');
 export const clockSpeedText = _clockSpeedText[0];
 export const setClockSpeedText = _clockSpeedText[1];
 
-// Peripheral ROM load failures (empty string = OK, non-empty = error reason)
-const _multifaceRomFailed = createSignal('');
-export const multifaceRomFailed = _multifaceRomFailed[0];
-export const setMultifaceRomFailed = _multifaceRomFailed[1];
+// Peripheral ROM load failures, keyed by `AuxRomRequest.failId` ('multiface',
+// 'plusd', 'msxdisk', …): the reason the last load failed, or '' when it loaded
+// (or was never tried). Keyed by peripheral, not machine, so the Peripherals
+// pane can grey out any entry from its `romFailId` alone.
+const _auxRomFailures = createSignal<Readonly<Record<string, string>>>({});
 
-const _vtx5000RomFailed = createSignal('');
-export const vtx5000RomFailed = _vtx5000RomFailed[0];
-export const setVtx5000RomFailed = _vtx5000RomFailed[1];
+/** Why the peripheral ROM with this failure id last failed to load, or ''. */
+export function auxRomFailure(id: string | undefined): string {
+  return id ? (_auxRomFailures[0]()[id] ?? '') : '';
+}
 
-const _paradosRomFailed = createSignal('');
-export const paradosRomFailed = _paradosRomFailed[0];
-export const setParadosRomFailed = _paradosRomFailed[1];
-
-const _plusDRomFailed = createSignal('');
-export const plusDRomFailed = _plusDRomFailed[0];
-export const setPlusDRomFailed = _plusDRomFailed[1];
-
-const _msxDiskRomFailed = createSignal('');
-export const msxDiskRomFailed = _msxDiskRomFailed[0];
-export const setMsxDiskRomFailed = _msxDiskRomFailed[1];
-
-const _interface1RomFailed = createSignal('');
-export const interface1RomFailed = _interface1RomFailed[0];
-export const setInterface1RomFailed = _interface1RomFailed[1];
-
-const _betaDiskRomFailed = createSignal('');
-export const betaDiskRomFailed = _betaDiskRomFailed[0];
-export const setBetaDiskRomFailed = _betaDiskRomFailed[1];
-
-const _uspeechRomFailed = createSignal('');
-export const uspeechRomFailed = _uspeechRomFailed[0];
-export const setUspeechRomFailed = _uspeechRomFailed[1];
+/** Record (non-empty reason) or clear ('') a peripheral ROM's load failure. */
+export function setAuxRomFailure(id: string, reason: string): void {
+  _auxRomFailures[1](prev => (prev[id] ?? '') === reason ? prev : { ...prev, [id]: reason });
+}
