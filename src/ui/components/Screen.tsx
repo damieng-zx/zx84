@@ -5,6 +5,7 @@
 import { createEffect, onCleanup } from 'solid-js';
 import { createOverlayLayout } from './overlay-layout.ts';
 import { Toast } from '@/ui/components/Toast.tsx';
+import { PictureViewer } from '@/ui/components/PictureViewer.tsx';
 import { machine } from '@/shell/context.ts';
 import { setCanvas } from '@/shell/lifecycle.ts';
 import { transcribeMode, transcribeHtml, transcribeGrid, transcribeField } from '@/state/activity-state.ts';
@@ -115,6 +116,7 @@ export function Screen() {
         ref={overlayRef}
         class={transcribeMode() !== 'off' ? 'active' : ''}
       />
+      <PictureViewer />
       <Toast />
     </div>
   );

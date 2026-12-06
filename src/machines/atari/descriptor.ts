@@ -49,6 +49,7 @@ const BASE_UI: MachineUiCapabilities = {
   // model below.
   colorMapChoice: { setting: 'atari-color-map', options: () => atariPaletteOptions(false) },
   accuracy: false,
+  frameBlendHint: 'flicker modes such as HIP and RIP',
   builtinDisk: true,
   // Up to four drives on the SIO bus, each with its own model; the default
   // is two (see drive-models.ts).

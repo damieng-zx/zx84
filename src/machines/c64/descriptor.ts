@@ -26,6 +26,7 @@ const C64_UI: MachineUiCapabilities = {
   traceModes: ['full', 'portio'],
   // The VIC-II's sixteen colours are fixed (palette.ts).
   accuracy: false,
+  frameBlendHint: 'interlace pictures and demos',
   // The drive is on the serial bus; the Hardware pane plugs it in or out.
   builtinDisk: true,
   requires: { builtinDisk: 'c64-drive' },

@@ -93,6 +93,7 @@ export function buildSettingsView(): SettingsView {
 export function applyDisplaySettings(): void {
   if (!machine) return;
   machine.setBorderSize(settings.borderSize() as 0 | 1 | 2);
+  machine.setFrameBlend(settings.frameBlend());
   const d = machine.display;
   if (d) {
     d.setScale(settings.scale());
