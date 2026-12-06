@@ -543,6 +543,7 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
 
 #model-row .ddmenu-btn { flex: 1; min-width: 0; }
 
+#model-row #cpu-pause,
 #model-row #cpu-reset {
   width: 28px;
   height: 28px;

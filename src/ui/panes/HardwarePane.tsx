@@ -2,13 +2,13 @@ import { Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { SliderRow } from '@/ui/components/Slider.tsx';
 import { DropDownMenuButton } from '@/ui/components/DropDownMenuButton.tsx';
-import { HiOutlinePower } from 'solid-icons/hi';
+import { HiOutlinePause, HiOutlinePlay, HiOutlinePower } from 'solid-icons/hi';
 import {
-  switchModel, resetMachine, setEmulationSpeed, SPEED_LABELS,
+  switchModel, resetMachine, togglePause, setEmulationSpeed, SPEED_LABELS,
 } from '@/shell/lifecycle.ts';
 import { applyDisplaySettings } from '@/shell/settings.ts';
 import {
-  currentModel, romStatusText, speedStep, clockSpeedText,
+  currentModel, emulationPaused, romStatusText, speedStep, clockSpeedText,
   currentLocale, setCurrentLocale,
 } from '@/state/machine-state.ts';
 import type { MachineModel } from '@/models.ts';
@@ -67,6 +67,13 @@ export function HardwarePane() {
           items={MODEL_MENU}
           onSelect={selectModel}
         />
+        <button
+          id="cpu-pause"
+          classList={{ active: emulationPaused() }}
+          title={emulationPaused() ? 'Resume machine' : 'Pause machine'}
+          aria-pressed={emulationPaused()}
+          onClick={togglePause}
+        >{emulationPaused() ? <HiOutlinePlay /> : <HiOutlinePause />}</button>
         <button id="cpu-reset" title="Reset machine" onClick={resetMachine}><HiOutlinePower /></button>
       </div>
       <SliderRow

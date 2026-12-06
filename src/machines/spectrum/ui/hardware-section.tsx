@@ -28,7 +28,7 @@ export function SpectrumHardwareSection() {
               + 'on an Issue 1/2 board it follows bits 3 (MIC) and 4 (EAR), on an Issue 3 bit 4 alone. '
               + 'Some early games (Abu Simbel Profanation, Rasputin) only read the keyboard on Issue 2.'}
           >
-            Issue
+            Model
           </span>
           <select
             value={settings.spectrumIssue2() ? 'issue2' : 'issue3'}
@@ -40,8 +40,8 @@ export function SpectrumHardwareSection() {
               activeSpectrum()?.setBoardIssue2(on);
             }}
           >
-            <option value="issue2">1/2</option>
-            <option value="issue3">3</option>
+            <option value="issue2">Issue 1/2</option>
+            <option value="issue3">Issue 3</option>
           </select>
         </div>
       </Show>
