@@ -1,5 +1,6 @@
 /**
- * Apple I Hardware-pane options: the memory that is fitted.
+ * Apple I Hardware-pane options: the memory that is fitted. The BASIC RAM card
+ * and the Cassette Interface are the Peripherals pane's, listed in `add-ons.ts`.
  *
  * Contributed to the generic Hardware pane via the UI manifest. RAM is fitted at
  * build time, so each change rebuilds the machine.
@@ -39,42 +40,6 @@ export function Apple1HardwareSection() {
             {(kb) => <option value={`${kb}k`}>{kb}K</option>}
           </For>
         </select>
-      </div>
-      <div class="multiface-row">
-        <label
-          class="mf-check"
-          title="Fit a 4K RAM card at $E000-$EFFF, where Apple BASIC is loaded from tape"
-        >
-          <input
-            type="checkbox"
-            checked={settings.apple1BasicRam()}
-            onChange={(event) => {
-              const on = (event.target as HTMLInputElement).checked;
-              settings.setApple1BasicRam(on);
-              settings.persistSetting('apple1-basic-ram', on ? 'on' : 'off');
-              rebuild();
-            }}
-          />
-          BASIC RAM card (4K at $E000)
-        </label>
-      </div>
-      <div class="multiface-row">
-        <label
-          class="mf-check"
-          title="Fit the Apple Cassette Interface: a tape port (load .wav recordings) and its ROM at $C100"
-        >
-          <input
-            type="checkbox"
-            checked={settings.apple1Aci()}
-            onChange={(event) => {
-              const on = (event.target as HTMLInputElement).checked;
-              settings.setApple1Aci(on);
-              settings.persistSetting('apple1-aci', on ? 'on' : 'off');
-              rebuild();
-            }}
-          />
-          Cassette Interface (ACI)
-        </label>
       </div>
     </>
   );

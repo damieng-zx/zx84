@@ -13,6 +13,7 @@ import type { MachineModel } from '@/models.ts';
 import { apple2ModelInfo, type Apple2Model } from './models.ts';
 import { Apple2Machine } from './apple2-machine.ts';
 import { APPLE2_MOUSE_PADDLES } from './services/input.ts';
+import { apple2AddOns } from './add-ons.ts';
 import {
   APPLE2_ACTIVE_HEIGHT, APPLE2_ACTIVE_WIDTH, APPLE2_BORDER_LEFT, APPLE2_BORDER_TOP,
   APPLE2_PIXEL_ASPECT_X, APPLE2_SCREEN_HEIGHT, APPLE2_SCREEN_WIDTH,
@@ -93,6 +94,7 @@ export function apple2Descriptor(
     ui: {
       ...APPLE2_UI,
       systemRomLabel: apple2ModelInfo(model).romLabel,
+      peripherals: apple2AddOns(model),
       // The //c has no slots, so no Mockingboard to weigh against the speaker.
       soundDevices: apple2ModelInfo(model).iic ? APPLE2_SPEAKER_ONLY : APPLE2_SOUND_DEVICES,
       // Disk II lived on a plug-in controller card, a Hardware-pane switch —

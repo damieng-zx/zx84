@@ -17,6 +17,7 @@ import {
   C128_ACTIVE_HEIGHT, C128_ACTIVE_WIDTH, C128_BORDER_LEFT, C128_SCREEN_WIDTH, c128Timing,
 } from './constants.ts';
 import { VDC_FRAME_HEIGHT, VDC_FRAME_WIDTH, VDC_PIXEL_ASPECT_X } from './vdc-display.ts';
+import { C128_ADD_ONS } from './add-ons.ts';
 
 const C128_UI: MachineUiCapabilities = {
   hiddenPanes: ['microdrive-panel', 'sysvar-panel', 'font-panel'],
@@ -60,6 +61,7 @@ const C128_UI: MachineUiCapabilities = {
   // The Sound pane's SID menu: the original 6581 or the later 8580.
   psgControls: ['sid-model'],
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'columns', 'text'],
+  peripherals: C128_ADD_ONS,
   keyboardBus: 'matrix',
   // The 128 shares the Commodore legend (its `"` is SHIFT+2, arithmetic caps
   // are their own keys): the character decides, not the PC's position.

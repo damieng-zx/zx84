@@ -9,6 +9,7 @@ import type { MachineModel } from '@/models.ts';
 import type { CpcModel } from './models.ts';
 import { cpcHasDisk, cpcHasTape, cpcIsPlusClass } from './models.ts';
 import { CpcMachine } from './cpc-machine.ts';
+import { cpcAddOns } from './add-ons.ts';
 import { CPC_SCREEN_WIDTH, CPC_SCREEN_HEIGHT, CPC_BORDER_LEFT, CPC_BORDER_TOP } from './constants.ts';
 
 function cpcStatusLeds(model: MachineModel): StatusLedId[] {
@@ -52,6 +53,7 @@ function cpcUi(model: MachineModel): MachineUiCapabilities {
     soundChip: 'AY-3-8912',
     psgControls: ['stereo', 'filter'],
     statusLeds: cpcStatusLeds(model),
+    peripherals: cpcAddOns(model),
     keyboardBus: 'ppi',
     // The GX4000 console has no cassette — drop the tape pane. Other CPC
     // models drive the deck through PPI Port B.

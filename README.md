@@ -45,7 +45,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 ### Hardware And Peripherals
 
 - Broad hardware support: shared CPU, video, sound and disk-controller cores, with each model's built-in hardware (memory paging, video chips, sound chips) emulated.
-- Peripherals and expansions: floppy and microdrive interfaces, cartridge ports, cassette decks, joystick and mouse interfaces, memory expansions and other add-ons, fitted from the Hardware pane where the machine supports them.
+- Peripherals and expansions: floppy and microdrive interfaces, cartridge ports, cassette decks, joystick and mouse interfaces, memory expansions and other add-ons, fitted from the Peripherals pane where the machine supports them.
 - Real firmware: machines boot their own ROMs, which you supply, with custom ROMs selectable.
 
 See the [machine sheets](#supported-machines) for each machine's models, hardware, peripherals and media.

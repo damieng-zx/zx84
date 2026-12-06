@@ -13,6 +13,7 @@ import type { MachineModel } from '@/models.ts';
 import { C64_ROM_SOURCES, type C64Model } from './models.ts';
 import { C64Machine } from './c64-machine.ts';
 import { C64_JOY_PORT1, C64_JOY_PORT2, C64_MOUSE_PORT1, C64_MOUSE_PORT2 } from './services/input.ts';
+import { C64_ADD_ONS } from './add-ons.ts';
 import {
   C64_ACTIVE_HEIGHT, C64_ACTIVE_WIDTH, C64_BORDER_LEFT, C64_KERNAL_SIZE,
   C64_ROM_SIZE, C64_SCREEN_WIDTH, c64Timing,
@@ -62,6 +63,7 @@ const C64_UI: MachineUiCapabilities = {
   // The Sound pane's SID menu: the original 6581 or the C64C's 8580.
   psgControls: ['sid-model'],
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  peripherals: C64_ADD_ONS,
   keyboardBus: 'matrix',
   // A Commodore's `"` is SHIFT+2 and its `+ - * /` are single caps of their
   // own: the character decides the key, not the PC's physical position.

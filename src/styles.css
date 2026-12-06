@@ -2155,6 +2155,12 @@ input[type="range"]::-moz-range-thumb {
   grid-template-columns: 1fr 1fr;
   gap: 4px 8px;
 }
+/* A drop-down needs room for its label and its value: give it the whole line. */
+.hw-options > :has(select) { grid-column: 1 / -1; }
+/* Hardware and add-on names run longer than the other panes' slider labels
+   ("RAM expansion", "Refresh link"): give them more room than the 72px default. */
+.hw-options .slider-row .slider-label,
+.periph-row .slider-row .slider-label { width: 100px; }
 
 /* ROM / Carts pane — standard media slots, matching the Tape/Disk look. */
 /* ROM / Carts slots laid out two-up. */
@@ -2204,6 +2210,28 @@ input[type="range"]::-moz-range-thumb {
   font-style: italic;
   font-weight: 400;
 }
+
+/* Peripherals pane: one section per category, switches two-up, lists and
+   printouts across the pane. Headings are plain type, no rule or box. */
+.periph-group + .periph-group { margin-top: 8px; }
+.periph-heading {
+  margin: 0 0 3px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #777;
+}
+.periph-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  /* A full-width row never strands a switch alone on its line: the next
+     switch moves up beside it. */
+  grid-auto-flow: row dense;
+  gap: 4px 8px;
+}
+.periph-row { min-width: 0; }
+.periph-row.periph-wide { grid-column: 1 / -1; }
 
 /* Multiface row */
 .multiface-row {
