@@ -58,7 +58,7 @@ export class Trs80FrameProbe implements FrameProbe {
     out.fastRomLoading = false;
     out.tracingActive = m.traceActive;
     const fdc = m.fdc;
-    const fitted = m.expansion.fitted;
+    const fitted = m.disksFitted;
     for (let unit = 0; unit < EI_DRIVES; unit++) {
       if (!fitted || !fdc.motorOn || unit !== fdc.currentDrive) out.driveLed[unit] = 0;
       else if (!fdc.isExecuting) out.driveLed[unit] = 1;
@@ -92,6 +92,6 @@ export class Trs80FrameProbe implements FrameProbe {
   }
 
   diskImageForSlot(slot: number) {
-    return this.m.expansion.fitted && slot < EI_DRIVES ? this.m.fdc.getDiskImage(slot) : null;
+    return this.m.disksFitted && slot < EI_DRIVES ? this.m.fdc.getDiskImage(slot) : null;
   }
 }

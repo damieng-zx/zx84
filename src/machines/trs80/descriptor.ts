@@ -6,11 +6,11 @@
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
-import type { Trs80Model } from './models.ts';
+import { isTrs80Model, type Trs80Model } from './models.ts';
 import { Trs80Machine } from './trs80-machine.ts';
+import { trs80Variant } from './variants.ts';
 import {
-  TRS80_ACTIVE_HEIGHT, TRS80_ACTIVE_WIDTH, TRS80_BORDER_LEFT, TRS80_BORDER_TOP,
-  MCM6670P_SIZE, TRS80_M1_ROM_SIZE, TRS80_PIXEL_ASPECT_X, TRS80_SCREEN_HEIGHT, TRS80_SCREEN_WIDTH,
+  TRS80_ACTIVE_HEIGHT, TRS80_BORDER_LEFT, TRS80_BORDER_TOP, TRS80_SCREEN_HEIGHT,
 } from './constants.ts';
 
 const TRS80_UI: MachineUiCapabilities = {
@@ -22,8 +22,8 @@ const TRS80_UI: MachineUiCapabilities = {
   memoryLayout: false,
   trace: true,
   accuracy: false,
-  // The Expansion Interface's four drives, :0 to :3. Putting a disk in one
-  // plugs the interface in (services/disks.ts).
+  // Four drives, :0 to :3: the Model I's Expansion Interface's, or the
+  // Model III's own. Putting a disk in one fits them (services/disks.ts).
   builtinDisk: true,
   builtinDrives: 4,
   builtinDriveLabels: [':0', ':1', ':2', ':3'],
@@ -63,40 +63,42 @@ const TRS80_UI: MachineUiCapabilities = {
 /** Descriptor for the TRS-80 — shared by the registry entry and the machine
  *  instance's own `descriptor` getter. */
 export function trs80Descriptor(model: MachineModel, locale: MachineLocale = 'uk'): MachineDescriptor {
+  const v = trs80Variant(isTrs80Model(model) ? model : 'trs80m1');
   return {
     kind: 'trs80',
     model,
     locale,
     cpuFamily: 'z80',
     screen: {
-      width: TRS80_SCREEN_WIDTH, height: TRS80_SCREEN_HEIGHT, pixelAspectX: TRS80_PIXEL_ASPECT_X,
-      activeWidth: TRS80_ACTIVE_WIDTH, activeHeight: TRS80_ACTIVE_HEIGHT,
+      width: v.screenWidth, height: TRS80_SCREEN_HEIGHT, pixelAspectX: v.pixelAspectX,
+      activeWidth: v.activeWidth, activeHeight: TRS80_ACTIVE_HEIGHT,
       borderLeft: TRS80_BORDER_LEFT, borderTop: TRS80_BORDER_TOP,
     },
-    ui: TRS80_UI,
+    ui: { ...TRS80_UI, systemRomLabel: v.systemRomLabel },
   };
 }
 
-const LEVEL2_ROM = 'trs80/level2.rom';
-/** The MCM6670P character generator, appended after the Level II ROM. */
-const M1_CHARGEN_ROM = 'trs80/mcm6670p.rom';
-
 export const trs80Entry = {
   kind: 'trs80',
-  models: ['trs80m1'] as const,
+  models: ['trs80m1', 'trs80m3'] as const,
   descriptor: trs80Descriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new Trs80Machine(model as Trs80Model, display);
   },
-  romSources() {
-    return [LEVEL2_ROM, M1_CHARGEN_ROM];
+  /** The system ROM, then the character generator appended after it. */
+  romSources(model: MachineModel) {
+    return trs80Variant(isTrs80Model(model) ? model : 'trs80m1').romSources;
   },
-  /** A 12K image is the Level II ROM (13K with the character generator
-   *  appended), but only while the TRS-80 is active: neither size is
-   *  distinctive enough to pull a drop away from another family. */
+  /** The Level II ROM is 12K (13K with its character generator appended);
+   *  the Model III's is 14K (16K). Only while a TRS-80 is active: none of
+   *  those sizes is distinctive enough to pull a drop away from another
+   *  family. */
   detectModelForRom(data: Uint8Array, current: MachineModel): MachineModel | null {
-    if (current !== 'trs80m1') return null;
-    return data.length === TRS80_M1_ROM_SIZE || data.length === TRS80_M1_ROM_SIZE + MCM6670P_SIZE
-      ? current : null;
+    if (!isTrs80Model(current)) return null;
+    for (const model of ['trs80m1', 'trs80m3'] as const) {
+      const v = trs80Variant(model);
+      if (data.length === v.romSize || data.length === v.romSize + v.chargenSize) return model;
+    }
+    return null;
   },
 } satisfies MachineEntry;

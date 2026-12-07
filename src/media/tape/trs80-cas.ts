@@ -16,6 +16,15 @@
  * machine's input flip-flop sets where the level falls, as the signal swings
  * negative (machines/trs80/cassette.ts).
  *
+ * The 1500-baud signal (Model III ROM, its writer at 3335): one cycle a bit,
+ * a positive half then a negative half, so a rising edge starts every bit.
+ * A 1 lasts about 376 µs and a 0 about 752 µs, and the reader times the gap
+ * between rising edges against a threshold between them. A 1500-baud tape
+ * starts with 256 leader bytes of 0x55 and the sync byte 0x7F; after it,
+ * every byte goes out as a 0 start bit then its eight bits, MSB first. The
+ * `.cas` keeps that bit stream as it is, start bits included, so past the
+ * sync byte its bytes are not byte-aligned to the data.
+ *
  * What is on a tape, after the sync byte (trs-80.com file formats page):
  *
  *   SYSTEM  0x55, a 6-character name, then blocks of 0x3C, a length (0 means
@@ -49,8 +58,12 @@ const LEAD_IN = Math.round(500_000 * US);
 /** The 500-baud leader and sync byte. */
 export const CAS_LEADER = 0x00;
 export const CAS_SYNC = 0xA5;
-/** A 1500-baud file's first byte. */
+/** A 1500-baud file's first byte, and its sync byte. */
 export const CAS_HIGH_LEADER = 0x55;
+export const CAS_HIGH_SYNC = 0x7F;
+/** 1500 baud: the halves of a 1 and of a 0. */
+const HIGH_ONE_HALF = Math.round(188 * US);
+const HIGH_ZERO_HALF = Math.round(376 * US);
 
 /** What one file on a tape is, as far as the bytes after its sync say. */
 export interface Trs80CasFile {
@@ -147,17 +160,38 @@ const describe = (f: Trs80CasFile): { label: string; detail: string } => {
   return { label: 'Data', detail: '' };
 };
 
+/** The 1500-baud signal for a bit stream, MSB first: each bit a high half
+ *  then a low half (lengths alternating, starting high). */
+function encode1500(bytes: Uint8Array): Uint32Array {
+  const out = new Uint32Array(bytes.length * 16);
+  let n = 0;
+  for (const b of bytes) {
+    for (let bit = 7; bit >= 0; bit--) {
+      const half = (b >> bit) & 1 ? HIGH_ONE_HALF : HIGH_ZERO_HALF;
+      out[n++] = half;
+      out[n++] = half;
+    }
+  }
+  return out;
+}
+
 /**
- * A 500-baud `.cas` image as deck blocks: half a second of silence, then a
- * block of pulses per file. The files play as one unbroken signal, as they
- * were recorded: where one file ends and the next one's leader begins is only
- * a guess when the first ends in zero bytes (splitCasFiles), so a gap there
- * could cut a file short. Throws for a 1500-baud image, which only a Model III
- * can read.
+ * A `.cas` image as deck blocks: half a second of silence, then the signal.
+ * A 500-baud image gets a block of pulses per file. The files play as one
+ * unbroken signal, as they were recorded: where one file ends and the next
+ * one's leader begins is only a guess when the first ends in zero bytes
+ * (splitCasFiles), so a gap there could cut a file short. A 1500-baud image
+ * is one block; only a Model III reads one (`highSpeed`), so it throws
+ * otherwise.
  */
-export function parseTrs80Cas(data: Uint8Array): TapeBlock[] {
+export function parseTrs80Cas(data: Uint8Array, highSpeed = false): TapeBlock[] {
   if (isHighSpeedCas(data)) {
-    throw new Error('This is a 1500-baud tape, which only a Model III can read');
+    if (!highSpeed) throw new Error('This is a 1500-baud tape, which only a Model III can read');
+    return [
+      { kind: 'csw', pulses: Uint32Array.of(LEAD_IN), startLevel: 0, role: 'tone', label: 'Silence' },
+      { kind: 'csw', pulses: encode1500(data), startLevel: 1, role: 'data', label: '1500 baud', detail: 'Model III high speed: answer H at Cass?' },
+      { kind: 'pause', duration: 500 },
+    ];
   }
   const files = splitCasFiles(data);
   const blocks: TapeBlock[] = [];
@@ -224,4 +258,59 @@ export function decodeTrs80Recording(pulses: ArrayLike<number>, tPerMs: number):
   }
   if (files.length === 0) return null;
   return Uint8Array.from(files.flat());
+}
+
+/**
+ * Read back a 1500-baud recording. `pulses` are the T-states at which each
+ * positive swing began: the writer ends every bit by swinging positive, so
+ * the gap from one to the next is one bit, short for a 1 and long for a 0
+ * (the threshold sits between 376 and 752 µs). A gap of more than 8 ms ends
+ * a run. The first bit of a run is lost (it started from rest), which the
+ * leader can spare: each run is re-framed on its sync byte 0x7F and written
+ * as 256 leader bytes, the sync, then the bits after it as they came, start
+ * bits included, packed MSB first and padded with zeros. Null when nothing
+ * was written.
+ */
+export function decodeTrs80HighRecording(pulses: ArrayLike<number>, tPerMs: number): Uint8Array | null {
+  const gap = 8 * tPerMs;
+  const threshold = 0.564 * tPerMs;
+  const files: number[][] = [];
+  let i = 0;
+  while (i + 1 < pulses.length) {
+    const bits: number[] = [];
+    for (; i + 1 < pulses.length; i++) {
+      const dt = pulses[i + 1] - pulses[i];
+      if (dt > gap) { i++; break; }
+      bits.push(dt < threshold ? 1 : 0);
+    }
+    // The sync byte: 0x7F after at least a byte of leader.
+    let sync = -1;
+    for (let b = 8; b + 8 <= bits.length; b++) {
+      let v = 0;
+      for (let k = 0; k < 8; k++) v = (v << 1) | bits[b + k];
+      if (v === CAS_HIGH_SYNC) { sync = b + 8; break; }
+    }
+    if (sync < 0 || sync >= bits.length) continue;
+    const out: number[] = new Array(256).fill(CAS_HIGH_LEADER);
+    out.push(CAS_HIGH_SYNC);
+    for (let b = sync; b < bits.length; b += 8) {
+      let v = 0;
+      for (let k = 0; k < 8; k++) v = (v << 1) | (bits[b + k] ?? 0);
+      out.push(v);
+    }
+    files.push(out);
+  }
+  if (files.length === 0) return null;
+  return Uint8Array.from(files.flat());
+}
+
+/** True when a recording's pulses come faster than 500 baud's 1 ms. */
+export function isHighSpeedRecording(pulses: ArrayLike<number>, tPerMs: number): boolean {
+  let fast = 0, slow = 0;
+  for (let i = 1; i < Math.min(pulses.length, 257); i++) {
+    const dt = pulses[i] - pulses[i - 1];
+    if (dt < 0.9 * tPerMs) fast++;
+    else if (dt < 8 * tPerMs) slow++;
+  }
+  return fast > slow;
 }

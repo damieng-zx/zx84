@@ -1,16 +1,17 @@
 # Plan: Tandy TRS-80 Model I and Model III
 
-Status: **phases 1 and 2 committed** (1b907c42) and **phase 3a built**
-(uncommitted) on `feature/trs80`, in the sibling worktree `F:/src/zx/zx84-trs80`
-cut from `dev` at d3955005. The Model I boots Level II to `READY` and runs typed
+Status: **phases 1 and 2 committed** (1b907c42), **phase 3a committed**
+(97dae02f) and **phase 3b built** (uncommitted) on `feature/trs80`, in the
+sibling worktree `F:/src/zx/zx84-trs80` cut from `dev` at d3955005. The Model I boots Level II to `READY` and runs typed
 BASIC. Its cassette works both ways through the ROM's own CLOAD, SYSTEM and
 CSAVE (`.cas`, `.wav`, and saving to `.cas`); `/CMD` and tokenised `.bas` files
 load straight in; the cassette output is the beeper; and `.trs80state`
 snapshots save and load. Text uses the real MCM6670P character generator. Phase
 3a adds the Expansion Interface (48K, the 40 Hz clock, the FD1771 and four
 drives) and JV1/JV3/DMK disks: LDOS 5.3.1 boots, lists and copies between
-drives. Only `trs80m1` exists so far: `trs80m3` arrives with phase 3b. When the
-machine lands, this file becomes `docs/machines/trs-80.md`, written to
+drives. Phase 3b adds the Model III (`trs80m3`): its ROM boots to BASIC, the
+cassette works at 500 and 1500 baud, and LDOS 5.3.1 boots from a JV3
+double-density disk, lists and copies. When the machine lands, this file becomes `docs/machines/trs-80.md`, written to
 [`TEMPLATE.md`](../machines/TEMPLATE.md). Follow
 [`docs/adding-a-machine.md`](../adding-a-machine.md) for the definition of done.
 
@@ -95,9 +96,12 @@ ORs on demand.
   `NOT(bit 5 OR bit 7)`, so a stock machine cannot show lower case. A
   "lowercase mod" option (the extra RAM bit plus a replacement character ROM)
   is phase 4.
-- **Model III:** 64 cells of 8 dots × 12 lines = 512×192. Port `EC` bit 3
-  selects the alternate 64-glyph bank for codes `C0–FF`. Which polarity gives
-  katakana needs **verify**: the manual says only "1 enables alternate".
+- **Model III:** 64 cells of 8 dots × 12 lines = 512×192. The character
+  generator holds 256 glyphs of 8 rows: `00–7F` text, `80–BF` special
+  symbols, `C0–FF` the yen sign and katakana. Port `EC` bit 3 picks which of
+  the last two banks codes `C0–FF` show. **Settled (3b):** set shows the
+  special symbols. The ROM sets the bit at power-up (its copy of the port at
+  `4210` starts as `28`), and a US machine starts on the symbols.
 - **Both:** 32-column mode (port `FF` bit 3 on the Model I, `EC` bit 2 on the
   Model III) halves the dot clock and shows only the even addresses. Codes
   `80–BF` draw a 2×3 block cell (bit 0 upper left … bit 5 lower right). On the
@@ -132,9 +136,17 @@ The cassette flip-flop is set by an input pulse and cleared by any `OUT` to
 | `F8` | printer data | printer status: 7 busy, 6 paper out, 5 select, 4 fault |
 | `FF` | bits 1–0 cassette level | 7 500-baud flip-flop, 5–1 `EC` readback, 0 1500-baud data; clears the cassette INTs |
 
-Two **verify** items here:
-- *(emu)* xtrs puts the I/O bus at status bit 7, against the manual's bit 3.
-- The `EC` motor bit's polarity: trs-80.com says 0 = on, the manual says 1 = on.
+Settled against the ROM in 3b:
+- The `EC` motor bit is 1 = on: the ROM ORs in `02` to start the tape (`31E8`)
+  and ANDs it out to stop (`31C7`).
+- `E0` reads active low, and the IM 1 handler (`35C2`) shifts the bits out from
+  bit 0: 0 cassette rise, 1 fall, 2 clock, 3 to `403D`, 4–5 RS-232, 6–7 to
+  `4040`/`4043`. Which of 3 and 7 is the I/O bus is still open (xtrs says 7,
+  the manual 3); nothing here raises either.
+- `E4` bit 5 reads 0 while the reset button is down: the NMI handler (`3039`)
+  restarts at `0000` then.
+- RS-232 not fitted reads `FF` at `EA`, which is how the ROM tells (`35FC`).
+- Port `FF` bits 6–1 read 1 here; the manual's table is unreadable.
 
 ### Interrupts
 
@@ -150,8 +162,11 @@ Two **verify** items here:
   It is masked by `E0` bit 2 and cleared by reading `EC`. The cassette 1500-baud
   edges and the UART also go to INT. FDC INTRQ and the motor time-out go to NMI.
   DRQ is not an interrupt: writing `F4` with bit 6 set holds the CPU in WAIT
-  until INTRQ, DRQ, reset or a ~1 ms watchdog. The ROM's IM-1 dispatcher sits
-  at `3018`; confirm the mode from the ROM itself.
+  until INTRQ, DRQ, reset or a ~1 ms watchdog. **Settled (3b):** the ROM runs
+  IM 1 (`3455`); `0038` jumps through `4012` to the dispatcher at `35C2`. The
+  boot reads its sector with `INI` after each `OUT F4,C1`, and the
+  controller's INTRQ NMI ends the loop (`3502`). The clock latches only while
+  enabled in the mask, and reading `EC` acknowledges it.
 
 ### Cassette
 
@@ -161,7 +176,13 @@ Two **verify** items here:
 | 500 (Level II, Model III "L") | 2 ms cell: clock pulse, then a second pulse 1 ms later for a 1 (pulse ≈128 µs + 128 µs *(emu)*) | 256 × `00` / `A5` |
 | 1500 (Model III "H") | one square cycle per bit: 1 ≈ 376 µs, 0 ≈ 752 µs (1320–2680 Hz) | 256 × `55` / `7F` |
 
-The Model III asks `Cass?` at power-up to choose between L and H.
+The Model III asks `Cass?` at power-up to choose between L and H. **Built
+(3b):** the 1500-baud writer (`3335`) sends each bit as a positive half then a
+negative half, so a rising edge starts every bit, and the reader (`32DA`)
+times rising edges by interrupt (`E0` bit 0) against a threshold. After the
+leader and sync, every byte goes out as a 0 start bit and eight bits, and the
+`.cas` keeps that stream as it is. A recording is told 500 from 1500 baud by
+its pulse spacing when it is saved.
 
 **`.cas` (Tim Mann / xtrs):** the decoded bit stream, MSB first, leader and sync
 included, no header. A 1500-baud file starts with `55`, and the extra 0 bit after
@@ -341,7 +362,22 @@ Split in two. **3a (built, uncommitted): Model I disks.**
   `COPY` to drive :1. The test is `tests/trs80/trs80-disk.test.ts`.
 - Not tried yet: TRSDOS 2.3, a DMK copy-protected title, and a browser check.
 
-**3b (next): the Model III**, as below.
+**3b (built, uncommitted): the Model III.**
+- `variants.ts` holds what differs per model (clock, line, cell width, ROM and
+  character generator sizes, RAM, ROM sources); `model3-board.ts` holds ports
+  `E0`/`E4`/`EC`/`F0–F4`/`F8`, the clock, the NMI gate and the FD1793.
+- 14K ROM with `37E8–37E9` the printer status, 8-bit video RAM, 48K, the 2K
+  character generator in 8×12 cells.
+- The drives are an option, as on the Model I: until a disk goes in, `F0–F3`
+  read `FF` and the ROM goes straight to `Cass?`. With them fitted and drive
+  :0 empty, BREAK is held at power-up, or the ROM asks `Diskette?`.
+- Verified with the real ROM: BASIC with 48K, 30 clock interrupts a second,
+  CSAVE/CLOAD at both speeds, and LDOS 5.3.1 (`ld3-531.dsk`, JV3 MFM): boot,
+  `DIR`, `COPY`, a snapshot round trip. Tests: `tests/trs80/trs80-model3.test.ts`.
+- Not yet: TRSDOS 1.3, the motor time-out NMI against a DOS that uses it, a
+  browser check, and the right SHIFT key (row 7 bit 1).
+
+The original 3b brief:
 
 - The Model III variant:
   - 14K ROM and 2K char ROM;

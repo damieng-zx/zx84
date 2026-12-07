@@ -1,5 +1,6 @@
 /**
- * Trs80Machine — the Tandy TRS-80 Model I with Level II BASIC.
+ * Trs80Machine — the Tandy TRS-80 Model I with Level II BASIC, and the
+ * Model III (variants.ts says what differs).
  *
  * A Z80 at 1.774 MHz, 12K of ROM, a memory-mapped keyboard and 1K of
  * memory-mapped video RAM (64 × 16 characters), 16K of RAM and one I/O port
@@ -12,6 +13,11 @@
  * they can be saved as a `.cas`. The cassette output is also the machine's
  * only sound. `/CMD` and tokenised BASIC files go straight into memory once
  * BASIC is at READY (programs.ts).
+ *
+ * The Model III puts its 14K ROM, 8-bit video RAM and 48K under the same map,
+ * and moves the rest onto ports: the interrupt and NMI masks, a 30 Hz clock
+ * and the FD1793 (model3-board.ts). Its clock interrupts in IM 1, and the
+ * controller's INTRQ arrives as an NMI.
  */
 
 import { Z80 } from '@/cores/z80.ts';
@@ -35,19 +41,20 @@ import { Trs80Memory } from './memory.ts';
 import { Trs80Keyboard } from './keyboard.ts';
 import { Trs80Cassette } from './cassette.ts';
 import { Trs80Expansion } from './expansion.ts';
+import { Trs80M3Board } from './model3-board.ts';
 import { installTrs80MemoryHooks, wireTrs80PortIO } from './io.ts';
-import { renderTextRow, Trs80Font, TRS80_PAPER } from './video.ts';
+import { renderTextRow, Trs80Font, TRS80_PAPER, type Trs80RowLayout } from './video.ts';
 import { relinkBasic, type Trs80CmdModule } from './programs.ts';
+import { trs80Variant, type Trs80Variant } from './variants.ts';
 import {
   TRS80_ACTIVE_HEIGHT, TRS80_BORDER_LEFT, TRS80_BORDER_TOP, TRS80_CELL_HEIGHT,
-  TRS80_CELL_WIDTH, TRS80_COLS, TRS80_M1_CPU_CLOCK, TRS80_M1_LINES_PER_FRAME,
-  TRS80_M1_T_PER_FRAME, TRS80_M1_T_PER_LINE, TRS80_ROWS, TRS80_SCREEN_HEIGHT,
-  TRS80_SCREEN_WIDTH, TRS80_VIDEO_BASE, TRS80_M1_ROM_SIZE,
+  TRS80_COLS, TRS80_ROWS, TRS80_SCREEN_HEIGHT, TRS80_VIDEO_BASE,
 } from './constants.ts';
 
 /** Level II BASIC's pointers: where the program starts (TXTTAB) and the three
  *  that sit just past its end marker until variables are made (VARTAB,
- *  ARYTAB, STREND). Read off the ROM's own bookkeeping after typing a line. */
+ *  ARYTAB, STREND). Read off the ROM's own bookkeeping after typing a line.
+ *  Model III BASIC keeps them at the same addresses. */
 const TXTTAB = 0x40A4;
 const END_POINTERS = [0x40F9, 0x40FB, 0x40FD] as const;
 
@@ -65,6 +72,8 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   protected get audioChip(): AY3891x { return this.ay; }
   readonly kind: MachineKind = 'trs80';
   readonly model: Trs80Model;
+  /** What this model is made of (variants.ts). */
+  readonly variant: Trs80Variant;
   /** Operator's panel (shell / MCP) — null when running headless. */
   host: MachineHost | null = null;
   readonly services: Trs80Services;
@@ -73,8 +82,10 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   readonly keyboard: Trs80Keyboard;
   readonly memory: Trs80Memory;
   readonly cassette: Trs80Cassette;
-  /** The Expansion Interface: RAM, the FD1771, the interrupt latch. */
+  /** The Model I's Expansion Interface: RAM, the FD1771, the interrupt latch. */
   readonly expansion: Trs80Expansion;
+  /** The Model III's ports, interrupts and FD1793 (idle on a Model I). */
+  readonly board = new Trs80M3Board();
   readonly font = new Trs80Font();
   readonly ay: AY3891x;
   readonly mixer: AudioMixer;
@@ -87,35 +98,43 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   /** Per-frame activity for the status-bar LEDs. */
   readonly activity = { keyboardReads: 0, tapeReads: 0, soundToggled: false, fdcAccesses: 0 };
 
+  /** How the screen's cells are drawn. */
+  private readonly layout: Trs80RowLayout;
+
   /** Frames BREAK stays held after a reset (see resetHardware). */
   private breakHeldFrames = 0;
   /** The longest a power-up BREAK is held if the ROM never reads it (it
    *  is let go on the read, see Trs80Keyboard.holdPowerUpBreak). Level II
-   *  reads it about five frames in. */
+   *  reads it about five frames in; the Model III ROM about one. */
   private static readonly BREAK_HOLD_FRAMES = 30;
 
   private pending: PendingProgram | null = null;
   private pendingFrames = 0;
   private pendingEnterHeld = 0;
 
-  private readonly _pixels = new Uint8Array(TRS80_SCREEN_WIDTH * TRS80_SCREEN_HEIGHT * 4);
-  private readonly _pixels32 = new Uint32Array(this._pixels.buffer);
+  private readonly _pixels: Uint8Array;
+  private readonly _pixels32: Uint32Array;
   get pixels(): Uint8Array { return this._pixels; }
 
-  get tStatesPerFrame(): number { return TRS80_M1_T_PER_FRAME; }
+  get tStatesPerFrame(): number { return this.variant.tPerFrame; }
 
   constructor(model: Trs80Model, display?: IScreenRenderer | null) {
     super();
     this.model = model;
+    const v = this.variant = trs80Variant(model);
+    this.layout = { cellWidth: v.cellWidth, screenWidth: v.screenWidth, model3: v.model3 };
+    this._pixels = new Uint8Array(v.screenWidth * TRS80_SCREEN_HEIGHT * 4);
+    this._pixels32 = new Uint32Array(this._pixels.buffer);
     this.cpu = new Z80();
     this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
     this.keyboard = new Trs80Keyboard();
-    this.expansion = new Trs80Expansion(TRS80_M1_CPU_CLOCK);
-    this.memory = new Trs80Memory(this.keyboard, this.expansion);
-    this.cassette = new Trs80Cassette(TRS80_M1_CPU_CLOCK);
-    this.ay = new AY3891x(TRS80_M1_CPU_CLOCK, 48000, 'ABC');
+    this.expansion = new Trs80Expansion(v.cpuClock);
+    this.memory = new Trs80Memory(this.keyboard, this.expansion, v.model3, v.romSize);
+    this.cassette = new Trs80Cassette(v.cpuClock, v.model3);
+    if (v.model3) this.cassette.onEdge = rising => this.board.cassetteEdge(rising);
+    this.ay = new AY3891x(v.cpuClock, 48000, 'ABC');
     this.audio = new Audio();
-    this.mixer = new AudioMixer(TRS80_M1_CPU_CLOCK);
+    this.mixer = new AudioMixer(v.cpuClock);
     this.mixer.beeperGain = 1;  // the cassette output is the only sound
     this.mixer.ayGain = 0;
     this.display = display ?? null;
@@ -130,21 +149,35 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   attachHost(host: MachineHost): void { this.host = host; }
 
   get descriptor(): MachineDescriptor { return trs80Descriptor(this.model); }
-  get frameWidth(): number { return TRS80_SCREEN_WIDTH; }
+  get frameWidth(): number { return this.variant.screenWidth; }
   get frameHeight(): number { return TRS80_SCREEN_HEIGHT; }
-  get cpuClockHz(): number { return TRS80_M1_CPU_CLOCK; }
+  get cpuClockHz(): number { return this.variant.cpuClock; }
 
-  /** MODESEL: 32 double-width characters a line. */
-  get wideMode(): boolean { return this.cassette.wide; }
+  /** MODESEL: 32 double-width characters a line (port 0xFF on the Model I,
+   *  0xEC on the Model III). */
+  get wideMode(): boolean { return this.variant.model3 ? this.board.wide : this.cassette.wide; }
 
   /** The tape is being read: the relay is closed and the deck is moving. */
   get tapeTurboActive(): boolean { return this.tapeTurboEnabled && this.cassette.running; }
 
-  /** The Expansion Interface's FD1771 (the drives pane, floppy sound). */
-  get fdc() { return this.expansion.fdc; }
+  /** The disk controller: the Expansion Interface's FD1771 on a Model I,
+   *  the motherboard's FD1793 on a Model III (the drives pane, floppy sound). */
+  get fdc() { return this.variant.model3 ? this.board.fdc : this.expansion.fdc; }
 
-  /** Plug the Expansion Interface in (or pull it out). Takes effect at once;
-   *  the caller resets the machine if the ROM should see it at power-up. */
+  /** The disk drives are there: the Expansion Interface is plugged in (Model
+   *  I), or the drive option is fitted (Model III). */
+  get disksFitted(): boolean { return this.variant.model3 ? this.board.disksFitted : this.expansion.fitted; }
+
+  /** Fit the disk drives (or take them out): the Expansion Interface on a
+   *  Model I. Takes effect at once; the caller resets the machine if the ROM
+   *  should see them at power-up. */
+  setDisksFitted(on: boolean): void {
+    if (this.variant.model3) this.board.disksFitted = on;
+    else this.expansion.fitted = on;
+  }
+
+  /** Plug the Model I's Expansion Interface in (or pull it out); see
+   *  setDisksFitted. */
   setExpansionFitted(on: boolean): void { this.expansion.fitted = on; }
 
   /** RAM export: video RAM then the RAM fitted. */
@@ -164,13 +197,14 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
 
   // ── Machine: lifecycle ───────────────────────────────────────────────
 
-  /** The Level II ROM (12K), optionally followed by the MCM6670P character
-   *  generator (1K) as the ROM host serves them. A bare 12K ROM keeps the
-   *  stand-in glyphs. */
+  /** The system ROM (Level II 12K, Model III 14K), optionally followed by
+   *  the character generator (1K, 2K) as the ROM host serves them. A bare
+   *  system ROM keeps the stand-in glyphs. */
   loadROM(data: Uint8Array): void {
-    this.memory.loadROM(data.subarray(0, TRS80_M1_ROM_SIZE));
-    const chargen = data.subarray(TRS80_M1_ROM_SIZE);
-    if (!this.font.useRom(chargen)) this.font.useStandIn();
+    const size = this.variant.romSize;
+    this.memory.loadROM(data.subarray(0, size));
+    const chargen = data.subarray(size);
+    if (!this.font.useRom(chargen, this.variant.chargenSize)) this.font.useStandIn();
     this.setStatus('ROM loaded');
   }
 
@@ -188,7 +222,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     const cropX = Math.round(TRS80_BORDER_LEFT * (1 - frac));
     const cropY = Math.round(TRS80_BORDER_TOP * (1 - frac));
     this.display?.setViewport(
-      cropX, cropY, TRS80_SCREEN_WIDTH - cropX * 2, TRS80_SCREEN_HEIGHT - cropY * 2,
+      cropX, cropY, this.variant.screenWidth - cropX * 2, TRS80_SCREEN_HEIGHT - cropY * 2,
     );
   }
 
@@ -198,24 +232,25 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     this.setStatus('Reset');
   }
 
-  /** Power off and on again, leaving the frame loop running. With the
-   *  Expansion Interface fitted and drive 0 empty, BREAK is held so the ROM
-   *  comes up in BASIC; with a disk there, it boots it. */
+  /** Power off and on again, leaving the frame loop running. With the disk
+   *  drives fitted and drive 0 empty, BREAK is held so the ROM comes up in
+   *  BASIC; with a disk there, it boots it. */
   powerCycle(): void {
-    this.resetHardware(this.expansion.fitted && this.fdc.getDiskImage(0) === null);
+    this.resetHardware(this.disksFitted && this.fdc.getDiskImage(0) === null);
   }
 
   /**
    * Power-on state, without stopping the frame loop. `holdBreak` holds BREAK
-   * through the ROM's power-up disk check, as a Model I owner does to reach
-   * BASIC with the Expansion Interface fitted: without it the ROM waits for a
-   * boot sector from drive 0 for ever (see expansion.ts).
+   * through the ROM's power-up disk check, as an owner does to reach BASIC
+   * with the drives fitted: without it a Model I waits for a boot sector from
+   * drive 0 for ever (see expansion.ts), and a Model III asks for a diskette.
    */
   private resetHardware(holdBreak = false): void {
     this.cpu.reset();
     this.memory.reset();
     this.keyboard.reset();
     this.expansion.reset(this.cpu.tStates);
+    this.board.reset();
     this.breakHeldFrames = 0;
     if (holdBreak) {
       this.keyboard.holdPowerUpBreak();
@@ -238,7 +273,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   /** Reset, answer MEMORY SIZE? with ENTER, and load the program once BASIC
    *  says READY — what a user would do before SYSTEM or CLOAD. */
   injectCmd(module: Trs80CmdModule, name: string): void {
-    this.resetHardware(this.expansion.fitted);
+    this.resetHardware(this.disksFitted);
     this.pending = { kind: 'cmd', module, name };
     this.pendingFrames = 0;
   }
@@ -246,7 +281,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   injectBasic(file: Uint8Array, name: string): void {
     // Relink now so a file that cannot be laid out fails the mount, not later.
     relinkBasic(file, 0x42E9);
-    this.resetHardware(this.expansion.fitted);
+    this.resetHardware(this.disksFitted);
     this.pending = { kind: 'bas', file, name };
     this.pendingFrames = 0;
   }
@@ -266,8 +301,9 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     }
     const text = trs80ScreenText(this.memory.getVram(), this.wideMode);
     const last = text.split('\n').filter(l => l.trim() !== '').pop() ?? '';
-    // The cursor (an underscore) sits after the prompt.
-    if (/MEMORY SIZE\?/.test(last)) {
+    // The cursor (an underscore) sits after the prompt. The Model III asks
+    // "Cass?" (ENTER takes its default) and then "Memory Size?".
+    if (/MEMORY SIZE\?|Cass\?/i.test(last)) {
       this.keyboard.charDown('\n');
       this.pendingEnterHeld = 3;
       return;
@@ -310,8 +346,8 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
-      cyclesPerLine: TRS80_M1_T_PER_LINE,
-      linesPerFrame: TRS80_M1_LINES_PER_FRAME,
+      cyclesPerLine: this.variant.tPerLine,
+      linesPerFrame: this.variant.linesPerFrame,
       displayStart: 0,
       note: 'line 0 is the first of the 192 visible lines; each 12-line character row is drawn whole when the CPU reaches its last line, so a video RAM write shows from the character row it is made in',
     };
@@ -321,11 +357,14 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
    * Run one 60 Hz field, line by line. Nothing interrupts the Z80 on a Model I
    * without the Expansion Interface, so the loop steps the CPU, keeps the tape
    * and the sound up with it, and draws each character row once the beam has
-   * passed its last line.
+   * passed its last line. The Expansion Interface's latch, or the Model III's
+   * INT and NMI gates, are looked at after every instruction.
    */
   protected runFrame(): void {
-    const resumed = this.openFrame(TRS80_M1_T_PER_FRAME);
+    const v = this.variant;
+    const resumed = this.openFrame(v.tPerFrame);
     if (!resumed) {
+      if (v.model3) this.board.vsync();
       this.activity.keyboardReads = 0;
       this.activity.tapeReads = 0;
       this.activity.soundToggled = false;
@@ -340,11 +379,14 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     const cpu = this.cpu;
     const cassette = this.cassette;
     const expansion = this.expansion;
+    const board = this.board;
+    const model3 = v.model3;
+    const tPerLine = v.tPerLine;
     const skipAudio = this.speedMultiplier !== 1 || this.tapeTurboActive;
 
-    for (; this.fLine < TRS80_M1_LINES_PER_FRAME; this.fLine++) {
+    for (; this.fLine < v.linesPerFrame; this.fLine++) {
       const line = this.fLine;
-      const lineEnd = this.frameStartT + (line + 1) * TRS80_M1_T_PER_LINE;
+      const lineEnd = this.frameStartT + (line + 1) * tPerLine;
       while (cpu.tStates < lineEnd) {
         if (this.checkStops(cpu.pc)) {
           this.midFrame = true;
@@ -356,11 +398,17 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
         const level = cassette.audioLevel;
         cpu.step();
         const stopped = this.afterInsn();
-        // INT is level-triggered from the Expansion Interface's latch; the
-        // acknowledge counts with the instruction for the audio below.
-        if (!stopped && expansion.fitted) {
-          expansion.advanceTo(cpu.tStates);
-          if (expansion.intLine) cpu.interrupt();
+        // INT is level-triggered from the Expansion Interface's latch or the
+        // Model III's mask; NMI is the Model III's edge. The acknowledge
+        // counts with the instruction for the audio below.
+        if (!stopped) {
+          if (model3) {
+            if (board.takeNmi()) cpu.nmi();
+            else if (board.intLine) cpu.interrupt();
+          } else if (expansion.fitted) {
+            expansion.advanceTo(cpu.tStates);
+            if (expansion.intLine) cpu.interrupt();
+          }
         }
         cassette.advanceTo(cpu.tStates);
         if (!skipAudio) {
@@ -377,7 +425,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
       }
       if (line < TRS80_ACTIVE_HEIGHT && (line + 1) % TRS80_CELL_HEIGHT === 0) {
         renderTextRow(this._pixels32, this.memory.getVram(), this.font,
-          Math.floor(line / TRS80_CELL_HEIGHT), this.wideMode);
+          Math.floor(line / TRS80_CELL_HEIGHT), this.wideMode, this.layout, board.kana);
       }
     }
     if (skipAudio) this.mixer.discardPending();
@@ -398,11 +446,12 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     w.section('MEM ', () => { w.raw(this.memory.getVram()); w.raw(this.memory.getRamBuffer()); });
     w.section('PORT', () => { w.u8(this.cassette.portOut); w.u8(this.cassette.latch ? 1 : 0); });
     w.section('EXPN', () => this.expansion.saveState(w));
+    w.section('BORD', () => this.board.saveState(w));
     w.section('MEDA', () => {
       w.bool(withMedia);
       if (withMedia) this.services.disks.saveState(w);
     });
-    w.section('FDC ', () => this.expansion.fdc.saveState(w));
+    w.section('FDC ', () => this.fdc.saveState(w));
   }
 
   /** Restore a state written by {@link saveState}. The frame loop must be stopped. */
@@ -424,12 +473,14 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
       this.cassette.latch = s.u8() !== 0;
     }
     this.expansion.loadState(r.section('EXPN'));
+    this.board.loadState(r.section('BORD'));
+    if (this.variant.model3) this.cassette.restoreMotor(this.board.cassetteMotor);
     {
       // The disks first: a transfer in flight finds its track and sector in them.
       const s = r.section('MEDA');
       if (s.bool()) this.services.disks.loadState(s);
     }
-    this.expansion.fdc.loadState(r.section('FDC '));
+    this.fdc.loadState(r.section('FDC '));
     this.midFrame = false;
     this.pending = null;
     this.clearInterrupts();
@@ -455,17 +506,18 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   }
 
   ocrScreenStyled(): OcrResult {
-    return trs80OcrResult(trs80ScreenCells(this.memory.getVram(), this.wideMode));
+    return trs80OcrResult(trs80ScreenCells(this.memory.getVram(), this.wideMode), this.variant.cellWidth);
   }
 
   /** Blank the cells the TEXT overlay has taken over. */
   blankTextCells(result: OcrResult): void {
-    const cellW = TRS80_CELL_WIDTH * (this.wideMode ? 2 : 1);
+    const cellW = this.variant.cellWidth * (this.wideMode ? 2 : 1);
+    const screenWidth = this.variant.screenWidth;
     for (let row = 0; row < result.rows; row++) {
       for (let col = 0; col < result.cols; col++) {
         if (!result.mask[row * result.cols + col]) continue;
         for (let line = 0; line < TRS80_CELL_HEIGHT; line++) {
-          const start = (TRS80_BORDER_TOP + row * TRS80_CELL_HEIGHT + line) * TRS80_SCREEN_WIDTH
+          const start = (TRS80_BORDER_TOP + row * TRS80_CELL_HEIGHT + line) * screenWidth
             + TRS80_BORDER_LEFT + col * cellW;
           this._pixels32.fill(TRS80_PAPER, start, start + cellW);
         }

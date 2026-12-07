@@ -1,5 +1,5 @@
 /**
- * TRS-80 Model I memory decode:
+ * TRS-80 memory decode. The Model I:
  *
  *   0000-2FFF  Level II BASIC ROM (three 4K ROMs)
  *   3000-37FF  nothing fitted: reads 0xFF, except 37E0-37EF when the
@@ -13,34 +13,62 @@
  *              the ROM's MEMORY SIZE probe finds the top. The Expansion
  *              Interface adds 32K at 8000-FFFF.
  *
+ * The Model III (Technical Reference Manual) differs below 0x3800 and in the
+ * video RAM:
+ *
+ *   0000-37FF  ROM A, B and C (14K), except 37E8-37E9, which read the printer
+ *              status as a Model I's do (the same port as IN 0xF8)
+ *   3C00-3FFF  video RAM, all eight bits stored
+ *   4000-FFFF  48K RAM
+ *
  * Writes to ROM, the keyboard and empty space are dropped.
  */
 
 import type { IMachineMemory } from '@/machines/machine.ts';
 import {
   TRS80_EI_BASE, TRS80_EI_END, TRS80_EI_RAM_SIZE, TRS80_KEYBOARD_BASE, TRS80_M1_RAM_SIZE,
-  TRS80_M1_ROM_SIZE, TRS80_RAM_BASE, TRS80_VIDEO_BASE,
+  TRS80_RAM_BASE, TRS80_VIDEO_BASE, TRS80_M3_RAM_SIZE,
 } from './constants.ts';
 import type { Trs80Expansion } from './expansion.ts';
 import type { Trs80Keyboard } from './keyboard.ts';
 import { storeVideoByte } from './video.ts';
 
+/** Printer status with nothing on the port: selected, no fault, not busy. */
+export const TRS80_PRINTER_READY = 0x30;
+/** The Model III's memory-mapped printer status. */
+const M3_PRINTER_STATUS = 0x37E8;
+
 export class Trs80Memory implements IMachineMemory {
-  private rom = new Uint8Array(TRS80_M1_ROM_SIZE).fill(0xFF);
+  private rom: Uint8Array;
   private readonly vram = new Uint8Array(0x400);
-  /** Room for the most RAM a Model I takes; `ramSize` is how much answers. */
+  /** Room for the most RAM the model takes; `ramSize` is how much answers. */
   private readonly ram = new Uint8Array(TRS80_EI_RAM_SIZE);
+  /** Where ROM ends: 0x3000 on the Model I, 0x3800 on the Model III. */
+  private readonly romSize: number;
 
-  constructor(private readonly keyboard: Trs80Keyboard, private readonly expansion: Trs80Expansion) {}
+  constructor(
+    private readonly keyboard: Trs80Keyboard,
+    private readonly expansion: Trs80Expansion,
+    /** The Model III's decode (see the header). */
+    private readonly model3: boolean,
+    romSize: number,
+  ) {
+    this.romSize = romSize;
+    this.rom = new Uint8Array(romSize).fill(0xFF);
+  }
 
-  /** Bytes of RAM fitted from 0x4000: 16K, or 48K with the Expansion Interface. */
-  get ramSize(): number { return this.expansion.fitted ? TRS80_EI_RAM_SIZE : TRS80_M1_RAM_SIZE; }
+  /** Bytes of RAM fitted from 0x4000: on the Model I 16K, or 48K with the
+   *  Expansion Interface; on the Model III 48K. */
+  get ramSize(): number {
+    if (this.model3) return TRS80_M3_RAM_SIZE;
+    return this.expansion.fitted ? TRS80_EI_RAM_SIZE : TRS80_M1_RAM_SIZE;
+  }
 
-  /** Install the Level II ROM. A short image leaves the rest reading 0xFF,
-   *  as an empty socket does. */
+  /** Install the system ROM. A short image leaves the rest reading 0xFF, as
+   *  an empty socket does. */
   loadROM(data: Uint8Array): void {
-    const rom = new Uint8Array(TRS80_M1_ROM_SIZE).fill(0xFF);
-    rom.set(data.subarray(0, Math.min(data.length, TRS80_M1_ROM_SIZE)));
+    const rom = new Uint8Array(this.romSize).fill(0xFF);
+    rom.set(data.subarray(0, Math.min(data.length, this.romSize)));
     this.rom = rom;
   }
 
@@ -69,9 +97,12 @@ export class Trs80Memory implements IMachineMemory {
       const off = addr - TRS80_RAM_BASE;
       return off < this.ramSize ? this.ram[off] : 0xFF;
     }
-    if (addr < TRS80_M1_ROM_SIZE) return this.rom[addr];
     if (addr >= TRS80_VIDEO_BASE) return this.vram[addr - TRS80_VIDEO_BASE];
     if (addr >= TRS80_KEYBOARD_BASE) return this.keyboard.read(addr);
+    if (addr < this.romSize) {
+      if (this.model3 && (addr & 0xFFFE) === M3_PRINTER_STATUS) return TRS80_PRINTER_READY;
+      return this.rom[addr];
+    }
     if (addr >= TRS80_EI_BASE && addr < TRS80_EI_END && this.expansion.fitted) return this.expansion.read(addr);
     return 0xFF;
   }
@@ -93,7 +124,10 @@ export class Trs80Memory implements IMachineMemory {
       if (off < this.ramSize) this.ram[off] = val & 0xFF;
       return;
     }
-    if (addr >= TRS80_VIDEO_BASE) { this.vram[addr - TRS80_VIDEO_BASE] = storeVideoByte(val); return; }
+    if (addr >= TRS80_VIDEO_BASE) {
+      this.vram[addr - TRS80_VIDEO_BASE] = this.model3 ? val & 0xFF : storeVideoByte(val);
+      return;
+    }
     if (addr >= TRS80_EI_BASE && addr < TRS80_EI_END && this.expansion.fitted) this.expansion.write(addr, val);
   }
 
@@ -115,7 +149,8 @@ export class Trs80Memory implements IMachineMemory {
   readonly ramBankCount = 1;
 
   /** Power-on video RAM is whatever the chips wake up holding; spaces stand in
-   *  for it (a stored 0x00 could not exist: the bit-6 rule makes it 0x40). */
+   *  for it (on a Model I a stored 0x00 could not exist: the bit-6 rule makes
+   *  it 0x40). */
   reset(): void {
     this.vram.fill(0x20);
     this.ram.fill(0);

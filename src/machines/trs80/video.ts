@@ -1,6 +1,7 @@
 /**
- * TRS-80 Model I video: 1K of video RAM at 0x3C00 shown as 64 × 16 characters
- * (or 32 × 16 double-width), 6 dots × 12 lines a cell.
+ * TRS-80 video: 1K of video RAM at 0x3C00 shown as 64 × 16 characters (or
+ * 32 × 16 double-width), 12 lines a cell: 6 dots wide on the Model I, 8 on
+ * the Model III.
  *
  * Seven-bit video RAM. A stock Model I fits only seven RAM chips (D0-D5 and
  * D7). Bit 6 is not stored: NOR gate Z30 makes it from bits 5 and 7, so it is
@@ -18,12 +19,23 @@
  * 8 rows, a 5 × 7 matrix under a blank top row. The ROM image fetched after
  * the Level II ROM is that chip; with a bare 12K ROM the glyphs fall back to
  * a stand-in, the MC6847's internal 5 × 7 set. See `Trs80Font`.
+ *
+ * The Model III stores all eight bits, so it shows lower case. Its character
+ * generator (MCM68A316E, Radio Shack part 8044316) has 256 glyphs of 8 rows,
+ * 8 dots wide: 0x00-0x7F are the text codes, and video codes 0xC0-0xFF show
+ * one of two 64-glyph banks, the special symbols at glyphs 0x80-0xBF or the
+ * alternate set at 0xC0-0xFF (the yen sign and katakana), chosen by port 0xEC
+ * bit 3. The manual says only "1 enables alternate", but the ROM sets that
+ * bit at power-up (its copy of the port, 4210, starts at 0x28), and a US
+ * machine starts on the special symbols: so the bit set shows them, and the
+ * bit clear the katakana. Codes 0x80-0xBF are block graphics as on the
+ * Model I, each block 4 dots wide.
  */
 
 import { MC6847_FONT } from '@/cores/mc6847-font.ts';
 import {
   TRS80_BORDER_LEFT, TRS80_BORDER_TOP, TRS80_CELL_HEIGHT, TRS80_CELL_WIDTH,
-  TRS80_COLS, TRS80_SCREEN_WIDTH, MCM6670P_SIZE,
+  TRS80_COLS, MCM6670P_SIZE, TRS80_M3_CHARGEN_SIZE,
 } from './constants.ts';
 
 /** The byte a stock Model I's video RAM holds after a CPU write of `val`:
@@ -37,29 +49,34 @@ export const TRS80_INK = 0xffffffff;
 export const TRS80_PAPER = 0xff000000;
 
 /**
- * Glyph rows for the 128 character-generator codes: 12 row bytes each, one
- * per scanline of the cell, dots in bits 7 → 2 (6 dots, the leftmost in
- * bit 7).
+ * Glyph rows for the character generator: 12 row bytes a glyph, one per
+ * scanline of the cell, the leftmost dot in bit 7 (6 dots in bits 7 → 2 on
+ * the Model I, 8 dots on the Model III).
  *
- * The MCM6670P holds 8 rows a glyph, the 6 dot columns right-aligned in each
- * byte (bit 5 the leftmost). Its three row inputs take the cell's line count,
- * so lines 0-7 show ROM rows 0-7 and lines 8-11 are blank: the gap between
- * text rows.
+ * Both chips hold 8 rows a glyph. Their row inputs take the cell's line
+ * count, so lines 0-7 show ROM rows 0-7 and lines 8-11 are blank: the gap
+ * between text rows. The MCM6670P (Model I, 128 glyphs) has its 6 dot
+ * columns right-aligned in each byte (bit 5 the leftmost); the Model III's
+ * 8044316 (256 glyphs) uses all 8 bits.
  */
 export class Trs80Font {
-  readonly rows = new Uint8Array(128 * TRS80_CELL_HEIGHT);
+  readonly rows = new Uint8Array(256 * TRS80_CELL_HEIGHT);
   /** Whether a real character-generator dump is fitted. */
   real = false;
 
   constructor() { this.useStandIn(); }
 
-  /** Fit a dump of the MCM6670P (1K). Anything else keeps the stand-in. */
-  useRom(data: Uint8Array): boolean {
-    if (data.length !== MCM6670P_SIZE) return false;
+  /** Fit a dump of the model's character generator: the MCM6670P (1K) by
+   *  default, or the Model III's 8044316 (2K) when `size` says so. Anything
+   *  else keeps the stand-in. */
+  useRom(data: Uint8Array, size = MCM6670P_SIZE): boolean {
+    if (data.length !== size || (size !== MCM6670P_SIZE && size !== TRS80_M3_CHARGEN_SIZE)) return false;
+    const m3 = size === TRS80_M3_CHARGEN_SIZE;
     this.rows.fill(0);
-    for (let code = 0; code < 128; code++) {
+    for (let code = 0; code < data.length / 8; code++) {
       for (let line = 0; line < 8; line++) {
-        this.rows[code * TRS80_CELL_HEIGHT + line] = (data[code * 8 + line] & 0x3F) << 2;
+        const b = data[code * 8 + line];
+        this.rows[code * TRS80_CELL_HEIGHT + line] = m3 ? b : (b & 0x3F) << 2;
       }
     }
     this.real = true;
@@ -93,31 +110,61 @@ export class Trs80Font {
   row(code: number, line: number): number {
     return this.rows[(code & 0x7F) * TRS80_CELL_HEIGHT + line];
   }
+
+  /** Row byte for glyph `glyph` (0-255) at cell line `line`. */
+  glyphRow(glyph: number, line: number): number {
+    return this.rows[(glyph & 0xFF) * TRS80_CELL_HEIGHT + line];
+  }
 }
 
-/** Dots of a block-graphics cell at cell line `line`, in bits 7 → 2. */
-export function graphicsRow(code: number, line: number): number {
+/** The Model III glyph a video code shows (0x80-0xBF are graphics, not
+ *  glyphs); `kana` is the katakana bank (port 0xEC bit 3 clear). */
+export function m3Glyph(code: number, kana: boolean): number {
+  if (code < 0xC0) return code & 0x7F;
+  return (kana ? 0xC0 : 0x80) | (code & 0x3F);
+}
+
+/** Dots of a block-graphics cell at cell line `line`, the leftmost in bit 7:
+ *  two blocks of 3 dots in a 6-dot cell (Model I), of 4 in an 8-dot one. */
+export function graphicsRow(code: number, line: number, cellWidth = TRS80_CELL_WIDTH): number {
   const pair = (code >> ((line >> 2) * 2)) & 3;   // lines 0-3, 4-7, 8-11
-  return ((pair & 1) ? 0xE0 : 0) | ((pair & 2) ? 0x1C : 0);
+  const left = cellWidth === 8 ? 0xF0 : 0xE0;
+  const right = cellWidth === 8 ? 0x0F : 0x1C;
+  return ((pair & 1) ? left : 0) | ((pair & 2) ? right : 0);
+}
+
+/** How a model draws its cells. */
+export interface Trs80RowLayout {
+  /** 6 (Model I) or 8 (Model III). */
+  readonly cellWidth: number;
+  /** The bordered frame buffer's width. */
+  readonly screenWidth: number;
+  /** The Model III's code map (8-bit video RAM, two banks at 0xC0-0xFF). */
+  readonly model3: boolean;
 }
 
 /**
  * Draw one 12-line character row of the screen into `pixels` (the full
  * bordered buffer). `wide` is the 32-column mode: dots twice as wide, only
- * the even video RAM addresses shown.
+ * the even video RAM addresses shown. `kana` is the Model III's katakana
+ * bank (port 0xEC bit 3 clear).
  */
 export function renderTextRow(
   pixels: Uint32Array, vram: Uint8Array, font: Trs80Font, textRow: number, wide: boolean,
+  layout: Trs80RowLayout, kana = false,
 ): void {
   const base = textRow * TRS80_COLS;
   const step = wide ? 2 : 1;
   const dotWidth = wide ? 2 : 1;
+  const { cellWidth, screenWidth, model3 } = layout;
   for (let line = 0; line < TRS80_CELL_HEIGHT; line++) {
-    let out = (TRS80_BORDER_TOP + textRow * TRS80_CELL_HEIGHT + line) * TRS80_SCREEN_WIDTH + TRS80_BORDER_LEFT;
+    let out = (TRS80_BORDER_TOP + textRow * TRS80_CELL_HEIGHT + line) * screenWidth + TRS80_BORDER_LEFT;
     for (let col = 0; col < TRS80_COLS; col += step) {
       const code = vram[base + col];
-      const dots = (code & 0x80) ? graphicsRow(code, line) : font.row(code, line);
-      for (let d = 0; d < TRS80_CELL_WIDTH; d++) {
+      const dots = model3
+        ? ((code & 0xC0) === 0x80 ? graphicsRow(code, line, 8) : font.glyphRow(m3Glyph(code, kana), line))
+        : ((code & 0x80) ? graphicsRow(code, line) : font.row(code, line));
+      for (let d = 0; d < cellWidth; d++) {
         const colour = (dots & (0x80 >> d)) ? TRS80_INK : TRS80_PAPER;
         for (let k = 0; k < dotWidth; k++) pixels[out++] = colour;
       }

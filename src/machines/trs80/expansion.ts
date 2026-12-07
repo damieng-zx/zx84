@@ -29,12 +29,11 @@
 
 import { WD179x } from '@/cores/wd179x.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
+import { TRS80_PRINTER_READY as PRINTER_READY } from './memory.ts';
 
 export const EI_LATCH_RTC = 0x80;
 export const EI_LATCH_FDC = 0x40;
 
-/** Printer status with nothing on the port: ready, so output is dropped. */
-const PRINTER_READY = 0x30;
 
 /** The drives the Expansion Interface's cable can carry. */
 export const EI_DRIVES = 4;

@@ -15,9 +15,9 @@ import type { DeckTapeService } from '@/machines/shared/deck-tape-service.ts';
 import type { NativeSnapshotService } from '@/machines/shared/native-state.ts';
 import type { TapeBlock } from '@/media/tape/tap.ts';
 import { wavToPulseBlocks } from '@/media/tape/wav.ts';
-import { parseTrs80Cas, splitCasFiles } from '@/media/tape/trs80-cas.ts';
+import { isHighSpeedCas, parseTrs80Cas, splitCasFiles } from '@/media/tape/trs80-cas.ts';
 import { isTokenisedBasic, parseCmd, type Trs80CmdModule } from '../programs.ts';
-import { TRS80_EI_RAM_SIZE, TRS80_RAM_BASE, TRS80_VIDEO_BASE } from '../constants.ts';
+import { TRS80_RAM_BASE, TRS80_VIDEO_BASE } from '../constants.ts';
 import { sniffDiskContainer } from '@/media/floppy/disk-detect.ts';
 import { parseTrs80Disk, TRS80_DRIVE_LABELS, type Trs80DiskService } from './disks.ts';
 import { TRS80_STATE } from '../snapshots/trs80-state.ts';
@@ -25,12 +25,15 @@ import type { Trs80Machine } from '../trs80-machine.ts';
 
 function fail(message: string): MountResult { return { ok: false, message }; }
 
-/** What to type to load the first file on a tape. */
-function loadHint(data: Uint8Array): string {
+/** What to type to load the first file on a tape. A Model III asks at
+ *  power-up which speed to read: L for 500 baud, H for 1500. */
+function loadHint(data: Uint8Array, model3: boolean): string {
+  if (isHighSpeedCas(data)) return ' — a 1500-baud tape: answer H at Cass?, then CLOAD or SYSTEM';
+  const speed = model3 ? ' (answer L at Cass?)' : '';
   const first = splitCasFiles(data)[0];
-  if (first?.kind === 'system') return ` — type SYSTEM ↵, then ${first.name} ↵, then / ↵ to run it`;
-  if (first?.kind === 'basic') return ' — type CLOAD ↵, then RUN ↵';
-  return '';
+  if (first?.kind === 'system') return ` — type SYSTEM ↵, then ${first.name} ↵, then / ↵ to run it${speed}`;
+  if (first?.kind === 'basic') return ` — type CLOAD ↵, then RUN ↵${speed}`;
+  return speed ? ` — ${speed.slice(2, -1)}` : '';
 }
 
 export class Trs80MediaService implements MediaService {
@@ -67,24 +70,25 @@ export class Trs80MediaService implements MediaService {
       const parsed = parseTrs80Disk(data);
       if (typeof parsed === 'string') return fail(`${name}: ${parsed}`);
       const id = target && /^[a-d]$/.test(target) ? target : 'a';
-      const wasFitted = this.m.expansion.fitted;
+      const wasFitted = this.m.disksFitted;
       this.disks.insert(id, parsed.image, name);
       this.disks.setWriteProtect(id, parsed.writeProtected);
       const drive = TRS80_DRIVE_LABELS['abcd'.indexOf(id)];
-      const fitted = wasFitted ? '' : ' (Expansion Interface plugged in)';
+      const fitted = wasFitted ? ''
+        : this.m.variant.model3 ? ' (disk drives fitted)' : ' (Expansion Interface plugged in)';
       return { ok: true, target: id, message: `Disk in drive ${drive}: ${name}${fitted}` };
     }
 
     if (ext === 'cas' || ext === 'wav') {
       let blocks: TapeBlock[];
       try {
-        blocks = ext === 'wav' ? wavToPulseBlocks(data) : parseTrs80Cas(data);
+        blocks = ext === 'wav' ? wavToPulseBlocks(data) : parseTrs80Cas(data, this.m.variant.model3);
       } catch (e) {
         return fail(`Error: ${(e as Error).message}`);
       }
       if (blocks.length === 0) return fail(`${name} is empty`);
       this.tape.mountBlocks(blocks, name);
-      return { ok: true, target: 'tape', message: `Tape loaded: ${name}${ext === 'cas' ? loadHint(data) : ''}` };
+      return { ok: true, target: 'tape', message: `Tape loaded: ${name}${ext === 'cas' ? loadHint(data, this.m.variant.model3) : ''}` };
     }
 
     if (ext === 'cmd') {
@@ -94,15 +98,18 @@ export class Trs80MediaService implements MediaService {
       } catch (e) {
         return fail(`${name}: ${(e as Error).message}`);
       }
-      // Video RAM and RAM are all there is to load into: 16K, or 48K with
-      // the Expansion Interface, which a program that needs it plugs in.
-      const top = TRS80_RAM_BASE + TRS80_EI_RAM_SIZE;
+      // Video RAM and RAM are all there is to load into: on a Model I 16K,
+      // or 48K with the Expansion Interface, which a program that needs it
+      // plugs in; on a Model III 48K.
+      const top = TRS80_RAM_BASE + this.m.variant.maxRam;
       const outside = module.blocks.find(b => b.addr < TRS80_VIDEO_BASE || b.addr + b.data.length > top);
       if (outside) {
         const at = outside.addr.toString(16).toUpperCase().padStart(4, '0');
-        return fail(`${name} loads at ${at}H, outside the Model I's memory (it needs a DOS)`);
+        const model = this.m.variant.model3 ? 'Model III' : 'Model I';
+        return fail(`${name} loads at ${at}H, outside the ${model}'s memory (it needs a DOS)`);
       }
-      const needsEi = module.blocks.some(b => b.addr + b.data.length > TRS80_RAM_BASE + this.m.memory.ramSize);
+      const needsEi = !this.m.variant.model3
+        && module.blocks.some(b => b.addr + b.data.length > TRS80_RAM_BASE + this.m.memory.ramSize);
       if (needsEi) this.m.setExpansionFitted(true);
       this.m.injectCmd(module, name);
       const note = needsEi ? ' (Expansion Interface plugged in for its RAM)' : '';

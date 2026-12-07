@@ -1,5 +1,6 @@
 /**
- * TRS-80 Model I hardware constants.
+ * TRS-80 hardware constants. The Model I's come first; the Model III's follow
+ * (variants.ts gathers each model's set).
  *
  * Timing is the TRS-80 Micro Computer Technical Reference Handbook's (2nd ed.,
  * 1982): a 10.6445 MHz crystal, divided by 6 for the Z80; 15.840 kHz lines and
@@ -62,3 +63,25 @@ export const TRS80_EI_RAM_SIZE = 0xC000;
 /** The Expansion Interface's registers (see expansion.ts). */
 export const TRS80_EI_BASE = 0x37E0;
 export const TRS80_EI_END = 0x37F0;
+
+// ── Model III ────────────────────────────────────────────────────────────
+//
+// Model III Technical Reference Manual: a 10.1376 MHz crystal divided by 5
+// for the Z80. The video keeps the Model I's 15.840 kHz line (640 dot clocks
+// at 10.1376 MHz, 512 of them the picture: 64 cells of 8 dots) and 264-line
+// 60 Hz fields, so the CPU gets 640 / 5 = 128 T-states a line.
+
+/** Z80 clock (Hz): 10.1376 MHz ÷ 5. */
+export const TRS80_M3_CPU_CLOCK = 10_137_600 / 5;
+/** T-states per scanline (640 dot clocks ÷ 5). */
+export const TRS80_M3_T_PER_LINE = 128;
+export const TRS80_M3_LINES_PER_FRAME = 264;
+export const TRS80_M3_T_PER_FRAME = TRS80_M3_T_PER_LINE * TRS80_M3_LINES_PER_FRAME;
+/** Character cell: 8 dots wide, 12 scanlines tall. */
+export const TRS80_M3_CELL_WIDTH = 8;
+/** ROM A, B and C: 14K at 0x0000-0x37FF. */
+export const TRS80_M3_ROM_SIZE = 0x3800;
+/** The Model III character generator (MCM68A316E, part 8044316): 256 glyphs × 8 rows. */
+export const TRS80_M3_CHARGEN_SIZE = 0x800;
+/** RAM fitted: 48K, 4000-FFFF. */
+export const TRS80_M3_RAM_SIZE = 0xC000;

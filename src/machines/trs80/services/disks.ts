@@ -1,10 +1,11 @@
 /**
- * Trs80DiskService — the four drives on the Expansion Interface's cable.
+ * Trs80DiskService — the four drives: on the Model I's Expansion Interface
+ * cable (an FD1771), or the Model III's own (an FD1793).
  *
- * The drives belong to the Expansion Interface. Putting a disk in a drive
- * plugs the interface in if it was not, and resets the machine so the ROM
- * boots the disk at power-up, as it does on a real Model I. Media identity
- * (the mounted filename) is service state; the FD1771 holds the parsed image.
+ * The drives are an option on both. Putting a disk in a drive fits them if
+ * they were not, and resets the machine so the ROM boots the disk at
+ * power-up, as it does on a real one. Media identity (the mounted filename)
+ * is service state; the controller holds the parsed image.
  */
 
 import { baseName } from '@/machines/shared/disk-save.ts';
@@ -63,7 +64,7 @@ export class Trs80DiskService implements DiskService {
         loaded: fdc.getDiskImage(u) !== null,
         mediaName: this.names.get(u) ?? '',
         writeProtected: fdc.writeProtect[u],
-        motorOn: this.m.expansion.fitted && fdc.motorOn && fdc.currentDrive === u,
+        motorOn: this.m.disksFitted && fdc.motorOn && fdc.currentDrive === u,
       });
     }
     return out;
@@ -73,10 +74,10 @@ export class Trs80DiskService implements DiskService {
     const unit = Trs80DiskService.unitOf(id);
     this.m.fdc.insertDisk(media as DskImage, unit);
     this.names.set(unit, name);
-    if (!this.m.expansion.fitted) {
-      // The drives hang off the Expansion Interface: plug it in, then power
-      // up again so the ROM sees it (and boots drive 0's disk).
-      this.m.setExpansionFitted(true);
+    if (!this.m.disksFitted) {
+      // Fit the drives (on a Model I, plug the Expansion Interface in), then
+      // power up again so the ROM sees them and boots drive 0's disk.
+      this.m.setDisksFitted(true);
       this.m.powerCycle();
     }
   }
@@ -91,7 +92,8 @@ export class Trs80DiskService implements DiskService {
     return this.m.fdc.getDiskImage(Trs80DiskService.unitOf(id));
   }
 
-  /** JV1 when the disk still fits it (a plain Model I disk), JV3 otherwise. */
+  /** JV1 when the disk still fits it (a plain Model I disk), JV3 otherwise
+   *  (every Model III double-density disk). */
   save(id: string): { data: Uint8Array; name: string } | null {
     const img = this.image(id);
     if (!img) return null;

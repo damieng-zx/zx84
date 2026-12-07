@@ -4,7 +4,8 @@
  * Video RAM at 0x3C00 is a 64 × 16 grid of character codes, so the text is
  * read, not recognised. Codes 0x20-0x7F are ASCII (a stock Model I only ever
  * holds 0x20-0x5F, see machines/trs80/video.ts; 0x60-0x7F appear with the
- * lowercase modification). Codes with bit 7 set are block graphics: they read
+ * lowercase modification, and on every Model III). Codes with bit 7 set are
+ * block graphics or, on the Model III, special symbols: they read
  * as spaces and stay unmasked, so the TEXT overlay keeps the picture.
  *
  * In 32-column mode only the even addresses are shown, so only they are read.
@@ -66,8 +67,9 @@ function escapeHtml(value: string): string {
 /** White text, as the Model I's monitor draws it. */
 const INK = '#ffffff';
 
-/** The transcription shaped for the TEXT overlay. */
-export function trs80OcrResult(cells: Trs80OcrCells): OcrResult {
+/** The transcription shaped for the TEXT overlay. `cellWidth` is the dots
+ *  across a cell: 6 on the Model I, 8 on the Model III. */
+export function trs80OcrResult(cells: Trs80OcrCells, cellWidth = 6): OcrResult {
   let text = '', html = '';
   for (let row = 0; row < cells.rows; row++) {
     const from = row * cells.cols;
@@ -81,6 +83,6 @@ export function trs80OcrResult(cells: Trs80OcrCells): OcrResult {
   }
   return {
     text, html, mask: cells.mask, grid: cells.cols === 64 ? '64x16' : '32x16',
-    cellWidth: cells.cols === 64 ? 6 : 12, cellHeight: 12, cols: cells.cols, rows: cells.rows,
+    cellWidth: cells.cols === 64 ? cellWidth : cellWidth * 2, cellHeight: 12, cols: cells.cols, rows: cells.rows,
   };
 }

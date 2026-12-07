@@ -20,6 +20,12 @@
  * Motor: port 0xFF bit 2 closes the REMOTE relay. The deck only moves while
  * it is closed, and closing it releases a deck that is waiting with its pause
  * held (a fresh mount), unless the user paused or stopped the tape.
+ *
+ * The Model III keeps the 500-baud flip-flop and the output bits, but moves
+ * the relay to port 0xEC bit 1 (`setMotor`) and the 32-column mode to 0xEC
+ * bit 2. For its 1500-baud format port 0xFF bit 0 reads the tape level
+ * itself, and each rising and falling edge can interrupt the CPU
+ * (`onEdge`; the board latches it, see model3-board.ts).
  */
 
 import { TapeDeck } from '@/media/tape/tap.ts';
@@ -41,13 +47,20 @@ export class Trs80Cassette {
   private deckT = 0;
   private lastEar = 0;
 
-  constructor(cpuClock: number) {
+  /** The Model III's relay (port 0xEC bit 1); the Model I's is in `portOut`. */
+  private m3Motor = false;
+  /** Every edge of the tape signal, rising or falling (Model III interrupts). */
+  onEdge: ((rising: boolean) => void) | null = null;
+
+  constructor(cpuClock: number, private readonly model3 = false) {
     this.deck = new TapeDeck(cpuClock);
   }
 
-  get motor(): boolean { return (this.portOut & 0x04) !== 0; }
-  /** MODESEL, port 0xFF bit 3: 32 characters a line. */
-  get wide(): boolean { return (this.portOut & 0x08) !== 0; }
+  get motor(): boolean { return this.model3 ? this.m3Motor : (this.portOut & 0x04) !== 0; }
+  /** MODESEL, port 0xFF bit 3: 32 characters a line (Model I only). */
+  get wide(): boolean { return !this.model3 && (this.portOut & 0x08) !== 0; }
+  /** The tape signal's level now: high during a positive swing. */
+  get level(): boolean { return this.running && this.deck.earBit !== 0; }
 
   /** The output as a speaker level: positive 1, rest 0.5, negative 0. */
   get audioLevel(): number {
@@ -67,14 +80,32 @@ export class Trs80Cassette {
     if ((val & 3) === 1 && (prev & 3) !== 1 && this.recorded.length < MAX_PULSES) this.recorded.push(t);
     this.portOut = val & 0xFF;
     this.latch = false;
-    if ((val & 0x04) !== (prev & 0x04)) this.relay((val & 0x04) !== 0, t);
+    if (!this.model3 && (val & 0x04) !== (prev & 0x04)) this.relay((val & 0x04) !== 0, t);
   }
 
-  /** IN from port 0xFF at T-state `t`. */
+  /**
+   * IN from port 0xFF at T-state `t`. Model I: bit 7 the flip-flop, bit 6
+   * MODESEL inverted, the rest 1. Model III: bit 7 the flip-flop and bit 0
+   * the tape level (the 1500-baud data); bits 6-1 are not modelled and read
+   * 1 *(unverified: the manual's scan of this table is unreadable)*.
+   */
   read(t: number): number {
     this.advanceTo(t);
-    return 0x3F | (this.wide ? 0 : 0x40) | (this.latch ? 0x80 : 0);
+    const ff = this.latch ? 0x80 : 0;
+    if (this.model3) return ff | 0x7E | (this.level ? 1 : 0);
+    return 0x3F | (this.wide ? 0 : 0x40) | ff;
   }
+
+  /** The Model III's relay, port 0xEC bit 1. */
+  setMotor(on: boolean, t: number): void {
+    if (on === this.m3Motor) return;
+    this.advanceTo(t);
+    this.m3Motor = on;
+    this.relay(on, t);
+  }
+
+  /** Restore the Model III's relay from a snapshot without moving the tape. */
+  restoreMotor(on: boolean): void { this.m3Motor = on; }
 
   private relay(closed: boolean, t: number): void {
     const deck = this.deck;
@@ -98,7 +129,10 @@ export class Trs80Cassette {
     this.deck.advance(delta);
     this.deckT = t;
     const ear = this.deck.earBit;
-    if (!ear && this.lastEar) this.latch = true;
+    if (ear !== this.lastEar) {
+      if (!ear) this.latch = true;
+      this.onEdge?.(ear !== 0);
+    }
     this.lastEar = ear;
   }
 
@@ -110,6 +144,7 @@ export class Trs80Cassette {
 
   reset(): void {
     this.portOut = 0;
+    this.m3Motor = false;
     this.latch = false;
     this.recorded.length = 0;
     if (this.deck.blocks.length > 0) this.deck.paused = true;
