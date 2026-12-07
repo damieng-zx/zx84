@@ -35,7 +35,7 @@ function Led(props: { led: StatusLed }) {
 
 export function StatusBar() {
   const inGroup = (group: number) =>
-    STATUS_LEDS.filter((l) => l.group === group && machineCaps().statusLeds.includes(l.id));
+    STATUS_LEDS.filter((l) => l.group === group && machineCaps().statusLeds.includes(l.id) && !l.hidden?.());
   return (
     <div id="status-bar" class="status-controls">
       <div id="activity">

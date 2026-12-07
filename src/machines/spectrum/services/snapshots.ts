@@ -17,6 +17,8 @@ import { loadSNA } from '@/machines/spectrum/snapshots/sna.ts';
 import { loadZ80, saveZ80 } from '@/machines/spectrum/snapshots/z80format.ts';
 import { loadSZX, saveSZX, saveSZXSync, applySZXPaging, type SZXBoard, type SZXUlaPlus } from '@/machines/spectrum/snapshots/szx.ts';
 import { loadSP } from '@/machines/spectrum/snapshots/sp.ts';
+import { parseRzx } from '@/machines/spectrum/snapshots/rzx.ts';
+import { RzxPlayer } from '@/machines/spectrum/rzx-player.ts';
 import { hasBoardIssueOption, type SpectrumModel } from '@/machines/spectrum/models.ts';
 
 /** What a Timex snapshot's machine is called in the prompt that offers to switch to it. */
@@ -37,6 +39,7 @@ export class SpectrumSnapshotService implements SnapshotService {
       { ext: '.z80', canSave: this.savesFormat('.z80') },
       { ext: '.sna', canSave: false },
       { ext: '.sp', canSave: false },
+      { ext: '.rzx', canSave: false },
     ];
   }
 
@@ -146,6 +149,8 @@ export class SpectrumSnapshotService implements SnapshotService {
     const ext = filename.toLowerCase().split('.').pop();
 
     try {
+      if (ext === 'rzx') return await this.applyRzx(data, filename);
+
       if (ext === 'sna') {
         if (data.length > 49179 && !is128kClass(model)) {
           if (await this.upgradeTo128k(`128K SNA: ${filename}`)) {
@@ -257,6 +262,67 @@ export class SpectrumSnapshotService implements SnapshotService {
     } catch (e) {
       return { ok: false, message: `Error: ${(e as Error).message}` };
     }
+  }
+
+  /**
+   * Play an RZX input recording: load the snapshot it starts from (through the
+   * branch above for its format, so a 128K or Timex recording gets the machine
+   * it needs the same way a plain snapshot does), then hand the Spectrum the
+   * recording. A model switch replays the whole .rzx on the new machine.
+   */
+  private async applyRzx(data: Uint8Array, filename: string): Promise<SnapshotApplyResult> {
+    const rzx = parseRzx(data);
+    const first = rzx.sessions[0].snapshot!;
+    const loaded = await this.apply(first.data, `${filename}.${first.ext}`);
+    if (!loaded.ok || loaded.needsReplay) return loaded;
+    const player = new RzxPlayer(rzx);
+    this.playRzx(player);
+    const by = rzx.creator ? `, recorded with ${rzx.creator.name} ${rzx.creator.major}.${rzx.creator.minor}` : '';
+    return { ok: true, message: `Playing RZX: ${filename} (${player.totalFrames} frames${by})` };
+  }
+
+  /** Start playing `player`'s recording from the state just loaded (its first
+   *  session's snapshot). */
+  private playRzx(player: RzxPlayer): void {
+    const s = this.s;
+    s.onRzxEvent = (p, event) => this.onRzxEvent(p, event);
+    s.startRzx(player);
+  }
+
+  /** The Spectrum's playback calls: load a later session's snapshot, or say
+   *  how playback ended. */
+  private onRzxEvent(player: RzxPlayer, event: 'snapshot' | 'end'): void {
+    if (event === 'end') {
+      const msg = player.endReason === 'desync'
+        ? `RZX playback lost sync (${player.detail}) — you have control`
+        : player.endReason === 'finished'
+          ? 'RZX recording finished — you have control'
+          : 'RZX playback stopped — you have control';
+      this.host()?.setStatus(msg);
+      return;
+    }
+    // A later session starts from its own snapshot. This call comes from inside
+    // the frame loop, so the load waits for it to finish; until then the
+    // player's awaitingSnapshot keeps the Spectrum from running anything.
+    setTimeout(() => { void this.loadRzxSession(player); }, 0);
+  }
+
+  private async loadRzxSession(player: RzxPlayer): Promise<void> {
+    const s = this.s;
+    if (s.rzx !== player) return; // stopped or replaced meanwhile
+    const snap = player.sessionSnapshot!;
+    s.rzx = null; // the load's reset must not end the playback it continues
+    const r = await this.apply(snap.data, `rzx-session.${snap.ext}`);
+    if (r.ok && !r.needsReplay) {
+      s.resumeRzx(player);
+    } else {
+      player.stop();
+      this.host()?.setStatus(`RZX playback stopped: the next part's snapshot did not load (${r.message})`);
+    }
+  }
+
+  stopReplay(): void {
+    this.s.stopRzx();
   }
 
   /** T-state at which the current frame's INT fired. Saves normally happen

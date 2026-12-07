@@ -25,6 +25,7 @@ Z80.prototype._resolveDdFdChain = function (this: Z80, useIY: boolean): { op: nu
     this.tStates += 3 + this.m1WaitStates;
     this.tStates += 1;             // +1T (M1 refresh — never contended)
     this.r = (this.r & 0x80) | ((this.r + 1) & 0x7F);
+    this.fetches++;
 
     if (op === 0xCB) {
       if (useIY) this.executeFDCB(); else this.executeDDCB();

@@ -34,6 +34,8 @@ function spectrumStatusLeds(model: MachineModel): StatusLedId[] {
   if (isTimex2068Class(model)) leds.splice(leds.indexOf('kemp'), 1);
   if (is128kClass(model) || isTimex2068Class(model)) leds.push('chip');
   if (isPlus3(model)) leds.push('dsk');
+  // Shown only while an .rzx recording plays.
+  leds.push('rzx');
   return leds;
 }
 

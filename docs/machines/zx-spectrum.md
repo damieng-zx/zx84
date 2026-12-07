@@ -107,6 +107,7 @@ ZIP archives are unpacked and their contents routed as below.
 | `.z80` | Snapshot | Machine | ✅ | ✅ | v1–v3. Byte 29 bit 2 (Issue 2 emulation) is read and written for 48K-class snapshots |
 | `.sna` | Snapshot | Machine | ✅ | ✗ | 48K and 128K variants |
 | `.sp` | Snapshot | Machine | ✅ | ✗ | |
+| `.rzx` | Input recording | Machine | ✅ | ✗ | Playback only. Loads the embedded `.z80`/`.szx`/`.sna` snapshot, then replays the recorded port reads frame by frame, each frame ending on its opcode-fetch count. Later parts with their own snapshots are loaded as they come. A frame that reads a different number of ports than recorded ends playback as out of sync; at the end, or on clicking the RZX indicator, the machine carries on under your control. Encrypted (competition) recordings and external snapshot files are refused |
 | `.tap` | Tape | Tape deck | ✅ | ✗ | |
 | `.tzx` / `.cdt` | Tape | Tape deck | ✅ | ✅ | Turbo and custom loaders at pulse level. Save is a recording of what the machine wrote to MIC since the last reset, not a re-save of the mounted tape: ROM-speed blocks become standard blocks (0x10), or turbo blocks (0x11) with the measured timings when the leader length or a partial last byte differs from the ROM's; anything else that starts with a pilot tone (a turbo saver) is kept as exact pulse widths (CSW block 0x18); clicks and sound with no pilot are dropped. Named after the first header, else `spectrum-tape.tzx` |
 | `.csw` | Tape | Tape deck | ✅ | ✗ | Sampled tape |

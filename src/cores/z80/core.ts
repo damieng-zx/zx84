@@ -82,6 +82,13 @@ export class Z80 {
   // T-state counter
   tStates = 0;
 
+  /** Opcode fetches since power-on: one per R-register increment from an
+   *  instruction or prefix fetch (HALT's repeated fetch included), none for
+   *  an interrupt or NMI acknowledge. Never reset and not machine state — a
+   *  caller measures spans by difference. An RZX input recording counts
+   *  frames in exactly these units. */
+  fetches = 0;
+
   /** When false, memory/IO hooks short-circuit ULA contention work entirely.
    *  The Z80 still advances tStates from base instruction timing, but no
    *  per-access contention checks or contentionDelay() math runs. Used by
@@ -436,6 +443,7 @@ export class Z80 {
       this.tStates += 3 + this.m1WaitStates; // M1 fetch cycle
       this.tStates += 1;              // M1 refresh cycle
       this.r = (this.r & 0x80) | ((this.r + 1) & 0x7F);
+      this.fetches++;
       return;
     }
 
@@ -447,6 +455,7 @@ export class Z80 {
     this.tStates += 3 + this.m1WaitStates;
     this.tStates += 1;                 // +1T (M1 refresh cycle — never contended)
     this.r = (this.r & 0x80) | ((this.r + 1) & 0x7F);
+    this.fetches++;
 
     this.executeMain(opcode);
   }

@@ -47,6 +47,7 @@ export class SpectrumMediaService implements MediaService {
       { ext: '.z80', target: 'snapshot' },
       { ext: '.szx', target: 'snapshot' },
       { ext: '.sp', target: 'snapshot' },
+      { ext: '.rzx', target: 'snapshot' },
       { ext: '.tap', target: 'tape' },
       { ext: '.tzx', target: 'tape' },
       { ext: '.cdt', target: 'tape' },

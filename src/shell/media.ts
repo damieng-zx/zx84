@@ -114,7 +114,7 @@ export async function applyTape(data: Uint8Array, filename: string): Promise<voi
  * when the machine's zip policy allows archives.
  */
 export function loadableExtensions(): string[] {
-  if (!machine) return ['.sna', '.z80', '.szx', '.sp', '.tap', '.tzx', '.csw', '.zip'];
+  if (!machine) return ['.sna', '.z80', '.szx', '.sp', '.rzx', '.tap', '.tzx', '.csw', '.zip'];
   const exts = machine.services.media.accepts().map(t => t.ext);
   if (machine.descriptor.ui.zipPolicy !== 'none') exts.push('.zip');
   return exts;

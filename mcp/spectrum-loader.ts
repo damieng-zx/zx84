@@ -50,7 +50,14 @@ export async function loadFileInto(spec: Spectrum, source: string, diskUnit: num
   const { data, filename } = media;
   const ext = path.extname(filename).toLowerCase();
 
-  if (ext === '.tap') {
+  if (ext === '.rzx') {
+    // The snapshot service loads the recording's starting snapshot (switching
+    // model for a 128K or Timex one, which the MCP host grants by rebuilding
+    // the machine and asking for a replay) and plays it.
+    let r = await spec.services.snapshots.apply(data, filename);
+    if (r.ok && r.needsReplay) r = await activeSpectrum()!.services.snapshots.apply(data, filename);
+    return r.ok ? r.message : `RZX not loaded: ${r.message}`;
+  } else if (ext === '.tap') {
     spec.loadTAP(data);
     spec.tape.rewind();
     spec.tape.paused = false;
