@@ -1,0 +1,104 @@
+/**
+ * TRS-80 MediaService: `.cas` and `.wav` cassettes on the deck, `/CMD` and
+ * tokenised BASIC straight into memory, and `.trs80state` snapshots. ZIP
+ * unwrapping stays a shell concern.
+ *
+ * A tape is only put on the deck; the ROM's own CLOAD or SYSTEM reads it,
+ * starting the motor itself. Programs load the way a user would get them in:
+ * the machine is reset, MEMORY SIZE? answered, and the program placed once
+ * BASIC says READY (Trs80Machine.injectCmd / injectBasic).
+ */
+
+import type { MediaService, MediaTargetId, MediaTypeDescriptor, MountResult } from '@/machines/machine.ts';
+import type { DeckTapeService } from '@/machines/shared/deck-tape-service.ts';
+import type { NativeSnapshotService } from '@/machines/shared/native-state.ts';
+import type { TapeBlock } from '@/media/tape/tap.ts';
+import { wavToPulseBlocks } from '@/media/tape/wav.ts';
+import { parseTrs80Cas, splitCasFiles } from '@/media/tape/trs80-cas.ts';
+import { isTokenisedBasic, parseCmd, type Trs80CmdModule } from '../programs.ts';
+import { TRS80_VIDEO_BASE } from '../constants.ts';
+import { TRS80_STATE } from '../snapshots/trs80-state.ts';
+import type { Trs80Machine } from '../trs80-machine.ts';
+
+function fail(message: string): MountResult { return { ok: false, message }; }
+
+/** What to type to load the first file on a tape. */
+function loadHint(data: Uint8Array): string {
+  const first = splitCasFiles(data)[0];
+  if (first?.kind === 'system') return ` — type SYSTEM ↵, then ${first.name} ↵, then / ↵ to run it`;
+  if (first?.kind === 'basic') return ' — type CLOAD ↵, then RUN ↵';
+  return '';
+}
+
+export class Trs80MediaService implements MediaService {
+  constructor(
+    private readonly m: Trs80Machine,
+    private readonly tape: DeckTapeService,
+    private readonly snapshots: NativeSnapshotService,
+  ) {}
+
+  accepts(): MediaTypeDescriptor[] {
+    return [
+      // The tape extensions must agree with the descriptor's tapeExtensions.
+      { ext: '.cas', target: 'tape' },
+      { ext: '.wav', target: 'tape' },
+      { ext: '.cmd', target: 'program' },
+      { ext: '.bas', target: 'program' },
+      { ext: TRS80_STATE.ext, target: 'snapshot' },
+    ];
+  }
+
+  async mount(data: Uint8Array, filename: string, _target?: MediaTargetId): Promise<MountResult> {
+    const name = filename.replace(/^.*[\\/]/, '');
+    const ext = name.toLowerCase().split('.').pop() ?? '';
+
+    if (ext === 'cas' || ext === 'wav') {
+      let blocks: TapeBlock[];
+      try {
+        blocks = ext === 'wav' ? wavToPulseBlocks(data) : parseTrs80Cas(data);
+      } catch (e) {
+        return fail(`Error: ${(e as Error).message}`);
+      }
+      if (blocks.length === 0) return fail(`${name} is empty`);
+      this.tape.mountBlocks(blocks, name);
+      return { ok: true, target: 'tape', message: `Tape loaded: ${name}${ext === 'cas' ? loadHint(data) : ''}` };
+    }
+
+    if (ext === 'cmd') {
+      let module: Trs80CmdModule;
+      try {
+        module = parseCmd(data);
+      } catch (e) {
+        return fail(`${name}: ${(e as Error).message}`);
+      }
+      // Video RAM and the 16K of RAM are all there is to load into.
+      const outside = module.blocks.find(b => b.addr < TRS80_VIDEO_BASE || b.addr + b.data.length > 0x8000);
+      if (outside) {
+        const at = outside.addr.toString(16).toUpperCase().padStart(4, '0');
+        return fail(`${name} loads at ${at}H, outside the 16K Model I's memory (it may need a DOS or more RAM)`);
+      }
+      this.m.injectCmd(module, name);
+      return { ok: true, target: 'program', message: `Loading ${name}` };
+    }
+
+    if (ext === 'bas') {
+      if (!isTokenisedBasic(data)) {
+        return fail(`${name} is a BASIC listing, not a tokenised program: paste it in to type it`);
+      }
+      try {
+        this.m.injectBasic(data, name);
+      } catch (e) {
+        return fail(`${name}: ${(e as Error).message}`);
+      }
+      return { ok: true, target: 'program', message: `Loading ${name}` };
+    }
+
+    if (name.toLowerCase().endsWith(TRS80_STATE.ext)) {
+      const r = await this.snapshots.apply(data, name);
+      if (r.needsReplay) return { ok: true, replay: true, message: r.message };
+      return r.ok ? { ok: true, target: 'snapshot', message: r.message } : fail(r.message);
+    }
+
+    return fail('The TRS-80 loads .cas and .wav tapes, /CMD and tokenised .bas programs, and .trs80state snapshots (or a .zip of one)');
+  }
+}
