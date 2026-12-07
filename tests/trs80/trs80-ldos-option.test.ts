@@ -135,3 +135,42 @@ for (const model of ['trs80m1', 'trs80m3'] as const) {
     });
   });
 }
+
+describe.skipIf(!have('trs80m1'))('which drive a loaded disk goes in', () => {
+  const disk = () => read(FILES.trs80m1.data);
+
+  it('goes in the drive the drives pane names as unit:N', async () => {
+    const m = new Trs80Machine('trs80m1', null);
+    for (const [unit, id] of [[1, 'b'], [3, 'd'], [0, 'a']] as const) {
+      const r = await m.services.media.mount(disk(), 'data.dsk', `unit:${unit}`);
+      expect(r.ok, r.message).toBe(true);
+      expect(r.target).toBe(id);
+    }
+    expect(m.services.disks.drives.map(d => d.loaded)).toEqual([true, true, false, true]);
+  });
+
+  it('goes in :0 when no drive is named and the LDOS option is off', async () => {
+    const m = new Trs80Machine('trs80m1', null);
+    const r = await m.services.media.mount(disk(), 'data.dsk');
+    expect(r.target).toBe('a');
+  });
+
+  it('leaves :0 to LDOS when the option is on: the first empty drive from :1, then :1', async () => {
+    const m = boot('trs80m1', true);
+    mountBootDisk(m);
+    const targets: (string | undefined)[] = [];
+    for (let i = 0; i < 4; i++) targets.push((await m.services.media.mount(disk(), `d${i}.dsk`)).target);
+    expect(targets).toEqual(['b', 'c', 'd', 'b']);
+    expect(m.services.disks.drives[0].mediaName).toBe('');
+  });
+
+  it('boots LDOS with the loaded data disk in :1', async () => {
+    const m = boot('trs80m1', true);
+    m.runUntil(20);
+    mountBootDisk(m);
+    await m.services.media.mount(disk(), 'data.dsk');
+    m.runUntil(150);
+    expect(screen(m)).toMatch(LDOS_DATE);
+    expect(screen(m)).not.toContain('NO SYS');
+  });
+});

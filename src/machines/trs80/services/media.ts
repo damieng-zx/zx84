@@ -59,6 +59,21 @@ export class Trs80MediaService implements MediaService {
     ];
   }
 
+  /**
+   * The drive a disk goes in: 'a'-'d' or the shell's `unit:N` (the drives
+   * pane's own Load) name one. Otherwise drive :0, unless the LDOS option is
+   * on: then :0 is LDOS's, and the disk goes in the first empty drive from :1
+   * (:1 if none is), to be read under it.
+   */
+  private driveFor(target?: MediaTargetId): string {
+    if (target && /^[a-d]$/.test(target)) return target;
+    const unit = /^unit:([0-3])$/.exec(target ?? '');
+    if (unit) return 'abcd'[Number(unit[1])];
+    if (!this.m.bootDiskEnabled) return 'a';
+    const free = this.disks.drives.find((d, i) => i > 0 && !d.loaded);
+    return free?.id ?? 'b';
+  }
+
   async mount(data: Uint8Array, filename: string, target?: MediaTargetId): Promise<MountResult> {
     const name = filename.replace(/^.*[\\/]/, '');
     const ext = name.toLowerCase().split('.').pop() ?? '';
@@ -69,7 +84,7 @@ export class Trs80MediaService implements MediaService {
       }
       const parsed = parseTrs80Disk(data);
       if (typeof parsed === 'string') return fail(`${name}: ${parsed}`);
-      const id = target && /^[a-d]$/.test(target) ? target : 'a';
+      const id = this.driveFor(target);
       const wasFitted = this.m.disksFitted;
       this.disks.insert(id, parsed.image, name);
       this.disks.setWriteProtect(id, parsed.writeProtected);
