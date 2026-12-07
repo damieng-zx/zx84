@@ -8,14 +8,13 @@
  * (the service refuses instead), auto-detects SZX models, and arms the ROM
  * auto-boot traps used by the library loader. The trade-off is acceptable
  * for a bench probe; the shell-facing policy stays in the machine's service.
+ * Snapshots are the exception: they restore through that service (after the
+ * SZX model pick), so the bench and the app can't restore different state.
  */
 
 import * as path from 'node:path';
 import type { Spectrum, SpectrumModel } from '../src/machines/spectrum/spectrum.ts';
-import { is128kClass, isPlus2AClass } from '../src/machines/spectrum/models.ts';
-import { loadSNA } from '../src/machines/spectrum/snapshots/sna.ts';
-import { loadZ80 } from '../src/machines/spectrum/snapshots/z80format.ts';
-import { loadSZX, applySZXPaging, machineIdOf } from '../src/machines/spectrum/snapshots/szx.ts';
+import { machineIdOf } from '../src/machines/spectrum/snapshots/szx.ts';
 import { parseFloppyImage } from '../src/media/floppy/hfe.ts';
 import { parseMgt, mgtExtFromName } from '../src/media/floppy/mgt-image.ts';
 import { parseTrd } from '../src/media/floppy/trd-image.ts';
@@ -50,13 +49,18 @@ export async function loadFileInto(spec: Spectrum, source: string, diskUnit: num
   const { data, filename } = media;
   const ext = path.extname(filename).toLowerCase();
 
-  if (ext === '.rzx') {
-    // The snapshot service loads the recording's starting snapshot (switching
-    // model for a 128K or Timex one, which the MCP host grants by rebuilding
-    // the machine and asking for a replay) and plays it.
-    let r = await spec.services.snapshots.apply(data, filename);
-    if (r.ok && r.needsReplay) r = await activeSpectrum()!.services.snapshots.apply(data, filename);
-    return r.ok ? r.message : `RZX not loaded: ${r.message}`;
+  if (ext === '.szx') {
+    // The file names its exact model (a Pentagon, a Scorpion, a +3…), which the
+    // bench builds before restoring; the app's service only switches for a
+    // 128K or Timex one.
+    const szxModel: SpectrumModel = machineIdOf(data);
+    if (szxModel !== state.model) {
+      await initMachine(szxModel);
+      spec = activeSpectrum()!; // machineIdOf only ever names a Spectrum model
+    }
+    return applySnapshot(spec, data, filename);
+  } else if (ext === '.z80' || ext === '.sna' || ext === '.sp' || ext === '.rzx') {
+    return applySnapshot(spec, data, filename);
   } else if (ext === '.tap') {
     spec.loadTAP(data);
     spec.tape.rewind();
@@ -136,43 +140,23 @@ export async function loadFileInto(spec: Spectrum, source: string, diskUnit: num
     spec.interface1.drives[diskUnit].loadMDR(data);
     const d = spec.interface1.drives[diskUnit];
     return `MDR loaded: ${filename} → Microdrive ${diskUnit + 1} (${d.numSectors} sectors${d.writeProtected ? ', write-protected' : ''})`;
-  } else if (ext === '.sna') {
-    spec.reset();
-    const result = loadSNA(data, spec.cpu, spec.memory);
-    if (!result.is128K && is128kClass(spec.model)) spec.memory.selectSnapshot48KRom();
-    spec.ula.borderColor = result.borderColor;
-    return `SNA loaded: ${filename} (${result.is128K ? '128K' : '48K'}) PC=${h16(spec.cpu.pc)}`;
-  } else if (ext === '.z80') {
-    spec.reset();
-    const result = loadZ80(data, spec.cpu, spec.memory);
-    if (!result.is128K && is128kClass(spec.model)) spec.memory.selectSnapshot48KRom();
-    spec.ula.borderColor = result.borderColor;
-    if (result.frameTStates !== undefined) spec.resumeAtFrameOffset(result.frameTStates);
-    return `Z80 loaded: ${filename} (${result.is128K ? '128K' : '48K'}) PC=${h16(spec.cpu.pc)}`;
-  } else if (ext === '.szx') {
-    // The model comes from the file's own header, using the snapshot module's
-    // table — a second copy here would drift from it, and did: the Timex ids
-    // were missing, so a Timex snapshot loaded as a 48K. A different machine
-    // (a Timex's SCLD, or a 128K-class one's RAM) is a rebuild, not a reset.
-    const szxModel: SpectrumModel = machineIdOf(data);
-    if (szxModel !== state.model) {
-      await initMachine(szxModel);
-      spec = activeSpectrum()!; // machineIdOf only ever names a Spectrum model
-    }
-    spec.reset();
-    const result = await loadSZX(data, spec.cpu, spec.memory);
-    if (result.is128K) {
-      // The same paging restore the app uses (direct property assignment + applyBanking,
-      // NOT bankSwitch(), whose slot-diffing won't re-populate fixed slots), which also
-      // handles the Pentagon 1024's EFF7 and the Scorpion's 1FFD.
-      applySZXPaging(spec.memory, isPlus2AClass(spec.model), result);
-    }
-    if (!result.is128K && is128kClass(spec.model)) spec.memory.selectSnapshot48KRom();
-    spec.ula.borderColor = result.borderColor;
-    spec.resumeAtFrameOffset(spec.cpu.tStates); // dwCyclesStart
-    return `SZX loaded: ${filename} (${spec.model}) PC=${h16(spec.cpu.pc)}`;
   }
   return `Unsupported file type: ${ext}`;
+}
+
+/**
+ * Restore a snapshot (or start an .rzx recording) through the machine's own
+ * snapshot service, the path the app takes, so the bench and the app restore
+ * the same state. A 128K or Timex snapshot on the wrong machine asks the host
+ * for a rebuild, which the MCP grants (initMachine) and then replays the load
+ * on the new machine.
+ */
+async function applySnapshot(spec: Spectrum, data: Uint8Array, filename: string): Promise<string> {
+  let r = await spec.services.snapshots.apply(data, filename);
+  if (r.ok && r.needsReplay) r = await activeSpectrum()!.services.snapshots.apply(data, filename);
+  if (!r.ok) return `Snapshot not loaded: ${r.message}`;
+  const s = activeSpectrum()!;
+  return `${r.message} (${s.model}) PC=${h16(s.cpu.pc)}`;
 }
 
 /**
