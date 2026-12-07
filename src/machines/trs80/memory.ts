@@ -45,6 +45,12 @@ export class Trs80Memory implements IMachineMemory {
   private readonly ram = new Uint8Array(TRS80_EI_RAM_SIZE);
   /** Where ROM ends: 0x3000 on the Model I, 0x3800 on the Model III. */
   private readonly romSize: number;
+  /** Bytes of RAM the owner fitted from 0x4000 (options.ts); null for the
+   *  model as shipped. */
+  ramFitted: number | null = null;
+  /** The Model I lowercase modification: an eighth video RAM chip stores
+   *  bit 6, so codes 60-7F reach the character generator's lower case. */
+  lowercase = false;
 
   constructor(
     private readonly keyboard: Trs80Keyboard,
@@ -57,9 +63,11 @@ export class Trs80Memory implements IMachineMemory {
     this.rom = new Uint8Array(romSize).fill(0xFF);
   }
 
-  /** Bytes of RAM fitted from 0x4000: on the Model I 16K, or 48K with the
-   *  Expansion Interface; on the Model III 48K. */
+  /** Bytes of RAM fitted from 0x4000: what the owner chose, or as shipped,
+   *  on the Model I 16K, or 48K with the Expansion Interface; on the Model
+   *  III 48K. */
   get ramSize(): number {
+    if (this.ramFitted !== null) return this.ramFitted;
     if (this.model3) return TRS80_M3_RAM_SIZE;
     return this.expansion.fitted ? TRS80_EI_RAM_SIZE : TRS80_M1_RAM_SIZE;
   }
@@ -125,7 +133,7 @@ export class Trs80Memory implements IMachineMemory {
       return;
     }
     if (addr >= TRS80_VIDEO_BASE) {
-      this.vram[addr - TRS80_VIDEO_BASE] = this.model3 ? val & 0xFF : storeVideoByte(val);
+      this.vram[addr - TRS80_VIDEO_BASE] = this.model3 || this.lowercase ? val & 0xFF : storeVideoByte(val);
       return;
     }
     if (addr >= TRS80_EI_BASE && addr < TRS80_EI_END && this.expansion.fitted) this.expansion.write(addr, val);

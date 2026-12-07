@@ -93,9 +93,9 @@ ORs on demand.
 
 - **Model I:** 64 cells of 6 dots × 16 rows of 12 lines = 384×192. Video RAM
   has only seven bits fitted: bit 6 is not stored and is generated as
-  `NOT(bit 5 OR bit 7)`, so a stock machine cannot show lower case. A
-  "lowercase mod" option (the extra RAM bit plus a replacement character ROM)
-  is phase 4.
+  `NOT(bit 5 OR bit 7)`, so a stock machine cannot show lower case.
+  **Settled (4):** the MCM6670P already holds lower case at `60–7F` (the
+  descenders pushed up a row), so the lowercase mod is only the extra RAM bit.
 - **Model III:** 64 cells of 8 dots × 12 lines = 512×192. The character
   generator holds 256 glyphs of 8 rows: `00–7F` text, `80–BF` special
   symbols, `C0–FF` the yen sign and katakana. Port `EC` bit 3 picks which of
@@ -398,6 +398,24 @@ The original 3b brief:
   title boots.
 
 ### Phase 4: tools and polish
+
+**Done so far (4a):**
+- The BASIC lister and variables pane (`src/basic/trs80-basic-parser.ts`).
+  Level II, Model III and Disk BASIC share a layout: 40A4 program, 40F9
+  variables, 40FB arrays, 40FD end. Only keywords are tokenised (80-FB, the
+  table at 1650 in both ROMs); ELSE is stored `:ELSE` and `'` as `:REM'`.
+  Variable names are stored second letter first; numbers are Microsoft binary
+  format, printed to 6 (single) or 16 (double) digits.
+- Hardware pane (`options.ts`, `ui/hardware-section.tsx`): RAM (Model I 4K,
+  16K, 32K, 48K, the last two in the Expansion Interface; Model III 16K, 32K,
+  48K), the Expansion Interface or Model III disk drives, the lowercase mod,
+  and the LDOS system disk.
+- The field rate: the machine never set `frameHz`, so the browser paced it at
+  the 50 Hz default. It is now the CPU clock over a frame, 60 Hz.
+- Beam log: already worked (the all-machines beam test covers it).
+- **Not done: Model III 50 Hz.** No source gives the 50 Hz line count or what
+  the jumper changes (48k.ca's beam-timing notes measured 60 Hz only), so it
+  waits for the Technical Reference or a measurement.
 
 - The Level II BASIC lister and variables pane (`src/basic/trs80-basic-parser.ts`).
 - Hardware pane:

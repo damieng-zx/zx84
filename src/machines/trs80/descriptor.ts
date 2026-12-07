@@ -17,7 +17,7 @@ const TRS80_UI: MachineUiCapabilities = {
   // No microdrives, joystick, mouse, paging or system variables view yet.
   hiddenPanes: [
     'microdrive-panel', 'joystick-panel', 'mouse-panel',
-    'font-panel', 'sysvar-panel', 'banks-panel', 'basic-panel', 'basic-vars-panel',
+    'font-panel', 'sysvar-panel', 'banks-panel',
   ],
   memoryLayout: false,
   trace: true,

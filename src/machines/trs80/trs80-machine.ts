@@ -46,6 +46,7 @@ import { installTrs80MemoryHooks, wireTrs80PortIO } from './io.ts';
 import { renderTextRow, Trs80Font, TRS80_PAPER, type Trs80RowLayout } from './video.ts';
 import { relinkBasic, type Trs80CmdModule } from './programs.ts';
 import { trs80Variant, type Trs80Variant } from './variants.ts';
+import { trs80RamChoice, trs80RamNeedsExpansion } from './options.ts';
 import {
   TRS80_ACTIVE_HEIGHT, TRS80_BORDER_LEFT, TRS80_BORDER_TOP, TRS80_CELL_HEIGHT,
   TRS80_COLS, TRS80_ROWS, TRS80_SCREEN_HEIGHT, TRS80_VIDEO_BASE,
@@ -124,6 +125,10 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
 
   get tStatesPerFrame(): number { return this.variant.tPerFrame; }
 
+  /** The field rate the wall clock paces frames at: the CPU clock over a
+   *  frame's T-states, 60 Hz on both models (264 lines of 15.84 kHz). */
+  protected override get frameHz(): number { return this.variant.cpuClock / this.variant.tPerFrame; }
+
   constructor(model: Trs80Model, display?: IScreenRenderer | null) {
     super();
     this.model = model;
@@ -197,8 +202,15 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     this.audio.setVolume(view.get('volume', 70) / 100);
   }
 
+  /** The build-time fit (options.ts): RAM, the disk hardware and the
+   *  lowercase modification. Changing any of them rebuilds the machine. */
   prepare(view: SettingsView): AuxRomRequest[] {
     this.applySettings(view);
+    const model = this.variant.model;
+    const ram = trs80RamChoice(model, view.get('trs80-ram', 'auto'));
+    this.memory.ramFitted = ram.kb === null ? null : ram.kb * 1024;
+    this.setDisksFitted(view.get('trs80-expansion', false) || trs80RamNeedsExpansion(model, ram.kb));
+    this.memory.lowercase = !this.variant.model3 && view.get('trs80-lowercase', false);
     return [];
   }
 

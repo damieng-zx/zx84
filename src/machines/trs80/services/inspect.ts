@@ -1,7 +1,10 @@
 /**
  * TRS-80 on-demand inspection: the memory map, as the model and its options
- * decode it (rows high to low, as the banks pane lists them).
+ * decode it (rows high to low, as the banks pane lists them), and the BASIC
+ * program and variables (Level II, Model III and Disk BASIC share a layout).
  */
+
+import { parseTrs80Basic, parseTrs80BasicVariables } from '@/basic/trs80-basic-parser.ts';
 
 import type { MachineInspection, MemoryMapSnapshot } from '@/machines/machine.ts';
 import type { Trs80Machine } from '../trs80-machine.ts';
@@ -10,6 +13,10 @@ const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
 
 export class Trs80Inspection implements MachineInspection {
   constructor(private readonly machine: Trs80Machine) {}
+
+  basicListing() { return parseTrs80Basic(this.machine.memory.snapshot()); }
+
+  basicVars() { return parseTrs80BasicVariables(this.machine.memory.snapshot()); }
 
   memoryMap(): MemoryMapSnapshot {
     const m = this.machine;
