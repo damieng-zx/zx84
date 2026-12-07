@@ -11,7 +11,7 @@
  *   row 1  ↑ Q … P @ ← →          starts 0
  *   row 2  ↓ A … L ; ENTER CLEAR  starts 0.2, ENTER two caps wide
  *   row 3  SHIFT Z … / SHIFT      SHIFTs 1.4 wide, left one at 0.27
- *   row 4  the space bar, 2.7 to 10.8
+ *   row 4  the space bar, from 2.7 to the right edge of the . (>) cap
  *
  * The two models' main blocks are the same. The keypad (7 8 9, 4 5 6, 1 2 3,
  * 0 . ENTER) sits half a row down at 15.3 on the Model I and level with the
@@ -90,7 +90,8 @@ function mainBlock(rightShiftBit: number): Trs80KeyDef[] {
     { id: 'lshift', cell: [7, 0], main: 'SHIFT', region: 'word', x: 0.27, row: 3, span: 1.4 },
     ...zRow,
     { id: 'rshift', cell: [7, rightShiftBit], main: 'SHIFT', region: 'word', x: 11.67, row: 3, span: 1.4 },
-    { id: 'space', cell: [6, 7], main: '', region: 'space', x: 2.7, row: 4, span: 8.1 },
+    // The space bar ends under the right edge of the '.' (>) cap.
+    { id: 'space', cell: [6, 7], main: '', region: 'space', x: 2.7, row: 4, span: zRow[8].x + 1 - 2.7 },
   ];
 }
 

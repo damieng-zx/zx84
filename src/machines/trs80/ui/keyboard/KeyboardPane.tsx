@@ -26,7 +26,7 @@ const capBox = (key: Trs80KeyDef): SceneBox => ({
   x: MARGIN + key.x * PITCH,
   y: MARGIN + key.row * PITCH,
   width: key.span * PITCH - (PITCH - CAP),
-  height: key.region === 'space' ? CAP * 0.8 : key.region === 'reset' ? key.span * PITCH - (PITCH - CAP) : CAP,
+  height: key.region === 'reset' ? key.span * PITCH - (PITCH - CAP) : CAP,
 });
 
 export function KeyboardPane() {

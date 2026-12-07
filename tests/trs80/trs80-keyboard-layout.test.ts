@@ -49,6 +49,12 @@ for (const model of ['trs80m1', 'trs80m3'] as const) {
       expect(shifts).toEqual(model === 'trs80m3' ? [[7, 0], [7, 1]] : [[7, 0], [7, 0]]);
     });
 
+    it('ends the space bar under the right edge of the . (>) cap', () => {
+      const space = deck.keys.find(k => k.region === 'space')!;
+      const dot = deck.keys.find(k => k.main === '.' && k.row === 3)!;
+      expect(space.x + space.span).toBeCloseTo(dot.x + dot.span, 6);
+    });
+
     it('lays no cap over another', () => {
       const keys = deck.keys;
       for (let i = 0; i < keys.length; i++) {
