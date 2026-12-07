@@ -36,6 +36,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Sinclair clones](docs/machines/sinclair-clones.md) | Pentagon 128, 512, 1024; Scorpion ZS-256 | Z80 |
 | [Sinclair ZX Spectrum](docs/machines/zx-spectrum.md) | 16K, 48K, 128K, +2, +2A, +3 | Z80 |
 | [Sinclair ZX80 / ZX81](docs/machines/zx80-zx81.md) | ZX80, ZX81, Timex Sinclair 1000, Timex Sinclair 1500 | Z80 |
+| [Tandy TRS-80](docs/machines/trs-80.md) | Model I, Model III | Z80 |
 | [Tatung Einstein](docs/machines/tatung-einstein.md) | TC-01, 256 | Z80 |
 | [Timex Computer 2048](docs/machines/timex-computer-2048.md) | Timex Computer 2048 | Z80 |
 | [Timex Sinclair 2068](docs/machines/timex-sinclair-2068.md) | Timex Sinclair 2068, Timex Computer 2068 | Z80 |
@@ -95,6 +96,7 @@ Known models:
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
 `atmos` `oric1`
 `bbc-b` `bbc-a` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`
+`trs80m1` `trs80m3`
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari800xe` `atari130xe`
 `c64` `c128` `vic20` `plus4` `c16`.
 

@@ -25,7 +25,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -499,10 +499,12 @@ export interface MachineUiCapabilities {
    * a program changes mid-frame (split modes, palette changes) and the last is
    * the fastest; 'contention' is for a machine that always draws a whole line
    * at a time and whose only accuracy step is whether memory slots are
-   * charged. All write the same `scanline-accuracy` setting, so the control
-   * is one control.
+   * charged; 'snow' is for a machine whose CPU wins video RAM outright, so
+   * an access while the beam draws blanks a cell (the TRS-80 Model I), and
+   * whose only step is whether that shows. All write the same
+   * `scanline-accuracy` setting, so the control is one control.
    */
-  readonly accuracy: false | 'scanline' | 'raster' | 'contention';
+  readonly accuracy: false | 'scanline' | 'raster' | 'contention' | 'snow';
   /** What this machine's software uses the Display pane's Frame blend for,
    *  added to its tooltip ("GigaScreen pictures and demos"). Every machine
    *  offers the option; this only names the trick. */
