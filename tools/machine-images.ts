@@ -55,6 +55,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'commodore-64', model: 'c64', label: 'Commodore 64' },
   { sheet: 'commodore-128', model: 'c128', label: 'Commodore 128' },
   { sheet: 'commodore-vic-20', model: 'vic20', label: 'Commodore VIC-20' },
+  { sheet: 'trs-80', model: 'trs80m1', label: 'TRS-80 Model I' },
 ];
 
 function shotsFor(args: readonly string[]): readonly Shot[] {
