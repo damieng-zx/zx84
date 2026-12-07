@@ -139,6 +139,10 @@ export function DisplayPane() {
               <option value="high">High (ASIC memory slots)</option>
               <option value="low">Low (uncontended)</option>
             </Match>
+            <Match when={machineCaps().accuracy === 'snow'}>
+              <option value="high">High (video RAM snow)</option>
+              <option value="low">Low (no snow)</option>
+            </Match>
           </Switch>
         </select>
       </div>

@@ -431,7 +431,8 @@ The original 3b brief:
   - doubler (Percom / Radio Shack);
   - Model III 50 Hz.
 - The on-screen keyboard: Model I and Model III faces.
-- Model I video "hash" streaks behind the accuracy toggle.
+- Model I video "hash" streaks behind the accuracy toggle. **Done:** the
+  Display pane's High / Low (`accuracy: 'snow'`), video.ts `Trs80VideoHash`.
 - Beam log support.
 - The machine sheet `docs/machines/trs-80.md`, with screen and keyboard images
   through `tools/machine-images.ts`, and the README row.

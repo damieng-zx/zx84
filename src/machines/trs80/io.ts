@@ -16,7 +16,8 @@
  *
  * No other port is decoded; they read open bus (0xFF). There is no memory
  * contention to apply: a CPU access to video RAM during the picture wins
- * outright and blanks the beam instead (plan phase 4).
+ * outright and blanks the cell under the beam instead (video.ts's
+ * Trs80VideoHash, noted here at High accuracy).
  */
 
 import type { Trs80Machine } from './trs80-machine.ts';
@@ -30,6 +31,7 @@ export function installTrs80MemoryHooks(m: Trs80Machine): void {
     addr &= 0xFFFF;
     const val = memory.readByte(addr);
     if (addr >= 0x3800 && addr < 0x3C00) m.activity.keyboardReads++;
+    else if (addr >= 0x3C00 && addr < 0x4000) { if (m.hashOn) m.noteVideoAccess(); }
     else if (addr >= 0x37EC && addr < 0x37F0 && m.expansion.fitted) m.activity.fdcAccesses++;
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val, 'read');
     return val;
@@ -38,7 +40,8 @@ export function installTrs80MemoryHooks(m: Trs80Machine): void {
   cpu.write8 = (addr: number, val: number): void => {
     addr &= 0xFFFF;
     memory.writeByte(addr, val);
-    if (addr >= 0x37EC && addr < 0x37F0 && m.expansion.fitted) m.activity.fdcAccesses++;
+    if (addr >= 0x3C00 && addr < 0x4000) { if (m.hashOn) m.noteVideoAccess(); }
+    else if (addr >= 0x37EC && addr < 0x37F0 && m.expansion.fitted) m.activity.fdcAccesses++;
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val & 0xFF, 'write');
   };
 

@@ -21,7 +21,7 @@ with the disk controller on the motherboard. zx84 emulates both:
 | **CPU** | Zilog Z80. Model I: 1.77408 MHz (10.6445 MHz ÷ 6). Model III: 2.02752 MHz (10.1376 MHz ÷ 5) |
 | **zx84 kind** | `trs80`. Code: [`src/machines/trs80/`](../../src/machines/trs80/) |
 | **Model ids** | `trs80m1` `trs80m3`. These are the MCP `model` target and the `?model=` value |
-| **Accuracy** | Instruction-level Z80 with per-instruction T-states. Model I frames are 112 T × 264 lines; Model III frames are 128 T × 264 lines. Both run at 60 Hz. The screen is drawn once per character row (12 lines), and video RAM access is not contended |
+| **Accuracy** | Instruction-level Z80 with per-instruction T-states. Model I frames are 112 T × 264 lines; Model III frames are 128 T × 264 lines. Both run at 60 Hz. The screen is drawn once per character row (12 lines). On the Model I at High accuracy (Display pane), a CPU access to video RAM while the beam draws blanks that cell on that scanline (video RAM snow); Low draws a clean screen |
 | **Status** | Working. Both ROMs boot to BASIC; the cassette loads and saves in both directions; LDOS 5.3.1 boots, lists and copies on both models. Not yet tried with real game tapes or copy-protected disks |
 
 **Legend:** ✅ supported · ◐ partial (see notes) · ✗ not emulated · — not applicable to this model
@@ -132,6 +132,7 @@ Each drive's disk is saved from the drives pane.
 | Drive :0 empty with drives fitted | ✅ | Real Model I ROMs wait for ever for a boot sector, and Model III ROMs ask `Diskette?`. zx84 holds BREAK at power-up until the ROM reads the keyboard, so BASIC comes up. The exception is the LDOS option, whose disk then boots |
 | Host keys | ✅ | Escape and Pause are BREAK, Home is CLEAR, and the arrow keys are the arrows. Symbols are typed by character, so `"` is SHIFT+2 whatever the host keyboard. The Model III's left and right SHIFT are separate |
 | Drive LEDs and floppy sound | ✅ | |
+| Model I video RAM snow ("hash") | ✅ | High accuracy only. The Z80 always wins video RAM, so the video circuit gets a zero for the character under the beam: one black cell on one scanline per access (George Phillips, *Beamhacking*, 48k.ca). One T-state is one character, so the cell is the access's T-state in the line. The offset of the picture from sync is not documented: each line starts with its first visible cell, and accesses in the blanking do nothing |
 
 ---
 
@@ -164,7 +165,7 @@ The Keyboard pane draws both faces from photographs of the real machines:
 
 ## Not emulated
 
-- **Model I video "hash".** On a real Model I, a CPU access to video RAM during the display blanks the beam into streaks. zx84 draws a clean screen.
+- **Where the snow falls, to the dot.** The streaks use the documented 112 T-state line and one character per T-state, but the picture's offset from sync is a guess, so a streak can sit a few cells from the real one.
 - **Model III video wait.** The `EC` bit 5 wait for blanking is not emulated, since nothing is contended.
 - **Model III 50 Hz.** No source gives the line count, so the jumper is not modelled.
 - **RS-232, the printer and the I/O bus.**
@@ -195,5 +196,6 @@ The Keyboard pane draws both faces from photographs of the real machines:
 | [`tests/trs80/trs80-ldos-option.test.ts`](../../tests/trs80/trs80-ldos-option.test.ts). The LDOS option boots both models with a data disk in :1. A late-arriving system disk boots. Dropped disks go to the drive asked for | Pass | 2026-12-07 |
 | [`tests/trs80/trs80-fit.test.ts`](../../tests/trs80/trs80-fit.test.ts). The RAM sizes, the Expansion Interface, the lowercase modification and 60 Hz pacing. The real ROM sizes memory under 4 KB | Pass | 2026-12-07 |
 | [`tests/trs80/trs80-keyboard-layout.test.ts`](../../tests/trs80/trs80-keyboard-layout.test.ts). Every cap of both faces presses its matrix cell. The Model III ROM restarts on RESET with the program kept and types `!` with the right SHIFT | Pass | 2026-12-07 |
+| [`tests/trs80/trs80-video-snow.test.ts`](../../tests/trs80/trs80-video-snow.test.ts). A Model I read or write of video RAM blanks the beam's cell on that scanline only, timed from Z80 cycle counts: T 63 is the last visible cell and T 64 is blanking, 32 columns blank a double cell, and Low accuracy and the Model III show none | Pass | 2026-12-07 |
 | [`tests/basic/trs80-basic-parser.test.ts`](../../tests/basic/trs80-basic-parser.test.ts). Listings and variables from memory the real ROM wrote, against its own LIST and PRINT | Pass | 2026-12-07 |
 | Browser: LDOS option on the Model III | Boots with a data disk in :1 | 2026-12-07 |

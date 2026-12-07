@@ -21,6 +21,8 @@ const TRS80_UI: MachineUiCapabilities = {
   ],
   memoryLayout: false,
   trace: true,
+  // The Model I's video RAM snow (video.ts); the Model III's ROM turns on
+  // the video waits that prevent it, so it has no step to offer.
   accuracy: false,
   // Four drives, :0 to :3: the Model I's Expansion Interface's, or the
   // Model III's own. Putting a disk in one fits them (services/disks.ts).
@@ -75,7 +77,7 @@ export function trs80Descriptor(model: MachineModel, locale: MachineLocale = 'uk
       activeWidth: v.activeWidth, activeHeight: TRS80_ACTIVE_HEIGHT,
       borderLeft: TRS80_BORDER_LEFT, borderTop: TRS80_BORDER_TOP,
     },
-    ui: { ...TRS80_UI, systemRomLabel: v.systemRomLabel },
+    ui: { ...TRS80_UI, systemRomLabel: v.systemRomLabel, accuracy: v.model3 ? false : 'snow' },
   };
 }
 

@@ -35,7 +35,7 @@
 import { MC6847_FONT } from '@/cores/mc6847-font.ts';
 import {
   TRS80_BORDER_LEFT, TRS80_BORDER_TOP, TRS80_CELL_HEIGHT, TRS80_CELL_WIDTH,
-  TRS80_COLS, MCM6670P_SIZE, TRS80_M3_CHARGEN_SIZE,
+  TRS80_COLS, TRS80_ROWS, MCM6670P_SIZE, TRS80_M3_CHARGEN_SIZE,
 } from './constants.ts';
 
 /** The byte a stock Model I's video RAM holds after a CPU write of `val`:
@@ -168,6 +168,63 @@ export function renderTextRow(
         const colour = (dots & (0x80 >> d)) ? TRS80_INK : TRS80_PAPER;
         for (let k = 0; k < dotWidth; k++) pixels[out++] = colour;
       }
+    }
+  }
+}
+
+/**
+ * The Model I's "hash" (video RAM snow): the Z80 always wins video RAM.
+ * When it reads or writes 3C00-3FFF while the beam is drawing, the video
+ * circuit is "handed a zero for that character slice" (George Phillips,
+ * "Beamhacking", 48k.ca), so
+ * the cell under the beam shows black on that scanline. There are no wait
+ * states, so nothing else changes.
+ *
+ * One Model I T-state is 6 dots, one character, and a line is 112 T-states,
+ * so the beam's cell is the T-state of the access within its line. The frame
+ * starts with the first visible line and each line with its first visible
+ * cell (64 T-states of picture, then 48 of blanking): the true offsets from
+ * sync are not documented, so a streak lands where the picture says the beam
+ * is, not to the dot. Accesses in the blanking do nothing. In 32-column mode
+ * a character is two T-states wide and the whole double-width cell blanks.
+ *
+ * `note` runs on every video RAM access (tier 1): it stores the beam position
+ * in a preallocated list. `apply` blanks a character row's streaks once the
+ * row has been drawn from video RAM.
+ */
+export class Trs80VideoHash {
+  /** Line × 64 + cell, in access order. */
+  private readonly hits = new Uint16Array(8192);
+  private count = 0;
+  private applied = 0;
+
+  constructor(private readonly tPerLine: number) {}
+
+  /** Start a field. */
+  clear(): void { this.count = 0; this.applied = 0; }
+
+  /** A Z80 access to video RAM `t` T-states into the field. */
+  note(t: number): void {
+    const line = (t / this.tPerLine) | 0;
+    if (line >= TRS80_ROWS * TRS80_CELL_HEIGHT) return;
+    const cell = t - line * this.tPerLine;
+    if (cell >= TRS80_COLS || this.count === this.hits.length) return;
+    this.hits[this.count++] = line * TRS80_COLS + cell;
+  }
+
+  /** Blank the streaks on text row `textRow`'s lines, just drawn into
+   *  `pixels` (`screenWidth` wide, 6-dot cells; `wide` = 32 columns). */
+  apply(pixels: Uint32Array, textRow: number, wide: boolean, screenWidth: number): void {
+    const lastLine = (textRow + 1) * TRS80_CELL_HEIGHT - 1;
+    while (this.applied < this.count) {
+      const hit = this.hits[this.applied];
+      const line = (hit / TRS80_COLS) | 0;
+      if (line > lastLine) return;
+      this.applied++;
+      let cell = hit - line * TRS80_COLS;
+      if (wide) cell &= ~1;
+      const start = (TRS80_BORDER_TOP + line) * screenWidth + TRS80_BORDER_LEFT + cell * TRS80_CELL_WIDTH;
+      pixels.fill(TRS80_PAPER, start, start + TRS80_CELL_WIDTH * (wide ? 2 : 1));
     }
   }
 }

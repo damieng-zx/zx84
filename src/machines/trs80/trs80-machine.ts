@@ -43,7 +43,7 @@ import { Trs80Cassette } from './cassette.ts';
 import { Trs80Expansion } from './expansion.ts';
 import { Trs80M3Board } from './model3-board.ts';
 import { installTrs80MemoryHooks, wireTrs80PortIO } from './io.ts';
-import { renderTextRow, Trs80Font, TRS80_PAPER, type Trs80RowLayout } from './video.ts';
+import { renderTextRow, Trs80Font, Trs80VideoHash, TRS80_PAPER, type Trs80RowLayout } from './video.ts';
 import { relinkBasic, type Trs80CmdModule } from './programs.ts';
 import { trs80Variant, type Trs80Variant } from './variants.ts';
 import { trs80RamChoice, trs80RamNeedsExpansion } from './options.ts';
@@ -107,6 +107,15 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
 
   /** How the screen's cells are drawn. */
   private readonly layout: Trs80RowLayout;
+  /** The Model I's video RAM streaks (video.ts), drawn at High accuracy. */
+  readonly videoHash: Trs80VideoHash;
+  /** Whether a Z80 access to video RAM blanks the beam's cell: the Model I
+   *  at High accuracy. Read by the memory hooks (io.ts). */
+  hashOn = false;
+
+  /** The Z80 is reading or writing video RAM now (io.ts, only while
+   *  `hashOn`): note where the beam is. */
+  noteVideoAccess(): void { this.videoHash.note(this.cpu.tStates - this.frameStartT); }
 
   /** Frames BREAK stays held after a reset (see resetHardware). */
   private breakHeldFrames = 0;
@@ -134,6 +143,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     this.model = model;
     const v = this.variant = trs80Variant(model);
     this.layout = { cellWidth: v.cellWidth, screenWidth: v.screenWidth, model3: v.model3 };
+    this.videoHash = new Trs80VideoHash(v.tPerLine);
     this._pixels = new Uint8Array(v.screenWidth * TRS80_SCREEN_HEIGHT * 4);
     this._pixels32 = new Uint32Array(this._pixels.buffer);
     this.cpu = new Z80();
@@ -206,6 +216,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   applySettings(view: SettingsView): void {
     this.tapeTurboEnabled = view.get('tape-turbo-load', true);
     this.bootDiskEnabled = view.get('trs80-ldos', false);
+    this.hashOn = !this.variant.model3 && view.get('scanline-accuracy', 'high') === 'high';
     this.audio.setVolume(view.get('volume', 70) / 100);
   }
 
@@ -400,6 +411,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
       this.activity.tapeReads = 0;
       this.activity.soundToggled = false;
       this.fLine = 0;
+      this.videoHash.clear();
       this.activity.fdcAccesses = 0;
       if (this.breakHeldFrames > 0 && --this.breakHeldFrames === 0) this.keyboard.releasePowerUpBreak();
       this.stepPending();
@@ -455,8 +467,10 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
         }
       }
       if (line < TRS80_ACTIVE_HEIGHT && (line + 1) % TRS80_CELL_HEIGHT === 0) {
+        const textRow = Math.floor(line / TRS80_CELL_HEIGHT);
         renderTextRow(this._pixels32, this.memory.getVram(), this.font,
-          Math.floor(line / TRS80_CELL_HEIGHT), this.wideMode, this.layout, board.kana);
+          textRow, this.wideMode, this.layout, board.kana);
+        if (this.hashOn) this.videoHash.apply(this._pixels32, textRow, this.wideMode, v.screenWidth);
       }
     }
     if (skipAudio) this.mixer.discardPending();
