@@ -132,7 +132,11 @@ export function installMemoryHooks(s: Spectrum): void {
     // The core invokes portIn 3T into the IORQ cycle (the late sample point);
     // contention probes must anchor at the cycle START, hence offset 3.
     if (cpu.accurateTiming) contention.applyIOContention(port, cpu, 3);
-    const val = cpu.portInHandler ? cpu.portInHandler(port) : 0xFF;
+    // RZX playback: the read returns what the recording says, and the hardware
+    // behind the port is not touched (keyboard, tape, disk and joystick input
+    // all come from the recording; the timing above is still the machine's).
+    const rzx = s.rzx;
+    const val = rzx !== null ? rzx.nextIn() : cpu.portInHandler ? cpu.portInHandler(port) : 0xFF;
     if (s.tracing && s.traceMode !== 'full') s.logPortAccess('IN', port, val);
     return val;
   };

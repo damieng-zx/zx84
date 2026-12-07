@@ -52,6 +52,7 @@ import { buildSpectrumAuxRoms } from '@/machines/spectrum/aux-roms.ts';
 import { createSpectrumServices, type SpectrumServices } from '@/machines/spectrum/services/index.ts';
 import { SpectrumTrace } from '@/machines/spectrum/trace.ts';
 import { bootWaitPc } from '@/machines/spectrum/boot-trap.ts';
+import type { RzxPlayer } from '@/machines/spectrum/rzx-player.ts';
 
 // Re-export model type and helpers from their canonical home (models.ts)
 // so existing imports from '@/machines/spectrum/spectrum.ts' continue to work.
@@ -363,6 +364,17 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  (A cold jump to LD-BYTES doesn't work: it loads one block to undefined
    *  IX/DE/A' and never runs the BASIC loader, so we drive the real keyboard.) */
   bootTrapPc = -1;
+
+  /** RZX playback in progress, or null. While set, every port read returns the
+   *  recording's next value (io.ts) and each frame runs to the recording's
+   *  opcode-fetch count, where its interrupt falls, instead of a fixed
+   *  T-state length. See rzx-player.ts. */
+  rzx: RzxPlayer | null = null;
+  /** Told when playback needs the next session's snapshot loaded ('snapshot')
+   *  or has ended ('end', with the player's endReason). Set by the snapshot
+   *  service that started it. */
+  onRzxEvent: ((player: RzxPlayer, event: 'snapshot' | 'end') => void) | null = null;
+
   bootTrapKind: 'menu' | 'rom48k' | 'trdos-menu' | 'trdos-run' | 'trdos-ready' | 'plusd-menu' | 'plusd-run' = 'menu';
   /** Remaining auto-boot keystroke steps; each holds a key set for `frames`
    *  frames (an empty key set is a release gap so the ROM sees distinct keys). */
@@ -734,6 +746,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
+    this.stopRzx();
     this.bootTrapPc = -1;
     this.bootTrapKind = 'menu';
     this.bootKeySteps = [];
@@ -908,6 +921,56 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  runFrame, or -1. Set by snapshot loads that record frame position. */
   private _resumeFrameOffset = -1;
 
+  /** Start playing an RZX recording from the state just loaded (its first
+   *  session's snapshot): the first frame picks up `sessionTStates` into a
+   *  frame, where the recording began. */
+  startRzx(player: RzxPlayer): void {
+    this.rzx = player;
+    this.resumeAtFrameOffset(player.sessionTStates);
+  }
+
+  /** Carry on playing after the next session's snapshot has been loaded: it
+   *  was taken where a frame ended, so the next frame (and its interrupt)
+   *  starts now. */
+  resumeRzx(player: RzxPlayer): void {
+    player.snapshotLoaded();
+    this.rzx = player;
+    this.resumeAtFrameOffset(0);
+  }
+
+  /** End RZX playback here and leave the machine running under the user's
+   *  control. No-op when nothing is playing. */
+  stopRzx(): void {
+    const player = this.rzx;
+    if (player === null) return;
+    this.rzx = null;
+    player.stop();
+    this.onRzxEvent?.(player, 'end');
+  }
+
+  /** A playback frame is over: it reached its fetch count (`reached`) or ran
+   *  far past it. Moves the player on, and starts the next frame — whose
+   *  interrupt the recording puts here — at the current T-state. */
+  private rzxFrameEnd(player: RzxPlayer, reached: boolean): void {
+    let outcome: ReturnType<RzxPlayer['finishFrame']>;
+    if (reached) outcome = player.finishFrame();
+    else { player.overran(); outcome = 'end'; }
+    switch (outcome) {
+      case 'next':
+      case 'session':
+        this.resumeAtFrameOffset(0);
+        break;
+      case 'snapshot':
+        this.onRzxEvent?.(player, 'snapshot');
+        break;
+      case 'end':
+        this.rzx = null;
+        this.resumeAtFrameOffset(0);
+        this.onRzxEvent?.(player, 'end');
+        break;
+    }
+  }
+
   /** Make the next frame resume mid-frame: `frameOffset` T-states have
    *  already elapsed since the INT, so the frame started in the past and the
    *  next INT comes tpf - frameOffset T-states from now (the INT only fires
@@ -959,6 +1022,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // A frame a debugger stopped part-way is carried on, not started again:
     // the work marked "once per frame" below is skipped for it.
     const resuming = this.frameLive;
+    // RZX playback waiting on the next session's snapshot: run nothing.
+    const rzx = this.rzx;
+    if (rzx !== null && rzx.awaitingSnapshot) return;
     if (!resuming) {
       // Apply any deferred combo keys (modifier was pressed last frame).
       this.keyboard.processPending();
@@ -996,7 +1062,15 @@ export class Spectrum extends Z80MachineBase implements Machine {
       this.tapeLastAdvanceT = this.cpu.tStates;
       this.ula.beginFrame();
     }
-    const frameEnd = frameStart + tpf;
+    let frameEnd = frameStart + tpf;
+    // RZX playback: the frame ends at the recording's opcode-fetch count, not
+    // at a T-state; frameEnd becomes a cap that only a desync reaches.
+    let rzxTarget = Infinity;
+    if (rzx !== null) {
+      if (!resuming) rzx.beginFrame(this.cpu.fetches);
+      rzxTarget = rzx.fetchTarget;
+      frameEnd = frameStart + tpf * 2;
+    }
     // Port 0xFF bit 6 (Timex) holds the frame interrupt off: no window at all.
     const intWindowEnd = frameStart + (this.timex?.interruptDisabled ? 0 : this.contention.timing.intLength);
 
@@ -1006,14 +1080,25 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // If IFF1 is false (DI), the interrupt stays pending until EI re-enables it,
     // but only within the INT window — after that, it's lost until the next frame.
     // A mid-frame resume past the INT window must not take an interrupt now.
-    let intT = !resuming && this.cpu.tStates < intWindowEnd ? this.cpu.interrupt() : 0;
+    //
+    // RZX playback takes the interrupt only where a recorded frame starts: a
+    // session's first frame starts mid-frame (no interrupt), and there is no
+    // retry window, because the recording ends a frame at every interrupt the
+    // CPU accepted, a late (retriggered) one included. Recorders take the
+    // interrupt at a frame start even straight after an EI, so the EI's
+    // one-instruction delay does not hold it off here (SPIN recordings that
+    // hit EI;HALT at a frame boundary need this; frames under DI still pass
+    // without one).
+    const rzxNoInt = rzx !== null && rzx.firstFrame;
+    if (rzx !== null && !rzxNoInt && !resuming) this.cpu.eiDelay = false;
+    let intT = !resuming && !rzxNoInt && this.cpu.tStates < intWindowEnd ? this.cpu.interrupt() : 0;
     // intT === 0 means the ack didn't take this attempt — could be DI (iff1=false)
     // OR EI delay (eiDelay=true at the frame edge). Either way the INT line is still
     // held LOW for the model's int window; retry until it fires or the window closes.
-    let intPending = resuming ? this.intPendingF : intT === 0 && this.cpu.tStates < intWindowEnd;
+    let intPending = resuming ? this.intPendingF : rzx === null && intT === 0 && this.cpu.tStates < intWindowEnd;
 
     // AMX mouse: drain queued movement steps as PIO interrupts spread across frame
-    if (!resuming && this.amxMouse.enabled && (this.amxMouse.pendingX !== 0 || this.amxMouse.pendingY !== 0)) {
+    if (!resuming && rzx === null && this.amxMouse.enabled && (this.amxMouse.pendingX !== 0 || this.amxMouse.pendingY !== 0)) {
       this.amxMouse.drainMovement(this.cpu, frameEnd, this.activity);
     }
 
@@ -1050,7 +1135,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
                         - (borderLeft >> 1);
     }
 
-    while (this.cpu.tStates < frameEnd) {
+    while (this.cpu.tStates < frameEnd && this.cpu.fetches < rzxTarget) {
       // A beam target: stop at the first instruction boundary at or after it
       // (checked here too, not only in checkStops, so a HALT or a trap fast
       // path below cannot carry the run past it).
@@ -1102,7 +1187,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // One-shot auto-boot trap (software-library play): the ROM has reached its
       // menu / 48K editor key-wait loop, so queue the loader keystrokes and
       // disarm. setKey is the same matrix path the joystick uses.
-      if (this.bootTrapPc >= 0 && this.cpu.pc === this.bootTrapPc && this.bootTrapReady()) {
+      if (this.bootTrapPc >= 0 && this.cpu.pc === this.bootTrapPc && rzx === null && this.bootTrapReady()) {
         this.bootTrapPc = -1;          // one-shot
         switch (this.bootTrapKind) {
           case 'rom48k': this.bootKeySteps = load48kSequence(); break;
@@ -1145,7 +1230,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // same opcode there. Custom-speed / non-standard blocks fail the
       // trap's internal length check and fall through to real ROM execution.
       let trapHandled = false;
-      if (this.tapeFastRom && this.tape.loaded && this.cpu.pc === 0x056C &&
+      if (this.tapeFastRom && this.tape.loaded && this.cpu.pc === 0x056C && rzx === null &&
           this.memory.isBasicRomActive() && this.tape.hasRomBlock()) {
         // Unpause so either path (trap success or real ROM fallback) sees
         // the tape playing. Tape starts paused on mount so the playback
@@ -1177,13 +1262,16 @@ export class Spectrum extends Z80MachineBase implements Machine {
           this.cpu.tStates += 3;  // M1 fetch cycle
           this.cpu.tStates += 1;  // M1 refresh cycle (refresh never contended)
           this.cpu.r = (this.cpu.r & 0x80) | ((this.cpu.r + 1) & 0x7F);
+          this.cpu.fetches++;
         } else {
           const toFrameEnd = frameEnd - this.cpu.tStates;
           const toNextSample = this.mixer.tStatesPerSample - this.mixer.beeperTStatesAccum;
           const skip = Math.min(toFrameEnd, toNextSample);
-          const nops = Math.max(1, Math.ceil(skip / 4));
+          // In RZX playback the frame's interrupt falls on a fetch count: stop there.
+          const nops = Math.max(1, Math.min(Math.ceil(skip / 4), rzxTarget - this.cpu.fetches));
           this.cpu.tStates += nops * 4;
           this.cpu.r = (this.cpu.r & 0x80) | ((this.cpu.r + nops) & 0x7F);
+          this.cpu.fetches += nops;
         }
       } else {
         // Breakpoints and the pre-instruction trap hook (MCP traps: log,
@@ -1275,7 +1363,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // it on. The end-of-frame work below belongs to the end of the frame, so a
     // stop skips it (running it here and again at the real end would count the
     // frame's tape, boot-script and loader bookkeeping twice).
-    if (this.cpu.tStates < frameEnd) {
+    const rzxReached = this.cpu.fetches >= rzxTarget;
+    if (!rzxReached && this.cpu.tStates < frameEnd) {
       this.midFrame = true;
       this.frameLive = true;
       this.intPendingF = intPending;
@@ -1284,6 +1373,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     }
     this.midFrame = false;
     this.frameLive = false;
+    if (rzx !== null) this.rzxFrameEnd(rzx, rzxReached);
 
     // Drive the auto-boot keystroke sequence: when the current step's hold
     // window expires, release its keys and press the next step (an empty key

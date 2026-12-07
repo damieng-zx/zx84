@@ -19,7 +19,7 @@ import { applyDisplaySettings } from '@/shell/settings.ts';
 import * as settings from '@/store/settings.ts';
 import {
   ledKbd, ledKemp, ledMouse, ledEar, ledLoad,
-  ledDsk, ledText, ledRainbow, ledBeep, ledAy, displayColumns,
+  ledDsk, ledText, ledRainbow, ledBeep, ledAy, displayColumns, replayFrame, replayTotal,
 } from '@/state/activity-state.ts';
 import type { MachineUiCapabilities, StatusLedId } from '@/machines/machine.ts';
 
@@ -35,6 +35,8 @@ export interface StatusLed {
   readonly tip: string | ((caps: MachineUiCapabilities) => string);
   /** Optional click handler (TEXT toggles the transcribe overlay). */
   readonly onClick?: () => void;
+  /** Reactive: hide the LED while true (one that only means something now and then). */
+  readonly hidden?: () => boolean;
 }
 
 export const STATUS_LEDS: readonly StatusLed[] = [
@@ -53,6 +55,12 @@ export const STATUS_LEDS: readonly StatusLed[] = [
   { id: 'ear', label: 'EAR', group: 2, signal: ledEar, tip: 'Sampling the EAR port (tape playback)' },
   { id: 'load', label: 'TAPE', group: 2, signal: ledLoad, tip: 'Tape-load routine is active' },
   { id: 'dsk', label: 'DISK', group: 2, signal: ledDsk, tip: 'Floppy disk controller is being accessed' },
+  {
+    id: 'rzx', label: () => `RZX ${Math.min(100, Math.floor(replayFrame() * 100 / Math.max(1, replayTotal())))}%`,
+    group: 2, signal: () => replayTotal() > 0, hidden: () => replayTotal() === 0,
+    tip: 'Playing an input recording (.rzx) — click to stop it and take control',
+    onClick: () => { machine?.services.snapshots?.stopReplay?.(); },
+  },
   // Group 3 — screen effects and transcription
   {
     id: 'columns', label: () => (displayColumns() === 80 ? '80COL' : '40COL'), group: 3,

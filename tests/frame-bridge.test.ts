@@ -45,6 +45,7 @@ type MockSpectrum = {
   tracing: boolean;
   turbo: boolean;
   tapeTurboActive: boolean;
+  rzx: null;
   tape: { loaded: boolean; position: number; playing: boolean; paused: boolean; finished: boolean; startPlayback: () => void; cpuClock: number };
   activity: Record<string, number | boolean>;
   screenText: { active: boolean; activate: () => void; deactivate: () => void };
@@ -96,6 +97,8 @@ const { emu, settingsMock, panesMock } = vi.hoisted(() => ({
     setLedLoad: vi.fn(),
     setLedText: vi.fn(),
     setDisplayColumns: vi.fn(),
+    setReplayFrame: vi.fn(),
+    setReplayTotal: vi.fn(),
     setLedBeep: vi.fn(),
     setLedAy: vi.fn(),
     setLedDsk: vi.fn(),
@@ -280,6 +283,7 @@ function makeSpectrumWithSnap(snap: Uint8Array): MockSpectrum {
     tracing: false,
     turbo: false,
     tapeTurboActive: false,
+    rzx: null,
     tapeFastRom: false,
     tapeAutoRewind: false,
     tape: { loaded: false, position: 0, playing: false, paused: false, finished: false, startPlayback: vi.fn(), cpuClock: 3_546_900 },
@@ -535,6 +539,18 @@ describe('onFrame — LED thresholds', () => {
     probe.sample = (out) => { sample(out); out.columns = 80; };
     onFrame();
     expect(emu.setDisplayColumns).toHaveBeenLastCalledWith(80);
+  });
+
+  it('passes RZX playback progress through, and 0/0 while nothing plays', () => {
+    const s = specWithActivity({});
+    emu.spectrum = s;
+    onFrame();
+    expect(emu.setReplayFrame).toHaveBeenLastCalledWith(0);
+    expect(emu.setReplayTotal).toHaveBeenLastCalledWith(0);
+    (s as unknown as { rzx: { framesPlayed: number; totalFrames: number } }).rzx = { framesPlayed: 120, totalFrames: 3000 };
+    onFrame();
+    expect(emu.setReplayFrame).toHaveBeenLastCalledWith(120);
+    expect(emu.setReplayTotal).toHaveBeenLastCalledWith(3000);
   });
 
   it('SMELL: setLedText is OR\'d with earReads — transcribe LED lights on tape EAR activity', () => {

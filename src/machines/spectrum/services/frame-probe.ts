@@ -113,6 +113,9 @@ export class SpectrumFrameProbe implements FrameProbe {
       || (s.betaDisk.enabled && s.betaDisk.fdc.motorOn)
       || (s.interface1.enabled && s.interface1.anyMotorOn)) ? 1 : 0;
     out.tapeTurbo = s.tapeTurboActive;
+    const rzx = s.rzx;
+    out.replayFrame = rzx !== null ? rzx.framesPlayed : 0;
+    out.replayTotal = rzx !== null ? rzx.totalFrames : 0;
 
     out.tapeLoaded = tape.loaded;
     out.tapePlaying = tape.playing;
