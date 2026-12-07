@@ -49,7 +49,8 @@ const TRS80_UI: MachineUiCapabilities = {
   saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
   zipPolicy: 'media',
   persistMedia: true,
-  bootDisk: false,
+  // The LDOS option's system disk in :0 (services/disks.ts).
+  bootDisk: true,
   library: false,
   memoryRegions: [
     { value: 'rom0', label: 'ROM' },

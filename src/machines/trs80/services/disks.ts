@@ -6,10 +6,16 @@
  * they were not, and resets the machine so the ROM boots the disk at
  * power-up, as it does on a real one. Media identity (the mounted filename)
  * is service state; the controller holds the parsed image.
+ *
+ * The LDOS option declares LDOS 5.3.1 as a hidden boot disk for drive :0
+ * (the Model I or Model III build, to match the ROM). The shell fetches and
+ * mounts it whenever :0 has no disk of the user's, so a data disk with no
+ * DOS on it can go in :1. LDOS is freely redistributable (MISOSYS's
+ * permission, as Tim Mann's TRS-80 pages carry it).
  */
 
 import { baseName } from '@/machines/shared/disk-save.ts';
-import type { DiskService, DriveDescriptor, DriveMedia } from '@/machines/machine.ts';
+import type { BootDiskRequest, DiskService, DriveDescriptor, DriveMedia } from '@/machines/machine.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { readDskImage, writeDskImage } from '@/media/floppy/disk-state.ts';
 import { parseDmk } from '@/media/floppy/dmk.ts';
@@ -40,10 +46,33 @@ export function parseTrs80Disk(data: Uint8Array): ParsedTrs80Disk | string {
   }
 }
 
+/** Parse an image or throw: the boot disk's parser (the shell catches). */
+function parseOrThrow(data: Uint8Array): DskImage {
+  const parsed = parseTrs80Disk(data);
+  if (typeof parsed === 'string') throw new Error(`LDOS disk: ${parsed}`);
+  return parsed.image;
+}
+
+const LDOS_MODEL1: BootDiskRequest = {
+  source: 'trs80/ld1-531.dsk', cacheKey: 'disk-trs80-ldos-m1', parse: parseOrThrow,
+};
+const LDOS_MODEL3: BootDiskRequest = {
+  source: 'trs80/ld3-531.dsk', cacheKey: 'disk-trs80-ldos-m3', parse: parseOrThrow,
+};
+
 export class Trs80DiskService implements DiskService {
   private readonly names = new Map<number, string>();
 
   constructor(private readonly m: Trs80Machine) {}
+
+  get bootDisk(): BootDiskRequest | null {
+    if (!this.m.bootDiskEnabled) return null;
+    return this.m.variant.model3 ? LDOS_MODEL3 : LDOS_MODEL1;
+  }
+
+  setBootDiskEnabled(on: boolean): void {
+    this.m.bootDiskEnabled = on;
+  }
 
   private static unitOf(id: string): number {
     const i = (UNIT_IDS as readonly string[]).indexOf(id);
@@ -78,6 +107,11 @@ export class Trs80DiskService implements DiskService {
       // Fit the drives (on a Model I, plug the Expansion Interface in), then
       // power up again so the ROM sees them and boots drive 0's disk.
       this.m.setDisksFitted(true);
+      this.m.powerCycle();
+    } else if (unit === 0 && this.m.awaitingBootDisk) {
+      // The ROM powered up waiting for the system disk that has just come:
+      // a Model I has hung on its first sector read, so press reset, as an
+      // owner would once the disk is in.
       this.m.powerCycle();
     }
   }

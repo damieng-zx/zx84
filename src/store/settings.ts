@@ -130,6 +130,7 @@ export const SETTINGS = {
   'betadisk': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'uspeech': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'einstein-xtaldos': { def: 'on', pane: 'hardware', kind: 'bool' },
+  'trs80-ldos': { def: 'off', pane: 'hardware', kind: 'bool' },
   'mtx-cpm': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-80-column': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-512k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -406,6 +407,8 @@ export const [cpcRefresh, setCpcRefresh] = setting('cpc-refresh', savedText('cpc
 /** Megabytes fitted to the external megabyte interface, 0-4. 0 = not fitted. */
 
 export const [einsteinXtalDos, setEinsteinXtalDos] = setting('einstein-xtaldos', savedFlag('einstein-xtaldos'));
+/** TRS-80: boot LDOS from a hidden system disk when drive :0 is empty. */
+export const [trs80Ldos, setTrs80Ldos] = setting('trs80-ldos', savedFlag('trs80-ldos'));
 export const [mtxCpm, setMtxCpm] = setting('mtx-cpm', savedFlag('mtx-cpm'));
 export const [mtx80Column, setMtx80Column] = setting('mtx-80-column', savedFlag('mtx-80-column'));
 export const [apple2Disk2, setApple2Disk2] = setting('apple2-disk2', savedFlag('apple2-disk2'));

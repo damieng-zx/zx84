@@ -94,6 +94,12 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
 
   /** "Turbo while loading": run flat out while the tape moves. */
   tapeTurboEnabled = true;
+  /** The LDOS system disk goes in drive :0 when no disk of the user's is
+   *  there (services/disks.ts declares it; the shell fetches and mounts it). */
+  bootDiskEnabled = false;
+  /** The last power-up found the drives fitted, :0 empty and BREAK not held:
+   *  the ROM is waiting for a system disk (services/disks.ts). */
+  awaitingBootDisk = false;
 
   /** Per-frame activity for the status-bar LEDs. */
   readonly activity = { keyboardReads: 0, tapeReads: 0, soundToggled: false, fdcAccesses: 0 };
@@ -187,6 +193,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
 
   applySettings(view: SettingsView): void {
     this.tapeTurboEnabled = view.get('tape-turbo-load', true);
+    this.bootDiskEnabled = view.get('trs80-ldos', false);
     this.audio.setVolume(view.get('volume', 70) / 100);
   }
 
@@ -234,9 +241,13 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
 
   /** Power off and on again, leaving the frame loop running. With the disk
    *  drives fitted and drive 0 empty, BREAK is held so the ROM comes up in
-   *  BASIC; with a disk there, it boots it. */
+   *  BASIC; with a disk there, it boots it. With the LDOS option on, :0 is
+   *  empty only until the shell has fetched the system disk, so BREAK is not
+   *  held and the ROM waits for it. */
   powerCycle(): void {
-    this.resetHardware(this.disksFitted && this.fdc.getDiskImage(0) === null);
+    const noDisk = this.disksFitted && this.fdc.getDiskImage(0) === null;
+    this.resetHardware(noDisk && !this.bootDiskEnabled);
+    this.awaitingBootDisk = noDisk && this.bootDiskEnabled;
   }
 
   /**
@@ -252,6 +263,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     this.expansion.reset(this.cpu.tStates);
     this.board.reset();
     this.breakHeldFrames = 0;
+    this.awaitingBootDisk = false;
     if (holdBreak) {
       this.keyboard.holdPowerUpBreak();
       this.breakHeldFrames = Trs80Machine.BREAK_HOLD_FRAMES;

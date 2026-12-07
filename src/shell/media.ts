@@ -770,6 +770,15 @@ export function setEinsteinXtalDosEnabled(on: boolean): void {
   void applyBootDisk();
 }
 
+/** Toggle the TRS-80's "LDOS" hardware option and apply it immediately: the
+ *  system disk goes into an empty drive :0 (or comes out again). */
+export function setTrs80LdosEnabled(on: boolean): void {
+  settings.setTrs80Ldos(on);
+  settings.persistSetting('trs80-ldos', on ? 'on' : 'off');
+  machine?.services.disks?.setBootDiskEnabled?.(on);
+  void applyBootDisk();
+}
+
 /**
  * Flip a combined "flippy" disk in drive `unit` (0 = A:, 1 = B:) to its other side.
  */
