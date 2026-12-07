@@ -187,6 +187,13 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     else this.expansion.fitted = on;
   }
 
+  /** The Model III's RESET button, down or up (the on-screen keyboard).
+   *  It raises NMI and the ROM restarts, keeping memory, as on the machine.
+   *  The Model I's is under a hatch at the back and is not offered. */
+  setResetButton(down: boolean): void {
+    if (this.variant.model3) this.board.resetButton = down;
+  }
+
   /** Plug the Model I's Expansion Interface in (or pull it out); see
    *  setDisksFitted. */
   setExpansionFitted(on: boolean): void { this.expansion.fitted = on; }

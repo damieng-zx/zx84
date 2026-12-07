@@ -54,6 +54,8 @@ export const M3_INT_RTC = 0x04;
 /** NMI mask and status bits (port E4). */
 export const M3_NMI_INTRQ = 0x80;
 export const M3_NMI_MOTOR = 0x40;
+/** E4 status bit 5: the RESET button, active low. */
+export const M3_NMI_RESET = 0x20;
 
 /** Port EC bits. */
 export const M3_EC_MOTOR = 0x02;
@@ -89,6 +91,10 @@ export class Trs80M3Board {
   private motorTimedOut = false;
   /** The NMI gate's output last time it was looked at (NMI is edge-triggered). */
   private nmiLevel = false;
+  /** The orange RESET button above the keypad is held down. It raises NMI
+   *  without a mask, and E4 bit 5 reads 0 while it is down, which is how the
+   *  ROM's NMI handler (3039) tells it from the disk and restarts at 0000. */
+  resetButton = false;
 
   /** Power-on: masks and latches clear, the controller reset. */
   reset(): void {
@@ -101,6 +107,7 @@ export class Trs80M3Board {
     this.motorFrames = 0;
     this.motorTimedOut = false;
     this.nmiLevel = false;
+    this.resetButton = false;
     this.fdc.reset();
     // A master reset makes the 1793 run a RESTORE, as on the Model I's 1771.
     if (this.disksFitted) this.fdc.writeCommand(0x03);
@@ -138,9 +145,11 @@ export class Trs80M3Board {
   /** Port FF was read: the cassette edge interrupts are acknowledged. */
   clearCassetteInts(): void { this.intLatch &= ~(M3_INT_CASS_RISE | M3_INT_CASS_FALL); }
 
-  /** The NMI gate: INTRQ and the motor time-out, each through its mask. */
+  /** The NMI gate: INTRQ and the motor time-out, each through its mask, and
+   *  the RESET button. */
   private nmiGate(): boolean {
-    return ((this.nmiMask & M3_NMI_INTRQ) !== 0 && this.disksFitted && this.fdc.interruptRequest)
+    return this.resetButton
+      || ((this.nmiMask & M3_NMI_INTRQ) !== 0 && this.disksFitted && this.fdc.interruptRequest)
       || ((this.nmiMask & M3_NMI_MOTOR) !== 0 && this.motorTimedOut);
   }
 
@@ -158,8 +167,8 @@ export class Trs80M3Board {
       case 0xE0: case 0xE1: case 0xE2: case 0xE3:
         return ~(this.intLatch & this.intMask) & 0xFF;
       case 0xE4: case 0xE5: case 0xE6: case 0xE7: {
-        // Bit 5 reads 1: the reset button is not being pressed.
-        let v = 0xFF;
+        // Bit 5 reads 0 while the RESET button is down.
+        let v = this.resetButton ? 0xFF & ~M3_NMI_RESET : 0xFF;
         if (this.disksFitted && this.fdc.interruptRequest) v &= ~M3_NMI_INTRQ;
         if (this.motorTimedOut) v &= ~M3_NMI_MOTOR;
         return v;

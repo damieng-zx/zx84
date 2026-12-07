@@ -413,6 +413,12 @@ The original 3b brief:
 - The field rate: the machine never set `frameHz`, so the browser paced it at
   the 50 Hz default. It is now the CPU clock over a frame, 60 Hz.
 - Beam log: already worked (the all-machines beam test covers it).
+- The on-screen keyboard (4b, `ui/keyboard/`): both faces measured from
+  photographs (Deskthority's Model I, Homecomputermuseum's Model III). The
+  main blocks are the same; the Model III's keypad is level with the main
+  rows and it has the orange RESET (an unmasked NMI with E4 bit 5 reading 0;
+  the ROM restarts and memory survives). The Model III's right SHIFT is its
+  own cell, row 7 bit 1, and its ROM reads it.
 - **Not done: Model III 50 Hz.** No source gives the 50 Hz line count or what
   the jumper changes (48k.ca's beam-timing notes measured 60 Hz only), so it
   waits for the Technical Reference or a measurement.
