@@ -29,6 +29,9 @@ import type { HostKeyEvent } from '@/machines/machine.ts';
 export type Trs80Cell = readonly [row: number, bit: number];
 
 const SHIFT_CELL: Trs80Cell = [7, 0];
+/** BREAK: row 6, bit 2; reading 3840 selects its row. */
+const BREAK_CELL: Trs80Cell = [6, 2];
+const BREAK_ROW_SELECT = 1 << BREAK_CELL[0];
 
 /** Physical key code → cell, for the keys that are not routed by character. */
 const CODE_CELLS: Record<string, Trs80Cell> = {
@@ -104,6 +107,8 @@ export class Trs80Keyboard {
   /** Held keys forcing SHIFT on / off. */
   private forceOn = 0;
   private forceOff = 0;
+  /** BREAK is down from power-up, until the program reads it (holdPowerUpBreak). */
+  private powerUpBreak = false;
 
   /** The eight rows as the program sees them, SHIFT included. Live values;
    *  callers copy what they keep. */
@@ -130,7 +135,28 @@ export class Trs80Keyboard {
     for (let row = 0; row < 8; row++) {
       if (select & (1 << row)) value |= rows[row];
     }
+    if (this.powerUpBreak && (select & BREAK_ROW_SELECT)) this.releasePowerUpBreak();
     return value;
+  }
+
+  /**
+   * Hold BREAK through power-up until the program has read its row once:
+   * what an owner does to keep a Model I with the Expansion Interface from
+   * booting a disk. Level II reads it once, at 068B, and its MEMORY SIZE?
+   * prompt follows within a frame, so letting go on that read neither misses
+   * the check nor breaks into the prompt.
+   */
+  holdPowerUpBreak(): void {
+    if (this.powerUpBreak) return;
+    this.powerUpBreak = true;
+    this.setCell(BREAK_CELL[0], BREAK_CELL[1], true);
+  }
+
+  /** Let go of a power-up BREAK, if one is still held. */
+  releasePowerUpBreak(): void {
+    if (!this.powerUpBreak) return;
+    this.powerUpBreak = false;
+    this.setCell(BREAK_CELL[0], BREAK_CELL[1], false);
   }
 
   /** Press or release one matrix cell (the on-screen keyboard's path). */
@@ -197,6 +223,7 @@ export class Trs80Keyboard {
   anyPressed(): boolean { return this.held.size > 0 || this.hostShift > 0; }
 
   reset(): void {
+    this.powerUpBreak = false;
     this.matrix.fill(0);
     this.counts.fill(0);
     this.held.clear();

@@ -29,6 +29,7 @@ export function installTrs80MemoryHooks(m: Trs80Machine): void {
     addr &= 0xFFFF;
     const val = memory.readByte(addr);
     if (addr >= 0x3800 && addr < 0x3C00) m.activity.keyboardReads++;
+    else if (addr >= 0x37EC && addr < 0x37F0) m.activity.fdcAccesses++;
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val, 'read');
     return val;
   };
@@ -36,6 +37,7 @@ export function installTrs80MemoryHooks(m: Trs80Machine): void {
   cpu.write8 = (addr: number, val: number): void => {
     addr &= 0xFFFF;
     memory.writeByte(addr, val);
+    if (addr >= 0x37EC && addr < 0x37F0) m.activity.fdcAccesses++;
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val & 0xFF, 'write');
   };
 

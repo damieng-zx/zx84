@@ -1,6 +1,6 @@
 /**
- * Assembles the TRS-80's service surface. The Model I has no disks until the
- * Expansion Interface arrives (docs/plans/trs-80.md, phase 3).
+ * Assembles the TRS-80's service surface. The disks are the Expansion
+ * Interface's four drives.
  */
 
 import type { MachineServices } from '@/machines/machine.ts';
@@ -15,12 +15,13 @@ import { Trs80MediaService } from './media.ts';
 import { Trs80FrameProbe } from './frame-probe.ts';
 import { Trs80Inspection } from './inspect.ts';
 import { trs80TapeService } from './tape.ts';
+import { Trs80DiskService } from './disks.ts';
 
 export interface Trs80Services extends MachineServices {
   readonly media: Trs80MediaService;
   readonly roms: SingleRomService<Trs80Machine>;
   readonly tape: DeckTapeService;
-  readonly disks: null;
+  readonly disks: Trs80DiskService;
   readonly snapshots: NativeSnapshotService;
   readonly input: Trs80InputService;
   readonly probe: Trs80FrameProbe;
@@ -30,11 +31,12 @@ export interface Trs80Services extends MachineServices {
 export function createTrs80Services(m: Trs80Machine): Trs80Services {
   const tape = trs80TapeService(m);
   const snapshots = new NativeSnapshotService(TRS80_STATE, m, () => m.host);
+  const disks = new Trs80DiskService(m);
   return {
-    media: new Trs80MediaService(m, tape, snapshots),
+    media: new Trs80MediaService(m, disks, tape, snapshots),
     roms: new SingleRomService(m, () => m.host),
     tape,
-    disks: null,
+    disks,
     snapshots,
     input: new Trs80InputService(m),
     probe: new Trs80FrameProbe(m),

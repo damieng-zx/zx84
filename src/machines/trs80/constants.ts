@@ -46,6 +46,8 @@ export const TRS80_PIXEL_ASPECT_X = (TRS80_ACTIVE_HEIGHT * 4 / 3) / TRS80_ACTIVE
 
 /** Level II BASIC: three 4K ROMs at 0x0000-0x2FFF. */
 export const TRS80_M1_ROM_SIZE = 0x3000;
+/** The Model I character generator (Z29, MCM6670P): 128 glyphs × 8 rows. */
+export const MCM6670P_SIZE = 0x400;
 
 /** Memory-mapped devices. */
 export const TRS80_KEYBOARD_BASE = 0x3800;
@@ -55,3 +57,8 @@ export const TRS80_RAM_BASE = 0x4000;
 /** RAM in the keyboard unit: 16K (4000-7FFF). The 4K board and the Expansion
  *  Interface's extra 32K come with the Hardware pane (plan phases 3-4). */
 export const TRS80_M1_RAM_SIZE = 0x4000;
+/** RAM with the Expansion Interface and its 32K fitted: 16K + 32K, to 0xFFFF. */
+export const TRS80_EI_RAM_SIZE = 0xC000;
+/** The Expansion Interface's registers (see expansion.ts). */
+export const TRS80_EI_BASE = 0x37E0;
+export const TRS80_EI_END = 0x37F0;

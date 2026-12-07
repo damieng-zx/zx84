@@ -1,7 +1,8 @@
 /**
  * TRS-80 MediaService: `.cas` and `.wav` cassettes on the deck, `/CMD` and
- * tokenised BASIC straight into memory, and `.trs80state` snapshots. ZIP
- * unwrapping stays a shell concern.
+ * tokenised BASIC straight into memory, JV1/JV3/DMK disks (`.dsk`, `.jv1`,
+ * `.jv3`, `.dmk`) in the Expansion Interface's drives, and `.trs80state`
+ * snapshots. ZIP unwrapping stays a shell concern.
  *
  * A tape is only put on the deck; the ROM's own CLOAD or SYSTEM reads it,
  * starting the motor itself. Programs load the way a user would get them in:
@@ -16,7 +17,9 @@ import type { TapeBlock } from '@/media/tape/tap.ts';
 import { wavToPulseBlocks } from '@/media/tape/wav.ts';
 import { parseTrs80Cas, splitCasFiles } from '@/media/tape/trs80-cas.ts';
 import { isTokenisedBasic, parseCmd, type Trs80CmdModule } from '../programs.ts';
-import { TRS80_VIDEO_BASE } from '../constants.ts';
+import { TRS80_EI_RAM_SIZE, TRS80_RAM_BASE, TRS80_VIDEO_BASE } from '../constants.ts';
+import { sniffDiskContainer } from '@/media/floppy/disk-detect.ts';
+import { parseTrs80Disk, TRS80_DRIVE_LABELS, type Trs80DiskService } from './disks.ts';
 import { TRS80_STATE } from '../snapshots/trs80-state.ts';
 import type { Trs80Machine } from '../trs80-machine.ts';
 
@@ -33,6 +36,7 @@ function loadHint(data: Uint8Array): string {
 export class Trs80MediaService implements MediaService {
   constructor(
     private readonly m: Trs80Machine,
+    private readonly disks: Trs80DiskService,
     private readonly tape: DeckTapeService,
     private readonly snapshots: NativeSnapshotService,
   ) {}
@@ -44,13 +48,32 @@ export class Trs80MediaService implements MediaService {
       { ext: '.wav', target: 'tape' },
       { ext: '.cmd', target: 'program' },
       { ext: '.bas', target: 'program' },
+      { ext: '.dsk', target: 'a' },
+      { ext: '.jv1', target: 'a' },
+      { ext: '.jv3', target: 'a' },
+      { ext: '.dmk', target: 'a' },
       { ext: TRS80_STATE.ext, target: 'snapshot' },
     ];
   }
 
-  async mount(data: Uint8Array, filename: string, _target?: MediaTargetId): Promise<MountResult> {
+  async mount(data: Uint8Array, filename: string, target?: MediaTargetId): Promise<MountResult> {
     const name = filename.replace(/^.*[\\/]/, '');
     const ext = name.toLowerCase().split('.').pop() ?? '';
+
+    if (ext === 'dsk' || ext === 'jv1' || ext === 'jv3' || ext === 'dmk') {
+      if (sniffDiskContainer(data) !== null) {
+        return fail(`${name} is a disk image for another computer, not a TRS-80 JV1, JV3 or DMK image`);
+      }
+      const parsed = parseTrs80Disk(data);
+      if (typeof parsed === 'string') return fail(`${name}: ${parsed}`);
+      const id = target && /^[a-d]$/.test(target) ? target : 'a';
+      const wasFitted = this.m.expansion.fitted;
+      this.disks.insert(id, parsed.image, name);
+      this.disks.setWriteProtect(id, parsed.writeProtected);
+      const drive = TRS80_DRIVE_LABELS['abcd'.indexOf(id)];
+      const fitted = wasFitted ? '' : ' (Expansion Interface plugged in)';
+      return { ok: true, target: id, message: `Disk in drive ${drive}: ${name}${fitted}` };
+    }
 
     if (ext === 'cas' || ext === 'wav') {
       let blocks: TapeBlock[];
@@ -71,14 +94,19 @@ export class Trs80MediaService implements MediaService {
       } catch (e) {
         return fail(`${name}: ${(e as Error).message}`);
       }
-      // Video RAM and the 16K of RAM are all there is to load into.
-      const outside = module.blocks.find(b => b.addr < TRS80_VIDEO_BASE || b.addr + b.data.length > 0x8000);
+      // Video RAM and RAM are all there is to load into: 16K, or 48K with
+      // the Expansion Interface, which a program that needs it plugs in.
+      const top = TRS80_RAM_BASE + TRS80_EI_RAM_SIZE;
+      const outside = module.blocks.find(b => b.addr < TRS80_VIDEO_BASE || b.addr + b.data.length > top);
       if (outside) {
         const at = outside.addr.toString(16).toUpperCase().padStart(4, '0');
-        return fail(`${name} loads at ${at}H, outside the 16K Model I's memory (it may need a DOS or more RAM)`);
+        return fail(`${name} loads at ${at}H, outside the Model I's memory (it needs a DOS)`);
       }
+      const needsEi = module.blocks.some(b => b.addr + b.data.length > TRS80_RAM_BASE + this.m.memory.ramSize);
+      if (needsEi) this.m.setExpansionFitted(true);
       this.m.injectCmd(module, name);
-      return { ok: true, target: 'program', message: `Loading ${name}` };
+      const note = needsEi ? ' (Expansion Interface plugged in for its RAM)' : '';
+      return { ok: true, target: 'program', message: `Loading ${name}${note}` };
     }
 
     if (ext === 'bas') {

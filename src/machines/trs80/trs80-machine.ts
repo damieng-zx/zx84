@@ -34,6 +34,7 @@ import type { Trs80Model } from './models.ts';
 import { Trs80Memory } from './memory.ts';
 import { Trs80Keyboard } from './keyboard.ts';
 import { Trs80Cassette } from './cassette.ts';
+import { Trs80Expansion } from './expansion.ts';
 import { installTrs80MemoryHooks, wireTrs80PortIO } from './io.ts';
 import { renderTextRow, Trs80Font, TRS80_PAPER } from './video.ts';
 import { relinkBasic, type Trs80CmdModule } from './programs.ts';
@@ -41,7 +42,7 @@ import {
   TRS80_ACTIVE_HEIGHT, TRS80_BORDER_LEFT, TRS80_BORDER_TOP, TRS80_CELL_HEIGHT,
   TRS80_CELL_WIDTH, TRS80_COLS, TRS80_M1_CPU_CLOCK, TRS80_M1_LINES_PER_FRAME,
   TRS80_M1_T_PER_FRAME, TRS80_M1_T_PER_LINE, TRS80_ROWS, TRS80_SCREEN_HEIGHT,
-  TRS80_SCREEN_WIDTH, TRS80_VIDEO_BASE,
+  TRS80_SCREEN_WIDTH, TRS80_VIDEO_BASE, TRS80_M1_ROM_SIZE,
 } from './constants.ts';
 
 /** Level II BASIC's pointers: where the program starts (TXTTAB) and the three
@@ -72,6 +73,8 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   readonly keyboard: Trs80Keyboard;
   readonly memory: Trs80Memory;
   readonly cassette: Trs80Cassette;
+  /** The Expansion Interface: RAM, the FD1771, the interrupt latch. */
+  readonly expansion: Trs80Expansion;
   readonly font = new Trs80Font();
   readonly ay: AY3891x;
   readonly mixer: AudioMixer;
@@ -82,7 +85,14 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   tapeTurboEnabled = true;
 
   /** Per-frame activity for the status-bar LEDs. */
-  readonly activity = { keyboardReads: 0, tapeReads: 0, soundToggled: false };
+  readonly activity = { keyboardReads: 0, tapeReads: 0, soundToggled: false, fdcAccesses: 0 };
+
+  /** Frames BREAK stays held after a reset (see resetHardware). */
+  private breakHeldFrames = 0;
+  /** The longest a power-up BREAK is held if the ROM never reads it (it
+   *  is let go on the read, see Trs80Keyboard.holdPowerUpBreak). Level II
+   *  reads it about five frames in. */
+  private static readonly BREAK_HOLD_FRAMES = 30;
 
   private pending: PendingProgram | null = null;
   private pendingFrames = 0;
@@ -100,7 +110,8 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     this.cpu = new Z80();
     this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
     this.keyboard = new Trs80Keyboard();
-    this.memory = new Trs80Memory(this.keyboard);
+    this.expansion = new Trs80Expansion(TRS80_M1_CPU_CLOCK);
+    this.memory = new Trs80Memory(this.keyboard, this.expansion);
     this.cassette = new Trs80Cassette(TRS80_M1_CPU_CLOCK);
     this.ay = new AY3891x(TRS80_M1_CPU_CLOCK, 48000, 'ABC');
     this.audio = new Audio();
@@ -129,7 +140,14 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   /** The tape is being read: the relay is closed and the deck is moving. */
   get tapeTurboActive(): boolean { return this.tapeTurboEnabled && this.cassette.running; }
 
-  /** RAM export: video RAM then the 16K of RAM. */
+  /** The Expansion Interface's FD1771 (the drives pane, floppy sound). */
+  get fdc() { return this.expansion.fdc; }
+
+  /** Plug the Expansion Interface in (or pull it out). Takes effect at once;
+   *  the caller resets the machine if the ROM should see it at power-up. */
+  setExpansionFitted(on: boolean): void { this.expansion.fitted = on; }
+
+  /** RAM export: video RAM then the RAM fitted. */
   ramExportBytes(): { data: Uint8Array; filename: string } {
     return { data: this.memory.ramSnapshot(), filename: 'trs80-ram.bin' };
   }
@@ -146,8 +164,13 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
 
   // ── Machine: lifecycle ───────────────────────────────────────────────
 
+  /** The Level II ROM (12K), optionally followed by the MCM6670P character
+   *  generator (1K) as the ROM host serves them. A bare 12K ROM keeps the
+   *  stand-in glyphs. */
   loadROM(data: Uint8Array): void {
-    this.memory.loadROM(data);
+    this.memory.loadROM(data.subarray(0, TRS80_M1_ROM_SIZE));
+    const chargen = data.subarray(TRS80_M1_ROM_SIZE);
+    if (!this.font.useRom(chargen)) this.font.useStandIn();
     this.setStatus('ROM loaded');
   }
 
@@ -171,15 +194,33 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
-    this.resetHardware();
+    this.powerCycle();
     this.setStatus('Reset');
   }
 
-  /** Power-on state, without stopping the frame loop. */
-  private resetHardware(): void {
+  /** Power off and on again, leaving the frame loop running. With the
+   *  Expansion Interface fitted and drive 0 empty, BREAK is held so the ROM
+   *  comes up in BASIC; with a disk there, it boots it. */
+  powerCycle(): void {
+    this.resetHardware(this.expansion.fitted && this.fdc.getDiskImage(0) === null);
+  }
+
+  /**
+   * Power-on state, without stopping the frame loop. `holdBreak` holds BREAK
+   * through the ROM's power-up disk check, as a Model I owner does to reach
+   * BASIC with the Expansion Interface fitted: without it the ROM waits for a
+   * boot sector from drive 0 for ever (see expansion.ts).
+   */
+  private resetHardware(holdBreak = false): void {
     this.cpu.reset();
     this.memory.reset();
     this.keyboard.reset();
+    this.expansion.reset(this.cpu.tStates);
+    this.breakHeldFrames = 0;
+    if (holdBreak) {
+      this.keyboard.holdPowerUpBreak();
+      this.breakHeldFrames = Trs80Machine.BREAK_HOLD_FRAMES;
+    }
     this.cassette.reset();
     this.audio.reset();
     this.mixer.reset();
@@ -197,7 +238,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   /** Reset, answer MEMORY SIZE? with ENTER, and load the program once BASIC
    *  says READY — what a user would do before SYSTEM or CLOAD. */
   injectCmd(module: Trs80CmdModule, name: string): void {
-    this.resetHardware();
+    this.resetHardware(this.expansion.fitted);
     this.pending = { kind: 'cmd', module, name };
     this.pendingFrames = 0;
   }
@@ -205,7 +246,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   injectBasic(file: Uint8Array, name: string): void {
     // Relink now so a file that cannot be laid out fails the mount, not later.
     relinkBasic(file, 0x42E9);
-    this.resetHardware();
+    this.resetHardware(this.expansion.fitted);
     this.pending = { kind: 'bas', file, name };
     this.pendingFrames = 0;
   }
@@ -289,6 +330,8 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
       this.activity.tapeReads = 0;
       this.activity.soundToggled = false;
       this.fLine = 0;
+      this.activity.fdcAccesses = 0;
+      if (this.breakHeldFrames > 0 && --this.breakHeldFrames === 0) this.keyboard.releasePowerUpBreak();
       this.stepPending();
     }
     this.portWatchHit = null;
@@ -296,6 +339,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
 
     const cpu = this.cpu;
     const cassette = this.cassette;
+    const expansion = this.expansion;
     const skipAudio = this.speedMultiplier !== 1 || this.tapeTurboActive;
 
     for (; this.fLine < TRS80_M1_LINES_PER_FRAME; this.fLine++) {
@@ -312,6 +356,12 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
         const level = cassette.audioLevel;
         cpu.step();
         const stopped = this.afterInsn();
+        // INT is level-triggered from the Expansion Interface's latch; the
+        // acknowledge counts with the instruction for the audio below.
+        if (!stopped && expansion.fitted) {
+          expansion.advanceTo(cpu.tStates);
+          if (expansion.intLine) cpu.interrupt();
+        }
         cassette.advanceTo(cpu.tStates);
         if (!skipAudio) {
           // The level the instruction started with held until its OUT, which
@@ -339,14 +389,20 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   stateRomCrcs(): number[] { return [crc32(this.memory.getRom())]; }
 
   /** Write the sections described in snapshots/trs80-state.ts. */
-  saveState(w: StateWriter, _withMedia: boolean): void {
+  saveState(w: StateWriter, withMedia: boolean): void {
     this.completeFrame();
     w.section('CPU ', () => this.cpu.saveState(w));
     w.section('MACH', () => {
       w.f64(this.frameStartT); w.f64(this.frameEndT); w.f64(this.frameNumber);
     });
-    w.section('MEM ', () => { w.raw(this.memory.getVram()); w.raw(this.memory.getRam()); });
+    w.section('MEM ', () => { w.raw(this.memory.getVram()); w.raw(this.memory.getRamBuffer()); });
     w.section('PORT', () => { w.u8(this.cassette.portOut); w.u8(this.cassette.latch ? 1 : 0); });
+    w.section('EXPN', () => this.expansion.saveState(w));
+    w.section('MEDA', () => {
+      w.bool(withMedia);
+      if (withMedia) this.services.disks.saveState(w);
+    });
+    w.section('FDC ', () => this.expansion.fdc.saveState(w));
   }
 
   /** Restore a state written by {@link saveState}. The frame loop must be stopped. */
@@ -359,7 +415,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     {
       const s = r.section('MEM ');
       s.rawInto(this.memory.getVram());
-      s.rawInto(this.memory.getRam());
+      s.rawInto(this.memory.getRamBuffer());
     }
     {
       const s = r.section('PORT');
@@ -367,10 +423,18 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
       this.cassette.portOut = s.u8();
       this.cassette.latch = s.u8() !== 0;
     }
+    this.expansion.loadState(r.section('EXPN'));
+    {
+      // The disks first: a transfer in flight finds its track and sector in them.
+      const s = r.section('MEDA');
+      if (s.bool()) this.services.disks.loadState(s);
+    }
+    this.expansion.fdc.loadState(r.section('FDC '));
     this.midFrame = false;
     this.pending = null;
     this.clearInterrupts();
     this.keyboard.reset();
+    this.breakHeldFrames = 0;
     this.cassette.rebase(this.cpu.tStates);
     this.audio.reset();
     this.mixer.reset();

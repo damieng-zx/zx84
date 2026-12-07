@@ -1,14 +1,16 @@
 # Plan: Tandy TRS-80 Model I and Model III
 
-Status: **phases 1 and 2 built** (uncommitted) on `feature/trs80`, in the
-sibling worktree `F:/src/zx/zx84-trs80` cut from `dev` at d3955005. The Model I
-boots Level II to `READY` and runs typed BASIC. Its cassette works both ways
-through the ROM's own CLOAD, SYSTEM and CSAVE (`.cas`, `.wav`, and saving to
-`.cas`); `/CMD` and tokenised `.bas` files load straight in; the cassette output
-is the beeper; and `.trs80state` snapshots save and load. Text uses a stand-in
-font (the MC6847's) until a dump of the MCM6670P character generator is
-available, and only `trs80m1` exists so far: `trs80m3` arrives with phase 3. When the machine
-lands, this file becomes `docs/machines/trs-80.md`, written to
+Status: **phases 1 and 2 committed** (1b907c42) and **phase 3a built**
+(uncommitted) on `feature/trs80`, in the sibling worktree `F:/src/zx/zx84-trs80`
+cut from `dev` at d3955005. The Model I boots Level II to `READY` and runs typed
+BASIC. Its cassette works both ways through the ROM's own CLOAD, SYSTEM and
+CSAVE (`.cas`, `.wav`, and saving to `.cas`); `/CMD` and tokenised `.bas` files
+load straight in; the cassette output is the beeper; and `.trs80state`
+snapshots save and load. Text uses the real MCM6670P character generator. Phase
+3a adds the Expansion Interface (48K, the 40 Hz clock, the FD1771 and four
+drives) and JV1/JV3/DMK disks: LDOS 5.3.1 boots, lists and copies between
+drives. Only `trs80m1` exists so far: `trs80m3` arrives with phase 3b. When the
+machine lands, this file becomes `docs/machines/trs-80.md`, written to
 [`TEMPLATE.md`](../machines/TEMPLATE.md). Follow
 [`docs/adding-a-machine.md`](../adding-a-machine.md) for the definition of done.
 
@@ -140,10 +142,10 @@ Two **verify** items here:
   40 Hz heartbeat (25 ms) sets latch bit 7, and FDC INTRQ sets bit 6. Both go to
   INT, and the ROM runs in IM 1. NMI is the reset button only. The emulators
   disagree on acknowledgement *(emu)*: xtrs clears only the RTC bit on a latch
-  read, while MAME clears everything. **Verify** this against the Level II
-  ROM's `0038` handler: whatever makes TRSDOS's clock and disk I/O both work is
-  the answer. Whether the 40 Hz rate is tied to the video frame is also
-  unconfirmed. Make it an independent 25 ms timer.
+  read, while MAME clears everything. **Settled (phase 3a):** a latch read
+  clears only the clock bit, and INTRQ stays until the FD1771's status is read
+  or it gets a command. LDOS keeps its clock and does its disk I/O that way.
+  The 40 Hz clock is an independent 25 ms timer counted from the CPU clock.
 - **Model III:** the RTC is vertical drive ÷ 2: 30 Hz at 60 Hz, 25 Hz at 50 Hz.
   It is masked by `E0` bit 2 and cleared by reading `EC`. The cassette 1500-baud
   edges and the UART also go to INT. FDC INTRQ and the motor time-out go to NMI.
@@ -188,13 +190,22 @@ address once the ROM reaches `READY`. That needs no DOS.
   track 17.
 
 **1771 vs the existing `WD179x` core.** The 1771 has four data address marks
-(`FB` `FA` `F9` `F8`). Write Sector picks one from command bits 1–0, and Read
-Sector reports it in status bits 6–5 ("record type"). TRSDOS 2.3 marks its
-directory with `FA`. There is no side compare, and status bit 7 is NOT READY.
-Two changes are needed:
-- a `variant: '1771'` option on the core;
-- a sector-level mark field in the disk model. `DskSector` today carries only
-  normal/deleted through `st2`.
+(`FB` `FA` `F9` `F8`). Write Sector picks one from command bits 1–0 (`00` FB,
+`01` FA, `10` F9, `11` F8), and Read Sector reports it in status bits 6–5 as
+`FB 00`, `FA 01`, `F9 10`, `F8 11`. That is what real 1771s do; the datasheet's
+table has the middle two transposed (Tim Mann). TRSDOS 2.3 marks its directory
+with `FA`. There is no side compare, and status bit 7 is NOT READY. Built in
+phase 3a:
+- `variant: '1771'` on the core: single density only (`setDensity` is
+  ignored), the four marks, and INTRQ on completion for polled hosts.
+- The mark rides in `DskSector.st2` with no new field: bit 6 (CM) set means F8
+  or F9, and bit 7 set means the "user" mark of the pair (FA or F9). So FB = 00,
+  FA = 80, F9 = C0, F8 = 40, and every existing deleted-data test still holds.
+  `sectorDam`/`setSectorDam` in `disk-image.ts` read and write it.
+- A master reset makes the FD1771 run RESTORE, so its status reads head loaded
+  and track 0 (`0x24`, plus NOT READY with no disk) at power-up. The Level II
+  ROM takes a status of `00` or `FF` as "no disk system", so a zero status would
+  skip the disk boot.
 
 ### Disk images
 
@@ -202,7 +213,7 @@ Two changes are needed:
 | --- | --- | --- |
 | JV1 | no header; 10 × 256-byte sectors (0–9) per track, SSSD; size a multiple of 2560 | track 17 sectors carry DAM `FA` |
 | JV3 | 2901 × 3-byte headers (track, sector, flags), WP byte at `21FF`, data from `2200`; an optional second header+data block | flags: `80` MFM, `60` DAM, `10` side, `08` CRC error, `03` size code (XOR 1 used, XOR 2 free) |
-| DMK | 16-byte header (WP, tracks, track length LE, options `10` SS / `40` SD / `80` ignore density), then per track 64 IDAM pointers (bit 15 MFM) + raw bytes | FM bytes stored doubled in mixed tracks (**verify** the rule); the one format that keeps copy protection |
+| DMK | 16-byte header (WP, tracks, track length LE, options `10` SS / `40` SD / `80` ignore density), then per track 64 IDAM pointers (bit 15 MFM) + raw bytes | FM bytes stored doubled unless option bit 6 or 7 is set; the one format that keeps copy protection. Read only: a DMK disk saves as JV3 |
 
 Detection, in xtrs's order:
 1. Byte 0 is `00`/`FF`, bytes `0C–0F` are zero and the track length is sane → DMK.
@@ -211,9 +222,15 @@ Detection, in xtrs's order:
 4. Otherwise → JV1.
 
 The disk model stores `encoding` per track. A DMK or JV3 track that mixes FM and
-MFM sectors is rare, but the Model I doubler boot track does it. Those tracks
-need either a per-sector encoding or the retained-bitstream path HFE uses. Pick
-one when phase 3 meets a real disk that needs it.
+MFM sectors is rare, but the Model I doubler boot track does it. Phase 3a leaves
+such a track's encoding undefined, so either density reads it. A per-sector
+encoding or the retained-bitstream path HFE uses can wait for a real disk that
+needs it.
+
+JV1 images shorter than 40 tracks (LDOS's second disk is 32) are padded with
+formatted (`E5`) tracks when read, so a DOS that writes past the image's end
+finds sectors there; trailing blank tracks are trimmed again on save. A disk
+saves as JV1 while JV1 can describe it, and as JV3 otherwise.
 
 ---
 
@@ -257,7 +274,7 @@ Each phase ends with `npx tsc --noEmit`, `npx vitest run` and
   - `io.ts`: port `FF` and the `cpu.read`/`cpu.write` hooks for `37xx`/`38xx`/`3Cxx`.
   - `trs80-machine.ts`, `descriptor.ts`, `services/` (media, roms, input, probe, inspect).
 - Registered in `registry.ts`, `models.ts` and `src/ui/machine-ui.ts`.
-- ROM sources: `trs80/level2.rom` (12K) + `trs80/m1-chargen.rom` (1K) on R2.
+- ROM sources: `trs80/level2.rom` (12K) + `trs80/mcm6670p.rom` (1K) on R2.
 - Visible: `MEMORY SIZE?` → `RADIO SHACK LEVEL II BASIC` → `READY`. Typing works
   and OCR reads the screen.
 - Tests:
@@ -301,13 +318,30 @@ What was built, and what was learned on the way:
   then poke once BASIC says READY. `/CMD` jumps to its entry; `.bas` is
   relinked at TXTTAB (`40A4`) and VARTAB/ARYTAB/STREND (`40F9/B/D`) set past its
   end, then the user types RUN. A `/CMD` that loads outside `3C00–7FFF` is
-  refused (DOS utilities aimed at 3000h or 5200h with a DOS present).
+  refused (DOS utilities aimed at 3000h or 5200h with a DOS present); since 3a,
+  RAM runs to `FFFF` when the Expansion Interface is in.
 - Text `.bas` listings are refused with a hint to paste them instead.
 - Not yet verified against real software: no TRS-80 game `.cas`/`.cmd` is in
   the local collection. The ROM's own CSAVE output, read back as `.cas` and as
   a rendered `.wav`, and spec-built SYSTEM tapes and `/CMD` files, all load.
 
 ### Phase 3: Model III, disks
+
+Split in two. **3a (built, uncommitted): Model I disks.**
+- `expansion.ts`: the Expansion Interface: 48K RAM, the `37E0` latch, the 40 Hz
+  clock, drive select and the FD1771 at `37EC`. It plugs itself in when a disk
+  goes in a drive or a `/CMD` needs RAM above `7FFF`; that power-cycles the
+  machine so the ROM boots drive :0.
+- With the interface and no disk, the ROM waits for a boot sector for ever, so
+  power-up holds BREAK until the ROM reads the keyboard's row 6 (`068B`, about
+  five frames in), with a 30-frame fallback.
+- Four drives `:0`–`:3`, the drive LEDs and floppy sound, `.dsk`/`.jv1`/`.jv3`/
+  `.dmk`, and snapshots that carry the disks.
+- Verified with LDOS 5.3.1 (`ld1-531.dsk`, `ld1x-531.dsk`): boot, `DIR`, and
+  `COPY` to drive :1. The test is `tests/trs80/trs80-disk.test.ts`.
+- Not tried yet: TRSDOS 2.3, a DMK copy-protected title, and a browser check.
+
+**3b (next): the Model III**, as below.
 
 - The Model III variant:
   - 14K ROM and 2K char ROM;

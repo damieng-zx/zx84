@@ -302,7 +302,7 @@ describe.skipIf(!existsSync(ROM_PATH))('TRS-80 cassette through the Level II ROM
     expect(m.cpu.pc).toBe(0x6005);
   });
 
-  it('refuses a /CMD that loads where a 16K Model I has no memory', async () => {
+  it('refuses a /CMD that loads where a Model I has no memory (3000-37FF), even with the Expansion Interface', async () => {
     const m = boot();
     const cmd = Uint8Array.from([0x01, 0x05, 0x00, 0x30, 1, 2, 3, 0x02, 0x02, 0x00, 0x30]);
     const r = await m.services.media.mount(cmd, 'dos.cmd');

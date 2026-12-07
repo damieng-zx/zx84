@@ -14,9 +14,11 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Trs80Keyboard } from '@/machines/trs80/keyboard.ts';
 import { Trs80Machine } from '@/machines/trs80/trs80-machine.ts';
-import { graphicsRow, storeVideoByte } from '@/machines/trs80/video.ts';
+import { graphicsRow, storeVideoByte, Trs80Font } from '@/machines/trs80/video.ts';
 import type { HostKeyEvent } from '@/machines/machine.ts';
 
 const key = (code: string, k: string, shift = false): HostKeyEvent =>
@@ -136,6 +138,55 @@ describe('TRS-80 block graphics', () => {
 
   it('ignores bit 6', () => {
     for (let line = 0; line < 12; line++) expect(graphicsRow(0xFF, line)).toBe(graphicsRow(0xBF, line));
+  });
+});
+
+// The MCM6670P dump (MAME's mcm6670p.z29, crc32 0033f2b9), as the ROM host serves it.
+const CHARGEN_PATH = join(import.meta.dirname, '../../mcp/.cache/trs80/mcm6670p.rom');
+
+/** A glyph drawn as rows of '#' and '.', the 6 cell dots left to right. */
+function glyph(font: Trs80Font, code: number): string[] {
+  const out: string[] = [];
+  for (let line = 0; line < 12; line++) {
+    const r = font.row(code, line);
+    let s = '';
+    for (let d = 0; d < 6; d++) s += (r & (0x80 >> d)) ? '#' : '.';
+    out.push(s);
+  }
+  return out;
+}
+
+describe.skipIf(!existsSync(CHARGEN_PATH))('TRS-80 MCM6670P character generator', () => {
+  const font = new Trs80Font();
+  font.useRom(new Uint8Array(readFileSync(CHARGEN_PATH)));
+
+  it('draws A as the 5 x 7 matrix under a blank top line, dot 0 the gap, lines 8-11 blank', () => {
+    expect(glyph(font, 0x41)).toEqual([
+      '......',
+      '...#..',
+      '..#.#.',
+      '.#...#',
+      '.#...#',
+      '.#####',
+      '.#...#',
+      '.#...#',
+      '......', '......', '......', '......',
+    ]);
+  });
+
+  it('shows 0x5B as the up arrow of the Tandy mask, not [', () => {
+    expect(glyph(font, 0x5B).slice(0, 4)).toEqual(['......', '...#..', '..###.', '.#.#.#']);
+  });
+
+  it('draws the Level II cursor (0x5F) as an underline on line 7', () => {
+    expect(glyph(font, 0x5F)[7]).toBe('.#####');
+    expect(glyph(font, 0x5F).slice(0, 7).every(r => r === '......')).toBe(true);
+  });
+
+  it('refuses an image that is not 1K and keeps what it had', () => {
+    const f = new Trs80Font();
+    expect(f.useRom(new Uint8Array(0x800))).toBe(false);
+    expect(f.real).toBe(false);
   });
 });
 

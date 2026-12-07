@@ -10,20 +10,23 @@ import type { Trs80Model } from './models.ts';
 import { Trs80Machine } from './trs80-machine.ts';
 import {
   TRS80_ACTIVE_HEIGHT, TRS80_ACTIVE_WIDTH, TRS80_BORDER_LEFT, TRS80_BORDER_TOP,
-  TRS80_M1_ROM_SIZE, TRS80_PIXEL_ASPECT_X, TRS80_SCREEN_HEIGHT, TRS80_SCREEN_WIDTH,
+  MCM6670P_SIZE, TRS80_M1_ROM_SIZE, TRS80_PIXEL_ASPECT_X, TRS80_SCREEN_HEIGHT, TRS80_SCREEN_WIDTH,
 } from './constants.ts';
 
 const TRS80_UI: MachineUiCapabilities = {
-  // No disks (until the Expansion Interface), microdrives, joystick, mouse,
-  // paging or system variables view yet.
+  // No microdrives, joystick, mouse, paging or system variables view yet.
   hiddenPanes: [
-    'drive-panel', 'microdrive-panel', 'joystick-panel', 'mouse-panel',
+    'microdrive-panel', 'joystick-panel', 'mouse-panel',
     'font-panel', 'sysvar-panel', 'banks-panel', 'basic-panel', 'basic-vars-panel',
   ],
   memoryLayout: false,
   trace: true,
   accuracy: false,
-  builtinDisk: false,
+  // The Expansion Interface's four drives, :0 to :3. Putting a disk in one
+  // plugs the interface in (services/disks.ts).
+  builtinDisk: true,
+  builtinDrives: 4,
+  builtinDriveLabels: [':0', ':1', ':2', ':3'],
   joystick: false,
   fixedJoystick: false,
   mouseTypes: [],
@@ -33,7 +36,7 @@ const TRS80_UI: MachineUiCapabilities = {
   // The cassette output, played through an amplifier, is the only sound.
   beeper: true,
   psgControls: [],
-  statusLeds: ['kbd', 'ear', 'load', 'beep', 'text'],
+  statusLeds: ['kbd', 'ear', 'load', 'beep', 'dsk', 'text'],
   keyboardBus: 'matrix',
   // Symbols are routed by the character typed (keyboard.ts).
   typedCharacters: true,
@@ -75,6 +78,8 @@ export function trs80Descriptor(model: MachineModel, locale: MachineLocale = 'uk
 }
 
 const LEVEL2_ROM = 'trs80/level2.rom';
+/** The MCM6670P character generator, appended after the Level II ROM. */
+const M1_CHARGEN_ROM = 'trs80/mcm6670p.rom';
 
 export const trs80Entry = {
   kind: 'trs80',
@@ -84,11 +89,14 @@ export const trs80Entry = {
     return new Trs80Machine(model as Trs80Model, display);
   },
   romSources() {
-    return [LEVEL2_ROM];
+    return [LEVEL2_ROM, M1_CHARGEN_ROM];
   },
-  /** A 12K image is the Level II ROM, but only while the TRS-80 is active:
-   *  12K is not distinctive enough to pull a drop away from another family. */
+  /** A 12K image is the Level II ROM (13K with the character generator
+   *  appended), but only while the TRS-80 is active: neither size is
+   *  distinctive enough to pull a drop away from another family. */
   detectModelForRom(data: Uint8Array, current: MachineModel): MachineModel | null {
-    return current === 'trs80m1' && data.length === TRS80_M1_ROM_SIZE ? current : null;
+    if (current !== 'trs80m1') return null;
+    return data.length === TRS80_M1_ROM_SIZE || data.length === TRS80_M1_ROM_SIZE + MCM6670P_SIZE
+      ? current : null;
   },
 } satisfies MachineEntry;
