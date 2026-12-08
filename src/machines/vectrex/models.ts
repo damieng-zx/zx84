@@ -26,7 +26,7 @@ const MODEL_INFO: Record<VectrexModel, VectrexModelInfo> = {
   vectrex: {
     label: 'Vectrex',
     romSources: ['vectrex/minestorm-gce-1982.rom', 'vectrex/exec-gce-1982.rom'],
-    romLabel: 'System ROM (Mine Storm + executive)',
+    romLabel: 'System ROM',
   },
 };
 
