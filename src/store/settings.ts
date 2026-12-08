@@ -73,6 +73,7 @@ export const SETTINGS = {
   'specdrum-volume': { def: '100', pane: 'sound', kind: 'number' },
   'uspeech-volume': { def: '100', pane: 'sound', kind: 'number' },
   'scc-volume': { def: '100', pane: 'sound', kind: 'number' },
+  'dac-volume': { def: '100', pane: 'sound', kind: 'number' },
   'c64-sid': { def: '6581', pane: 'sound', kind: 'string' },
 
   // ── joystick
@@ -295,6 +296,7 @@ export const [ayAntialias, setAyAntialias] = setting('ay-antialias', savedText('
 export const [specdrumVolume, setSpecdrumVolume] = setting('specdrum-volume', savedNumber('specdrum-volume'));
 export const [uspeechVolume, setUspeechVolume] = setting('uspeech-volume', savedNumber('uspeech-volume'));
 export const [sccVolume, setSccVolume] = setting('scc-volume', savedNumber('scc-volume'));
+export const [dacVolume, setDacVolume] = setting('dac-volume', savedNumber('dac-volume'));
 
 /** Per-device Sound-pane volume signals, keyed by the setting a machine
  *  descriptor names in `soundDevices[].volumeSetting` — so the generic pane
@@ -305,6 +307,7 @@ export const DEVICE_VOLUMES: Readonly<Record<string, readonly [() => number, (v:
   'specdrum-volume': [specdrumVolume, setSpecdrumVolume],
   'uspeech-volume': [uspeechVolume, setUspeechVolume],
   'scc-volume': [sccVolume, setSccVolume],
+  'dac-volume': [dacVolume, setDacVolume],
 };
 
 // ── Joystick settings ───────────────────────────────────────────────────
@@ -327,6 +330,11 @@ export type GamepadConfig = {
   left: GamepadBinding;
   right: GamepadBinding;
   fire: GamepadBinding;
+  /** The further fire buttons, bound only when the configuring machine had
+   *  them (see `joystickFireButtons`). */
+  fire2?: GamepadBinding;
+  fire3?: GamepadBinding;
+  fire4?: GamepadBinding;
 };
 
 function loadGamepadConfig(player: 1 | 2): GamepadConfig | null {

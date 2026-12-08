@@ -54,6 +54,8 @@ const mockState = vi.hoisted(() => {
     /** The machine's joystick takes proportional axes (JoystickInput.analog). */
     joystickAnalog: false,
     analogCalls: [] as Array<{ axis: string; value: number; player: number }>,
+    /** The machine's `joystickFireButtons`; 0 = no descriptor (one button). */
+    fireButtons: 0 as number,
   };
 });
 
@@ -87,6 +89,9 @@ vi.mock('@/shell/context.ts', () => ({
   get machine() {
     return mockState.spectrumPresent ? {
       kind: 'spectrum',
+      descriptor: mockState.fireButtons
+        ? { ui: { joystickFireButtons: mockState.fireButtons, fixedJoystick: true } }
+        : undefined,
       services: {
         input: {
           keyDown: (e: { code: string; key?: string }) => {
@@ -216,6 +221,7 @@ function resetMockState(): void {
   mockState.joystickPresent = true;
   mockState.joystickAnalog = false;
   mockState.analogCalls.length = 0;
+  mockState.fireButtons = 0;
 
   // Minimal document for the DOM-touching setDpadHighlight helper.
   (globalThis as any).document = {
@@ -710,6 +716,65 @@ describe('gamepad polling — configuration mode', () => {
     vi.advanceTimersByTime(600);
     ic.pollGamepads();
     expect(mockState.setConfigStepCalls.filter(s => s === '')).toHaveLength(0);
+  });
+});
+
+describe('gamepad — more fire buttons (joystickFireButtons)', () => {
+  /** Run a whole configuration, binding each step to the next button. */
+  function configure(ic: InstanceType<typeof InputController>, buttonsInOrder: number[]): void {
+    mockState.configuringPlayerValue = 0;
+    mockState.configuringStepValue = 'deadzone';
+    setGamepads(makeGamepad({ axes: [0, 0, 0, 0], buttons: [] }), null);
+    ic.pollGamepads();
+    vi.advanceTimersByTime(2100);
+    ic.pollGamepads();
+    for (const idx of buttonsInOrder) {
+      vi.advanceTimersByTime(300);
+      setGamepads(makeGamepad({ buttons: Array(16).fill(false).map((_, i) => i === idx) }), null);
+      ic.pollGamepads();
+      vi.advanceTimersByTime(600);
+      ic.pollGamepads();
+    }
+  }
+
+  it('a four-button machine adds fire 2-4 to the configuration, after fire', () => {
+    vi.useFakeTimers();
+    mockState.fireButtons = 4;
+    const ic = new InputController();
+    configure(ic, [12, 13, 14, 15, 0, 1, 2, 3]);
+    expect(mockState.setConfigStepCalls.filter(s => s !== '')).toEqual(
+      ['up', 'down', 'left', 'right', 'fire', 'fire2', 'fire3', 'fire4']);
+    expect(mockState.saveGamepadConfigCalls).toHaveLength(1);
+    const saved = mockState.saveGamepadConfigCalls[0].config;
+    expect(saved.fire2).toEqual({ type: 'button', index: 1 });
+    expect(saved.fire4).toEqual({ type: 'button', index: 3 });
+  });
+
+  it('a one-button machine stops at fire and binds nothing more', () => {
+    vi.useFakeTimers();
+    const ic = new InputController();
+    configure(ic, [12, 13, 14, 15, 0]);
+    expect(mockState.saveGamepadConfigCalls).toHaveLength(1);
+    expect(mockState.saveGamepadConfigCalls[0].config.fire2).toBeUndefined();
+  });
+
+  it('polls a bound fire 3 as its own direction, and leaves unbound ones alone', () => {
+    mockState.joyMapP1Mode = 'gamepad';
+    mockState.gamepadCfgP1 = makeConfig({ fire3: { type: 'button', index: 2 } });
+    setGamepads(makeGamepad({ buttons: [false, true, true] }), null);  // 1 is unbound
+    new InputController().pollGamepads();
+    expect(mockState.joyPressCalls.map(c => c.dir)).toEqual(['fire3']);
+  });
+
+  it('onBlur releases a held fire 4', () => {
+    mockState.joyMapP1Mode = 'gamepad';
+    mockState.gamepadCfgP1 = makeConfig({ fire4: { type: 'button', index: 3 } });
+    setGamepads(makeGamepad({ buttons: [false, false, false, true] }), null);
+    const ic = new InputController();
+    ic.pollGamepads();
+    mockState.joyPressCalls.length = 0;
+    ic.onBlur();
+    expect(mockState.joyPressCalls).toEqual([{ dir: 'fire4', pressed: false, type: 'kempston' }]);
   });
 });
 

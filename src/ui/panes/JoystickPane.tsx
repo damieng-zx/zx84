@@ -5,14 +5,22 @@ import { joyP1, joyP2, joyMapP1, joyMapP2, setJoyP1, setJoyP2, setJoyMapP1, setJ
 import { joyPressForType } from '@/shell/media.ts';
 import { applyDisplaySettings, settingEnabled } from '@/shell/settings.ts';
 import { machineCaps } from '@/state/machine-caps.ts';
+import { joystickFireButtonCount } from '@/machines/machine.ts';
 
 // On the Spectrum a joystick can present to the CPU through several interface
 // types (Kempston/Cursor/Sinclair — each maps to different ports/bits), so the
 // type has to be chosen. The CPC, MSX and Atari each expose fixed joystick
 // ports to the CPU, so there is nothing to select and the type selector is
-// hidden. The F2 button is shown for sticks with a second fire button.
+// hidden. The F2 button is shown for sticks with a second fire button, F3
+// and F4 (the pad's bottom corners) for the Vectrex's four-button controllers.
 const isFixedJoystick = () => machineCaps().fixedJoystick;
-const fireButtons = () => machineCaps().joystickFireButtons ?? (isFixedJoystick() ? 2 : 1);
+const fireButtons = () => joystickFireButtonCount(machineCaps());
+const FIRE_DIRS = ['fire', 'fire2', 'fire3', 'fire4'];
+/** A fire button's caption: the machine's own label, else F1, F2, … */
+const fireLabel = (dir: string): string => {
+  const i = FIRE_DIRS.indexOf(dir);
+  return machineCaps().joystickButtonLabels?.[i] ?? `F${i + 1}`;
+};
 // A machine with its own interfaces lists them (the PCW's Kempston,
 // Spectravideo and Cascade); otherwise the selector offers the Spectrum's.
 const SPECTRUM_JOYSTICK_TYPES = [
@@ -65,7 +73,7 @@ function DpadButton(props: { dir: string; playerIdx: number }) {
       : undefined,
   } : undefined;
 
-  const isFire = () => props.dir === 'fire' || props.dir === 'fire2';
+  const isFire = () => FIRE_DIRS.includes(props.dir);
 
   const className = () => [
     'joy-btn',
@@ -84,7 +92,7 @@ function DpadButton(props: { dir: string; playerIdx: number }) {
       onTouchEnd={onRelease}
       onTouchCancel={onLeave}
       style={configStyle()}
-    >{props.dir === 'fire' ? 'F1' : props.dir === 'fire2' ? 'F2' : <Icon />}</div>
+    >{isFire() ? fireLabel(props.dir) : <Icon />}</div>
   );
 }
 
@@ -174,16 +182,21 @@ function JoyColumn(props: { playerIdx: number; label: string }) {
         <DpadButton dir="fire" playerIdx={props.playerIdx} />
         <DpadButton dir="up" playerIdx={props.playerIdx} />
         {/* The CPC (matrix bit 4) and MSX (trigger B) joysticks have a real
-            second fire button; the Spectrum's and Atari's are single-fire. */}
-        <Show when={fireButtons() === 2} fallback={<div class="joy-spacer" />}>
+            second fire button; the Spectrum's and Atari's are single-fire;
+            the Vectrex's controllers have four (F3 and F4 below). */}
+        <Show when={fireButtons() >= 2} fallback={<div class="joy-spacer" />}>
           <DpadButton dir="fire2" playerIdx={props.playerIdx} />
         </Show>
         <DpadButton dir="left" playerIdx={props.playerIdx} />
         <DeadZoneIndicator playerIdx={props.playerIdx} />
         <DpadButton dir="right" playerIdx={props.playerIdx} />
-        <div class="joy-spacer" />
+        <Show when={fireButtons() >= 4} fallback={<div class="joy-spacer" />}>
+          <DpadButton dir="fire3" playerIdx={props.playerIdx} />
+        </Show>
         <DpadButton dir="down" playerIdx={props.playerIdx} />
-        <div class="joy-spacer" />
+        <Show when={fireButtons() >= 4} fallback={<div class="joy-spacer" />}>
+          <DpadButton dir="fire4" playerIdx={props.playerIdx} />
+        </Show>
       </div>
     </div>
   );

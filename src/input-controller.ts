@@ -10,7 +10,7 @@ import {
 } from '@/store/settings.ts';
 import { machine } from '@/shell/context.ts';
 import { joyPressForType } from '@/shell/media.ts';
-import type { HostKeyEvent } from '@/machines/machine.ts';
+import { joystickFireButtonCount, type HostKeyEvent } from '@/machines/machine.ts';
 
 /** Digest a DOM KeyboardEvent into the machine-facing HostKeyEvent. */
 function hostKeyEvent(e: KeyboardEvent): HostKeyEvent {
@@ -48,9 +48,23 @@ const ANALOG_DEADZONE = 0.08;
 /** An analogue axis is resent when it moves by more than this (1/256 of full
  *  travel, the finest step any machine here resolves). */
 const ANALOG_STEP = 1 / 256;
-const CONFIG_STEPS = ['deadzone', 'up', 'down', 'left', 'right', 'fire'] as const;
-type ConfigStep = typeof CONFIG_STEPS[number];
-type BindingStep = Exclude<ConfigStep, 'deadzone'>;
+/** The fire buttons, in order: a machine with n of them takes the first n. */
+const FIRE_DIRS = ['fire', 'fire2', 'fire3', 'fire4'] as const;
+/** Every direction and fire button a gamepad can bind. */
+const BINDING_DIRS = ['up', 'down', 'left', 'right', ...FIRE_DIRS] as const;
+type BindingStep = typeof BINDING_DIRS[number];
+
+/** The fire buttons the active machine's joystick has. */
+function machineFireButtons(): number {
+  const ui = machine?.descriptor?.ui;
+  return ui ? joystickFireButtonCount(ui) : 1;
+}
+
+/** The configuration sequence: the neutral axes, the stick, then one step
+ *  per fire button the active machine has. */
+function configSteps(): readonly string[] {
+  return ['deadzone', 'up', 'down', 'left', 'right', ...FIRE_DIRS.slice(0, machineFireButtons())];
+}
 const DEADZONE_DURATION = 2000;
 const BIND_HOLD_DURATION = 500;
 
@@ -133,7 +147,7 @@ function bindingsEqual(a: GamepadBinding, b: GamepadBinding): boolean {
 }
 
 function isBindingAlreadyUsed(binding: GamepadBinding, config: Partial<GamepadConfig>): boolean {
-  for (const dir of ['up', 'down', 'left', 'right', 'fire'] as const) {
+  for (const dir of BINDING_DIRS) {
     const existing = config[dir];
     if (existing && bindingsEqual(binding, existing)) return true;
   }
@@ -238,11 +252,10 @@ export class InputController {
     // Spectrum's joystick/keyboard, and only a matching release will clear
     // those bits — otherwise a button held at blur time becomes a stuck press.
     const joySelectors = [joyP1, joyP2];
-    const dirs = ['up', 'down', 'left', 'right', 'fire'] as const;
     for (let p = 0; p < 2; p++) {
       const prev = this.gamepadPrevState[p];
       const mode = joySelectors[p]();
-      for (const dir of dirs) {
+      for (const dir of BINDING_DIRS) {
         if (prev[dir]) {
           joyPressForType(dir, false, mode, p);
           setDpadHighlight(p, dir, false);
@@ -265,15 +278,16 @@ export class InputController {
   private advanceConfig(): void {
     const p = configuringPlayer();
     const currentStep = configuringStep();
-    const idx = (CONFIG_STEPS as readonly string[]).indexOf(currentStep);
+    const steps = configSteps();
+    const idx = steps.indexOf(currentStep);
 
     this.configStartTime = 0;
     this.configCandidate = null;
     setConfiguringProgress(0);
 
-    if (idx < CONFIG_STEPS.length - 1) {
+    if (idx < steps.length - 1) {
       setConfiguringStep('');
-      setTimeout(() => { setConfiguringStep(CONFIG_STEPS[idx + 1]); }, 250);
+      setTimeout(() => { setConfiguringStep(steps[idx + 1]); }, 250);
     } else {
       const finalConfig = this.configPending as GamepadConfig;
       saveGamepadConfig((p + 1) as 1 | 2, finalConfig);
@@ -387,7 +401,7 @@ export class InputController {
       const mode = joySelectors[p]();
 
       if (mode === 'none') {
-        for (const dir of ['up', 'down', 'left', 'right', 'fire']) {
+        for (const dir of BINDING_DIRS) {
           if (prev[dir]) {
             joyPressForType(dir, false, mode, p);
             setDpadHighlight(p, dir, false);
@@ -405,6 +419,11 @@ export class InputController {
         right: isBindingActive(gp, config.right, config.deadzone),
         fire: isBindingActive(gp, config.fire, config.deadzone),
       };
+      // The further fire buttons, where this pad has them bound.
+      for (const dir of FIRE_DIRS) {
+        const binding = config[dir];
+        if (dir !== 'fire' && binding) dirs[dir] = isBindingActive(gp, binding, config.deadzone);
+      }
 
       // A machine with analogue inputs takes a stick's axes proportionally;
       // those directions then stay out of the digital path (each axis has
@@ -415,8 +434,8 @@ export class InputController {
       if (ax !== null) { dirs.left = dirs.right = false; this.sendAnalog(p, 'x', ax); }
       if (ay !== null) { dirs.up = dirs.down = false; this.sendAnalog(p, 'y', ay); }
 
-      for (const dir of ['up', 'down', 'left', 'right', 'fire'] as const) {
-        if (dirs[dir] !== (prev[dir] ?? false)) {
+      for (const dir of BINDING_DIRS) {
+        if (dir in dirs && dirs[dir] !== (prev[dir] ?? false)) {
           joyPressForType(dir, dirs[dir], mode, p);
           setDpadHighlight(p, dir, dirs[dir]);
           prev[dir] = dirs[dir];
