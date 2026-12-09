@@ -393,10 +393,16 @@ Images are content-addressed, `library/vectrex/<crc32>.bin` (immutable
 cache), so names never need escaping and a shared dump is stored once.
 Catalogue: `library/vectrex-catalog.json.gz` + `vectrex-catalog-version.json`.
 
-Still to do (Phase 8): `src/machines/vectrex/ui/LibraryBrowser.tsx`, modelled
-on `zx8x/ui/LibraryBrowser.tsx` — category and hardware filters (`lightpen`,
-`spinner`), a dump picker for titles with several, and no screenshots (TOSEC
-has none). It needs the `'vectrex'` kind first.
+Browser done 2026-12-09: `src/machines/vectrex/ui/LibraryBrowser.tsx`, on the
+`zx8x` pattern. It lists all 232 titles at once (no search needed), with a
+year column, and filters by category, origin (commercial, or homebrew: TOSEC
+PD/FW), status (released, or proto/beta/preview) and hardware (controller
+only, light pen, spinner). A title with several dumps opens a picker that
+spells out the TOSEC flags, and light-pen and spinner titles say the
+accessory is not emulated. Carts come from R2 only (the ZX file proxy has no
+Vectrex files) and load under a TOSEC-style name. The pure parts
+(`matchesVectrexGame`, `vectrexCartFileName`, `describeVectrexDump`) are
+tested in `tests/library/vectrex-catalog.test.ts`. Not yet checked in a browser.
 
 The system ROM permission is Jay Smith's 1992 non-commercial grant. It is not
 public domain. Mine Storm is built into a real unit, so once its image is

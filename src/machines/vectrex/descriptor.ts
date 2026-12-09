@@ -55,7 +55,7 @@ const VECTREX_UI: MachineUiCapabilities = {
   zipPolicy: 'media',
   persistMedia: true,
   bootDisk: false,
-  library: false,
+  library: true,
   memoryRegions: [],
   charset: 'spectrum',
   memoryMappedIo: true,

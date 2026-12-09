@@ -235,7 +235,94 @@ export function resolveVectrexGame(raw: RawVectrexGame, catalog: RawVectrexCatal
   };
 }
 
+// ── Browsing ──────────────────────────────────────────────────────────────
+
+/** Who released a title: GCE/Milton Bradley and the other 1980s publishers,
+ *  or the homebrew scene (TOSEC marks those public domain or freeware). */
+export type VectrexOrigin = 'commercial' | 'homebrew';
+
+export function vectrexOrigin(game: VectrexGame): VectrexOrigin {
+  return game.copyright === 'PD' || game.copyright === 'FW' ? 'homebrew' : 'commercial';
+}
+
+/** The browser's filter menu. An empty set leaves that facet unfiltered;
+ *  several values in one facet widen it (any of them). */
+export interface VectrexFilters {
+  /** Catalogue categories ("Games", "Demos - Music", …). */
+  readonly categories: ReadonlySet<string>;
+  readonly origins: ReadonlySet<VectrexOrigin>;
+  /** `prototype` (TOSEC proto/beta/preview) or `release`. */
+  readonly status: ReadonlySet<'release' | 'prototype'>;
+  /** Accessory tags (`lightpen`, `spinner`, `3d-imager`); `controller` means
+   *  a title that needs none. */
+  readonly hardware: ReadonlySet<string>;
+}
+
+export const NO_VECTREX_FILTERS: VectrexFilters = {
+  categories: new Set(), origins: new Set(), status: new Set(), hardware: new Set(),
+};
+
+/** Search text as `parseLibraryQuery` leaves it: a title substring, title
+ *  substrings to exclude, a year range and a publisher substring. */
+export interface VectrexQuery {
+  readonly text: string;
+  readonly negTerms: readonly string[];
+  readonly yearMin: number | null;
+  readonly yearMax: number | null;
+  readonly publisher: string;
+}
+
+export function matchesVectrexGame(game: VectrexGame, query: VectrexQuery, filters: VectrexFilters): boolean {
+  const title = game.title.toLowerCase();
+  if (query.text && !title.includes(query.text)) return false;
+  if (query.negTerms.some(term => title.includes(term))) return false;
+  if (query.publisher && !game.publishers.some(p => p.toLowerCase().includes(query.publisher))) return false;
+  // A year bound leaves out titles TOSEC could not date.
+  if (query.yearMin !== null && (game.year === null || game.year < query.yearMin)) return false;
+  if (query.yearMax !== null && (game.year === null || game.year > query.yearMax)) return false;
+  if (filters.categories.size && !filters.categories.has(game.category)) return false;
+  if (filters.origins.size && !filters.origins.has(vectrexOrigin(game))) return false;
+  if (filters.status.size && !filters.status.has(game.devStatus ? 'prototype' : 'release')) return false;
+  if (filters.hardware.size) {
+    const tags = game.hardware.length ? game.hardware : ['controller'];
+    if (!tags.some(tag => filters.hardware.has(tag))) return false;
+  }
+  return true;
+}
+
+/** A TOSEC-style file name for a dump, so the status line names the title
+ *  rather than its CRC: "Armor Attack (1982)(GCE)[h].bin". */
+export function vectrexCartFileName(game: VectrexGame, file: VectrexGameFile): string {
+  const publisher = game.publishers.join(' - ') || '-';
+  const name = `${game.title} (${game.year ?? '19xx'})(${publisher})${file.label}`;
+  return `${name.replace(/[\\/:*?"<>|]/g, '-')}.bin`;
+}
+
+/** TOSEC dump flags, spelt out for the dump picker. */
+const DUMP_FLAGS: Record<string, string> = {
+  a: 'alternate', b: 'bad dump', f: 'fixed', h: 'hack', o: 'overdump', p: 'pirate', t: 'trained', '!': 'verified',
+};
+
+/** A dump's TOSEC brackets in words: "[h Fred Taft][a2]" → "hack (Fred Taft),
+ *  alternate". Brackets that are not dump flags ("[64k]") stay as written. */
+export function describeVectrexDump(file: VectrexGameFile): string {
+  if (!file.label) return file.bad ? 'Bad dump' : 'Clean dump';
+  return [...file.label.matchAll(/\[([^\]]*)\]/g)].map(([, body]) => {
+    const flag = DUMP_FLAGS[body[0]];
+    if (!flag || !/^.\d*(\s|$)/.test(body)) return body;
+    const note = body.replace(/^.\d*\s*/, '');
+    return note ? `${flag} (${note})` : flag;
+  }).join(', ');
+}
+
 const BASE = 'https://zx84files.bitsparse.com/library';
+
+/** Where a dump is hosted. Only R2: the ZX file proxy fetches from Spectrum
+ *  Computing, which has no Vectrex images. */
+export function vectrexFileUrl(file: VectrexGameFile): string {
+  return BASE + file.link;
+}
+
 export const DEFAULT_VECTREX_CATALOG_URL = `${BASE}/vectrex-catalog.json.gz`;
 const VERSION_URL = `${BASE}/vectrex-catalog-version.json`;
 const CACHE_KEY = 'vectrex-game-catalog';

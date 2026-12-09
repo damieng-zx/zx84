@@ -7,7 +7,12 @@
  *   - files are named by CRC32 and stored once.
  */
 import { describe, it, expect } from 'vitest';
-import { buildVectrexCatalog, resolveVectrexGame, type VectrexSourceFile } from '@/library/vectrex-catalog.ts';
+import { parseLibraryQuery } from '@/library/catalog.ts';
+import {
+  buildVectrexCatalog, describeVectrexDump, matchesVectrexGame, NO_VECTREX_FILTERS, resolveVectrexGame,
+  vectrexCartFileName, vectrexFileUrl, vectrexOrigin, type VectrexFilters, type VectrexGame, type VectrexGameFile,
+  type VectrexSourceFile,
+} from '@/library/vectrex-catalog.ts';
 
 /** A cartridge image: the BIOS's "g GCE 1982",$80 signature then `fill`. */
 function cart(fill: number, size = 32): Uint8Array {
@@ -100,5 +105,110 @@ describe('resolveVectrexGame', () => {
     expect(g.copyright).toBe('PD');
     expect(g.devStatus).toBe('preview');
     expect(g.files[0].link).toBe(`/vectrex/${catalog.games[0].f[0].h}.bin`);
+  });
+});
+
+// ── Browsing ──────────────────────────────────────────────────────────────
+
+function game(over: Partial<VectrexGame> = {}): VectrexGame {
+  return {
+    title: 'Armor Attack', year: 1982, publishers: ['GCE'], category: 'Games', copyright: '',
+    devStatus: '', demo: false, hardware: [], files: [{ link: '/vectrex/b7510971.bin', size: 4096, label: '', bad: false }],
+    ...over,
+  };
+}
+const dump = (label: string, bad = false): VectrexGameFile => ({ link: '/vectrex/00000000.bin', size: 4096, label, bad });
+const only = (over: Partial<VectrexFilters>): VectrexFilters => ({ ...NO_VECTREX_FILTERS, ...over });
+const matches = (g: VectrexGame, q: string, f: VectrexFilters = NO_VECTREX_FILTERS) => matchesVectrexGame(g, parseLibraryQuery(q), f);
+
+describe('vectrexOrigin', () => {
+  it('counts public-domain and freeware titles as homebrew, anything else as commercial', () => {
+    expect(vectrexOrigin(game({ copyright: 'PD' }))).toBe('homebrew');
+    expect(vectrexOrigin(game({ copyright: 'FW' }))).toBe('homebrew');
+    expect(vectrexOrigin(game())).toBe('commercial');
+  });
+});
+
+describe('matchesVectrexGame', () => {
+  it('lists everything with no search and no filters', () => {
+    expect(matches(game(), '')).toBe(true);
+  });
+
+  it('searches titles case-blind and excludes -terms', () => {
+    expect(matches(game(), 'ARMOR')).toBe(true);
+    expect(matches(game(), 'armor -attack')).toBe(false);
+    expect(matches(game(), 'berzerk')).toBe(false);
+  });
+
+  it('matches a publisher against any of the title publishers', () => {
+    const g = game({ publishers: ['GCE', 'Milton Bradley'] });
+    expect(matches(g, 'publisher:milton')).toBe(true);
+    expect(matches(g, 'publisher:parker')).toBe(false);
+  });
+
+  it('leaves out undated titles once a year bound is given', () => {
+    expect(matches(game({ year: 1983 }), 'year:1982-1983')).toBe(true);
+    expect(matches(game({ year: 1984 }), 'year:1982-1983')).toBe(false);
+    expect(matches(game({ year: null }), 'year:1982-1983')).toBe(false);
+  });
+
+  it('keeps titles in any chosen category', () => {
+    const f = only({ categories: new Set(['Games', 'Applications']) });
+    expect(matches(game({ category: 'Applications' }), '', f)).toBe(true);
+    expect(matches(game({ category: 'Demos - Music' }), '', f)).toBe(false);
+  });
+
+  it('filters by origin and by release status', () => {
+    expect(matches(game({ copyright: 'PD' }), '', only({ origins: new Set(['commercial']) }))).toBe(false);
+    expect(matches(game({ devStatus: 'proto' }), '', only({ status: new Set(['release']) }))).toBe(false);
+    expect(matches(game({ devStatus: 'beta' }), '', only({ status: new Set(['prototype']) }))).toBe(true);
+  });
+
+  it('treats a title with no accessory tag as controller-only', () => {
+    const controller = only({ hardware: new Set(['controller']) });
+    expect(matches(game(), '', controller)).toBe(true);
+    expect(matches(game({ hardware: ['lightpen'] }), '', controller)).toBe(false);
+    expect(matches(game({ hardware: ['lightpen'] }), '', only({ hardware: new Set(['lightpen']) }))).toBe(true);
+  });
+});
+
+describe('vectrexCartFileName', () => {
+  it('names a dump TOSEC-style, with its brackets', () => {
+    expect(vectrexCartFileName(game(), dump('[h]'))).toBe('Armor Attack (1982)(GCE)[h].bin');
+  });
+
+  it('fills in an unknown date and publisher, and joins several publishers', () => {
+    expect(vectrexCartFileName(game({ year: null, publishers: [] }), dump(''))).toBe('Armor Attack (19xx)(-).bin');
+    expect(vectrexCartFileName(game({ publishers: ['GCE', 'MB'] }), dump(''))).toBe('Armor Attack (1982)(GCE - MB).bin');
+  });
+
+  it('replaces characters a file name cannot hold', () => {
+    expect(vectrexCartFileName(game({ title: 'AC/DC: Live?' }), dump(''))).toBe('AC-DC- Live- (1982)(GCE).bin');
+  });
+});
+
+describe('describeVectrexDump', () => {
+  it('calls an unlabelled dump clean, or bad when it is the only (bad) dump', () => {
+    expect(describeVectrexDump(dump(''))).toBe('Clean dump');
+    expect(describeVectrexDump(dump('', true))).toBe('Bad dump');
+  });
+
+  it('spells out TOSEC flags, numbered or with a note', () => {
+    expect(describeVectrexDump(dump('[h][a]'))).toBe('hack, alternate');
+    expect(describeVectrexDump(dump('[a2]'))).toBe('alternate');
+    expect(describeVectrexDump(dump('[h Fred Taft]'))).toBe('hack (Fred Taft)');
+    expect(describeVectrexDump(dump('[!]'))).toBe('verified');
+  });
+
+  it('keeps brackets that are not dump flags as written', () => {
+    expect(describeVectrexDump(dump('[64k]'))).toBe('64k');
+    // Starts with a flag letter but is a word, not a flag.
+    expect(describeVectrexDump(dump('[hidden]'))).toBe('hidden');
+  });
+});
+
+describe('vectrexFileUrl', () => {
+  it('points at the R2 copy only', () => {
+    expect(vectrexFileUrl(dump(''))).toBe('https://zx84files.bitsparse.com/library/vectrex/00000000.bin');
   });
 });
