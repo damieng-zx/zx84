@@ -40,6 +40,7 @@
  * priority logic), and modes 9 and 11 register no playfield collisions.
  */
 
+import type { VbxeVideo } from './vbxe/video.ts';
 import type { AtariMemory } from './memory.ts';
 import type { Antic, AnticLine } from './antic.ts';
 import { ANTIC_FIRST_LINE, ANTIC_MODES } from './antic.ts';
@@ -103,6 +104,9 @@ function clockToX(clock: number): number {
 }
 
 export class AtariVideo {
+  vbxe: VbxeVideo | null = null;
+  /** Winning sources for the last composePixel call when a board is fitted. */
+  private layer = 0;
   readonly pixels: Uint8Array;
   private readonly pixels32: Uint32Array;
   private readonly palette: Uint32Array;
@@ -135,7 +139,11 @@ export class AtariVideo {
    */
   blankCells(mask: readonly boolean[], cols: number, rows: number,
     x0: number, y0: number, cellW: number, cellH: number): void {
-    const px = this.pixels32;
+    const scale = this.vbxe ? 2 : 1;
+    const width = WIDTH * scale;
+    x0 *= scale;
+    cellW *= scale;
+    const px = this.vbxe?.out ?? this.pixels32;
     const counts = new Map<number, number>();
     for (let row = 0; row < rows; row++) {
       const top = y0 + row * cellH;
@@ -143,12 +151,12 @@ export class AtariVideo {
       for (let col = 0; col < cols; col++) {
         if (!mask[row * cols + col]) continue;
         const left = x0 + col * cellW;
-        if (left + cellW > WIDTH) continue;
+        if (left + cellW > width) continue;
         counts.clear();
         let best = 0;
         let bestN = -1;
         for (let y = 0; y < cellH; y++) {
-          const base = (top + y) * WIDTH + left;
+          const base = (top + y) * width + left;
           for (let x = 0; x < cellW; x++) {
             const c = px[base + x];
             const n = (counts.get(c) ?? 0) + 1;
@@ -157,7 +165,7 @@ export class AtariVideo {
           }
         }
         for (let y = 0; y < cellH; y++) {
-          const base = (top + y) * WIDTH + left;
+          const base = (top + y) * width + left;
           px.fill(best, base, base + cellW);
         }
       }
@@ -419,6 +427,15 @@ export class AtariVideo {
       return;
     }
 
+    const board = this.vbxe;
+    if (board) {
+      for (let x = xa; x < xb; x++) {
+        const color = this.composePixel(x, hiresLine, gtia);
+        board.pixel(rowBase + x, x, color, this.layer, gtia, hiresLine, this.hires, pfArr[x] === PF3);
+      }
+      return;
+    }
+
     if (!anyPmg && !hiresLine) {
       // No objects and no luminance substitution: a straight lookup.
       for (let x = xa; x < xb; x++) {
@@ -476,8 +493,10 @@ export class AtariVideo {
       else players |= m;
     }
 
+    const layer = field === BAK ? 128 : field === PF0 ? 16 : field === PF1 ? 32 : 64;
     let color: number;
     if (players === 0) {
+      if (this.vbxe) this.layer = layer;
       color = field === BAK ? gtia.colbk : gtia.colpf[field - 1];
     } else {
       const pri0 = (prior & 0x01) !== 0;
@@ -495,6 +514,11 @@ export class AtariVideo {
       const showPf01 = pf01 && !(p01 && (pri0 || pri1)) && !(p23 && pri0);
       const showPf23 = pf23 && !(p01 && !pri2) && !(p23 && (pri0 || pri3));
 
+      if (this.vbxe) {
+        this.layer = (showPf01 || showPf23 ? layer : 0)
+          | (showP01 ? players & (multi || !(players & 1) ? 3 : 1) : 0)
+          | (showP23 ? players & (multi || !(players & 4) ? 12 : 4) : 0);
+      }
       color = 0;
       if (showP01) {
         if ((players & 0x01) !== 0) color |= gtia.colpm[0];
@@ -678,11 +702,14 @@ export class AtariVideo {
         const hiresSaved = this.hires[x];
         this.pf[x] = mode10 ? field10[x] : BAK;
         this.hires[x] = 0;
-        px[rowBase + x] = pal[this.composePixel(x, false, gtia, mode10 ? players10[x] : 0) & 0xFE];
+        const color = this.composePixel(x, false, gtia, mode10 ? players10[x] : 0);
+        if (this.vbxe) this.vbxe.pixel(rowBase + x, x, color, this.layer, gtia, false, this.hires, this.pf[x] === PF3);
+        else px[rowBase + x] = pal[color & 0xFE];
         this.pf[x] = pfSaved;
         this.hires[x] = hiresSaved;
       } else {
-        px[rowBase + x] = pal[colours[x]];
+        if (this.vbxe) this.vbxe.pixel(rowBase + x, x, colours[x], 128, gtia, false, this.hires);
+        else px[rowBase + x] = pal[colours[x]];
       }
     }
   }

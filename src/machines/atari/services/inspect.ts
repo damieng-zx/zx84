@@ -56,7 +56,12 @@ export class AtariInspection implements MachineInspection {
     } else {
       slots.push({ range: 'D800-FFFF', read: ram(0x10000) });
     }
-    slots.push({ range: 'D500-D7FF', read: 'Unmapped' });
+    const board = mem.vbxe;
+    if (board) {
+      slots.push({ range: hex(board.base + 32, 4) + '-D7FF', read: 'Unmapped' });
+      slots.push({ range: hex(board.base, 4) + '-' + hex(board.base + 31, 4), read: 'VBXE FX' });
+      slots.push({ range: 'D500-' + hex(board.base - 1, 4), read: 'Unmapped' });
+    } else slots.push({ range: 'D500-D7FF', read: 'Unmapped' });
     slots.push({ range: 'D400-D4FF', read: 'ANTIC' });
     slots.push({ range: 'D300-D3FF', read: 'PIA' });
     slots.push({ range: 'D200-D2FF', read: 'POKEY' });
@@ -93,6 +98,10 @@ export class AtariInspection implements MachineInspection {
     return {
       slots,
       registers: [
+        ...(board ? [
+          { name: 'MEMAC A', value: hex(board.regs[30], 2) + '/' + hex(board.regs[31], 2) },
+          { name: 'MEMAC B', value: hex(board.regs[29], 2) },
+        ] : []),
         { name: 'DMACTL', value: hex(this.m.antic.dmactl, 2) },
         { name: 'DLIST', value: hex(this.m.antic.dlist, 4) },
         { name: 'COLBK', value: hex(this.m.gtia.colbk, 2) },

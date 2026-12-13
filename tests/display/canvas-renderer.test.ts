@@ -291,6 +291,38 @@ describe('CanvasRenderer resize / setScale', () => {
 });
 
 describe('CanvasRenderer pixelAspectX (horizontal squeeze)', () => {
+  it('weights every column within a 2.5:1 cropped footprint without mixing rows', () => {
+    const off = new StubCanvas();
+    dom.restore(); dom = installDom(1, () => off);
+    const canvas = new StubCanvas() as unknown as HTMLCanvasElement;
+    const r = new CanvasRenderer(canvas, 7, 4, 0.4);
+    r.setScale(1);
+    r.setViewport(1, 1, 5, 2);
+    const pixels = new Uint8Array(7 * 4 * 4);
+    // The middle green column straddles both footprints equally. The
+    // red and blue columns each occupy 2/5 of just one output pixel.
+    pixels[8 * 4] = 255;
+    pixels[10 * 4 + 1] = 255;
+    pixels[12 * 4 + 2] = 255;
+    pixels[13 * 4] = 255; // outside the crop
+    r.updateTexture(pixels);
+    expect([...off.contextReturn!.puts[0].data.data]).toEqual([
+      102, 51, 0, 255, 0, 51, 102, 255,
+      0, 0, 0, 255, 0, 0, 0, 255,
+    ]);
+  });
+
+  it('restores normal backing dimensions when a narrow-pixel board is removed', () => {
+    const canvas = new StubCanvas() as unknown as HTMLCanvasElement;
+    const r = new CanvasRenderer(canvas, 672, 240, 0.4);
+    r.setScale(1);
+    r.setViewport(8, 12, 656, 216);
+    const small = [canvas.width, canvas.height];
+    r.resize(336, 240);
+    r.setPixelAspectX(0.8);
+    expect([...small, canvas.width, canvas.height]).toEqual([262, 216, 336, 240]);
+  });
+
   it('halves only the CSS width while keeping the backing store at full resolution', () => {
     // CPC case: 768×272 buffer, displayed at half width to undo the 2×
     // horizontal oversampling. dpr=1, default scale=2 → deviceScale=2.

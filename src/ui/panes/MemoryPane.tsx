@@ -24,6 +24,7 @@
 import { createSignal, createEffect, For, Show, onMount, onCleanup } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { machine } from '@/shell/context.ts';
+import { settingEnabled } from '@/shell/settings.ts';
 import { refreshDebugViews } from '@/shell/lifecycle.ts';
 import { currentModel, emulationPaused } from '@/state/machine-state.ts';
 import { machineCaps } from '@/state/machine-caps.ts';
@@ -279,7 +280,9 @@ export function MemoryPane() {
   function bpr(): number { return mode() === 'ascii' ? BYTES_ASCII : BYTES_HEX; }
 
   const isBank = (r: string): boolean => r.startsWith('bank');
-  const isRomRegion = (): boolean => region() !== 'mapped' && !isBank(region());
+  const regions = () => machineCaps().memoryRegions.filter(r => settingEnabled(r.needs));
+  const isRomRegion = (): boolean => region() !== 'mapped' && !isBank(region())
+    && !regions().find(r => r.value === region())?.ram;
 
   /** The RAM bank number the region names, or null when it is not a bank this
    *  machine has (the picker always lists 8; getRamBank coerces the rest). */
@@ -297,7 +300,7 @@ export function MemoryPane() {
     const r = region();
     if (r === 'mapped') return true;
     if (isBank(r)) return ramBank() !== null;
-    return allowRom();
+    return !isRomRegion() || allowRom();
   };
 
   /** Mapped writes can land on a device register on memory-mapped machines. */
@@ -332,7 +335,7 @@ export function MemoryPane() {
   /** Whether a saved region key is valid for the active machine. */
   function regionValid(r: string): boolean {
     if (r === 'mapped' || r.startsWith('bank')) return true;
-    return machineCaps().memoryRegions.some(x => x.value === r);
+    return regions().some(x => x.value === r);
   }
 
   /** Resolve the currently selected region to a data buffer and base address. */
@@ -589,7 +592,7 @@ export function MemoryPane() {
       <div class="mem-controls">
         <select onChange={e => changeRegion(e.currentTarget.value)}>
           <option value="mapped"   selected={region() === 'mapped'}>Mapped (64K)</option>
-          <For each={machineCaps().memoryRegions}>
+          <For each={regions()}>
             {(reg) => <option value={reg.value} selected={region() === reg.value}>{reg.label}</option>}
           </For>
           <For each={banks}>

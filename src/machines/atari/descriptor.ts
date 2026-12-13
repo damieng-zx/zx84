@@ -114,10 +114,23 @@ function uiFor(model: AtariModel, pal: boolean): MachineUiCapabilities {
   if (!info.xl) return base;
   return {
     ...base,
+    peripherals: [{
+      id: 'vbxe', label: 'VBXE', category: 'video', setting: 'atari-vbxe', fit: 'rebuild',
+      title: 'VideoBoard XE FX 1.26a with 512 KB video RAM. Changing the board restarts the Atari.',
+      choices: [
+        { value: 'none', label: 'Off' },
+        { value: 'd640', label: 'FX 1.26a ($D640)' },
+        { value: 'd740', label: 'FX 1.26a ($D740)' },
+      ],
+    }],
     bootCartridge: !info.builtinBasic,
     memoryRegions: [
       ...BASE_UI.memoryRegions,
       ...XL_MEMORY_REGIONS,
+      ...Array.from({ length: 8 }, (_, i) => ({
+        value: 'vbxe-' + i, label: 'VBXE VRAM ' + i, ram: true,
+        needs: { setting: 'atari-vbxe', when: ['d640', 'd740'] },
+      })),
       ...(info.builtinBasic ? [{ value: 'rom-basic', label: 'BASIC ROM' }] : []),
     ],
   };
@@ -126,24 +139,34 @@ function uiFor(model: AtariModel, pal: boolean): MachineUiCapabilities {
 export function atariDescriptor(
   model: MachineModel,
   locale: MachineLocale = 'uk',
+  vbxe: 'square' | 'tv' | null = null,
 ): MachineDescriptor {
+  const scale = vbxe ? 2 : 1;
+  const ui = uiFor(model as AtariModel, atariRegionForLocale(locale) === 'pal');
   return {
     kind: 'atari',
     model,
     locale,
     cpuFamily: 'm6502',
     screen: {
-      width: ATARI_SCREEN_WIDTH,
+      width: ATARI_SCREEN_WIDTH * scale,
       height: ATARI_SCREEN_HEIGHT,
-      // A 320x192 playfield on a 4:3 television: pixels are 0.8 as wide as
-      // they are tall. The 336x240 buffer adds the usual overscan border.
-      pixelAspectX: ATARI_PIXEL_ASPECT_X,
-      activeWidth: ATARI_ACTIVE_WIDTH,
+      // VBXE stores two horizontal samples per pixel of a 320-wide game.
+      // Square pixels keep both samples aligned at 2x. TV fits 320x192 to 4:3.
+      pixelAspectX: (vbxe === 'square' ? 1 : ATARI_PIXEL_ASPECT_X) / scale,
+      aspectChoice: vbxe ? {
+        setting: 'atari-vbxe-aspect',
+        options: [
+          { value: 'square', label: 'Square pixels' },
+          { value: 'tv', label: 'TV (4:3)' },
+        ],
+      } : undefined,
+      activeWidth: ATARI_ACTIVE_WIDTH * scale,
       activeHeight: ATARI_ACTIVE_HEIGHT,
-      borderLeft: ATARI_BORDER_LEFT,
+      borderLeft: ATARI_BORDER_LEFT * scale,
       borderTop: ATARI_BORDER_TOP,
     },
-    ui: uiFor(model as AtariModel, atariRegionForLocale(locale) === 'pal'),
+    ui,
   };
 }
 

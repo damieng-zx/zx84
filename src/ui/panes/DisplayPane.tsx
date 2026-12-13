@@ -5,12 +5,13 @@ import {
   borderSize, setBorderSize,
   renderer, webglAvailable, scanlineAccuracy, setScanlineAccuracy,
   frameBlend, setFrameBlend,
-  persistSetting, resetSettingsGroup,
+  persistSetting, resetSettingsGroup, setTextSetting,
 } from '@/store/settings.ts';
 import { machine } from '@/shell/context.ts';
 import { switchRenderer } from '@/shell/media.ts';
 import { applyDisplaySettings, buildSettingsView } from '@/shell/settings.ts';
-import { machineCaps } from '@/state/machine-caps.ts';
+import type { DisplayChoice } from '@/machines/machine.ts';
+import { machineCaps, machineScreen } from '@/state/machine-caps.ts';
 import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
 
 // Scaling algorithms and their native scale factors.
@@ -27,23 +28,16 @@ const SCALING_ALGOS: { mode: number; label: string; nativeScale: number }[] = [
   { mode: SCALING_MODE_SAA5050, label: 'SAA5050 rounding', nativeScale: 0 },  // any scale
 ];
 
-/**
- * The Color-map drop-down, drawn entirely from the machine's declaration
- * (`MachineUiCapabilities.colorMapChoice`): the setting it persists to and the
- * choices in display order. The pane never learns which family it is rendering,
- * so a machine adds a palette choice by declaring it, not by editing this file.
- */
-function ColorMapSelect() {
-  const choice = () => machineCaps().colorMapChoice!;
+function DisplaySelect(props: { choice: DisplayChoice }) {
   const options = () => {
-    const opts = choice().options;
+    const opts = props.choice.options;
     return typeof opts === 'function' ? opts() : opts;
   };
   // The stored value, falling back to the first option when it names a choice
   // this model does not offer (the Atari's stored tint on a PAL machine).
   const stored = () => {
     const view = buildSettingsView();
-    const key = choice().setting;
+    const key = props.choice.setting;
     const current = view.get<string>(key, options()[0]?.value ?? '');
     return options().some(o => o.value === current) ? current : options()[0]?.value ?? '';
   };
@@ -53,7 +47,7 @@ function ColorMapSelect() {
       title={options().find(o => o.value === stored())?.title}
       onChange={(e) => {
         const v = (e.target as HTMLSelectElement).value;
-        persistSetting(choice().setting, v);
+        setTextSetting(props.choice.setting, v);
         applyDisplaySettings();
       }}
     >
@@ -111,10 +105,20 @@ export function DisplayPane() {
         </label>
       </div>
       <Show when={machineCaps().colorMapChoice}>
-      <div class="slider-row">
-        <span class="slider-label">Color map</span>
-        <ColorMapSelect />
-      </div>
+        {choice => (
+          <label class="slider-row">
+            <span class="slider-label">Color map</span>
+            <DisplaySelect choice={choice()} />
+          </label>
+        )}
+      </Show>
+      <Show when={machineScreen().aspectChoice}>
+        {choice => (
+          <label class="slider-row">
+            <span class="slider-label">Aspect</span>
+            <DisplaySelect choice={choice()} />
+          </label>
+        )}
       </Show>
       <Show when={machineCaps().accuracy}>
       <div class="slider-row">
