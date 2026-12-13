@@ -9,6 +9,7 @@
  *   brightness/contrast, and vignette.
  */
 
+import { backingWidth } from './horizontal-filter.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { PhosphorTint } from '@/display/phosphor.ts';
 import hq2xLutUrl from '@/display/shaders/hq2x-lut.png';  // 256×64 RGBA LUT for HQ2x blend weights
@@ -72,10 +73,15 @@ const UPSCALE_SHADERS = [
 
 // ── Pass 2: CRT effects (curvature, scanlines, dot mask, brightness) ──
 const FRAG_CRT = `
+  #ifdef GL_FRAGMENT_PRECISION_HIGH
+  precision highp float;
+  #else
   precision mediump float;
+  #endif
   varying vec2 v_uv;
   uniform sampler2D u_tex;       // upscaled FBO (LINEAR filtering)
   uniform vec2 u_resolution;
+  uniform float u_fboWidth;
   uniform vec2 u_texSize;        // original emulator resolution (for scanline scale)
   uniform float u_curvature;     // 0 = flat, up to 0.15
   uniform float u_scanlines;     // 0 = off, 1 = full gap
@@ -128,8 +134,25 @@ const FRAG_CRT = `
       return;
     }
 
-    // Sample the upscaled FBO — LINEAR filtering gives smooth barrel curves
-    vec3 col = texture2D(u_tex, uv).rgb * edgeAlpha;
+    // For widths squeezed by more than 2:1 a single LINEAR sample
+    // skips columns. Integrate each output pixel's horizontal footprint.
+    // At 2-3 texels across there are at most four contributing columns.
+    // Two LINEAR reads combine the left and right pairs by coverage.
+    vec3 col;
+    if (u_fboWidth > u_resolution.x) {
+      float span = u_fboWidth / u_resolution.x;
+      float start = uv.x * u_fboWidth - 0.5 * span;
+      float first = floor(start) + 0.5;
+      float left = 2.0 - fract(start);
+      float right = span - left;
+      float a = first + 1.0 / left;
+      float b = first + 2.0 + (1.0 - 1.0 / max(right, 1.0));
+      col = mix(texture2D(u_tex, vec2(a / u_fboWidth, uv.y)).rgb,
+                texture2D(u_tex, vec2(b / u_fboWidth, uv.y)).rgb, right / span);
+    } else {
+      col = texture2D(u_tex, uv).rgb;
+    }
+    col *= edgeAlpha;
 
     // -- Scanlines: darken every Nth physical pixel row (pure counting) --
     float scanFactor = 0.0;
@@ -282,9 +305,8 @@ export class WebGLRenderer implements IScreenRenderer {
   private viewW: number;
   private viewH: number;
 
-  // Horizontal squeeze applied to CSS width only (backing store stays full
-  // resolution). The CPC frame buffer is 2× oversampled horizontally, so it is
-  // displayed at half width to restore a ~4:3 pixel aspect.
+  // Pass 1 preserves every source column even when pass 2 must downsample.
+  private fboWidth = 0;
   private pixelAspectX: number;
   private oversample = 1;
 
@@ -328,6 +350,7 @@ export class WebGLRenderer implements IScreenRenderer {
   private frameCount = 0;
 
   // Cached uniform locations — pass 2
+  private u2FboWidth: WebGLUniformLocation | null = null;
   private u2Resolution: WebGLUniformLocation | null = null;
   private u2TexSize: WebGLUniformLocation | null = null;
   private u2Curvature: WebGLUniformLocation | null = null;
@@ -389,6 +412,7 @@ export class WebGLRenderer implements IScreenRenderer {
 
     // ── Pass 2 program (CRT) ──
     this.progCRT = this.buildProgram(VERT_SRC, FRAG_CRT);
+    this.u2FboWidth = gl.getUniformLocation(this.progCRT, 'u_fboWidth');
     this.u2Resolution = gl.getUniformLocation(this.progCRT, 'u_resolution');
     this.u2TexSize = gl.getUniformLocation(this.progCRT, 'u_texSize');
     this.u2Curvature = gl.getUniformLocation(this.progCRT, 'u_curvature');
@@ -602,19 +626,17 @@ export class WebGLRenderer implements IScreenRenderer {
     const w = Math.round(this.viewW * this.deviceScale);
     const h = Math.round(this.viewH * this.deviceScale);
 
-    this.canvas.width = w;
+    this.fboWidth = w;
+    const output = backingWidth(w, this.pixelAspectX);
+    this.canvas.width = output;
     this.canvas.height = h;
-    this.canvas.style.width = (w / dpr * this.pixelAspectX) + 'px';
+    this.canvas.style.width = ((output !== w ? output : w * this.pixelAspectX) / dpr) + 'px';
     this.canvas.style.height = (h / dpr) + 'px';
-    // Non-square pixels are squeezed or stretched by the CSS box, so the
-    // compositor scales the backing store horizontally. `image-rendering:
-    // pixelated` there duplicates or drops whole columns (an aspect of 1.25
-    // duplicated every fourth column, an aspect of 0.5 dropped every other one);
-    // let the compositor filter that one axis instead. Vertical is always 1:1,
-    // and a square-pixel machine stays pixelated.
-    this.canvas.style.imageRendering = this.pixelAspectX === 1 ? 'pixelated' : 'auto';
+    // Use CSS filtering only when the compositor still has to correct
+    // the aspect. Pass 2 already handles the narrower pixel formats.
+    this.canvas.style.imageRendering = output !== w || this.pixelAspectX === 1 ? 'pixelated' : 'auto';
 
-    // Resize FBO texture to match display resolution
+    // The source upscaler always works at its full integer multiple.
     gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 
@@ -742,7 +764,7 @@ export class WebGLRenderer implements IScreenRenderer {
     const prog = this.upscalePrograms[this.scalingMode];
     const unis = this.upscaleUniforms[this.scalingMode];
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.viewport(0, 0, w, h);
+    gl.viewport(0, 0, this.fboWidth, h);
     gl.useProgram(prog);
     this.bindAttributes(prog);
     // Source texture is already bound
@@ -769,6 +791,7 @@ export class WebGLRenderer implements IScreenRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
     if (dirty) {
       gl.uniform2f(this.u2Resolution, w, h);
+      gl.uniform1f(this.u2FboWidth, this.fboWidth);
       // Pass 2 effects (scanlines/mask) are spaced by the displayed source
       // resolution — the cropped viewport, not the full buffer.
       gl.uniform2f(this.u2TexSize, this.viewW, this.viewH);

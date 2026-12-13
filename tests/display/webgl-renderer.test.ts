@@ -490,6 +490,18 @@ describe('WebGLRenderer setScalingMode', () => {
 // ── updateTexture pipeline ───────────────────────────────────────────────
 
 describe('WebGLRenderer updateTexture pipeline', () => {
+  it('keeps the full VBXE input for pass 1 and filters to device pixels in pass 2', () => {
+    env.restore(); env = installEnv(1.25);
+    const { r, canvas, mock } = makeRenderer(672, 240);
+    r.setPixelAspectX(0.4);
+    r.setScale(1);
+    r.setViewport(8, 12, 656, 216);
+    r.updateTexture(new Uint8Array(672 * 240 * 4));
+    expect(mock.drawCalls.map(call => call.viewport)).toEqual([[0, 0, 656, 216], [0, 0, 262, 216]]);
+    expect(canvas.style.width).toBe('209.6px');
+    expect(mock.programs[7].uniformLog).toContainEqual({ name: 'u_fboWidth', value: 656 });
+  });
+
   it('performs two draws per frame: pass 1 → FBO, pass 2 → screen', () => {
     const { r, mock } = makeRenderer(352, 288);
     r.updateTexture(new Uint8Array(352 * 288 * 4));

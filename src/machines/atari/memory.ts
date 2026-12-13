@@ -38,6 +38,7 @@
  * an address they do not claim.
  */
 
+import type { Vbxe } from './vbxe/vbxe.ts';
 import type { IMachineMemory } from '@/machines/machine.ts';
 import { ATARI_BASIC_ROM_SIZE, ATARI_OS_SIZE, ATARI_XL_OS_SIZE } from './models.ts';
 import { AtariCartridge, parseCartridge } from './cartridge.ts';
@@ -176,7 +177,7 @@ export class AtariMemory implements IMachineMemory {
   readRam(addr: number): number {
     addr &= 0xFFFF;
     if (addr >= IO_BASE && addr < IO_END) return 0xFF;
-    return this.peek(addr, this.anticExt);
+    return this.peek(addr, this.anticExt, true, true);
   }
 
   /** Called when a cartridge switches itself in or out of $A000-$BFFF (an OSS
@@ -191,6 +192,8 @@ export class AtariMemory implements IMachineMemory {
     cart.control(addr, write, value);
     if (cart.enabled !== was) this.onCartEnable?.();
   }
+
+  vbxe: Vbxe | null = null;
 
   readByte(addr: number): number {
     addr &= 0xFFFF;
@@ -237,13 +240,20 @@ export class AtariMemory implements IMachineMemory {
       this.extRam[addr + this.extOffset] = val;
       return;
     }
+    if (this.vbxe) {
+      const offset = this.vbxe.offset(addr, false);
+      if (offset >= 0) {
+        this.vbxe.ram[offset] = val;
+        return;
+      }
+    }
     if (addr < this.ramSize) this.ram[addr] = val;
   }
 
   /** Everything but the hardware window; `ext` says whether this reader sees
    *  the selected extended bank in the $4000-$7FFF window, and
    *  `sideEffects` whether a cartridge access may switch its bank. */
-  private peek(addr: number, ext = this.cpuExt, sideEffects = true): number {
+  private peek(addr: number, ext = this.cpuExt, sideEffects = true, antic = false): number {
     if (addr >= 0xC000) {
       if (!this.xl) return addr >= IO_END ? this.osRom[addr - IO_END] : 0xFF;
       if (this.osEnabled) return this.osRom[addr - 0xC000];
@@ -257,6 +267,10 @@ export class AtariMemory implements IMachineMemory {
       return this.osRom[SELF_TEST_ROM_OFFSET + addr - SELF_TEST_BASE];
     } else if (ext && addr >= EXT_WINDOW_BASE && addr < EXT_WINDOW_END) {
       return this.extRam[addr + this.extOffset];
+    }
+    if (this.vbxe) {
+      const offset = this.vbxe.offset(addr, antic);
+      if (offset >= 0) return this.vbxe.ram[offset];
     }
     return addr < this.ramSize ? this.ram[addr] : 0xFF;
   }
