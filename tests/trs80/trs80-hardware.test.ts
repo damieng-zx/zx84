@@ -13,7 +13,7 @@
  * - nothing answers at 0x3000-0x37FF or above 16K of RAM.
  */
 
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Trs80Keyboard } from '@/machines/trs80/keyboard.ts';
@@ -158,7 +158,7 @@ function glyph(font: Trs80Font, code: number): string[] {
 
 describe.skipIf(!existsSync(CHARGEN_PATH))('TRS-80 MCM6670P character generator', () => {
   const font = new Trs80Font();
-  font.useRom(new Uint8Array(readFileSync(CHARGEN_PATH)));
+  beforeAll(() => { font.useRom(new Uint8Array(readFileSync(CHARGEN_PATH))); });
 
   it('draws A as the 5 x 7 matrix under a blank top line, dot 0 the gap, lines 8-11 blank', () => {
     expect(glyph(font, 0x41)).toEqual([

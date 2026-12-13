@@ -14,7 +14,7 @@
  * LDOS's ld3-531.dsk for the disk tests) and are skipped without them.
  */
 
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CswBlock } from '@/media/tape/tap.ts';
@@ -204,7 +204,8 @@ describe('Model III memory and video', () => {
 });
 
 describe.skipIf(!existsSync(CHARGEN_PATH))('Model III character generator', () => {
-  const chargen = new Uint8Array(readFileSync(CHARGEN_PATH));
+  let chargen: Uint8Array;
+  beforeAll(() => { chargen = new Uint8Array(readFileSync(CHARGEN_PATH)); });
 
   /** The 8 dots of cell (0, 0) at `line` after drawing `code` with port EC = `ec`. */
   function dots(code: number, line: number, ec: number): number {
