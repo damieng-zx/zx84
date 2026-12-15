@@ -61,6 +61,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   'bbc-b': 'BBC Micro Model B',
   electron: 'Electron',
   apple1: 'Apple I',
+  vectrex: 'GCE Vectrex',
   apple2: 'Apple ][',
   'apple2-plus': 'Apple ][+',
   apple2e: 'Apple //e',
@@ -261,6 +262,13 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('plus4'),
       modelEntry('c64'),
       modelEntry('c128'),
+    ],
+  },
+  {
+    value: 'gce',
+    label: 'GCE',
+    children: [
+      modelEntry('vectrex'),
     ],
   },
   {

@@ -29,6 +29,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Commodore Plus/4 and Commodore 16](docs/machines/commodore-plus-4.md) | Plus/4, C16 (PAL and NTSC) | 7501 |
 | [Commodore VIC-20](docs/machines/commodore-vic-20.md) | VIC-20 (PAL and NTSC) | 6502 |
 | [Enterprise](docs/machines/enterprise.md) | 64, 128 | Z80 |
+| [GCE Vectrex](docs/machines/gce-vectrex.md) | Vectrex | 6809 |
 | [Jupiter Ace](docs/machines/jupiter-ace.md) | Jupiter Ace | Z80 |
 | [Memotech MTX](docs/machines/memotech-mtx.md) | MTX500, MTX512, RS128 | Z80 |
 | [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P | Z80 |
@@ -98,7 +99,7 @@ Known models:
 `bbc-b` `bbc-a` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`
 `trs80m1` `trs80m3`
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari800xe` `atari130xe`
-`c64` `c128` `vic20` `plus4` `c16`.
+`c64` `c128` `vic20` `plus4` `c16` `vectrex`.
 
 ### Display And Audio
 

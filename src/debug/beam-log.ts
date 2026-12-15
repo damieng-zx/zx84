@@ -112,6 +112,16 @@ export function m6502ReturnAddress(sp: number, peek: (addr: number) => number): 
   return peek(0x100 | ((sp + 2) & 0xFF)) | (peek(0x100 | ((sp + 3) & 0xFF)) << 8);
 }
 
+/** The return address a 6809 pushed on taking an interrupt, read with `peek`
+ *  right after the entry. The CC it stacked is at S: with E set the whole
+ *  state follows (CC, A, B, DP, X, Y, U, PC), so PC is at S+10/S+11; with E
+ *  clear it is a FIRQ frame (CC, PC) and PC is at S+1/S+2. Words are
+ *  big-endian. */
+export function m6809ReturnAddress(s: number, peek: (addr: number) => number): number {
+  const at = (peek(s & 0xFFFF) & 0x80) ? s + 10 : s + 1;
+  return ((peek(at & 0xFFFF) & 0xFF) << 8) | (peek((at + 1) & 0xFFFF) & 0xFF);
+}
+
 export const DEFAULT_BEAM_LOG_CAPACITY = 100_000;
 
 export class BeamLog {

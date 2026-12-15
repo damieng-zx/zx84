@@ -173,6 +173,7 @@ import type { AtomModel } from '@/machines/atom/models.ts';
 import type { OricModel } from '@/machines/oric/models.ts';
 import type { Plus4Model } from '@/machines/plus4/models.ts';
 import type { Trs80Model } from '@/machines/trs80/models.ts';
+import type { VectrexModel } from '@/machines/vectrex/models.ts';
 
 /** Any machine ZX84 can emulate. */
 export type MachineModel =
@@ -198,4 +199,5 @@ export type MachineModel =
   | AtomModel
   | OricModel
   | Plus4Model
-  | Trs80Model;
+  | Trs80Model
+  | VectrexModel;

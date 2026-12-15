@@ -157,6 +157,10 @@ const CONTRIBUTIONS = {
     LibraryBrowser: lazy(() =>
       import('@/machines/zx8x/ui/LibraryBrowser.tsx').then(m => ({ default: m.Zx8xLibraryBrowser }))),
   },
+  vectrex: {
+    LibraryBrowser: lazy(() =>
+      import('@/machines/vectrex/ui/LibraryBrowser.tsx').then(m => ({ default: m.VectrexLibraryBrowser }))),
+  },
   'jupiter-ace': {
     Keyboard: lazy(() =>
       import('@/machines/jupiter-ace/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),

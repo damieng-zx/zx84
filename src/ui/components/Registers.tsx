@@ -23,6 +23,7 @@ import { M6502Registers } from './registers/M6502Registers.tsx';
 const PANELS: Record<CpuFamily, Component> = {
   z80: Z80Registers,
   m6502: M6502Registers,
+  m6809: GenericRegisters,
 };
 
 export function Registers() {

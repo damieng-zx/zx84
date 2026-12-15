@@ -25,7 +25,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -223,7 +223,7 @@ export interface Machine {
 
 /** CPU families the debug layer can host. Extended when a new family arrives
  *  (the first 6502 machine adds 'm6502' panels/disassembler — §3.7). */
-export type CpuFamily = 'z80' | 'm6502';
+export type CpuFamily = 'z80' | 'm6502' | 'm6809';
 
 /**
  * Static, construction-free metadata for one model of one machine. Everything
@@ -550,8 +550,13 @@ export interface MachineUiCapabilities {
   readonly fixedJoystick: boolean;
   /** Fire buttons on the machine's joystick. Defaults to 2 for a fixed
    *  interface (the CPC, MSX and MTX sticks) and 1 otherwise; the Atari's
-   *  fixed ports take one-button CX40s. */
-  readonly joystickFireButtons?: 1 | 2;
+   *  fixed ports take one-button CX40s and the Vectrex's controllers have 4.
+   *  They arrive as the joystick directions `fire`, `fire2`, `fire3` and
+   *  `fire4`; read it through `joystickFireButtonCount`. */
+  readonly joystickFireButtons?: 1 | 2 | 4;
+  /** What the Joysticks pane writes on the fire buttons, in the order
+   *  `fire`, `fire2`, …; omitted, they read F1, F2, … */
+  readonly joystickButtonLabels?: readonly string[];
   /** The joystick interfaces the type selector offers when the joystick is
    *  not fixed, in order; the ids are the `joy-p1`/`joy-p2` setting values the
    *  machine reads and the `mode` its `JoystickInput` receives. Omitted, the
@@ -1509,6 +1514,11 @@ export function soundDeviceMaxVolume(device: SoundDeviceInfo): number {
  * than two devices present every gain is 1: a lone device has no slider, so a
  * volume left over from another configuration must not silently quieten it.
  */
+/** The fire buttons a machine's joystick has (see `joystickFireButtons`). */
+export function joystickFireButtonCount(ui: Pick<MachineUiCapabilities, 'joystickFireButtons' | 'fixedJoystick'>): number {
+  return ui.joystickFireButtons ?? (ui.fixedJoystick ? 2 : 1);
+}
+
 export function soundDeviceGains(
   devices: readonly SoundDeviceInfo[] | undefined,
   view: SettingsView,
