@@ -85,6 +85,8 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   oric1: 'Oric-1',
   plus4: 'Commodore Plus/4',
   c16: 'Commodore 16',
+  trs80m1: 'TRS-80 Model I',
+  trs80m3: 'TRS-80 Model III',
 };
 
 /**
@@ -311,6 +313,14 @@ export const MODEL_MENU: MenuItem[] = [
           modelEntry('scorpion256'),
         ],
       },
+    ],
+  },
+  {
+    value: 'tandy',
+    label: 'Tandy',
+    children: [
+      modelEntry('trs80m1'),
+      modelEntry('trs80m3'),
     ],
   },
   {

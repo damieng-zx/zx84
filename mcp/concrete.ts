@@ -109,6 +109,11 @@ let electronPlus1 = false;
 let electronPlus3 = false;
 let electronDfs = false;
 
+export function atariVbxe(): 'none' | 'd640' | 'd740' {
+  const base = activeAtari()?.vbxe?.base;
+  return base === 0xd640 ? 'd640' : base === 0xd740 ? 'd740' : 'none';
+}
+
 /** Whether the active ZX80/ZX81 session has the 16KB RAM pack fitted. */
 export function zx8x16kRam(): boolean { return zx8x16k; }
 
@@ -164,6 +169,7 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
   // defaults — the same ones the browser shell's settings view supplies.
   const view = {
     get<T>(key: string, fallback: T): T {
+      if (key === 'atari-vbxe') return (options.atariVbxe ?? fallback) as T;
       if (key === 'zx8x-16k-ram') return zx8x16k as T;
       if (key === 'zx81-udg-ram') return zx81Udg as T;
       if (key === 'zx81-udg128-ram') return zx81Udg128 as T;

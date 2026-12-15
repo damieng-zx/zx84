@@ -1,10 +1,11 @@
 /**
  * Canvas 2D display renderer — pixel-perfect nearest-neighbor scaling.
  *
- * Uses an offscreen canvas at emulator resolution, then draws it scaled
- * onto the visible canvas with imageSmoothingEnabled = false.
+ * For narrow pixels, filter across each row before the nearest-neighbour
+ * blit. Other aspect corrections are handled by the CSS box.
  */
 
+import { backingWidth, resampleRows } from './horizontal-filter.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { PhosphorTint } from '@/display/phosphor.ts';
 
@@ -20,7 +21,7 @@ export class CanvasRenderer implements IScreenRenderer {
   private viewY = 0;
   private viewW: number;
   private viewH: number;
-  // Horizontal squeeze applied to CSS width only — see WebGLRenderer.
+  private filtered: ImageData | null = null;
   private pixelAspectX: number;
   private oversample = 1;
   // Monochrome phosphor as 0-256 channel multipliers (null = colour).
@@ -65,21 +66,23 @@ export class CanvasRenderer implements IScreenRenderer {
     const s = this.scale / this.oversample;
     const w = Math.round(this.viewW * s);
     const h = Math.round(this.viewH * s);
-    this.canvas.width = w;
+    const output = backingWidth(w, this.pixelAspectX);
+    const filter = output !== w;
+    if (filter) {
+      if (this.filtered?.width !== output || this.filtered.height !== this.viewH) {
+        this.filtered = this.offCtx.createImageData(output, this.viewH);
+      }
+    } else {
+      this.filtered = null;
+    }
+    const bufferWidth = filter ? output : this.width;
+    if (this.offscreen.width !== bufferWidth) this.offscreen.width = bufferWidth;
+    this.canvas.width = output;
     this.canvas.height = h;
-    this.canvas.style.width = (w / dpr * this.pixelAspectX) + 'px';
+    this.canvas.style.width = ((filter ? output : w * this.pixelAspectX) / dpr) + 'px';
     this.canvas.style.height = (h / dpr) + 'px';
-    // The CSS box squeezes non-square pixels horizontally, so the compositor
-    // scales the backing store on that axis. `image-rendering: pixelated`
-    // there drops every other source pixel at 1x (missing columns); let the
-    // compositor filter it instead. Vertical is always 1:1.
-    // Any non-square pixel aspect is produced by squeezing the CSS box on that
-    // one axis, so the compositor scales the backing store there. `pixelated`
-    // duplicates or drops whole columns at that point (the Oric's 5:4 pixels at
-    // 1.25x duplicated every fourth column), so let the compositor filter on
-    // that axis instead. Only a 1:1 aspect may use pixelated, where vertical and
-    // horizontal are both exact.
-    this.canvas.style.imageRendering = this.pixelAspectX === 1 ? 'pixelated' : 'auto';
+    // Leave filtering to CSS only when it still has to correct the aspect.
+    this.canvas.style.imageRendering = filter || this.pixelAspectX === 1 ? 'pixelated' : 'auto';
     this.ctx.imageSmoothingEnabled = false;
   }
 
@@ -103,11 +106,15 @@ export class CanvasRenderer implements IScreenRenderer {
     } else {
       this.imageData.data.set(pixels);
     }
-    this.offCtx.putImageData(this.imageData, 0, 0);
+    if (this.filtered) {
+      resampleRows(this.imageData.data, this.width, this.viewX, this.viewY, this.viewW, this.viewH,
+        this.filtered.data, this.filtered.width);
+    }
+    this.offCtx.putImageData(this.filtered ?? this.imageData, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.drawImage(
       this.offscreen,
-      this.viewX, this.viewY, this.viewW, this.viewH,
+      this.filtered ? 0 : this.viewX, this.filtered ? 0 : this.viewY, this.filtered?.width ?? this.viewW, this.viewH,
       0, 0, this.canvas.width, this.canvas.height,
     );
   }

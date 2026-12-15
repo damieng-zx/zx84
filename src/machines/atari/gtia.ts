@@ -34,6 +34,8 @@
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 export class Gtia {
+  /** VBXE also latches bit zero for its XCOLOR mode. */
+  colorMask = 0xfe;
   /** COLPM0-3. */
   readonly colpm = new Uint8Array(4);
   /** COLPF0-3. */
@@ -146,12 +148,12 @@ export class Gtia {
         break;
       case 0x11: this.grafm = v; break;
       case 0x12: case 0x13: case 0x14: case 0x15:
-        this.colpm[a - 0x12] = v & 0xFE; // colour registers hold no bit 0
+        this.colpm[a - 0x12] = v & this.colorMask;
         break;
       case 0x16: case 0x17: case 0x18: case 0x19:
-        this.colpf[a - 0x16] = v & 0xFE;
+        this.colpf[a - 0x16] = v & this.colorMask;
         break;
-      case 0x1A: this.colbk = v & 0xFE; break;
+      case 0x1A: this.colbk = v & this.colorMask; break;
       case 0x1B: this.prior = v; break;
       case 0x1C: this.vdelay = v; break;
       case 0x1D: this.gractl = v; break;

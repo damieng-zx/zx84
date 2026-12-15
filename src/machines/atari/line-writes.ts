@@ -118,7 +118,8 @@ export class LineWrites {
   }
 
   /** Log a write to GTIA register `a` ($00-$1D); `old` is what it held. */
-  addGtia(a: number, value: number, old: number): void {
+  addGtia(a: number, value: number, old: number, colorMask = 0xfe): void {
+    if (a >= 0x12 && a <= 0x1a) value &= colorMask;
     if (a === REG_PRIOR) {
       this.add(REG_PRIOR, value, old);
       this.add(REG_PRIOR_MODE, value, old);
@@ -141,7 +142,7 @@ export class LineWrites {
     if (n >= CAPACITY) return;
     // Rewriting what a register already holds changes nothing (games store
     // the same colours every line), so it is not worth a split.
-    if (reg >= 0x12 && reg <= 0x1a ? (value & 0xFE) === old : reg === REG_HSCROL ? (value & 0x0F) === old : value === old) return;
+    if (reg === REG_HSCROL ? (value & 0x0F) === old : value === old) return;
     this.reg[n] = reg;
     this.value[n] = value;
     this.old[n] = old;

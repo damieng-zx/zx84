@@ -34,6 +34,7 @@ export const state = {} as State;
 export const symbols = new SymbolTable();
 
 export interface InitMachineOptions {
+  atariVbxe?: 'none' | 'd640' | 'd740';
   /** Build the machine for this locale. The Atari and the Commodore 64 take
    *  their TV standard from it: 'us' is NTSC, anything else PAL. */
   locale?: MachineLocale;

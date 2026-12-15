@@ -43,6 +43,7 @@ export const SETTINGS = {
   'einstein-color-map': { def: 'accurate', pane: 'display', kind: 'string' },
   'bbc-color-map': { def: 'pal', pane: 'display', kind: 'string' },
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
+  'atari-vbxe-aspect': { def: 'square', pane: 'display', kind: 'string' },
   'atari-color-map': { def: 'tv', pane: 'display', kind: 'string' },
   'scanline-accuracy': { def: 'high', pane: 'display', kind: 'string' },
   // Show each frame blended with the one before (GigaScreen, interlace, flicker).
@@ -120,6 +121,7 @@ export const SETTINGS = {
   'specdrum': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'ulaplus': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'spectrum-issue2': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'atari-vbxe': { def: 'none', pane: 'peripherals', kind: 'string' },
   'cpc-parados': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'cpc-crtc-type': { def: '0', pane: 'hardware', kind: 'string' },
   'cpc-ram-expansion': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -131,6 +133,10 @@ export const SETTINGS = {
   'betadisk': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'uspeech': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'einstein-xtaldos': { def: 'on', pane: 'hardware', kind: 'bool' },
+  'trs80-ldos': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'trs80-ram': { def: 'auto', pane: 'hardware', kind: 'string' },
+  'trs80-expansion': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'trs80-lowercase': { def: 'off', pane: 'hardware', kind: 'bool' },
   'mtx-cpm': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-80-column': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-512k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -261,6 +267,8 @@ export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-m
 
 /** Atari palette id (see machines/atari/palette.ts); the machine falls back
  *  to its region's default for an id that region does not offer. */
+export const [atariVbxe, setAtariVbxe] = setting('atari-vbxe', savedText('atari-vbxe'));
+export const [atariVbxeAspect, setAtariVbxeAspect] = setting('atari-vbxe-aspect', savedText('atari-vbxe-aspect'));
 export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', savedText('atari-color-map'));
 export const [scanlineAccuracy, setScanlineAccuracy] = setting('scanline-accuracy', savedText('scanline-accuracy') as 'high' | 'mid' | 'low');
 /** Blend each frame with the one before (see machines/shared/frame-blend.ts). */
@@ -414,6 +422,14 @@ export const [cpcRefresh, setCpcRefresh] = setting('cpc-refresh', savedText('cpc
 /** Megabytes fitted to the external megabyte interface, 0-4. 0 = not fitted. */
 
 export const [einsteinXtalDos, setEinsteinXtalDos] = setting('einstein-xtaldos', savedFlag('einstein-xtaldos'));
+/** TRS-80: boot LDOS from a hidden system disk when drive :0 is empty. */
+export const [trs80Ldos, setTrs80Ldos] = setting('trs80-ldos', savedFlag('trs80-ldos'));
+/** TRS-80 RAM from 0x4000 in K, or 'auto' for the model as shipped. */
+export const [trs80Ram, setTrs80Ram] = setting('trs80-ram', savedText('trs80-ram'));
+/** TRS-80: the Model I's Expansion Interface, or the Model III's disk drives. */
+export const [trs80Expansion, setTrs80Expansion] = setting('trs80-expansion', savedFlag('trs80-expansion'));
+/** TRS-80 Model I: the lowercase modification. */
+export const [trs80Lowercase, setTrs80Lowercase] = setting('trs80-lowercase', savedFlag('trs80-lowercase'));
 export const [mtxCpm, setMtxCpm] = setting('mtx-cpm', savedFlag('mtx-cpm'));
 export const [mtx80Column, setMtx80Column] = setting('mtx-80-column', savedFlag('mtx-80-column'));
 export const [apple2Disk2, setApple2Disk2] = setting('apple2-disk2', savedFlag('apple2-disk2'));

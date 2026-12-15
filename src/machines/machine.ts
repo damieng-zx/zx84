@@ -25,7 +25,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'vectrex';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -245,6 +245,8 @@ export interface MachineDescriptor {
     readonly width: number;
     readonly height: number;
     readonly pixelAspectX: number;
+    /** Optional Display control for the current video hardware. */
+    readonly aspectChoice?: DisplayChoice;
     /** Buffer lines per displayed line at scale 1 (default 1); see
      *  `IScreenRenderer.setOversample`. */
     readonly oversample?: number;
@@ -262,6 +264,9 @@ export interface MachineDescriptor {
 
 /** A ROM/region entry offered by the Memory pane's region picker. */
 export interface MemoryRegionInfo {
+  /** Extra RAM on a fitted peripheral is editable without the ROM override. */
+  readonly ram?: boolean;
+  readonly needs?: CapabilityGate;
   /** Opaque region id passed back to `Machine.resolveMemoryRegion`. */
   readonly value: string;
   /** Human label shown in the picker. */
@@ -323,8 +328,8 @@ export type StatusLedId = typeof STATUS_LED_IDS[number];
  * Everything here is presentation-facing but *machine-owned*: the machine knows
  * which of its features the UI should surface. Pure data (headless-safe).
  */
-/** One Color map choice — see `MachineUiCapabilities.colorMap`. */
-export interface ColorMapOption {
+/** One option in a machine-defined Display control. */
+export interface DisplayOption {
   readonly value: string;
   readonly label: string;
   /** Tooltip saying what the choice models. */
@@ -332,22 +337,17 @@ export interface ColorMapOption {
 }
 
 /**
- * The Display pane's Color-map control, as a machine describes it.
- *
- * A machine that offers a colour choice names the persisted setting holding it
- * (`setting`, read and written through the shell's generic view) and the choices
- * in display order (the first is the default when nothing is stored). The pane
- * draws one drop-down from this and never learns which machine it is looking at,
- * so a new palette family is a descriptor change, not a `Switch` in the UI.
+ * A Display drop-down, such as the colour map or pixel aspect. The machine
+ * declares the persisted setting and the choices available on this hardware.
  *
  * `options` may be a function where a machine computes its choices (the Atari's
  * region-dependent set); a machine with a fixed set lists it directly.
  */
-export interface ColorMapChoice {
+export interface DisplayChoice {
   /** The persisted setting key holding the chosen `value` (e.g. `color-map`). */
   readonly setting: string;
   /** The choices, in display order; the first is the default. */
-  readonly options: readonly ColorMapOption[] | (() => readonly ColorMapOption[]);
+  readonly options: readonly DisplayOption[] | (() => readonly DisplayOption[]);
 }
 
 /** A Sound-pane PSG-shaping control — see `MachineUiCapabilities.psgControls`. */
@@ -489,7 +489,7 @@ export interface MachineUiCapabilities {
    * Absent (the mono machines omit it) the pane hides the control; declared,
    * the capability test holds it to a setting the view can actually read.
    */
-  readonly colorMapChoice?: ColorMapChoice;
+  readonly colorMapChoice?: DisplayChoice;
   /**
    * Which Accuracy drop-down the Display pane offers, or false for none.
    *
@@ -499,10 +499,12 @@ export interface MachineUiCapabilities {
    * a program changes mid-frame (split modes, palette changes) and the last is
    * the fastest; 'contention' is for a machine that always draws a whole line
    * at a time and whose only accuracy step is whether memory slots are
-   * charged. All write the same `scanline-accuracy` setting, so the control
-   * is one control.
+   * charged; 'snow' is for a machine whose CPU wins video RAM outright, so
+   * an access while the beam draws blanks a cell (the TRS-80 Model I), and
+   * whose only step is whether that shows. All write the same
+   * `scanline-accuracy` setting, so the control is one control.
    */
-  readonly accuracy: false | 'scanline' | 'raster' | 'contention';
+  readonly accuracy: false | 'scanline' | 'raster' | 'contention' | 'snow';
   /** What this machine's software uses the Display pane's Frame blend for,
    *  added to its tooltip ("GigaScreen pictures and demos"). Every machine
    *  offers the option; this only names the trick. */

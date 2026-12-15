@@ -28,6 +28,37 @@ export interface DskSector {
   copies?: Uint8Array[];
 }
 
+/**
+ * A sector's data address mark. IBM formats use only FB (data) and F8
+ * (deleted, ST2 bit 6 "CM"), but in single density the WD1771 (TRS-80 Model I)
+ * writes and tells apart all four marks FB, FA, F9 and F8, and Model I TRSDOS
+ * marks its directory FA. The two user-defined marks are carried in ST2
+ * bit 7, which a µPD765 never sets (it always reads 0):
+ *
+ *   FB  CM 0, bit 7 0      FA  CM 0, bit 7 1
+ *   F8  CM 1, bit 7 0      F9  CM 1, bit 7 1
+ *
+ * CM is then exactly what a WD179x reports as its record type, since it reads
+ * FA as FB and F9 as F8 (Tim Mann's JV3 notes).
+ */
+export const DAM_DATA = 0xFB;
+export const DAM_DELETED = 0xF8;
+const ST2_CM = 0x40;
+const ST2_USER_MARK = 0x80;
+
+export function sectorDam(s: DskSector): number {
+  const deleted = (s.st2 & ST2_CM) !== 0;
+  const user = (s.st2 & ST2_USER_MARK) !== 0;
+  return deleted ? (user ? 0xF9 : 0xF8) : (user ? 0xFA : 0xFB);
+}
+
+/** Record `mark` (0xF8-0xFB) as `s`'s data address mark. */
+export function setSectorDam(s: DskSector, mark: number): void {
+  const deleted = mark === 0xF8 || mark === 0xF9;
+  const user = mark === 0xFA || mark === 0xF9;
+  s.st2 = (s.st2 & ~(ST2_CM | ST2_USER_MARK)) | (deleted ? ST2_CM : 0) | (user ? ST2_USER_MARK : 0);
+}
+
 export interface DskTrack {
   sectors: DskSector[];
   /** Map from sector R value → index into sectors[] for O(1) lookup */
