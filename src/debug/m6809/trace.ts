@@ -134,8 +134,8 @@ export class M6809Trace extends TraceEngine {
       this.push(this.line(pc, kind, ''));
       return;
     }
-    // A wait cycle: no instruction runs.
-    if (cpu.state !== M6809State.Run) return;
+    // A wait or HALT cycle: no instruction runs.
+    if (cpu.halted || cpu.state !== M6809State.Run) return;
     let hash = cpu.a;
     hash = Math.imul(hash, 31) + cpu.b | 0;
     hash = Math.imul(hash, 31) + cpu.x | 0;

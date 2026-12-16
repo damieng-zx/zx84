@@ -78,8 +78,8 @@ export class M6809DebugService implements DebugService {
       im: 0,
       // "EI" when IRQ is unmasked.
       iff1: (cpu.cc & CC_I) === 0,
-      // Waiting in SYNC or CWAI, or stuck in halt-and-catch-fire.
-      halted: cpu.state !== M6809State.Run,
+      // Held by HALT, waiting in SYNC or CWAI, or stuck in halt-and-catch-fire.
+      halted: cpu.halted || cpu.state !== M6809State.Run,
       flags: CC_BITS.map(([bit, name]) => ({ name, set: (cpu.cc & bit) !== 0 })),
       regs: [
         r8('A', cpu.a), r8('B', cpu.b), r16('D', cpu.d), r8('DP', cpu.dp),
@@ -162,7 +162,7 @@ export class M6809DebugService implements DebugService {
     const mem = this.m.memory;
     let p = cpu.pc;
     while (mem.readByte(p) === 0x10 || mem.readByte(p) === 0x11) p = (p + 1) & 0xFFFF;
-    if (cpu.state !== M6809State.Run || !isCall(mem.readByte(p))) { this.step1(); return; }
+    if (cpu.halted || cpu.state !== M6809State.Run || !isCall(mem.readByte(p))) { this.step1(); return; }
     const snap = new Uint8Array(0x10000);
     for (let i = 0; i < 8; i++) snap[(cpu.pc + i) & 0xFFFF] = mem.readByte(cpu.pc + i);
     const back = (cpu.pc + disasmOne(snap, cpu.pc).length) & 0xFFFF;
@@ -181,7 +181,7 @@ export class M6809DebugService implements DebugService {
     const limit = cpu.tStates + 20_000_000;
     while (cpu.tStates < limit) {
       const op = mem.readByte(cpu.pc);
-      const ret = cpu.state === M6809State.Run && !cpu.interruptPending() && (
+      const ret = !cpu.halted && cpu.state === M6809State.Run && !cpu.interruptPending() && (
         op === 0x39 || op === 0x3B
         || ((op === 0x35 || op === 0x37) && (mem.readByte((cpu.pc + 1) & 0xFFFF) & 0x80) !== 0));
       this.step1();

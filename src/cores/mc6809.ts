@@ -45,7 +45,18 @@
  * Interrupts: NMI is edge-triggered and ignored after reset until S is first
  * loaded (LDS, LEAS, or TFR/EXG into S); FIRQ and IRQ are level-sensitive.
  * They are taken between instructions. `step()` runs either one instruction
- * or one interrupt entry (or one wait cycle in SYNC, CWAI or HCF).
+ * or one interrupt entry (or one wait cycle in SYNC, CWAI, HCF or HALT).
+ *
+ * HALT (`setHALT`) is level-sensitive. Per the MC6809E datasheet, the CPU
+ * stops at the end of the present instruction and stays stopped without loss
+ * of state; E and Q keep running. While halted it takes no FIRQ or IRQ, but an
+ * NMI edge is latched and taken once HALT is released. The buses float while
+ * halted (BA = BS = 1); each halted cycle shows $FFFF here, like a dead cycle,
+ * so a machine that times its chips off the bus hooks still sees every cycle.
+ * The CoCo's disk controller uses HALT to hold the CPU until the FDC raises
+ * DRQ. UNVERIFIED: HALT taking effect from inside SYNC or CWAI (modelled: yes,
+ * it holds the wait state as it is), HALT during HCF (modelled: ignored), and
+ * no extra cycle on release.
  *
  * The core never calls back into the machine.
  */
@@ -127,6 +138,8 @@ export class MC6809 {
   nmiPending = false;
   /** NMI is ignored from reset until S is first loaded. */
   nmiArmed = false;
+  /** Level-sensitive HALT input (true = asserted, i.e. the pin is low). */
+  haltLine = false;
 
   state: M6809State = M6809State.Run;
   /** The address the bus shows next while halted-and-catching-fire. */
@@ -160,6 +173,7 @@ export class MC6809 {
     this.irqLine = this.firqLine = false;
     this.nmiPending = false;
     this.nmiArmed = false;
+    // RESET does not release HALT: the line is the board's. Leave it as set.
     this.state = M6809State.Run;
     this.hcfAddress = 0;
     this.tStates = 0;
@@ -168,13 +182,18 @@ export class MC6809 {
 
   setIRQ(asserted: boolean): void { this.irqLine = asserted; }
   setFIRQ(asserted: boolean): void { this.firqLine = asserted; }
+  /** The HALT line. Takes effect at the next instruction boundary. */
+  setHALT(asserted: boolean): void { this.haltLine = asserted; }
+
+  /** True while HALT holds the CPU: the next `step()` is one idle cycle. */
+  get halted(): boolean { return this.haltLine && this.state !== M6809State.Hcf; }
   /** An NMI edge. Ignored while NMI is disarmed (from reset until S is loaded). */
   nmi(): void { if (this.nmiArmed) this.nmiPending = true; }
 
   /** Whether the next `step()` enters an interrupt rather than running the
    *  instruction at pc. */
   interruptPending(): boolean {
-    if (this.state === M6809State.Hcf || this.state === M6809State.Sync) return false;
+    if (this.halted || this.state === M6809State.Hcf || this.state === M6809State.Sync) return false;
     return this.nmiPending
       || (this.firqLine && (this.cc & CC_F) === 0)
       || (this.irqLine && (this.cc & CC_I) === 0);
@@ -514,6 +533,7 @@ export class MC6809 {
   // ── Execution ───────────────────────────────────────────────────────────
   /** Run one instruction, one interrupt entry, or one wait cycle. */
   step(): void {
+    if (this.halted) { this.dead(); return; }
     switch (this.state) {
       case M6809State.Hcf:
         this.read(this.hcfAddress);
@@ -997,6 +1017,7 @@ export class MC6809 {
     w.f64(this.tStates);
     w.bool(this.irqLine); w.bool(this.firqLine); w.bool(this.nmiPending); w.bool(this.nmiArmed);
     w.u8(this.state); w.u16(this.hcfAddress);
+    w.bool(this.haltLine);
   }
 
   /** Restore what `saveState` wrote. The bus hooks are the machine's and stay. */
@@ -1006,5 +1027,6 @@ export class MC6809 {
     this.tStates = r.f64();
     this.irqLine = r.bool(); this.firqLine = r.bool(); this.nmiPending = r.bool(); this.nmiArmed = r.bool();
     this.state = r.u8() as M6809State; this.hcfAddress = r.u16();
+    this.haltLine = r.bool();
   }
 }

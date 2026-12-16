@@ -1,0 +1,468 @@
+# Plan: Tandy TRS-80 Color Computer (CoCo 2, then CoCo 3)
+
+Status: **phase 0 built** (uncommitted) on `feature/coco`, in the sibling
+worktree `F:/src/zx/zx84-coco` cut from `dev` at 360e1373. The 6809 core,
+debugger and machine base reached `dev` with the Vectrex (PR #106). Phase 0
+added the 6809 HALT input and the MC6821 port A pin-level read-back, with
+datasheet tests.
+
+When the machine lands, this file becomes `docs/machines/coco.md`, written to
+[`TEMPLATE.md`](../machines/TEMPLATE.md). Follow
+[`docs/adding-a-machine.md`](../adding-a-machine.md) for the definition of done.
+
+There is one new machine kind, `coco`, in a new folder `src/machines/coco/`. It
+has nothing in common with the TRS-80 Model I/III (`src/machines/trs80/`) except
+the badge: the CPU, video, memory map, keyboard and tape format are all different.
+The model ids are:
+
+- `coco2`: CoCo 2 (26-3134/3136). Color BASIC 1.2 and Extended Color BASIC 1.1,
+  16K or 64K RAM, the original MC6847 with no lowercase.
+- `coco2b`: CoCo 2B (26-3134B/3136B). Color BASIC 1.3 and the MC6847T1 with true
+  lowercase.
+- `coco3`: CoCo 3 (26-3334). Adds the GIME, 128K/512K RAM and 80-column and
+  320/640-wide modes. It is a separate, later phase (phase 5).
+
+The CoCo 1 is a `coco2` with a different RAM option and Color BASIC 1.0/1.1. We
+don't have a 1.0/1.1 ROM, so it gets a model id only if one turns up. The Dragon
+32/64 uses the same SAM, VDG and PIAs. It is out of scope here, but the plan keeps
+every chip it shares in `src/cores/` so a Dragon port later costs only a board.
+The MC-10 (a 6803) and the PAL CoCo 1/2 are out of scope.
+
+Hardware facts come from memory of the *Color Computer Technical Reference
+Manual* (Tandy, 1981), the MC6883 SAM, MC6847/MC6847T1 VDG and MC6821 PIA
+datasheets, the *Color Computer 3 Service Manual*, and the JVC/VDK/CAS format
+notes on the CoCo community wikis. Items marked **verify** must be checked against
+a primary source, or against the ROM's own behaviour, before code depends on them.
+XRoar and MAME's `trs/coco*` may be read as documentation only; no code is copied
+from them (see AGENTS.md).
+
+---
+
+## 1. The machine (CoCo 1/2)
+
+### Clocks and frame
+
+- The master clock is 14.31818 MHz (4 × NTSC colour burst). The SAM divides it
+  for the CPU (6809E, E/Q clocks) and the VDG.
+- The CPU runs at 0.894886 MHz (÷16). Setting the SAM's rate bits gives
+  "address-dependent" mode: ROM and I/O cycles at 1.79 MHz, RAM at 0.89 MHz. That
+  is the `POKE 65495,0` speed-up. Full 1.79 MHz mode (`POKE 65497,0`) stops video
+  and RAM refresh on a CoCo 1/2. **verify** which address ranges are fast in
+  address-dependent mode, including `FFxx`.
+- NTSC frame: 262 lines, 57 CPU cycles per line at ÷16 (14,934 per frame, about
+  59.94 Hz), of which 192 lines are active. **verify** the exact line count and
+  where the FS edge falls (it starts the vertical blank after line 192).
+
+Because the CPU's cycle length changes with the address it touches, the machine
+can't count frame time in CPU cycles. It counts master-clock ticks instead. The
+6809 core calls the bus once per cycle, dead cycles included, so the `read`/`write`
+hook adds 16 or 8 ticks per call from the SAM's current rate and the address. The
+VDG and the HS/FS lines are timed off that counter.
+
+### Memory map (64K, map type 0)
+
+| Range | Contents |
+| --- | --- |
+| `0000–7FFF` | RAM. With 16K, only `0000–3FFF` is real and the rest mirrors (**verify**) |
+| `8000–9FFF` | Extended Color BASIC ROM (`extbas11.rom`, 8K) |
+| `A000–BFFF` | Color BASIC ROM (`bas12.rom` / `bas13.rom`, 8K) |
+| `C000–FEFF` | Cartridge ROM (CTS). Disk BASIC (`disk11.rom`) sits here when the disk controller is plugged in |
+| `FF00–FF1F` | PIA 0 (4 registers, mirrored) |
+| `FF20–FF3F` | PIA 1 (4 registers, mirrored) |
+| `FF40–FF5F` | Cartridge I/O (SCS): the disk controller |
+| `FF60–FFBF` | Unused on a CoCo 1/2 (the GIME lives at `FF90–FFBF` on a CoCo 3) |
+| `FFC0–FFDF` | SAM control bits |
+| `FFE0–FFFF` | Vectors, from the top of the BASIC ROM (`BFF0–BFFF`) |
+
+SAM map type 1 (`TY` set) makes `8000–FEFF` RAM too: the 64K "all-RAM" mode
+that OS-9 and some games use. The P1 bit pages the upper 32K on 32K-chip
+machines. **verify** whether P1 matters on any model we support.
+
+### SAM (MC6883 / 74LS783)
+
+Writing to `FFC0–FFDF` sets or clears one bit each: the even address clears it
+and the odd address sets it. The data byte is ignored.
+
+| Addresses | Bits | Meaning |
+| --- | --- | --- |
+| `FFC0–FFC5` | V0–V2 | VDG addressing mode: bytes per row and how many lines each row repeats |
+| `FFC6–FFD3` | F0–F6 | Display start = F × 512 |
+| `FFD4–FFD5` | P1 | Page select |
+| `FFD6–FFD9` | R0–R1 | CPU rate |
+| `FFDA–FFDD` | M0–M1 | Memory size (4K/16K/64K dynamic RAM) |
+| `FFDE–FFDF` | TY | Map type |
+
+The SAM generates the display addresses itself, from V0–V2. The VDG's GM/AG pins
+are set separately, through PIA 1, and the two may disagree. Software relies on
+that: BASIC sets both, but games pair "wrong" SAM and VDG modes to get more
+colours or resolutions. So the **SAM decides which bytes are fetched, and the VDG
+decides how they are drawn.** That splits the current MC6847 core (section 2).
+
+### PIAs (two MC6821)
+
+PIA 0 (`FF00`) drives IRQ:
+
+- PA0–PA6: keyboard rows (in). PA7: joystick comparator (in).
+- PB0–PB7: keyboard column strobes (out).
+- CA1: HS (horizontal sync, about 15.7 kHz). CB1: FS (field sync, 60 Hz). BASIC's
+  `TIMER` and its interrupt-driven tasks run off FS on IRQ.
+- CA2 and CB2: SEL1 and SEL2, the analogue multiplexer select bits.
+
+PIA 1 (`FF20`) drives FIRQ:
+
+- PA0: cassette data in. PA1: RS-232 out. PA2–PA7: the 6-bit DAC.
+- CA1: RS-232 carrier detect. CA2: cassette motor relay.
+- PB0: RS-232 in. PB1: single-bit sound. PB2: RAM-size sense (**verify** per
+  model).
+- PB3 = CSS, PB4 = GM0 (also the VDG's INT/EXT), PB5 = GM1, PB6 = GM2, PB7 = A/G.
+- CB1: CART (cartridge autostart). CB2: SNDEN (sound enable to the speaker).
+
+VDG character pins: data bit 7 drives A/S (semigraphics) and bit 6 drives INV.
+INT/EXT is tied to GM0. **verify** against the schematic.
+
+### Analogue multiplexer, sound and joysticks
+
+SEL1/SEL2 route one of four sources to the TV sound: the DAC, the cassette input,
+the cartridge sound line, or none. SNDEN gates it. The same mux selects which
+joystick axis feeds the comparator. The ROM reads a joystick by successive
+approximation: it writes DAC values and reads PA7 after each one. So the
+joysticks are just "compare the DAC against the selected axis", recomputed
+whenever the DAC, SEL1/SEL2 or a stick moves. The fire buttons come in on the
+keyboard row inputs (right button PA0, left PA1; **verify**). The DAC is also the
+cassette output; CSAVE writes its sine wave through it.
+
+### Keyboard
+
+The keyboard is a 7×8 matrix: the CPU strobes PB low one column at a time and
+reads the active-low rows on PA0–PA6.
+
+| Row | PB0 | PB1 | PB2 | PB3 | PB4 | PB5 | PB6 | PB7 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PA0 | @ | A | B | C | D | E | F | G |
+| PA1 | H | I | J | K | L | M | N | O |
+| PA2 | P | Q | R | S | T | U | V | W |
+| PA3 | X | Y | Z | ↑ | ↓ | ← | → | SPACE |
+| PA4 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| PA5 | 8 | 9 | : | ; | , | - | . | / |
+| PA6 | ENTER | CLEAR | BREAK | — | — | — | — | SHIFT |
+
+**verify** this against the ROM's key table, the way the Einstein port used the
+MOS table as its oracle. The CoCo 3 fills the PA6 gaps with ALT, CTRL, F1 and F2.
+
+### Video (MC6847 / MC6847T1)
+
+The VDG modes are text 32×16, SG4, SG6, and the CG1–CG6 / RG1–RG6 graphics modes
+(BASIC's PMODE 0–4). Together with the SAM they also give SG8/SG12/SG24, where
+the SAM repeats each row fewer times. The T1 (CoCo 2B) adds lowercase and an
+inverse attribute, and drops SG6. **verify** the T1 differences.
+
+On an NTSC composite TV, PMODE 4 (256 across, two colours) shows **artifact
+colours**: alternate pixels read as red or blue. Which way round depends on the
+colour-burst phase at power-on, so the user picks it (BASIC games say "press
+reset until the screen is red"). Most CoCo games are written for artifact
+colours, so this is a must-have, not polish.
+
+### Cassette
+
+The tape is Kansas City FSK: a 0 bit is one 1200 Hz cycle and a 1 bit is one
+2400 Hz cycle. A block is a leader of `$55` bytes, then `$3C` (sync), block type
+(0 = file name, 1 = data, `$FF` = end of file), length, data and checksum,
+followed by `$55`. A `.cas` file is that byte stream as it sits on tape, leaders
+included; it is unrelated to the TRS-80 `.cas`. `.wav` works through the same
+deck. The ROM reads PA0 by timing its edges, so a pulse deck plus the ROM is
+enough for loading; a trap-based fast loader is phase 4.
+
+### Disk (FD-500 / 26-3022 controller)
+
+The controller is a WD1793 at `FF48–FF4B`, with a write-only latch (DSKREG) at
+`FF40`:
+
+- bits 0–2: drive select 0–2
+- bit 3: motor on
+- bit 4: write precompensation
+- bit 5: density
+- bit 6: drive select 3 (the side select on double-sided drives)
+- bit 7: HALT enable
+
+**verify** the bit order.
+
+Disk BASIC reads a sector with an untimed loop: `LDA $FF4B / STA ,X+` with no
+status check. The controller **halts the CPU while DRQ is low** (when bit 7 is
+set) and turns INTRQ into **NMI** to break the loop. So the 6809 core needs a
+HALT input (section 2), and the board must gate INTRQ onto NMI.
+
+Disk format: 35 tracks, 18 sectors of 256 bytes, sectors numbered 1–18, MFM,
+single-sided. The directory is on track 17. OS-9 uses 40/80 tracks and two
+sides.
+
+### Disk images
+
+- `.dsk` (JVC): headerless or with a short header. The header length is the file
+  size mod 256. Byte 0 is sectors per track (18), byte 1 sides, byte 2 the
+  sector-size code, byte 3 the first sector id (1), byte 4 the attribute flag.
+- `.os9`: JVC as well.
+- `.vdk`: the Dragon format. Accept it too; it costs almost nothing.
+- `.dmk`: already exists (`src/media/floppy/dmk.ts`).
+
+### Cartridges
+
+Program Paks are `.ccc` and `.rom` files of up to 16K at `C000`. The cartridge
+ties CART to the Q clock, so a FIRQ via PIA 1 CB1 auto-starts it. A cartridge and
+the disk controller can't both be fitted; a multi-pak is not in this plan.
+
+### CoCo 3 (GIME)
+
+The CoCo 3 keeps the CoCo 2 underneath and adds the GIME at `FF90–FFBF`:
+
+- an 8K-page MMU with two task maps (`FFA0–FFAF`) over 128K or 512K
+- a 16-entry, 6-bit palette (`FFB0–FFBF`)
+- new video modes: 40/80-column text with attributes, and 320×192/225 in 16
+  colours and 640×192/225 in 4 colours, alongside the CoCo 2 VDG modes
+- a 12-bit timer, and its own IRQ/FIRQ sources
+- the 1.79 MHz rate, which no longer kills video
+
+The GIME is custom silicon that only the CoCo 3 has, so it goes in
+`src/machines/coco/gime.ts`. The CoCo 3 ROM (`coco3.rom`, 32K, NTSC; `coco3p.rom`
+PAL) holds Color BASIC, Extended BASIC and the CoCo 3 patches. **verify**
+everything in this section before phase 5; it is from memory only.
+
+---
+
+## 2. What already exists
+
+| Need | Existing code | Reusable as-is? |
+| --- | --- | --- |
+| 6809 core | `src/cores/mc6809.ts` (Vectrex) | ◐ cycle-exact, datasheet-timed, tested. It needs a **HALT input**: while asserted, burn one cycle per `step()` between instructions |
+| 6809 debugger, disassembler, trace | `src/debug/m6809/` | ✅ |
+| 6809 machine base | `src/machines/shared/m6809-machine-base.ts` | ✅ |
+| MC6847 VDG | `src/cores/mc6847.ts` (used by the Atom) | ◐ draws a whole field at once with VDG-derived fetch geometry. See below |
+| MC6821 PIA | `src/cores/m6820.ts` (Apple I, Atari, Atom) | ◐ untouched by the Vectrex merge, which changed the 6522 VIA instead. It has what the CoCo wires: C1 edge flags, CA2/CB2 manual outputs with `onCa2Change`/`onCb2Change`, `irqA`/`irqB`, read-clears-flags. See below |
+| WD1793 | `src/cores/wd179x.ts` (+D, Beta Disk, TRS-80) | ✅ polled or `onInterrupt`, DRQ exposed |
+| DMK | `src/media/floppy/dmk.ts` | ✅ |
+| Disk model, floppy sound, disk-state, disk save | `disk-image.ts`, `floppy-sound.ts`, `disk-state.ts`, `shared/disk-save.ts` | ✅ |
+| Pulse deck, `.wav` | `src/media/tape/tap.ts`, `wav.ts`, `shared/deck-tape-service.ts` | ✅ |
+| FSK demodulator | `shared/cassette-fsk.ts` (BBC, Electron) | ◐ the CoCo ROM does its own edge timing on PA0, so a raw level is enough for loading. The FSK classifier is useful for a fast loader and for a `.wav`→`.cas` block lister |
+| Analogue sticks | `shared/analog-stick.ts` | ✅ positions in; the machine does the comparator |
+| Audio, DAC | `shared/audio-mixer.ts`, `shared/dc-blocker.ts` | ✅ |
+| Native snapshots | `shared/native-state.ts`, `state-io.ts` | ✅ |
+| On-screen keyboard | `src/ui/keyboard/latch-keyboard.ts`; the TRS-80 `ui/keyboard/` is the closest shape | ✅ |
+| Microsoft BASIC lister | `src/basic/trs80-basic-parser.ts`, `msx-basic-parser.ts` | ◐ same lineage, but Color BASIC's token table differs |
+
+### MC6847 core changes (shared with the Atom; keep it green)
+
+1. **A per-line API.** Add a `renderLine(bytes, lineInRow, out, offset)` that
+   draws one scanline from the bytes the caller fetched. The CoCo's SAM supplies
+   the bytes, so the VDG no longer decides fetch geometry. The Atom's `render()`
+   stays and is rebuilt on top of `renderLine` (or left alone if that is
+   simpler); its pixels must not change.
+2. **Mid-frame changes.** Rendering line by line, as the frame runs, picks up CSS
+   and mode writes during the frame. Some games split the screen, and FS/HS-timed
+   code relies on it.
+3. **CoCo pin wiring.** `dataPins` already exists: the CoCo maps D7 → AS and
+   D6 → INV, and drives INT/EXT from GM0. Add a `cocoModeBits(pb)` beside
+   `setAtomModeBits`, or set the fields directly from the machine.
+4. **The T1 variant.** A lowercase character set and the T1's attribute rules,
+   behind a constructor option. Check whether `mc6847-font.ts` already has the T1
+   glyphs; if not, they need a source (open question 4).
+5. **Artifact colours.** A post-pass on two-colour 256-wide lines only, with phase
+   off / red-blue / blue-red. Decide whether it lives in the machine (CoCo-only
+   NTSC behaviour) or the core. The Apple II's NTSC path is the precedent; read
+   it for the approach, don't share it.
+
+### PIA (MC6821) checks
+
+The CoCo is the heaviest PIA user yet: two chips, every control line wired, and
+IRQ and FIRQ split by chip. Before the machine depends on `m6820.ts`, add tests
+from the MC6821 datasheet for the behaviour the CoCo uses that the Apple I, Atari
+and Atom never did:
+
+1. **Port A output read-back.** On the 6821, reading an output bit of port A
+   returns the *pin* level; on port B it returns the output latch. Today
+   `portValue()` treats both ports as port B does. It matters wherever software
+   reads back the DAC bits on PIA 1 port A. **verify** against the datasheet,
+   then add a port-A pin-level path if it's needed.
+2. **C2 manual output.** CR bits 5–3 = `110`/`111` set CA2/CB2 low/high, with
+   one `onC2` callback per real change. SEL1/SEL2, the cassette motor and SNDEN
+   all come from these.
+3. **The FS/HS edges.** CB1 is FS and CA1 is HS, with the edge polarity BASIC
+   sets. The flag is raised on the selected edge only. A read of the data
+   register clears it: BASIC's IRQ handler reads `FF02` to drop FS.
+4. **IRQ routing.** `irqA || irqB` of PIA 0 drives the 6809 IRQ, and that of
+   PIA 1 drives FIRQ. The board re-evaluates both lines after every PIA access
+   and every C1/C2 edge. That wiring is board code, not a core change.
+
+The keyboard matrix belongs to the board, not the core. Some games scan it
+backwards: they set PB to input and drive PA. So the board should model the
+matrix both ways. A pressed key joins its row and column, and each side's
+`pins` is the wired-AND of what the other side drives.
+
+### New cores
+
+- `src/cores/mc6883.ts`, the SAM. It is commodity silicon (CoCo 1/2, Dragon 32/64
+  and others): the set/clear bit register file; the display address counter (the
+  V0–V2 row/repeat rules, F × 512 base, wrap); the map-type and memory-size
+  decode helpers; and the rate rules (`cycleTicks(addr)`). The core never calls
+  back into the machine. The machine asks it for the next row's address at each
+  HS.
+
+---
+
+## 3. Phases
+
+Each phase ends with `npx tsc --noEmit`, `npx vitest run` and `npm run depcheck`
+green, plus a boot check through the MCP (`screenshot`/`ocr`).
+
+### Phase 0: core prerequisites
+
+The 6809 core, `src/debug/m6809/` and `m6809-machine-base.ts` are on `dev` (the
+Vectrex, 360e1373), so `feature/coco` branches from `dev` as AGENTS.md requires.
+Two core changes remain. Both are shared with other machines, so keep the
+Vectrex, Apple I, Atari and Atom suites green.
+
+Done:
+
+- **PIA.** Port A output bits now read back at the pin (the output latch
+  wired-AND with `portAInput`); port B still reads its latch. That is the MC6821
+  datasheet rule, and the Atari's port A (joysticks) now matches it too. The new
+  tests in `tests/m6820.test.ts` cover the read-back, port B's CB1 flag, flags
+  surviving DDR and control-register reads and writes, and C2 held as an
+  output. Two older port-A tests used outside levels that fought the outputs;
+  they now use levels that don't.
+- **6809 HALT.** `setHALT()` / `haltLine` / `halted`, saved in the CPU state.
+  The debugger's register view, step-over, step-out and trace treat a halted
+  CPU as waiting. The tests in `tests/cores/mc6809.test.ts` (`MC6809 HALT`)
+  cover the following, each with expectations from the MC6809E datasheet:
+  - an idle cycle that touches only `$FFFF`;
+  - a HALT raised mid-instruction takes effect after that instruction;
+  - no extra cycle on release;
+  - IRQ and FIRQ are held off;
+  - NMI is latched and taken on release;
+  - a toy HALT-paced read loop.
+
+Open from phase 0, for the phase 3 board: the toy loop shows that the CPU
+stops after each `LDA $FF4B`, before its `STA`, so the last byte is still in A
+when the NMI arrives. **verify** how the FD-500's HALT and NMI timing lets Disk
+BASIC store that byte (HALT synchronised a cycle late? the NMI handler storing
+A?) before building the board.
+
+The original phase 0 checklist for HALT, kept for reference:
+
+- HALT asserted mid-instruction takes effect at the next instruction boundary;
+- while halted, each step costs one cycle and fetches nothing;
+- releasing HALT resumes at the same PC;
+- an NMI arriving while halted is taken once HALT is released.
+
+**verify** the 6809E datasheet's HALT and NMI-while-halted behaviour, and write
+the expected values from it, not from the code.
+
+### Phase 1: the CoCo 2 boots to `OK`
+
+- `src/cores/mc6883.ts`, the SAM, with tests: set/clear addressing; the F × 512
+  base; V0–V2 row geometry for every mode; the rate rules.
+- `mc6847.ts` per-line API and CoCo pin wiring (changes 1–3 above). The Atom's
+  render tests must stay green and its boot screen unchanged.
+- `src/machines/coco/`:
+  - `models.ts` (`coco2`, `coco2b`, `isCocoModel`), `constants.ts` (clocks,
+    lines, ticks), and `variants.ts` (ROM set, RAM, VDG variant).
+  - `memory.ts`: RAM, the ROM slots, SAM map type 0/1, 16K/64K.
+  - `io.ts`: the `FFxx` decode chain (PIA 0/1, SCS, SAM). It is a hot path, so
+    follow the AGENTS.md rules.
+  - `keyboard.ts`: the matrix and the strobe/read.
+  - `video.ts`: the SAM row fetch → `vdg.renderLine` → frame buffer, plus the
+    border (its colour follows CSS and the mode).
+  - `coco-machine.ts`, extending `M6809MachineBase`: the frame loop in master
+    ticks; HS on PIA 0 CA1 and FS on CB1 at the right lines; IRQ/FIRQ from the
+    two PIAs.
+  - `descriptor.ts` and `services/` (media, roms, input, probe, inspect).
+- Registered in `registry.ts`, `src/models.ts`, `src/ui/machine-ui.ts`, and the
+  model menu, next to the TRS-80 under Tandy.
+- ROMs on R2 under `roms/coco/`: `bas12.rom`, `bas13.rom`, `extbas11.rom`,
+  `disk11.rom`. The user's copies are in `N:/collections/retro/Tandy/ROMs/coco2`
+  and `coco2b`.
+- Visible: `EXTENDED COLOR BASIC 1.1` / `COPYRIGHT (C) 1982 BY TANDY` / `OK` on the
+  green screen. Typing works and OCR reads the screen.
+- Tests:
+  - the keyboard matrix (strobe one column, read the right row bit);
+  - the PIA 1 PB → VDG mode mapping;
+  - SAM display address after `PMODE 4,1 : SCREEN 1,1` (from the ROM's own
+    values);
+  - FS → IRQ at 60 Hz (BASIC's `TIMER` advances once per frame).
+
+### Phase 2: graphics, sound, joysticks and cassette
+
+- Artifact colours (change 5) and a Display-pane option for the phase.
+- Mid-frame VDG and SAM writes picked up line by line (change 2).
+- The DAC, single-bit sound and the SEL1/SEL2/SNDEN mux, mixed through
+  `AudioMixer` with a DC blocker. BASIC `SOUND` and `PLAY` must sound right.
+- Joysticks: the comparator against the selected axis; buttons on the row
+  inputs; `analog-stick.ts` host input. `JOYSTK(0)` must read 0–63 across the
+  range.
+- `src/media/tape/coco-cas.ts`: `.cas` → pulse blocks (1200/2400 Hz), plus a
+  block lister for the tape pane. `.wav` through the existing deck. The motor
+  relay (PIA 1 CA2) starts and stops the deck. CSAVE records through the DAC
+  (pulse recorder → `.cas` or `.wav` out).
+- Cartridges: `.ccc` / `.rom` at `C000`, with CART → FIRQ autostart.
+- Snapshots: native `.cocostate`.
+- Tests:
+  - `.cas` encoding round-trips (bytes → pulses → the ROM's own CLOAD on a short
+    test program);
+  - the DAC/mux routing truth table;
+  - the joystick comparator at both ends and the midpoint.
+
+### Phase 3: Disk BASIC
+
+- The FD-500 board in `src/machines/coco/peripherals/disk-controller.ts`: the
+  DSKREG latch, the WD1793 at `FF48`, HALT-while-DRQ-low gating, and INTRQ →
+  NMI.
+- Up to 4 drives, using `shared/drive-count.ts` and the disk pane.
+- `src/media/floppy/jvc.ts`: JVC `.dsk` / `.os9` and `.vdk` → `DskImage`, with
+  write-back and save. DMK comes from the existing parser.
+- Disk BASIC 1.1 (`disk11.rom`) in the cartridge slot when the controller is
+  fitted, chosen as a peripheral option (`PeripheralSwitch`). It is mutually
+  exclusive with a cartridge.
+- Visible: `DISK EXTENDED COLOR BASIC 1.1`; `DIR`, `LOAD`, `SAVE`, `RUN` and
+  `DSKINI` work; `DOS` boots an OS-9 Level 1 disk if we can find one (open
+  question 3).
+- Tests:
+  - the JVC header-length rule (0, 1, 2, 3 and 5 header bytes);
+  - DSKREG drive and side select;
+  - HALT stalls the read loop until DRQ, and NMI ends it, on a hand-built sector.
+
+### Phase 4: tools and polish
+
+- A Color BASIC token table in `src/basic/` (the Memory pane's BASIC listing and
+  the MCP `basic_listing`), with tests from a tokenised program.
+- An OCR engine (`src/ocr/coco.ts`): VDG text codes, including inverse and the
+  T1 lowercase.
+- Fast tape loading: a trap on the ROM's block-read routine. Locate it in the
+  ROM; don't hard-code an address from memory.
+- On-screen keyboard (`ui/keyboard/`), the machine sheet
+  (`docs/machines/coco.md`) and pictures, library entries if a source is found,
+  and a sweep of whatever software we can collect.
+
+### Phase 5: CoCo 3
+
+- `src/machines/coco/gime.ts`: the MMU, palette, video modes, timer and
+  interrupts. Its own plan section, written after section 1's CoCo 3 facts are
+  verified against the service manual.
+- `coco3` model, 128K/512K, `coco3.rom`, 1.79 MHz, 80-column OCR, CoCo 3 keyboard
+  keys, RGB vs composite palette (CMP/RGB) option.
+- NTSC first; PAL (`coco3p.rom`) when NTSC is solid.
+
+---
+
+## 4. Open questions
+
+1. ~~**The 6809 route.**~~ Settled: the Vectrex merged into `dev` with the core.
+2. **Scope of the first PR.** Phases 0–2 (a playable cassette CoCo 2) as one PR,
+   then disks, then CoCo 3? Or CoCo 2 complete (phases 0–4) before any PR?
+3. **Software.** `N:/collections/retro/Tandy` has ROMs only, no CoCo software.
+   Where should test and library software (cassettes, Program Paks, Disk BASIC
+   and OS-9 disks) come from?
+4. **MC6847T1 glyphs.** Does `mc6847-font.ts` have the T1's lowercase? If not, a
+   character ROM dump or datasheet glyph table is needed for `coco2b`.
+5. **ROM hosting.** The Tandy/Microsoft ROMs go on R2 the same way as the other
+   machines' ROMs (`roms/coco/…`). Is that OK?
+6. **Dragon 32/64.** Is it wanted later? If so, the board logic that the Dragon
+   would share (the DAC/mux/joystick comparator, the cassette wiring) should go in
+   `src/machines/shared/` from the start, rather than move there later.
