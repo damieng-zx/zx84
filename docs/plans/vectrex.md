@@ -598,9 +598,38 @@ Each phase ends with `npx tsc --noEmit`, `npx vitest run` (0 failed) and
      the width, with its top and bottom marks inside the height.
    - Tests: `tests/vectrex/analog.test.ts` (16), `tests/vectrex/raster.test.ts`
      (7), and a boot-logo picture test in `tests/vectrex/vectrex.test.ts`.
-   - **Not done:** Test Rev. 4's later screens (the mystery-gap sequence)
-     need the buttons, which are Phase 6. Johannsen's description of the
-     test could not be found online. Vectrex_EMU's `timing_test` has no
+   - **Test Rev. 4, Distortion 2** (2026-12-16, after Phase 6 gave the
+     buttons; button 4 steps through the tests, Distortion 2 is index $16,
+     routine $0634). Johannsen's page (§8) gives the real hardware's
+     "mystery gaps" for its 16 rectangles, (254, 240) at scales 65..125 step
+     4: 3,0,4,1,5,2,6,3,0,4,1,5,2,6,3,0. Malban's two posts (§8) explain
+     them. Each line ends in a 7-cycle `BITB <$0D / BEQ` wait for T1, so the
+     cart notices the timeout 0..6 cycles late depending on the scale. It
+     then blanks with SR = $00. ~BLANK reacts faster than ~RAMP stops, so
+     the line's end runs dark: one cycle sooner out of the loop, one cycle
+     more gap.
+     - The CPU/VIA side matches cycle for cycle. The cycles from the T1 write
+       to the loop exit, less the scale, plus Johannsen's gap, are the same
+       for all 16 rectangles. `tests/vectrex/test-rev4.test.ts` pins this,
+       and it fails if T1 is one cycle off.
+     - The analogue side does not: no rectangle shows a gap. The beam goes
+       off (SR write, CB2 one cycle later) L + 6 cycles after PB7 rises,
+       where L = 5..11 is the loop's latency. The ramp stops 12 cycles after
+       PB7 rises, so the beam is always still lit when the integrators stop.
+       The hardware's gaps need the ramp to stop 17 cycles after that
+       CB2 edge's delay, against 12 now. No plain per-signal delay gives
+       that without breaking something already right. Tried 2026-12-16,
+       each reproduces the 16 gaps exactly:
+       - blank-on 5 / blank-off 0, every other delay +5: Print_Str's 2-cycle
+         SR pulses vanish, so text is gone;
+       - ramp-off 17 / ramp-on 12: every T1 line runs 5 cycles longer, and
+         Clean Sweep's maze grows and its corners open;
+       - every delay +5 except BLANK (0): Clean Sweep's horizontal walls
+         overshoot their corners by 5 cycles of travel.
+       A model of the blank's turn-on as a slope (fast off, slower on) rather
+       than a delay may reconcile the three; Malban's 2019 photos of
+       Draw_VLp at scales 0..6 are the hardware evidence to fit it to.
+   - **Not done:** Vectrex_EMU's `timing_test` has no
      hardware photo to compare with (its first page, squares at scales
      $08-$17, draws closed squares). The test carts used are fetched into
      `mcp/.cache/vectrex/carts/` (gitignored) from the project's library,
@@ -672,8 +701,8 @@ Each phase ends with `npx tsc --noEmit`, `npx vitest run` (0 failed) and
      speech comes through the DAC (thousands of level changes a second).
    - Tests: `tests/vectrex/controls.test.ts` (13).
    - **Not done:** keyboard mappings still give only fire (Space). The DAC:AY balance is unity, not the plan's 6:1
-     (unmeasured here). Test Rev. 4's button-driven screens are still to
-     check.
+     (unmeasured here). Of Test Rev. 4's button-driven screens, only
+     Distortion 2 has been checked (Phase 5 above).
 7. **Cartridge breadth.**
    - PB6 64K carts (Vecmania, Vectopia, Vector Patrol).
    - The 48K flag and the D800 double-select.
@@ -720,7 +749,11 @@ Phase 4 needs 1 and 2, and Phase 5 needs 3 and 4.
   Guimli/Vectrex-Repair-Manual
 - GCE programmer's documentation (memory map, VIA): roadsidethoughts.com/vectrex/
 - Annotated BIOS disassembly (Tomlin, Taft, Malban): playvectrex.com/designit/chrissalo/bios.asm
-- Johannsen's BIOS and Test Rev. 4 pages: itwww.hs-pforzheim.de (wait_recal, joy_analog, bios_versions, test_rev4)
+- Johannsen's BIOS and Test Rev. 4 pages: itwww.hs-pforzheim.de/daten/mitarbeiter/johannsen/vectrex_lab/projects/
+  (test_rev4/test_rev4.htm; wait_recal, joy_analog and bios_versions alongside)
+- Malban on the mystery gaps: vide.malban.de/20th-of-february-something-always-comes-up
+  (Draw_VLp gaps by scale, with photos) and vide.malban.de/15th-of-march-2022-mystery-continued
+  (the 7-cycle wait loop)
 - Rockwell R6522 datasheet (SR timing, CB2 hold): playvectrex.com/designit/chrissalo/via2.htm
 - Motorola MC6809 datasheet (cycle tables)
 - hoglet67/6809Decoder wiki (undocumented 6809 behaviour from bus traces)
