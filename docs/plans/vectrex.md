@@ -626,9 +626,23 @@ Each phase ends with `npx tsc --noEmit`, `npx vitest run` (0 failed) and
          Clean Sweep's maze grows and its corners open;
        - every delay +5 except BLANK (0): Clean Sweep's horizontal walls
          overshoot their corners by 5 cycles of travel.
-       A model of the blank's turn-on as a slope (fast off, slower on) rather
-       than a delay may reconcile the three; Malban's 2019 photos of
-       Draw_VLp at scales 0..6 are the hardware evidence to fit it to.
+       - A slope for the blank's turn-on (fast off, slower on) cannot help
+         either (worked through 2026-12-17). Both carts pin the beam's
+         turn-off edge, so how it turns on does not enter. Clean Sweep cuts
+         wall ends out of a ramp that keeps running, which puts the
+         turn-off 12 cycles before the ramp *starts*. Distortion 2 needs it
+         17 cycles before the ramp *stops*. Together they force the ramp to
+         stop 5 cycles later than it starts, which is the ramp-off 17 /
+         ramp-on 12 case above: re-rendered, the maze still grows and its
+         corners open.
+       So the two calibrations disagree, and one of them has to give. VIDE
+       (ramp on 11 / off 14) and Vectrexy (up 5 / down 10) both stop the ramp
+       late, which favours Distortion 2. But Clean Sweep's "corners meet" is
+       an assumption with no hardware photo behind it, and Malban only
+       theorises that the scale is directly the ramp time. The model stays as
+       it is (corners meet, no gaps) until hardware evidence settles it: a
+       photo of Clean Sweep's maze on a real Vectrex, or vector lengths
+       measured from Malban's 2019 Draw_VLp photos at scales 0..6.
    - **Not done:** Vectrex_EMU's `timing_test` has no
      hardware photo to compare with (its first page, squares at scales
      $08-$17, draws closed squares). The test carts used are fetched into
