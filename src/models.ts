@@ -35,6 +35,7 @@ export type { AtomModel } from '@/machines/atom/models.ts';
 export type { OricModel } from '@/machines/oric/models.ts';
 export type { Plus4Model } from '@/machines/plus4/models.ts';
 export type { Trs80Model } from '@/machines/trs80/models.ts';
+export type { CocoModel } from '@/machines/coco/models.ts';
 
 // ── Per-family classification helpers (re-exported from each machine folder) ─
 export {
@@ -78,6 +79,7 @@ export { isAtomModel } from '@/machines/atom/models.ts';
 export { isOricModel } from '@/machines/oric/models.ts';
 export { isPlus4Model, isC16Model } from '@/machines/plus4/models.ts';
 export { isTrs80Model } from '@/machines/trs80/models.ts';
+export { isCocoModel } from '@/machines/coco/models.ts';
 
 // ── System-ROM slot geometry (dispatches per family) ───────────────────────
 //
@@ -174,6 +176,7 @@ import type { OricModel } from '@/machines/oric/models.ts';
 import type { Plus4Model } from '@/machines/plus4/models.ts';
 import type { Trs80Model } from '@/machines/trs80/models.ts';
 import type { VectrexModel } from '@/machines/vectrex/models.ts';
+import type { CocoModel } from '@/machines/coco/models.ts';
 
 /** Any machine ZX84 can emulate. */
 export type MachineModel =
@@ -200,4 +203,5 @@ export type MachineModel =
   | OricModel
   | Plus4Model
   | Trs80Model
-  | VectrexModel;
+  | VectrexModel
+  | CocoModel;

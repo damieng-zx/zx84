@@ -1,10 +1,14 @@
 # Plan: Tandy TRS-80 Color Computer (CoCo 2, then CoCo 3)
 
-Status: **phase 0 built** (uncommitted) on `feature/coco`, in the sibling
-worktree `F:/src/zx/zx84-coco` cut from `dev` at 360e1373. The 6809 core,
-debugger and machine base reached `dev` with the Vectrex (PR #106). Phase 0
-added the 6809 HALT input and the MC6821 port A pin-level read-back, with
-datasheet tests.
+Status: **phases 1 and 2 built** (uncommitted) on `feature/coco`, in the
+sibling worktree `F:/src/zx/zx84-coco` cut from `dev` at 360e1373. The 6809
+core, debugger and machine base reached `dev` with the Vectrex (PR #106).
+Phase 0 (committed 191a7733) added the 6809 HALT input and the MC6821 port A
+pin-level read-back. Phase 1 boots the CoCo 2 and 2B to `OK` headless; phase 2
+adds the SAM's CPU rates, sound, joysticks, the cassette, artifact colours,
+cartridges and snapshots, all tested headless against the real ROMs. Nothing
+has been checked in the browser. The ROMs are on R2 under `roms/coco/`
+(2026-12-17).
 
 When the machine lands, this file becomes `docs/machines/coco.md`, written to
 [`TEMPLATE.md`](../machines/TEMPLATE.md). Follow
@@ -388,6 +392,44 @@ the expected values from it, not from the code.
     values);
   - FS → IRQ at 60 Hz (BASIC's `TIMER` advances once per frame).
 
+Done (uncommitted):
+
+- `src/cores/mc6883.ts`, the SAM, with `tests/cores/mc6883.test.ts`: the set/clear
+  window, F x 512, the display counter for every V mode (including a V write
+  mid-row and the wrap through $FFFF), the map type and the clear-cut rate
+  cases. The address-dependent rate for $FFxx and V = 111 are marked
+  UNVERIFIED in the core.
+- `mc6847.ts`: `renderLine` and `borderColour`. `render` is rebuilt on
+  `renderLine`; a diff over 64 mode combinations against the old core showed
+  no changed pixel, and the Atom suite is green.
+- `src/machines/coco/`: `models.ts`, `constants.ts`, `memory.ts` (the decode
+  chain lives here, not in a separate `io.ts`), `keyboard.ts`, `video.ts`,
+  `coco-machine.ts`, `descriptor.ts` and `services/` (media, roms, input,
+  probe; no `inspect` until the BASIC token table in phase 4).
+- Registered: `MachineKind`, `src/models.ts`, `registry.ts`, the model menu
+  under Tandy, and the README.
+- Checked against Color BASIC 1.2's own code: the keyboard matrix and its
+  shifted symbols (the scan at $A1C1 and the table at $A26E), and the 64K
+  sense (PIA 1 PB2 follows PIA 0 PB6; the reset code at $A060).
+- `tests/coco.test.ts`: registration, the memory map, the matrix both ways,
+  PB -> VDG pins, the RAM sense, the screen codes, and with the ROMs in
+  `mcp/.cache/coco/` a boot to the banner, `PRINT 2+2`, one FS IRQ per field,
+  and `PMODE 4,1 : SCREEN 1,1` (SAM V = 6 at BASIC's own page start, $BA).
+
+Left over from phase 1:
+
+- **Browser check**: not done. Typing, the status LED and the model menu have
+  only been exercised headless.
+- **coco2b** draws with the plain MC6847 font: no T1 lowercase yet
+  (open question 4).
+- **RAM**: a 64K board only. The SAM's M0-M1 and P1 are stored, not applied.
+- **FS timing**: FS is low on lines 192-223, and the SAM reloads F at line 0.
+  Both are UNVERIFIED against the MC6847 datasheet's field timing.
+- **Typing**: a key is held 3 frames with a 3-frame gap, and 15 frames after
+  ENTER, because BASIC drops a key pressed while it stores a line.
+- **OCR**: `ocrScreenForMcp` reads the SAM's text page; no transcribe overlay
+  until the OCR engine in phase 4.
+
 ### Phase 2: graphics, sound, joysticks and cassette
 
 - Artifact colours (change 5) and a Display-pane option for the phase.
@@ -408,6 +450,50 @@ the expected values from it, not from the code.
     test program);
   - the DAC/mux routing truth table;
   - the joystick comparator at both ends and the midpoint.
+
+Done in phase 2 (uncommitted, 2026-12-18), each piece checked against Color
+BASIC 1.2's own code:
+
+- **The clock**: the frame loop counts SAM half-cycles (8 master ticks, 114 a
+  line); each bus cycle adds 2 or 1 from `sam.cycleTicks`. A RAM loop in rate 1
+  runs its RAM cycles slow and its `$FFFF` dead cycle fast, exactly. The beam
+  and the interrupt log are in half-cycles too.
+- **Sound and joysticks** (`analog.ts`): SOUND ($A951) clears SEL1/SEL2 and
+  plays mid/high/mid/low DAC steps with SNDEN on, for 4 FS interrupts per
+  duration unit; JOYSTK ($A9DE) puts the axis on SEL1 + 2*SEL2 (0 right X,
+  1 right Y, 2 left X, 3 left Y) and binary-searches the DAC against PA7.
+  Fire buttons pull PA0 (right) and PA1 (left) low. Single-bit sound (PB1)
+  plays on the mixer's beeper channel, the multiplexer on its DAC channel.
+- **Cassette** (`cassette.ts`, `media/tape/coco-cas.ts`): `.cas` and `.wav`
+  on the deck, the motor on PIA 1 CA2, the tape on PA0. The reader ($A755)
+  times rising edge to rising edge; CSAVE ($A82A) steps a 36-entry sine table
+  (every entry for a 0, every other for a 1), so the recorder keeps rising
+  crossings of DAC code 32 and decodes them, aligning each burst on its
+  leader. CSAVE → decode → CLOAD → RUN round-trips. Saves come out as `.cas`.
+- **Artifact colours** (`video.ts`): a Display-pane choice (`coco-artifact`:
+  red first, blue first, off). In a buff RG6 line a pixel pair lit on one
+  side takes that side's hue.
+- **Cartridges**: `.ccc`/`.rom` up to 16K at `$C000`, a power-of-two image
+  mirrored through the window. Insert and eject power-cycle; an autostart pak
+  pulses CART (PIA 1 CB1) once a line, and Color BASIC's FIRQ handler
+  ($A0F6) starts it, about 160 fields after power-on.
+- **Snapshots**: `.cocostate` (magic `ZXCC`), the cassette left out.
+
+Left over from phase 2:
+
+- **Browser check**: sound, joysticks, the tape pane and the Display choice
+  have only been exercised headless.
+- **Real tapes**: no CoCo `.cas` or `.wav` from outside has been loaded; the
+  round trip uses this encoder. A bit-shifted `.cas` (not byte-aligned) plays
+  as one run and will not load.
+- **UNVERIFIED**: the multiplexer's channels 1-3 (cassette, cartridge, none)
+  and single-bit sound bypassing SNDEN come from the technical reference, not
+  the ROM; the artifact hues are an approximation; a green (CSS clear) RG6
+  line gets no artifacts; the fast rate (R=2/3) keeps the picture and RAM
+  going, where a real CoCo 2 loses both; address-dependent rate ignores TY.
+- **Cartridge options**: every `.ccc` autostarts; there is no way to plug in
+  a pak that does not (the Disk BASIC ROM is phase 3's).
+- **CSAVE to `.wav`**: not offered; the `.cas` save only.
 
 ### Phase 3: Disk BASIC
 
@@ -461,8 +547,8 @@ the expected values from it, not from the code.
    and OS-9 disks) come from?
 4. **MC6847T1 glyphs.** Does `mc6847-font.ts` have the T1's lowercase? If not, a
    character ROM dump or datasheet glyph table is needed for `coco2b`.
-5. **ROM hosting.** The Tandy/Microsoft ROMs go on R2 the same way as the other
-   machines' ROMs (`roms/coco/…`). Is that OK?
+5. **ROM hosting.** Settled: the four ROMs were uploaded to R2 under
+   `roms/coco/` on 2026-12-17, and the CDN copies match the local ones.
 6. **Dragon 32/64.** Is it wanted later? If so, the board logic that the Dragon
    would share (the DAC/mux/joystick comparator, the cassette wiring) should go in
    `src/machines/shared/` from the start, rather than move there later.
