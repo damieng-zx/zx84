@@ -1,7 +1,7 @@
 /**
  * add-machine-images.ts — put each machine's screen and keyboard into its sheet.
  *
- *   npx tsx tools/add-machine-images.ts
+ *   pnpm exec tsx tools/add-machine-images.ts
  *
  * Both pictures go between the sheet's opening description and its
  * specification table, as one centred row: the screen as the machine boots and

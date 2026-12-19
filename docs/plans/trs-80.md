@@ -280,8 +280,8 @@ which is not in this plan.
 
 ## 3. Phases
 
-Each phase ends with `npx tsc --noEmit`, `npx vitest run` and
-`npm run depcheck` green, plus a boot check through the MCP (`screenshot`/`ocr`).
+Each phase ends with `pnpm exec tsc --noEmit`, `pnpm exec vitest run` and
+`pnpm run depcheck` green, plus a boot check through the MCP (`screenshot`/`ocr`).
 
 ### Phase 1: the Model I boots to `READY`
 

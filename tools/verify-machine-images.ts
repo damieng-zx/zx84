@@ -6,7 +6,7 @@
  * matters — a path that only looks right from one directory is exactly how the
  * sheets shipped with broken images the first time.
  *
- *   npx tsx tools/verify-machine-images.ts
+ *   pnpm exec tsx tools/verify-machine-images.ts
  */
 
 import * as fs from 'node:fs';

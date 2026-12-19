@@ -376,8 +376,8 @@ catalogue is built from the TOSEC set (archive.org
 - `src/library/vectrex-catalog.ts` — `buildVectrexCatalog` (pure grouping),
   `resolveVectrexGame`, and `fetchVectrexCatalog` (versioned, cached in
   IndexedDB, as the ZX80/81 catalogue is).
-- `tools/build-vectrex-catalog.ts` (`npm run catalog:vectrex -- <zip>`) and
-  `npm run deploy:catalog:vectrex` (images first, then the catalogue).
+- `tools/build-vectrex-catalog.ts` (`pnpm run catalog:vectrex <zip>`) and
+  `pnpm run deploy:catalog:vectrex` (images first, then the catalogue).
 - Tests: `tests/library/tosec-name.test.ts`,
   `tests/library/vectrex-catalog.test.ts`.
 
@@ -492,8 +492,8 @@ RGBA16F at the canvas's device-pixel size, ping-ponged.
 
 ## 6. Phases
 
-Each phase ends with `npx tsc --noEmit`, `npx vitest run` (0 failed) and
-`npm run depcheck`, all green.
+Each phase ends with `pnpm exec tsc --noEmit`, `pnpm exec vitest run` (0 failed) and
+`pnpm run depcheck`, all green.
 
 1. **MC6809 core and tests** (§3.1). **Done 2026-12-07** (uncommitted):
    `src/cores/mc6809.ts`; `tests/cores/mc6809.test.ts` (157 datasheet-derived

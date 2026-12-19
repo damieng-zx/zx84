@@ -25,7 +25,7 @@ are typed by `MachineKind`, the model picker's `MODEL_LABELS` is exhaustive over
 `MachineModel`, and `tests/ui/model-menu.test.ts` proves the picker reaches every
 registered model exactly once.
 
-`npm run depcheck` enforces a different boundary (a machine folder may not import
+`pnpm run depcheck` enforces a different boundary (a machine folder may not import
 UI/state/shell); it does **not** check the catalogue. `tsc` owns the catalogue.
 
 ## The mental model
@@ -68,7 +68,7 @@ A machine folder is an **island**: it may import its own folder, the SPI
 (`machine.ts`), `base-machine.ts`, `registry.ts`, `shared/`, a `debug-<family>/`
 module, `src/cores/`, `src/media/`, and `src/utils/` — and **nothing** from
 another machine folder, UI, state, the store, the shell, or solid-js. (`ui/` is
-the sole exception — see step 4.) `npm run depcheck` enforces this.
+the sole exception — see step 4.) `pnpm run depcheck` enforces this.
 
 ### 2. `descriptor.ts` — pure metadata + factory
 
@@ -210,7 +210,7 @@ Three declarations, in this order — `tsc` checks each against the others:
   `MachineModel` union at compile time (and the `kind` against `MachineKind`),
   rejects a model that is registered but absent from the union, in the union but
   in no entry, or owned by two entries, and rejects a kind no entry claims.
-  `npm run depcheck` does not check this; `tsc` does.
+  `pnpm run depcheck` does not check this; `tsc` does.
 
 ### 7. Present it (the lists that make it reachable)
 
@@ -244,10 +244,10 @@ the machine has no keyboard contribution).
 Generate both rather than pasting screenshots:
 
 ```
-npx tsx tools/machine-images.ts screen            # every machine's boot screen
-npx tsx tools/machine-images.ts keyboard          # needs `npx vite --port 5199`
-npx tsx tools/add-machine-images.ts               # put them in the sheets
-npx tsx tools/verify-machine-images.ts            # every reference resolves
+pnpm exec tsx tools/machine-images.ts screen    # every machine's boot screen
+pnpm exec tsx tools/machine-images.ts keyboard  # needs `pnpm exec vite --port 5199`
+pnpm exec tsx tools/add-machine-images.ts       # put them in the sheets
+pnpm exec tsx tools/verify-machine-images.ts    # every reference resolves
 ```
 
 Add the new machine to `SHOTS` in `tools/machine-images.ts` and to `PAIRS` in
@@ -280,9 +280,9 @@ machine, add a `descriptor.ui` capability flag it can read — don't branch on
 Run all three green before considering it done:
 
 ```
-npx tsc --noEmit          # clean
-npx vitest run            # 0 failed
-npm run depcheck          # 0 violations, 0 exceptions
+pnpm exec tsc --noEmit    # clean
+pnpm exec vitest run      # 0 failed
+pnpm run depcheck         # 0 violations, 0 exceptions
 ```
 
 `depcheck` is the structural proof: if your machine folder leaked an import into

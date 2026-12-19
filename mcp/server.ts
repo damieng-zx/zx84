@@ -5,7 +5,7 @@
  * with a headless machine without rebuilding the harness for every call.
  *
  * Usage:
- *   npx tsx mcp/server.ts [--model zx80|zx81|zx48k|zx128k|zx128kplus3|...]
+ *   pnpm exec tsx mcp/server.ts [--model zx80|zx81|zx48k|zx128k|zx128kplus3|...]
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';

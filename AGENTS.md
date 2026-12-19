@@ -6,7 +6,7 @@ You may learn how old hardware works from other open source emulators. You may n
 
 The codebase is layered "machines as hardware, components as chips" — see
 `docs/adding-a-machine.md` for the new-machine checklist. Dependencies point
-strictly downward and the boundaries are enforced mechanically (`npm run
+strictly downward and the boundaries are enforced mechanically (`pnpm run
 depcheck`, zero exceptions).
 
 ### Layer map
@@ -117,9 +117,14 @@ is a 4-slot view into those banks (and ROM pages), updated O(1) on each bank swi
 
 ## Build and type-checking
 
+The project uses **pnpm** (version pinned by `packageManager` in
+`package.json`; `pnpm-lock.yaml` is the lockfile). Don't use `npm`/`npx` — they
+would write a `package-lock.json`. Install with `pnpm install`; packages whose
+install scripts may run are listed under `allowBuilds` in `pnpm-workspace.yaml`.
+
 ```
-npx tsc --noEmit          # type-check (no output = clean)
-npx vite build            # production build
+pnpm exec tsc --noEmit    # type-check (no output = clean)
+pnpm exec vite build      # production build
 ```
 
 ## Fix broken tools, don't work around them
@@ -189,7 +194,7 @@ The app version lives in **two** places that must stay in sync:
 1. Bump `version` in `package.json` (e.g. `0.11.0` → `0.12.0`).
 2. Add the matching new entry at the top of the `CHANGELOG` array in
    `src/ui/panes/ChangelogPane.tsx`.
-3. Verify locally: `npx vitest run` (green) and `npx tsc --noEmit` (clean).
+3. Verify locally: `pnpm exec vitest run` (green) and `pnpm exec tsc --noEmit` (clean).
 4. Commit both files (`git commit -F <tempfile>`) and merge `dev` into `main`
    via a PR (`gh pr create --base main --head dev`, then `gh pr merge --merge`).
 5. The merge auto-deploys production. Confirm the live version superscript and
@@ -201,7 +206,7 @@ The library **catalog** (R2) is deployed separately and only when catalog data
 changes — it is unaffected by app releases:
 
 ```sh
-npm run deploy:catalog
+pnpm run deploy:catalog
 ```
 
 ## Workflow rules
@@ -214,9 +219,9 @@ npm run deploy:catalog
   Use it whenever a command needs real bash quoting. Do not assume a step
   "using bash" actually ran in bash: if it went through PowerShell, its quoting
   rules were PowerShell's.
-- **No `cd` in commands.** Don't prefix commands with `cd /path &&`. It breaks the permission model. Qualify file paths on the command itself (e.g. `npx tsc --noEmit` run from the project root).
+- **No `cd` in commands.** Don't prefix commands with `cd /path &&`. It breaks the permission model. Qualify file paths on the command itself (e.g. `pnpm exec tsc --noEmit` run from the project root).
 - **Never commit.** Do not run `git add`, `git commit`, or `git push` unless the user explicitly asks. The user manages their own commits.
-- **Run the full test suite before any commit, and only commit when it's green.** Before running `git commit`, run `npx vitest run` and confirm `0 failed`. If anything fails — even a test unrelated to your change — stop and surface it; do not commit over red tests. `npx tsc --noEmit` should also be clean.
+- **Run the full test suite before any commit, and only commit when it's green.** Before running `git commit`, run `pnpm exec vitest run` and confirm `0 failed`. If anything fails — even a test unrelated to your change — stop and surface it; do not commit over red tests. `pnpm exec tsc --noEmit` should also be clean.
 - **Commit messages go in a file, every time — never as `-m "..."`.** Inline
   `-m` is the single most reliable way to corrupt a commit: any quote, `$`,
   backtick or non-ASCII character in the message is parsed by PowerShell first,

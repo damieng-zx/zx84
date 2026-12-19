@@ -3,12 +3,12 @@
  * convert it to SQLite, and load just the tables the catalog needs into a local
  * `tools/zxdb.sqlite`.
  *
- *   npm run catalog:db
+ *   pnpm run catalog:db
  *   tsx tools/fetch-zxdb.ts [--branch master] [--url <zip>] [--keep-zip]
  *
  * Pure Node — no Python, no sqlite3 CLI, no DB server. Uses `fetch`,
  * `node:zlib` (inflate the zip), `node:readline` (stream the SQL), and the
- * built-in `node:sqlite` (Node ≥ 22.5). The companion `npm run catalog:json`
+ * built-in `node:sqlite` (Node ≥ 22.5). The companion `pnpm run catalog:json`
  * (tools/build-catalog.ts) reads the SQLite this writes.
  *
  * ZXDB ships a MySQL dump; we convert it on the fly (a port of the transforms in
