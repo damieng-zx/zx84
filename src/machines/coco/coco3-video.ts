@@ -110,6 +110,8 @@ export class Coco3Video {
   private coco = true;
   private top = COCO3_BORDER_TOP;
   private shown = 192;
+  private left = COCO3_NARROW_BORDER_LEFT;
+  private width = 512;
   private base = 0;
   private rowAddr = 0;
   private rowLine = 0;
@@ -131,6 +133,11 @@ export class Coco3Video {
   /** The top border's height and the body's line count this field. */
   get topBorder(): number { return this.top; }
   get bodyLines(): number { return this.shown; }
+  /** Where the body starts across the frame this field, and its width: 128
+   *  and 512 for the CoCo 1/2 modes and HRES's 512-wide settings, 64 and 640
+   *  for the rest. A mid-field change of HRES moves the picture, not this. */
+  get pictureLeft(): number { return this.left; }
+  get pictureWidth(): number { return this.width; }
 
   /** Line 0: latch the offsets and the body for this field. */
   startField(gime: Gime, sam: Mc6883): void {
@@ -138,6 +145,9 @@ export class Coco3Video {
     const f = this.coco ? FIELD[0] : FIELD[(gime.vres >> 5) & 3];
     this.top = f[0];
     this.shown = f[2];
+    const wide = !this.coco && (gime.vres & 0x04) !== 0;
+    this.left = wide ? COCO3_BORDER_LEFT : COCO3_NARROW_BORDER_LEFT;
+    this.width = wide ? 640 : 512;
     this.base = gime.videoBase;
     this.rowAddr = this.base;
     this.rowLine = 0;

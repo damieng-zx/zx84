@@ -13,7 +13,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { IScreenRenderer } from '@/display/renderer.ts';
 import { Coco3Machine } from '@/machines/coco/coco3-machine.ts';
+import { CocoFrameProbe } from '@/machines/coco/services/frame-probe.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
 import { Gime, GIME_TMR, GIME_VBORD } from '@/machines/coco/gime.ts';
 import { gimeRgbColour } from '@/machines/coco/coco3-video.ts';
@@ -40,13 +42,14 @@ const w = (m: Coco3Machine, addr: number, v: number) => m.memory.writeByte(addr,
 const r = (m: Coco3Machine, addr: number) => m.memory.readByte(addr);
 
 describe('coco3 registration', () => {
-  it('is the coco kind\'s third model, with a 640-wide body in a 768x244 frame of half-width pixels', () => {
+  it('is the coco kind\'s third model: a 768x244 frame of half-width pixels, the power-on CoCo 1/2 picture 512 wide in it', () => {
     expect(cocoEntry.models).toContain('coco3');
     const d = cocoEntry.descriptor('coco3');
     expect(d.screen.width).toBe(768);
     expect(d.screen.height).toBe(244);
-    expect(d.screen.activeWidth).toBe(640);
     expect(d.screen.pixelAspectX).toBe(0.5);
+    // It powers up in the CoCo 1/2 mode: 256 pixels doubled, centred.
+    expect([d.screen.borderLeft, d.screen.activeWidth]).toEqual([128, 512]);
   });
 
   it('detects the 32K ROM by its reset vector into the ROM', () => {
@@ -411,6 +414,103 @@ describe.skipIf(!haveRom)('coco3 boot (real ROM)', () => {
       } finally {
         m2.destroy();
       }
+    } finally {
+      m.destroy();
+    }
+  });
+});
+
+/** A screen that records the viewport it is cropped to. */
+function viewportSpy(): { display: IScreenRenderer; last: () => number[] } {
+  let last: number[] = [];
+  const display = new Proxy({}, {
+    get: (_t, key) => key === 'setViewport'
+      ? (x: number, y: number, w: number, h: number) => { last = [x, y, w, h]; }
+      : () => {},
+  }) as IScreenRenderer;
+  return { display, last: () => last };
+}
+
+describe.skipIf(!haveRom)('coco3 picture place, border crop and TEXT overlay (real ROM)', () => {
+  function bootWith(display: IScreenRenderer): Coco3Machine {
+    const m = new Coco3Machine(display);
+    m.loadROM(new Uint8Array(readFileSync(ROM)));
+    m.reset();
+    for (let i = 0; i < 120; i++) m.tick();
+    return m;
+  }
+
+  it('reports the CoCo 1/2 picture 128 pixels in, 512 wide, below a 25-line border, and crops to it', () => {
+    const spy = viewportSpy();
+    const m = bootWith(spy.display);
+    try {
+      const s = m.descriptor.screen;
+      expect([s.borderLeft, s.activeWidth, s.borderTop, s.activeHeight]).toEqual([128, 512, 25, 192]);
+      m.setBorderSize(0);
+      expect(spy.last()).toEqual([128, 25, 512, 192]);
+      m.setBorderSize(2);
+      expect(spy.last()).toEqual([0, 0, 768, 244]);
+      // Small: half of each border (64 of 128 across, 13 of 25 above, 14 of
+      // the 27 below), rounded as the overlay rounds its own offset.
+      m.setBorderSize(1);
+      expect(spy.last()).toEqual([64, 13, 640, 217]);
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('moves the picture to 64 pixels in and 640 wide in WIDTH 80, and the crop with it', () => {
+    const spy = viewportSpy();
+    const m = bootWith(spy.display);
+    try {
+      m.setBorderSize(0);
+      typeAndRun(m, 'WIDTH 80\n');
+      const s = m.descriptor.screen;
+      expect([s.borderLeft, s.activeWidth, s.borderTop, s.activeHeight]).toEqual([64, 640, 25, 192]);
+      expect(spy.last()).toEqual([64, 25, 640, 192]);
+      typeAndRun(m, 'WIDTH 32\n');
+      expect(spy.last()).toEqual([128, 25, 512, 192]);
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('gives the overlay an 80 x 24 grid of 8 x 8 cells in WIDTH 80 and blanks the text it covers', () => {
+    const m = bootWith(viewportSpy().display);
+    try {
+      typeAndRun(m, 'WIDTH 80\n');
+      const result = m.ocrScreenStyled();
+      expect(result.grid).toBe('80x24');
+      expect([result.cellWidth, result.cellHeight]).toEqual([8, 8]);
+      expect(m.textField).toEqual({ x: 64, y: 25, width: 640, height: 192 });
+      // WIDTH 80 clears the screen and leaves OK on the top row.
+      expect(result.text.split('\n')[0].trimEnd()).toBe('OK');
+      expect(result.mask[0]).toBe(true);
+      // The O's cell (row 0, column 0) is all paper once blanked.
+      m.blankTextCells(result);
+      const px = new Uint32Array(m.pixels.buffer);
+      const cell = new Set<number>();
+      for (let y = 25; y < 33; y++) for (let x = 64; x < 72; x++) cell.add(px[y * 768 + x]);
+      expect(cell.size).toBe(1);
+    } finally {
+      m.destroy();
+    }
+  });
+});
+
+describe.skipIf(!haveRom)('coco TEXT overlay driver (real ROM)', () => {
+  it('reads a CoCo 1/2 mode screen once per frame: a second read of the same frame keeps the ink', () => {
+    const m = boot();
+    try {
+      const driver = new CocoFrameProbe(m).transcribe;
+      driver.activate();
+      const first = driver.run().html;
+      // The ink of the banner's text, read off the picture before blanking.
+      expect(first).toMatch(/color:#[0-9a-f]{6}">EXTENDED/);
+      // The bridge may run again before the machine draws a new frame.
+      expect(driver.run().html).toBe(first);
+      m.tick();
+      expect(driver.run().html).toBe(first);
     } finally {
       m.destroy();
     }

@@ -561,7 +561,12 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     this.needsDisplay = true;
   }
 
+  /** Counts the frames run, so the TEXT overlay can tell a fresh picture
+   *  from the one it has already blanked. */
+  framesDrawn = 0;
+
   protected runFrame(): void {
+    this.framesDrawn++;
     const skipAudio = this.speedMultiplier !== 1 || this.cassette.turboActive;
     if (!this.openFrame(COCO_CLOCK_PER_LINE * this.fieldLines)) {
       this.cassette.frameTick(this.tapeTurboEnabled);
@@ -790,6 +795,10 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     this.display?.updateTexture(this.video.pixels);
   }
 
+  /** Where the TEXT overlay's grid sits in the frame, when it does not fill
+   *  the descriptor's active area; the CoCo 2's always does. */
+  get textField(): CocoTextField | undefined { return undefined; }
+
   /** The 64K BASIC's program lives in, as the CPU addresses it. */
   basicRam(): Uint8Array { return this.memory.ram; }
 
@@ -811,7 +820,10 @@ export class CocoMachine extends M6809MachineBase implements Machine {
  * upper-case glyph without it, which reads back here as lower case.
  */
 /** A framebuffer pixel (RGBA bytes, little-endian) as a CSS colour. */
-function cssColour(c: number): string {
+/** A text grid's place in the frame buffer, in buffer pixels. */
+export interface CocoTextField { x: number; y: number; width: number; height: number }
+
+export function cssColour(c: number): string {
   return `#${[c & 0xFF, (c >>> 8) & 0xFF, (c >>> 16) & 0xFF].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 

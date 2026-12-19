@@ -2,26 +2,37 @@ import type { FrameIndicators, FrameProbe, TranscribeDriver } from '@/machines/m
 import type { OcrGridName } from '@/ocr/ocr.ts';
 import { DRIVE_PROFILE, fixedDrive } from '@/media/floppy/floppy-sound.ts';
 import { COCO_DRIVES } from '../fd500.ts';
-import type { CocoMachine } from '../coco-machine.ts';
+import type { CocoMachine, CocoTextField } from '../coco-machine.ts';
 
 /** The FD-500's drives were 5¼" (35-track, single sided). */
 const DRIVE = fixedDrive('5.25inch');
 
+type CocoTranscription = { text: string; html: string; grid: OcrGridName; field?: CocoTextField };
+
 /** TEXT-overlay driver: the text screen is re-read every frame, so there is
  *  nothing to set up; the flag only records whether the bridge owes a
- *  deactivate. */
+ *  deactivate. The ink of a CoCo 1/2 mode cell is read off the picture, so
+ *  the screen is read once per frame drawn: a second read of the same frame
+ *  (the bridge runs more often than the machine, on a fast monitor or while
+ *  paused) would find the cells it blanked and no ink in them. */
 class CocoTranscribeDriver implements TranscribeDriver {
   private on = false;
+  private last: CocoTranscription | null = null;
+  private lastFrame = -1;
   constructor(private readonly m: CocoMachine) {}
 
   get active(): boolean { return this.on; }
-  activate(): void { this.on = true; }
-  deactivate(): void { this.on = false; }
+  activate(): void { this.on = true; this.last = null; }
+  deactivate(): void { this.on = false; this.last = null; }
 
-  run(): { text: string; html: string; grid: OcrGridName } {
-    const result = this.m.ocrScreenStyled();
-    this.m.blankTextCells(result);
-    return { text: result.text, html: result.html, grid: result.grid };
+  run(): CocoTranscription {
+    const m = this.m;
+    if (this.last !== null && m.framesDrawn === this.lastFrame) return this.last;
+    const result = m.ocrScreenStyled();
+    m.blankTextCells(result);
+    this.lastFrame = m.framesDrawn;
+    this.last = { text: result.text, html: result.html, grid: result.grid, field: m.textField };
+    return this.last;
   }
 }
 

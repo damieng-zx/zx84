@@ -11,7 +11,7 @@ import type { MachineModel } from '@/models.ts';
 import { cocoModelInfo } from './models.ts';
 import { COCO3_ADD_ONS, COCO_ADD_ONS } from './add-ons.ts';
 import {
-  COCO3_ACTIVE_WIDTH, COCO3_BORDER_LEFT, COCO3_BORDER_TOP, COCO3_PIXEL_ASPECT_X,
+  COCO3_BORDER_TOP, COCO3_NARROW_BORDER_LEFT, COCO3_PIXEL_ASPECT_X,
   COCO3_SCREEN_HEIGHT, COCO3_SCREEN_WIDTH,
   COCO_ACTIVE_HEIGHT, COCO_ACTIVE_WIDTH, COCO_BORDER_LEFT, COCO_BORDER_TOP,
   COCO_PIXEL_ASPECT_X, COCO_SCREEN_HEIGHT, COCO_SCREEN_WIDTH,
@@ -81,9 +81,24 @@ const COCO3_UI: MachineUiCapabilities = {
   },
 };
 
+/** Where the CoCo 3's picture sits in its 768 × 244 frame this field: the
+ *  CoCo 1/2 modes and the 512-wide GIME modes 128 pixels in, the 640-wide ones
+ *  64; the body 192, 200 or 225 lines below a 25, 23 or 8-line top border. */
+export interface Coco3Picture {
+  readonly left: number;
+  readonly width: number;
+  readonly top: number;
+  readonly height: number;
+}
+
+const COCO3_DEFAULT_PICTURE: Coco3Picture = {
+  left: COCO3_NARROW_BORDER_LEFT, width: 512, top: COCO3_BORDER_TOP, height: COCO_ACTIVE_HEIGHT,
+};
+
 export function cocoDescriptor(
   model: MachineModel,
   _locale: MachineLocale = 'us',
+  picture: Coco3Picture = COCO3_DEFAULT_PICTURE,
 ): MachineDescriptor {
   const coco3 = model === 'coco3';
   return {
@@ -95,10 +110,10 @@ export function cocoDescriptor(
       width: COCO3_SCREEN_WIDTH,
       height: COCO3_SCREEN_HEIGHT,
       pixelAspectX: COCO3_PIXEL_ASPECT_X,
-      activeWidth: COCO3_ACTIVE_WIDTH,
-      activeHeight: COCO_ACTIVE_HEIGHT,
-      borderLeft: COCO3_BORDER_LEFT,
-      borderTop: COCO3_BORDER_TOP,
+      activeWidth: picture.width,
+      activeHeight: picture.height,
+      borderLeft: picture.left,
+      borderTop: picture.top,
     } : {
       width: COCO_SCREEN_WIDTH,
       height: COCO_SCREEN_HEIGHT,
