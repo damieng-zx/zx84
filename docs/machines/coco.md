@@ -44,7 +44,7 @@ emulates the Color Computer 2, 2B and 3:
 | both | `coco/extbas11.rom`, 8 KB, Extended Color BASIC 1.1 at `$8000` (crc32 `a82a6254`) | Hosted |
 | `coco2` | `coco/bas12.rom`, 8 KB, Color BASIC 1.2 at `$A000` (crc32 `54368805`) | Hosted |
 | `coco2b` | `coco/bas13.rom`, 8 KB, Color BASIC 1.3 at `$A000` (crc32 `d8f4d15e`) | Hosted |
-| `coco3` | `coco/coco3.rom`, 32 KB at `$8000` (crc32 `b4c88d6c`) | Not hosted yet; for tests and the MCP server it goes in `mcp/.cache/coco/` |
+| `coco3` | `coco/coco3.rom`, 32 KB at `$8000` (crc32 `b4c88d6c`) | Hosted |
 | with the FD-500 | `coco/disk11.rom`, 8 KB, Disk BASIC 1.1 at `$C000` (crc32 `0b9c5415`) | Hosted |
 
 The ROM pane takes the CoCo 2's two BASIC ROMs as one 16 KB system ROM,
