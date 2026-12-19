@@ -13,7 +13,10 @@
  *   PA3   X      Y      Z      up   down left right space
  *   PA4   0      1      2      3    4    5    6    7
  *   PA5   8      9      :      ;    ,    -    .    /
- *   PA6   ENTER  CLEAR  BREAK                     SHIFT
+ *   PA6   ENTER  CLEAR  BREAK  ALT  CTRL F1   F2   SHIFT
+ *
+ * ALT, CTRL, F1 and F2 are the CoCo 3's (Lomont's matrix); a CoCo 1/2 has no
+ * key there, so they are wired only on the CoCo 3 (`addKeys`).
  *
  * A key joins its row line to its column line, so the matrix conducts both
  * ways: `rowsFor` answers the usual scan (columns driven, rows read) and
@@ -34,6 +37,13 @@ export const COCO_SHIFT: CocoCell = [6, 7];
 export const COCO_ENTER: CocoCell = [6, 0];
 export const COCO_CLEAR: CocoCell = [6, 1];
 export const COCO_BREAK: CocoCell = [6, 2];
+
+/** The CoCo 3's four extra keys, from the host's Alt, Ctrl, F1 and F2. */
+export const COCO3_KEY_MATRIX: Record<string, CocoCell> = {
+  AltLeft: [6, 3], AltRight: [6, 3],
+  ControlLeft: [6, 4], ControlRight: [6, 4],
+  F1: [6, 5], F2: [6, 6],
+};
 
 /** Physical host keys (`event.code`) onto the matrix. */
 export const COCO_KEY_MATRIX: Record<string, CocoCell> = {
@@ -88,6 +98,11 @@ export class CocoKeyboard {
   private forcedShift: boolean | null = null;
   /** The cell the forced shift belongs to. */
   private forcedCell: CocoCell | null = null;
+  /** Keys this board adds to the matrix (the CoCo 3's). */
+  private readonly extra: Record<string, CocoCell> = {};
+
+  /** Wire more host keys into the matrix. */
+  addKeys(keys: Record<string, CocoCell>): void { Object.assign(this.extra, keys); }
 
   setCell(row: number, col: number, down: boolean): void {
     if (row < 0 || row > 6 || col < 0 || col > 7) return;
@@ -163,6 +178,11 @@ export class CocoKeyboard {
     }
     this.hostShift = event.shift;
 
+    const added = this.extra[event.code];
+    if (added) {
+      this.setCell(added[0], added[1], down);
+      return true;
+    }
     const named = COCO_KEY_MATRIX[event.code];
     if (named && !/^Key[A-Z]$/.test(event.code)) {
       this.setCell(named[0], named[1], down);

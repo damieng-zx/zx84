@@ -3,7 +3,7 @@
  * of zips) through the real ROMs, to find titles that misbehave.
  *
  *   node node_modules/tsx/dist/cli.mjs tools/coco-sweep.ts <root> <out.json> [--filter=text]
- *       [--frames=N] [--model=coco2|coco2b] [--png=dir] [--from=prev.json --status=error,stuck]
+ *       [--frames=N] [--model=coco2|coco2b|coco3] [--png=dir] [--from=prev.json --status=error,stuck]
  *
  * Each zip's first image is loaded the way the app does (fast ROM loading on):
  *   - a Program Pak (.rom/.ccc) goes in the cartridge port, which power-cycles
@@ -16,7 +16,8 @@
  *     with no directory, DOS is typed (a boot track).
  * The machine then runs for a number of frames and is sampled: the text
  * screen, the VDG mode, a BASIC error, and whether the picture still changes.
- * Needs extbas11/bas12/bas13/disk11 in COCO_ROM_DIR or mcp/.cache/coco. Not a
+ * Needs extbas11/bas12/bas13/disk11 (and coco3 for the CoCo 3) in
+ * COCO_ROM_DIR or mcp/.cache/coco. Not a
  * pass/fail test: it classifies, and a person looks at what comes out
  * (--png writes each title's last frame, and a contact sheet per folder).
  */
@@ -24,7 +25,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { CocoMachine } from '@/machines/coco/coco-machine.ts';
-import { COCO_SCREEN_HEIGHT, COCO_SCREEN_WIDTH } from '@/machines/coco/constants.ts';
+import { Coco3Machine } from '@/machines/coco/coco3-machine.ts';
 import type { CocoModel } from '@/machines/coco/models.ts';
 import { parseCocoDisk } from '@/machines/coco/services/disks.ts';
 import { cocoNameBlock, splitCocoCas } from '@/media/tape/coco-cas.ts';
@@ -58,9 +59,12 @@ const only = from
   : null;
 if (pngDir) mkdirSync(pngDir, { recursive: true });
 
-const SYSTEM = new Uint8Array(0x4000);
-SYSTEM.set(rom('extbas11.rom'), 0);
-SYSTEM.set(rom(model === 'coco2b' ? 'bas13.rom' : 'bas12.rom'), 0x2000);
+const coco3 = model === 'coco3';
+const SYSTEM = coco3 ? rom('coco3.rom') : new Uint8Array(0x4000);
+if (!coco3) {
+  SYSTEM.set(rom('extbas11.rom'), 0);
+  SYSTEM.set(rom(model === 'coco2b' ? 'bas13.rom' : 'bas12.rom'), 0x2000);
+}
 const DISK_ROM = rom('disk11.rom');
 
 const EXTS = ['.rom', '.ccc', '.cas', '.dsk', '.os9', '.vdk', '.dmk'] as const;
@@ -92,7 +96,7 @@ function view(values: Record<string, unknown>): SettingsView {
 }
 
 function boot(disk: boolean): CocoMachine {
-  const m = new CocoMachine(model, null);
+  const m = coco3 ? new Coco3Machine(null) : new CocoMachine(model, null);
   const settings = view({ 'coco-fdc': disk });
   for (const r of m.prepare(settings)) r.apply(DISK_ROM);
   m.applySettings(settings);
@@ -124,7 +128,7 @@ function awaitTape(m: CocoMachine): void {
 
 /** A cheap hash of the picture. */
 function pictureHash(m: CocoMachine): number {
-  const px = m.video.pixels32;
+  const px = new Uint32Array(m.pixels.buffer);
   let h = 2166136261;
   for (let i = 0; i < px.length; i += 7) h = Math.imul(h ^ px[i], 16777619);
   return h >>> 0;
@@ -218,7 +222,7 @@ async function runOne(folder: string, zip: string, file: string, data: Uint8Arra
       }
     }
     row.pc = m.cpu.pc;
-    row.graphics = m.vdg.graphics;
+    row.graphics = m instanceof Coco3Machine && !m.gime.cocoMode ? (m.gime.vmode & 0x80) !== 0 : m.vdg.graphics;
     row.pictures = hashes.size;
     row.screen = m.ocrScreenForMcp();
     const err = ERROR.exec(row.screen);
@@ -226,17 +230,17 @@ async function runOne(folder: string, zip: string, file: string, data: Uint8Arra
       row.status = 'error';
       row.note = `?${err[1]} ERROR`;
       if (err[2] !== undefined) {
-        const line = parseCocoBasic(m.memory.ram).find((l) => l.lineNumber === Number(err[2]));
+        const line = parseCocoBasic(m.basicRam()).find((l) => l.lineNumber === Number(err[2]));
         if (line) row.errorLine = `${line.lineNumber} ${line.text}`;
       }
     }
-    if (row.gimeWrites > 0) row.note = `${row.note ? `${row.note}; ` : ''}writes the CoCo 3 GIME (${row.gimeWrites})`;
+    if (row.gimeWrites > 0 && !coco3) row.note = `${row.note ? `${row.note}; ` : ''}writes the CoCo 3 GIME (${row.gimeWrites})`;
     else if (!row.graphics && /(^|\n)OK$/.test(row.screen) && row.pictures <= 2) row.status = 'basic';
     else if (samePc >= 19 && row.pictures === 1) { row.status = 'stuck'; row.note = `PC ${row.pc.toString(16)}`; }
     if (pngDir) {
       const name = `${folder.slice(0, 40)}--${zip}`.replace(/[^\w.-]+/g, '_').slice(0, 150);
-      writeFileSync(join(pngDir, `${name}.png`), encodePNG(m.video.pixels, COCO_SCREEN_WIDTH, COCO_SCREEN_HEIGHT));
-      thumbs.push({ folder, pixels: m.video.pixels.slice() });
+      writeFileSync(join(pngDir, `${name}.png`), encodePNG(m.pixels, m.frameWidth, m.frameHeight));
+      thumbs.push({ folder, pixels: m.pixels.slice(), width: m.frameWidth, height: m.frameHeight });
     }
   } catch (e) {
     row.status = 'crash';
@@ -248,9 +252,11 @@ async function runOne(folder: string, zip: string, file: string, data: Uint8Arra
 }
 
 /** Half-size thumbnails, 8 across, one sheet per folder. */
-const thumbs: { folder: string; pixels: Uint8Array }[] = [];
+const thumbs: { folder: string; pixels: Uint8Array; width: number; height: number }[] = [];
 function contactSheets(): void {
-  const tw = COCO_SCREEN_WIDTH / 2, th = COCO_SCREEN_HEIGHT / 2, across = 8;
+  if (thumbs.length === 0) return;
+  const { width, height } = thumbs[0];
+  const tw = width / 2, th = height / 2, across = 8;
   const byFolder = new Map<string, Uint8Array[]>();
   for (const t of thumbs) byFolder.set(t.folder, [...(byFolder.get(t.folder) ?? []), t.pixels]);
   for (const [folder, list] of byFolder) {
@@ -263,7 +269,7 @@ function contactSheets(): void {
         const ox = (i % across) * tw, oy = Math.floor(i / across) * th;
         for (let y = 0; y < th; y++) {
           for (let x = 0; x < tw; x++) {
-            const s = ((y * 2) * COCO_SCREEN_WIDTH + x * 2) * 4;
+            const s = ((y * 2) * width + x * 2) * 4;
             const d = ((oy + y) * w + ox + x) * 4;
             out.set(px.subarray(s, s + 4), d);
           }

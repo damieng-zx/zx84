@@ -1,95 +1,22 @@
 /**
- * TRS-80 Color Computer descriptor — pure metadata plus the machine factory.
+ * TRS-80 Color Computer registry entry: the descriptors (meta.ts) plus the
+ * machine factory.
  *
  * Imported only by `registry.ts`; stays headless-safe (no solid-js, no reactive
  * state).
  */
 
 import type { IScreenRenderer } from '@/display/renderer.ts';
-import type {
-  MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
-} from '@/machines/machine.ts';
+import type { MachineEntry } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { cocoModelInfo, type CocoModel } from './models.ts';
 import { CocoMachine } from './coco-machine.ts';
-import { COCO_ADD_ONS } from './add-ons.ts';
-import {
-  COCO_ACTIVE_HEIGHT, COCO_ACTIVE_WIDTH, COCO_BORDER_LEFT, COCO_BORDER_TOP,
-  COCO_PIXEL_ASPECT_X, COCO_ROM_CHIP_SIZE, COCO_SCREEN_HEIGHT, COCO_SCREEN_WIDTH,
-} from './constants.ts';
+import { Coco3Machine } from './coco3-machine.ts';
+import { cocoDescriptor } from './meta.ts';
+import { COCO_ROM_CHIP_SIZE } from './constants.ts';
+import { COCO3_ROM_SIZE } from './coco3-memory.ts';
 
-const COCO_UI: MachineUiCapabilities = {
-  hiddenPanes: ['microdrive-panel', 'mouse-panel', 'sysvar-panel', 'font-panel'],
-  // The SAM's map (services/inspect.ts).
-  memoryLayout: true,
-  // NTSC artifact colours in PMODE 4: which subcarrier phase the machine came
-  // up in (a real CoCo picks one at power-on), or none.
-  colorMapChoice: {
-    setting: 'coco-artifact',
-    options: [
-      { value: 'red-blue', label: 'Artifacts: red first', title: 'NTSC artifact colours in PMODE 4, in the phase most games ask for' },
-      { value: 'blue-red', label: 'Artifacts: blue first', title: 'NTSC artifact colours in PMODE 4, in the other phase (reset on a real CoCo until it is red)' },
-      { value: 'off', label: 'No artifacts', title: 'PMODE 4 as plain buff and black pixels, as an RGB monitor would show it' },
-    ],
-  },
-  trace: true,
-  traceModes: ['full', 'portio'],
-  accuracy: false,
-  // Drives 0-3 on the FD-500 disk controller, a Peripherals-pane option: the
-  // Drives pane shows only while it is fitted.
-  builtinDisk: true,
-  requires: { builtinDisk: 'coco-fdc' },
-  builtinDrives: 4,
-  builtinDriveLabels: ['Drive 0', 'Drive 1', 'Drive 2', 'Drive 3'],
-  peripherals: COCO_ADD_ONS,
-  // Two fixed analogue joystick ports, one fire button each: player 1 is the
-  // right joystick (JOYSTK(0) and (1)), player 2 the left.
-  joystick: true,
-  fixedJoystick: true,
-  joystickFireButtons: 1,
-  mouseTypes: [],
-  cartridge: true,
-  systemRomLabel: 'System ROM',
-  romPages: 0,
-  beeper: false,
-  soundDevices: [],
-  psgControls: [],
-  statusLeds: ['kbd', 'ear', 'load', 'dsk', 'text'],
-  keyboardBus: 'matrix',
-  tapeSound: false,
-  tapeExtensions: ['.cas', '.wav', '.zip'],
-  // 'tape-tap' downloads what the machine wrote to the cassette, as a .cas.
-  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
-  zipPolicy: 'media',
-  persistMedia: false,
-  bootDisk: false,
-  library: false,
-  memoryRegions: [],
-  charset: 'spectrum',
-  memoryMappedIo: true,
-};
-
-export function cocoDescriptor(
-  model: MachineModel,
-  _locale: MachineLocale = 'us',
-): MachineDescriptor {
-  return {
-    kind: 'coco',
-    model,
-    locale: 'us',
-    cpuFamily: 'm6809',
-    screen: {
-      width: COCO_SCREEN_WIDTH,
-      height: COCO_SCREEN_HEIGHT,
-      pixelAspectX: COCO_PIXEL_ASPECT_X,
-      activeWidth: COCO_ACTIVE_WIDTH,
-      activeHeight: COCO_ACTIVE_HEIGHT,
-      borderLeft: COCO_BORDER_LEFT,
-      borderTop: COCO_BORDER_TOP,
-    },
-    ui: { ...COCO_UI, systemRomLabel: cocoModelInfo(model).romLabel },
-  };
-}
+export { cocoDescriptor } from './meta.ts';
 
 /** Color BASIC's reset vector ($BFFE in the chip) points into its own ROM. */
 function basicResetInRom(data: Uint8Array, offset: number): boolean {
@@ -99,9 +26,10 @@ function basicResetInRom(data: Uint8Array, offset: number): boolean {
 
 export const cocoEntry = {
   kind: 'coco',
-  models: ['coco2', 'coco2b'] as const,
+  models: ['coco2', 'coco2b', 'coco3'] as const,
   descriptor: cocoDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
+    if (model === 'coco3') return new Coco3Machine(display);
     return new CocoMachine(model as CocoModel, display);
   },
   romSources(model: MachineModel) {
@@ -109,8 +37,13 @@ export const cocoEntry = {
   },
   /** Extended Color BASIC (its "EX" signature at $8000) followed by Color
    *  BASIC, or Color BASIC alone; either way the 6809 reset vector at the
-   *  top of Color BASIC points into it. */
+   *  top of Color BASIC points into it. The CoCo 3's ROM is 32K. */
   detectModelForRom(data: Uint8Array, current: MachineModel): MachineModel | null {
+    // The CoCo 3's 32K ROM: its reset vector ($FFFE) is $8C1B, in the ROM.
+    if (data.length === COCO3_ROM_SIZE) {
+      const vec = (data[0x7FFE] << 8) | data[0x7FFF];
+      return vec >= 0x8000 && vec < 0xFE00 ? 'coco3' : null;
+    }
     const chip = COCO_ROM_CHIP_SIZE;
     const keep = current === 'coco2' || current === 'coco2b' ? current : 'coco2';
     if (data.length === chip * 2 && data[0] === 0x45 && data[1] === 0x58 && basicResetInRom(data, chip)) return keep;

@@ -2,8 +2,10 @@
 
 Status: **phases 0-4 committed** on `feature/coco`, in the sibling worktree
 `F:/src/zx/zx84-coco`, rebased onto `dev` at b1788961 on 2026-12-19: phase 0
-is 8ecda2ec, phases 1-2 6ed57c03, phase 3 05a3d5c6, phase 4 1c7de033. A
-software sweep and its two fixes are uncommitted. Nothing is pushed. The 6809 core, debugger and machine base
+is 8ecda2ec, phases 1-2 6ed57c03, phase 3 05a3d5c6, phase 4 1c7de033, the
+software sweep and its two fixes f6e36c96. **Phase 5 (the CoCo 3) is
+uncommitted:** 5a-5c are done, and 5d's ALT/CTRL/F1/F2, 512K, OCR and sweep;
+5d's PAL board and token table are not, and `coco3.rom` is not on R2. Nothing is pushed. The 6809 core, debugger and machine base
 reached `dev` with the Vectrex (PR #106). Phase 0 added the 6809 HALT input
 and the MC6821 port A pin-level read-back. Phase 1 boots the CoCo 2 and 2B to
 `OK` headless; phase 2 adds the SAM's CPU rates, sound, joysticks, the
@@ -220,19 +222,72 @@ the disk controller can't both be fitted; a multi-pak is not in this plan.
 
 ### CoCo 3 (GIME)
 
-The CoCo 3 keeps the CoCo 2 underneath and adds the GIME at `FF90–FFBF`:
+The CoCo 3 keeps the CoCo 2's 6809E, two PIAs, DAC, cassette and cartridge
+port, and replaces the SAM, the VDG and the RAM decode with one custom chip,
+the GIME (`$FF90-$FFBF`, and it answers the SAM's `$FFC0-$FFDF` too). It is
+custom silicon only the CoCo 3 has, so it goes in `src/machines/coco/gime.ts`.
 
-- an 8K-page MMU with two task maps (`FFA0–FFAF`) over 128K or 512K
-- a 16-entry, 6-bit palette (`FFB0–FFBF`)
-- new video modes: 40/80-column text with attributes, and 320×192/225 in 16
-  colours and 640×192/225 in 4 colours, alongside the CoCo 2 VDG modes
-- a 12-bit timer, and its own IRQ/FIRQ sources
-- the 1.79 MHz rate, which no longer kills video
+Sources, checked 2026-12-19: Chris Lomont, *Color Computer 1/2/3 Hardware
+Programming* v0.82 (L); Sock Master's GIME register reference as reposted on
+cococommunity.net (S); the CoCo 3 ROM itself (`coco3.rom`, md5
+7233c6c429f3ce1c7392f28a933e0b6f; R); and, for timing only, the comments and
+behaviour of MAME's `trs/gime.cpp` (M; facts learned, no code taken). Where
+they disagree it says so.
 
-The GIME is custom silicon that only the CoCo 3 has, so it goes in
-`src/machines/coco/gime.ts`. The CoCo 3 ROM (`coco3.rom`, 32K, NTSC; `coco3p.rom`
-PAL) holds Color BASIC, Extended BASIC and the CoCo 3 patches. **verify**
-everything in this section before phase 5; it is from memory only.
+**Registers** (L, S agree):
+
+| Address | Name | Bits |
+| --- | --- | --- |
+| `$FF90` | INIT0 | 7 COCO (1 = CoCo 1/2 video), 6 MMUEN, 5 IEN (GIME IRQ to the CPU), 4 FEN (GIME FIRQ), 3 MC3 (`$FExx` is the constant RAM page `$7FExx`), 2 MC2 (standard SCS), 1-0 ROM map: `0x` 16K internal + 16K external, `10` 32K internal, `11` 32K external (vectors excepted) |
+| `$FF91` | INIT1 | 6 memory type (256K/64K chips), 5 TINS (timer clock: 1 = 279.365 ns, 0 = 63.695 µs, i.e. a line), 0 TR (MMU task: 0 = `$FFA0-7`, 1 = `$FFA8-F`) |
+| `$FF92` / `$FF93` | IRQENR / FIRQENR | 5 TMR, 4 HBORD, 3 VBORD, 2 EI2 (serial), 1 EI1 (keyboard: a 0 on any of PIA 0 PA0-PA6), 0 EI0 (cartridge). A read returns the sources that came in and clears them (M: and writing ANDs the pending set with the new enables) |
+| `$FF94` / `$FF95` | timer | 12 bits, MSB nibble in `$FF94`. Writing `$FF94` reloads and restarts; `$FF95` only stores. At zero it raises TMR and reloads. 0 stops it. The count runs n+2 (1986 GIME) or n+1 (1987 GIME). It also clocks text blink (every 4 underflows, S) |
+| `$FF98` | VMODE | 7 BP (1 graphics, 0 text), 5 BPI / DESCEN (composite phase invert; F1 held at reset sets it, R), 4 MOCH (monochrome composite), 3 H50, 2-0 LPR lines per row: 1, 2, 3, 8, 9, 10, 11 ("12?"), infinite (L; 001 and 010 marked "CoCo1&2") |
+| `$FF99` | VRES | 6-5 LPF: 00 192, 01 200 (shows 199, L), 11 225, 10 undefined; 4-2 HRES: graphics 16, 20, 32, 40, 64, 80, 128, 160 bytes per row; text 32/40/64/80 columns from bits 4 and 2; 1-0 CRES: 2, 4, 16 colours (graphics), attributes on (text, bit 0) |
+| `$FF9A` | border | 6-bit colour, CoCo 3 modes only |
+| `$FF9C` | VSC | vertical smooth scroll, 4 bits |
+| `$FF9D` / `$FF9E` | vertical offset | start of video = value × 8 in the 512K space (`$FF9D` × 2048 + `$FF9E` × 8). Latched at the top of the field (M). In CoCo mode only `$FF9D` bits 7-5 and `$FF9E` bits 5-0 count, plus the SAM's F0-F6 × 512 (M) |
+| `$FF9F` | horizontal offset | 7 HVEN (256-byte rows), 6-0 offset × 2 bytes |
+| `$FFA0-$FFAF` | MMU | 8K block per CPU slot, task 0 then task 1. 128K = blocks `$30-$3F` (lower numbers alias them, L); 512K = `$00-$3F`. Reads: the top two bits float. In ROM mode blocks `$3C-$3F` are ROM: the block's low two bits pick the 8K of the `$8000-$FFFF` ROM space, in any slot (Castle of Tharoggad maps `$3E`/`$3F` at `$8000` and runs its own code there). With MMUEN clear, slot n is block `$38`+n (M) |
+| `$FFB0-$FFBF` | palette | 6 bits. RGB: bit 5 R1, 4 G1, 3 B1, 2 R0, 1 G0, 0 B0 (2 bits a channel, M: level × `$55`). Composite: bits 5-4 intensity, 3-0 hue (no formula: M uses a measured table) |
+| `$FFD8` / `$FFD9` | rate | 0.89 / 1.79 MHz, and video carries on at the fast rate |
+| `$FFDE` / `$FFDF` | map type | ROM mode / all-RAM mode |
+
+**Text attribute byte** (L): 7 blink, 6 underline, 5-3 foreground
+(palette 8-15), 2-0 background (palette 0-7). Two bytes a cell, character
+then attribute; 128 characters, no semigraphics. The glyphs are in a font ROM
+**inside the GIME** (M), which we do not have.
+
+**Vectors and the boot** (R): `$FFF2-$FFFF` hold `$FEEE`, `$FEF1`, `$FEF4`,
+`$FEF7`, `$FEFA`, `$FEFD` and reset `$8C1B`. Reset writes INIT0 `$0A` and
+jumps to `$C000`, which fills the palette with `$12`, loads the MMU with
+`38 39 34 3B 3C 3D 3E 3F` / `38 30 31 32 33 3D 35 3F`, sets INIT0 `$CE`, runs
+from `$4000` (block `$34`), sets the timer to `$FFF` and `$FF98-$FF9F` to
+`00 00 00 00 0F E0 00 00` (so video starts at `$70000`, the RAM BASIC sees at
+`$0000`), copies `$8000-$BFFF`, a `DK` pak's `$C000-$DFFF` and `$E000-$FDFF`
+from ROM to RAM, goes all-RAM, puts the composite palette in, and enters
+Color BASIC at `$A027`. It never copies `$FFE0-$FFFF`, yet its interrupts work
+in all-RAM mode, so **the vectors read from the internal ROM in every mode**
+(inferred; L and S say only that they cannot be changed).
+
+**Frame** (M): 263 lines at 60 Hz, one more than the 6847. At 192 lines: 25
+top border, 192 body, 27 bottom border, 6 retrace, 13 blanking. 200 lines has
+23 top border, 225 lines 8 (M's summary only: **verify**). Field sync goes low
+at the end of the body, HS is low only in retrace. A line is 228 colour clocks,
+as on the CoCo 2. VBORD fires near the start of the first bottom-border line,
+HBORD on HS.
+
+**Power-on palette** (L): composite `12 24 0B 07 3F 1F 09 26 00 12 00 3F 00
+12 00 26` (R has the same table at `$C236`), RGB `12 36 09 24 3F 1B 2D 26 00
+12 00 3F 00 12 00 26`.
+
+**Keyboard** (L): row 6 (PA6) gains ALT (column 3), CTRL (4), F1 (5) and F2
+(6) beside ENTER, CLEAR, BREAK and SHIFT.
+
+Still open, not in any source read: which palette entries the CoCo-mode VDG
+colours come from; the 200/225-line borders; the composite colours; the
+GIME's own font (both its 32-column copy of the VDG's and the 40/80-column
+one).
 
 ---
 
@@ -651,12 +706,36 @@ drops to BASIC even when slow-loaded; Space Intruders, whose loader wants track
 
 ### Phase 5: CoCo 3
 
-- `src/machines/coco/gime.ts`: the MMU, palette, video modes, timer and
-  interrupts. Its own plan section, written after section 1's CoCo 3 facts are
-  verified against the service manual.
-- `coco3` model, 128K/512K, `coco3.rom`, 1.79 MHz, 80-column OCR, CoCo 3 keyboard
-  keys, RGB vs composite palette (CMP/RGB) option.
-- NTSC first; PAL (`coco3p.rom`) when NTSC is solid.
+Model `coco3` in the `coco` kind, built from section 1's CoCo 3 facts. A
+`Coco3Machine` subclass in `src/machines/coco/` keeps the CoCo 2's PIAs,
+keyboard, analogue board, cassette, cartridge port and FD-500, and swaps in
+`gime.ts` (registers, MMU, timer, interrupts, video) and `coco3-memory.ts` (the
+MMU decode, an if-chain like `memory.ts`). The CoCo 2 path is not touched. The
+frame is 640 pixels wide plus border: native modes fill 640 (160 colour
+clocks), the CoCo-compatible modes 512 (128 clocks) at two pixels each.
+
+- **5a: boot.** MMU and tasks, the ROM maps, the constant page, vectors from
+  the internal ROM, the timer, IRQ/FIRQ through INIT0, the palette registers,
+  and CoCo-compatible video (the 6847 core's modes drawn through the
+  palette, from `$FF9D/$FF9E` plus the SAM offset), 128K. Done when the ROM
+  boots headless to Super Extended BASIC's banner and `OK` in WIDTH 32, runs a
+  program, CLOADMs, and boots Disk BASIC with the FD-500.
+- **5b: CoCo 3 graphics.** HSCREEN modes (every HRES/CRES pair, 192/200/225
+  lines, LPR), border, vertical scroll and offsets, the horizontal virtual
+  screen, HBORD/VBORD, and the monitor setting (RGB, composite).
+- **5c: 40/80-column text.** The attribute byte, blink, underline, LPR, and the
+  GIME's own font (see open question 7).
+- **5d: the rest.** ALT, CTRL, F1 and F2 on the matrix and the on-screen
+  keyboard; 512K; the PAL board (`coco3p.rom`); Super Extended BASIC's tokens
+  in the listing; OCR for 40/80 columns; the sweep's CoCo 3 titles; ROMs on R2
+  (needs the user's go-ahead); the sheet.
+
+  Done on 2026-12-19, headless: the boot and BASIC, WIDTH 40/80 with the
+  GIME font from the 2026 decap (subethasoftware.com), HSCREEN 2, the timer,
+  the keys, 512K, the OCR, snapshots and the sheet. The sweep's 74 CoCo 3
+  titles: 54 run. Left: the PAL board, Super Extended BASIC's tokens, the
+  GIME's keyboard and cartridge interrupts, OS-9 Level Two (it waits at
+  `$FD93` for an interrupt), the R2 upload, and a browser check.
 
 ---
 

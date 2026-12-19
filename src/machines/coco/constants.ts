@@ -54,3 +54,31 @@ export const COCO_EXTBASIC_BASE = 0x8000;
 export const COCO_BASIC_BASE = 0xA000;
 export const COCO_CART_BASE = 0xC000;
 export const COCO_ROM_CHIP_SIZE = 0x2000;
+
+// ── Color Computer 3 ─────────────────────────────────────────────────────
+
+/** The GIME's field is 263 lines, one more than the 6847's, of the same 114
+ *  half-cycles. Line 0 of the frame loop is the first line of the top border:
+ *  top border, body and bottom border are always 244 lines together, then
+ *  field sync (PIA 0 CB1) is low for the 6 lines of vertical retrace and 13
+ *  lines of blanking follow. */
+export const COCO3_LINES_PER_FRAME = 263;
+export const COCO3_CLOCK_PER_FRAME = COCO_CLOCK_PER_LINE * COCO3_LINES_PER_FRAME;
+export const COCO3_TSTATES_PER_FRAME = COCO_CYCLES_PER_LINE * COCO3_LINES_PER_FRAME;
+export const COCO3_FRAME_HZ = COCO_CPU_CLOCK / COCO3_TSTATES_PER_FRAME;
+export const COCO3_VISIBLE_LINES = 244;
+export const COCO3_FS_LOW_LINE = 244;
+export const COCO3_FS_HIGH_LINE = 250;
+
+/** The frame buffer: 160 colour clocks of 4 pixels across the widest body
+ *  (640) with 64 pixels of border each side; a 128-clock body (512, and every
+ *  CoCo 1/2 mode, whose pixels are 2 wide) has 128. The pixels are half as
+ *  wide as they are tall. */
+export const COCO3_SCREEN_WIDTH = 768;
+export const COCO3_SCREEN_HEIGHT = COCO3_VISIBLE_LINES;
+export const COCO3_ACTIVE_WIDTH = 640;
+export const COCO3_BORDER_LEFT = 64;
+export const COCO3_NARROW_BORDER_LEFT = 128;
+/** The 192-line body's top border. */
+export const COCO3_BORDER_TOP = 25;
+export const COCO3_PIXEL_ASPECT_X = 0.5;

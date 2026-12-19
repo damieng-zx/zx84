@@ -14,9 +14,9 @@ const hex4 = (v: number) => v.toString(16).toUpperCase().padStart(4, '0');
 export class CocoInspection implements MachineInspection {
   constructor(private readonly machine: CocoMachine) {}
 
-  basicListing() { return parseCocoBasic(this.machine.memory.ram); }
+  basicListing() { return parseCocoBasic(this.machine.basicRam()); }
 
-  basicVars() { return parseCocoBasicVariables(this.machine.memory.ram); }
+  basicVars() { return parseCocoBasicVariables(this.machine.basicRam()); }
 
   memoryMap(): MemoryMapSnapshot {
     const m = this.machine;

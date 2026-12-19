@@ -89,6 +89,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   trs80m3: 'TRS-80 Model III',
   coco2: 'TRS-80 Color Computer 2',
   coco2b: 'TRS-80 Color Computer 2B',
+  coco3: 'Tandy Color Computer 3',
 };
 
 /**
@@ -325,6 +326,7 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('trs80m3'),
       modelEntry('coco2'),
       modelEntry('coco2b'),
+      modelEntry('coco3'),
     ],
   },
   {

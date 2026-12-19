@@ -62,7 +62,7 @@ import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
 import { cocoModelInfo, type CocoModel } from './models.ts';
 import {
   COCO_ACTIVE_LINES, COCO_BORDER_LEFT, COCO_BORDER_TOP, COCO_CLOCK_HZ,
-  COCO_CLOCK_PER_FRAME, COCO_CLOCK_PER_LINE, COCO_CPU_CLOCK, COCO_FRAME_HZ,
+  COCO_CLOCK_PER_LINE, COCO_CPU_CLOCK, COCO_FRAME_HZ,
   COCO_FS_HIGH_LINE, COCO_FS_LOW_LINE, COCO_HS_LOW_CLOCKS, COCO_LINES_PER_FRAME,
   COCO_SCREEN_HEIGHT, COCO_SCREEN_WIDTH, COCO_TEXT_COLS,
   COCO_TSTATES_PER_FRAME,
@@ -77,7 +77,7 @@ import { CocoCassette } from './cassette.ts';
 import { cocoBlkinAddress, cocoFastBlkin } from './fast-load.ts';
 import { COCO_DRIVES, CocoFd500 } from './fd500.ts';
 import { cocoDiskAuxRom } from './aux-roms.ts';
-import { cocoDescriptor } from './descriptor.ts';
+import { cocoDescriptor } from './meta.ts';
 import { createCocoServices, type CocoServices } from './services/index.ts';
 
 /** The VDG's colours with the CoCo's dark text paper: the Motorola table's
@@ -106,6 +106,11 @@ const PASTE_GAP_FRAMES = 3;
 /** After ENTER, BASIC tokenises and stores (or runs) the line before it polls
  *  the keyboard again: a key pressed sooner is lost. */
 const PASTE_ENTER_GAP_FRAMES = 15;
+/** A long line full of keywords takes Super Extended BASIC longer than that
+ *  to tokenise at 0.89 MHz: after the gap the next key also waits for a frame
+ *  in which BASIC read the keyboard (it does not while it tokenises), for up
+ *  to this many frames. */
+const PASTE_ENTER_WAIT_FRAMES = 300;
 
 /** No sound chip yet; this gives the frame loop a chip to size. */
 class NoSound {
@@ -120,7 +125,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
 
   readonly cpu = new MC6809();
   readonly sam = new Mc6883();
-  readonly memory = new CocoMemory(this.sam);
+  readonly memory: CocoMemory = this.createMemory();
   readonly pia0 = new M6820();
   readonly pia1 = new M6820();
   readonly vdg = new Mc6847();
@@ -150,7 +155,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
   private tapeFastRom = true;
   /** Color BASIC's block reader (BLKIN), or -1 for a ROM we do not know. */
   private blkinAddr = -1;
-  private cartAutostart = false;
+  protected cartAutostart = false;
 
   /** The Peripherals pane's disk controller switch. The controller is in the
    *  port once its ROM is in too (see fdcPresent). */
@@ -176,9 +181,21 @@ export class CocoMachine extends M6809MachineBase implements Machine {
   private pasteHold = 0;
   private pasteGap = 0;
   private pasteHeldEnter = false;
+  /** Frames the next key has waited for BASIC to read the keyboard. */
+  private pasteWait = 0;
+  /** Keyboard reads in the last whole frame. */
+  private lastKeyboardReads = 0;
 
   protected readonly audioChip = new NoSound();
   protected override get frameHz(): number { return COCO_FRAME_HZ; }
+  /** The field's length in lines (the CoCo 3's GIME has one more). */
+  protected get fieldLines(): number { return COCO_LINES_PER_FRAME; }
+
+  /** The board's address decode. Called while the fields are set up, before
+   *  the constructor runs: it may use `sam` and nothing else. */
+  protected createMemory(): CocoMemory { return new CocoMemory(this.sam); }
+  /** The largest Program Pak the cartridge port can show. */
+  protected get maxCartridgeBytes(): number { return 0x4000; }
 
   get descriptor(): MachineDescriptor { return cocoDescriptor(this.model); }
   get pixels(): Uint8Array { return this.video.pixels; }
@@ -296,7 +313,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     vdg.ag = (pb & 0x80) !== 0;
   }
 
-  private updateInterrupts(): void {
+  protected updateInterrupts(): void {
     this.cpu.setIRQ(this.pia0.irq);
     this.cpu.setFIRQ(this.pia1.irq);
   }
@@ -308,7 +325,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
    *  port cannot take (empty, or over 16K), or while the disk controller
    *  fills the port. */
   insertCartridge(data: Uint8Array, name: string, autostart = true): boolean {
-    if (data.length === 0 || data.length > 0x4000) return false;
+    if (data.length === 0 || data.length > this.maxCartridgeBytes) return false;
     // The disk controller fills the port (the callers say so).
     if (this.fdcPresent) return false;
     this.powerCycle(() => {
@@ -436,7 +453,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
 
   /** The reset button: the CPU, PIAs and SAM restart; RAM is kept, so Color
    *  BASIC warm-starts when its reset flag survives. */
-  private resetHardware(): void {
+  protected resetHardware(): void {
     this.cancelPaste();
     this.cassette.reset();
     this.fd500.reset();
@@ -491,7 +508,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
         this.pia0.setCA1(true);
         continue;
       }
-      if (this.nextLine >= COCO_LINES_PER_FRAME) break;
+      if (this.nextLine >= this.fieldLines) break;
       const t = base + this.nextLine * COCO_CLOCK_PER_LINE;
       if (t > now) break;
       this.lineStart(this.nextLine++);
@@ -500,7 +517,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     this.updateInterrupts();
   }
 
-  private lineStart(line: number): void {
+  protected lineStart(line: number): void {
     this.pia0.setCA1(false);
     if (this.cartAutostart) {
       this.pia1.setCB1(false);
@@ -546,9 +563,10 @@ export class CocoMachine extends M6809MachineBase implements Machine {
 
   protected runFrame(): void {
     const skipAudio = this.speedMultiplier !== 1 || this.cassette.turboActive;
-    if (!this.openFrame(COCO_CLOCK_PER_FRAME)) {
+    if (!this.openFrame(COCO_CLOCK_PER_LINE * this.fieldLines)) {
       this.cassette.frameTick(this.tapeTurboEnabled);
       this.nextLine = 0;
+      this.lastKeyboardReads = this.activity.keyboardReads;
       this.activity.keyboardReads = 0;
       this.fd500.accesses = 0;
       this.feedPaste();
@@ -700,6 +718,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     this.pasteAt = 0;
     this.pasteHold = 0;
     this.pasteGap = 0;
+    this.pasteWait = 0;
     this.keyboard.releaseAll();
   }
 
@@ -711,7 +730,12 @@ export class CocoMachine extends M6809MachineBase implements Machine {
       }
       return;
     }
-    if (this.pasteGap > 0) { this.pasteGap--; return; }
+    if (this.pasteGap > 0) {
+      if (--this.pasteGap === 0) this.pasteWait = this.pasteHeldEnter ? PASTE_ENTER_WAIT_FRAMES : 0;
+      return;
+    }
+    if (this.pasteWait > 0 && this.lastKeyboardReads === 0) { this.pasteWait--; return; }
+    this.pasteWait = 0;
     if (this.pasteAt >= this.paste.length) return;
     const ch = this.paste[this.pasteAt++];
     this.pasteHeldEnter = ch === '\n';
@@ -765,6 +789,9 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     }
     this.display?.updateTexture(this.video.pixels);
   }
+
+  /** The 64K BASIC's program lives in, as the CPU addresses it. */
+  basicRam(): Uint8Array { return this.memory.ram; }
 
   ramExportBytes(): { data: Uint8Array; filename: string } {
     return { data: this.memory.ram.slice(), filename: `${this.model}-ram.bin` };

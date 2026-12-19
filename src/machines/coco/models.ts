@@ -8,19 +8,24 @@
  * Both carry Extended Color BASIC 1.1 at $8000. The T1's lowercase is not
  * emulated: the 2B's text is drawn as the 2's (`vdgT1` is not read yet), and
  * whether the 2B's wiring and Color BASIC 1.3 ever show it is UNVERIFIED.
+ *
+ *   coco3   26-3334: the GIME in place of the SAM, VDG and RAM decode, 128K
+ *           (512K as an option), one 32K ROM (Color, Extended and Super
+ *           Extended BASIC)
  */
 
-export type CocoModel = 'coco2' | 'coco2b';
+export type CocoModel = 'coco2' | 'coco2b' | 'coco3';
 
 export function isCocoModel(model: string): model is CocoModel {
-  return model === 'coco2' || model === 'coco2b';
+  return model === 'coco2' || model === 'coco2b' || model === 'coco3';
 }
 
 export interface CocoModelInfo {
   /** Name shown in the UI. */
   readonly label: string;
   /** The system-ROM images, concatenated in this order: Extended Color BASIC
-   *  ($8000-$9FFF), then Color BASIC ($A000-$BFFF). */
+   *  ($8000-$9FFF), then Color BASIC ($A000-$BFFF); the CoCo 3's one 32K
+   *  chip. */
   readonly romSources: readonly string[];
   readonly romLabel: string;
   /** The board's VDG is the MC6847T1. Recorded only: nothing reads it yet. */
@@ -43,6 +48,13 @@ const COCO2B: CocoModelInfo = {
   vdgT1: true,
 };
 
+const COCO3: CocoModelInfo = {
+  label: 'Tandy Color Computer 3',
+  romSources: ['coco/coco3.rom'],
+  romLabel: 'System ROM (Super Extended Color BASIC)',
+  vdgT1: false,
+};
+
 export function cocoModelInfo(model: string): CocoModelInfo {
-  return model === 'coco2b' ? COCO2B : COCO2;
+  return model === 'coco3' ? COCO3 : model === 'coco2b' ? COCO2B : COCO2;
 }
