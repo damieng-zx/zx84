@@ -1,7 +1,9 @@
 import { M6809DebugService } from '@/debug/m6809/service.ts';
 import type { CartridgeSlot, MachineServices } from '@/machines/machine.ts';
 import { NativeSnapshotService, type NativeStateSpec } from '@/machines/shared/native-state.ts';
-import { SamFrameProbe } from '@/machines/shared/sam/frame-probe.ts';
+import { SamDiskProbe } from '@/machines/shared/sam/disk-probe.ts';
+import { SamDiskService } from '@/machines/shared/sam/disks.ts';
+import { DRAGON_DRIVE_LABELS } from '../meta.ts';
 import { SamInputService } from '@/machines/shared/sam/input.ts';
 import { samTapeService } from '@/machines/shared/sam/tape.ts';
 import { SingleRomService } from '@/machines/shared/single-rom-service.ts';
@@ -18,7 +20,8 @@ const STATE: NativeStateSpec = {
 };
 
 class DragonRoms extends SingleRomService<DragonMachine> {
-  override get cartridge(): CartridgeSlot {
+  override get cartridge(): CartridgeSlot | null {
+    if (this.machine.fdcPresent) return null;
     const m = this.machine;
     return {
       get name() { return m.cartridgeName; },
@@ -39,19 +42,21 @@ export interface DragonServices extends MachineServices {
   readonly tape: ReturnType<typeof samTapeService>;
   readonly snapshots: NativeSnapshotService;
   readonly inspect: DragonInspection;
-  readonly probe: SamFrameProbe<DragonMachine>;
+  readonly disks: SamDiskService;
+  readonly probe: SamDiskProbe<DragonMachine>;
 }
 
 export function createDragonServices(m: DragonMachine): DragonServices {
   const tape = samTapeService(m, 'dragon', data => parseCocoCas(restoreDragonLeaders(data)));
+  const disks = new SamDiskService(m, m.dos, DRAGON_DRIVE_LABELS, 'vdk');
   const snapshots = new NativeSnapshotService(STATE, m, () => m.host);
   return {
     media: new DragonMedia(m, tape, snapshots),
     roms: new DragonRoms(m, () => m.host),
-    tape, disks: null, snapshots,
+    tape, disks, snapshots,
     debug: new M6809DebugService(m),
     input: new SamInputService(m),
-    probe: new SamFrameProbe(m),
+    probe: new SamDiskProbe(m, m.dos),
     inspect: new DragonInspection(m),
   };
 }

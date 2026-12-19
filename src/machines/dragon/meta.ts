@@ -4,6 +4,8 @@ import {
   SAM_PIXEL_ASPECT_X, SAM_SCREEN_HEIGHT, SAM_SCREEN_WIDTH,
 } from '@/machines/shared/sam/constants.ts';
 
+export const DRAGON_DRIVE_LABELS = ['Drive 1', 'Drive 2', 'Drive 3', 'Drive 4'] as const;
+
 export const dragonDescriptor: MachineDescriptor = {
   kind: 'dragon',
   model: 'dragon32',
@@ -18,11 +20,18 @@ export const dragonDescriptor: MachineDescriptor = {
     hiddenPanes: ['microdrive-panel', 'mouse-panel', 'sysvar-panel', 'font-panel'],
     memoryLayout: true, memoryMappedIo: true, memoryRegions: [],
     trace: true, traceModes: ['full', 'portio'], accuracy: false,
-    builtinDisk: false, bootDisk: false,
+    builtinDisk: true, bootDisk: false, builtinDrives: 4,
+    builtinDriveLabels: DRAGON_DRIVE_LABELS,
+    requires: { builtinDisk: 'dragon-fdc' },
+    peripherals: [{
+      id: 'fdc', label: 'DragonDOS 1.0', category: 'storage', setting: 'dragon-fdc', fit: 'live',
+      title: 'Fit the WD2797 disk controller and drives 1–4. This replaces the cartridge and power-cycles the Dragon.',
+      romFailId: 'dragondos',
+    }],
     joystick: true, fixedJoystick: true, joystickFireButtons: 1, mouseTypes: [],
     cartridge: true, systemRomLabel: 'Dragon 32 BASIC (16K)', romPages: 0,
     beeper: false, soundDevices: [], psgControls: [],
-    statusLeds: ['kbd', 'ear', 'load', 'text'], keyboardBus: 'matrix',
+    statusLeds: ['kbd', 'ear', 'load', 'dsk', 'text'], keyboardBus: 'matrix',
     tape: 'deck', tapeSound: false, tapeExtensions: ['.cas', '.wav', '.zip'],
     saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
     zipPolicy: 'media', persistMedia: false, library: false, charset: 'spectrum',

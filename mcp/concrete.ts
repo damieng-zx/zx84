@@ -30,6 +30,10 @@ function narrow<T>(kind: Machine['kind']): T | null {
   return m && m.kind === kind ? (m as unknown as T) : null;
 }
 
+export function dragonDosFitted(): boolean {
+  return state.spec?.descriptor.ui.requires?.builtinDisk === 'dragon-fdc' && !!state.spec.services.disks?.drives.length;
+}
+
 /** The active machine as a Spectrum, or null. Spectrum-only tools use this to
  *  bail gracefully on other machines. */
 export function activeSpectrum(): Spectrum | null {
@@ -169,6 +173,7 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
   // defaults — the same ones the browser shell's settings view supplies.
   const view = {
     get<T>(key: string, fallback: T): T {
+      if (key === 'dragon-fdc') return (options.dragonDos ?? false) as T;
       if (key === 'atari-vbxe') return (options.atariVbxe ?? fallback) as T;
       if (key === 'zx8x-16k-ram') return zx8x16k as T;
       if (key === 'zx81-udg-ram') return zx81Udg as T;

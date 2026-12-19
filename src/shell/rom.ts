@@ -273,6 +273,7 @@ export async function ensure128kROM(): Promise<boolean> {
  *  Returns true on success. */
 export async function loadAuxRom(r: AuxRomRequest, isCurrent: () => boolean = () => true): Promise<boolean> {
   let data = await dbLoad(r.cacheKey);
+  if (data && r.expectedBytes !== undefined && data.length !== r.expectedBytes) data = null;
   if (!isCurrent()) return false;
   if (!data) {
     try {
@@ -280,6 +281,9 @@ export async function loadAuxRom(r: AuxRomRequest, isCurrent: () => boolean = ()
       const resp = await fetch(resolveRomSource(r.source));
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       data = new Uint8Array(await resp.arrayBuffer());
+      if (r.expectedBytes !== undefined && data.length !== r.expectedBytes) {
+        throw new Error(`Expected ${r.expectedBytes} ROM bytes, received ${data.length}`);
+      }
       await dbSave(r.cacheKey, data);
     } catch (err) {
       if (!isCurrent()) return false;

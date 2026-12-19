@@ -1,4 +1,5 @@
 import type { ChipSection } from '@/debug/chip-state.ts';
+import { wd179xLines } from '@/debug/chips/wd179x.ts';
 import { piaLines } from '@/debug/chips/m6820.ts';
 import type { DragonMachine } from './dragon-machine.ts';
 
@@ -6,7 +7,7 @@ const hx = (v: number, digits = 2) => '$' + v.toString(16).toUpperCase().padStar
 
 export function dragonChips(m: DragonMachine): ChipSection[] {
   const { sam, vdg, cassette } = m;
-  return [
+  const chips: ChipSection[] = [
     { name: 'sam', description: 'MC6883 memory and display addressing', dump: () => [
       `SAM ${hx(sam.reg, 4)} TY=${Number(sam.ty)} P1=${Number(sam.p1)} M=${sam.m} R=${sam.r}`,
       `V=${sam.v} F=${sam.f} display ${hx(sam.displayBase & 0x7FFF, 4)}, ${sam.bytesPerRow} bytes per row, ${sam.linesPerRow} lines`,
@@ -26,4 +27,9 @@ export function dragonChips(m: DragonMachine): ChipSection[] {
     { name: 'cassette', description: 'Cassette motor and signal', dump: () =>
       `Motor ${cassette.motor ? 'on' : 'off'}, block ${cassette.deck.position}, input ${Number(cassette.level)}` },
   ];
+  if (m.fdcPresent) chips.push({ name: 'fdc', description: 'DragonDOS disk controller', dump: () => [
+    `WD2797 latch $FF48 ${hx(m.dos.latch)}, drive ${m.dos.selectedDrive + 1}, NMI ${m.dos.latch & 32 ? 'enabled' : 'disabled'}`,
+    ...wd179xLines(m.dos.fdc, hx, ['1', '2', '3', '4']),
+  ].join('\n') });
+  return chips;
 }

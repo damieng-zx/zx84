@@ -4,7 +4,7 @@ import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { isZx81Class, zx8xBuiltinRamKb } from '../../src/machines/zx8x/models.ts';
 import { state, initMachine } from '../state.ts';
 import {
-  atariVbxe, zx8x16kRam, zx81MemotechHrg, zx81QuickSilvaHrg, zx81Udg128Ram, zx81UdgRam, zx81WrxHires,
+  atariVbxe, dragonDosFitted, zx8x16kRam, zx81MemotechHrg, zx81QuickSilvaHrg, zx81Udg128Ram, zx81UdgRam, zx81WrxHires,
 } from '../concrete.ts';
 import { formatStep, formatRegs, parseAddr, text, checkWatchHit } from '../format.ts';
 import { traps, resetTrap, consumeResetHit } from '../traps.ts';
@@ -135,6 +135,7 @@ export function register(server: McpServer): void {
       target: z.enum(MCP_MODELS).optional().describe('Model to switch to (omit to show current)'),
       tv: z.enum(['pal', 'ntsc']).optional().describe('Atari and Commodore 64 only: the TV standard (default PAL). Switching it builds a fresh machine'),
       vbxe: z.enum(['none', 'd640', 'd740']).optional().describe('Atari XL/XE only: fit VBXE FX 1.26a at the selected address'),
+      dragonDos: z.boolean().optional().describe('Dragon 32 only. Fit the DragonDOS 1.0 cartridge and drives 1–4.'),
       ram16k: z.boolean().optional().describe('ZX80/ZX81 only: enable or disable 16KB RAM'),
       udgRam: z.boolean().optional().describe('ZX81 only: map UDG character RAM at $3000-$3FFF'),
       udg128Ram: z.boolean().optional().describe('ZX81 only: map the 128-character UDG board at $3000-$3FFF'),
@@ -142,8 +143,9 @@ export function register(server: McpServer): void {
       memotechHrg: z.boolean().optional().describe('ZX81 only: enable the Memotech 248x192 HRG board'),
       quickSilvaHrg: z.boolean().optional().describe('ZX81 only: enable the QuickSilva 256x192 HRG board'),
     } },
-    async ({ target, tv, vbxe, ram16k, udgRam, udg128Ram, wrxHires, memotechHrg, quickSilvaHrg }) => {
-      if (!target && vbxe === undefined && tv === undefined && ram16k === undefined && udgRam === undefined && udg128Ram === undefined
+    async ({ target, tv, vbxe, dragonDos, ram16k, udgRam, udg128Ram, wrxHires, memotechHrg, quickSilvaHrg }) => {
+      const dosFitted = dragonDosFitted();
+      if (!target && dragonDos === undefined && vbxe === undefined && tv === undefined && ram16k === undefined && udgRam === undefined && udg128Ram === undefined
           && wrxHires === undefined && memotechHrg === undefined && quickSilvaHrg === undefined) {
         const ram = state.spec.kind === 'zx8x' ? ` (${zx8x16kRam() ? 16 : zx8xBuiltinRamKb(state.model)}KB RAM)` : '';
         const hires = isZx81Class(state.model)
@@ -152,7 +154,7 @@ export function register(server: McpServer): void {
           : '';
         const standard = state.locale === 'us' ? ' (NTSC)' : '';
         const board = atariVbxe();
-        return text(`Current model: ${state.model}${standard}${ram}${hires}${board === 'none' ? '' : ' VBXE $' + board.toUpperCase()}`);
+        return text(`Current model: ${state.model}${standard}${ram}${hires}${dosFitted ? ' DragonDOS 1.0' : ''}${board === 'none' ? '' : ' VBXE $' + board.toUpperCase()}`);
       }
       const next = target ?? state.model;
       const sameModel = next === state.model;
@@ -175,6 +177,7 @@ export function register(server: McpServer): void {
       const locale = tv === 'ntsc' ? 'us' : tv === 'pal' ? undefined : (sameModel ? state.locale : undefined);
       const msg = await initMachine(next, {
         locale,
+        dragonDos: dragonDos ?? (sameModel && dosFitted),
         atariVbxe: vbxe ?? (sameModel ? atariVbxe() : 'none'),
         zx8x16kRam: ram16k ?? (sameModel ? zx8x16kRam() : false),
         ...keep,

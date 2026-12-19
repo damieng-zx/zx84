@@ -87,6 +87,15 @@ const DRAGON_FUNCTIONS = [
   'STRING$', 'USR',
 ] as const;
 
+// DragonDOS 1.0 extends the two dictionaries at $DED4 and $DEBB.
+const DOS_STATEMENTS = [
+  ...DRAGON_STATEMENTS,
+  'AUTO', 'BACKUP', 'BEEP', 'BOOT', 'CHAIN', 'COPY', 'CREATE', 'DIR', 'DRIVE',
+  'DSKINIT', 'FREAD', 'FWRITE', 'ERROR', 'KILL', 'LOAD', 'MERGE', 'PROTECT',
+  'WAIT', 'RENAME', 'SAVE', 'SREAD', 'SWRITE', 'VERIFY', 'FROM', 'FLREAD', 'SWAP',
+];
+const DOS_FUNCTIONS = [...DRAGON_FUNCTIONS, 'LOF', 'FREE', 'ERL', 'ERR', 'HIMEM', 'LOC', 'FRE$'];
+
 const TOKEN_APOSTROPHE = 0x83;
 const TOKEN_ELSE = 0x84;
 const FUNCTION_PREFIX = 0xFF;
@@ -125,7 +134,8 @@ export function parseCocoBasic(ram: Uint8Array): BasicListingLine[] {
   return parseListing(ram, STATEMENTS, FUNCTIONS);
 }
 
-export function parseDragonBasic(ram: Uint8Array): BasicListingLine[] {
+export function parseDragonBasic(ram: Uint8Array, dos = false): BasicListingLine[] {
+  if (dos) return parseListing(ram, DOS_STATEMENTS, DOS_FUNCTIONS);
   return parseListing(ram, DRAGON_STATEMENTS, DRAGON_FUNCTIONS);
 }
 

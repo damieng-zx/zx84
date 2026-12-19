@@ -27,6 +27,7 @@ export class DragonMemory extends SamMemory {
     if (addr < 0xFF00) return this.cartRom[addr - 0xC000];
     if (addr < 0xFF20) return this.pia0Read(addr & 3);
     if (addr < 0xFF40) return this.pia1Read(addr & 3);
+    if (addr < 0xFF60) return this.scsRead(addr);
     if (addr >= 0xFFE0) return this.rom[addr & 0x3FFF];
     return 0xFF;
   }
@@ -40,6 +41,7 @@ export class DragonMemory extends SamMemory {
     }
     if (addr < 0xFF20) { this.pia0Write(addr & 3, value & 0xFF); return; }
     if (addr < 0xFF40) { this.pia1Write(addr & 3, value & 0xFF); return; }
+    if (addr < 0xFF60) { this.scsWrite(addr, value & 0xFF); return; }
     if (addr >= 0xFFC0 && addr < 0xFFE0) this.sam.write(addr);
   }
 }

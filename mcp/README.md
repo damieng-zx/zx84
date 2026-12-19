@@ -45,6 +45,7 @@ Reference). Each [machine sheet](../docs/machines) lists the tools, media
 formats and limits for that machine.
 
 Use `model` to switch machines. Switching always creates a fresh machine.
+For a Dragon 32 with disk drives, use `model` with `target` set to `dragon32` and `dragonDos` set to `true`. Load a `.vdk` with `load`. Drive A corresponds to DragonDOS drive 1.
 
 ## Tool Reference
 
@@ -58,7 +59,7 @@ Use `model` to switch machines. Switching always creates a fresh machine.
 | `continue` | `max_frames` (default `5000`) | Run until a breakpoint, watchpoint, trap, or reset trap hits. |
 | `registers` | | Display CPU and machine state. |
 | `set_register` | `register`, `value` | Set A/F/AF, B/C/BC, D/E/DE, H/L/HL, SP, PC, IX, or IY. |
-| `model` | `target`, `tv`, `ram16k`, `udgRam`, `udg128Ram`, `wrxHires`, `memotechHrg`, `quickSilvaHrg` (optional) | Show or switch the active model; `tv` (`pal` or `ntsc`) picks the Atari's or Commodore 64's TV standard, `ram16k` selects ZX80/ZX81 16KB RAM, while the graphics options select one mutually exclusive ZX81 hi-res device. |
+| `model` | `target`, `tv`, `dragonDos`, `ram16k`, `udgRam`, `udg128Ram`, `wrxHires`, `memotechHrg`, `quickSilvaHrg` (optional) | Show or switch the active model; `tv` (`pal` or `ntsc`) picks the Atari's or Commodore 64's TV standard, `ram16k` selects ZX80/ZX81 16KB RAM, while the graphics options select one mutually exclusive ZX81 hi-res device. |
 
 ### Memory And Symbols
 

@@ -7,8 +7,11 @@ import type { TapeBlock } from '@/media/tape/tap.ts';
 import { wavToPulseBlocks } from '@/media/tape/wav.ts';
 import { cocoLoadCommand, cocoNameBlock, parseCocoCas, splitCocoCas } from '@/media/tape/coco-cas.ts';
 import { restoreDragonLeaders } from '@/media/tape/dragon-cas.ts';
+import { parseCocoDisk } from '@/machines/shared/sam/disks.ts';
 import type { DragonMachine } from '../dragon-machine.ts';
 import { isDragonRom } from '../memory.ts';
+
+const DISK_TYPES = ['.vdk', '.dsk', '.dmk'];
 
 export class DragonMedia implements MediaService {
   constructor(
@@ -19,6 +22,7 @@ export class DragonMedia implements MediaService {
 
   accepts(): MediaTypeDescriptor[] {
     return [
+      ...(this.machine.fdcPresent ? DISK_TYPES.map(ext => ({ ext, target: 'a' })) : []),
       { ext: '.cas', target: 'tape' },
       { ext: '.wav', target: 'tape' },
       { ext: '.rom', target: 'cartridge' },
@@ -32,6 +36,25 @@ export class DragonMedia implements MediaService {
   async mount(data: Uint8Array, filename: string, target?: MediaTargetId): Promise<MountResult> {
     const name = filename.replace(/^.*[\\/]/, '');
     const ext = name.toLowerCase().split('.').pop() ?? '';
+    if (DISK_TYPES.includes('.' + ext)) {
+      if (!this.machine.fdcPresent) return { ok: false, message: 'Fit DragonDOS in the Peripherals pane first' };
+      if (ext === 'vdk' && (data[0] !== 0x64 || data[1] !== 0x6B || data.length < 12)) {
+        return { ok: false, message: 'Invalid VDK header' };
+      }
+      const drive = target?.match(/^unit:([0-3])$/);
+      const id = drive ? 'abcd'[Number(drive[1])] : target && /^[a-d]$/.test(target) ? target : 'a';
+      const parsed = parseCocoDisk(data);
+      if (typeof parsed === 'string') return { ok: false, message: `${name}: ${parsed}` };
+      const disks = this.machine.services.disks;
+      try {
+        disks.insert(id, parsed.image, name);
+        if (parsed.writeProtected) disks.setWriteProtect(id, true);
+      } catch (e) {
+        return { ok: false, message: (e as Error).message };
+      }
+      const number = 'abcd'.indexOf(id) + 1;
+      return { ok: true, target: id, message: `Drive ${number}: ${name} — type DIR ${number}` };
+    }
     if (ext === 'cas' || ext === 'wav') {
       if (ext === 'cas') data = restoreDragonLeaders(data);
       let blocks: TapeBlock[];
@@ -60,6 +83,7 @@ export class DragonMedia implements MediaService {
         }
         return { ok: true, target: 'rom', message: 'Dragon 32 BASIC loaded' };
       }
+      if (this.machine.fdcPresent) return { ok: false, message: 'Remove DragonDOS in the Peripherals pane first' };
       if (!this.machine.insertCartridge(data, name)) {
         return { ok: false, message: 'Dragon cartridges must be 1 to 16384 bytes' };
       }
