@@ -145,8 +145,8 @@ commodity silicon too (Apple II Super Serial, many 6502 boards):
 
 ## 3. Phases
 
-Each phase ends with `npx tsc --noEmit`, `npx vitest run` and
-`npm run depcheck` green.
+Each phase ends with `pnpm exec tsc --noEmit`, `pnpm exec vitest run` and
+`pnpm run depcheck` green.
 
 ### Phase 1: the motherboard boots to BASIC
 

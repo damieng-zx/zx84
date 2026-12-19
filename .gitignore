@@ -16,6 +16,7 @@ desktop.ini
 # Logs
 *.log
 npm-debug.log*
+pnpm-debug.log*
 
 # ROM files (copyrighted, must not be distributed)
 *.rom

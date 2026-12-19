@@ -130,7 +130,7 @@ drive on the same IEC bus. The island rule (`machines-are-islands` in
   each machine passing its own matrix map. (`machines-no-ui` already exempts
   `src/machines/*/ui/`, and `shared` matches that glob.)
 - This lands as a **pure refactor PR before any VIC-20 code**. The C64 behaves
-  identically, all of `tests/c64/` stays green, and `npm run depcheck` stays at 0.
+  identically, all of `tests/c64/` stays green, and `pnpm run depcheck` stays at 0.
 
 **Option B: duplicate the drive code into `vic20/`.** This is fast to start
 with, but it forks ~2,000 lines that would then have to be fixed twice. Not recommended.
@@ -165,8 +165,8 @@ Any change to a core is a separate commit with its own spec-derived tests.
 
 ## 5. Phases
 
-Each phase ends with all gates green (`npx tsc --noEmit`, `npx vitest run`,
-`npm run depcheck`) and something visible to try.
+Each phase ends with all gates green (`pnpm exec tsc --noEmit`, `pnpm exec vitest run`,
+`pnpm run depcheck`) and something visible to try.
 
 ### Phase 0: Commodore shared parts (refactor, no VIC-20 yet) — ✅ done
 §3 Option A, without the keyboard pane (that moves in Phase 2, when there is

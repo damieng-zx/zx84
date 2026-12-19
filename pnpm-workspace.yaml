@@ -1,0 +1,8 @@
+# Install scripts pnpm may run. esbuild (vite/tsx/vitest) and workerd
+# (wrangler dev/deploy) fetch their native binaries this way. sharp is only
+# miniflare's optional image binding and ships prebuilt binaries, so its
+# source-build fallback stays off.
+allowBuilds:
+  esbuild: true
+  sharp: false
+  workerd: true

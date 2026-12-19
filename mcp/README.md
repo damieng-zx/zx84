@@ -13,7 +13,7 @@ The project `.mcp.json` already registers the server:
   "mcpServers": {
     "zx84": {
       "command": "cmd",
-      "args": ["/c", "npx", "tsx", "mcp/server.ts"]
+      "args": ["/c", "pnpm", "exec", "tsx", "mcp/server.ts"]
     }
   }
 }
@@ -22,7 +22,7 @@ The project `.mcp.json` already registers the server:
 Run it directly with:
 
 ```text
-npm run mcp -- --model zx48k
+pnpm run mcp --model zx48k
 ```
 
 Every machine in the registry can be started, and the model ids are the ones

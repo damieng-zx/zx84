@@ -1,14 +1,14 @@
 /**
  * machine-images.ts — capture every machine's boot screen for its docs sheet.
  *
- *   npx tsx tools/machine-images.ts screen [model|sheet...]
- *   npx tsx tools/machine-images.ts keyboard [model|sheet...]
+ *   pnpm exec tsx tools/machine-images.ts screen [model|sheet...]
+ *   pnpm exec tsx tools/machine-images.ts keyboard [model|sheet...]
  *
  * Screens come from the machine's own frame buffer, exactly as the video
  * hardware drew it — the same picture the MCP `screenshot` tool writes, so no
  * browser is needed. Keyboards are the on-screen faces the browser renders and
  * are captured headless through tools/cdp.ts, which needs the dev server
- * (`npx vite --port 5199`) and a Chromium-family browser.
+ * (`pnpm exec vite --port 5199`) and a Chromium-family browser.
  *
  * Pictures land in docs/images/machines/; tools/add-machine-images.ts then
  * puts them into the sheets.

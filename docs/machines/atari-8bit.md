@@ -126,7 +126,7 @@ when neither board address responds. It needs no disk image.
 
 For the optional boot test, point `ATARI_DUNGEON_WALKER` at the XEX and put
 `altirraos-xl.rom` and `altirra-basic.rom` in `ATARI_ROM_DIR` or `mcp/.cache`.
-Run `npx vitest run tests/atari/vbxe` to include it alongside the synthetic
+Run `pnpm exec vitest run tests/atari/vbxe` to include it alongside the synthetic
 memory, video, blitter and snapshot tests.
 
 ## Media formats

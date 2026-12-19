@@ -7,7 +7,7 @@
  * inspected by eye.
  *
  * Usage:
- *   npx tsx tools/atari-titles.ts --manifest tools/out/atari-titles.json \
+ *   pnpm exec tsx tools/atari-titles.ts --manifest tools/out/atari-titles.json \
  *     --out tools/out/atari --frames 1200
  *
  * A manifest is `{ "titles": [{ "name", "file", "model"?, "tv"?, "frames"? }] }`.

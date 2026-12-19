@@ -1,7 +1,7 @@
 /**
  * build-mascot.ts — render Blip, the ZX84 robot mascot, from its pixel grids.
  *
- *   npm run mascot
+ *   pnpm run mascot
  *
  * Blip is pixel art: the head is a 16×16 grid so the favicon is pixel-perfect
  * at its native size, and the full-body mascot reuses that head on a 20×28

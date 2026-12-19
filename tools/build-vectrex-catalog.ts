@@ -1,7 +1,7 @@
 /**
  * Build the Vectrex software library from a TOSEC GCE Vectrex set.
  *
- *   npx tsx tools/build-vectrex-catalog.ts <GCE_Vectrex_TOSEC_*.zip>
+ *   pnpm exec tsx tools/build-vectrex-catalog.ts <GCE_Vectrex_TOSEC_*.zip>
  *
  * The set is TOSEC's distribution zip: category folders, each holding one zip
  * per image (archive.org item GCE_Vectrex_TOSEC_2012_04_23). Writes to
@@ -10,7 +10,7 @@
  *   vectrex-files/<crc32>.bin          — every image the catalogue names
  *   vectrex-files.bulk.json            — key/file pairs for `wrangler r2 bulk put`
  *
- * Upload with `npm run deploy:catalog:vectrex` (images first, then the
+ * Upload with `pnpm run deploy:catalog:vectrex` (images first, then the
  * catalogue, so a published catalogue never names a missing image).
  */
 import { createHash } from 'node:crypto';

@@ -4,7 +4,7 @@
  * The faces are Solid components drawn by the browser, so they are captured
  * headless through CDP (tools/cdp.ts) against the dev server:
  *
- *   npx tsx tools/machine-images.ts keyboard [model...]
+ *   pnpm exec tsx tools/machine-images.ts keyboard [model...]
  *
  * Each shot hides the rest of the app and pins the face's scale directly (the
  * same `--keyboard-scene-px` variable the zoomed pane sets), so the picture is
@@ -88,7 +88,7 @@ export async function captureKeyboards(shots: readonly Shot[], outDir: string): 
   // look like 23 machines without keyboards.
   const probe = await fetch(`${BASE}/`).catch(() => null);
   if (!probe?.ok) {
-    throw new Error(`No dev server at ${BASE} — start it with "npx vite --port 5199" first (set ZX84_DEV_URL to override).`);
+    throw new Error(`No dev server at ${BASE} — start it with "pnpm exec vite --port 5199" first (set ZX84_DEV_URL to override).`);
   }
   const page = await launch();
   try {

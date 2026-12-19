@@ -310,8 +310,8 @@ rest depend on the hardware:
 ### Running locally
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 Open the address Vite prints (`http://localhost:5173` by default), choose a
@@ -328,16 +328,16 @@ off.
 
 | Command | Does |
 | --- | --- |
-| `npm run dev` | Start the Vite dev server |
-| `npm test` | Run the Vitest suite (`npm run test:watch` to keep it running) |
-| `npx tsc --noEmit` | Type-check |
-| `npm run depcheck` | Enforce the architecture boundaries in `.dependency-cruiser.cjs` |
-| `npm run build` | Type-check and build for production |
-| `npm run mcp` | Start the MCP server (`npm run mcp -- --model zx128k` to pick a machine) |
-| `npm run mascot` | Regenerate the favicon and mascot images from `tools/build-mascot.ts` |
-| `npm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the software-library catalogs from ZXDB |
+| `pnpm run dev` | Start the Vite dev server |
+| `pnpm test` | Run the Vitest suite (`pnpm run test:watch` to keep it running) |
+| `pnpm exec tsc --noEmit` | Type-check |
+| `pnpm run depcheck` | Enforce the architecture boundaries in `.dependency-cruiser.cjs` |
+| `pnpm run build` | Type-check and build for production |
+| `pnpm run mcp` | Start the MCP server (`pnpm run mcp --model zx128k` to pick a machine) |
+| `pnpm run mascot` | Regenerate the favicon and mascot images from `tools/build-mascot.ts` |
+| `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the software-library catalogs from ZXDB |
 
-Run `npx tsc --noEmit`, `npm test` and `npm run depcheck` before sending a
+Run `pnpm exec tsc --noEmit`, `pnpm test` and `pnpm run depcheck` before sending a
 change; all three must pass.
 
 ### Keyboard Lab
