@@ -125,7 +125,7 @@ refused while it is fitted.
 | Memory map | ✅ | The SAM's map type, rate and display registers, and what each range holds |
 | Software library | ✗ | No catalogue yet. A local TOSEC set has been run through the sweep below |
 | Machine-specific panes | ✅ | Keyboard, the colour menu and the FD-500 switch |
-| MCP tools | ✅ | The generic tools. `type` goes through the keyboard, `ocr` returns the screen text and `basic_listing` the program. For tests and the MCP server, the ROMs go in `mcp/.cache/coco/` |
+| MCP tools | ✅ | The generic tools. `type` goes through the keyboard, `ocr` returns the screen text and `basic_listing` the program. `chip_state` dumps `sam` (the mode, display offset, rate, memory size, page and map type), `vdg` (the mode pins on PIA 1 port B), `pia0` and `pia1` with what each port and line drives, `analog` (the DAC, the multiplexer channel, SNDEN and the comparator), `cassette` and, with the FD-500 in, `fdc` (DSKREG, then the WD1793). On the CoCo 3 it adds `gime` (INIT0/INIT1, the interrupts, the timer and the video registers), `mmu` (both tasks' blocks and the ROM map) and `palette`. Nothing is read through the bus, so no interrupt flag is cleared. For tests and the MCP server, the ROMs go in `mcp/.cache/coco/` |
 
 The Keyboard pane draws the Color Computer 2's keyboard from a photograph of a
 real one: cream caps on a navy plate in a light grey case, the arrows, SHIFTs,
@@ -176,7 +176,7 @@ ENTER and CLEAR a yellower cream, and BREAK red.
 | [`tests/cores/disc-density.test.ts`](../../tests/cores/disc-density.test.ts). The WD179x takes a density set after a READ SECTOR is written, as OS-9's boot needs, and still ends a wrong-density search in RECORD NOT FOUND | Pass | 2026-12-19 |
 | [`tests/basic/coco-basic-parser.test.ts`](../../tests/basic/coco-basic-parser.test.ts). Listings and variables from memory the real ROM wrote, against its own LIST and PRINT | Pass | 2026-12-19 |
 | [`tests/coco-ocr.test.ts`](../../tests/coco-ocr.test.ts). Text codes, the TEXT overlay's ink and blanking on the booted screen, nothing in graphics | Pass | 2026-12-19 |
-| [`tests/coco3.test.ts`](../../tests/coco3.test.ts). The MMU (tasks, 128K/512K folding, the ROM maps, a 32 KB pak, the constant page, vectors), the GIME's interrupts and timer, the RGB palette, the video start address; with the real ROM, the banner, the ROM's MMU and palette, TIMER, WIDTH 32/40/80, HSCREEN 2, a warm start from all-RAM mode, a snapshot; ALT, CTRL, F1 and F2 on the matrix | Pass | 2026-12-19 |
+| [`tests/coco3.test.ts`](../../tests/coco3.test.ts). The MMU (tasks, 128K/512K folding, the ROM maps, a 32 KB pak, the constant page, vectors), the GIME's interrupts and timer, the RGB palette, the video start address; with the real ROM, the banner, the ROM's MMU and palette, TIMER, WIDTH 32/40/80, HSCREEN 2, a warm start from all-RAM mode, a snapshot; ALT, CTRL, F1 and F2 on the matrix; `chip_state`: the sections offered, task 1 named by CPU address, a pending GIME IRQ left set by a dump, the SAM bits, the FD-500 only while it is in the port | Pass | 2026-12-19 |
 | [`tests/coco-keyboard-layout.test.ts`](../../tests/coco-keyboard-layout.test.ts). Every cap presses its matrix cell; typing `PRINT 6*7` through the caps prints 42 | Pass | 2026-12-19 |
 
 ### Software sweep

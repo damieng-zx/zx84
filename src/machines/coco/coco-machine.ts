@@ -71,6 +71,8 @@ import { CocoMemory } from './memory.ts';
 import { cocoOcrResult, cocoScreenCells, cocoScreenText } from '@/ocr/coco.ts';
 import type { OcrResult } from '@/ocr/ocr.ts';
 import { COCO_CHAR_KEYS, COCO_ENTER, CocoKeyboard } from './keyboard.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { cocoChips } from './chip-dump.ts';
 import { CocoVideo } from './video.ts';
 import { CocoAnalog, cocoMuxLevel } from './analog.ts';
 import { CocoCassette } from './cassette.ts';
@@ -794,6 +796,9 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     }
     this.display?.updateTexture(this.video.pixels);
   }
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return cocoChips(this); }
 
   /** Where the TEXT overlay's grid sits in the frame, when it does not fill
    *  the descriptor's active area; the CoCo 2's always does. */

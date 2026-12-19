@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import { Coco3Machine } from '@/machines/coco/coco3-machine.ts';
+import { CocoMachine } from '@/machines/coco/coco-machine.ts';
 import { CocoFrameProbe } from '@/machines/coco/services/frame-probe.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
 import { Gime, GIME_TMR, GIME_VBORD } from '@/machines/coco/gime.ts';
@@ -601,5 +602,59 @@ describe('coco3 keyboard', () => {
     } finally {
       m.destroy();
     }
+  });
+});
+
+describe('chip_state', () => {
+  const dump = (m: Coco3Machine, name: string): string => {
+    const c = m.chips().find((s) => s.name === name);
+    if (!c) throw new Error(`no ${name} section`);
+    return c.dump();
+  };
+
+  it('offers the GIME, its MMU and palette, and the CoCo 2 chips, with no disk controller', () => {
+    expect(machine().chips().map((c) => c.name)).toEqual(['gime', 'mmu', 'palette', 'sam', 'vdg', 'pia0', 'pia1', 'analog', 'cassette']);
+  });
+
+  it('names task 1 slots by the CPU address they map, not the register index', () => {
+    // $FFA8 is task 1's slot for CPU $0000-$1FFF (Lomont, MMU registers).
+    const m = machine();
+    w(m, 0xFF90, 0x40); // MMU on
+    w(m, 0xFF91, 0x01); // task 1
+    w(m, 0xFFA8, 0x12);
+    const text = dump(m, 'mmu');
+    expect(text).toContain('task 1 mapped');
+    expect(text).toContain('task 1 $FFA8-$FFAF: $0000 $12  $2000');
+  });
+
+  it('reports pending GIME interrupts without acknowledging them', () => {
+    // A read of $FF92 clears the pending IRQs; the dump must not do that.
+    const m = machine();
+    m.gime.irqEnable = GIME_VBORD;
+    m.gime.irqPending = GIME_VBORD;
+    expect(dump(m, 'gime')).toContain('pending vertical border (VBORD)');
+    expect(m.gime.irqPending).toBe(GIME_VBORD);
+  });
+
+  it('decodes the SAM bits the CPU sets through $FFC0-$FFDF', () => {
+    // MC6883 data sheet: $FFC0 + 2n clears bit n, + 1 sets it; V2 is bit 2,
+    // F1 bit 4 (display offset $0400), TY bit 15.
+    const m = machine();
+    w(m, 0xFFC5, 0);
+    w(m, 0xFFC9, 0);
+    w(m, 0xFFDF, 0);
+    const text = dump(m, 'sam');
+    expect(text).toContain('V2-V0 4:');
+    expect(text).toContain('display offset $0400');
+    expect(text).toContain('TY 1: all RAM');
+  });
+
+  it('adds the FD-500 only while it is in the cartridge port', () => {
+    const m = new CocoMachine('coco2', null);
+    expect(m.chips().some((c) => c.name === 'fdc')).toBe(false);
+    m.fd500.romLoaded = true;
+    m.setFdcFitted(true);
+    const fdc = m.chips().find((c) => c.name === 'fdc');
+    expect(fdc?.dump()).toContain('DSKREG $FF40 $00');
   });
 });
