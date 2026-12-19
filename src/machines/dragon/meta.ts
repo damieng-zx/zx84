@@ -1,0 +1,30 @@
+import type { MachineDescriptor } from '@/machines/machine.ts';
+import {
+  SAM_ACTIVE_HEIGHT, SAM_ACTIVE_WIDTH, SAM_BORDER_LEFT, SAM_BORDER_TOP,
+  SAM_PIXEL_ASPECT_X, SAM_SCREEN_HEIGHT, SAM_SCREEN_WIDTH,
+} from '@/machines/shared/sam/constants.ts';
+
+export const dragonDescriptor: MachineDescriptor = {
+  kind: 'dragon',
+  model: 'dragon32',
+  locale: 'uk',
+  cpuFamily: 'm6809',
+  screen: {
+    width: SAM_SCREEN_WIDTH, height: SAM_SCREEN_HEIGHT, pixelAspectX: SAM_PIXEL_ASPECT_X,
+    activeWidth: SAM_ACTIVE_WIDTH, activeHeight: SAM_ACTIVE_HEIGHT,
+    borderLeft: SAM_BORDER_LEFT, borderTop: SAM_BORDER_TOP,
+  },
+  ui: {
+    hiddenPanes: ['microdrive-panel', 'mouse-panel', 'sysvar-panel', 'font-panel'],
+    memoryLayout: true, memoryMappedIo: true, memoryRegions: [],
+    trace: true, traceModes: ['full', 'portio'], accuracy: false,
+    builtinDisk: false, bootDisk: false,
+    joystick: true, fixedJoystick: true, joystickFireButtons: 1, mouseTypes: [],
+    cartridge: true, systemRomLabel: 'Dragon 32 BASIC (16K)', romPages: 0,
+    beeper: false, soundDevices: [], psgControls: [],
+    statusLeds: ['kbd', 'ear', 'load', 'text'], keyboardBus: 'matrix',
+    tape: 'deck', tapeSound: false, tapeExtensions: ['.cas', '.wav', '.zip'],
+    saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
+    zipPolicy: 'media', persistMedia: false, library: false, charset: 'spectrum',
+  },
+};

@@ -68,6 +68,25 @@ const FUNCTIONS = [
   'CVN', 'FREE', 'LOC', 'LOF', 'MKN$', 'AS',
 ] as const;
 
+// Dragon Extended BASIC has a single dictionary. Compare LIST on the
+// original ROM and https://archive.worldofdragon.org/index.php?title=Tokens
+const DRAGON_STATEMENTS = [
+  'FOR', 'GO', 'REM', "'", 'ELSE', 'IF', 'DATA', 'PRINT', 'ON', 'INPUT', 'END', 'NEXT',
+  'DIM', 'READ', 'LET', 'RUN', 'RESTORE', 'RETURN', 'STOP', 'POKE', 'CONT', 'LIST',
+  'CLEAR', 'NEW', 'DEF', 'CLOAD', 'CSAVE', 'OPEN', 'CLOSE', 'LLIST', 'SET', 'RESET',
+  'CLS', 'MOTOR', 'SOUND', 'AUDIO', 'EXEC', 'SKIPF', 'DEL', 'EDIT', 'TRON', 'TROFF',
+  'LINE', 'PCLS', 'PSET', 'PRESET', 'SCREEN', 'PCLEAR', 'COLOR', 'CIRCLE', 'PAINT',
+  'GET', 'PUT', 'DRAW', 'PCOPY', 'PMODE', 'PLAY', 'DLOAD', 'RENUM', 'TAB(', 'TO',
+  'SUB', 'FN', 'THEN', 'NOT', 'STEP', 'OFF', '+', '-', '*', '/', '^', 'AND', 'OR',
+  '>', '=', '<', 'USING',
+] as const;
+const DRAGON_FUNCTIONS = [
+  'SGN', 'INT', 'ABS', 'POS', 'RND', 'SQR', 'LOG', 'EXP', 'SIN', 'COS', 'TAN', 'ATN',
+  'PEEK', 'LEN', 'STR$', 'VAL', 'ASC', 'CHR$', 'EOF', 'JOYSTK', 'FIX', 'HEX$', 'LEFT$',
+  'RIGHT$', 'MID$', 'POINT', 'INKEY$', 'MEM', 'VARPTR', 'INSTR', 'TIMER', 'PPOINT',
+  'STRING$', 'USR',
+] as const;
+
 const TOKEN_APOSTROPHE = 0x83;
 const TOKEN_ELSE = 0x84;
 const FUNCTION_PREFIX = 0xFF;
@@ -76,7 +95,7 @@ const word = (mem: Uint8Array, addr: number): number => (mem[addr] << 8) | mem[a
 
 const hexToken = (b: number): string => `{${b.toString(16).toUpperCase().padStart(2, '0')}}`;
 
-function detokenizeLine(mem: Uint8Array, start: number, end: number): string {
+function detokenizeLine(mem: Uint8Array, start: number, end: number, statements: readonly string[], functions: readonly string[]): string {
   let text = '';
   let quoted = false;
   let comment = false;
@@ -89,19 +108,28 @@ function detokenizeLine(mem: Uint8Array, start: number, end: number): string {
       continue;
     }
     if (b === FUNCTION_PREFIX) {
-      const f = mem[++addr];
-      text += (f >= 0x80 ? FUNCTIONS[f - 0x80] : undefined) ?? hexToken(FUNCTION_PREFIX) + hexToken(f);
+      if (++addr >= end) { text += hexToken(FUNCTION_PREFIX); break; }
+      const f = mem[addr];
+      text += (f >= 0x80 ? functions[f - 0x80] : undefined) ?? hexToken(FUNCTION_PREFIX) + hexToken(f);
       continue;
     }
     // REM and ' end the tokenised part of a line: what follows stays as typed.
     if (b === 0x82 || b === TOKEN_APOSTROPHE) comment = true;
-    text += STATEMENTS[b - 0x80] ?? hexToken(b);
+    text += statements[b - 0x80] ?? hexToken(b);
   }
   return text;
 }
 
 /** Detokenise the program in `ram`, the 64K of RAM (BASIC lives below $8000). */
 export function parseCocoBasic(ram: Uint8Array): BasicListingLine[] {
+  return parseListing(ram, STATEMENTS, FUNCTIONS);
+}
+
+export function parseDragonBasic(ram: Uint8Array): BasicListingLine[] {
+  return parseListing(ram, DRAGON_STATEMENTS, DRAGON_FUNCTIONS);
+}
+
+function parseListing(ram: Uint8Array, statements: readonly string[], functions: readonly string[]): BasicListingLine[] {
   if (ram.length < 0x8000) return [];
   const start = word(ram, TXTTAB);
   const vartab = word(ram, VARTAB);
@@ -114,7 +142,7 @@ export function parseCocoBasic(ram: Uint8Array): BasicListingLine[] {
     if (next === 0) break;
     // A link must move forward and land just after its own line's 00.
     if (next <= addr + 4 || next > vartab || ram[next - 1] !== 0) break;
-    lines.push({ lineNumber: word(ram, addr + 2), text: detokenizeLine(ram, addr + 4, next - 1) });
+    lines.push({ lineNumber: word(ram, addr + 2), text: detokenizeLine(ram, addr + 4, next - 1, statements, functions) });
     addr = next;
   }
   return lines;
@@ -160,10 +188,10 @@ function stringValue(mem: Uint8Array, addr: number): string {
   return at + len <= mem.length ? String.fromCharCode(...mem.subarray(at, at + len)) : '';
 }
 
-/** The simple variables and arrays in `mem`, a 64K view of the address space
+/** The simple variables and arrays in `mem`, the Dragon or CoCo RAM
  *  (a string's text can sit anywhere in RAM). */
 export function parseCocoBasicVariables(mem: Uint8Array): BasicVariable[] {
-  if (mem.length < 0x10000) return [];
+  if (mem.length < 0x8000) return [];
   const vartab = word(mem, VARTAB);
   const arytab = word(mem, ARYTAB);
   const aryend = word(mem, ARYEND);

@@ -94,6 +94,10 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/einstein/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  dragon: {
+    Keyboard: lazy(() =>
+      import('@/machines/dragon/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   coco: {
     Peripherals: () => import('@/machines/coco/ui/add-ons.tsx').then(m => m.cocoAddOnUi),
     Keyboard: lazy(() =>

@@ -1,0 +1,48 @@
+.dragon-keyboard {
+  --u: var(--keyboard-scene-px);
+  position: relative;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.dragon-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border-radius: calc(6 * var(--u));
+  background: linear-gradient(#ebe2c9, #d5c8aa);
+  box-shadow: inset 0 1px #fff9, inset 0 -2px #a49880;
+}
+.dragon-plate {
+  background: #171612;
+  border-radius: calc(4 * var(--u));
+  box-shadow: inset 0 2px 4px #000b, 0 1px #fffa;
+}
+.dragon-key {
+  z-index: 1;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  border: 0;
+  color: #fff9de;
+  border-radius: calc(5 * var(--u));
+  background: linear-gradient(#464640, #222421 70%, #11120e);
+  box-shadow: inset 0 1px #ffffff36, 0 2px 3px #0009;
+}
+.dragon-key:hover { filter: brightness(1.25); }
+.dragon-key.pressed { filter: brightness(.78); transform: translateY(calc(2 * var(--u))); }
+.dragon-key__legend {
+  position: absolute;
+  inset: calc(2 * var(--u)) calc(4 * var(--u)) calc(6 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: linear-gradient(90deg, #373832, #282a26 45%, #343631);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.03;
+  pointer-events: none;
+}
+.dragon-key__main { font-size: calc(16 * var(--u)); }
+.dragon-key__shift { font-size: calc(12 * var(--u)); }
+.dragon-key--shifted .dragon-key__main { font-size: calc(13 * var(--u)); }
+.dragon-key--word .dragon-key__main { font-size: calc(8 * var(--u)); font-weight: bold; }
+.dragon-key--arrow .dragon-key__main { font-size: calc(19 * var(--u)); }

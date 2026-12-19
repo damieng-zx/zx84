@@ -204,4 +204,5 @@ export type MachineModel =
   | Plus4Model
   | Trs80Model
   | VectrexModel
-  | CocoModel;
+  | CocoModel
+  | 'dragon32';

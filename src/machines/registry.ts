@@ -53,6 +53,7 @@ import { atomEntry } from '@/machines/atom/descriptor.ts';
 import { plus4Entry } from '@/machines/plus4/descriptor.ts';
 import { trs80Entry } from '@/machines/trs80/descriptor.ts';
 import { vectrexEntry } from '@/machines/vectrex/descriptor.ts';
+import { dragonEntry } from '@/machines/dragon/descriptor.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
 
 /**
@@ -86,6 +87,7 @@ const entries = [
   trs80Entry,
   vectrexEntry,
   cocoEntry,
+  dragonEntry,
 ] as const satisfies readonly MachineEntry[];
 
 /** The parts catalog every consumer binds to. */

@@ -35,7 +35,7 @@ const CHROME = `
   #keyboard-panel { background: transparent !important; border: 0 !important;
     box-shadow: none !important; width: max-content !important; height: auto !important;
     position: static !important; resize: none !important; }
-  #keyboard-panel > .section-label { display: none !important; }
+  #keyboard-panel > .section-label, #keyboard-panel > .pane-dock { display: none !important; }
   #keyboard-panel > .pane-content { padding: 0 !important; overflow: visible !important; }
   #keyboard-panel .pane-content-inner { overflow: visible !important; }
   #keyboard-panel .keyboard-scene-frame { container-type: normal !important; }

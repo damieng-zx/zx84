@@ -69,6 +69,7 @@ describe('model menu', () => {
     expect(british).toHaveLength(1);
     expect(MODEL_MENU[MODEL_MENU.length - 1].label).toBe('British Obscure');
     expect((british[0].children ?? []).map(item => item.value).sort()).toEqual([
+      'dragon32',
       'einstein-tc01', 'einstein-256',
       'mtx500', 'mtx512', 'rs128',
       'lynx48', 'lynx96', 'lynx128',
@@ -78,6 +79,7 @@ describe('model menu', () => {
     ].sort());
     // The group names no maker, so each entry keeps its maker's own name.
     expect((british[0].children ?? []).map(item => item.label)).toEqual([
+      'Dragon 32',
       'Einstein TC-01', 'Einstein 256',
       'Memotech MTX500', 'Memotech MTX512', 'Memotech RS128',
       'Camputers Lynx 48K', 'Camputers Lynx 96K', 'Camputers Lynx 128K',
