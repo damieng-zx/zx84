@@ -7,7 +7,7 @@
  *   $C000-$FEFF  cartridge ROM (CTS), $FF when empty (map type 1: RAM)
  *   $FF00-$FF1F  PIA 0, its four registers mirrored
  *   $FF20-$FF3F  PIA 1, likewise
- *   $FF40-$FF5F  cartridge I/O (SCS): nothing fitted yet
+ *   $FF40-$FF5F  cartridge I/O (SCS): the disk controller when it is fitted
  *   $FF60-$FFBF  unused on a CoCo 1/2
  *   $FFC0-$FFDF  SAM control bits (write only)
  *   $FFE0-$FFFF  the vectors, read from the top of Color BASIC ($BFE0-$BFFF)
@@ -47,6 +47,11 @@ export class CocoMemory implements IMachineMemory {
   pia1Read: (reg: number) => number = () => 0xFF;
   pia1Write: (reg: number, value: number) => void = () => {};
   pia1Peek: (reg: number) => number = () => 0xFF;
+  /** The cartridge port's I/O select (SCS, $FF40-$FF5F): the disk controller
+   *  when it is fitted, else nothing ($FF). */
+  scsRead: (addr: number) => number = () => 0xFF;
+  scsWrite: (addr: number, value: number) => void = () => {};
+  scsPeek: (addr: number) => number = () => 0xFF;
 
   constructor(private readonly sam: Mc6883) {}
 
@@ -61,6 +66,7 @@ export class CocoMemory implements IMachineMemory {
     }
     if (addr < 0xFF20) return this.pia0Read(addr & 3) & 0xFF;
     if (addr < 0xFF40) return this.pia1Read(addr & 3) & 0xFF;
+    if (addr < 0xFF60) return this.scsRead(addr) & 0xFF;
     if (addr >= 0xFFE0) return this.basicRom[addr - 0xE000];
     return 0xFF;
   }
@@ -69,6 +75,7 @@ export class CocoMemory implements IMachineMemory {
     addr &= 0xFFFF;
     if (addr >= 0xFF00 && addr < 0xFF20) return this.pia0Peek(addr & 3) & 0xFF;
     if (addr >= 0xFF20 && addr < 0xFF40) return this.pia1Peek(addr & 3) & 0xFF;
+    if (addr >= 0xFF40 && addr < 0xFF60) return this.scsPeek(addr) & 0xFF;
     return this.readByte(addr);
   }
 
@@ -81,6 +88,7 @@ export class CocoMemory implements IMachineMemory {
     }
     if (addr < 0xFF20) { this.pia0Write(addr & 3, val & 0xFF); return; }
     if (addr < 0xFF40) { this.pia1Write(addr & 3, val & 0xFF); return; }
+    if (addr < 0xFF60) { this.scsWrite(addr, val & 0xFF); return; }
     if (addr >= 0xFFC0 && addr < 0xFFE0) this.sam.write(addr);
   }
 

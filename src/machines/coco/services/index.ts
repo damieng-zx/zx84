@@ -5,6 +5,7 @@ import { NativeSnapshotService } from '@/machines/shared/native-state.ts';
 import { COCO_STATE } from '../snapshots/coco-state.ts';
 import type { CocoMachine } from '../coco-machine.ts';
 import { CocoFrameProbe } from './frame-probe.ts';
+import { CocoDiskService } from './disks.ts';
 import { CocoInputService } from './input.ts';
 import { CocoMediaService } from './media.ts';
 import { CocoRomService } from './roms.ts';
@@ -14,7 +15,7 @@ export interface CocoServices extends MachineServices {
   readonly media: CocoMediaService;
   readonly roms: CocoRomService;
   readonly tape: DeckTapeService;
-  readonly disks: null;
+  readonly disks: CocoDiskService;
   readonly snapshots: NativeSnapshotService;
   readonly input: CocoInputService;
   readonly probe: CocoFrameProbe;
@@ -23,11 +24,12 @@ export interface CocoServices extends MachineServices {
 export function createCocoServices(machine: CocoMachine): CocoServices {
   const tape = cocoTapeService(machine);
   const snapshots = new NativeSnapshotService(COCO_STATE, machine, () => machine.host);
+  const disks = new CocoDiskService(machine);
   return {
-    media: new CocoMediaService(machine, tape, snapshots),
+    media: new CocoMediaService(machine, tape, snapshots, disks),
     roms: new CocoRomService(machine, () => machine.host),
     tape,
-    disks: null,
+    disks,
     snapshots,
     input: new CocoInputService(machine),
     probe: new CocoFrameProbe(machine),

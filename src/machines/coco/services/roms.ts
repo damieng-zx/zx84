@@ -11,6 +11,10 @@ class CocoCartridgeSlot implements CartridgeSlot {
   get name(): string { return this.m.cartridgeName; }
 
   insert(data: Uint8Array, name: string): void {
+    if (this.m.fdcPresent) {
+      this.m.onStatus?.('The disk controller fills the cartridge port: take it out in the Peripherals pane first');
+      return;
+    }
     if (!this.m.insertCartridge(data, name)) {
       this.m.onStatus?.(`Unsupported cartridge: ${data.length} bytes (a CoCo Program Pak is up to 16K)`);
     }

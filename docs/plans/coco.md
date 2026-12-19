@@ -1,13 +1,14 @@
 # Plan: Tandy TRS-80 Color Computer (CoCo 2, then CoCo 3)
 
-Status: **phases 1 and 2 built** (uncommitted) on `feature/coco`, in the
-sibling worktree `F:/src/zx/zx84-coco` cut from `dev` at 360e1373. The 6809
+Status: **phases 1 and 2 committed** (426c0dcb, not pushed) and **phase 3
+built** (uncommitted) on `feature/coco`, in the sibling worktree
+`F:/src/zx/zx84-coco` cut from `dev` at 360e1373. The 6809
 core, debugger and machine base reached `dev` with the Vectrex (PR #106).
 Phase 0 (committed 191a7733) added the 6809 HALT input and the MC6821 port A
 pin-level read-back. Phase 1 boots the CoCo 2 and 2B to `OK` headless; phase 2
 adds the SAM's CPU rates, sound, joysticks, the cassette, artifact colours,
-cartridges and snapshots, all tested headless against the real ROMs. Nothing
-has been checked in the browser. The ROMs are on R2 under `roms/coco/`
+cartridges and snapshots, and phase 3 the FD-500 and Disk BASIC 1.1, all tested
+headless against the real ROMs. Nothing has been checked in the browser. The ROMs are on R2 under `roms/coco/`
 (2026-12-17).
 
 When the machine lands, this file becomes `docs/machines/coco.md`, written to
@@ -188,7 +189,9 @@ The controller is a WD1793 at `FF48–FF4B`, with a write-only latch (DSKREG) at
 - bit 6: drive select 3 (the side select on double-sided drives)
 - bit 7: HALT enable
 
-**verify** the bit order.
+Checked against Disk BASIC 1.1: its drive table at `$D89D` is `01 02 04 40`,
+it ORs in `$20` and `$08` for every operation (`$D774`/`$D780`), `$10` from
+track 22 on (`$D77C`), and `$80` only inside its transfer loops.
 
 Disk BASIC reads a sector with an untimed loop: `LDA $FF4B / STA ,X+` with no
 status check. The controller **halts the CPU while DRQ is low** (when bit 7 is
@@ -345,9 +348,10 @@ Done:
 
 Open from phase 0, for the phase 3 board: the toy loop shows that the CPU
 stops after each `LDA $FF4B`, before its `STA`, so the last byte is still in A
-when the NMI arrives. **verify** how the FD-500's HALT and NMI timing lets Disk
-BASIC store that byte (HALT synchronised a cycle late? the NMI handler storing
-A?) before building the board.
+when the NMI arrives. Settled in phase 3: the 6809 now runs one instruction
+after HALT is released before it looks at the interrupt lines (UNVERIFIED on
+silicon; Disk BASIC needs it), and the board delays INTRQ by two byte times so
+the CPU has halted first. See `src/machines/coco/fd500.ts`.
 
 The original phase 0 checklist for HALT, kept for reference:
 
@@ -513,6 +517,58 @@ Left over from phase 2:
   - the JVC header-length rule (0, 1, 2, 3 and 5 header bytes);
   - DSKREG drive and side select;
   - HALT stalls the read loop until DRQ, and NMI ends it, on a hand-built sector.
+
+Done in phase 3 (uncommitted, 2026-12-19):
+
+- **The board** (`src/machines/coco/fd500.ts`, not `peripherals/`): DSKREG,
+  the WD1793 (`cores/wd179x.ts`, 18 sectors a formatted track) at `$FF48`, HALT
+  while halt enable is set and DRQ is low, INTRQ to NMI with DSKREG bit 5. Two
+  rules come from Disk BASIC's loops: INTRQ clears halt enable and holds it
+  clear until the status is read (the write loop writes DSKREG again after its
+  last byte; without this the CPU stays halted for good), and INTRQ arrives
+  64 µs after a command's last byte (the core moves bytes at once, so without
+  the delay the NMI beats the last byte's store). Each rule has a test that
+  fails without it.
+- **The 6809** (`cores/mc6809.ts`): one instruction after HALT release before
+  any interrupt; the phase 0 HALT tests were changed to match.
+- **Images** (`src/media/floppy/coco-disk.ts`, not `jvc.ts`): JVC (`.dsk`,
+  `.os9`) with the header-length rule, VDK, and DMK in a `.dsk` or `.dmk` by
+  the existing parser. Saves as JVC with the shortest header, or extended DSK
+  when the tracks differ, or HFE for an HFE disk. VDK saves as `.dsk` (JVC).
+- **Fitting**: a Peripherals-pane switch (`coco-fdc`, `add-ons.ts` and
+  `ui/add-ons.tsx`, as the MSX does its disk interface), not a cartridge
+  choice. It power-cycles; a Program Pak is refused while it is in. The Drives
+  pane (Drive 0-3, count menu) shows only while it is fitted. Disk BASIC's ROM is
+  an aux ROM (`aux-roms.ts`, `coco/disk11.rom`, cache key `coco-disk11-rom`).
+- **Blank disks**: the drive pane offers JVC "formatted" (as DSKINI0 leaves a
+  disk: every byte `$FF`, sectors at skip factor 4) and "unformatted" (no
+  tracks; DSKINI formats it).
+- **Snapshots**: an `FDC ` section with the board, the controller and the
+  drives' disks. A snapshot with the controller is refused by a machine
+  without it, and the other way round.
+- **Tests** (`tests/coco-disk.test.ts`): the JVC header rule (0-5 bytes),
+  short images, save round trips, VDK, the formatted blank; DSKREG drive, side,
+  motor and density; the read and write loops on a hand-built sector (every
+  byte, the last included; HALT only after the last byte, for the INTRQ delay;
+  no halt left after the status read); NMI gated by bit 5; and with the ROMs:
+  the banner, DSKINI0 matching the formatted blank byte for byte, SAVE/DIR/
+  LOAD/RUN, SAVEM/LOADM of five sectors on a fresh machine, drive 1, a Program
+  Pak refused, and a snapshot with a disk.
+
+Left over from phase 3:
+
+- **Browser check**: the Peripherals switch, the Drives pane and its blank
+  disks, the disk light and the floppy sound are not seen yet.
+- **Real disks**: none from outside tested (no CoCo software in the
+  collection). DMK and VDK are untested on real images.
+- **DOS / OS-9**: not tried (no OS-9 disk). Double-sided drives (bit 6 as side
+  1) are modelled but untested.
+- **UNVERIFIED**: the register mirrors (A2 and A4 ignored), DSKREG reading
+  `$FF`, NMI gated by bit 5, and what a drive does with no select line raised
+  (the controller keeps the last drive).
+- **Speed**: the controller moves bytes and steps at once, so disk access is
+  much faster than a real FD-500 (DSKINI0 takes about 16 s of machine time).
+- **Write precompensation** (bit 4) is ignored.
 
 ### Phase 4: tools and polish
 

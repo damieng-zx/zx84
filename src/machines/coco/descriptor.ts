@@ -12,16 +12,17 @@ import type {
 import type { MachineModel } from '@/models.ts';
 import { cocoModelInfo, type CocoModel } from './models.ts';
 import { CocoMachine } from './coco-machine.ts';
+import { COCO_ADD_ONS } from './add-ons.ts';
 import {
   COCO_ACTIVE_HEIGHT, COCO_ACTIVE_WIDTH, COCO_BORDER_LEFT, COCO_BORDER_TOP,
   COCO_PIXEL_ASPECT_X, COCO_ROM_CHIP_SIZE, COCO_SCREEN_HEIGHT, COCO_SCREEN_WIDTH,
 } from './constants.ts';
 
 const COCO_UI: MachineUiCapabilities = {
-  // No disk yet, and no BASIC token table for the listing panes.
+  // No BASIC token table for the listing panes yet.
   hiddenPanes: [
     'microdrive-panel', 'mouse-panel', 'sysvar-panel', 'font-panel', 'banks-panel',
-    'drive-panel', 'basic-panel', 'basic-vars-panel',
+    'basic-panel', 'basic-vars-panel',
   ],
   memoryLayout: false,
   // NTSC artifact colours in PMODE 4: which subcarrier phase the machine came
@@ -37,7 +38,13 @@ const COCO_UI: MachineUiCapabilities = {
   trace: true,
   traceModes: ['full', 'portio'],
   accuracy: false,
-  builtinDisk: false,
+  // Drives 0-3 on the FD-500 disk controller, a Peripherals-pane option: the
+  // Drives pane shows only while it is fitted.
+  builtinDisk: true,
+  requires: { builtinDisk: 'coco-fdc' },
+  builtinDrives: 4,
+  builtinDriveLabels: ['Drive 0', 'Drive 1', 'Drive 2', 'Drive 3'],
+  peripherals: COCO_ADD_ONS,
   // Two fixed analogue joystick ports, one fire button each: player 1 is the
   // right joystick (JOYSTK(0) and (1)), player 2 the left.
   joystick: true,
@@ -50,7 +57,7 @@ const COCO_UI: MachineUiCapabilities = {
   beeper: false,
   soundDevices: [],
   psgControls: [],
-  statusLeds: ['kbd'],
+  statusLeds: ['kbd', 'dsk'],
   keyboardBus: 'matrix',
   tapeSound: false,
   tapeExtensions: ['.cas', '.wav', '.zip'],

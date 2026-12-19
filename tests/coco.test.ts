@@ -63,7 +63,7 @@ const keyEvent = (code: string, k: string, extra: Partial<HostKeyEvent> = {}): H
   ({ code, key: k, shift: false, ctrl: false, alt: false, ...extra });
 
 describe('coco registration', () => {
-  it('is registered as a 6809 machine with a tape deck and no disk or port space', () => {
+  it('is registered as a 6809 machine with a tape deck, no port space, and no drives until the disk controller is in', () => {
     expect(registry).toContain(cocoEntry);
     const m = new CocoMachine('coco2', null);
     try {
@@ -71,7 +71,7 @@ describe('coco registration', () => {
       expect(m.descriptor.cpuFamily).toBe('m6809');
       expect(m.services.debug.ports).toBeNull();
       expect(m.services.tape).not.toBeNull();
-      expect(m.services.disks).toBeNull();
+      expect(m.services.disks.drives).toHaveLength(0);
     } finally {
       m.destroy();
     }

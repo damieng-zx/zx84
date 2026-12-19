@@ -32,6 +32,7 @@ import { machineCaps, machineDescriptor } from '@/state/machine-caps.ts';
 import { DISK_FORMATS, formatLabel, createBlankDisk } from '@/media/floppy/dsk.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { createBlankHfe } from '@/media/floppy/hfe.ts';
+import { blankCocoDisk, formattedCocoDisk } from '@/media/floppy/coco-disk.ts';
 import { blankC64Disk, blankC64Disk71, c64DiskImage } from '@/media/floppy/c64-disk.ts';
 import { blankD81 } from '@/media/floppy/c64-d81.ts';
 import { blankLdfDisk } from '@/media/floppy/ldf-image.ts';
@@ -305,6 +306,16 @@ const C64_D81_NEW_ITEMS = [
   { value: 'd81-0', label: 'Blank 800K D81 (formatted)' },
 ];
 
+// CoCo disks are JVC sector dumps (.dsk); the FD-500's drives are 35-track
+// single-sided 5¼". A disk can come out of the box (DSKINI formats it) or
+// already formatted, as DSKINI0 leaves one.
+const COCO_NEW_ITEMS = [
+  { value: 'coco', label: 'JVC image', children: [
+    { value: 'coco-formatted', label: 'Blank 156K SS/35T (formatted)' },
+    { value: 'coco-unformatted', label: 'Blank 156K SS/35T (unformatted)' },
+  ] },
+];
+
 // MSX-DOS disks are saved as raw .dsk sector dumps; the blank set is the
 // 3.5" pair a 1DD/2DD MSX1 drive formats, each with a valid FAT12 volume.
 const MSX_BLANKS = [
@@ -334,6 +345,8 @@ function blankForValue(value: string): { image: DskImage; label: string } | null
       label: `Blank ${ldf.tracks === 40 ? '200K' : '800K'}`,
     };
   }
+  if (value === 'coco-formatted') return { image: formattedCocoDisk(), label: 'blank.dsk' };
+  if (value === 'coco-unformatted') return { image: blankCocoDisk(), label: 'blank.dsk' };
   if (value.startsWith('msx-')) {
     const g = MSX_BLANKS[parseInt(value.slice(4))];
     return g ? { image: blankMsxDisk(g.id), label: g.label } : null;
@@ -495,6 +508,8 @@ export function DrivePane() {
     if (model === '1541') return C64_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ldf')) return LYNX_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ssd')) return DFS_NEW_ITEMS;
+    // .vdk only the CoCo takes; check it before .dmk, which it takes too.
+    if (accepts.some(t => t.ext === '.vdk')) return COCO_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.dmk')) return MSX_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.adl')) return ADFS_NEW_ITEMS;
     // .img is a FAT sector dump, unless .mgt is taken too (then it is the +D's MGT).

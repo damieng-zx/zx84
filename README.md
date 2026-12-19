@@ -38,7 +38,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Sinclair ZX Spectrum](docs/machines/zx-spectrum.md) | 16K, 48K, 128K, +2, +2A, +3 | Z80 |
 | [Sinclair ZX80 / ZX81](docs/machines/zx80-zx81.md) | ZX80, ZX81, Timex Sinclair 1000, Timex Sinclair 1500 | Z80 |
 | [Tandy TRS-80](docs/machines/trs-80.md) | Model I, Model III | Z80 |
-| Tandy TRS-80 Color Computer | Color Computer 2, 2B (in progress: tape, cartridges, sound and joysticks; no disk yet) | 6809 |
+| Tandy TRS-80 Color Computer | Color Computer 2, 2B (in progress: tape, cartridges, Disk BASIC, sound and joysticks) | 6809 |
 | [Tatung Einstein](docs/machines/tatung-einstein.md) | TC-01, 256 | Z80 |
 | [Timex Computer 2048](docs/machines/timex-computer-2048.md) | Timex Computer 2048 | Z80 |
 | [Timex Sinclair 2068](docs/machines/timex-sinclair-2068.md) | Timex Sinclair 2068, Timex Computer 2068 | Z80 |

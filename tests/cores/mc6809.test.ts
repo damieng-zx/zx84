@@ -646,7 +646,9 @@ describe('MC6809 interrupts', () => {
 // MC6809E datasheet, HALT: the CPU stops "at the end of the present
 // instruction" and stays stopped without loss of data; E and Q keep running.
 // While halted it does not respond to FIRQ or IRQ, but NMI (and RESET) are
-// latched for later response.
+// latched for later response. Leaving HALT, the next instruction runs before
+// the interrupt lines are looked at: Disk BASIC 1.1's sector loops need it
+// (see the header of src/cores/mc6809.ts). UNVERIFIED on silicon.
 describe('MC6809 HALT', () => {
   function withVectors() {
     const b = boot([0x12, 0x12, 0x12, 0x12]); // NOPs
@@ -690,7 +692,7 @@ describe('MC6809 HALT', () => {
     expect(cpu.pc).toBe(0x1001);
   });
 
-  it('an unmasked IRQ is not taken while halted, and is taken once HALT is released', () => {
+  it('an unmasked IRQ is not taken while halted, and is taken one instruction after release', () => {
     const { cpu } = withVectors();
     cpu.cc = 0; cpu.setIRQ(true);
     cpu.setHALT(true);
@@ -698,6 +700,9 @@ describe('MC6809 HALT', () => {
     expect(stepCycles(cpu)).toBe(1);
     expect(cpu.pc).toBe(0x1000);
     cpu.setHALT(false);
+    expect(cpu.interruptPending()).toBe(false);
+    expect(stepCycles(cpu)).toBe(2); // the NOP at $1000
+    expect(cpu.pc).toBe(0x1001);
     expect(stepCycles(cpu)).toBe(19);
     expect(cpu.pc).toBe(0x3800);
   });
@@ -711,7 +716,7 @@ describe('MC6809 HALT', () => {
     expect(cpu.s).toBe(0x8000);
   });
 
-  it('an NMI edge during HALT is latched and taken on release', () => {
+  it('an NMI edge during HALT is latched and taken one instruction after release', () => {
     const { cpu } = withVectors();
     cpu.nmiArmed = true; cpu.cc = 0;
     cpu.setHALT(true);
@@ -721,6 +726,16 @@ describe('MC6809 HALT', () => {
     expect(cpu.pc).toBe(0x1000);
     expect(cpu.nmiPending).toBe(true);
     cpu.setHALT(false);
+    expect(stepCycles(cpu)).toBe(2); // the NOP at $1000
+    expect(cpu.pc).toBe(0x1001);
+    expect(stepCycles(cpu)).toBe(19);
+    expect(cpu.pc).toBe(0x3C00);
+  });
+
+  it('an NMI already pending when no HALT intervened is taken at once', () => {
+    const { cpu } = withVectors();
+    cpu.nmiArmed = true; cpu.cc = 0;
+    cpu.nmi();
     expect(stepCycles(cpu)).toBe(19);
     expect(cpu.pc).toBe(0x3C00);
   });
@@ -731,9 +746,8 @@ describe('MC6809 HALT', () => {
     // data read drops it, and HALT follows DRQ (HALT = !DRQ) from the loop
     // on. 30 cycles after the last byte INTRQ fires; the board then drops HALT
     // and pulses NMI. HALT acts at the end of the present instruction, so the
-    // CPU stops after each LDA, before its STA: the last byte is still in A
-    // when the NMI is taken. (Whether the real FD-500 lets that STA run first
-    // is the board's timing, settled in phase 3, not the CPU's.)
+    // CPU stops after each LDA, before its STA; on release the STA runs
+    // before the NMI is looked at, so the last byte is stored too.
     const program = [0x10, 0xCE, 0x80, 0x00, 0x8E, 0x20, 0x00, 0xB6, 0xFF, 0x4B, 0xA7, 0x80, 0x20, 0xF9];
     const { cpu, mem } = boot(program);
     mem[0xFFFC] = 0x3C; mem[0xFFFD] = 0x00;
@@ -762,9 +776,8 @@ describe('MC6809 HALT', () => {
       cpu.step();
     }
     expect(cpu.pc).toBe(0x3C00);
-    expect(Array.from(mem.subarray(0x2000, 0x2004))).toEqual([0xA1, 0xB2, 0xC3, 0x00]);
-    expect(cpu.a).toBe(0xD4);
-    expect(cpu.x).toBe(0x2003);
+    expect(Array.from(mem.subarray(0x2000, 0x2004))).toEqual([0xA1, 0xB2, 0xC3, 0xD4]);
+    expect(cpu.x).toBe(0x2004);
   });
 });
 

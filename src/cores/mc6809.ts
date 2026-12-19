@@ -54,9 +54,15 @@
  * halted (BA = BS = 1); each halted cycle shows $FFFF here, like a dead cycle,
  * so a machine that times its chips off the bus hooks still sees every cycle.
  * The CoCo's disk controller uses HALT to hold the CPU until the FDC raises
- * DRQ. UNVERIFIED: HALT taking effect from inside SYNC or CWAI (modelled: yes,
- * it holds the wait state as it is), HALT during HCF (modelled: ignored), and
- * no extra cycle on release.
+ * DRQ. Leaving HALT, the CPU runs the next instruction before it looks at
+ * the interrupt lines, so an NMI that arrived while it was halted is taken one
+ * instruction late. Disk BASIC 1.1 needs this: the controller's INTRQ both
+ * releases HALT and raises NMI after a sector's last byte, and the instruction
+ * that stores that byte ($D884 STB ,X+, after LDB $FF4B) has to run before
+ * the NMI handler takes the transfer loop away. UNVERIFIED on silicon, as are
+ * HALT taking effect from inside SYNC or CWAI (modelled: yes, it holds the wait
+ * state as it is), HALT during HCF (modelled: ignored), and no extra cycle on
+ * release.
  *
  * The core never calls back into the machine.
  */
@@ -140,6 +146,10 @@ export class MC6809 {
   nmiArmed = false;
   /** Level-sensitive HALT input (true = asserted, i.e. the pin is low). */
   haltLine = false;
+  /** The CPU was halted at the last step: the next one fetches an instruction
+   *  without looking at the interrupt lines (see the header). Not saved: a
+   *  restored CPU with HALT asserted is taken to have been halted. */
+  private resumeFetch = false;
 
   state: M6809State = M6809State.Run;
   /** The address the bus shows next while halted-and-catching-fire. */
@@ -173,6 +183,7 @@ export class MC6809 {
     this.irqLine = this.firqLine = false;
     this.nmiPending = false;
     this.nmiArmed = false;
+    this.resumeFetch = false;
     // RESET does not release HALT: the line is the board's. Leave it as set.
     this.state = M6809State.Run;
     this.hcfAddress = 0;
@@ -193,7 +204,7 @@ export class MC6809 {
   /** Whether the next `step()` enters an interrupt rather than running the
    *  instruction at pc. */
   interruptPending(): boolean {
-    if (this.halted || this.state === M6809State.Hcf || this.state === M6809State.Sync) return false;
+    if (this.halted || this.resumeFetch || this.state === M6809State.Hcf || this.state === M6809State.Sync) return false;
     return this.nmiPending
       || (this.firqLine && (this.cc & CC_F) === 0)
       || (this.irqLine && (this.cc & CC_I) === 0);
@@ -533,7 +544,11 @@ export class MC6809 {
   // ── Execution ───────────────────────────────────────────────────────────
   /** Run one instruction, one interrupt entry, or one wait cycle. */
   step(): void {
-    if (this.halted) { this.dead(); return; }
+    if (this.halted) {
+      this.dead();
+      if (this.state === M6809State.Run) this.resumeFetch = true;
+      return;
+    }
     switch (this.state) {
       case M6809State.Hcf:
         this.read(this.hcfAddress);
@@ -567,16 +582,16 @@ export class MC6809 {
         break;
     }
 
-    if (this.nmiPending) {
+    if (this.resumeFetch) {
+      this.resumeFetch = false;
+    } else if (this.nmiPending) {
       this.nmiPending = false;
       this.takeInterrupt(VEC_NMI, true, CC_I | CC_F);
       return;
-    }
-    if (this.firqLine && !(this.cc & CC_F)) {
+    } else if (this.firqLine && !(this.cc & CC_F)) {
       this.takeInterrupt(VEC_FIRQ, false, CC_I | CC_F);
       return;
-    }
-    if (this.irqLine && !(this.cc & CC_I)) {
+    } else if (this.irqLine && !(this.cc & CC_I)) {
       this.takeInterrupt(VEC_IRQ, true, CC_I);
       return;
     }
@@ -1028,5 +1043,6 @@ export class MC6809 {
     this.irqLine = r.bool(); this.firqLine = r.bool(); this.nmiPending = r.bool(); this.nmiArmed = r.bool();
     this.state = r.u8() as M6809State; this.hcfAddress = r.u16();
     this.haltLine = r.bool();
+    this.resumeFetch = this.haltLine && this.state === M6809State.Run;
   }
 }

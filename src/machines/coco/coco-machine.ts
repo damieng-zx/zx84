@@ -36,7 +36,10 @@
  * ($A0F6) restarts into the cartridge, so here CART rises once a line while
  * an autostart pak is in.
  *
- * Not fitted yet: the disk controller.
+ * The FD-500 disk controller (fd500.ts) is a cartridge too: fitted, it fills
+ * the port, Disk BASIC sits in the $C000 window, and its WD1793 and drive latch
+ * answer in the port's I/O space ($FF40-$FF5F). Extended BASIC's cold start
+ * finds Disk BASIC by the "DK" at $C000 ($80A9), so it has no CART line.
  */
 
 import { MC6809 } from '@/cores/mc6809.ts';
@@ -53,8 +56,9 @@ import { M6809Trace } from '@/debug/m6809/trace.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
-  BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
+  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
+import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
 import { cocoModelInfo, type CocoModel } from './models.ts';
 import {
   COCO_ACTIVE_LINES, COCO_BORDER_LEFT, COCO_BORDER_TOP, COCO_CLOCK_HZ,
@@ -68,6 +72,8 @@ import { COCO_CHAR_KEYS, COCO_ENTER, CocoKeyboard } from './keyboard.ts';
 import { CocoVideo } from './video.ts';
 import { CocoAnalog, cocoMuxLevel } from './analog.ts';
 import { CocoCassette } from './cassette.ts';
+import { COCO_DRIVES, CocoFd500 } from './fd500.ts';
+import { cocoDiskAuxRom } from './aux-roms.ts';
 import { cocoDescriptor } from './descriptor.ts';
 import { createCocoServices, type CocoServices } from './services/index.ts';
 
@@ -119,6 +125,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
   readonly video = new CocoVideo();
   readonly analog = new CocoAnalog();
   readonly cassette = new CocoCassette(COCO_CLOCK_HZ);
+  readonly fd500 = new CocoFd500(this.cpu);
   readonly mixer = new AudioMixer(COCO_CLOCK_HZ);
   readonly audio = new Audio();
   display: IScreenRenderer | null;
@@ -135,6 +142,12 @@ export class CocoMachine extends M6809MachineBase implements Machine {
    *  pulses CART to start itself. */
   cartridgeName = '';
   private cartAutostart = false;
+
+  /** The Peripherals pane's disk controller switch. The controller is in the
+   *  port once its ROM is in too (see fdcPresent). */
+  fdcFitted = false;
+  /** Drives on the controller's cable (the Drives pane's count). */
+  driveCount = COCO_DRIVES;
 
   /** Per-frame activity for the frame probe. */
   readonly activity = { keyboardReads: 0 };
@@ -207,6 +220,9 @@ export class CocoMachine extends M6809MachineBase implements Machine {
       pia0.write(reg, value);
       this.updateSound();
     };
+    memory.scsRead = (addr) => (this.fdcPresent ? this.fd500.read(addr, this.clock) : 0xFF);
+    memory.scsPeek = (addr) => (this.fdcPresent ? this.fd500.peek(addr) : 0xFF);
+    memory.scsWrite = (addr, value) => { if (this.fdcPresent) this.fd500.write(addr, value, this.clock); };
     memory.pia1Read = (reg) => { this.drivePia1Pins(); return pia1.read(reg); };
     memory.pia1Peek = (reg) => { this.drivePia1Pins(); return pia1.peek(reg); };
     memory.pia1Write = (reg, value) => {
@@ -280,9 +296,12 @@ export class CocoMachine extends M6809MachineBase implements Machine {
 
   // ── Cartridge port ────────────────────────────────────────────────────
   /** Plug in a Program Pak and power-cycle. Returns false for an image the
-   *  port cannot take (empty, or over 16K). */
+   *  port cannot take (empty, or over 16K), or while the disk controller
+   *  fills the port. */
   insertCartridge(data: Uint8Array, name: string, autostart = true): boolean {
     if (data.length === 0 || data.length > 0x4000) return false;
+    // The disk controller fills the port (the callers say so).
+    if (this.fdcPresent) return false;
     this.powerCycle(() => {
       this.memory.insertCartridge(data);
       this.cartridgeName = name;
@@ -293,6 +312,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
   }
 
   ejectCartridge(): void {
+    if (this.fdcPresent) return;
     this.powerCycle(() => {
       this.memory.ejectCartridge();
       this.cartridgeName = '';
@@ -310,6 +330,49 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     this.memory.ram.fill(0);
     this.reset();
     if (wasActive) void this.start();
+  }
+
+  // ── Disk controller ───────────────────────────────────────────────────
+  /** The controller is in the cartridge port: switched on, with its ROM. */
+  get fdcPresent(): boolean { return this.fdcFitted && this.fd500.romLoaded; }
+
+  /** Plug the controller in or take it out, with the power off: Extended
+   *  BASIC only looks for Disk BASIC at a cold start. Fitting it takes out
+   *  any Program Pak. */
+  setFdcFitted(on: boolean): void {
+    if (on === this.fdcFitted) return;
+    this.powerCycle(() => {
+      this.fdcFitted = on;
+      if (on) { this.cartridgeName = ''; this.cartAutostart = false; }
+      this.syncCartridgePort();
+    });
+  }
+
+  /** Disk BASIC's ROM has arrived. */
+  loadDiskRom(data: Uint8Array): void {
+    this.fd500.loadRom(data);
+    this.syncCartridgePort();
+  }
+
+  /** Put Disk BASIC in the $C000 window while the controller is in. */
+  private syncCartridgePort(): void {
+    if (this.fdcPresent) this.memory.insertCartridge(this.fd500.rom);
+    else if (this.cartridgeName === '') this.memory.ejectCartridge();
+  }
+
+  /** Configure the controller from settings; its ROM is returned for the
+   *  shell to fetch before the machine is reset. */
+  prepare(view: SettingsView): AuxRomRequest[] {
+    this.driveCount = resolveDriveCount(view, 'coco', COCO_DRIVES);
+    const fdc = this.fd500.fdc;
+    for (let u = 0; u < COCO_DRIVES; u++) {
+      fdc.connected[u] = u < this.driveCount;
+      fdc.writeProtect[u] = view.get(`write-protect-${'abcd'[u]}`, false);
+    }
+    this.fdcFitted = view.get('coco-fdc', false);
+    if (this.fdcFitted) { this.cartridgeName = ''; this.cartAutostart = false; }
+    this.syncCartridgePort();
+    return this.fdcFitted && !this.fd500.romLoaded ? [cocoDiskAuxRom(this)] : [];
   }
 
   // ── Joysticks ─────────────────────────────────────────────────────────
@@ -338,6 +401,9 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     this.audio.setVolume(view.get('volume', 70) / 100);
     const artifact = view.get<string>('coco-artifact', 'red-blue');
     this.video.artifact = artifact === 'off' || artifact === 'blue-red' ? artifact : 'red-blue';
+    // The pane's reset turns the switch off under a fitted controller: take it
+    // out (fitting is prepare()'s job, as it needs the ROM).
+    if (this.fdcFitted && !view.get('coco-fdc', false)) this.setFdcFitted(false);
   }
 
   setBorderSize(mode: BorderMode): void {
@@ -361,6 +427,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
   private resetHardware(): void {
     this.cancelPaste();
     this.cassette.reset();
+    this.fd500.reset();
     this.sam.reset();
     this.pia0.reset();
     this.pia1.reset();
@@ -441,6 +508,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
    *  events and interrupt lines brought up to date. */
   private stepCpu(): void {
     this.cpu.step();
+    if (this.fdcPresent) this.fd500.tick(this.clock);
     this.runLineEvents();
   }
 
@@ -456,6 +524,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     if (!this.openFrame(COCO_CLOCK_PER_FRAME)) {
       this.nextLine = 0;
       this.activity.keyboardReads = 0;
+      this.fd500.accesses = 0;
       this.feedPaste();
     }
     this.memWatchHit = null;
@@ -497,7 +566,8 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     return [crc32(this.memory.extBasicRom), crc32(this.memory.basicRom)];
   }
 
-  /** Write the machine's sections. The cassette is not state. */
+  /** Write the machine's sections. The cassette is not state; the disks are,
+   *  when the controller is in (a disk mid-write must match its controller). */
   saveState(w: StateWriter, _withMedia: boolean): void {
     this.completeFrame();
     w.section('CPU ', () => this.cpu.saveState(w));
@@ -520,6 +590,13 @@ export class CocoMachine extends M6809MachineBase implements Machine {
       }
     });
     w.section('JOY ', () => this.analog.saveState(w));
+    w.section('FDC ', () => {
+      w.bool(this.fdcPresent);
+      if (!this.fdcPresent) return;
+      w.u32(crc32(this.fd500.rom));
+      this.fd500.saveState(w);
+      this.services.disks.saveState(w);
+    });
   }
 
   /** Restore a state written by {@link saveState}. The frame loop must be stopped. */
@@ -549,6 +626,18 @@ export class CocoMachine extends M6809MachineBase implements Machine {
       }
     }
     this.analog.loadState(r.section('JOY '));
+    {
+      const s = r.section('FDC ');
+      if (s.bool()) {
+        if (!this.fdcPresent) throw new Error('This snapshot has the disk controller in: fit it in the Peripherals pane first');
+        s.u32(); // Disk BASIC's CRC: a different ROM is the user's choice, as for the system ROM
+        this.fd500.loadState(s);
+        this.services.disks.loadState(s);
+      } else if (this.fdcPresent) {
+        throw new Error('This snapshot was taken without the disk controller: take it out in the Peripherals pane first');
+      }
+      this.syncCartridgePort();
+    }
     this.updateVdgPins();
     this.updateSound();
     this.cassette.motor = this.pia1.ca2;
@@ -651,11 +740,13 @@ export function cocoCodeToAscii(code: number): string {
 }
 
 const PIA_REGS = ['DA', 'CRA', 'DB', 'CRB'];
+const FDC_REGS = ['STATUS', 'TRACK', 'SECTOR', 'DATA'];
 
 /** Portio-trace names for the CoCo's I/O page. */
 function cocoIoLabel(addr: number): string {
   if (addr >= 0xFF00 && addr < 0xFF20) return `PIA0.${PIA_REGS[addr & 3]}`;
   if (addr >= 0xFF20 && addr < 0xFF40) return `PIA1.${PIA_REGS[addr & 3]}`;
+  if (addr >= 0xFF40 && addr < 0xFF60) return (addr & 8) === 0 ? 'DSKREG' : `FDC.${FDC_REGS[addr & 3]}`;
   if (addr >= 0xFFC0 && addr < 0xFFE0) return 'SAM';
   return '';
 }
