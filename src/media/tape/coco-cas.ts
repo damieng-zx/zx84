@@ -47,14 +47,22 @@ const NAME_GAP = Math.round(TAPE_REF_HZ * 0.5);
  *  most of the next file's leader and the reader misses its name block. */
 const FILE_GAP = Math.round(TAPE_REF_HZ * 1);
 
-/** One block as it sits in the image. */
+/** One block as it sits in the image. A recording can slip by a bit or
+ *  two, leaving blocks off byte alignment; the ROM finds them anyway (it
+ *  hunts for the sync byte bit by bit), so the exact place is kept in bits,
+ *  and the byte offsets are rounded outwards. */
 export interface CocoCasBlock {
   /** Offset of its leader (or of the sync byte when it has none). */
   start: number;
-  /** Offset of its sync byte. */
+  /** Offset of the byte its sync byte starts in. */
   sync: number;
   /** Offset just past its checksum, and its trailing `$55` if there is one. */
   end: number;
+  /** Bit offset of the sync byte (bit 0 of byte n is bit 8n; bits go to tape
+   *  LSB first). */
+  syncBit: number;
+  /** Bit offset just past the checksum. */
+  endBit: number;
   type: number;
   data: Uint8Array;
   checksumOk: boolean;
@@ -71,32 +79,100 @@ export interface CocoCasFile {
   load: number;
 }
 
+/** The eight bits from bit offset `bit`, LSB first; -1 past the end. */
+function bitsAt(data: Uint8Array, bit: number): number {
+  const at = bit >> 3;
+  if (at >= data.length) return -1;
+  const shift = bit & 7;
+  if (shift === 0) return data[at];
+  if (at + 1 >= data.length) return -1;
+  return ((data[at] | (data[at + 1] << 8)) >> shift) & 0xFF;
+}
+
+/** One bit, or -1 past the end. */
+function bitAt(data: Uint8Array, bit: number): number {
+  return bit >> 3 < data.length ? (data[bit >> 3] >> (bit & 7)) & 1 : -1;
+}
+
+/** Leader is the 1-0 tone, at any alignment: bits that alternate. */
+const LEADER_BITS = 16;
+/** Bits a slip may leave between the leader and the sync byte. */
+const LEADER_SLACK = 16;
+
+/** True when `[from, to)` alternates 1-0. */
+function alternates(data: Uint8Array, from: number, to: number): boolean {
+  for (let b = from + 1; b < to; b++) if (bitAt(data, b) === bitAt(data, b - 1)) return false;
+  return true;
+}
+
+/** Where the leader before a sync byte at `syncBit` starts: LEADER_BITS of
+ *  1-0 ending within LEADER_SLACK bits of it, extended back as far as it
+ *  goes, not before `floor`. -1 when there is none. */
+function leaderBefore(data: Uint8Array, syncBit: number, floor: number): number {
+  for (let gap = 0; gap <= LEADER_SLACK; gap++) {
+    const to = syncBit - gap;
+    const from = to - LEADER_BITS;
+    if (from < floor) return -1;
+    if (!alternates(data, from, to)) continue;
+    let start = from;
+    while (start - 1 >= floor && bitAt(data, start - 1) !== bitAt(data, start)) start--;
+    return start;
+  }
+  return -1;
+}
+
 /**
- * The blocks in an image, in order. A block starts where a run of leader
- * bytes meets the sync byte; bytes that make no block (a cut-off end) are
- * left out of the list but still play.
+ * The blocks in an image, in order, as Color BASIC reads them. The reader
+ * hunts bit by bit for the `$3C` sync byte, then takes the type, the length,
+ * the data and the checksum from there. Within a file it hunts from just
+ * after the last block's checksum, so the next sync byte at any bit offset is
+ * the next block, leader or none (some tapes run their blocks back to back).
+ * A file's name block, and the data after it, are found only after a leader
+ * (CSRDON syncs on the 1-0 tone first), so there the sync byte needs leader
+ * before it: alternating bits, at any alignment, ending a few bits before it
+ * (a recording can drop a bit in the last leader byte). Bytes that make no
+ * block (a cut-off end) are left out of the list but still play.
  */
 export function splitCocoCas(data: Uint8Array): CocoCasBlock[] {
   const blocks: CocoCasBlock[] = [];
-  let i = 0;
-  while (i < data.length) {
-    const start = i;
-    while (i < data.length && data[i] === COCO_CAS_LEADER) i++;
-    if (i >= data.length) break;
-    if (data[i] !== COCO_CAS_SYNC) { i++; continue; }
-    const sync = i;
-    if (sync + 2 >= data.length) break;
-    const type = data[sync + 1];
-    const len = data[sync + 2];
-    const body = sync + 3;
-    if (body + len >= data.length) break;
+  const bits = data.length * 8;
+  let bit = 0;
+  // The last block's checksum end, and its end with its trailing $55: the
+  // trailer stays the last block's, but may be the only leader before the next.
+  let prevEnd = 0;
+  let floor = 0;
+  // The tape's start, and after a name block or an end-of-file block: CSRDON.
+  let needLeader = true;
+  while (bit + 24 <= bits) {
+    if (bitsAt(data, bit) !== COCO_CAS_SYNC || (needLeader && leaderBefore(data, bit, prevEnd) < 0)) {
+      bit++;
+      continue;
+    }
+    const syncBit = bit;
+    const type = bitsAt(data, syncBit + 8);
+    const len = bitsAt(data, syncBit + 16);
+    const checksumBit = syncBit + 24 + 8 * len;
+    if (len < 0 || checksumBit + 8 > bits) break;
     let sum = (type + len) & 0xFF;
-    for (let k = 0; k < len; k++) sum = (sum + data[body + k]) & 0xFF;
-    let end = body + len + 1;
-    const checksumOk = data[body + len] === sum;
-    if (end < data.length && data[end] === COCO_CAS_LEADER) end++;
-    blocks.push({ start, sync, end, type, data: data.slice(body, body + len), checksumOk });
-    i = end;
+    const body = new Uint8Array(len);
+    for (let k = 0; k < len; k++) {
+      body[k] = bitsAt(data, syncBit + 24 + 8 * k);
+      sum = (sum + body[k]) & 0xFF;
+    }
+    const checksumOk = bitsAt(data, checksumBit) === sum;
+    const endBit = checksumBit + 8;
+    const found = leaderBefore(data, syncBit, floor);
+    const leader = found < 0 ? syncBit : found;
+    const trailer = bitsAt(data, endBit) === COCO_CAS_LEADER ? 8 : 0;
+    blocks.push({
+      // Not into a byte the last block ends in, so runs cut here never overlap.
+      start: Math.min(syncBit >> 3, Math.max(leader >> 3, Math.ceil(floor / 8))), sync: syncBit >> 3, end: Math.min(data.length, Math.ceil((endBit + trailer) / 8)),
+      syncBit, endBit, type, data: body, checksumOk,
+    });
+    prevEnd = endBit;
+    floor = endBit + trailer;
+    needLeader = type === COCO_BLOCK_NAME || type === 0xFF;
+    bit = endBit;
   }
   return blocks;
 }
@@ -195,7 +271,7 @@ export function parseCocoCas(data: Uint8Array): TapeBlock[] {
     const file = cocoNameBlock(block);
     if (file === null) continue;
     // The name block, then its file's blocks up to the next name block.
-    const startAt = b === 0 ? 0 : block.start;
+    const startAt = b === 0 ? 0 : Math.max(block.start, from);
     if (startAt > from) push(from, startAt, 'Data');
     if (b > 0) out.push(silence(FILE_GAP));
     push(startAt, block.end, `${FILE_KIND[file.fileType] ?? 'File'} "${file.name}"`, cocoLoadCommand(file));
@@ -205,7 +281,7 @@ export function parseCocoCas(data: Uint8Array): TapeBlock[] {
     const endAt = next < blocks.length ? blocks[next].start : data.length;
     const count = next - b - 1;
     if (endAt > block.end) push(block.end, endAt, `${count} block${count === 1 ? '' : 's'}`, `"${file.name}" contents`);
-    from = endAt;
+    from = Math.max(endAt, block.end);
     b = next - 1;
   }
   if (from < data.length) push(from, data.length, 'Data');

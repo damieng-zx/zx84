@@ -16,7 +16,10 @@
  *
  * The trap does the same from the `.cas` bytes the deck is playing, at the
  * first block whose sync byte is at or after the head, then moves the tape
- * on to just past that block's checksum, as if it had been read. CSRDON (the
+ * on to just past that block's checksum, as if it had been read. Positions
+ * are in bits (two pulses each), since a recording that slipped leaves its
+ * blocks off byte alignment and the ROM's bitwise sync hunt reads them all
+ * the same. CSRDON (the
  * motor and leader sync before each block) still runs in real time; the
  * tape turbo covers it.
  *
@@ -52,6 +55,9 @@ export function cocoBlkinAddress(basicRom: Uint8Array): number {
   return BLKIN_HEAD.every((b, i) => basicRom[at + i] === b) ? addr : -1;
 }
 
+/** Two pulses a bit: one cycle of 1200 Hz (0) or 2400 Hz (1). */
+const PULSES_PER_BIT = COCO_PULSES_PER_BYTE / 8;
+
 const blockCache = new WeakMap<Uint8Array, CocoCasBlock[]>();
 function blocksOf(image: Uint8Array): CocoCasBlock[] {
   let blocks = blockCache.get(image);
@@ -70,7 +76,7 @@ export function cocoFastBlkin(m: CocoMachine): boolean {
   if (!cassette.running) return false;
   const deck = cassette.deck;
 
-  // Where the head is, as a byte offset into the image it is playing.
+  // Where the head is, as a bit offset into the image it is playing.
   let image: Uint8Array | undefined;
   let head = 0;
   const pos = deck.cswPosition();
@@ -78,21 +84,21 @@ export function cocoFastBlkin(m: CocoMachine): boolean {
     const run = cocoCasRun(deck.blocks[pos.block]);
     if (run) {
       image = run.image;
-      head = run.from + Math.ceil(pos.pulse / COCO_PULSES_PER_BYTE);
+      head = run.from * 8 + Math.ceil(pos.pulse / PULSES_PER_BIT);
     }
   }
   if (!image) {
     // Silence or a pause: the next block that plays bytes.
     for (let i = Math.max(0, pos?.block ?? deck.position); i < deck.blocks.length && !image; i++) {
       const run = cocoCasRun(deck.blocks[i]);
-      if (run && run.to > run.from) { image = run.image; head = run.from; }
+      if (run && run.to > run.from) { image = run.image; head = run.from * 8; }
     }
   }
   if (!image) return false;
 
-  const block = blocksOf(image).find((b) => b.sync >= head);
+  const block = blocksOf(image).find((b) => b.syncBit >= head);
   if (!block) return false;
-  const after = block.sync + 3 + block.data.length + 1;
+  const after = block.endBit;
 
   // The reader's work.
   const cpu = m.cpu;
@@ -126,12 +132,8 @@ export function cocoFastBlkin(m: CocoMachine): boolean {
   // the head is left at the end of the block all the same.
   for (let i = 0; i < deck.blocks.length; i++) {
     const run = cocoCasRun(deck.blocks[i]);
-    if (run?.image === image && after >= run.from && after < run.to) {
-      deck.seekCsw(i, (after - run.from) * COCO_PULSES_PER_BYTE);
-      return true;
-    }
-    if (run?.image === image && after === run.to) {
-      deck.seekCsw(i, (run.to - run.from) * COCO_PULSES_PER_BYTE);
+    if (run?.image === image && after >= run.from * 8 && after <= run.to * 8) {
+      deck.seekCsw(i, (after - run.from * 8) * PULSES_PER_BIT);
       return true;
     }
   }

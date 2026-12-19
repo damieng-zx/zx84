@@ -4,8 +4,10 @@
  * The CoCo 2 boards share the MC6809E, MC6883 SAM, two MC6821 PIAs and 64K of
  * RAM; they differ in the Color BASIC ROM and the VDG:
  *   coco2   26-3134/3136: Color BASIC 1.2, the original MC6847 (no lowercase)
- *   coco2b  26-3134B/3136B: Color BASIC 1.3, the MC6847T1 with true lowercase
- * Both carry Extended Color BASIC 1.1 at $8000.
+ *   coco2b  26-3134B/3136B: Color BASIC 1.3, the MC6847T1
+ * Both carry Extended Color BASIC 1.1 at $8000. The T1's lowercase is not
+ * emulated: the 2B's text is drawn as the 2's (`vdgT1` is not read yet), and
+ * whether the 2B's wiring and Color BASIC 1.3 ever show it is UNVERIFIED.
  */
 
 export type CocoModel = 'coco2' | 'coco2b';
@@ -21,7 +23,7 @@ export interface CocoModelInfo {
    *  ($8000-$9FFF), then Color BASIC ($A000-$BFFF). */
   readonly romSources: readonly string[];
   readonly romLabel: string;
-  /** The board's VDG is the MC6847T1 (lowercase character set). */
+  /** The board's VDG is the MC6847T1. Recorded only: nothing reads it yet. */
   readonly vdgT1: boolean;
 }
 

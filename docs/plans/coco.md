@@ -1,9 +1,9 @@
 # Plan: Tandy TRS-80 Color Computer (CoCo 2, then CoCo 3)
 
-Status: **phases 0-3 committed** and **phase 4 built** (uncommitted) on
-`feature/coco`, in the sibling worktree `F:/src/zx/zx84-coco`, rebased onto
-`dev` at b1788961 on 2026-12-19: phase 0 is 8ecda2ec, phases 1-2 6ed57c03,
-phase 3 05a3d5c6. Nothing is pushed. The 6809 core, debugger and machine base
+Status: **phases 0-4 committed** on `feature/coco`, in the sibling worktree
+`F:/src/zx/zx84-coco`, rebased onto `dev` at b1788961 on 2026-12-19: phase 0
+is 8ecda2ec, phases 1-2 6ed57c03, phase 3 05a3d5c6, phase 4 1c7de033. A
+software sweep and its two fixes are uncommitted. Nothing is pushed. The 6809 core, debugger and machine base
 reached `dev` with the Vectrex (PR #106). Phase 0 added the 6809 HALT input
 and the MC6821 port A pin-level read-back. Phase 1 boots the CoCo 2 and 2B to
 `OK` headless; phase 2 adds the SAM's CPU rates, sound, joysticks, the
@@ -583,7 +583,7 @@ Left over from phase 3:
   (`docs/machines/coco.md`) and pictures, library entries if a source is found,
   and a sweep of whatever software we can collect.
 
-Done in phase 4 (uncommitted, 2026-12-19):
+Done in phase 4 (committed 1c7de033, 2026-12-19):
 
 - **BASIC listing and variables** (`src/basic/coco-basic-parser.ts`, the
   `inspect` service): the Color, Extended and Disk BASIC tokens, read from the
@@ -618,9 +618,36 @@ Left over from phase 4:
 
 - **Browser check** of everything above, and pictures for the sheet
   (`tools/machine-images.ts`, needs the dev server).
-- **Library and sweep**: no CoCo software source found, so none done.
-- **Fast loading**: only blocks BLKIN reads from a `.cas` at a block start;
-  custom loaders and `.wav` load at the signal's speed (turbo helps).
+- **Library**: no catalogue yet.
+- **Fast loading**: only blocks BLKIN reads from a `.cas`; custom loaders and
+  `.wav` load at the signal's speed (turbo helps).
+
+The sweep (after the commit, 2026-12-19, uncommitted): `tools/coco-sweep.ts`
+over `N:/collections/retro/Tandy/Software` (TOSEC paks, cassettes, disks and
+disk magazines). The results are in the sheet's "Software sweep" section. It
+found two bugs:
+
+- **`.cas` blocks off byte alignment.** BLKIN finds `$3C` at any bit offset,
+  and real tapes slip: Zaxxon is a bit out, and Pengon and Donkey Monkey drift,
+  often losing a bit from the leader byte before the sync. `splitCocoCas` now
+  works in bits (`syncBit`/`endBit`) and asks for a leader (16 alternating bits
+  ending within 16 bits of the sync) only where CSRDON runs: the tape's start
+  and after a name or EOF block. Inside a file blocks can be back to back with
+  no leader at all (Rommel-3D). `fast-load.ts` keeps its tape position in bits.
+- **Density at the WD179x.** OS-9's boot module (`$FE5E` on the system disk)
+  writes READ SECTOR with DSKREG at `$09` (single density) and `$39` a few
+  cycles later. The core settled the density at the command write, so OS-9
+  DMK disks failed with RECORD NOT FOUND. A command whose track is in the other
+  density now keeps searching (`startSearch`) until the density matches, the
+  status is read, the lines have been looked at four times, or a byte time
+  passes on an interrupt-driven host. OS-9 Level One now boots to `TIME ?`.
+
+What the sweep did not count as bugs: CoCo 3 software (paks over 16 KB, `?SN
+ERROR` at WIDTH/PALETTE tokens, writes to the GIME); Pengon's `.cas`, which
+calls `$BDE7`/`$B93E`, addresses that are mid-instruction in Color BASIC
+(most likely a Dragon tape); Shanghai's `.cas`, a memory image at `$0000` that
+drops to BASIC even when slow-loaded; Space Intruders, whose loader wants track
+30 sector 1 to be unreadable, which a JVC image cannot hold.
 
 ### Phase 5: CoCo 3
 
@@ -638,11 +665,12 @@ Left over from phase 4:
 1. ~~**The 6809 route.**~~ Settled: the Vectrex merged into `dev` with the core.
 2. **Scope of the first PR.** Phases 0–2 (a playable cassette CoCo 2) as one PR,
    then disks, then CoCo 3? Or CoCo 2 complete (phases 0–4) before any PR?
-3. **Software.** `N:/collections/retro/Tandy` has ROMs only, no CoCo software.
-   Where should test and library software (cassettes, Program Paks, Disk BASIC
-   and OS-9 disks) come from?
-4. **MC6847T1 glyphs.** Does `mc6847-font.ts` have the T1's lowercase? If not, a
-   character ROM dump or datasheet glyph table is needed for `coco2b`.
+3. ~~**Software.**~~ Settled: `N:/collections/retro/Tandy/Software` (TOSEC) has
+   paks, cassettes, disks and disk magazines; swept on 2026-12-19.
+4. **MC6847T1 glyphs.** The T1's lowercase is not emulated: `vdgT1` is recorded
+   but not read, so the 2B's text looks like the 2's. It needs a character ROM
+   dump or the datasheet's glyph table, and whether the 2B ever shows the T1's
+   lowercase under Color BASIC 1.3 is still to be checked.
 5. **ROM hosting.** Settled: the four ROMs were uploaded to R2 under
    `roms/coco/` on 2026-12-17, and the CDN copies match the local ones.
 6. **Dragon 32/64.** Is it wanted later? If so, the board logic that the Dragon

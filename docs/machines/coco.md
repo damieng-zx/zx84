@@ -30,7 +30,7 @@ emulates the Color Computer 2 and 2B:
 | Model | Year | RAM | ROM | Video | Sound | Storage | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Color Computer 2 (`coco2`) | 1983 | 64 KB | Color BASIC 1.2 and Extended Color BASIC 1.1 | MC6847: 32 × 16 text, semigraphics and nine graphics modes up to 256 × 192 | 6-bit DAC and single-bit sound | Cassette at 1500 baud. FD-500 drives 0-3 as an option | Lower case shows as inverse upper case |
-| Color Computer 2B (`coco2b`) | 1985 | 64 KB | Color BASIC 1.3 and Extended Color BASIC 1.1 | MC6847T1, with true lowercase | As the 2 | As the 2 | |
+| Color Computer 2B (`coco2b`) | 1985 | 64 KB | Color BASIC 1.3 and Extended Color BASIC 1.1 | MC6847T1 (its lowercase is not emulated) | As the 2 | As the 2 | |
 
 ### ROM sets
 
@@ -52,7 +52,7 @@ Color BASIC first.
 | --- | --- | --- | --- |
 | MC6809E CPU | all | ✅ | [`src/cores/mc6809.ts`](../../src/cores/mc6809.ts), shared with the Vectrex. HALT, NMI, FIRQ and IRQ are wired |
 | MC6883 SAM | all | ✅ | [`src/cores/mc6883.ts`](../../src/cores/mc6883.ts). The display offset and mode, the memory size, page bit, map type 1 (64K of RAM) and the CPU rate. The Memory pane shows its map |
-| MC6847 / MC6847T1 VDG | all | ✅ | [`src/cores/mc6847.ts`](../../src/cores/mc6847.ts), shared with the Acorn Atom. Text, semigraphics 4 and 6, all the graphics modes, both colour sets, the T1's lowercase on the 2B |
+| MC6847 / MC6847T1 VDG | all | ✅ | [`src/cores/mc6847.ts`](../../src/cores/mc6847.ts), shared with the Acorn Atom. Text, semigraphics 4 and 6, all the graphics modes, both colour sets. The T1's lowercase is not emulated: the 2B's text looks like the 2's |
 | Two MC6821 PIAs | all | ✅ | [`src/cores/m6820.ts`](../../src/cores/m6820.ts). PIA 0 at `$FF00` takes the keyboard and HS/FS (IRQ); PIA 1 at `$FF20` the DAC, cassette, sound enable, the VDG mode pins and the cartridge line (FIRQ) |
 | Keyboard | all | ✅ | [`keyboard.ts`](../../src/machines/coco/keyboard.ts). An 8-column by 7-row matrix: PB strobes the columns, PA reads the rows |
 | Analogue board: DAC, multiplexer, joystick comparator | all | ✅ | [`analog.ts`](../../src/machines/coco/analog.ts). SOUND and PLAY through the DAC; JOYSTK by the ROM's own successive approximation against the DAC |
@@ -110,10 +110,10 @@ refused while it is fitted.
 | Debugger (breakpoints, stepping, disassembly) | ✅ | The shared 6809 debug service |
 | Trace | ✅ | Full and port I/O (`$FF00-$FFDF`, with register names) |
 | Beam log | ✅ | The shared beam grid |
-| Screen OCR / TEXT overlay | ✅ | Read from the SAM's display offset ([`src/ocr/coco.ts`](../../src/ocr/coco.ts)). Inverse codes read as upper case and normal letters as lower case, as Color BASIC writes them, which also suits the 2B's lowercase. Blocks stay in the picture |
+| Screen OCR / TEXT overlay | ✅ | Read from the SAM's display offset ([`src/ocr/coco.ts`](../../src/ocr/coco.ts)). Inverse codes read as upper case and normal letters as lower case, as Color BASIC writes them. Blocks stay in the picture |
 | BASIC listing and variables | ✅ | [`src/basic/coco-basic-parser.ts`](../../src/basic/coco-basic-parser.ts). The Color, Extended and Disk BASIC tokens. The listing matches the ROM's own LIST, and numbers print as PRINT does (9 digits) |
 | Memory map | ✅ | The SAM's map type, rate and display registers, and what each range holds |
-| Software library | ✗ | No CoCo software source has been found yet |
+| Software library | ✗ | No catalogue yet. A local TOSEC set has been run through the sweep below |
 | Machine-specific panes | ✅ | Keyboard, the colour menu and the FD-500 switch |
 | MCP tools | ✅ | The generic tools. `type` goes through the keyboard, `ocr` returns the screen text and `basic_listing` the program. For tests and the MCP server, the ROMs go in `mcp/.cache/coco/` |
 
@@ -128,7 +128,8 @@ ENTER and CLEAR a yellower cream, and BREAK red.
 | Issue | Affects | Severity | Notes |
 | --- | --- | --- | --- |
 | Not checked in a browser | all | medium | Everything is tested headless against the real ROMs: the panes, the keyboard face, the colour menu and sound are not seen or heard yet |
-| No real software tried | all | medium | No CoCo tapes, paks or disks are in the collection. The ROM's own CSAVE, CSAVEM and disk output loads |
+| CoCo 3 software fails | all | expected | Paks over 16 KB are refused; CoCo 3 BASIC programs stop with `?SN ERROR` at WIDTH or PALETTE; CoCo 3 machine code draws garbage. See the sweep below |
+| Protection that needs a bad sector | FD-500 | low | A JVC or VDK image cannot hold an unreadable sector, so a loader that checks for one (Space Intruders) refuses the copy, as a real CoCo would refuse the same image |
 | Disk access is too fast | FD-500 | low | The controller moves bytes and steps at once |
 | The keyboard face is from one photograph | all | low | Fitted to under 2 px; the arrow and SHIFT caps' edges to about a fifth of a cap |
 
@@ -138,7 +139,7 @@ ENTER and CLEAR a yellower cream, and BREAK red.
 - **PAL boards and the Dragon 32/64.** Out of scope, though the shared chips are in `src/cores/`.
 - **The fast rate's side effects.** In the fast rate a real CoCo 2's SAM stops feeding the VDG and refreshing RAM; here the picture and RAM carry on.
 - **RS-232 and the printer.** The bit-banger port on PIA 1 is not connected.
-- **OS-9.** Not tried (no OS-9 disk); double-sided drives are modelled but untested.
+- **OS-9 beyond its boot.** OS-9 Level One boots from its system disk to the `TIME ?` prompt; nothing further is tried. Double-sided drives are modelled but untested.
 - **Write precompensation.** DSKREG bit 4 is ignored.
 
 ## Faithful quirks
@@ -155,7 +156,44 @@ ENTER and CLEAR a yellower cream, and BREAK red.
 | --- | --- | --- |
 | [`tests/coco.test.ts`](../../tests/coco.test.ts). Both models boot to the banner and `OK`; PRINT; the field's IRQ; the SAM's rates; the VDG modes and artifacts; sound and joysticks; CSAVE/CLOAD and CLOADM; Program Paks; snapshots | Pass | 2026-12-19 |
 | [`tests/coco-disk.test.ts`](../../tests/coco-disk.test.ts). JVC, VDK, DMK; DSKREG; the read and write loops; NMI; DSKINI0 against the formatted blank, SAVE/DIR/LOAD/RUN, SAVEM/LOADM, a snapshot with a disk | Pass | 2026-12-19 |
-| [`tests/coco-tape-fast.test.ts`](../../tests/coco-tape-fast.test.ts). BLKIN located in both ROMs; fast and slow CLOADM leave the same memory and screen; a bad checksum is `?IO ERROR` both ways; two files on one tape; turbo engages and releases | Pass | 2026-12-19 |
+| [`tests/coco-tape-fast.test.ts`](../../tests/coco-tape-fast.test.ts). BLKIN located in both ROMs; fast and slow CLOADM leave the same memory and screen; a bad checksum is `?IO ERROR` both ways; two files on one tape; turbo engages and releases; blocks off byte alignment, back to back, or with a bit lost from the leader | Pass | 2026-12-19 |
+| [`tests/cores/disc-density.test.ts`](../../tests/cores/disc-density.test.ts). The WD179x takes a density set after a READ SECTOR is written, as OS-9's boot needs, and still ends a wrong-density search in RECORD NOT FOUND | Pass | 2026-12-19 |
 | [`tests/basic/coco-basic-parser.test.ts`](../../tests/basic/coco-basic-parser.test.ts). Listings and variables from memory the real ROM wrote, against its own LIST and PRINT | Pass | 2026-12-19 |
 | [`tests/coco-ocr.test.ts`](../../tests/coco-ocr.test.ts). Text codes, the TEXT overlay's ink and blanking on the booted screen, nothing in graphics | Pass | 2026-12-19 |
 | [`tests/coco-keyboard-layout.test.ts`](../../tests/coco-keyboard-layout.test.ts). Every cap presses its matrix cell; typing `PRINT 6*7` through the caps prints 42 | Pass | 2026-12-19 |
+
+### Software sweep
+
+[`tools/coco-sweep.ts`](../../tools/coco-sweep.ts) runs a folder of TOSEC zips
+through a headless CoCo 2 (`node node_modules/tsx/dist/cli.mjs
+tools/coco-sweep.ts <root> <out.json> [--filter=] [--png=dir]`). It starts each
+title the way a user would: a pak by power-cycling into it, a cassette with
+`CLOADM` or `CLOAD` and then `EXEC` or `RUN` once the motor stops, and a disk by
+reading its directory out of the image and typing `RUN"name.BAS"`,
+`LOADM"name.BIN":EXEC` or `DOS`. It records the end screen, how many different
+pictures the last 200 fields showed, any `?xx ERROR` with the BASIC line it
+stopped on, and the writes to `$FF90-$FFBF`, the CoCo 3's GIME, which marks a
+CoCo 3 program.
+
+Run on 2026-12-19 over the local `Tandy/Software` set:
+
+| Media | Titles | Result |
+| --- | --- | --- |
+| Program Paks | 108 | 93 start and 3 sit waiting (two at a title screen, and the RS-232 pak for a port that is not there). 12 are refused: 11 bank-switched CoCo 3 paks over 16 KB and one disk image named `.ROM`. 14 of those that start write the GIME, and those are the ones whose screens look wrong (Malcom Mortar, Springster, Thexder, Shanghai) |
+| Cassettes | 8 | All load the same fast and slow. Six start. Pengon calls Color BASIC at addresses (`$BDE7`, `$B93E`) that are mid-instruction there, so it is most likely a Dragon tape. Shanghai is a memory image that returns to BASIC however it is loaded |
+| Disks, magazines included | 192 | 163 start. 16 write the GIME, and seven of those (OS-9 Level 2, Flight Simulator II, Koronis Rift and others) end up running in I/O space. 18 of the 20 that stop with an error are CoCo 3 BASIC programs (`?SN ERROR` at WIDTH or PALETTE). Barbarian Quest's loader patches Color BASIC's ROM at `$AC73`, which only works where BASIC runs from RAM, as on a CoCo 3. INVESTOGRAPH's `?BR ERROR` in its record file is not looked into. 9 sit waiting: both OS-9 Level One disks and Cave Walker (an OS-9 disk) at `TIME ?`, three games at their title screens, a Viatel terminal, and Space Intruders refusing the copy (see Known issues) |
+
+Two emulation bugs came out of it, both fixed:
+
+- **Tapes that slipped a bit.** Color BASIC's block reader hunts the `$3C`
+  sync bit by bit, and real recordings drift: Zaxxon is a bit out, and Donkey
+  Monkey loses a bit from the last leader byte. Fast loading found blocks only
+  at byte boundaries, so these gave `?IO ERROR`. The `.cas` splitter now
+  works at bit level, asking for a leader only where the ROM waits for one (a
+  file's start and after the name or EOF block).
+- **OS-9's boot read.** OS-9's boot module writes READ SECTOR while DSKREG
+  still selects single density, then selects double density a few cycles
+  later. The WD179x core decided the density when the command was written, so
+  DMK images failed with RECORD NOT FOUND. It now keeps searching until the
+  density matches or the host reads the status.
+
