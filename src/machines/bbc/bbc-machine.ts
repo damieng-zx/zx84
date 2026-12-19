@@ -26,6 +26,7 @@ import type {
   AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
 import type { OcrResult } from '@/ocr/ocr.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
 import {
   BbcScreenText, BBC_FONT_BYTES, BBC_MODE7_CELL_H, BBC_MODE7_CELL_W, BBC_MODE7_COLS,
   BBC_MODE7_ORIGIN_X, BBC_MODE7_ROWS, bbcBitmapCols, ocrBbcBitmap,
@@ -45,6 +46,7 @@ import { AnalogSticks, axisToRange } from '@/machines/shared/analog-stick.ts';
 import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
 import type { BbcDiscController } from './peripherals/disc-controller.ts';
 import { wireBbcIo } from './bbc-io.ts';
+import { bbcChips } from './chip-dump.ts';
 import { bbcDescriptor } from './descriptor.ts';
 import { createBbcServices, type BbcServices } from './services/index.ts';
 import {
@@ -514,6 +516,9 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       this.busExtra = 0;
     }
   }
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return bbcChips(this); }
 
   /** Execute exactly one instruction (the debugger's step), with the chips
    *  clocked and the bus held as in a run. */

@@ -7,7 +7,7 @@ import { text } from '../format.ts';
 export function register(server: McpServer): void {
   server.registerTool(
     'chip_state',
-    { description: 'Dump the state of the machine\'s custom chips — registers (address, name, value) and decoded fields — read from the chips themselves, never through the CPU bus, so it clears no interrupt flag and trips no watchpoint. With no chip, every chip the machine has; chip is a name or comma list (e.g. "gtia" or "antic,gtia"), case-insensitive; chip "list" gives the names. Write-only registers show the chip\'s own value, not the OS shadow. The Atari has antic (with the decoded display list), gtia, pokey and pia.', inputSchema: {
+    { description: 'Dump the state of the machine\'s custom chips — registers (address, name, value) and decoded fields — read from the chips themselves, never through the CPU bus, so it clears no interrupt flag and trips no watchpoint. With no chip, every chip the machine has; chip is a name or comma list (e.g. "gtia" or "antic,gtia"), case-insensitive; chip "list" gives the names. Write-only registers show the chip\'s own value, not the OS shadow. The Atari has antic (with the decoded display list), gtia, pokey and pia; the BBC Micro has crtc, ula (with the palette and the screen\'s mode, size and address), sysvia (with the IC32 latch), uservia, psg and adc.', inputSchema: {
       chip: z.string().optional().describe('Chip name(s), comma-separated; "list" for the names; omit for all'),
     } },
     async ({ chip }) => {
