@@ -3,7 +3,10 @@
  * case top that carried the branding, vents and cartridge slot.
  */
 
-import { For, Show } from 'solid-js';
+import { createMemo, For, Show } from 'solid-js';
+import { currentModel } from '@/state/machine-state.ts';
+import { isMsxModel, type MsxModel } from '@/models.ts';
+import { msxKeyForModel, type Hx10KeyDef } from './layout.ts';
 import { Pane } from '@/ui/components/Pane.tsx';
 import {
   KeyboardScene,
@@ -19,9 +22,10 @@ import {
 
 function Hx10Key(props: {
   placed: PlacedHx10Key;
+  key: Hx10KeyDef;
   keyboard: ReturnType<typeof useHx10Keyboard>;
 }) {
-  const key = props.placed.key;
+  const key = props.key;
   const isWord = key.main.length > 1;
   return (
     <SceneKey
@@ -37,7 +41,7 @@ function Hx10Key(props: {
         isWord ? 'hx10-key--word' : '',
       ].filter(Boolean).join(' ')}
       pressed={props.keyboard.isDown(key.cell)}
-      label={key.main || 'SPACE'}
+      label={key.main || key.shift || 'SPACE'}
       onDown={() => props.keyboard.onDown(key.cell)}
       onUp={() => props.keyboard.onUp(key.cell)}
     >
@@ -54,6 +58,12 @@ function Hx10Key(props: {
 
 export function KeyboardPane() {
   const keyboard = useHx10Keyboard();
+  // The deck is the HX-10's; the caps carry the running model's own legends.
+  const model = (): MsxModel => (isMsxModel(currentModel()) ? currentModel() as MsxModel : 'hx-10');
+  const keys = createMemo(() => placeHx10Keys().flatMap((placed) => {
+    const key = msxKeyForModel(placed.key, model());
+    return key ? [{ placed, key }] : [];
+  }));
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
       <KeyboardScene
@@ -72,8 +82,8 @@ export function KeyboardPane() {
           class="hx10-lamp hx10-lamp--caps"
         />
 
-        <For each={placeHx10Keys()}>
-          {(placed) => <Hx10Key placed={placed} keyboard={keyboard} />}
+        <For each={keys()}>
+          {(item) => <Hx10Key placed={item.placed} key={item.key} keyboard={keyboard} />}
         </For>
       </KeyboardScene>
     </Pane>
