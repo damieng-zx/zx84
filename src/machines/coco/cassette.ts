@@ -24,6 +24,9 @@ import { TapeDeck } from '@/media/tape/tap.ts';
 const MAX_RISES = 4_000_000;
 /** The DAC code a CSAVE cycle crosses as it rises. */
 const DAC_MIDPOINT = 32;
+/** Frames the tape turbo stays engaged after the tape stops, riding out the
+ *  relay's clicks between blocks (CLOAD stops the motor after each one). */
+const TURBO_COOLDOWN_FRAMES = 25;
 
 export class CocoCassette {
   readonly deck: TapeDeck;
@@ -37,6 +40,9 @@ export class CocoCassette {
   /** Clock the deck has been advanced to. */
   private deckT = 0;
   private dacHigh = false;
+  /** Running flat out while a tape is read ('tape-turbo-load'). */
+  turboActive = false;
+  private turboCooldown = 0;
 
   constructor(clockHz: number) {
     this.deck = new TapeDeck(clockHz);
@@ -83,11 +89,27 @@ export class CocoCassette {
     this.deckT = t;
   }
 
+  /** Once a frame: engage the tape turbo while the tape moves, and keep it
+   *  through short stops. A user pause or stop ends it at once. */
+  frameTick(turboEnabled: boolean): void {
+    if (turboEnabled && this.running) {
+      this.turboActive = true;
+      this.turboCooldown = TURBO_COOLDOWN_FRAMES;
+    } else if (turboEnabled && this.turboCooldown > 0 && !this.userOverride && this.deck.loaded) {
+      if (--this.turboCooldown === 0) this.turboActive = false;
+    } else {
+      this.turboActive = false;
+      this.turboCooldown = 0;
+    }
+  }
+
   /** Re-base after the clock was set by a snapshot or a resume. */
   rebase(t: number): void { this.deckT = t; }
 
   reset(): void {
     this.motor = false;
+    this.turboActive = false;
+    this.turboCooldown = 0;
     this.recorded.length = 0;
     if (this.deck.blocks.length > 0) this.deck.paused = true;
   }

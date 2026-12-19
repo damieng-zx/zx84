@@ -15,7 +15,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CocoMachine, cocoCodeToAscii } from '@/machines/coco/coco-machine.ts';
+import { CocoMachine } from '@/machines/coco/coco-machine.ts';
+import { cocoCharFor as cocoCodeToAscii } from '@/ocr/coco.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
 import { CocoKeyboard } from '@/machines/coco/keyboard.ts';
 import { cocoMuxLevel } from '@/machines/coco/analog.ts';

@@ -39,6 +39,13 @@ const HALF_ZERO = TAPE_REF_HZ / 2400;
  *  there while CLOAD prints the name it found). */
 const LEAD_IN = Math.round(TAPE_REF_HZ * 0.5);
 const NAME_GAP = Math.round(TAPE_REF_HZ * 0.5);
+/** Blank tape before each file after the first. CSAVE closes the relay and
+ *  waits before it writes a leader, and CLOAD waits as long before it
+ *  listens: Color BASIC 1.2's CSRDON and WRTLDR count X down from <$8A (0
+ *  after reset, so 65536 turns of LEAX -1,X / BNE, about 0.59 s at the slow
+ *  rate). A `.cas` keeps no blank, so without this the wait runs through
+ *  most of the next file's leader and the reader misses its name block. */
+const FILE_GAP = Math.round(TAPE_REF_HZ * 1);
 
 /** One block as it sits in the image. */
 export interface CocoCasBlock {
@@ -143,6 +150,26 @@ export function encodeCocoBytes(bytes: Uint8Array): Uint32Array {
 const silence = (len: number): CswBlock =>
   ({ kind: 'csw', pulses: Uint32Array.of(len), startLevel: 0, role: 'tone', label: 'Silence' });
 
+/** Where a deck block's pulses came from: the image and the byte range they
+ *  encode, 16 pulses a byte. Kept beside the blocks (not in them) so the
+ *  shared deck types stay as they are; the fast loader reads it. */
+export interface CocoCasRun {
+  readonly image: Uint8Array;
+  readonly from: number;
+  readonly to: number;
+}
+
+const runs = new WeakMap<TapeBlock, CocoCasRun>();
+
+/** The bytes a block of `parseCocoCas` plays, or undefined for silence and
+ *  for blocks from elsewhere. */
+export function cocoCasRun(block: TapeBlock | undefined): CocoCasRun | undefined {
+  return block ? runs.get(block) : undefined;
+}
+
+/** Pulses a byte takes: eight bits of one cycle each. */
+export const COCO_PULSES_PER_BYTE = 16;
+
 /**
  * A `.cas` image as deck blocks: half a second of silence, then each file
  * from its name block to its end-of-file block, with CSAVE's pause after the
@@ -152,8 +179,14 @@ export function parseCocoCas(data: Uint8Array): TapeBlock[] {
   if (data.length === 0) return [];
   const blocks = splitCocoCas(data);
   const out: TapeBlock[] = [silence(LEAD_IN)];
+  const push = (from: number, to: number, label: string, detail?: string) => {
+    const block: CswBlock = { kind: 'csw', pulses: encodeCocoBytes(data.subarray(from, to)), startLevel: 1, role: 'data', label };
+    if (detail !== undefined) block.detail = detail;
+    runs.set(block, { image: data, from, to });
+    out.push(block);
+  };
   if (blocks.length === 0) {
-    out.push({ kind: 'csw', pulses: encodeCocoBytes(data), startLevel: 1, role: 'data', label: 'Data', detail: 'no CoCo blocks found' });
+    push(0, data.length, 'Data', 'no CoCo blocks found');
     return out;
   }
   let from = 0;
@@ -163,30 +196,19 @@ export function parseCocoCas(data: Uint8Array): TapeBlock[] {
     if (file === null) continue;
     // The name block, then its file's blocks up to the next name block.
     const startAt = b === 0 ? 0 : block.start;
-    if (startAt > from) {
-      out.push({ kind: 'csw', pulses: encodeCocoBytes(data.subarray(from, startAt)), startLevel: 1, role: 'data', label: 'Data' });
-    }
-    out.push({
-      kind: 'csw', pulses: encodeCocoBytes(data.subarray(startAt, block.end)), startLevel: 1, role: 'data',
-      label: `${FILE_KIND[file.fileType] ?? 'File'} "${file.name}"`, detail: cocoLoadCommand(file),
-    });
+    if (startAt > from) push(from, startAt, 'Data');
+    if (b > 0) out.push(silence(FILE_GAP));
+    push(startAt, block.end, `${FILE_KIND[file.fileType] ?? 'File'} "${file.name}"`, cocoLoadCommand(file));
     out.push(silence(NAME_GAP));
     let next = b + 1;
     while (next < blocks.length && cocoNameBlock(blocks[next]) === null) next++;
     const endAt = next < blocks.length ? blocks[next].start : data.length;
     const count = next - b - 1;
-    if (endAt > block.end) {
-      out.push({
-        kind: 'csw', pulses: encodeCocoBytes(data.subarray(block.end, endAt)), startLevel: 1, role: 'data',
-        label: `${count} block${count === 1 ? '' : 's'}`, detail: `"${file.name}" contents`,
-      });
-    }
+    if (endAt > block.end) push(block.end, endAt, `${count} block${count === 1 ? '' : 's'}`, `"${file.name}" contents`);
     from = endAt;
     b = next - 1;
   }
-  if (from < data.length) {
-    out.push({ kind: 'csw', pulses: encodeCocoBytes(data.subarray(from)), startLevel: 1, role: 'data', label: 'Data' });
-  }
+  if (from < data.length) push(from, data.length, 'Data');
   return out;
 }
 

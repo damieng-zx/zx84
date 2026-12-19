@@ -1,19 +1,20 @@
 # Plan: Tandy TRS-80 Color Computer (CoCo 2, then CoCo 3)
 
-Status: **phases 1 and 2 committed** (426c0dcb, not pushed) and **phase 3
-built** (uncommitted) on `feature/coco`, in the sibling worktree
-`F:/src/zx/zx84-coco` cut from `dev` at 360e1373. The 6809
-core, debugger and machine base reached `dev` with the Vectrex (PR #106).
-Phase 0 (committed 191a7733) added the 6809 HALT input and the MC6821 port A
-pin-level read-back. Phase 1 boots the CoCo 2 and 2B to `OK` headless; phase 2
-adds the SAM's CPU rates, sound, joysticks, the cassette, artifact colours,
-cartridges and snapshots, and phase 3 the FD-500 and Disk BASIC 1.1, all tested
-headless against the real ROMs. Nothing has been checked in the browser. The ROMs are on R2 under `roms/coco/`
-(2026-12-17).
+Status: **phases 0-3 committed** and **phase 4 built** (uncommitted) on
+`feature/coco`, in the sibling worktree `F:/src/zx/zx84-coco`, rebased onto
+`dev` at b1788961 on 2026-12-19: phase 0 is 8ecda2ec, phases 1-2 6ed57c03,
+phase 3 05a3d5c6. Nothing is pushed. The 6809 core, debugger and machine base
+reached `dev` with the Vectrex (PR #106). Phase 0 added the 6809 HALT input
+and the MC6821 port A pin-level read-back. Phase 1 boots the CoCo 2 and 2B to
+`OK` headless; phase 2 adds the SAM's CPU rates, sound, joysticks, the
+cassette, artifact colours, cartridges and snapshots; phase 3 the FD-500 and
+Disk BASIC 1.1; phase 4 the BASIC listing, OCR, fast tape loading, the
+on-screen keyboard and the machine sheet. All of it is tested headless against
+the real ROMs. Nothing has been checked in the browser. The ROMs are on R2
+under `roms/coco/` (2026-12-17).
 
-When the machine lands, this file becomes `docs/machines/coco.md`, written to
-[`TEMPLATE.md`](../machines/TEMPLATE.md). Follow
-[`docs/adding-a-machine.md`](../adding-a-machine.md) for the definition of done.
+The machine sheet is [`docs/machines/coco.md`](../machines/coco.md), written to
+[`TEMPLATE.md`](../machines/TEMPLATE.md). This plan stays for phase 5.
 
 There is one new machine kind, `coco`, in a new folder `src/machines/coco/`. It
 has nothing in common with the TRS-80 Model I/III (`src/machines/trs80/`) except
@@ -581,6 +582,45 @@ Left over from phase 3:
 - On-screen keyboard (`ui/keyboard/`), the machine sheet
   (`docs/machines/coco.md`) and pictures, library entries if a source is found,
   and a sweep of whatever software we can collect.
+
+Done in phase 4 (uncommitted, 2026-12-19):
+
+- **BASIC listing and variables** (`src/basic/coco-basic-parser.ts`, the
+  `inspect` service): the Color, Extended and Disk BASIC tokens, read from the
+  ROMs' own command tables at `$0120` (statements `$80-$E1`, functions `$FF`
+  then `$80-$A7`). GO TO/GO SUB, the colon LIST hides before ELSE and `'`, and
+  numbers as PRINT gives them (9 digits, E notation at 1E+09 and below .01).
+  Tested against real ROM memory, its LIST and its PRINT. The Memory pane's
+  map (`memoryLayout`) shows the SAM's regions and registers.
+- **OCR** (`src/ocr/coco.ts`): the text codes from the SAM's display offset,
+  INV-set as upper case and INV-clear letters as lower case, blocks unmasked;
+  the TEXT overlay takes each cell's ink off the picture and blanks it to its
+  paper. The frame probe now reports the cassette deck too (it said "empty").
+- **Fast tape loading** (`src/machines/coco/fast-load.ts`): a trap at BLKIN,
+  found through the vector at `$A006` (the same `$A70B` in 1.2 and 1.3) and
+  refused unless the code there starts `ORCC #$50; BSR`. It does what the
+  routine does: the top-left blink, `$7C`/`$7D`/`$80`/`$81`, the read-back
+  check (error 2), the checksum (error 1), X, A and the flags, then moves the
+  deck past the block (`TapeDeck.cswPosition`/`seekCsw`, shared). It stands
+  aside for `.wav` and anywhere but a block start. Turbo runs while the tape
+  moves, with a 25-frame cooldown. CSRDON's leader wait is not trapped: turbo
+  covers it.
+- **A phase 2 bug**: on a tape with two files the second gave `?IO ERROR`,
+  because CSRDON's ~0.59 s relay wait ran through its leader. `parseCocoCas`
+  now puts a second of silence before each name block after the first.
+- **On-screen keyboard** (`ui/keyboard/`): the CoCo 2's layout fitted to a
+  photograph (Wikimedia Commons, PAL CoCo 2) with a perspective transform.
+  Pressing SHIFT on the matrix cell did nothing before (the host's Shift
+  overrode it); it now counts unless a typed character forces SHIFT.
+- **Machine sheet** `docs/machines/coco.md` and its README row.
+
+Left over from phase 4:
+
+- **Browser check** of everything above, and pictures for the sheet
+  (`tools/machine-images.ts`, needs the dev server).
+- **Library and sweep**: no CoCo software source found, so none done.
+- **Fast loading**: only blocks BLKIN reads from a `.cas` at a block start;
+  custom loaders and `.wav` load at the signal's speed (turbo helps).
 
 ### Phase 5: CoCo 3
 

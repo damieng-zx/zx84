@@ -19,12 +19,9 @@ import {
 } from './constants.ts';
 
 const COCO_UI: MachineUiCapabilities = {
-  // No BASIC token table for the listing panes yet.
-  hiddenPanes: [
-    'microdrive-panel', 'mouse-panel', 'sysvar-panel', 'font-panel', 'banks-panel',
-    'basic-panel', 'basic-vars-panel',
-  ],
-  memoryLayout: false,
+  hiddenPanes: ['microdrive-panel', 'mouse-panel', 'sysvar-panel', 'font-panel'],
+  // The SAM's map (services/inspect.ts).
+  memoryLayout: true,
   // NTSC artifact colours in PMODE 4: which subcarrier phase the machine came
   // up in (a real CoCo picks one at power-on), or none.
   colorMapChoice: {
@@ -57,7 +54,7 @@ const COCO_UI: MachineUiCapabilities = {
   beeper: false,
   soundDevices: [],
   psgControls: [],
-  statusLeds: ['kbd', 'dsk'],
+  statusLeds: ['kbd', 'ear', 'load', 'dsk', 'text'],
   keyboardBus: 'matrix',
   tapeSound: false,
   tapeExtensions: ['.cas', '.wav', '.zip'],

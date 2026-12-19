@@ -1,4 +1,5 @@
-import type { FrameIndicators, FrameProbe } from '@/machines/machine.ts';
+import type { FrameIndicators, FrameProbe, TranscribeDriver } from '@/machines/machine.ts';
+import type { OcrGridName } from '@/ocr/ocr.ts';
 import { DRIVE_PROFILE, fixedDrive } from '@/media/floppy/floppy-sound.ts';
 import { COCO_DRIVES } from '../fd500.ts';
 import type { CocoMachine } from '../coco-machine.ts';
@@ -6,9 +7,32 @@ import type { CocoMachine } from '../coco-machine.ts';
 /** The FD-500's drives were 5¼" (35-track, single sided). */
 const DRIVE = fixedDrive('5.25inch');
 
-/** The keyboard being scanned, and the disk controller's drives. */
+/** TEXT-overlay driver: the text screen is re-read every frame, so there is
+ *  nothing to set up; the flag only records whether the bridge owes a
+ *  deactivate. */
+class CocoTranscribeDriver implements TranscribeDriver {
+  private on = false;
+  constructor(private readonly m: CocoMachine) {}
+
+  get active(): boolean { return this.on; }
+  activate(): void { this.on = true; }
+  deactivate(): void { this.on = false; }
+
+  run(): { text: string; html: string; grid: OcrGridName } {
+    const result = this.m.ocrScreenStyled();
+    this.m.blankTextCells(result);
+    return { text: result.text, html: result.html, grid: result.grid };
+  }
+}
+
+/** The keyboard being scanned, the cassette deck, the disk controller's
+ *  drives, and the TEXT overlay. */
 export class CocoFrameProbe implements FrameProbe {
-  constructor(private readonly machine: CocoMachine) {}
+  readonly transcribe: CocoTranscribeDriver;
+
+  constructor(private readonly machine: CocoMachine) {
+    this.transcribe = new CocoTranscribeDriver(machine);
+  }
 
   /** Pure read — overwrite every channel this machine owns, allocating nothing. */
   sample(out: FrameIndicators): void {
@@ -16,18 +40,20 @@ export class CocoFrameProbe implements FrameProbe {
     out.keyboard = m.activity.keyboardReads;
     out.joystick = 0;
     out.mouse = 0;
-    out.tapeIn = 0;
-    out.tapeLoad = 0;
+    const running = m.cassette.running ? 1 : 0;
+    out.tapeIn = running;
+    out.tapeLoad = running;
     out.beeper = 0;
     out.psg = 0;
     out.videoFx = 0;
     out.disk = m.fdcPresent ? m.fd500.accesses : 0;
-    out.tapeTurbo = false;
-    out.tapeLoaded = false;
-    out.tapePlaying = false;
-    out.tapePaused = false;
-    out.tapeFinished = false;
-    out.tapePosition = 0;
+    out.tapeTurbo = m.cassette.turboActive;
+    const deck = m.cassette.deck;
+    out.tapeLoaded = deck.blocks.length > 0;
+    out.tapePlaying = deck.playing;
+    out.tapePaused = deck.paused;
+    out.tapeFinished = deck.finished;
+    out.tapePosition = deck.position;
     out.casBlock = -1;
     out.fastRomLoading = false;
     out.tracingActive = m.traceActive;

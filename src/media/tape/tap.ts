@@ -383,6 +383,40 @@ export class TapeDeck {
     return false;
   }
 
+  /**
+   * The CSW block under the head and the index of the pulse being played, or
+   * null when the deck is not inside one (in a pause, stopped, or on another
+   * kind of block). For a ROM trap that reads its bytes out of a long recorded
+   * run: the CoCo's `.cas` plays each file's blocks as one CSW block.
+   */
+  cswPosition(): { block: number; pulse: number } | null {
+    if (!this.playing || this.phase !== TapePhase.PULSES) return null;
+    if (this.blocks[this.playbackIdx]?.kind !== 'csw') return null;
+    return { block: this.playbackIdx, pulse: this.pulsesIdx };
+  }
+
+  /**
+   * Play on from pulse `pulse` of CSW block `block`, at the level that pulse
+   * has (the block's start level, flipped once a pulse); from the next block
+   * when `pulse` is past its end. A ROM trap's way of moving the tape past
+   * what it consumed.
+   */
+  seekCsw(block: number, pulse: number): void {
+    const b = this.blocks[block];
+    if (b?.kind !== 'csw') return;
+    this.playing = true;
+    if (pulse >= b.pulses.length) {
+      this.position = block + 1;
+      this.beginBlock(block + 1);
+      return;
+    }
+    this.position = block;
+    this.beginBlock(block);
+    this.pulsesIdx = pulse;
+    this.pulseLen = this.scale(b.pulses[pulse]);
+    if (b.startLevel !== undefined) this.earBit = b.startLevel ^ (pulse & 1);
+  }
+
   /** Reset playback to the beginning */
   rewind(): void {
     this.position = 0;

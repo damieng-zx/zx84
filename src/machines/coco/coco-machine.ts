@@ -64,14 +64,17 @@ import {
   COCO_ACTIVE_LINES, COCO_BORDER_LEFT, COCO_BORDER_TOP, COCO_CLOCK_HZ,
   COCO_CLOCK_PER_FRAME, COCO_CLOCK_PER_LINE, COCO_CPU_CLOCK, COCO_FRAME_HZ,
   COCO_FS_HIGH_LINE, COCO_FS_LOW_LINE, COCO_HS_LOW_CLOCKS, COCO_LINES_PER_FRAME,
-  COCO_SCREEN_HEIGHT, COCO_SCREEN_WIDTH, COCO_TEXT_COLS, COCO_TEXT_ROWS,
+  COCO_SCREEN_HEIGHT, COCO_SCREEN_WIDTH, COCO_TEXT_COLS,
   COCO_TSTATES_PER_FRAME,
 } from './constants.ts';
 import { CocoMemory } from './memory.ts';
+import { cocoOcrResult, cocoScreenCells, cocoScreenText } from '@/ocr/coco.ts';
+import type { OcrResult } from '@/ocr/ocr.ts';
 import { COCO_CHAR_KEYS, COCO_ENTER, CocoKeyboard } from './keyboard.ts';
 import { CocoVideo } from './video.ts';
 import { CocoAnalog, cocoMuxLevel } from './analog.ts';
 import { CocoCassette } from './cassette.ts';
+import { cocoBlkinAddress, cocoFastBlkin } from './fast-load.ts';
 import { COCO_DRIVES, CocoFd500 } from './fd500.ts';
 import { cocoDiskAuxRom } from './aux-roms.ts';
 import { cocoDescriptor } from './descriptor.ts';
@@ -141,6 +144,12 @@ export class CocoMachine extends M6809MachineBase implements Machine {
   /** The Program Pak in the cartridge port ('' with none), and whether it
    *  pulses CART to start itself. */
   cartridgeName = '';
+  /** Run flat out while a tape is read ('tape-turbo-load'). */
+  private tapeTurboEnabled = true;
+  /** Read cassette blocks at once ('tape-instant-rom', fast-load.ts). */
+  private tapeFastRom = true;
+  /** Color BASIC's block reader (BLKIN), or -1 for a ROM we do not know. */
+  private blkinAddr = -1;
   private cartAutostart = false;
 
   /** The Peripherals pane's disk controller switch. The controller is in the
@@ -394,6 +403,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
       this.setStatus(`CoCo ROM image has an unrecognised size (${data.length} bytes)`);
       return;
     }
+    this.blkinAddr = cocoBlkinAddress(this.memory.basicRom);
     this.setStatus(`${cocoModelInfo(this.model).label} ROM loaded (${data.length} bytes)`);
   }
 
@@ -401,6 +411,8 @@ export class CocoMachine extends M6809MachineBase implements Machine {
     this.audio.setVolume(view.get('volume', 70) / 100);
     const artifact = view.get<string>('coco-artifact', 'red-blue');
     this.video.artifact = artifact === 'off' || artifact === 'blue-red' ? artifact : 'red-blue';
+    this.tapeTurboEnabled = view.get('tape-turbo-load', true);
+    this.tapeFastRom = view.get('tape-instant-rom', true);
     // The pane's reset turns the switch off under a fitted controller: take it
     // out (fitting is prepare()'s job, as it needs the ROM).
     if (this.fdcFitted && !view.get('coco-fdc', false)) this.setFdcFitted(false);
@@ -454,7 +466,7 @@ export class CocoMachine extends M6809MachineBase implements Machine {
   protected override cpuCycles(): number { return this.clock; }
 
   protected framePixels(): Uint8Array { return this.video.pixels; }
-  protected inTurbo(): boolean { return this.turbo; }
+  protected inTurbo(): boolean { return this.turbo || this.cassette.turboActive; }
   protected override exitTurbo(): void { this.mixer.reset(); }
 
   // ── Beam ──────────────────────────────────────────────────────────────
@@ -507,9 +519,22 @@ export class CocoMachine extends M6809MachineBase implements Machine {
   /** One instruction (or interrupt entry, or halted cycle) with the line
    *  events and interrupt lines brought up to date. */
   private stepCpu(): void {
+    if (this.cpu.pc === this.blkinAddr && this.tapeFastRom && this.fastBlkin()) {
+      this.runLineEvents();
+      return;
+    }
     this.cpu.step();
     if (this.fdcPresent) this.fd500.tick(this.clock);
     this.runLineEvents();
+  }
+
+  /** BLKIN at once, when the CPU is about to run it (not take an interrupt
+   *  first) and the code there is still Color BASIC's. */
+  private fastBlkin(): boolean {
+    if (this.cpu.halted || this.cpu.interruptPending()) return false;
+    const at = this.blkinAddr;
+    for (let i = 0; i < 3; i++) if (this.memory.peekByte(at + i) !== this.memory.basicRom[at - 0xA000 + i]) return false;
+    return cocoFastBlkin(this);
   }
 
   stepInstruction(): void {
@@ -520,8 +545,9 @@ export class CocoMachine extends M6809MachineBase implements Machine {
   }
 
   protected runFrame(): void {
-    const skipAudio = this.speedMultiplier !== 1;
+    const skipAudio = this.speedMultiplier !== 1 || this.cassette.turboActive;
     if (!this.openFrame(COCO_CLOCK_PER_FRAME)) {
+      this.cassette.frameTick(this.tapeTurboEnabled);
       this.nextLine = 0;
       this.activity.keyboardReads = 0;
       this.fd500.accesses = 0;
@@ -699,18 +725,45 @@ export class CocoMachine extends M6809MachineBase implements Machine {
    *  is in a graphics mode. */
   ocrScreenForMcp(_mode?: string): string {
     if (this.vdg.graphics) return '';
-    const lines: string[] = [];
-    const base = this.sam.displayBase;
-    const ram = this.memory.ram;
-    for (let row = 0; row < COCO_TEXT_ROWS; row++) {
-      let text = '';
-      for (let col = 0; col < COCO_TEXT_COLS; col++) {
-        text += cocoCodeToAscii(ram[(base + row * COCO_TEXT_COLS + col) & 0xFFFF]);
+    return cocoScreenText(this.memory.ram, this.sam.displayBase);
+  }
+
+  /** The text screen for the TEXT overlay, each cell's ink read off the
+   *  picture (the VDG's colour set and INV decide it). Nothing in graphics
+   *  modes. */
+  ocrScreenStyled(): OcrResult {
+    const cells = cocoScreenCells(this.memory.ram, this.sam.displayBase);
+    if (this.vdg.graphics) cells.mask.fill(false);
+    const px = this.video.pixels32;
+    const ink = (i: number): string => {
+      const x0 = COCO_BORDER_LEFT + (i % COCO_TEXT_COLS) * 8;
+      const y0 = COCO_BORDER_TOP + Math.floor(i / COCO_TEXT_COLS) * 12;
+      const paper = px[y0 * COCO_SCREEN_WIDTH + x0];
+      for (let y = 0; y < 12; y++) {
+        for (let x = 0; x < 8; x++) {
+          const c = px[(y0 + y) * COCO_SCREEN_WIDTH + x0 + x];
+          if (c !== paper) return cssColour(c);
+        }
       }
-      lines.push(text.replace(/\s+$/, ''));
+      return cssColour(paper ^ 0x00FFFFFF);
+    };
+    return cocoOcrResult(cells, ink);
+  }
+
+  /** Paint the cells the TEXT overlay has taken over in their own paper. */
+  blankTextCells(result: OcrResult): void {
+    const px = this.video.pixels32;
+    for (let i = 0; i < result.mask.length; i++) {
+      if (!result.mask[i]) continue;
+      const x0 = COCO_BORDER_LEFT + (i % COCO_TEXT_COLS) * 8;
+      const y0 = COCO_BORDER_TOP + Math.floor(i / COCO_TEXT_COLS) * 12;
+      const paper = px[y0 * COCO_SCREEN_WIDTH + x0];
+      for (let y = 0; y < 12; y++) {
+        const at = (y0 + y) * COCO_SCREEN_WIDTH + x0;
+        px.fill(paper, at, at + 8);
+      }
     }
-    while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-    return lines.join('\n');
+    this.display?.updateTexture(this.video.pixels);
   }
 
   ramExportBytes(): { data: Uint8Array; filename: string } {
@@ -730,13 +783,9 @@ export class CocoMachine extends M6809MachineBase implements Machine {
  * text with INV set (dark on green), and shows lower-case letters as the
  * upper-case glyph without it, which reads back here as lower case.
  */
-export function cocoCodeToAscii(code: number): string {
-  if ((code & 0x80) !== 0) return ' ';
-  const glyph = code & 0x3F;
-  if (glyph >= 0x20) return String.fromCharCode(glyph);
-  const upper = glyph + 0x40;
-  const letter = upper >= 0x41 && upper <= 0x5A;
-  return String.fromCharCode((code & 0x40) === 0 && letter ? upper + 0x20 : upper);
+/** A framebuffer pixel (RGBA bytes, little-endian) as a CSS colour. */
+function cssColour(c: number): string {
+  return `#${[c & 0xFF, (c >>> 8) & 0xFF, (c >>> 16) & 0xFF].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
 const PIA_REGS = ['DA', 'CRA', 'DB', 'CRB'];

@@ -95,6 +95,14 @@ export class CocoKeyboard {
     else this.cols[col] &= ~(1 << row);
   }
 
+  /** The cells as the ROM sees them, a byte per column (bit r is row r),
+   *  for the on-screen keyboard's mirror: SHIFT as `colRows` resolves it. */
+  get pressedColumns(): ArrayLike<number> {
+    for (let c = 0; c < 8; c++) this.merged[c] = this.colRows(c);
+    return this.merged;
+  }
+  private readonly merged = new Uint8Array(8);
+
   isPressed(row: number, col: number): boolean {
     return (this.cols[col] & (1 << row)) !== 0;
   }
@@ -123,10 +131,16 @@ export class CocoKeyboard {
     return ~low & 0xFF;
   }
 
+  /** A column's pressed rows. SHIFT is down when a held host character key
+   *  needs it, up when that key needs it up, and otherwise down while the
+   *  host's Shift or the SHIFT cell itself (the on-screen cap) is held. */
   private colRows(c: number): number {
     let rows = this.cols[c];
-    if (c === COCO_SHIFT[1] && this.shiftDown) rows |= 1 << COCO_SHIFT[0];
-    else if (c === COCO_SHIFT[1]) rows &= ~(1 << COCO_SHIFT[0]);
+    if (c !== COCO_SHIFT[1]) return rows;
+    const bit = 1 << COCO_SHIFT[0];
+    if (this.forcedShift === true) rows |= bit;
+    else if (this.forcedShift === false) rows &= ~bit;
+    else if (this.hostShift) rows |= bit;
     return rows;
   }
 
