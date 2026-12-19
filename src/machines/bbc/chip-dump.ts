@@ -11,6 +11,7 @@
  */
 
 import type { ChipSection } from '@/debug/chip-state.ts';
+import { crtcLines } from '@/debug/chips/crtc-6845.ts';
 import type { M6522 } from '@/cores/m6522.ts';
 import { hex8, hex16 } from '@/utils/hex.ts';
 import { BBC_SOUND_CLOCK } from './constants.ts';
@@ -44,38 +45,7 @@ function logicalColours(ctrl: number): number {
 
 // ── 6845 CRTC ──────────────────────────────────────────────────────────────
 
-const R8_MODES = ['non-interlaced', 'interlace sync', 'non-interlaced', 'interlace sync and video'];
-const SKEW = (n: number): string => (n === 3 ? 'off' : `${n} character${n === 1 ? '' : 's'}`);
-const BLINK = ['steady', 'no cursor', 'blinking every 16 fields', 'blinking every 32 fields'];
-
-function dumpCrtc(m: BbcMachine): string {
-  const c = m.crtc;
-  const r = c.regs;
-  const vsyncWidth = (r[3] >> 4) || 16;
-  const line = (n: number, name: string, meaning: string): string =>
-    `R${pad(String(n), 2)} ${pad(name, 20)} ${hx(r[n])}  ${meaning}`;
-  return [
-    line(0, 'horizontal total', `${r[0] + 1} characters a line`),
-    line(1, 'horizontal displayed', `${r[1]} characters`),
-    line(2, 'hsync position', `character ${r[2]}`),
-    line(3, 'sync widths', `hsync ${r[3] & 15} characters, vsync ${vsyncWidth} lines`),
-    line(4, 'vertical total', `${r[4] + 1} character rows`),
-    line(5, 'vertical adjust', `${r[5]} lines`),
-    line(6, 'vertical displayed', `${r[6]} character rows`),
-    line(7, 'vsync position', `row ${r[7]}`),
-    line(8, 'interlace and skew', `${R8_MODES[r[8] & 3]}, display skew ${SKEW((r[8] >> 4) & 3)}, cursor skew ${SKEW((r[8] >> 6) & 3)}`),
-    line(9, 'max raster', `${(r[9] & 0x1F) + 1} lines a row`),
-    line(10, 'cursor start', `line ${r[10] & 0x1F}, ${BLINK[(r[10] >> 5) & 3]}`),
-    line(11, 'cursor end', `line ${r[11] & 0x1F}`),
-    `R12-13 display start        ${hx(c.displayStart, 4)}`,
-    `R14-15 cursor address       ${hx(((r[14] & 0x3F) << 8) | r[15], 4)}`,
-    `R16-17 light pen            ${hx(((r[16] & 0x3F) << 8) | r[17], 4)}`,
-    `selected register R${c.selectedRegister}`,
-    `beam: row ${c.rowCounter}, raster ${c.rasterAddress}, row address ${hx(c.rowAddress, 4)}` +
-      `${c.inVerticalDisplay ? ', in the display' : ', in the border'}${c.vsyncActive ? ', in vsync' : ''}`,
-    `frame: ${c.linesPerFrame()} lines`,
-  ].join('\n');
-}
+const dumpCrtc = (m: BbcMachine): string => crtcLines(m.crtc, hx).join('\n');
 
 // ── Video ULA ──────────────────────────────────────────────────────────────
 

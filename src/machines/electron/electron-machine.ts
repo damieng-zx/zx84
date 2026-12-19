@@ -21,6 +21,8 @@ import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { CassetteDrive } from '@/machines/shared/cassette-drive.ts';
 import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { electronChips } from './chip-dump.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { accessTime } from '@/debug/m6502/bus-cycles.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
@@ -575,6 +577,9 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
       palette: this.ula.colours,
     };
   }
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return electronChips(this); }
 
   /** Screen text for the MCP `ocr` tool, read by matching the OS font. */
   ocrScreenForMcp(_mode?: string): string {

@@ -292,6 +292,17 @@ export class Tms9918a {
   /** True while the display is enabled (R1 BLANK bit set). */
   get displayEnabled(): boolean { return (this.regs[1] & R1_BLANK) !== 0; }
 
+  // ── Debugger view (no side effects, unlike the ports) ─────────────────
+
+  /** The status register as a status read would return it, without clearing it. */
+  get statusRegister(): number { return this.status; }
+  /** The 14-bit VRAM address the next data access uses. */
+  get vramAddress(): number { return this.address; }
+  /** The first control byte when the second is still awaited, else null. */
+  get controlLatch(): number | null { return this.secondByte ? this.firstByte : null; }
+  /** The byte the next data-port read returns. */
+  get readAhead(): number { return this.readBuffer; }
+
   /** Backdrop colour word (R7 low nibble; colour 0 → black). */
   backdrop(): number {
     return this.palette[this.regs[7] & 0x0F];

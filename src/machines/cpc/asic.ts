@@ -85,6 +85,17 @@ const ANALOGUE_DEFAULTS = [0x20, 0x20, 0x20, 0x20, 0x3F, 0x00, 0x3F, 0x00] as co
 const ASIC_DMA_CHAN_OFFSET = 0x2C00;        // &6C00 — 3 channels × 4 bytes
 const ASIC_DMA_DCSR_OFFSET = 0x2C0F;        // &6C0F — DMA control/status
 
+/** One DMA sound channel as the debugger sees it. */
+export interface DmaDebug {
+  readonly source: number;
+  readonly prescaler: number;
+  readonly pauseTicks: number;
+  readonly loops: number;
+  readonly loopAddr: number;
+  readonly enabled: boolean;
+  readonly intPending: boolean;
+}
+
 /** Number of hardware sprites the ASIC renders (fixed in hardware). */
 const SPRITE_COUNT = 16;
 /** Native sprite dimensions in pixels (each axis independently magnified). */
@@ -376,6 +387,17 @@ export class Asic extends GateArray {
    *  been cleared or loaded wholesale. */
   private syncAnalogue(): void {
     this.registerPage.set(this.analogue, ASIC_ANALOGUE_OFFSET);
+  }
+
+  /** The three DMA channels and the raster interrupt, for the debugger. */
+  debugDma(): { readonly channels: readonly DmaDebug[]; readonly rasterIntPending: boolean } {
+    return {
+      channels: this.dma.map(c => ({
+        source: c.source, prescaler: c.prescaler, pauseTicks: c.pauseTicks,
+        loops: c.loops, loopAddr: c.loopAddr, enabled: c.enabled, intPending: c.intPending,
+      })),
+      rasterIntPending: this.rasterIntPending,
+    };
   }
 
   /** Recompute the DCSR byte (enables + int-pending bits) and write it back

@@ -40,6 +40,8 @@ import {
 } from '@/cores/crtc-6845.ts';
 import { GateArray } from '@/machines/cpc/gate-array.ts';
 import { Asic } from '@/machines/cpc/asic.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { cpcChips } from '@/machines/cpc/chip-dump.ts';
 import { Ppi8255, installCpcMemoryHooks, wireCpcPortIO } from '@/machines/cpc/cpc-io.ts';
 import { CpcMultiface } from '@/machines/cpc/peripherals/cpc-multiface.ts';
 import { KempstonMouse } from '@/machines/shared/kempston-mouse.ts';
@@ -791,6 +793,9 @@ export class CpcMachine extends Z80MachineBase implements Machine {
     if (value === 'cpcCartAmsdos') { const d = this.memory.getUpperRom(3); return d ? { data: d, baseAddr: 0xC000 } : null; }
     return null;
   }
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return cpcChips(this); }
 
   disasmAt(pc: number): DisasmLine {
     const buf = new Uint8Array(8);

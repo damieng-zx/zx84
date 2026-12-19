@@ -47,6 +47,8 @@ import { msxDiskAuxRom, msxFirmwareAuxRom } from '@/machines/msx/aux-roms.ts';
 import { MsxPpi, installMsxMemoryHooks, wireMsxPortIO } from '@/machines/msx/msx-io.ts';
 import { createMsxConfig, type MsxConfig } from '@/machines/msx/config.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { msxChips } from '@/machines/msx/chip-dump.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import { readDskImage, writeDskImage } from '@/media/floppy/disk-state.ts';
 import {
@@ -656,6 +658,9 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   }
 
   // ── Machine: debug helpers ───────────────────────────────────────────
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return msxChips(this); }
 
   disasmAt(pc: number): DisasmLine {
     const buf = new Uint8Array(8);

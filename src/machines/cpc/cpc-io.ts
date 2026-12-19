@@ -98,6 +98,9 @@ export class Ppi8255 {
     }
   }
 
+  /** Port B bits 1–4 as the links set them (debugger dump). */
+  get linkBits(): number { return this.links; }
+
   /** Set links LK1–LK3 (distributor code 0–7) and LK4 (50 Hz when true). */
   setLinks(manufacturer: number, fiftyHz: boolean): void {
     this.links = ((manufacturer & 7) << 1) | (fiftyHz ? LINK_50HZ : 0);

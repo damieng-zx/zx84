@@ -108,6 +108,8 @@ export class GateArray {
 
   /** Currently selected pen (0–15, or 16 for the border) — for snapshot save. */
   get selectedPenIndex(): number { return this.selectedPen; }
+  /** The mode the last RMR write asked for, taken at the next HSYNC. */
+  get nextMode(): number { return this.pendingMode; }
 
   /** Restore pen selection, screen mode and the 17 pen colours from a snapshot.
    *  `pendingMode` is set to `mode` so no stale mid-frame mode change lingers. */

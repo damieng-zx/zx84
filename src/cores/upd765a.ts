@@ -78,6 +78,30 @@ function isScanCmd(cmd: number): boolean {
 // ── Phase enum ──────────────────────────────────────────────────────────
 
 const enum Phase { Idle, Command, Execution, Result }
+const PHASE_NAMES = ['idle', 'command', 'execution', 'result'] as const;
+
+/** What `UPD765A.debugState` reports. */
+export interface Upd765DebugState {
+  readonly phase: typeof PHASE_NAMES[number];
+  /** The main status register a read would return now. */
+  readonly msr: number;
+  /** The command bytes received so far (the last command's, once it ran). */
+  readonly command: readonly number[];
+  /** That command's name, or null before the first command. */
+  readonly commandName: string | null;
+  /** The last result phase's bytes, and how many of them the CPU has read. */
+  readonly result: readonly number[];
+  readonly resultRead: number;
+  /** Present cylinder of each physical drive. */
+  readonly cylinders: readonly number[];
+  /** Units 0-3 with a seek result waiting for Sense Interrupt Status. */
+  readonly seekPending: readonly boolean[];
+  readonly motorOn: boolean;
+  /** Specify's ND bit. */
+  readonly nonDma: boolean;
+  /** The INT output. */
+  readonly interrupt: boolean;
+}
 
 // ── Command table ───────────────────────────────────────────────────────
 
@@ -1821,6 +1845,32 @@ export class UPD765A implements FloppyController {
     // Only finishExecution's End-of-Cylinder path re-arms this (see
     // setTerminalCount); every other command's result clears it.
     this.resEotOnly = false;
+  }
+
+  /**
+   * The controller as a debugger shows it, read without side effects: unlike
+   * `readStatus`, it does not count towards an execution-phase overrun.
+   */
+  debugState(): Upd765DebugState {
+    const phase = this.phase;
+    const msr = phase === Phase.Idle ? 0x80
+      : phase === Phase.Command ? 0x90
+        : phase === Phase.Execution ? (this.exWriting ? 0xB0 : 0xF0)
+          : 0xD0;
+    const first = this.cmdBuf[0];
+    return {
+      phase: PHASE_NAMES[phase],
+      msr,
+      command: this.cmdBuf.slice(),
+      commandName: first === undefined ? null : (commandSpec(first)?.name ?? 'INVALID'),
+      result: this.resBuf.slice(),
+      resultRead: this.resPos,
+      cylinders: this.pcn.slice(),
+      seekPending: this.seekInt.map(s => s !== null),
+      motorOn: this.motorOn,
+      nonDma: this.nonDma,
+      interrupt: this.interruptLine,
+    };
   }
 
   reset(): void {
