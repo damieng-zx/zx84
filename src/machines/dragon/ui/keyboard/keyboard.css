@@ -11,6 +11,10 @@
   background: linear-gradient(#ebe2c9, #d5c8aa);
   box-shadow: inset 0 1px #fff9, inset 0 -2px #a49880;
 }
+.dragon-keyboard--64::before {
+  background: linear-gradient(#e5e6e4, #babcb9);
+  box-shadow: inset 0 1px #fff9, inset 0 -2px #949691;
+}
 .dragon-plate {
   background: #171612;
   border-radius: calc(4 * var(--u));

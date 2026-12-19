@@ -10,7 +10,7 @@ export function dragonChips(m: DragonMachine): ChipSection[] {
   const chips: ChipSection[] = [
     { name: 'sam', description: 'MC6883 memory and display addressing', dump: () => [
       `SAM ${hx(sam.reg, 4)} TY=${Number(sam.ty)} P1=${Number(sam.p1)} M=${sam.m} R=${sam.r}`,
-      `V=${sam.v} F=${sam.f} display ${hx(sam.displayBase & 0x7FFF, 4)}, ${sam.bytesPerRow} bytes per row, ${sam.linesPerRow} lines`,
+      `V=${sam.v} F=${sam.f} display ${hx(sam.displayBase & (m.memory.ram.length - 1), 4)}, ${sam.bytesPerRow} bytes per row, ${sam.linesPerRow} lines`,
     ].join('\n') },
     { name: 'vdg', description: 'MC6847 PAL video', dump: () =>
       `${vdg.modeName} A/G=${Number(vdg.ag)} GM=${vdg.gm} CSS=${Number(vdg.css)}` },
@@ -19,7 +19,7 @@ export function dragonChips(m: DragonMachine): ChipSection[] {
       lines: ['HS', 'SEL1', 'FS', 'SEL2'],
     }).join('\n') },
     { name: 'pia1', description: 'Cassette, printer, sound and video', dump: () => piaLines(m.pia1, {
-      hex: hx, base: 0xFF20, ports: ['Tape in, strobe and DAC', 'Busy, sound, RAM sense and VDG'],
+      hex: hx, base: 0xFF20, ports: ['Tape in, strobe and DAC', m.model === 'dragon64' ? 'Busy, sound, ROM select and VDG' : 'Busy, sound, RAM sense and VDG'],
       lines: ['ACK', 'Motor', 'CART', 'SNDEN'],
     }).join('\n') },
     { name: 'analog', description: 'DAC and joystick comparator', dump: () =>

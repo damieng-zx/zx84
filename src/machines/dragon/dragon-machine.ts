@@ -13,15 +13,17 @@ import { SamMachine } from '@/machines/shared/sam/sam-machine.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import { readTapeBlocks, writeTapeBlocks } from '@/media/tape/tape-block-state.ts';
 import { DragonKeyboard } from './keyboard.ts';
-import { DragonMemory } from './memory.ts';
+import { dragonCartridgeRom, DragonMemory } from './memory.ts';
 import { dragonDescriptor } from './meta.ts';
 import { createDragonServices, type DragonServices } from './services/index.ts';
 import { dragonChips } from './chip-dump.ts';
 
 export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
   readonly kind = 'dragon';
-  readonly model = 'dragon32';
-  readonly descriptor = dragonDescriptor;
+  get model(): 'dragon32' | 'dragon64' { return 'dragon32'; }
+  get descriptor() { return dragonDescriptor; }
+  get name(): string { return this.model === 'dragon64' ? 'Dragon 64' : 'Dragon 32'; }
+  get romSizeError(): string { return `${this.name} BASIC requires a ${this.memory.rom.length / 1024} KiB ROM image`; }
   readonly services: DragonServices;
 
   readonly dos = new DragonDos(this.cpu, this.pia1);
@@ -62,9 +64,24 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
     this.syncPort();
   }
 
+  /** A user-supplied disk ROM lasts until the controller is removed.
+   * Keep the downloaded firmware available for the next insertion. */
+  private diskOverride: { data: Uint8Array; name: string } | null = null;
+  get diskRomName(): string { return this.diskOverride?.name ?? 'DragonDOS 1.0'; }
+  private get diskRom(): Uint8Array { return this.diskOverride?.data ?? this.dos.rom; }
+
+  replaceDiskRom(rom: Uint8Array, name: string): void {
+    if (!this.fdcPresent || rom.length !== this.dos.rom.length) throw new Error('Expected an 8 KiB DragonDOS ROM');
+    this.powerCycle(() => {
+      this.diskOverride = { data: new Uint8Array(rom), name };
+      this.syncPort();
+    });
+  }
+
   setFdcFitted(on: boolean): void {
     if (on === this.fdcFitted) return;
     this.powerCycle(() => {
+      if (!on) this.diskOverride = null;
       this.fdcFitted = on;
       this.syncPort();
     });
@@ -74,7 +91,7 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
     if (this.fdcPresent) {
       this.cartAutostart = false;
       this.cartridgeName = '';
-      this.memory.insertCartridge(this.dos.rom);
+      this.memory.insertCartridge(this.diskRom);
     } else if (!this.cartridgeName) this.memory.ejectCartridge();
   }
 
@@ -103,14 +120,18 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
     pia1.portBInput = 0xFB;
   }
 
+  override insertCartridge(data: Uint8Array, name: string, autostart = true): boolean {
+    return super.insertCartridge(dragonCartridgeRom(data, name), name, autostart);
+  }
+
   loadROM(data: Uint8Array): void {
-    this.setStatus(this.memory.loadRom(data) ? 'Dragon 32 BASIC loaded' : 'Dragon 32 BASIC requires a 16 KiB ROM');
+    this.setStatus(this.memory.loadRom(data) ? `${this.name} BASIC loaded` : this.romSizeError);
   }
 
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: SAM_CLOCK_PER_LINE, linesPerFrame: this.fieldLines, displayStart: 0,
-      note: 'PAL Dragon 32. SAM half-cycles, 114 per line. Lines 0–191 active, HS on CA1, FS on CB1.',
+      note: `PAL ${this.name}. SAM half-cycles, 114 per line. Lines 0–191 active, HS on CA1, FS on CB1.`,
     };
   }
 
@@ -119,7 +140,7 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
   override saveState(w: StateWriter, withMedia: boolean): void {
     super.saveState(w, withMedia);
     if (this.fdcPresent) w.section('FDC ', () => {
-      w.u32(crc32(this.dos.rom));
+      w.u32(crc32(this.diskRom));
       w.u8(this.dos.latch);
       w.bool(withMedia);
       if (withMedia) this.services.disks.saveState(w);
@@ -139,7 +160,7 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
     if (r.peekSection('FDC ')) {
       if (!this.fdcPresent) throw new Error('Fit DragonDOS before loading this snapshot');
       const disk = r.section('FDC ');
-      if (disk.u32() !== crc32(this.dos.rom)) throw new Error('DragonDOS ROM mismatch');
+      if (disk.u32() !== crc32(this.diskRom)) throw new Error('DragonDOS ROM mismatch');
       this.dos.latch = disk.u8();
       if (disk.bool()) this.services.disks.loadState(disk);
       this.dos.fdc.loadState(disk);
@@ -163,7 +184,9 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
 
   protected override tracer = new M6809Trace(this, {
     io: [[0xFF00, 0xFFDF]],
-    ioLabel: (addr) => addr < 0xFF40
+    ioLabel: (addr) => this.model === 'dragon64' && (addr & 0xFFE4) === 0xFF04
+      ? `ACIA.${['DATA', 'STATUS', 'COMMAND', 'CONTROL'][addr & 3]}`
+      : addr < 0xFF40
       ? `PIA${(addr >> 5) & 1}.${['DA', 'CRA', 'DB', 'CRB'][addr & 3]}`
       : addr >= 0xFFC0 ? 'SAM'
       : addr < 0xFF60 && this.fdcPresent

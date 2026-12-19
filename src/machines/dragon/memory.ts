@@ -1,9 +1,23 @@
+import type { Mc6883 } from '@/cores/mc6883.ts';
 import { crc32 } from '@/machines/shared/state-io.ts';
 import { SamMemory } from '@/machines/shared/sam/memory.ts';
 
 /** A 16 KiB cartridge and a system ROM can have the same extension. */
-export function isDragonRom(data: Uint8Array): boolean {
-  return data.length === 0x4000 && crc32(data) === 0xE3879310;
+export function dragonRomModel(data: Uint8Array): 'dragon32' | 'dragon64' | null {
+  if (data.length === 0x4000 && crc32(data) === 0xE3879310) return 'dragon32';
+  if (data.length === 0x8000 && crc32(data.subarray(0, 0x4000)) === 0x60A4634C
+      && crc32(data.subarray(0x4000)) === 0x17893A42) return 'dragon64';
+  return null;
+}
+
+/** A PC-Dragon DGN cartridge prepends $A1 and a cassette name record
+ * with both execution and load addresses at the cartridge base. */
+export function dragonCartridgeRom(data: Uint8Array, name: string): Uint8Array {
+  if (/\.dgn$/i.test(name) && data[0] === 0xA1 && data[9] === 2
+      && data[12] === 0xC0 && data[13] === 0 && data[14] === 0xC0 && data[15] === 0) {
+    return data.subarray(16);
+  }
+  return data;
 }
 
 /** Unexpanded Dragon 32. Only A0–A14 reach physical RAM. The ROM and
@@ -11,8 +25,15 @@ export function isDragonRom(data: Uint8Array): boolean {
  * https://www.6809.org.uk/dragon/hardware.shtml). On an upper write with
  * TY set the selected ROM drives the data copied into the low RAM alias. */
 export class DragonMemory extends SamMemory {
-  readonly ram = new Uint8Array(0x8000);
-  readonly rom = new Uint8Array(0x4000).fill(0xFF);
+  readonly ram: Uint8Array;
+  readonly rom: Uint8Array;
+  constructor(sam: Mc6883, expanded = false) {
+    super(sam);
+    this.ram = new Uint8Array(expanded ? 0x10000 : 0x8000);
+    this.rom = new Uint8Array(expanded ? 0x8000 : 0x4000).fill(0xFF);
+  }
+
+  get romOffset(): number { return 0; }
 
   loadRom(data: Uint8Array): boolean {
     if (data.length !== this.rom.length) return false;

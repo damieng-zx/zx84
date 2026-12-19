@@ -62,6 +62,8 @@ import { cocoEntry } from '@/machines/coco/descriptor.ts';
  * below) while still rejecting an entry that does not honour `MachineEntry`.
  */
 const entries = [
+  // Check exact Dragon ROM checksums before the size-based ROM detectors.
+  dragonEntry,
   spectrumEntry,
   cpcEntry,
   einsteinEntry,
@@ -87,7 +89,6 @@ const entries = [
   trs80Entry,
   vectrexEntry,
   cocoEntry,
-  dragonEntry,
 ] as const satisfies readonly MachineEntry[];
 
 /** The parts catalog every consumer binds to. */

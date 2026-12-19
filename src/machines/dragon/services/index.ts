@@ -1,6 +1,7 @@
 import { M6809DebugService } from '@/debug/m6809/service.ts';
 import type { CartridgeSlot, MachineServices } from '@/machines/machine.ts';
-import { NativeSnapshotService, type NativeStateSpec } from '@/machines/shared/native-state.ts';
+import { DragonSnapshots } from '../snapshots/pak.ts';
+import type { NativeSnapshotService, NativeStateSpec } from '@/machines/shared/native-state.ts';
 import { SamDiskProbe } from '@/machines/shared/sam/disk-probe.ts';
 import { SamDiskService } from '@/machines/shared/sam/disks.ts';
 import { DRAGON_DRIVE_LABELS } from '../meta.ts';
@@ -14,9 +15,9 @@ import { DragonInspection } from './inspect.ts';
 import { DragonMedia } from './media.ts';
 
 const STATE: NativeStateSpec = {
-  magic: 'ZXDR', version: 1, ext: '.dragonstate', machineName: 'Dragon 32',
+  magic: 'ZXDR', version: 1, ext: '.dragonstate', machineName: 'Dragon',
   maxBody: 1 << 27,
-  modelName: (model) => model === 'dragon32' ? 'Dragon 32' : null,
+  modelName: (model) => model === 'dragon32' ? 'Dragon 32' : model === 'dragon64' ? 'Dragon 64' : null,
 };
 
 class DragonRoms extends SingleRomService<DragonMachine> {
@@ -33,7 +34,7 @@ class DragonRoms extends SingleRomService<DragonMachine> {
   }
 
   override async setSystemRom(data: Uint8Array, label: string): Promise<void> {
-    if (data.length !== 0x4000) throw new Error('Dragon 32 BASIC requires a 16 KiB ROM');
+    if (data.length !== this.machine.memory.rom.length) throw new Error(this.machine.romSizeError);
     await super.setSystemRom(data, label);
   }
 }
@@ -49,7 +50,7 @@ export interface DragonServices extends MachineServices {
 export function createDragonServices(m: DragonMachine): DragonServices {
   const tape = samTapeService(m, 'dragon', data => parseCocoCas(restoreDragonLeaders(data)));
   const disks = new SamDiskService(m, m.dos, DRAGON_DRIVE_LABELS, 'vdk');
-  const snapshots = new NativeSnapshotService(STATE, m, () => m.host);
+  const snapshots = new DragonSnapshots(m, STATE);
   return {
     media: new DragonMedia(m, tape, snapshots),
     roms: new DragonRoms(m, () => m.host),

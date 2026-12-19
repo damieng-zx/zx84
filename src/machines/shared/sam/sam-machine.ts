@@ -71,9 +71,9 @@ export abstract class SamMachine<M extends SamMemory> extends M6809MachineBase {
 
   readonly cpu = new MC6809();
   readonly sam = new Mc6883();
-  readonly memory: M = this.createMemory();
   readonly pia0 = new M6820();
   readonly pia1 = new M6820();
+  readonly memory: M = this.createMemory();
   readonly vdg = new Mc6847();
   readonly video = new SamVideo();
   readonly analog = new SamAnalog();

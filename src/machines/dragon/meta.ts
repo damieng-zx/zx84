@@ -37,3 +37,8 @@ export const dragonDescriptor: MachineDescriptor = {
     zipPolicy: 'media', persistMedia: false, library: false, charset: 'spectrum',
   },
 };
+
+export const dragon64Descriptor: MachineDescriptor = {
+  ...dragonDescriptor, model: 'dragon64',
+  ui: { ...dragonDescriptor.ui, systemRomLabel: 'Dragon 64 BASIC (2 × 16K)' },
+};

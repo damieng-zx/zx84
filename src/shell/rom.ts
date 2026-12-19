@@ -187,10 +187,7 @@ export async function resetSystemRomPage(page: RomPage): Promise<void> {
 export async function applyROM(data: Uint8Array, fileLabel: string): Promise<void> {
   setRomData(data);
 
-  // Which machine+model a raw ROM image lands on is machine knowledge: ask each
-  // registered family to classify it (ROM-size → model); the first that claims
-  // it wins. Today only the Spectrum family does — a raw image always boots a
-  // Spectrum, defaulting to 128K when a CPC is active.
+  // First match wins. Exact ROM signatures precede size-based fallbacks in the registry.
   const current = currentModelValue();
   let detectedModel: MachineModel | null = null;
   for (const entry of registry) {

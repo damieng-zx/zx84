@@ -135,7 +135,7 @@ export function register(server: McpServer): void {
       target: z.enum(MCP_MODELS).optional().describe('Model to switch to (omit to show current)'),
       tv: z.enum(['pal', 'ntsc']).optional().describe('Atari and Commodore 64 only: the TV standard (default PAL). Switching it builds a fresh machine'),
       vbxe: z.enum(['none', 'd640', 'd740']).optional().describe('Atari XL/XE only: fit VBXE FX 1.26a at the selected address'),
-      dragonDos: z.boolean().optional().describe('Dragon 32 only. Fit the DragonDOS 1.0 cartridge and drives 1–4.'),
+      dragonDos: z.boolean().optional().describe('Dragon 32 or Dragon 64. Fit the DragonDOS 1.0 cartridge and drives 1–4.'),
       ram16k: z.boolean().optional().describe('ZX80/ZX81 only: enable or disable 16KB RAM'),
       udgRam: z.boolean().optional().describe('ZX81 only: map UDG character RAM at $3000-$3FFF'),
       udg128Ram: z.boolean().optional().describe('ZX81 only: map the 128-character UDG board at $3000-$3FFF'),

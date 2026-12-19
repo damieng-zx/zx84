@@ -88,6 +88,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   trs80m1: 'TRS-80 Model I',
   trs80m3: 'TRS-80 Model III',
   dragon32: 'Dragon 32',
+  dragon64: 'Dragon 64',
   coco2: 'TRS-80 Color Computer 2',
   coco2b: 'TRS-80 Color Computer 2B',
   coco3: 'Tandy Color Computer 3',
@@ -335,6 +336,7 @@ export const MODEL_MENU: MenuItem[] = [
     label: 'British Obscure',
     children: [
       modelEntry('dragon32', true),
+      modelEntry('dragon64', true),
       // Einstein — Tatung's UK division.
       modelEntry('einstein-tc01', true),
       modelEntry('einstein-256', true),

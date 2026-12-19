@@ -134,16 +134,15 @@ export function parseCocoBasic(ram: Uint8Array): BasicListingLine[] {
   return parseListing(ram, STATEMENTS, FUNCTIONS);
 }
 
-export function parseDragonBasic(ram: Uint8Array, dos = false): BasicListingLine[] {
-  if (dos) return parseListing(ram, DOS_STATEMENTS, DOS_FUNCTIONS);
-  return parseListing(ram, DRAGON_STATEMENTS, DRAGON_FUNCTIONS);
+export function parseDragonBasic(ram: Uint8Array, dos = false, limit = 0x8000): BasicListingLine[] {
+  return parseListing(ram, dos ? DOS_STATEMENTS : DRAGON_STATEMENTS, dos ? DOS_FUNCTIONS : DRAGON_FUNCTIONS, limit);
 }
 
-function parseListing(ram: Uint8Array, statements: readonly string[], functions: readonly string[]): BasicListingLine[] {
+function parseListing(ram: Uint8Array, statements: readonly string[], functions: readonly string[], limit = 0x8000): BasicListingLine[] {
   if (ram.length < 0x8000) return [];
   const start = word(ram, TXTTAB);
   const vartab = word(ram, VARTAB);
-  if (start < 0x0400 || start > vartab || vartab >= 0x8000) return [];
+  if (start < 0x0400 || start > vartab || vartab >= Math.min(limit, ram.length)) return [];
 
   const lines: BasicListingLine[] = [];
   let addr = start;
@@ -200,12 +199,12 @@ function stringValue(mem: Uint8Array, addr: number): string {
 
 /** The simple variables and arrays in `mem`, the Dragon or CoCo RAM
  *  (a string's text can sit anywhere in RAM). */
-export function parseCocoBasicVariables(mem: Uint8Array): BasicVariable[] {
+export function parseCocoBasicVariables(mem: Uint8Array, limit = 0x8000): BasicVariable[] {
   if (mem.length < 0x8000) return [];
   const vartab = word(mem, VARTAB);
   const arytab = word(mem, ARYTAB);
   const aryend = word(mem, ARYEND);
-  if (vartab < 0x0400 || vartab > arytab || arytab > aryend || aryend >= 0x8000) return [];
+  if (vartab < 0x0400 || vartab > arytab || arytab > aryend || aryend >= Math.min(limit, mem.length)) return [];
 
   const vars: BasicVariable[] = [];
   for (let addr = vartab; addr + 2 + VALUE_SIZE <= arytab; addr += 2 + VALUE_SIZE) {

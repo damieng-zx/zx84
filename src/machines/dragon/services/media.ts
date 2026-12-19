@@ -9,7 +9,7 @@ import { cocoLoadCommand, cocoNameBlock, parseCocoCas, splitCocoCas } from '@/me
 import { restoreDragonLeaders } from '@/media/tape/dragon-cas.ts';
 import { parseCocoDisk } from '@/machines/shared/sam/disks.ts';
 import type { DragonMachine } from '../dragon-machine.ts';
-import { isDragonRom } from '../memory.ts';
+import { dragonCartridgeRom, dragonRomModel } from '../memory.ts';
 
 const DISK_TYPES = ['.vdk', '.dsk', '.dmk'];
 
@@ -27,7 +27,7 @@ export class DragonMedia implements MediaService {
       { ext: '.wav', target: 'tape' },
       { ext: '.rom', target: 'cartridge' },
       { ext: '.dgn', target: 'cartridge' },
-      { ext: '.dragonstate', target: 'snapshot' },
+      ...this.snapshots.formats().map(({ ext }) => ({ ext, target: 'snapshot' as const })),
       { ext: '.txt', target: 'paste' },
       { ext: '.bas', target: 'paste' },
     ];
@@ -69,19 +69,29 @@ export class DragonMedia implements MediaService {
       const hint = first ? ` — type ${cocoLoadCommand(first)}${first.fileType === 2 ? " if BASIC returns to OK" : ""}` : '';
       return { ok: true, target: 'tape', message: `Tape loaded: ${name}${hint}` };
     }
-    if (ext === 'dragonstate') {
+    if (this.snapshots.formats().some(f => f.ext === '.' + ext)) {
       const r = await this.snapshots.apply(data, name);
       return r.ok ? { ok: true, target: 'snapshot', message: r.message } : { ok: false, message: r.message };
     }
     if (ext === 'dgn' || ext === 'rom') {
-      if (target === 'rom' || (target !== 'cartridge' && isDragonRom(data))) {
-        if (data.length !== 0x4000) return { ok: false, message: 'Expected a 16 KiB BASIC ROM' };
+      if (target === 'rom' || (target !== 'cartridge' && dragonRomModel(data))) {
+        if (data.length !== this.machine.memory.rom.length) return { ok: false, message: this.machine.romSizeError };
         if (this.machine.host?.roms) await this.machine.services.roms.setSystemRom(data, name);
         else {
           this.machine.loadROM(data);
           this.machine.reset();
         }
-        return { ok: true, target: 'rom', message: 'Dragon 32 BASIC loaded' };
+        return { ok: true, target: 'rom', message: `${this.machine.name} BASIC loaded` };
+      }
+      // DragonDOS-compatible cartridges have a DK signature and a short
+      // branch to the initialisation routine. DeltaDOS uses different I/O.
+      if (ext === 'dgn') {
+        const rom = dragonCartridgeRom(data, name);
+        if (rom.length === 8192 && rom[0] === 0x44 && rom[1] === 0x4B && rom[2] === 0x20) {
+          if (!this.machine.fdcPresent) return { ok: false, message: 'Fit DragonDOS before loading this disk controller ROM' };
+          this.machine.replaceDiskRom(rom, name);
+          return { ok: true, target: 'cartridge', message: `Disk ROM: ${name} — remove DragonDOS to restore the default` };
+        }
       }
       if (this.machine.fdcPresent) return { ok: false, message: 'Remove DragonDOS in the Peripherals pane first' };
       if (!this.machine.insertCartridge(data, name)) {
@@ -89,7 +99,7 @@ export class DragonMedia implements MediaService {
       }
       return { ok: true, target: 'cartridge', message: `Cartridge: ${name}` };
     }
-    if (ext !== 'txt' && ext !== 'bas') return { ok: false, message: 'Unsupported Dragon 32 file' };
+    if (ext !== 'txt' && ext !== 'bas') return { ok: false, message: `Unsupported ${this.machine.name} file` };
     const keys = this.machine.typeText(new TextDecoder('latin1').decode(data));
     if (keys === 0) return { ok: false, message: `${filename} has nothing the keyboard can type` };
     return { ok: true, target: 'paste', message: `Typing ${filename} (${keys} keys)` };

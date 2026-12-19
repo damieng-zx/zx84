@@ -45,7 +45,9 @@ Reference). Each [machine sheet](../docs/machines) lists the tools, media
 formats and limits for that machine.
 
 Use `model` to switch machines. Switching always creates a fresh machine.
-For a Dragon 32 with disk drives, use `model` with `target` set to `dragon32` and `dragonDos` set to `true`. Load a `.vdk` with `load`. Drive A corresponds to DragonDOS drive 1.
+Use `load` on either Dragon with a PC-Dragon `.pak` or its ZIP to resume a 32K snapshot.
+
+For Dragon disk drives, use `model` with `target` set to `dragon32` or `dragon64` and `dragonDos` set to `true`. Load a `.vdk` with `load`. Drive A corresponds to DragonDOS drive 1. For 64K BASIC, select `dragon64` with `dragonDos` off and type `EXEC 48000` at the first prompt.
 
 ## Tool Reference
 
