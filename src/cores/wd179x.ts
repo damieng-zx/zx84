@@ -162,6 +162,9 @@ export interface Wd179xDebugState {
   writeProtect: boolean[];
 }
 
+/** Looks at the DRQ/INTRQ lines a running ID search lasts (see startSearch). */
+const SEARCH_LOOKS = 4;
+
 export class WD179x implements FloppyController {
   private readonly statusBit7Mode: WD179xOptions['statusBit7'];
   private formatSectorsPerTrack: number;
@@ -294,7 +297,12 @@ export class WD179x implements FloppyController {
   private byteDelay = 0;
   /** What to do when that delay expires — offer the next byte, or signal a
    *  completion (including one for a command that failed immediately). */
-  private afterByte: 'none' | 'next' | 'readDone' | 'writeDone' | 'formatDone' | 'complete' = 'none';
+  private afterByte: 'none' | 'next' | 'readDone' | 'writeDone' | 'formatDone' | 'complete' | 'search' = 'none';
+  /** The Type II/III command whose ID search is still running (see
+   *  `startSearch`), or -1. */
+  private searchCmd = -1;
+  /** Looks at the DRQ/INTRQ lines during that search. */
+  private searchLooks = 0;
 
   // ── Write-track (format) parser state ─────────────────────────────────
   private formatting = false;
@@ -345,6 +353,7 @@ export class WD179x implements FloppyController {
     this.irqLevel = false;
     this.byteDelay = 0;
     this.afterByte = 'none';
+    this.searchCmd = -1;
     // The lost-data window belongs to the command that was in flight; leaving
     // it armed past a reset would let pollForLostData() raise LOST DATA for a
     // command that no longer exists.
@@ -393,7 +402,15 @@ export class WD179x implements FloppyController {
    * density has no ID field the controller can read (see locateTrack), and a
    * WRITE TRACK lays its sectors down in this density.
    */
-  singleDensity = false;
+  private _singleDensity = false;
+  /** The density the data separator is set to. Setting it while a command's
+   *  ID search is running lets the search find a track in that density (see
+   *  startSearch). */
+  get singleDensity(): boolean { return this._singleDensity; }
+  set singleDensity(single: boolean) {
+    this._singleDensity = single;
+    if (this.searchCmd >= 0 && this.densityMatches()) this.endSearch();
+  }
   setDensity(single: boolean): void { if (!this.is1771) this.singleDensity = single; }
 
   // ── State getters (for the UI / floppy sound) ─────────────────────────
@@ -413,9 +430,9 @@ export class WD179x implements FloppyController {
   // ── Interrupt / data-request lines (read by the Beta system port) ─────
   /** INTRQ — asserted when a command has completed (BUSY clear). Our transfers
    *  finish synchronously, so "not BUSY" is the completion signal TR-DOS polls. */
-  get intrq(): boolean { this.pollForLostData(); return (this.statusReg & ST_BUSY) === 0; }
+  get intrq(): boolean { this.lookDuringSearch(); this.pollForLostData(); return (this.statusReg & ST_BUSY) === 0; }
   /** DRQ — the data register needs servicing during a Type II/III transfer. */
-  get drq(): boolean { this.pollForLostData(); return !this.typeICmd && (this.statusReg & ST_DRQ) !== 0; }
+  get drq(): boolean { this.lookDuringSearch(); this.pollForLostData(); return !this.typeICmd && (this.statusReg & ST_DRQ) !== 0; }
   /**
    * The INTRQ pin as the datasheet has it: set when a command completes (or
    * a Force Interrupt asks for one), cleared by reading the status register or
@@ -423,7 +440,7 @@ export class WD179x implements FloppyController {
    * TRS-80 Model I's interrupt latch, reads this; `intrq` above is the polled
    * hosts' "not BUSY" stand-in.
    */
-  get interruptRequest(): boolean { return this.completionIrq; }
+  get interruptRequest(): boolean { this.lookDuringSearch(); return this.completionIrq; }
 
   /** Decay the display latches and spin the motor down when idle. */
   tickFrame(): void {
@@ -491,7 +508,52 @@ export class WD179x implements FloppyController {
       case 'writeDone': this.completeWrite(); break;
       case 'formatDone': this.applyFormat(); break;
       case 'complete': this.setCompletion(true); break;
+      case 'search': this.endSearch(); break;
     }
+  }
+
+  /**
+   * A Type II/III command does not decide anything when it is written: the
+   * controller looks at ID fields as they pass under the head, in the density
+   * the data separator is set to at that moment. So a host may issue the
+   * command and set the density a few cycles later, before the first address
+   * mark comes round. OS-9's boot module does exactly this on the CoCo: it
+   * writes READ SECTOR with DSKREG still at single density, then $39 for
+   * double. When a command's track is recorded in the other density, stay
+   * BUSY with the search running instead of failing at once. The search ends,
+   * and the command goes on in whatever density is set then, when the density
+   * comes to match the track, when the host reads the status register, after
+   * a few looks at the DRQ or INTRQ line (so a host that waits on the lines
+   * alone still gets its RECORD NOT FOUND), or, on an interrupt-driven host,
+   * after a byte time.
+   */
+  private startSearch(cmd: number): boolean {
+    if (this.densityMatches()) return false;
+    this.searchCmd = cmd;
+    this.searchLooks = 0;
+    this.statusReg = this.base() | ST_BUSY;
+    this.byteDelay = BYTE_CYCLES;
+    this.afterByte = 'search';
+    return true;
+  }
+
+  /** The current track is untagged, or recorded in the density that is set. */
+  private densityMatches(): boolean {
+    const track = this.disks[this.currentDrive]?.tracks[this.headTrack[this.currentDrive]]?.[this.side];
+    return !track?.encoding || (track.encoding === 'fm') === this._singleDensity;
+  }
+
+  private endSearch(): void {
+    const cmd = this.searchCmd;
+    if (cmd < 0) return;
+    this.searchCmd = -1;
+    if (this.afterByte === 'search') { this.afterByte = 'none'; this.byteDelay = 0; }
+    this.dispatch(cmd);
+  }
+
+  /** A look at the DRQ/INTRQ line while a search runs. */
+  private lookDuringSearch(): void {
+    if (this.searchCmd >= 0 && ++this.searchLooks >= SEARCH_LOOKS) this.endSearch();
   }
 
   // ── Register reads (status/track/sector/data ports) ───────────────────
@@ -500,6 +562,7 @@ export class WD179x implements FloppyController {
    *  when a disk is present and spinning so the ROM's index-edge detector sees
    *  the 0→1 transition it needs. */
   readStatus(): number {
+    this.endSearch();
     this.pollForLostData();
     // Reading the status acknowledges a completed command (the host's NMI
     // handler clears the completion edge here).
@@ -606,6 +669,15 @@ export class WD179x implements FloppyController {
     // Type I (0x0-0x7) and Force Interrupt (0xD) leave the controller in Type I
     // status, where bit 1 = INDEX. Everything else is Type II/III (bit 1 = DRQ).
     this.typeICmd = hi <= 0x7 || hi === 0xD;
+    this.searchCmd = -1;
+    if ((hi >= 0x8 && hi <= 0xC) || hi === 0xE) {
+      if (this.startSearch(cmd)) return;
+    }
+    this.dispatch(cmd);
+  }
+
+  private dispatch(cmd: number): void {
+    const hi = cmd >> 4;
     switch (hi) {
       case 0x0: this.restore(cmd); break;
       case 0x1: this.seek(cmd); break;
@@ -1126,7 +1198,8 @@ export class WD179x implements FloppyController {
     w.bool(this.sideCompare); w.u8(this.sideExpected);
     w.u16(this.addressRotation);
     w.bool(this.completionIrq); w.bool(this.dataRequest); w.bool(this.irqLevel);
-    w.i32(this.byteDelay); w.str(this.afterByte);
+    // A running ID search keeps its command in the phase string.
+    w.i32(this.byteDelay); w.str(this.afterByte === 'search' ? `search ${this.searchCmd}` : this.afterByte);
 
     w.bool(this.formatting); w.str(this.fmtState);
     w.u8(this.fmtId.length); for (const b of this.fmtId) w.u8(b);
@@ -1181,8 +1254,11 @@ export class WD179x implements FloppyController {
     this.addressRotation = r.u16();
     this.completionIrq = r.bool(); this.dataRequest = r.bool(); this.irqLevel = r.bool();
     this.byteDelay = r.i32();
-    const after = r.str();
-    if (!['none', 'next', 'readDone', 'writeDone', 'formatDone', 'complete'].includes(after)) {
+    let after = r.str();
+    this.searchCmd = -1;
+    const search = /^search (\d+)$/.exec(after);
+    if (search) { after = 'search'; this.searchCmd = Number(search[1]) & 0xFF; }
+    if (!['none', 'next', 'readDone', 'writeDone', 'formatDone', 'complete', 'search'].includes(after)) {
       throw new Error('Snapshot is corrupt (WD179x phase)');
     }
     this.afterByte = after as WD179x['afterByte'];
@@ -1201,7 +1277,8 @@ export class WD179x implements FloppyController {
 
     this.latchFrames = r.u8(); this.latchWriting = r.bool(); this.latchSector = r.u8();
     this.motorFrames = r.u8();
-    this.singleDensity = r.bool();
+    // Restored as it was: a search in flight goes on as saved.
+    this._singleDensity = r.bool();
   }
 
   /** [cylinder, side, sector index] of the current drive's sector whose data

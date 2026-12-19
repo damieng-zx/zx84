@@ -6363,3 +6363,79 @@ input[type="range"]::-moz-range-thumb {
   background: linear-gradient(180deg, #f07a2a 0%, #e2601a 60%, #bf4a10 100%);
   color: #ffffff;
 }
+
+/* Color Computer 2 keyboard: cream caps with dark legends on a navy plate in
+   a light grey case; the arrows, SHIFTs, ENTER and CLEAR a yellower cream,
+   BREAK red. Reference photograph: Wikimedia Commons, "TRS-80 Color
+   Computer 2 (PAL) 4x3.jpg". */
+.coco-keyboard {
+  --coco-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #2a2a2a;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.coco-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #a9a394;
+  border-radius: calc(var(--coco-u) * 6);
+  background:
+    linear-gradient(170deg, rgba(255,255,255,0.4), transparent 40%),
+    linear-gradient(180deg, #e2ddd0 0%, #cbc5b6 100%);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+}
+.coco-plate {
+  z-index: 0;
+  border-radius: calc(var(--coco-u) * 3);
+  background: linear-gradient(180deg, #1f2a40 0%, #172033 100%);
+  box-shadow: inset 0 calc(var(--coco-u) * 3) calc(var(--coco-u) * 8) rgba(0,0,0,0.55);
+}
+.coco-key {
+  z-index: 2;
+  overflow: hidden;
+  border: 1px solid #a79d84;
+  border-radius: calc(var(--coco-u) * 3);
+  background: linear-gradient(180deg, #f4ede0 0%, #e6dcc8 60%, #d3c8b0 100%);
+  box-shadow:
+    inset 0 calc(var(--coco-u) * 1.5) 0 rgba(255,255,255,0.5),
+    0 calc(var(--coco-u) * 2) calc(var(--coco-u) * 2) rgba(0,0,0,0.5);
+  color: #2a2a2a;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: filter 0.06s ease, transform 0.05s ease;
+}
+.coco-key:hover { filter: brightness(1.06); }
+.coco-key.pressed { filter: brightness(0.85); transform: translateY(calc(var(--coco-u) * 1.5)); }
+.coco-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--coco-u) * 1);
+  pointer-events: none;
+  line-height: 1;
+}
+.coco-key__main { font-size: calc(var(--coco-u) * 12); font-weight: 600; }
+.coco-key__shift { font-size: calc(var(--coco-u) * 9); }
+.coco-key--shifted .coco-key__main { font-size: calc(var(--coco-u) * 10); }
+.coco-key--arrow,
+.coco-key--word {
+  border-color: #b09a62;
+  background: linear-gradient(180deg, #f8e9bf 0%, #efdba4 60%, #dcc58a 100%);
+}
+.coco-key--arrow .coco-key__main { font-size: calc(var(--coco-u) * 15); }
+.coco-key--word .coco-key__main,
+.coco-key--break .coco-key__main {
+  font-size: calc(var(--coco-u) * 7);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.coco-key--break {
+  border-color: #7d1018;
+  background: linear-gradient(180deg, #dc3340 0%, #c8202c 60%, #a8141f 100%);
+  color: #f6dc8a;
+}

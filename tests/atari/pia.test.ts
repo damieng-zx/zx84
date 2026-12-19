@@ -21,9 +21,9 @@ describe('mc6821 data registers', () => {
 
     pia.write(1, 0x04);              // peripheral register
     pia.write(0, 0xaa);
-    pia.portAInput = 0x55;           // inputs are high nibble + bits 4-7
+    pia.portAInput = 0x5f;           // nothing pulls the driven low nibble down
     // Driven bits come from the latch, the rest from the pins.
-    expect(pia.read(0)).toBe((0xaa & 0x0f) | (0x55 & 0xf0));
+    expect(pia.read(0)).toBe((0xaa & 0x0f) | (0x5f & 0xf0));
   });
 
   it('fires the output callback when a peripheral register is written', () => {

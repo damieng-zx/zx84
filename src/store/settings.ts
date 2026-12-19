@@ -45,6 +45,10 @@ export const SETTINGS = {
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
   'atari-vbxe-aspect': { def: 'square', pane: 'display', kind: 'string' },
   'atari-color-map': { def: 'tv', pane: 'display', kind: 'string' },
+  'coco-artifact': { def: 'red-blue', pane: 'display', kind: 'string' },
+  'coco-fdc': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'coco3-monitor': { def: 'cmp', pane: 'display', kind: 'string' },
+  'coco3-512k': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'scanline-accuracy': { def: 'high', pane: 'display', kind: 'string' },
   // Show each frame blended with the one before (GigaScreen, interlace, flicker).
   'frame-blend': { def: 'off', pane: 'display', kind: 'bool' },
@@ -270,6 +274,11 @@ export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-m
 export const [atariVbxe, setAtariVbxe] = setting('atari-vbxe', savedText('atari-vbxe'));
 export const [atariVbxeAspect, setAtariVbxeAspect] = setting('atari-vbxe-aspect', savedText('atari-vbxe-aspect'));
 export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', savedText('atari-color-map'));
+/** CoCo NTSC artifact colours in PMODE 4 (see machines/coco/video.ts). */
+export const [cocoArtifact, setCocoArtifact] = setting('coco-artifact', savedText('coco-artifact'));
+export const [cocoFdc, setCocoFdc] = setting('coco-fdc', savedFlag('coco-fdc'));
+export const [coco3Monitor, setCoco3Monitor] = setting('coco3-monitor', savedText('coco3-monitor'));
+export const [coco3Ram512k, setCoco3Ram512k] = setting('coco3-512k', savedFlag('coco3-512k'));
 export const [scanlineAccuracy, setScanlineAccuracy] = setting('scanline-accuracy', savedText('scanline-accuracy') as 'high' | 'mid' | 'low');
 /** Blend each frame with the one before (see machines/shared/frame-blend.ts). */
 export const [frameBlend, setFrameBlend] = setting('frame-blend', savedFlag('frame-blend'));

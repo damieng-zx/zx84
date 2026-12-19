@@ -94,6 +94,11 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/einstein/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  coco: {
+    Peripherals: () => import('@/machines/coco/ui/add-ons.tsx').then(m => m.cocoAddOnUi),
+    Keyboard: lazy(() =>
+      import('@/machines/coco/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   trs80: {
     HardwareSection: lazy(() =>
       import('@/machines/trs80/ui/hardware-section.tsx').then(m => ({ default: m.Trs80HardwareSection }))),

@@ -8,10 +8,13 @@
  * owning machine; the Atom wires the character pins to bits 6 and 7 of each
  * fetched byte.
  *
- * The chip reads its display RAM linearly: a row of `bytesPerRow` bytes is
- * fetched once and the VDG repeats it for `linesPerRow` scanlines. The core
- * draws one whole 256x192 field from a caller-supplied RAM view; the machine
- * owns the border and the frame buffer geometry.
+ * On its own the chip reads its display RAM linearly: a row of `bytesPerRow`
+ * bytes is fetched once and repeated for `linesPerRow` scanlines, which is
+ * what `render` draws (the Atom). Where a separate address generator feeds
+ * the VDG (the CoCo's and Dragon's MC6883 SAM), the machine fetches each
+ * line's bytes itself and calls `renderLine`, so mode and CSS changes made
+ * during the field land on the line they were made before. The machine owns
+ * the border and the frame buffer geometry.
  *
  * Palette slots follow the 6847 datasheet, and a machine may override the
  * 16-entry table (`palette`):
@@ -144,83 +147,101 @@ export class Mc6847 {
     this.css = this.as = this.intext = this.inv = false;
   }
 
+  /** The border colour the chip drives around the active field: black in
+   *  the alphanumeric and semigraphic modes, and in the graphics modes the
+   *  colour set's first colour (green with CSS clear, buff with it set). */
+  get borderColour(): number {
+    if (!this.ag) return 0xFF000000;
+    return this.palette[this.css ? 4 : 0];
+  }
+
+  /** Scratch row for `render`'s wrapped fetches. */
+  private readonly rowScratch = new Uint8Array(32);
+
   /**
    * Draw the 256x192 active field into `out` at (x0, y0), with `stride` pixels
    * between buffer rows. `vram` is the chip's display RAM view (at least the
-   * mode's fetched bytes; 6 KB wraps). The caller paints the border.
+   * mode's fetched bytes; 6 KB wraps). The caller paints the border. The
+   * VDG's own fetch geometry decides which bytes each line shows; a machine
+   * whose address generator is a separate chip (the CoCo's SAM) calls
+   * `renderLine` instead.
    */
   render(vram: Uint8Array, out: Uint32Array, stride: number, x0: number, y0: number): void {
+    const bytesPerRow = this.bytesPerRow;
+    const linesPerRow = this.linesPerRow;
+    const scratch = this.rowScratch;
+    const vramLen = vram.length;
+    for (let y = 0; y < MC6847_HEIGHT; y++) {
+      const base = ((y / linesPerRow) | 0) * bytesPerRow;
+      for (let c = 0; c < bytesPerRow; c++) scratch[c] = vram[(base + c) % vramLen];
+      this.renderLine(scratch, y % 12, out, (y0 + y) * stride + x0);
+    }
+  }
+
+  /**
+   * Draw one 256-pixel scanline into `out` from `offset`, from the row of
+   * display bytes the caller fetched: `row[0..bytesPerRow)` in the current
+   * mode. `lineInRow` is the VDG's character-row line counter (0-11), which
+   * picks the glyph or semigraphic block line in the alphanumeric modes; the
+   * graphics modes ignore it. Mode pins are read now, so a pin changed between
+   * lines takes effect on the next line drawn.
+   */
+  renderLine(row: Uint8Array, lineInRow: number, out: Uint32Array, offset: number): void {
     const palette = this.palette;
     if (!this.ag) {
-      this.renderText(vram, out, stride, x0, y0, palette);
+      this.renderTextLine(row, lineInRow, out, offset, palette);
       return;
     }
     const mode = GRAPHICS_MODES[this.gm];
-    const { bytesPerRow, linesPerRow, bitsPerPixel } = mode;
+    const { bytesPerRow, bitsPerPixel } = mode;
     const pixelsPerByte = 8 / bitsPerPixel;
     const pixelWidth = 256 / (bytesPerRow * pixelsPerByte);
     const colorBase = bitsPerPixel === 2 ? (this.css ? 4 : 0) : (this.css ? 10 : 8);
     const mask = bitsPerPixel === 2 ? 3 : 1;
-    const vramLen = vram.length;
-
-    for (let y = 0; y < MC6847_HEIGHT; y++) {
-      const row = (y / linesPerRow) | 0;
-      const base = row * bytesPerRow;
-      const dest = (y0 + y) * stride + x0;
-      for (let c = 0; c < bytesPerRow; c++) {
-        const data = vram[(base + c) % vramLen];
-        let x = dest + c * pixelsPerByte * pixelWidth;
-        for (let j = 0; j < pixelsPerByte; j++) {
-          const shift = 8 - (j + 1) * bitsPerPixel;
-          const colour = palette[colorBase + ((data >> shift) & mask)];
-          for (let k = 0; k < pixelWidth; k++) out[x + k] = colour;
-          x += pixelWidth;
-        }
+    for (let c = 0; c < bytesPerRow; c++) {
+      const data = row[c];
+      let x = offset + c * pixelsPerByte * pixelWidth;
+      for (let j = 0; j < pixelsPerByte; j++) {
+        const shift = 8 - (j + 1) * bitsPerPixel;
+        const colour = palette[colorBase + ((data >> shift) & mask)];
+        for (let k = 0; k < pixelWidth; k++) out[x + k] = colour;
+        x += pixelWidth;
       }
     }
   }
 
-  private renderText(
-    vram: Uint8Array, out: Uint32Array, stride: number, x0: number, y0: number, palette: Uint32Array,
+  private renderTextLine(
+    row: Uint8Array, sub: number, out: Uint32Array, dest: number, palette: Uint32Array,
   ): void {
-    const vramLen = vram.length;
     const textFg = this.css ? 15 : 13;
     const textBg = this.css ? 14 : 12;
-    // The VDG fetches one row of 32 bytes per 12 scanlines; the character
-    // generator repeats the glyph row `sub` of the cell.
-    for (let y = 0; y < MC6847_HEIGHT; y++) {
-      const row = (y / 12) | 0;
-      const sub = y % 12;
-      const base = row * 32;
-      const dest = (y0 + y) * stride + x0;
-      for (let c = 0; c < 32; c++) {
-        const data = vram[(base + c) % vramLen];
-        const pins = this.dataPins !== null ? this.dataPins(data)
-          : ((this.as ? MC6847_PIN_AS : 0) | (this.intext ? MC6847_PIN_INTEXT : 0)
-            | (this.inv ? MC6847_PIN_INV : 0));
-        const x = dest + c * 8;
-        if ((pins & MC6847_PIN_AS) !== 0) {
-          if ((pins & MC6847_PIN_INTEXT) !== 0) this.drawSemigraphics6(data, sub, out, x, palette);
-          else this.drawSemigraphics4(data, sub, out, x, palette);
-          continue;
-        }
-        if ((pins & MC6847_PIN_INTEXT) !== 0) {
-          // The chip's "stripe" test pattern (INTEXT with no external ROM).
-          const stripe = (~data) & 0x7F;
-          const reverse = (pins & MC6847_PIN_INV) !== 0;
-          const fg = reverse ? textBg : textFg;
-          const bg = reverse ? textFg : textBg;
-          for (let bit = 0; bit < 8; bit++) {
-            out[x + bit] = (stripe & (0x80 >> bit)) ? palette[fg] : palette[bg];
-          }
-          continue;
-        }
-        const glyph = (data & 0x3F) * 12 + sub;
-        let bits = MC6847_FONT[glyph];
-        if ((pins & MC6847_PIN_INV) !== 0) bits ^= 0xFF;
+    for (let c = 0; c < 32; c++) {
+      const data = row[c];
+      const pins = this.dataPins !== null ? this.dataPins(data)
+        : ((this.as ? MC6847_PIN_AS : 0) | (this.intext ? MC6847_PIN_INTEXT : 0)
+          | (this.inv ? MC6847_PIN_INV : 0));
+      const x = dest + c * 8;
+      if ((pins & MC6847_PIN_AS) !== 0) {
+        if ((pins & MC6847_PIN_INTEXT) !== 0) this.drawSemigraphics6(data, sub, out, x, palette);
+        else this.drawSemigraphics4(data, sub, out, x, palette);
+        continue;
+      }
+      if ((pins & MC6847_PIN_INTEXT) !== 0) {
+        // The chip's "stripe" test pattern (INTEXT with no external ROM).
+        const stripe = (~data) & 0x7F;
+        const reverse = (pins & MC6847_PIN_INV) !== 0;
+        const fg = reverse ? textBg : textFg;
+        const bg = reverse ? textFg : textBg;
         for (let bit = 0; bit < 8; bit++) {
-          out[x + bit] = (bits & (0x80 >> bit)) ? palette[textFg] : palette[textBg];
+          out[x + bit] = (stripe & (0x80 >> bit)) ? palette[fg] : palette[bg];
         }
+        continue;
+      }
+      const glyph = (data & 0x3F) * 12 + sub;
+      let bits = MC6847_FONT[glyph];
+      if ((pins & MC6847_PIN_INV) !== 0) bits ^= 0xFF;
+      for (let bit = 0; bit < 8; bit++) {
+        out[x + bit] = (bits & (0x80 >> bit)) ? palette[textFg] : palette[textBg];
       }
     }
   }

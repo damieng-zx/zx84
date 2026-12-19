@@ -22,9 +22,9 @@ describe('M6820 data registers', () => {
 
     pia.write(1, 0x04);              // peripheral register
     pia.write(0, 0xaa);
-    pia.portAInput = 0x55;
+    pia.portAInput = 0x5f;           // nothing pulls the driven low nibble down
     // Driven bits come from the latch, the rest from the pins.
-    expect(pia.read(0)).toBe((0xaa & 0x0f) | (0x55 & 0xf0));
+    expect(pia.read(0)).toBe((0xaa & 0x0f) | (0x5f & 0xf0));
   });
 
   it('fires the output callback when a peripheral register is written', () => {
@@ -169,5 +169,104 @@ describe('M6820 C2 output', () => {
     pia.write(2, 0x01);
     expect(levels).toEqual([false, true]);
     expect(pia.cb2).toBe(true);
+  });
+});
+
+// The MC6821 behaviour the CoCo leans on that the Apple I and Atom never did:
+// both ports' output read-back, port B's flags (the CoCo's FS interrupt is on
+// CB1), and C2 held as a plain output (SEL1/SEL2, the cassette motor, SNDEN).
+describe('M6820 output read-back (MC6821 datasheet)', () => {
+  it('port A reads an output bit at the pin: a load holding it low reads 0', () => {
+    const pia = new M6820();
+    pia.write(1, 0x00); pia.write(0, 0xff);    // DDR A: all outputs
+    pia.write(1, 0x04); pia.write(0, 0xff);    // drive every line high
+    pia.portAInput = 0xfe;                     // something holds PA0 low
+    expect(pia.read(0)).toBe(0xfe);
+  });
+
+  it('port B reads an output bit from its register, whatever loads the pin', () => {
+    const pia = new M6820();
+    pia.write(3, 0x00); pia.write(2, 0xff);    // DDR B: all outputs
+    pia.write(3, 0x04); pia.write(2, 0xff);
+    pia.portBInput = 0xfe;
+    expect(pia.read(2)).toBe(0xff);
+  });
+
+  it('mixes outputs and inputs on each port by the DDR', () => {
+    // DDR $F0, output register $A5, outside lines $3C.
+    // Port A: outputs $A0 at pins $30 give $20; inputs $0C. Read $2C.
+    // Port B: outputs $A0 from the register;    inputs $0C. Read $AC.
+    const pia = new M6820();
+    for (const [cr, dr] of [[1, 0], [3, 2]]) {
+      pia.write(cr, 0x00); pia.write(dr, 0xf0);
+      pia.write(cr, 0x04); pia.write(dr, 0xa5);
+    }
+    pia.portAInput = 0x3c;
+    pia.portBInput = 0x3c;
+    expect(pia.read(0), 'port A').toBe(0x2c);
+    expect(pia.read(2), 'port B').toBe(0xac);
+    expect(pia.portValue(0), 'portValue agrees with a read').toBe(0x2c);
+    expect(pia.outputPins(0), 'what the chip drives is still the register').toBe(0xa0);
+  });
+});
+
+describe('M6820 flags as the CoCo uses them (MC6821 datasheet)', () => {
+  it('a port B data read clears the CB1 flag (BASIC drops FS by reading $FF02)', () => {
+    const pia = new M6820();
+    pia.write(3, 0x05);                        // data, CB1 falling, enabled
+    pia.setCB1(true);
+    pia.setCB1(false);
+    expect(pia.irqB).toBe(true);
+    expect(pia.irqA).toBe(false);
+    pia.read(2);
+    expect(pia.crb & PIA_CR_IRQ1).toBe(0);
+    expect(pia.irqB).toBe(false);
+  });
+
+  it('reading the DDR or the control register leaves the flags set', () => {
+    const pia = new M6820();
+    pia.write(1, 0x01);                        // DDR selected, CA1 falling, enabled
+    pia.setCA1(true);
+    pia.setCA1(false);
+    pia.read(0);                               // a DDR read, not the data register
+    pia.read(1);
+    expect(pia.cra & PIA_CR_IRQ1).toBe(PIA_CR_IRQ1);
+    expect(pia.irq).toBe(true);
+  });
+
+  it('a control register write cannot clear the read-only flags', () => {
+    const pia = new M6820();
+    pia.write(3, 0x05);
+    pia.setCB1(true);
+    pia.setCB1(false);
+    pia.write(3, 0x04);                        // disable the interrupt; flag stays
+    expect(pia.crb & PIA_CR_IRQ1).toBe(PIA_CR_IRQ1);
+    expect(pia.irqB).toBe(false);
+    pia.write(3, 0x05);                        // re-enable: IRQ is back at once
+    expect(pia.irqB).toBe(true);
+  });
+});
+
+describe('M6820 C2 as a held output (MC6821 datasheet: CR5-4 = 11, C2 = CR3)', () => {
+  it('drives CB2 from bit 3 with the data register selected, one callback per change', () => {
+    const pia = new M6820();
+    const levels: boolean[] = [];
+    pia.onCb2Change = l => levels.push(l);
+    pia.write(3, 0x3c);                        // output high: already high after reset
+    pia.write(3, 0x34);                        // low
+    pia.write(3, 0x34);                        // low again: no change
+    pia.write(3, 0x3c);                        // high
+    expect(levels).toEqual([false, true]);
+    expect(pia.cb2).toBe(true);
+  });
+
+  it('a held CA2 does not move on data reads, writes or CA1 edges', () => {
+    const pia = new M6820();
+    pia.write(1, 0x34);                        // CA2 held low, data selected
+    pia.write(0, 0x55);
+    pia.read(0);
+    pia.setCA1(true);
+    pia.setCA1(false);
+    expect(pia.ca2).toBe(false);
   });
 });

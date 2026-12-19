@@ -24,7 +24,12 @@
  *   1    C1 active edge (1 = rising)
  *   0    C1 interrupt enable
  *
- * Reading a port's data register clears both flags. The owning machine wires
+ * Reading a port's data register clears both flags. Output bits read back
+ * differently on the two ports (MC6821 datasheet): port B's outputs are
+ * buffered, so a read returns the output register; port A's are read at the
+ * pin, so a load holding a driven-high line low reads as 0. The CoCo's
+ * keyboard matrix and the Atari's joystick port both sit on port A.
+ * The owning machine wires
  * the pins through `portAInput`/`portBInput`, the `onPort*Write` callbacks and
  * the `setCA1`/`setCB1`/`setCA2`/`setCB2` input lines, and reads `irqA`/`irqB`
  * for its interrupt line. The chip never calls back into the machine beyond
@@ -55,7 +60,13 @@ class PiaPort {
   /** The C2 output changed level. */
   onC2: (level: boolean) => void = () => {};
 
-  constructor(private readonly regs: PiaRegisters, private readonly port: number) {}
+  /** `readsPins`: a data read returns the pin levels for output bits too (port
+   *  A), rather than the output latch (port B). */
+  constructor(
+    private readonly regs: PiaRegisters,
+    private readonly port: number,
+    private readonly readsPins: boolean,
+  ) {}
 
   get or(): number { return this.regs.out[this.port]; }
   set or(v: number) { this.regs.out[this.port] = v; }
@@ -83,7 +94,16 @@ class PiaPort {
   /** What the CPU would read, without clearing flags or pulsing handshake lines. */
   peekData(): number {
     if (!this.dataSelected) return this.ddr;
-    return (this.or & this.ddr) | (this.pins & ~this.ddr & 0xFF);
+    return this.value;
+  }
+
+  /** The port as a data read sees it. Input bits are the pins. Output bits are
+   *  the latch on port B (buffered outputs), but on port A they are the pin
+   *  level, so a load pulling a driven-high line low reads 0. The pin of an
+   *  output is modelled as the latch wired-AND with what the outside drives. */
+  get value(): number {
+    const driven = this.readsPins ? this.or & this.pins : this.or;
+    return (driven & this.ddr) | (this.pins & ~this.ddr & 0xFF);
   }
 
   private setC2Out(level: boolean): void {
@@ -167,8 +187,8 @@ export class M6820 {
   private readonly regs: PiaRegisters = {
     ddr: new Uint8Array(2), out: new Uint8Array(2), cr: new Uint8Array(2),
   };
-  private readonly a = new PiaPort(this.regs, 0);
-  private readonly b = new PiaPort(this.regs, 1);
+  private readonly a = new PiaPort(this.regs, 0, true);
+  private readonly b = new PiaPort(this.regs, 1, false);
 
   constructor() {
     this.reset();
@@ -205,11 +225,11 @@ export class M6820 {
   get ca2(): boolean { return this.a.c2Out; }
   get cb2(): boolean { return this.b.c2Out; }
 
-  /** The data pins as a read of the port register sees them: the bits the DDR
-   *  makes outputs come from the latch, the rest from the outside world. */
+  /** The data pins as a read of the port register sees them (see
+   *  `PiaPort.value`): input bits from the outside world; output bits from the
+   *  latch on port B, and from the pin level on port A. */
   portValue(port: number): number {
-    const p = port === 0 ? this.a : this.b;
-    return (p.or & p.ddr) | (p.pins & ~p.ddr & 0xFF);
+    return (port === 0 ? this.a : this.b).value;
   }
 
   /** Values the chip is actually driving (DDR = 1 bits). */
