@@ -163,7 +163,7 @@ RAM `.bin` (all RAM blocks, named like `mtx512-ram-576k.bin`).
 | Memory layout pane | ✅ | Shows IOBYTE, ROM page, RAM page, CP/M (all-RAM) mode and RAM size for each region |
 | On-screen keyboard | ✅ | MTX layout with keypad, function keys and the shifted legends; also a keyboard-lab preset |
 | Status LEDs | ✅ | Keyboard, load, disk, sound chip and TEXT |
-| MCP tools | ✅ | All generic tools (`load`, `eject`, `key`, `type`, `ocr`, `screenshot`, `model`, debugger and watchpoint tools), plus `mtx80column`, `mtx512kram` and `mtxcpm` (each `on` / `off` / `status`). `mtx512kram` resets the machine; `mtxcpm on` fetches the system disk if needed, mounts it in Drive B: and resets, and refuses on an MTX500 |
+| MCP tools | ✅ | All generic tools (`load`, `eject`, `key`, `type`, `ocr`, `screenshot`, `model`, debugger and watchpoint tools), plus `mtx80column`, `mtx512kram` and `mtxcpm` (each `on` / `off` / `status`). `chip_state` dumps `vdp`, `psg` (with the port 6 latch), `ctc` (channel 0 on the VDP's /INT), `paging` (the IOBYTE's ROM page, RAM page and all-RAM mode, and what each 16 KiB reads), `ports` (keyboard drive and cassette output latches), `fdc` while the FDX is fitted (with its port 14h latch) and `crtc` while the 80-column board is. `mtx512kram` resets the machine; `mtxcpm on` fetches the system disk if needed, mounts it in Drive B: and resets, and refuses on an MTX500 |
 | Drive count | ✅ | One or two FDX drives (B: and C:), from **Drive count** in the first drive's options menu; saved, rebuilds the machine. The FDX status latch's fixed drive-configuration bit (port 14h bit 3) does not follow the count |
 
 ---
@@ -210,5 +210,6 @@ real-media results are recorded.
 | `tests/mtx/mtx-80-column.test.ts` — 80-column ports, rendering, framebuffer switch, CP/M forcing | Pass | 2026-10-18 |
 | `tests/mtx/mtx-rom-service.test.ts`, `mtx-rom-slots.test.ts` — five 8 KiB ROM slots, per-slot override, combined-image split | Pass | 2026-10-18 |
 | `tests/mtx/mtx-transcribe.test.ts` — TEXT overlay driver and styled OCR | Pass | 2026-10-18 |
+| `tests/mtx/mtx-chips.test.ts` — `chip_state`: sections per fitted add-on; the frame flag left set; SN76489A pitch at 4 MHz and attenuation through the port 6 latch; a CTC timer rate (256 × 125 / 4 MHz) and channel 0's VDP input; the IOBYTE's ROM page, RAM blocks, an unfitted page and all-RAM mode; the keyboard drive line; the FDX latch; the 80-column 6845 | Pass | 2026-12-19 |
 | `tests/mtx/mtx-snapshot.test.ts` — `.mtxstate` exact resume (file and refresh) with a sector read in flight, the 80-column card and 512 KiB RAM; disks, writes, names and ROM pack carried; damaged files and mismatched hardware refused untouched | Pass | 2026-10-26 |
 | `tests/media/mtx-mfloppy.test.ts`, `tests/basic/mtx-basic-parser.test.ts` — Type 03/07 sector mapping, BASIC detokenising | Pass | 2026-10-18 |

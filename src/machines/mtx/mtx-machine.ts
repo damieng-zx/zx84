@@ -39,6 +39,8 @@ import {
 } from './peripherals/fdx-80-column.ts';
 import { installMtxMemoryHooks, wireMtxPortIO } from './mtx-io.ts';
 import { mtxDescriptor } from './descriptor.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { mtxChips } from './chip-dump.ts';
 import { createMtxServices, type MtxServices } from './services/index.ts';
 import {
   MtxCassette, MtxTapeRecorder, MTX_FIRST_HEADER_ADDRESS, MTX_FIRST_HEADER_LENGTH,
@@ -103,6 +105,8 @@ export class MtxMachine extends Z80MachineBase implements Machine {
 
   protected get audioChip(): Sn76489 { return this.psg; }
   get descriptor(): MachineDescriptor { return mtxDescriptor(this.model); }
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return mtxChips(this); }
   get frameWidth(): number {
     return this.column80.enabled ? MTX_80_COLUMN_WIDTH : MTX_SCREEN_WIDTH;
   }

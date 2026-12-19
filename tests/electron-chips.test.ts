@@ -16,12 +16,19 @@
  *  - With the OS: MODE 4 starts black and white, MODE 5 black, red, yellow,
  *    white (the User Guide's default colours), and VDU 19,1,1;0; makes colour 1
  *    red.
+ *  - Plus 3 (Plus 3 service manual; MAME plus3.cpp's decode): the latch at
+ *    &FCC0 has bit 0 drive 0, bit 1 drive 1, bit 2 side, bit 3 single density,
+ *    bit 5 the WD1770's /MR (low holds it in reset); the 1770 is at &FCC4-&FCC7
+ *    (status/command, track, sector, data). WD1770 data sheet: SEEK is &1x with
+ *    the target track in the data register, RESTORE &0x; Type I status bit 2 is
+ *    track 00, bit 7 motor on; reading the status register resets INTRQ.
  */
 
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ElectronMachine } from '@/machines/electron/electron-machine.ts';
+import { blankAdfs } from '@/media/floppy/adfs.ts';
 
 const chip = (m: ElectronMachine, name: string): string => {
   const c = m.services.debug.chips?.().find(s => s.name === name);
@@ -30,11 +37,46 @@ const chip = (m: ElectronMachine, name: string): string => {
 };
 
 describe('Electron chip_state', () => {
-  it('lists the ULA and paging, and the Plus 1 when fitted', () => {
+  it('lists the ULA and paging, and the Plus 1 and Plus 3 when fitted', () => {
     const m = new ElectronMachine('electron', null);
     expect(m.services.debug.chips?.().map(c => c.name)).toEqual(['ula', 'paging']);
     m.setExpansions(true, false);
     expect(m.services.debug.chips?.().map(c => c.name)).toEqual(['ula', 'paging', 'plus1']);
+    m.setExpansions(false, true);
+    expect(m.services.debug.chips?.().map(c => c.name)).toEqual(['ula', 'paging', 'fdc']);
+  });
+
+  it('decodes the Plus 3 latch', () => {
+    const m = new ElectronMachine('electron', null);
+    m.setExpansions(false, true);
+    m.memory.writeByte(0xFCC0, 0x2E);           // drive 1, side 1, single density, running
+    expect(chip(m, 'fdc')).toContain('&FCC0 latch &2E: drive select 1, side 1, single density (DFS), /MR (bit 5) high; the 1770 is running');
+    m.memory.writeByte(0xFCC0, 0x01);           // drive 0, /MR low
+    expect(chip(m, 'fdc')).toContain('drive select 0, side 0, double density (ADFS), /MR (bit 5) low; the 1770 is held in reset');
+  });
+
+  it('decodes a SEEK and RESTORE on the Plus 3\'s WD1770, leaving INTRQ for the status read', () => {
+    const m = new ElectronMachine('electron', null);
+    m.setExpansions(false, true);
+    m.plus3.insertDisk(blankAdfs(80, false), 0);
+    m.memory.writeByte(0xFCC0, 0x21);           // drive 0, running
+    m.memory.writeByte(0xFCC7, 20);             // target track
+    m.memory.writeByte(0xFCC4, 0x10);           // SEEK
+    m.plus3.tick(5000);
+    let d = chip(m, 'fdc');
+    expect(d).toContain('last command &10 SEEK');
+    expect(d).toMatch(/track &14 \(20\)/);
+    expect(d).toContain('drive 0: head on track 20, disc in');
+    m.memory.writeByte(0xFCC4, 0x00);           // RESTORE
+    m.plus3.tick(5000);
+    d = chip(m, 'fdc');
+    expect(d).toContain('last command &00 RESTORE');
+    expect(d).toMatch(/status &\w\w {2}Type I: .*track 0/);
+    expect(d).toContain('INTRQ set');
+    chip(m, 'fdc');
+    expect(m.plus3.fdc.intrq).toBe(true);
+    m.memory.readByte(0xFCC4);
+    expect(chip(m, 'fdc')).toContain('INTRQ clear');
   });
 
   it('decodes the mode, comms, motor and sound divider', () => {

@@ -122,7 +122,7 @@ RAM card).
 | Screen OCR / TEXT overlay | ✅ | text only (both cards are character displays) |
 | Software library | ✗ | no System catalogue |
 | Machine-specific panes | ✅ | BASIC listing and variables; on-screen ASCII keyboard; drive pane on the disc models |
-| MCP tools | ✅ | the generic 6502 tools; the 8271 and CRTC state are visible through the memory pane |
+| MCP tools | ✅ | the generic 6502 tools; `chip_state` dumps `pia` (the 8154's ports, directions, the cassette bits and the key on the keyboard port; Systems 2-4) or `via` (the System 5's 6522A at &0E20), `crtc`, `vdu` (the card's character RAM, the screen start and the cursor's row and column) and `fdc` on Systems 3-5 (the 8271's status, drive, motor and head positions; its result and data registers pop when read, so they are not shown) |
 
 ---
 
@@ -176,6 +176,7 @@ RAM card).
 | Reference | Result | Last checked |
 | --- | --- | --- |
 | `tests/acorn-system.test.ts` | 8154 register map, ROM boot, keyboard encoders (8154 and 6522), System 3 card decode with a full DRAM-paced sector read, System 5 clock/RAM/VDU windows, BASIC listing and variables, transcription, cassette levels, on-screen keyboard mapping | 2026-11-22 |
+| `tests/acorn-system-chips.test.ts` | `chip_state`: the sections per model, the 8154's cassette output and keyboard port, the System 5 VIA's free-running T1 at 2 MHz, the cursor's row and column on both VDU cards, the CRTC, and an 8271 SEEK whose result the dump leaves for the bus read | 2026-12-19 |
 | Hosted COS (`syscos40.rom`) + BASIC | System 2 boots to `Acorn Cos`, `*BASIC`, `PRINT 2+2` → `4` | 2026-11-22 |
 | Hosted 40-column DOS (`sysdos40.rom`) + `System BASIC.ssd` | System 3 and 4 boot to `Acorn Dos`, `CAT` lists the disc, `RUN BASIC` loads it and `PRINT 2+2` → `4` | 2026-11-22 |
 | Hosted 80-column DOS (`sysdos80.rom`) + character generator + `System BASIC.ssd` | System 5 boots to `Acorn Dos`, `CAT`, `RUN BASIC` (loaded into the dynamic RAM at `&C000`), `PRINT 2+2` → `4` | 2026-11-22 |

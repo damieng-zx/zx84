@@ -76,6 +76,19 @@ export class ExdosCard {
     if ((value & 0x40) && this.fdc.getDiskImage(unit) !== null) this.changed[unit] = false;
   }
 
+  /** What {@link readStatus} returns, without the controller's lost-data
+   *  poll (the debugger). */
+  peekStatus(): number {
+    const d = this.fdc.debugState();
+    const unit = this.fdc.currentDrive;
+    const ready = this.selected && this.fdc.getDiskImage(unit) !== null;
+    return 0x3C
+      | ((d.status & 0x01) === 0 ? 0x02 : 0)
+      | (this.changed[unit] ? 0 : 0x40)
+      | (!d.typeI && (d.status & 0x02) !== 0 ? 0x80 : 0)
+      | (ready ? 0 : 0x01);
+  }
+
   readStatus(): number {
     const unit = this.fdc.currentDrive;
     const ready = this.selected && this.fdc.getDiskImage(unit) !== null;

@@ -55,6 +55,8 @@ import {
   buildHostFsRom, HostFileBundle, HostFsHandler, type HostFsRegs,
 } from './hostfs.ts';
 import { wireEnterprisePortIO } from './io.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { enterpriseChips } from './chip-dump.ts';
 import { enterpriseDescriptor } from './descriptor.ts';
 import { createEnterpriseServices, type EnterpriseServices } from './services/index.ts';
 
@@ -491,6 +493,9 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
   }
 
   // ── Debug SPI ──────────────────────────────────────────────────────────
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return enterpriseChips(this); }
 
   /** Execution trace: BaseMachine's startTrace/stopTrace drive it and
    *  beforeInsn/afterInsn feed it (debug/z80/trace.ts). */

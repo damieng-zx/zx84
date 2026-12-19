@@ -6,6 +6,8 @@ import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { zx8xChips } from './chip-dump.ts';
 import type {
   AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
@@ -627,6 +629,18 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
    *  CPU time: 312 lines of 207T (262 on the US models), each opened by the ZX81's NMI generator
    *  while it is on. Where the picture falls in it is up to the software. */
   beam(): BeamPos { return this.gridBeam(); }
+
+  /** The video logic's state as the debugger shows it (read, not changed). */
+  get videoState(): { zx81: boolean; ntsc: boolean; nmiOn: boolean; vsync: boolean; line: number; linesPerFrame: number } {
+    return {
+      zx81: this.zx81Class, ntsc: this.ntsc, nmiOn: this.nmiEnabled, vsync: this.vsync,
+      line: this.fLine, linesPerFrame: this.linesPerFrame,
+    };
+  }
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return zx8xChips(this); }
+
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: ZX8X_T_PER_LINE,

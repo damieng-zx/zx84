@@ -147,7 +147,7 @@ Each drive's disk is saved from the drives pane.
 | BASIC listing and variables | ✅ | [`src/basic/trs80-basic-parser.ts`](../../src/basic/trs80-basic-parser.ts). Level II, Model III and the Disk BASICs share one layout. The listing matches the ROM's own LIST, and numbers print as PRINT does: 6 significant digits for single precision, 16 for double |
 | Software library | ✗ | |
 | Machine-specific panes | ✅ | Keyboard and a Hardware section, described below |
-| MCP tools | ✅ | The generic tools. `type` goes through the keyboard and `ocr` returns the screen text. For tests and the MCP server, the ROMs go in `mcp/.cache/trs80/` |
+| MCP tools | ✅ | The generic tools. `type` goes through the keyboard and `ocr` returns the screen text. `chip_state` dumps `video` (columns, character generator, lowercase modification or the Model III's 0xC0-0xFF bank), `cassette` (port `FF` as written and as it would read, the motor, the tape), `ei` on a Model I with the Expansion Interface (interrupt latch, 40 Hz clock, drive select) or `board` on a Model III (`E0` and `E4` masks and status, the 30 Hz clock, `EC`, `F4`), and `fdc` while the drives are fitted (the FD1771 or FD1793). For tests and the MCP server, the ROMs go in `mcp/.cache/trs80/` |
 
 The Keyboard pane draws both faces from photographs of the real machines:
 - Black keys on a dark plate in a silver case, with cream ENTER keys and the 12-key pad.
@@ -197,5 +197,6 @@ The Keyboard pane draws both faces from photographs of the real machines:
 | [`tests/trs80/trs80-fit.test.ts`](../../tests/trs80/trs80-fit.test.ts). The RAM sizes, the Expansion Interface, the lowercase modification and 60 Hz pacing. The real ROM sizes memory under 4 KB | Pass | 2026-12-07 |
 | [`tests/trs80/trs80-keyboard-layout.test.ts`](../../tests/trs80/trs80-keyboard-layout.test.ts). Every cap of both faces presses its matrix cell. The Model III ROM restarts on RESET with the program kept and types `!` with the right SHIFT | Pass | 2026-12-07 |
 | [`tests/trs80/trs80-video-snow.test.ts`](../../tests/trs80/trs80-video-snow.test.ts). A Model I read or write of video RAM blanks the beam's cell on that scanline only, timed from Z80 cycle counts: T 63 is the last visible cell and T 64 is blanking, 32 columns blank a double cell, and Low accuracy and the Model III show none | Pass | 2026-12-07 |
+| [`tests/trs80/trs80-chips.test.ts`](../../tests/trs80/trs80-chips.test.ts). `chip_state`: the sections each fit has; port `FF` decoded without reading it; the lowercase modification; the Expansion Interface latch's clock bit left set by a dump and cleared by a read of `37E0`, INTRQ by a status read; the FD1771 after its power-up RESTORE and the drive select; the Model III's `E0`, `E4`, `EC` and `F4`; its clock interrupt left latched by a dump until a read of `EC` | Pass | 2026-12-19 |
 | [`tests/basic/trs80-basic-parser.test.ts`](../../tests/basic/trs80-basic-parser.test.ts). Listings and variables from memory the real ROM wrote, against its own LIST and PRINT | Pass | 2026-12-07 |
 | Browser: LDOS option on the Model III | Boots with a data disk in :1 | 2026-12-07 |

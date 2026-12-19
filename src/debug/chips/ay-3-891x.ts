@@ -49,7 +49,7 @@ export function ayLines(ay: AY3891x, w: AyWiring): string[] {
     const tone = (mixer & (1 << ch)) === 0 ? 'on ' : 'off';
     const noise = (mixer & (8 << ch)) === 0 ? 'on ' : 'off';
     const level = (amp & 0x10) !== 0 ? 'envelope' : amp === 0 ? 'volume 0 (silent)' : `volume ${amp}`;
-    lines.push(`tone ${'ABC'[ch]}  period ${hx(tp, 3)}  ${hertz(clock / (16 * (tp || 1))).padEnd(10)}` +
+    lines.push(`tone ${'ABC'[ch]}  period ${hx(tp, 3)}  ${hertz(clock / (16 * (tp || 1))).padEnd(11)}` +
       `tone ${tone}  noise ${noise}  ${level}`);
   }
   const np = r[6] & 0x1F;

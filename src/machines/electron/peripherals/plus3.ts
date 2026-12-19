@@ -48,6 +48,8 @@ export class ElectronPlus3 implements FloppyController {
   control = 0;
   /** True while the latch is holding the controller in reset. */
   private resetting = false;
+  /** The latch is holding the controller in reset (read-only, for the debugger). */
+  get resetHeld(): boolean { return this.resetting; }
 
   constructor(onInterrupt?: (asserted: boolean) => void) {
     this.fdc = new WD179x({

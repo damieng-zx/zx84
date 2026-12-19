@@ -50,6 +50,8 @@ import { PcwPrinterLog } from './printer.ts';
 import { createPcwConfig, type PcwConfig } from './config.ts';
 import type { PcwModel } from './models.ts';
 import { pcwDescriptor } from './descriptor.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { pcwChips } from './chip-dump.ts';
 import { createPcwServices, type PcwServices } from './services/index.ts';
 import { installPcwMemoryHooks, wirePcwPortIO } from './pcw-io.ts';
 import { bootFailureMessage, loadBootSector } from './bootstrap.ts';
@@ -169,6 +171,8 @@ export class PcwMachine extends Z80MachineBase implements Machine {
   attachHost(host: MachineHost): void { this.host = host; }
 
   get descriptor(): MachineDescriptor { return pcwDescriptor(this.model); }
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return pcwChips(this); }
 
   protected override setStatus(msg: string): void {
     super.setStatus(msg);

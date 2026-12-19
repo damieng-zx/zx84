@@ -1,15 +1,21 @@
 /**
  * The Electron's chips for the debugger's `chip_state`: the ULA (interrupts,
- * screen, palette, sound, cassette), the ROM paging it does, and the Plus 1's
- * analogue and printer ports when one is fitted.
+ * screen, palette, sound, cassette), the ROM paging it does, the Plus 1's
+ * analogue and printer ports when one is fitted, and the Plus 3's WD1770 and
+ * drive-control latch when that is.
  *
  * Everything is read from the ULA's own state, never through &FE00: a dump
  * clears neither the power-on-reset flag nor the receive-full flag. Register
  * meanings follow the Acorn Electron Advanced User Guide (sheila &FE00-&FE0F).
+ * The Plus 3's latch at &FCC0 (Plus 3 service manual): bit 0 drive 0, bit 1
+ * drive 1, bit 2 side, bit 3 single density, bit 5 the 1770's /MR (low = held
+ * in reset); the 1770 is at &FCC4-&FCC7. Its status is read through the chip's
+ * side-effect-free debug view, so a dump acknowledges no completion.
  */
 
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { ampersandHex as hx, hertz, setBits } from '@/debug/chips/format.ts';
+import { wd179xLines } from '@/debug/chips/wd179x.ts';
 import { ELECTRON_CPU_CLOCK } from './constants.ts';
 import { COMMS_SOUND, COMMS_TAPE_IN, COMMS_TAPE_OUT, MODE_BPP, MODE_DISPEND, MODE_SIZE } from './electron-ula.ts';
 import type { ElectronMachine } from './electron-machine.ts';
@@ -87,6 +93,18 @@ function dumpPlus1(m: ElectronMachine): string {
   ].join('\n');
 }
 
+function dumpPlus3(m: ElectronMachine): string {
+  const c = m.plus3.control;
+  const drives = [c & 0x01 ? '0' : '', c & 0x02 ? '1' : ''].filter(Boolean);
+  return [
+    `&FCC0 latch ${hx(c)}: drive select ${drives.length > 0 ? drives.join(' and ') : 'none'}, side ${(c >> 2) & 1}, ` +
+      `${c & 0x08 ? 'single density (DFS)' : 'double density (ADFS)'}, /MR (bit 5) ${c & 0x20 ? 'high' : 'low'}; ` +
+      `the 1770 is ${m.plus3.resetHeld ? 'held in reset' : 'running'}`,
+    '&FCC4-&FCC7 the WD1770:',
+    ...wd179xLines(m.plus3.fdc, hx, ['0', '1']).map(l => `  ${l}`),
+  ].join('\n');
+}
+
 export function electronChips(m: ElectronMachine): ChipSection[] {
   const chips: ChipSection[] = [
     { name: 'ula', description: 'The ULA (&FE00-&FE0F): interrupts, screen, palette, sound and cassette', dump: () => dumpUla(m) },
@@ -94,6 +112,9 @@ export function electronChips(m: ElectronMachine): ChipSection[] {
   ];
   if (m.plus1Fitted) {
     chips.push({ name: 'plus1', description: 'The Plus 1 (&FC70-&FC72): ADC0844 joystick channels, fire buttons and printer port', dump: () => dumpPlus1(m) });
+  }
+  if (m.plus3Fitted) {
+    chips.push({ name: 'fdc', description: 'The Plus 3 (&FCC0-&FCC7): its WD1770 and the drive, side and density latch', dump: () => dumpPlus3(m) });
   }
   return chips;
 }

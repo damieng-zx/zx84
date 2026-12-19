@@ -334,8 +334,12 @@ describe('MCP chip_state', () => {
   });
 
   it('says so on a machine without chips', async () => {
+    // Every machine is gaining dumps, so take one and hide its own: the tool
+    // must then say so rather than print nothing.
     state.model = 'jupiter-ace';
-    state.spec = new JupiterAceMachine('jupiter-ace', null);
+    const bare = new JupiterAceMachine('jupiter-ace', null);
+    Object.defineProperty(bare, 'chips', { value: undefined });
+    state.spec = bare;
     expect(await call('chip_state', {})).toMatch(/not supported on this machine yet \(JUPITER-ACE\)/);
   });
 });

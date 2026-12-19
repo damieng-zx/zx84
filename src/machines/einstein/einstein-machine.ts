@@ -38,6 +38,8 @@ import type { Machine, MachineHost, MachineKind, MachineDescriptor, BorderMode, 
 import { applyAySettings } from '@/machines/shared/ay-settings.ts';
 import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
 import { einsteinDescriptor } from '@/machines/einstein/descriptor.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { einsteinChips } from '@/machines/einstein/chip-dump.ts';
 import { AnalogSticks, axisToRange } from '@/machines/shared/analog-stick.ts';
 import { createEinsteinServices, type EinsteinServices } from '@/machines/einstein/services/index.ts';
 import type { EinsteinModel } from '@/models.ts';
@@ -203,6 +205,8 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   attachHost(host: MachineHost): void { this.host = host; }
 
   get descriptor(): MachineDescriptor { return einsteinDescriptor(this.model); }
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return einsteinChips(this); }
   get frameWidth(): number { return this._screenW; }
   get frameHeight(): number { return this._screenH; }
   /** Nominal CPU clock (4 MHz). */

@@ -46,6 +46,8 @@ import { VectorRaster } from './raster.ts';
 import { createVectorFrame } from '@/display/vector-frame.ts';
 import { vectrexDescriptor } from './descriptor.ts';
 import { createVectrexServices, type VectrexServices } from './services/index.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { vectrexChips } from './chip-dump.ts';
 
 /** PB6: the cart's bank line, pulled high while it is an input. */
 const PB6 = 0x40;
@@ -350,6 +352,9 @@ export class VectrexMachine extends M6809MachineBase implements Machine {
   }
 
   // ── Debug surface ──────────────────────────────────────────────────────
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return vectrexChips(this); }
 
   /** No text to read off a vector screen. */
   ocrScreenForMcp(_mode?: string): string { return ''; }

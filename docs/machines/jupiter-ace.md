@@ -151,7 +151,7 @@ RAM, then the RAM pack when fitted).
 | BASIC tools / system-variables pane | — | FORTH machine; the sysvar, banks, font, drive, microdrive, joystick and mouse panes are hidden |
 | On-screen keyboard | ✅ | 40 keys in the Spectrum 48K rubber-key arrangement with SYMBOL SHIFT characters, SHIFT functions and GRAPHICS blocks printed; SHIFT and SYMBOL SHIFT latch; keyboard lab preset under "Jupiter Cantab" |
 | Host keyboard | ✅ | Left Shift = SHIFT; Right Shift and either Ctrl = SYMBOL SHIFT; Backspace/Delete = DELETE; arrows, Caps Lock and Escape (BREAK) map to SHIFT combinations; PC symbols are sent as SYMBOL SHIFT chords |
-| MCP tools | ✅ | Generic tools: `model`, `load`, `eject`, `key`, `type`, `run`, `step`, `registers`, memory/port/breakpoint/watchpoint tools, `screenshot`, `ocr`. No Ace-specific tools. `save` (SZX) and `library` do not apply |
+| MCP tools | ✅ | Generic tools: `model`, `load`, `eject`, `key`, `type`, `run`, `step`, `registers`, memory/port/breakpoint/watchpoint tools, `screenshot`, `ocr`. No Ace-specific tools. `chip_state` dumps `ula`: the buzzer flip-flop, the tape output and input bits, the keyboard half-rows the last read selected and the keys down in them, the frame interrupt's window and whether it is waiting, and the video and character RAM layout with any RAM pack (the Ace has no sound chip, so there is no `psg`). `save` (SZX) and `library` do not apply |
 
 ---
 
@@ -190,6 +190,7 @@ None known.
 | `tests/jupiter-ace/ace-tape.test.ts`, `ace-tape-playback.test.ts`: Ace `.tap` parsing, header tagging, pulse widths derived from the ROM `SAVE` routine and checked against the ROM loader's filters | Pass | 2026-10-18 |
 | `tests/jupiter-ace/ace-tape-save.test.ts`: MIC edge recorder and decoding a captured `SAVE` back into a `.tap` | Pass | 2026-10-18 |
 | `tests/jupiter-ace/ocr.test.ts`: screen-file transcription, inverse video, block graphics | Pass | 2026-10-18 |
+| `tests/jupiter-ace/ace-chips.test.ts`: `chip_state` — the sections offered, OUT setting the buzzer and MIC from bit 3 (left set by a dump), IN clearing them and the half-rows it selected, the memory map and RAM pack, the /INT window | Pass | 2026-12-19 |
 | `tests/machines/tape-pause.test.ts` (Ace case): deck pause behaviour | Pass | 2026-10-18 |
 
 No recorded reference results from real media or an external oracle.

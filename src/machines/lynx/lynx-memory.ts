@@ -291,6 +291,12 @@ export class LynxMemory {
 
   // ── Introspection ──────────────────────────────────────────────────────
 
+  /** The bank port (0x7F, or 0x82 on the 128K), port 0x80 and the FDC latch
+   *  (0x58) as last written, for the debugger. */
+  get bankPort(): number { return this.bankData; }
+  get controlPort(): number { return this.port80; }
+  get fdcLatch(): number { return this.port58; }
+
   /** What each 8K slot of the CPU's map reads from, for the memory pane. */
   get slotLabels(): readonly string[] { return this.map.map(w => w.label); }
 

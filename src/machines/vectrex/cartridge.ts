@@ -28,6 +28,8 @@ export class VectrexCartridge {
   get fitted(): boolean { return this.data !== null; }
   get size(): number { return this.data?.length ?? 0; }
   get banked(): boolean { return this.size > 0xC000; }
+  /** The 32K bank PB6 has selected (0 or 1; always 0 unless banked). */
+  get bank(): number { return this.bankBase === 0 ? 0 : 1; }
 
   /** Fit `data`. Returns false (and leaves the slot as it was) for an empty
    *  or oversized image. */

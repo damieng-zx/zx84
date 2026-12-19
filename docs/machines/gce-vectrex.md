@@ -65,6 +65,7 @@ but the vector picture and sound are not drawn yet.
 | Trace | ✅ | full and portio |
 | Screen OCR / TEXT overlay | — | a vector screen has no text to read |
 | Software library | ✗ | the TOSEC catalogue is on the CDN; the browser is Phase 8 |
+| MCP tools | ✅ | The generic tools. `chip_state` dumps `via` (ports, timers and flags, with what PB0-7, CA1, CA2 and CB2 drive on the board: mux, PSG bus, comparator, cart bank, /RAMP, /ZERO, /BLANK), `psg` (the AY-3-8912 with the buttons on its port A), `analog` (beam position, integrator motion, the four sample-and-holds, mux channel, brightness, pots and comparator) and `cart` when a cartridge is fitted (size, layout, the bank PB6 selects) |
 
 ---
 
@@ -87,3 +88,4 @@ but the vector picture and sound are not drawn yet.
 | Reference | Result | Last checked |
 | --- | --- | --- |
 | `tests/vectrex/vectrex.test.ts` with the real system ROM | executive reaches Wait_Recal every frame, Mine Storm after the logo, a header cart's code | 2026-12-08 |
+| `tests/vectrex/vectrex-chips.test.ts` | `chip_state`: the sections offered; T1's free-running rate from its latch (1498 → 1 kHz at 1.5 MHz); port B as mux, PSG bus and /RAMP; CA2 /ZERO and CB2 /BLANK from the PCR; CA1 flagged by controller 2's button 4; a PSG tone written through the VIA (TP 375 → 250 Hz); a sample-and-hold settling on the DAC; an X ramp; the comparator; T1's flag left set by a dump; a banked cart's bank and a small cart's mirroring; with the system ROM (`mcp/.cache/vectrex-system.rom` or `VECTREX_ROM`, skipped without it), the VIA as Init_VIA leaves it | 2026-12-19 |

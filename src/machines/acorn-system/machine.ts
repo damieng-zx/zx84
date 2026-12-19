@@ -22,6 +22,7 @@ import { CassetteDrive } from '@/machines/shared/cassette-drive.ts';
 import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
@@ -34,6 +35,7 @@ import { AcornSystemKeyboard } from './keyboard.ts';
 import { AcornSystemScreenText } from './screen-text.ts';
 import { AcornSystemFdc } from './fdc.ts';
 import { acornSystemDescriptor } from './descriptor.ts';
+import { acornSystemChips } from './chip-dump.ts';
 import { createAcornSystemServices, type AcornSystemServices } from './services/index.ts';
 import {
   ACORN_SYSTEM_BASIC_BASE, ACORN_SYSTEM_BASIC_SIZE, ACORN_SYSTEM_CYCLES_PER_LINE,
@@ -212,6 +214,9 @@ export class AcornSystemMachine extends M6502MachineBase implements Machine {
 
   /** The fitted 8271 card, or null where none is. */
   get disk(): AcornSystemFdc | null { return this.diskFitted ? this.fdc : null; }
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return acornSystemChips(this); }
 
   attachHost(host: MachineHost): void { this.host = host; }
 

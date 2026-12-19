@@ -145,6 +145,23 @@ const BUSY_PULSE_READS = 4;
  */
 const BYTE_CYCLES = 80;
 
+/** What {@link WD179x.debugState} reports. */
+export interface Wd179xDebugState {
+  status: number; track: number; sector: number; data: number;
+  /** The last command accepted, or -1 before any. */
+  command: number;
+  /** Type I status (bit 1 = index, 2 = track 0) rather than Type II/III. */
+  typeI: boolean;
+  drive: number; side: number; motorOn: boolean; singleDensity: boolean;
+  /** What status bit 7 reports on this board. */
+  bit7: 'motor on' | 'not ready';
+  intrq: boolean; drq: boolean;
+  transfer: { position: number; length: number; writing: boolean } | null;
+  heads: number[];
+  disks: ({ tracks: number; sides: number } | null)[];
+  writeProtect: boolean[];
+}
+
 export class WD179x implements FloppyController {
   private readonly statusBit7Mode: WD179xOptions['statusBit7'];
   private formatSectorsPerTrack: number;
@@ -295,6 +312,7 @@ export class WD179x implements FloppyController {
   private motorFrames = 0;
 
   reset(): void {
+    this.lastCommand = -1;
     this.statusReg = 0;
     this.trackReg = 0;
     this.sectorReg = 0;
@@ -504,6 +522,29 @@ export class WD179x implements FloppyController {
     }
     return this.statusReg;
   }
+  /** The last command the chip accepted, for the debugger; -1 before any. */
+  private lastCommand = -1;
+
+  /**
+   * The registers and lines as the debugger shows them, read without the side
+   * effects of {@link readStatus} (no completion acknowledge, no lost-data
+   * poll, no index-pulse advance). Bit 7 is worked out as a read would.
+   */
+  debugState(): Wd179xDebugState {
+    const status = this.statusBit7Mode === 'motor-on' ? this.statusReg : (this.statusReg & ~ST_BIT7) | this.statusBit7();
+    return {
+      status, track: this.trackReg, sector: this.sectorReg, data: this.dataReg,
+      command: this.lastCommand, typeI: this.typeICmd, drive: this.currentDrive, side: this.side,
+      motorOn: this.motorOn, singleDensity: this.is1771 || this.singleDensity,
+      bit7: this.statusBit7Mode === 'motor-on' ? 'motor on' : 'not ready',
+      intrq: this.completionIrq, drq: this.dataRequest || (!this.typeICmd && (this.statusReg & ST_DRQ) !== 0),
+      transfer: this.buffer === null ? null : { position: this.bufPos, length: this.buffer.length, writing: this.writing },
+      heads: [...this.headTrack],
+      disks: this.disks.map((d, i) => d === null || !this.connected[i] ? null : { tracks: d.numTracks, sides: d.numSides }),
+      writeProtect: [...this.writeProtect],
+    };
+  }
+
   readTrack(): number { return this.trackReg; }
   readSectorReg(): number { return this.sectorReg; }
 
@@ -547,6 +588,7 @@ export class WD179x implements FloppyController {
   writeCommand(cmd: number): void {
     cmd &= 0xFF;
     const hi = cmd >> 4;
+    if ((this.statusReg & ST_BUSY) === 0 || hi === 0xD) this.lastCommand = cmd;
     // Real hardware ignores a new command register write while a command is
     // still BUSY — except Force Interrupt (0xD_), which always aborts
     // whatever is running. Without this, a command issued mid-transfer

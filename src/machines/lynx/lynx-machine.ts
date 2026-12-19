@@ -46,6 +46,8 @@ import { LynxKeyboard } from './lynx-keyboard.ts';
 import { LynxVideo } from './lynx-video.ts';
 import { wireLynxPortIO } from './lynx-io.ts';
 import { lynxDescriptor } from './descriptor.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { lynxChips } from './chip-dump.ts';
 import { createLynxServices, type LynxServices } from './services/index.ts';
 
 /** Said when the character set is not where the stock ROM keeps it — a
@@ -180,6 +182,8 @@ export class LynxMachine extends Z80MachineBase implements Machine {
   // ── Machine SPI ────────────────────────────────────────────────────────
 
   get descriptor(): MachineDescriptor { return lynxDescriptor(this.model); }
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return lynxChips(this); }
   get pixels(): Uint8Array { return this._pixels; }
   get frameWidth(): number { return this.video.geometry.width; }
   get frameHeight(): number { return this.video.geometry.height; }

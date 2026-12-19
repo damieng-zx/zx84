@@ -35,6 +35,8 @@ import { Z80Trace } from '@/debug/z80/trace.ts';
 import type { OcrGridName, OcrResult } from '@/ocr/ocr.ts';
 import { trs80OcrResult, trs80ScreenCells, trs80ScreenText } from '@/ocr/trs80.ts';
 import { trs80Descriptor } from './descriptor.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { trs80Chips } from './chip-dump.ts';
 import { createTrs80Services, type Trs80Services } from './services/index.ts';
 import type { Trs80Model } from './models.ts';
 import { Trs80Memory } from './memory.ts';
@@ -538,6 +540,9 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
   }
 
   // ── Machine: debug helpers ───────────────────────────────────────────
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return trs80Chips(this); }
 
   protected override tracer = new Z80Trace(this);
 

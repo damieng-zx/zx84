@@ -12,16 +12,16 @@
 
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { crtcLines } from '@/debug/chips/crtc-6845.ts';
-import type { M6522 } from '@/cores/m6522.ts';
-import { hex8, hex16 } from '@/utils/hex.ts';
-import { BBC_SOUND_CLOCK } from './constants.ts';
+import { ampersandHex } from '@/debug/chips/format.ts';
+import { viaLines } from '@/debug/chips/m6522.ts';
+import { sn76489Lines } from '@/debug/chips/sn76489.ts';
 import { bitmapMode, teletextAddr, wrapSubtract } from './bbc-video.ts';
 import type { BbcMachine } from './bbc-machine.ts';
 
 /** Acorn's own notation: & for hex. */
-const hx = (v: number, digits = 2): string => `&${digits === 4 ? hex16(v) : hex8(v)}`;
+const hx = ampersandHex;
 /** A 10- or 12-bit value as three hex digits. */
-const hx3 = (v: number): string => `&${v.toString(16).toUpperCase().padStart(3, '0')}`;
+const hx3 = (v: number): string => ampersandHex(v, 3);
 const bits = (v: number, n: number): string => `%${(v & ((1 << n) - 1)).toString(2).padStart(n, '0')}`;
 const pad = (s: string, n: number): string => s.padEnd(n);
 
@@ -99,94 +99,33 @@ function dumpUla(m: BbcMachine): string {
 
 // ── 6522 VIAs ──────────────────────────────────────────────────────────────
 
-/** Interrupt flag names, bit 0 first, with what the BBC hangs on each pin. */
-type PinNames = readonly [ca2: string, ca1: string, cb2: string, cb1: string];
-
-function flagNames(v: number, pins: PinNames): string {
-  const names = [
-    `CA2 (${pins[0]})`, `CA1 (${pins[1]})`, 'SR', `CB2 (${pins[2]})`, `CB1 (${pins[3]})`, 'T2', 'T1',
-  ];
-  const set = names.filter((_, i) => v & (1 << i));
-  return set.length > 0 ? set.join(', ') : 'none';
-}
-
-/** The VIAs run from the 1 MHz bus clock: a count is microseconds. */
-function timer1(via: M6522): string {
-  const free = (via.acr & 0x40) !== 0;
-  // Free-running, T1 interrupts every latch + 2 cycles (R6522 data sheet).
-  const every = free ? `, every ${via.t1Latch + 2} µs (${(1e6 / (via.t1Latch + 2)).toFixed(2)} Hz)` : '';
-  const pb7 = via.acr & 0x80 ? ', drives PB7' : '';
-  return `T1  counter ${hx(via.t1Counter, 4)}  latch ${hx(via.t1Latch, 4)}  ` +
-    `${free ? 'free-running' : 'one-shot'}${via.t1Running ? '' : ', interrupt disarmed'}${every}${pb7}`;
-}
-
-function timer2(via: M6522): string {
-  const mode = via.acr & 0x20 ? 'counting PB6 pulses' : 'one-shot';
-  return `T2  counter ${hx(via.t2Counter, 4)}  latch ${hx(via.t2Latch & 0xFF)}  ${mode}${via.t2Running ? '' : ', interrupt disarmed'}`;
-}
-
-function dumpVia(via: M6522, base: number, ports: readonly [string, string], pins: PinNames, notes: string[]): string {
-  const ifr = via.ifr & 0x7F;
-  const ier = via.ier & 0x7F;
-  return [
-    `ORB ${hx(base, 4)} ${hx(via.orb)}  DDRB ${hx(via.ddrb)}  pins ${hx(via.peek(0))}  ${ports[1]}`,
-    `ORA ${hx(base + 1, 4)} ${hx(via.ora)}  DDRA ${hx(via.ddra)}  pins ${hx(via.peek(1))}  ${ports[0]}`,
-    ...notes,
-    timer1(via),
-    timer2(via),
-    `ACR ${hx(via.acr)}  PCR ${hx(via.pcr)}  SR ${hx(via.sr)}`,
-    `IFR ${hx(via.peek(13))}  ${flagNames(ifr, pins)}`,
-    `IER ${hx(ier)}  ${flagNames(ier, pins)}`,
-    via.irq ? 'IRQ asserted' : 'IRQ clear',
-  ].join('\n');
-}
-
 function dumpSysVia(m: BbcMachine): string {
   const l = m.ic32;
   const wrap = wrapSubtract(l.c0, l.c1);
   const fire = (bit: number): string => (m.sysVia.portBInput & bit ? 'up' : 'down');
-  return dumpVia(m.sysVia, 0xFE40,
-    ['slow data bus: keyboard, sound, speech', 'IC32 latch (PB0-3), fire buttons (PB4-5), speech (PB6-7)'],
-    ['keyboard', 'vsync', 'light pen', 'ADC end of conversion'],
-    [
+  return viaLines(m.sysVia, {
+    hex: hx, base: 0xFE40, clockHz: 1e6,
+    ports: ['slow data bus: keyboard, sound, speech', 'IC32 latch (PB0-3), fire buttons (PB4-5), speech (PB6-7)'],
+    pins: ['keyboard', 'vsync', 'light pen', 'ADC end of conversion'],
+    notes: [
       `IC32: sound ${l.soundEnabled ? 'writing' : 'idle'}, keyboard ${l.keyboardScan ? 'auto-scan' : 'read by software'}, ` +
         `screen wrap ${wrap / 1024}K (C0 ${l.c0}, C1 ${l.c1}), caps lock ${l.capsLock ? 'on' : 'off'}, shift lock ${l.shiftLock ? 'on' : 'off'}`,
       `fire buttons: 1 ${fire(0x10)}, 2 ${fire(0x20)}`,
-    ]);
+    ],
+  }).join('\n');
 }
 
 function dumpUserVia(m: BbcMachine): string {
-  return dumpVia(m.userVia, 0xFE60,
-    ['printer port', 'user port'],
-    ['printer strobe', 'printer acknowledge', 'user port', 'user port'],
-    []);
+  return viaLines(m.userVia, {
+    hex: hx, base: 0xFE60, clockHz: 1e6,
+    ports: ['printer port', 'user port'],
+    pins: ['printer strobe', 'printer acknowledge', 'user port', 'user port'],
+  }).join('\n');
 }
 
 // ── SN76489 ────────────────────────────────────────────────────────────────
 
-const NOISE_RATES = ['clocked as tone period &010', 'clocked as tone period &020', 'clocked as tone period &040', 'clocked by tone 2'];
-
-function volume(att: number): string {
-  if (att === 15) return 'off';
-  return `attenuation ${att} (${att === 0 ? 'full' : `−${att * 2} dB`})`;
-}
-
-function dumpPsg(m: BbcMachine): string {
-  const p = m.psg;
-  const lines: string[] = [];
-  for (let ch = 0; ch < 3; ch++) {
-    const n = p.tonePeriod[ch];
-    // f = clock / (32 × N); a period of 0 counts as 1024 on the TI parts.
-    const hz = BBC_SOUND_CLOCK / (32 * (n === 0 ? 0x400 : n));
-    lines.push(`tone ${ch}  period ${hx3(n)}  ${hz.toFixed(1)} Hz  ${volume(p.attenuation[ch])}`);
-  }
-  const nc = p.noiseControl;
-  lines.push(`noise   control ${hx(nc)}  ${nc & 4 ? 'white' : 'periodic'}, ${NOISE_RATES[nc & 3]}  ${volume(p.attenuation[3])}`);
-  const reg = p.latchedRegister;
-  const regName = reg === 7 ? 'noise volume' : reg === 6 ? 'noise control' : `tone ${reg >> 1} ${reg & 1 ? 'volume' : 'period'}`;
-  lines.push(`latched register ${reg} (${regName})`);
-  return lines.join('\n');
-}
+const dumpPsg = (m: BbcMachine): string => sn76489Lines(m.psg, hx).join('\n');
 
 // ── uPD7002 ADC ────────────────────────────────────────────────────────────
 

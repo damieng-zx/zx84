@@ -35,6 +35,9 @@ export class MtxFdx {
   get selectedSide(): number { return (this.control & SIDE) >> 1; }
   get motorOn(): boolean { return (this.control & MOTOR_ON) !== 0; }
   get doubleDensity(): boolean { return (this.control & DOUBLE_DENSITY) !== 0; }
+  get motorReady(): boolean { return (this.control & MOTOR_READY) !== 0; }
+  /** The board's INTRQ latch (port 14h bit 6), for the debugger. */
+  get interruptLatched(): boolean { return this.interrupt; }
 
   reset(): void {
     this.fdc.reset();

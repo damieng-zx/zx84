@@ -159,6 +159,13 @@ export class MsxDiskInterface {
     return this._layout === 'standard' ? this.sideLatch & 1 : (this.control & CMP_SIDE) >> 2;
   }
 
+  /** The drive/motor latch as last written (7FFD, or 7FBC on the compact
+   *  family), the side latch (7FFC, standard family), and the INTRQ flag the
+   *  host sees — read-only, for the debugger. */
+  get controlLatch(): number { return this.control; }
+  get sideRegister(): number { return this.sideLatch; }
+  get intrqFlag(): boolean { return this.interrupt; }
+
   // ── Register access ──────────────────────────────────────────────────────
 
   private get base(): number {

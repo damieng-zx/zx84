@@ -1,7 +1,8 @@
 /**
  * The MSX's chips for the debugger's `chip_state`: the TMS9918A VDP, the
  * AY-3-8910 PSG, the 8255 PPI as the MSX wires it, the slot map it selects,
- * and a cartridge's mapper and SCC when one is in.
+ * a cartridge's mapper and SCC when one is in, and the floppy interface's
+ * WD2793 with the card's drive/side/motor latches when it is fitted.
  *
  * Everything is read from the chips' own state, never through the ports: a
  * dump clears no VDP status flag and moves no VRAM pointer. The wiring follows
@@ -9,12 +10,16 @@
  * keyboard row, cassette motor (low = on), cassette out, CAPS LED (low = on),
  * key click; PSG port A = joystick, port B bit 6 = joystick select, bit 7 =
  * kana LED (low = on)) and the MSX Wiki's SCC page (f = 3.58 MHz / 32(TP+1)).
+ * The disk card's latches are as `peripherals/disk-interface.ts` documents
+ * them: 7FFC side (bit 0), 7FFD drive (bits 0-1, 3 = none), LED (bit 6), motor
+ * (bit 7); the compact family's 7FBC packs drive (one-hot), side and motor.
  */
 
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { ayLines } from '@/debug/chips/ay-3-891x.ts';
 import { cHex as hx, hertz } from '@/debug/chips/format.ts';
 import { tmsLines } from '@/debug/chips/tms9918a.ts';
+import { wd179xLines } from '@/debug/chips/wd179x.ts';
 import type { MsxMachine } from './msx-machine.ts';
 
 /** The cartridge slot's clock, which the SCC divides. */
@@ -68,6 +73,28 @@ function dumpCartridge(m: MsxMachine): string {
   return lines.join('\n');
 }
 
+/** Drive letters by controller unit (the WD179x dump adds the colon). */
+const DRIVE_NAMES = ['A', 'B'] as const;
+
+function dumpFdc(m: MsxMachine): string {
+  const di = m.diskIf;
+  const latch = di.controlLatch;
+  const unit = di.selectedUnit;
+  const drive = unit < 2 ? `drive ${DRIVE_NAMES[unit]}:` : 'no drive';
+  const card = di.layout === 'standard'
+    ? [
+      `card registers at 0x7FF8-0x7FFF (mirrored at 0xBFF8): side latch 0x7FFC ${hx(di.sideRegister)} (side ${di.selectedSide})`,
+      `drive latch 0x7FFD ${hx(latch)}: ${drive} selected, in-use LED ${latch & 0x40 ? 'on' : 'off'}, motor ${di.motorOn ? 'on' : 'off'}`,
+      `flags 0x7FFF: INTRQ ${di.intrqFlag ? 'set' : 'clear'} (bit 7), DRQ ${m.fdc.drq ? 'set' : 'clear'} (bit 6)`,
+    ]
+    : [
+      `card registers at 0x7FB8-0x7FBC (mirrored at 0xBFB8): latch 0x7FBC ${hx(latch)}: ` +
+        `${drive} selected, side ${di.selectedSide}, motor ${di.motorOn ? 'on' : 'off'}`,
+      `flags 0x7FBC: INTRQ ${di.intrqFlag ? 'set' : 'clear'} (bit 7), DRQ ${m.fdc.drq ? 'set' : 'clear'} (bit 6, low when set)`,
+    ];
+  return [...card, ...wd179xLines(m.fdc, hx, DRIVE_NAMES)].join('\n');
+}
+
 export function msxChips(m: MsxMachine): ChipSection[] {
   const chips: ChipSection[] = [
     { name: 'vdp', description: 'The TMS9918A/9929A VDP (0x98 data, 0x99 control): mode, tables, colours, status and sprites', dump: () => tmsLines(m.vdp, hx).join('\n') },
@@ -84,6 +111,9 @@ export function msxChips(m: MsxMachine): ChipSection[] {
   ];
   if (m.memory.hasCartridge) {
     chips.push({ name: 'cart', description: 'The cartridge in slot 1: size, mapper, bank registers and SCC', dump: () => dumpCartridge(m) });
+  }
+  if (m.memory.hasDiskInterface) {
+    chips.push({ name: 'fdc', description: 'The floppy interface in slot 3: its WD2793 and the drive, side and motor latches', dump: () => dumpFdc(m) });
   }
   return chips;
 }
