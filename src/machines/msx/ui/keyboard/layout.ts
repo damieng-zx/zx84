@@ -6,6 +6,8 @@
  * physical switches wired to the same matrix cell.
  */
 
+import type { MsxModel } from '@/models.ts';
+
 export type Hx10Cell = readonly [row: number, bit: number];
 
 export type Hx10KeyTone =
@@ -127,3 +129,49 @@ export const HX10_KEYS: readonly Hx10KeyDef[] = [
 export const HX10_KEY_INDEX = new Map(
   HX10_KEYS.map((definition) => [definition.id, definition] as const),
 );
+
+/** A cap's printed legends; `null` drops the cap (no key at that cell). */
+type LegendOverride = { readonly main: string; readonly shift?: string } | null;
+
+/**
+ * Legends that differ from the HX-10 on the other models, read from each BIOS's
+ * own key decode table (unshifted and SHIFT tables, matrix rows 0–2), so the
+ * caps say what that BIOS types at each matrix cell.
+ *
+ * The HB-55 is JIS: `;+ :* ]}` where the HX-10 has `;: '" \`~`, `@` and `[` in
+ * the bracket pair, `-= ^~ ¥|` on the number row, SHIFT+digit giving `"&'()`,
+ * SHIFT+0 and the unshifted ろ key typing nothing, and the CODE key is かな. The
+ * HB-55P types `£~` on the HX-10's `` `~ `` cell and nothing on its `£` cell.
+ */
+const MODEL_LEGENDS: Partial<Record<MsxModel, Readonly<Record<string, LegendOverride>>>> = {
+  'hb-55': {
+    '2': { main: '2', shift: '"' },
+    '6': { main: '6', shift: '&' },
+    '7': { main: '7', shift: "'" },
+    '8': { main: '8', shift: '(' },
+    '9': { main: '9', shift: ')' },
+    '0': { main: '0' },
+    minus: { main: '-', shift: '=' },
+    equal: { main: '^', shift: '~' },
+    backslash: { main: '¥', shift: '|' },
+    'open-bracket': { main: '@', shift: '`' },
+    'close-bracket': { main: '[', shift: '{' },
+    semicolon: { main: ';', shift: '+' },
+    quote: { main: ':', shift: '*' },
+    backquote: { main: ']', shift: '}' },
+    pound: { main: '', shift: '_' },
+    code: { main: 'かな' },
+  },
+  'hb-55p': {
+    backquote: { main: '£', shift: '~' },
+    pound: null,
+  },
+};
+
+/** The key definition as printed on `model`, or null when it has no such cap. */
+export function msxKeyForModel(definition: Hx10KeyDef, model: MsxModel): Hx10KeyDef | null {
+  const override = MODEL_LEGENDS[model]?.[definition.id];
+  if (override === undefined) return definition;
+  if (override === null) return null;
+  return { ...definition, main: override.main, shift: override.shift };
+}
