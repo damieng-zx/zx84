@@ -35,7 +35,7 @@ emulates the Color Computer 2, 2B and 3:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Color Computer 2 (`coco2`) | 1983 | 64 KB | Color BASIC 1.2 and Extended Color BASIC 1.1 | MC6847: 32 × 16 text, semigraphics and nine graphics modes up to 256 × 192 | 6-bit DAC and single-bit sound | Cassette at 1500 baud. FD-500 drives 0-3 as an option | Lower case shows as inverse upper case |
 | Color Computer 2B (`coco2b`) | 1985 | 64 KB | Color BASIC 1.3 and Extended Color BASIC 1.1 | MC6847T1 (its lowercase is not emulated) | As the 2 | As the 2 | |
-| Color Computer 3 (`coco3`) | 1986 | 128 KB, or 512 KB with the upgrade | Super Extended Color BASIC (Extended Color BASIC 2.0), one 32 KB ROM | GIME: the 6847's modes, 32/40/80-column text with attributes, graphics up to 640 × 225 in 2, 4 or 16 colours from 64, on an RGB or composite monitor | As the 2 | As the 2 | NTSC only |
+| Color Computer 3 (`coco3`) | 1986 | 128 KB, or 512 KB with the upgrade | Super Extended Color BASIC (Extended Color BASIC 2.0), one 32 KB ROM | GIME: the 6847's modes (text from the GIME's own font, with true lower case), 32/40/80-column text with attributes, graphics up to 640 × 225 in 2, 4 or 16 colours from 64, on an RGB or composite monitor | As the 2 | As the 2 | NTSC only |
 
 ### ROM sets
 
@@ -139,7 +139,7 @@ ENTER and CLEAR a yellower cream, and BREAK red.
 | --- | --- | --- | --- |
 | Not checked in a browser | all | medium | Everything is tested headless against the real ROMs: the panes, the keyboard face, the colour menu and sound are not seen or heard yet |
 | CoCo 3 software on a CoCo 2 | `coco2` `coco2b` | expected | Run it on the `coco3`. On a CoCo 2, paks over 16 KB are refused, CoCo 3 BASIC stops with `?SN ERROR` at WIDTH or PALETTE, and CoCo 3 machine code draws garbage |
-| Some CoCo 3 titles stop | `coco3` | medium | OS-9 Level Two, Sub Battle and Zone Runner wait in OS-9's idle loop at `$FD93` for an interrupt that never comes; the Arkanoid paks and Galactic Attack stop early; INVESTOGRAPH and Armchair Admiral stop with an error. See the CoCo 3 sweep below |
+| Some CoCo 3 titles stop with an error | `coco3` | low | INVESTOGRAPH (`?BR ERROR`) and Armchair Admiral (`?SN ERROR`) are not looked into. See the CoCo 3 sweep below |
 | CoCo 3 details from the references, not hardware | `coco3` | low | The composite colours, where the GIME font sits in its 8-pixel cell, how a 32 KB pak is wired (A14 inverted, so its first 16 KB is at `$C000` in both maps), and that the vectors come from the internal ROM in every map are each UNVERIFIED |
 | Paks over 32 KB | `coco3` | low | Bank-switched paks (Robocop, 128 KB) are refused |
 | Protection that needs a bad sector | FD-500 | low | A JVC or VDK image cannot hold an unreadable sector, so a loader that checks for one (Space Intruders) refuses the copy, as a real CoCo would refuse the same image |
@@ -155,7 +155,7 @@ ENTER and CLEAR a yellower cream, and BREAK red.
 - **PAL boards and the Dragon 32/64.** Out of scope, though the shared chips are in `src/cores/`.
 - **The fast rate's side effects.** In the fast rate a real CoCo 2's SAM stops feeding the VDG and refreshing RAM; here the picture and RAM carry on.
 - **RS-232 and the printer.** The bit-banger port on PIA 1 is not connected.
-- **OS-9 beyond its boot.** OS-9 Level One boots from its system disk to the `TIME ?` prompt; nothing further is tried. Double-sided drives are modelled but untested.
+- **OS-9 beyond its shell.** OS-9 Level One boots from its system disk to the `TIME ?` prompt. OS-9 Level Two boots on the `coco3` to its shell, where `dir` and `mdir` run; its windows (GrfInt) are not tried. Double-sided drives are modelled but untested.
 - **Write precompensation.** DSKREG bit 4 is ignored.
 
 ## Faithful quirks
@@ -203,14 +203,22 @@ Run on 2026-12-19 over the local `Tandy/Software` set:
 The 74 titles from that sweep that write the GIME, and the paks it refused,
 were run again on the `coco3` (`--model=coco3`, 1500 fields each): 54 run, 16
 stop, two error and two are refused (Robocop, a 128 KB bank-switched pak, and
-Blackboard, 158 KB). The stops are OS-9 Level One and Two disks and the games
-that boot it (OS-9's idle loop at `$FD93`, or `TIME ?` on Level One), the two
-Arkanoid paks, Galactic Attack, the Deluxe RS-232 pak, and several BASIC
-loaders not looked into yet. Three bugs in the new CoCo 3 code came out of it,
-all fixed: a reset from all-RAM mode ran from RAM (the GIME's map was rebuilt
-before the SAM's TY was cleared); a 32 KB pak's halves were the wrong way
-round; and a ROM block in a slot below `$8000` took its 8K from the slot, not
-the block.
+Blackboard, 158 KB). Run again after the fixes below, the 16 that stop all
+sit at a prompt or a title screen with nothing pressed: OS-9 Level One at
+`TIME ?`, OS-9 Level Two and the games that boot it (Sub Battle, Zone Runner)
+at its `Time ?` or shell, the Arkanoid paks asking for the monitor, Galactic
+Attack waiting for fire, and Space Intruders refusing the copy. Five bugs in
+the new CoCo 3 code came out of it, all fixed:
+
+- a reset from all-RAM mode ran from RAM (the GIME's map was rebuilt before
+  the SAM's TY was cleared);
+- a 32 KB pak's halves were the wrong way round;
+- a ROM block in a slot below `$8000` took its 8K from the slot, not the block;
+- the CoCo 1/2 text mode drew the 6847's "external ROM" stripes when `$FF22`
+  bit 4 was set. The GIME has its own font and shows lower case there
+  instead; OS-9 Level Two's console uses it, so it looked hung;
+- the OCR read the CoCo 1/2 screen without folding its address into the 128K
+  fitted, so OS-9's screen at `$09A00` (really `$69A00`) read as blank.
 
 Two emulation bugs came out of the CoCo 2 sweep, both fixed:
 

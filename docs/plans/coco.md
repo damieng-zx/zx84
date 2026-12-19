@@ -734,8 +734,10 @@ clocks), the CoCo-compatible modes 512 (128 clocks) at two pixels each.
   GIME font from the 2026 decap (subethasoftware.com), HSCREEN 2, the timer,
   the keys, 512K, the OCR, snapshots and the sheet. The sweep's 74 CoCo 3
   titles: 54 run. Left: the PAL board, Super Extended BASIC's tokens, the
-  GIME's keyboard and cartridge interrupts, OS-9 Level Two (it waits at
-  `$FD93` for an interrupt), the R2 upload, and a browser check.
+  GIME's keyboard and cartridge interrupts, and OS-9 Level Two's windows.
+  OS-9 Level Two boots to its shell (its console is the CoCo 1/2 text mode
+  with the GIME's lower case, `$FF22` bit 4); `coco3.rom` is on R2, and the
+  boot, text and TEXT overlay are checked in Firefox.
 
 ---
 

@@ -261,12 +261,22 @@ export class Coco3Machine extends CocoMachine {
     return lines.join('\n');
   }
 
-  /** The 64K the CoCo 1/2 picture is drawn from: the SAM's offset counts from
-   *  the GIME's video start. */
+  /** The 64K the CoCo 1/2 picture is drawn from, as the GIME reads it: the
+   *  SAM's offset counts from the GIME's video start, and the address folds
+   *  into the RAM fitted (the top 128K, $60000-$7FFFF, on a 128K machine).
+   *  Only the text screen's 512 bytes are copied. */
   private compatRam(): Uint8Array {
-    const at = this.gime.videoBase;
-    return this.memory.ram.subarray(at, at + 0x10000);
+    const { memory } = this;
+    const view = this.compatView;
+    const base = this.gime.videoBase;
+    const from = this.sam.displayBase;
+    for (let i = 0; i < 512; i++) {
+      const a = (from + i) & 0xFFFF;
+      view[a] = memory.ram[((base + a) & memory.physMask) | memory.physFill];
+    }
+    return view;
   }
+  private readonly compatView = new Uint8Array(0x10000);
 
   /** A CoCo 3 text screen as cells: each character, its attribute (0 without
    *  attributes), and whether it is text the overlay takes over. Null in a

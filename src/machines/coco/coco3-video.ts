@@ -193,12 +193,43 @@ export class Coco3Video {
     for (let i = 0; i < count; i++) row[i] = ram[((base + ((from + i) & 0xFFFF)) & mask) | fill];
     const out = this.vdgLine;
     vdg.renderLine(row, line % 12, out, 0);
+    if (!vdg.ag) this.gimeCharacters(row, line % 12, vdg, out);
     const left = COCO3_NARROW_BORDER_LEFT;
     px.fill(border, at, at + left);
     let x = at + left;
     for (let i = 0; i < 256; i++) { const c = out[i]; px[x] = c; px[x + 1] = c; x += 2; }
     px.fill(border, x, at + COCO3_SCREEN_WIDTH);
     sam.endLine();
+  }
+
+  /** The CoCo 1/2 text mode's characters, from the GIME's own font: the
+   *  GIME has no 6847 character ROM and no external one, so a character byte
+   *  (bit 7 clear; bit 7 set is a semigraphics block, which the 6847 core
+   *  has drawn) shows a GIME glyph in rows 1-8 of its 12-line cell. Codes
+   *  $00-$1F are @ to the left arrow as on the 6847, $20-$3F the space,
+   *  digits and punctuation; bit 6 inverts the cell (INV).
+   *
+   *  UNVERIFIED, from Lomont's note on the CoCo 3's WIDTH 32 set: with $FF22
+   *  bit 4 (GM0) set, codes $00-$1F are the font's lower case, drawn as
+   *  $40-$5F are; with it clear they are the upper-case letters inverted. */
+  private gimeCharacters(row: Uint8Array, sub: number, vdg: Mc6847, out: Uint32Array): void {
+    const palette = vdg.palette;
+    const fg = palette[vdg.css ? 15 : 13];
+    const bg = palette[vdg.css ? 14 : 12];
+    const fontRow = sub - 1;
+    const lower = vdg.gm0;
+    for (let c = 0; c < 32; c++) {
+      const data = row[c];
+      if ((data & 0x80) !== 0) continue;
+      const code = data & 0x3F;
+      let inv = (data & 0x40) !== 0;
+      let glyph = code < 0x20 ? 0x40 + code : code;
+      if (lower && !inv && code < 0x20) { glyph = 0x60 + code; inv = true; }
+      let bits = fontRow >= 0 && fontRow < GIME_FONT_ROWS ? GIME_FONT[glyph * GIME_FONT_ROWS + fontRow] : 0;
+      if (inv) bits ^= 0xFF;
+      const x = c * 8;
+      for (let b = 0; b < 8; b++) out[x + b] = (bits & (0x80 >> b)) !== 0 ? fg : bg;
+    }
   }
 
   private nativeLine(gime: Gime, ram: Uint8Array, mask: number, fill: number, px: Uint32Array, at: number): void {

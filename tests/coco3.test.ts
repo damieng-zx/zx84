@@ -18,6 +18,7 @@ import { Coco3Machine } from '@/machines/coco/coco3-machine.ts';
 import { CocoFrameProbe } from '@/machines/coco/services/frame-probe.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
 import { Gime, GIME_TMR, GIME_VBORD } from '@/machines/coco/gime.ts';
+import { GIME_FONT } from '@/machines/coco/gime-font.ts';
 import { gimeRgbColour } from '@/machines/coco/coco3-video.ts';
 import { mc6847Colour } from '@/cores/mc6847.ts';
 import { decodeNativeState, saveNativeState } from '@/machines/shared/native-state.ts';
@@ -492,6 +493,73 @@ describe.skipIf(!haveRom)('coco3 picture place, border crop and TEXT overlay (re
       const cell = new Set<number>();
       for (let y = 25; y < 33; y++) for (let x = 64; x < 72; x++) cell.add(px[y * 768 + x]);
       expect(cell.size).toBe(1);
+    } finally {
+      m.destroy();
+    }
+  });
+});
+
+describe.skipIf(!haveRom)('coco3 CoCo 1/2 text mode from the GIME font (real ROM)', () => {
+  /** Cell 0's 12 rows as on/off bits, "on" being the colour of row 0. */
+  function cell0(m: Coco3Machine): number[] {
+    const px = new Uint32Array(m.pixels.buffer);
+    const top = 25, left = 128;
+    const on = px[top * 768 + left];
+    const rows: number[] = [];
+    for (let r = 0; r < 12; r++) {
+      let bits = 0;
+      // Each 6847 pixel is two frame pixels wide.
+      for (let b = 0; b < 8; b++) if (px[(top + r) * 768 + left + b * 2] === on) bits |= 0x80 >> b;
+      rows.push(bits);
+    }
+    return rows;
+  }
+
+  it('draws code $45 as the GIME font\'s E, inverted (dark on green), with no stripes', () => {
+    const m = boot();
+    try {
+      m.memory.writeByte(0x0400, 0x45);
+      m.tick();
+      const rows = cell0(m);
+      for (let r = 0; r < 8; r++) expect(rows[r + 1]).toBe(~GIME_FONT[0x45 * 8 + r] & 0xFF);
+      expect([rows[0], rows[9], rows[10], rows[11]]).toEqual([0xFF, 0xFF, 0xFF, 0xFF]);
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('draws code $05 as a light upper-case E with $FF22 bit 4 clear, and the lower-case e with it set', () => {
+    const m = boot();
+    try {
+      m.memory.writeByte(0x0400, 0x05);
+      m.tick();
+      let rows = cell0(m);
+      // Not inverted: row 0 is the paper, so the ink reads as off.
+      for (let r = 0; r < 8; r++) expect(rows[r + 1]).toBe(~GIME_FONT[0x45 * 8 + r] & 0xFF);
+      const px = new Uint32Array(m.pixels.buffer);
+      const paperRow0 = px[25 * 768 + 128];
+      m.vdg.gm0 = true;
+      m.tick();
+      rows = cell0(m);
+      // Row 0 now shows the other colour: the cell is inverted.
+      expect(px[25 * 768 + 128]).not.toBe(paperRow0);
+      // Lower case is drawn as $40-$5F are: inverted, row 0 in the ink.
+      for (let r = 0; r < 8; r++) expect(rows[r + 1]).toBe(~GIME_FONT[0x65 * 8 + r] & 0xFF);
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('reads the CoCo 1/2 screen for OCR where the GIME does: $FF9D = 0 folds into the top 128K', () => {
+    const m = boot();
+    try {
+      m.memory.writeByte(0xFF9D, 0x00);
+      m.memory.writeByte(0xFF9E, 0x00);
+      // Clear the screen at physical $60400 (CPU $0400 with the SAM's
+      // offset at $0400), then write HI there.
+      m.memory.ram.fill(0x60, 0x60400, 0x60600);
+      m.memory.ram[0x60400] = 0x48; m.memory.ram[0x60401] = 0x49;
+      expect(m.ocrScreenForMcp()).toBe('HI');
     } finally {
       m.destroy();
     }
