@@ -5,6 +5,8 @@ import { FRAME, LINE, samColour } from './asic.ts';
 const IDLE_PINS = 0x40;
 
 export function readPort(m: SamCoupeMachine, port: number, t: number): number {
+  if ((port & 0xe8) === 0xe0) return m.diskPort(port, t).read(port & 3, (port >> 2) & 1);
+  t %= FRAME;
   const { asic, memory, keyboard } = m;
   const high = (port >> 8) & 255;
   switch (port & 255) {
@@ -28,6 +30,10 @@ export function readPort(m: SamCoupeMachine, port: number, t: number): number {
 }
 
 export function writePort(m: SamCoupeMachine, port: number, value: number, t: number): void {
+  if ((port & 0xe8) === 0xe0) {
+    m.diskPort(port, t).write(port & 3, (port >> 2) & 1, value);
+    return;
+  }
   const { asic, memory } = m;
   switch (port & 255) {
     case 0xf8:
@@ -82,7 +88,7 @@ export function wireBus(m: SamCoupeMachine): void {
   // of the four-T transaction to the next ASIC slot in both cases.
   cpu.portInHandler = port => {
     if ((port & 255) >= 0xf8) cpu.tStates += (7 - m.frameTime) & 7;
-    const value = readPort(m, port, m.frameTime % FRAME);
+    const value = readPort(m, port, m.frameTime);
     if (m.portWatchpoints.size || m.portLogPorts.size) m.recordPortWatch(port, value, 'in');
     return value;
   };

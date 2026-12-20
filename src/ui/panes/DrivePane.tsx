@@ -470,6 +470,7 @@ export function DrivePane() {
     ? driveModelsFor(driveKind(), machineCaps().defaultDriveModels ?? [])
     : null;
   const builtinCount = () => {
+    if (machineCaps().fixedDriveCount) return builtinMax();
     const models = driveSetupModels();
     return models ? Math.min(builtinMax(), Math.max(1, models.length)) : driveCountFor(driveKind(), builtinMax());
   };
@@ -497,9 +498,20 @@ export function DrivePane() {
       void switchModel(currentModel());
     },
   };
-  // The built-in drives' blank-disk menu is the machine's own disk format: the
-  // Lynx accepts .ldf, the BBC .ssd, everything else here uses the +3 DSK/HFE set.
+  // Native blank images use the same parsing and persistence path as a file.
+  function newBuiltinDisk(value: string, unit: number) {
+    const native = machineCaps().blankDisk;
+    if (native && value === 'native-blank') {
+      void loadFile(native.create(), native.name, unit);
+      return;
+    }
+    const blank = blankForValue(value);
+    if (blank) insertBlankDisk(blank.image, blank.label, unit);
+  }
+
   const builtinDiskItems = (unit = 0) => {
+    const native = machineCaps().blankDisk;
+    if (native) return [{ value: 'native-blank', label: native.label }];
     const accepts = machine?.services.media.accepts() ?? [];
     // The 64's drives are a 1541, 1571 or 1581 each, with a disk format of its own.
     const model = driveSetupModels()?.[unit];
@@ -552,13 +564,10 @@ export function DrivePane() {
           side={diskSideA()}
           onFlip={() => flipDisk(0)}
           showTurbo
-          driveCount={driveSetupModels() ? undefined : countMenu(builtinMax(), builtinCount())}
+          driveCount={driveSetupModels() || machineCaps().fixedDriveCount ? undefined : countMenu(builtinMax(), builtinCount())}
           driveSetup={driveSetupFor(0)}
           newItems={builtinDiskItems(0)}
-          onNewDisk={(value) => {
-            const blank = blankForValue(value);
-            if (blank) insertBlankDisk(blank.image, blank.label, 0);
-          }}
+          onNewDisk={value => newBuiltinDisk(value, 0)}
           onSave={() => saveDisk(0)}
           onEject={() => ejectDisk(0)}
           onInsert={() => handleInsertDisk(0)}
@@ -586,10 +595,7 @@ export function DrivePane() {
           showTurbo
           driveSetup={driveSetupFor(1)}
           newItems={builtinDiskItems(1)}
-          onNewDisk={(value) => {
-            const blank = blankForValue(value);
-            if (blank) insertBlankDisk(blank.image, blank.label, 1);
-          }}
+          onNewDisk={value => newBuiltinDisk(value, 1)}
           onSave={() => saveDisk(1)}
           onEject={() => ejectDisk(1)}
           onInsert={() => handleInsertDisk(1)}
@@ -602,11 +608,11 @@ export function DrivePane() {
             persistSetting('write-protect-b', writeProtectB() ? 'on' : 'off');
             syncWriteProtect(1, writeProtectB());
           }}
-          onToggleForceReady={() => {
+          onToggleForceReady={machine?.services.disks?.setForceReady ? () => {
             setDriveBForceReady(!driveBForceReady());
             persistSetting('drive-b-force-ready', driveBForceReady() ? 'on' : 'off');
             syncForceReady(1, driveBForceReady());
-          }}
+          } : undefined}
         />
         </Show>
         <Show when={builtinFourDrives() && builtinCount() >= 3}>
@@ -620,10 +626,7 @@ export function DrivePane() {
             showTurbo
             driveSetup={driveSetupFor(2)}
             newItems={builtinDiskItems(2)}
-            onNewDisk={(value) => {
-              const blank = blankForValue(value);
-              if (blank) insertBlankDisk(blank.image, blank.label, 2);
-            }}
+            onNewDisk={value => newBuiltinDisk(value, 2)}
             onSave={() => saveDisk(2)}
             onEject={() => ejectDisk(2)}
             onInsert={() => handleInsertDisk(2)}
@@ -649,10 +652,7 @@ export function DrivePane() {
             showTurbo
             driveSetup={driveSetupFor(3)}
             newItems={builtinDiskItems(3)}
-            onNewDisk={(value) => {
-              const blank = blankForValue(value);
-              if (blank) insertBlankDisk(blank.image, blank.label, 3);
-            }}
+            onNewDisk={value => newBuiltinDisk(value, 3)}
             onSave={() => saveDisk(3)}
             onEject={() => ejectDisk(3)}
             onInsert={() => handleInsertDisk(3)}

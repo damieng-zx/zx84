@@ -30,7 +30,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Commodore VIC-20](docs/machines/commodore-vic-20.md) | VIC-20 (PAL and NTSC) | 6502 |
 | [Enterprise](docs/machines/enterprise.md) | 64, 128 | Z80 |
 | [GCE Vectrex](docs/machines/gce-vectrex.md) | Vectrex | 6809 |
-| [SAM Coupé](docs/machines/sam-coupe.md) | SAM Coupé 256K and 512K (BASIC boot) | Z80 |
+| [SAM Coupé](docs/machines/sam-coupe.md) | SAM Coupé 256K and 512K | Z80 |
 | [Jupiter Ace](docs/machines/jupiter-ace.md) | Jupiter Ace | Z80 |
 | [Memotech MTX](docs/machines/memotech-mtx.md) | MTX500, MTX512, RS128 | Z80 |
 | [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P | Z80 |

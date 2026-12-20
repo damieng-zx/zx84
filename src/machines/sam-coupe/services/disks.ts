@@ -1,0 +1,64 @@
+import type { DiskService, DriveMedia, MediaService, MountResult } from '@/machines/machine.ts';
+import { baseName } from '@/machines/shared/disk-save.ts';
+import { parseSamDisk, saveSamDisk } from '@/media/floppy/sam-disk.ts';
+import type { SamCoupeMachine } from '../sam-coupe.ts';
+
+const IDS = ['a', 'b'] as const;
+function unit(id: string): number {
+  switch (id) {
+    case 'a': case 'unit:0': case '1': return 0;
+    case 'b': case 'unit:1': case '2': return 1;
+    default: throw new Error('Unknown SAM drive ' + id);
+  }
+}
+
+export class SamDisks implements DiskService, MediaService {
+  private readonly names = ['', ''];
+  constructor(private readonly m: SamCoupeMachine) {}
+
+  get drives() {
+    return this.m.drives.map((drive, i) => ({
+      id: IDS[i], label: String(i + 1), loaded: !!drive.image,
+      mediaName: this.names[i], motorOn: drive.motorOn, writeProtected: drive.writeProtected,
+    }));
+  }
+
+  accepts() {
+    return ['.mgt', '.dsk', '.sad'].map(ext => ({ ext, target: 'a' }));
+  }
+
+  async mount(data: Uint8Array, name: string, target = 'a'): Promise<MountResult> {
+    try {
+      const i = unit(target);
+      this.insert(IDS[i], data, name);
+      return { ok: true, target: IDS[i], message: `Drive ${i + 1}: ${name}` };
+    } catch (error) {
+      return { ok: false, message: 'Disk error: ' + (error as Error).message };
+    }
+  }
+
+  insert(id: string, media: DriveMedia, name: string): void {
+    const i = unit(id);
+    const image = media instanceof Uint8Array ? parseSamDisk(media, name) : media;
+    this.m.drives[i].mount(image);
+    this.names[i] = name;
+  }
+
+  eject(id: string): void {
+    const i = unit(id);
+    this.m.drives[i].mount(null);
+    this.names[i] = '';
+  }
+
+  image(id: string) { return this.m.drives[unit(id)].image; }
+
+  save(id: string) {
+    const i = unit(id);
+    const image = this.m.drives[i].image;
+    return image ? saveSamDisk(image, baseName(this.names[i], 'sam-drive-' + (i + 1))) : null;
+  }
+
+  setWriteProtect(id: string, on: boolean): void {
+    this.m.drives[unit(id)].writeProtected = on;
+  }
+}

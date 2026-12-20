@@ -534,6 +534,10 @@ export interface MachineUiCapabilities {
   /** Built-in drives fitted, A: onward — defaults to 2 when `builtinDisk`.
    *  The Lynx's FD1793 addresses four. Peripheral drives are not counted. */
   readonly builtinDrives?: number;
+  /** The installed drive count is fixed by the board. */
+  readonly fixedDriveCount?: boolean;
+  /** A native blank image to mount through the ordinary media path. */
+  readonly blankDisk?: { readonly label: string; readonly name: string; create(): Uint8Array };
   /** Labels of the built-in drives in order, where they are not A:, B:, C:,
    *  D: (the Atari's D1: to D4:). */
   readonly builtinDriveLabels?: readonly string[];

@@ -1,7 +1,11 @@
 import type { MachineServices, MemoryMapSnapshot } from '@/machines/machine.ts';
 import { Z80DebugService } from '@/debug/z80/service.ts';
 import { SingleRomService } from '@/machines/shared/single-rom-service.ts';
+import { fixedDrive } from '@/media/floppy/floppy-sound.ts';
+import { SamDisks } from './disks.ts';
 import type { SamCoupeMachine } from '../sam-coupe.ts';
+
+const profile = fixedDrive('3.5inch');
 
 function memoryMap({ memory, asic }: SamCoupeMachine): MemoryMapSnapshot {
   const ranges = ['0000-3FFF', '4000-7FFF', '8000-BFFF', 'C000-FFFF'];
@@ -25,34 +29,48 @@ function memoryMap({ memory, asic }: SamCoupeMachine): MemoryMapSnapshot {
 }
 
 export function samServices(m: SamCoupeMachine): MachineServices {
+  const disks = new SamDisks(m);
   return {
     roms: new SingleRomService(m, () => m.host),
     input: m.keyboard,
     debug: new Z80DebugService(m),
     inspect: { memoryMap: () => memoryMap(m) },
-    disks: null, tape: null, snapshots: null,
-    media: {
-      accepts: () => [],
-      async mount() { return { ok: false, message: 'SAM media support is unavailable' }; },
-    },
+    disks, media: disks, tape: null, snapshots: null,
     probe: {
+      diskImageForSlot: slot => m.drives[slot]?.image ?? null,
+      frameTick(out) {
+        // Deliver at most one format event per UI frame.
+        if (m.drives[0].takeFormatted()) out.formattedSlot = 0;
+        else if (m.drives[1].takeFormatted()) out.formattedSlot = 1;
+      },
       sample(out) {
         out.keyboard = m.keyboardRead ? 1 : 0;
         out.beeper = m.speakerChanged ? 1 : 0;
         out.tracingActive = m.traceActive;
-        out.joystick = out.mouse = out.tapeIn = out.tapeLoad = out.psg = out.videoFx = out.disk = 0;
-        out.tapeTurbo = out.tapeLoaded = out.tapePlaying = out.tapeFinished = out.fastRomLoading = false;
+        out.joystick = out.mouse = out.tapeIn = out.tapeLoad = out.psg = out.videoFx = 0;
+        out.disk = m.diskAccess ? 1 : 0;
+        out.tapeTurbo = m.diskLoading;
+        out.tapeLoaded = out.tapePlaying = out.tapeFinished = out.fastRomLoading = false;
         out.tapePaused = true;
         out.tapePosition = out.mdvCount = out.mdvMotorMask = 0;
-        out.casBlock = out.floppySlot = out.floppyProfile = -1;
-        out.columns = out.replayFrame = out.replayTotal = out.floppyTrack = 0;
-        out.floppyMotor = false;
-        out.formattedSlot = -1;
+        out.casBlock = -1;
+        out.columns = out.replayFrame = out.replayTotal = 0;
+        out.floppySlot = m.lastDrive;
+        out.floppyProfile = profile();
+        out.floppyMotor = m.drives[m.lastDrive].motorOn;
+        out.floppyTrack = m.drives[m.lastDrive].track;
         out.driveLed.fill(-1);
         out.driveTrack.fill(0);
         out.driveDirty.fill(0);
         out.driveSector.fill(-1);
         out.mdvSector.fill(-1);
+        for (let i = 0; i < 2; i++) {
+          const d = m.drives[i];
+          out.driveLed[i] = !d.motorOn ? 0 : !d.busy ? 1 : d.writing ? 3 : 2;
+          out.driveTrack[i] = d.track;
+          out.driveSector[i] = d.busy ? d.sector : -1;
+          out.driveDirty[i] = d.dirty ? 1 : 0;
+        }
       },
     },
   };

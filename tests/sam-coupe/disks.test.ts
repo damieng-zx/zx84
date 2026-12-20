@@ -1,0 +1,248 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
+import { readPort, writePort } from '@/machines/sam-coupe/io.ts';
+import { createFrameIndicators } from '@/machines/machine.ts';
+import { parseSamDisk, saveSamDisk } from '@/media/floppy/sam-disk.ts';
+import { serializeDSK } from '@/media/floppy/dsk.ts';
+
+function board() {
+  const m = new SamCoupeMachine('sam-coupe-256');
+  m.reset();
+  return m;
+}
+
+describe('independent SAM drive modules', () => {
+  it('decodes A2 as head, A4 as unit and ignores the high byte', () => {
+    const m = board();
+    const disk = new Uint8Array(819200);
+    disk[0] = 0x33;
+    disk[5120] = 0x47;
+    m.services.disks!.insert('a', disk, 'first.mgt');
+    writePort(m, 0x01e6, 1, 0);
+    writePort(m, 0x00e4, 0x88, 0);
+    writePort(m, 0x12f1, 11, 0);
+    expect(readPort(m, 0x55f5, 0)).toBe(11);
+    expect(m.drives[1].track).toBe(0);
+    expect(readPort(m, 0xe5, 0)).toBe(0);
+    expect(readPort(m, 0xf0, 0) & 0x81).toBe(0);
+    expect(readPort(m, 0xe8, 0)).toBe(255);
+    expect(readPort(m, 0xe7, 192)).toBe(0x47);
+    const out = createFrameIndicators();
+    m.services.probe.sample(out);
+    expect([...out.driveLed]).toEqual([2, 0, -1, -1]);
+  });
+
+  it('paces DRQ by disk motion, loses an unread byte and ends with lost data', () => {
+    const m = board();
+    const disk = new Uint8Array(819200);
+    disk.set([7, 8, 9]);
+    m.services.disks!.insert('a', disk, 'test.dsk');
+    writePort(m, 0xe2, 1, 0);
+    writePort(m, 0xe0, 0x88, 0);
+    for (let i = 0; i < 500; i++) expect(readPort(m, 0xe0, 191) & 3).toBe(1);
+    expect(readPort(m, 0xe0, 192) & 3).toBe(3);
+    expect(readPort(m, 0xe3, 210)).toBe(7);
+    expect(readPort(m, 0xe0, 383) & 3).toBe(1);
+    expect(readPort(m, 0xe0, 384) & 3).toBe(3);
+    expect(readPort(m, 0xe3, 576)).toBe(9);
+    expect(readPort(m, 0xe0, 576) & 7).toBe(5);
+    expect(readPort(m, 0xe0, 98496) & 7).toBe(4);
+  });
+
+  it('moves the head on seek completion and acknowledges INTRQ on status read', () => {
+    const m = board();
+    writePort(m, 0xe3, 4, 0);
+    writePort(m, 0xe0, 0x1a, 0); // skip spin-up, 4 steps at 2 ms
+    writePort(m, 0xe0, 0x08, 1); // busy, RESTORE must be ignored
+    expect(readPort(m, 0xe0, 47999) & 1).toBe(1);
+    expect(readPort(m, 0xe1, 48000)).toBe(4);
+    expect(m.drives[0].track).toBe(4);
+    expect(m.drives[0].interruptRequest).toBe(true);
+    expect(readPort(m, 0xe0, 48000) & 0x85).toBe(0x80);
+    expect(m.drives[0].interruptRequest).toBe(false);
+    expect(readPort(m, 0xe0, 18000000) & 0x80).toBe(0);
+  });
+
+  it('ends an empty drive search with record not found', () => {
+    const m = board();
+    writePort(m, 0xf2, 1, 0);
+    writePort(m, 0xf0, 0x88, 0);
+    expect(readPort(m, 0xf0, 192) & 3).toBe(1);
+    expect(readPort(m, 0xf0, 9000000) & 0x13).toBe(0x10);
+  });
+
+  it('terminates a missed initial write without changing a sector or its mark', () => {
+    const m = board();
+    const disks = m.services.disks!;
+    disks.insert('b', new Uint8Array(819200).fill(0x31), 'b.mgt');
+    writePort(m, 0xf2, 1, 0);
+    writePort(m, 0xf0, 0xa9, 0);
+    expect(readPort(m, 0xf0, 192) & 3).toBe(3);
+    expect(readPort(m, 0xf0, 4416) & 7).toBe(4);
+    expect(m.drives[1].dirty).toBe(false);
+    expect(disks.save('b')!.name).toBe('b.mgt');
+    expect(disks.image!('b')!.tracks[0][0]!.sectors[0].data[0]).toBe(0x31);
+  });
+
+  it('honours protection and keeps a completed write across reset and export', () => {
+    const m = board();
+    const disks = m.services.disks!;
+    disks.insert('b', new Uint8Array(819200), 'two.mgt');
+    disks.setWriteProtect('b', true);
+    writePort(m, 0xf6, 1, 0);
+    writePort(m, 0xf4, 0xa8, 0);
+    expect(readPort(m, 0xf4, 192) & 0x43).toBe(0x40);
+    expect(m.drives[1].dirty).toBe(false);
+    disks.setWriteProtect('b', false);
+    m.reset();
+    writePort(m, 0xf6, 1, 0);
+    writePort(m, 0xf4, 0xa8, 0);
+    writePort(m, 0xf7, 0xa5, 192);
+    for (let i = 1; i < 512; i++) writePort(m, 0xf7, i & 255, 4416 + (i - 1) * 192);
+    expect(readPort(m, 0xf4, 102528) & 0x7f).toBe(0);
+    m.reset();
+    expect(m.drives[1].dirty).toBe(true);
+    const saved = disks.save('b')!;
+    expect(saved.data[5120]).toBe(0xa5);
+    expect(saved.data[5631]).toBe(255);
+    expect(saved.data[0]).toBe(0);
+  });
+
+  it('cancels on force interrupt and never resumes a transfer into replacement media', () => {
+    const m = board();
+    const disks = m.services.disks!;
+    disks.insert('a', new Uint8Array(819200), 'one.mgt');
+    writePort(m, 0xe2, 1, 0);
+    writePort(m, 0xe0, 0xa8, 0);
+    writePort(m, 0xe0, 0xd0, 192);
+    expect(m.drives[0].busy).toBe(false);
+    expect(m.drives[0].interruptRequest).toBe(false);
+    writePort(m, 0xe0, 0xa8, 200);
+    disks.eject('a');
+    disks.insert('a', new Uint8Array(819200), 'next.mgt');
+    writePort(m, 0xe3, 13, 1200192);
+    expect(disks.save('a')!.data[0]).toBe(0);
+    expect(m.drives[0].dirty).toBe(false);
+  });
+});
+
+describe('SAM sector containers', () => {
+  it('distinguishes interleaved MGT under a DSK name from side-major SAD', () => {
+    const raw = new Uint8Array(819200);
+    raw[5120] = 1;
+    raw[10240] = 2;
+    raw[40960] = 3;
+    const sad = new Uint8Array(819222);
+    sad.set(new TextEncoder().encode("Aley's disk backup"));
+    sad.set([2, 80, 10, 8], 18);
+    sad[409622] = 1;
+    sad[5142] = 2;
+    sad[20502] = 3;
+    for (const [bytes, name] of [[raw, 'raw.dsk'], [sad, 'backup.sad']] as const) {
+      const image = parseSamDisk(bytes, name);
+      expect(image.tracks[0][1]!.sectors[0].data[0]).toBe(1);
+      expect(image.tracks[1][0]!.sectors[0].data[0]).toBe(2);
+      expect(image.tracks[4][0]!.sectors[0].data[0]).toBe(3);
+      const saved = saveSamDisk(image, name.split('.')[0]);
+      expect(saved.name).toBe(name);
+      expect(Buffer.from(saved.data).equals(bytes)).toBe(true);
+    }
+    sad[19] = 0;
+    expect(() => parseSamDisk(sad, 'bad.sad')).toThrow(/SAD/);
+  });
+
+  it('preserves sector errors with extended DSK and rejects truncated records before mounting', async () => {
+    const m = board();
+    const media = m.services.media;
+    const image = parseSamDisk(new Uint8Array(819200), 'x.mgt');
+    image.tracks[0][0]!.sectors[0].st2 = 0x40;
+    const data = serializeDSK(image);
+    expect((await media.mount(data, 'good.dsk', 'unit:1')).target).toBe('b');
+    const disks = m.services.disks!;
+    const before = disks.image!('b');
+    const copy = disks.save('b')!;
+    expect(parseSamDisk(copy.data, copy.name).tracks[0][0]!.sectors[0].st2).toBe(0x40);
+    expect((await media.mount(data.subarray(0, -1), 'bad.dsk', 'b')).ok).toBe(false);
+    data[0x11f] = 0xff;
+    expect((await media.mount(data, 'bad.dsk', 'b')).ok).toBe(false);
+    expect((await media.mount(new Uint8Array(819199), 'bad.mgt', 'b')).ok).toBe(false);
+    expect(disks.image!('b')).toBe(before);
+    expect(disks.drives[1].mediaName).toBe('good.dsk');
+  });
+});
+
+const rom = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
+const dos = process.env.SAM_DOS_DISK;
+it.skipIf(!existsSync(rom) || !dos)('MGT 3.0 boots SAMDOS 2.0 and saves and reloads a program on drive 2', async () => {
+  const m = new SamCoupeMachine('sam-coupe-512');
+  const { media, disks, input } = m.services;
+  m.loadROM(new Uint8Array(readFileSync(rom)));
+  m.reset();
+  const bytes = new Uint8Array(readFileSync(dos!));
+  expect((await media.mount(bytes, 'SAMDOSVersion2.0.dsk')).ok).toBe(true);
+  const blank = m.descriptor.ui.blankDisk!;
+  expect((await media.mount(blank.create(), blank.name, 'unit:1')).ok).toBe(true);
+
+  function type(text: string) {
+    for (const c of text) {
+      expect(input.charDown!(c)).toBe(true);
+      m.runUntil(4);
+      input.charUp!(c);
+      m.runUntil(5);
+    }
+  }
+  m.runUntil(210);
+  type(' ');
+  m.runUntil(15);
+  const key = { code: 'PageUp', key: 'PageUp', shift: false, ctrl: false, alt: false };
+  input.keyDown(key);
+  m.runUntil(4);
+  input.keyUp(key);
+  m.breakpoints.add(0x8009);
+  m.runUntil(400);
+  expect(m.cpu.pc).toBe(0x8009);
+  expect(m.memory.readBlock(0x8100, 4)).toEqual(bytes.slice(41216, 41220));
+  m.breakpoints.clear();
+  m.runUntil(160);
+  expect(m.memory.readByte(0x5bc2)).not.toBe(0);
+
+  type('l'); // Exit to BASIC on the distribution disk's AUTO menu.
+  m.runUntil(50);
+  type(' ');
+  m.runUntil(10);
+  type('10 print 42\n');
+  m.runUntil(20);
+  type('save "d2:hello"\n');
+  m.runUntil(160);
+  expect(m.drives[0].dirty).toBe(false);
+  expect(m.drives[1].dirty).toBe(true);
+  const saved = disks!.save('b')!;
+  expect(new TextDecoder().decode(saved.data.slice(1, 11))).toBe('hello     ');
+  disks!.eject('b');
+  await media.mount(saved.data, saved.name, 'b');
+  type('new\n');
+  m.runUntil(40);
+  type(' ');
+  m.runUntil(15);
+  type('load "d2:hello"\n');
+  m.runUntil(200);
+  type('run\n');
+  m.runUntil(25);
+  // Read the two output glyphs back from mode 4 pixels at the top left.
+  const pixels = new Uint32Array(m.pixels.buffer);
+  const paper = pixels[48 * 624 + 56];
+  for (const [col, digit] of ['4', '2'].entries()) {
+    const font = 0x5190 + (digit.charCodeAt(0) - 32) * 8;
+    for (let y = 0; y < 8; y++) {
+      let bits = 0;
+      for (let x = 0; x < 8; x++) {
+        const index = (48 + y) * 624 + 56 + 16 * col + x * 2;
+        bits = bits * 2 + Number(pixels[index] !== paper);
+      }
+      expect(bits).toBe(m.memory.readByte(font + y));
+    }
+  }
+  m.destroy();
+}, 20000);

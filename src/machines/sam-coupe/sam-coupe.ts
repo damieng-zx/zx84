@@ -1,4 +1,5 @@
 import { Audio } from '@/audio.ts';
+import { WD1772 } from '@/cores/wd1772.ts';
 import { Z80 } from '@/cores/z80.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
@@ -23,6 +24,13 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   readonly cpu = new Z80();
   readonly memory: SamMemory;
   readonly keyboard = new SamKeyboard();
+  readonly drives = [new WD1772(), new WD1772()] as const;
+  diskAccess = false;
+  private turboDisks = false;
+  get diskLoading(): boolean {
+    return this.turboDisks && (this.drives[0].busy || this.drives[1].busy);
+  }
+  lastDrive = 0;
   readonly asic: SamAsic;
   readonly audio = new Audio();
   readonly mixer = new AudioMixer(CLOCK);
@@ -49,10 +57,25 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   get pixels(): Uint8Array { return this.asic.pixels; }
   get frameTime(): number { return this.cpu.tStates - this.frameStartT; }
   protected framePixels(): Uint8Array { return this.pixels; }
-  protected inTurbo(): boolean { return this.turbo; }
+  protected inTurbo(): boolean { return this.turbo || this.diskLoading; }
   attachHost(host: MachineHost): void { this.host = host; }
   loadROM(data: Uint8Array): void { this.memory.loadROM(data); }
-  applySettings(view: SettingsView): void { this.audio.setVolume(view.get('volume', 70) / 100); }
+  applySettings(view: SettingsView): void {
+    this.audio.setVolume(view.get('volume', 70) / 100);
+    this.turboDisks = view.get('tape-turbo-load', true);
+    this.drives[0].writeProtected = view.get('write-protect-a', false);
+    this.drives[1].writeProtected = view.get('write-protect-b', false);
+  }
+
+  // Each module has its own controller. Absolute time retains the fractional
+  // microsecond between calls, including instructions crossing a frame edge.
+  diskPort(port: number, t: number): WD1772 {
+    this.diskAccess = true;
+    this.lastDrive = (port >> 4) & 1;
+    const drive = this.drives[this.lastDrive];
+    drive.advanceTo(Math.floor((this.frameStartT + t) / 6));
+    return drive;
+  }
 
   ocrScreenForMcp(): string { return 'SAM Coupé screen transcription is unavailable'; }
 
@@ -77,6 +100,8 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   reset(): void {
     this.stop();
     this.cpu.reset();
+    for (const drive of this.drives) drive.reset();
+    this.diskAccess = false;
     this.memory.reset();
     this.keyboard.reset();
     this.asic.reset();
@@ -98,22 +123,29 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   }
 
   advanceSpeaker(t: number): void {
-    if (this.speedMultiplier === 1 && t > this.speakerTime) {
+    if (this.speedMultiplier === 1 && !this.diskLoading && t > this.speakerTime) {
       this.mixer.accumulate((this.asic.border >> 4) & 1, t - this.speakerTime);
       this.mixer.generateSamples(this.audio, null, false);
     }
     this.speakerTime = t;
   }
 
+  private advanceDrives(): void {
+    const us = Math.floor(this.cpu.tStates / 6);
+    this.drives[0].advanceTo(us);
+    this.drives[1].advanceTo(us);
+  }
+
   protected runFrame(): void {
     if (!this.openFrame(FRAME)) {
       this.asic.beginFrame(this.frameNumber);
-      this.keyboardRead = this.speakerChanged = false;
+      this.diskAccess = this.keyboardRead = this.speakerChanged = false;
     }
     this.portWatchHit = this.memWatchHit = null;
     const cpu = this.cpu;
     while (cpu.tStates < this.frameEndT) {
       if (this.checkStops(cpu.pc)) {
+        this.advanceDrives();
         this.asic.flush(this.frameTime);
         this.midFrame = this.needsDisplay = true;
         return;
@@ -128,15 +160,17 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
       this.beforeInsn(cpu.pc);
       cpu.step();
       if (this.afterInsn()) {
+        this.advanceDrives();
         this.asic.flush(this.frameTime);
         this.midFrame = this.needsDisplay = true;
         return;
       }
     }
+    this.advanceDrives();
     this.asic.flush(FRAME);
     this.advanceSpeaker(Math.max(FRAME, this.speakerTime));
     this.speakerTime -= FRAME;
-    if (this.speedMultiplier !== 1) this.mixer.discardPending();
+    if (this.speedMultiplier !== 1 || this.diskLoading) this.mixer.discardPending();
     this.needsDisplay = true;
   }
 }

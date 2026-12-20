@@ -1,7 +1,7 @@
 # SAM Coupé
 
 ZX84 runs the MGT 3.0 ROM on a 6 MHz Z80 with either 256 or 512 KiB of RAM.
-This first milestone covers interactive SAM BASIC.
+Both models have two 3½-inch drives and run SAM BASIC and disk software.
 
 <p align="center">
   <img src="../images/machines/sam-coupe.png" alt="SAM Coupé colour bars and 512K startup message">
@@ -15,6 +15,50 @@ This first milestone covers interactive SAM BASIC.
 3. Press and release **Space** to dismiss the bars. The ROM consumes this first key.
 4. Type `PRINT 2+2` and press **Enter**. Look for `4` at the top and `0 OK` near the bottom.
 
+## Boot a disk
+
+1. Insert a bootable disk in **drive 1** using the Drives pane. The main Load
+   button also targets drive 1. For a test disk, use
+   [SAMDOS 2.0 from World of SAM](https://www.worldofsam.org/products/samdos).
+2. Press **Space** once if the startup bars are visible.
+3. At the BASIC cursor, press **Page Up** or **numpad 9** for SAM F9. You can
+   also type `BOOT` and press Enter. Mounting a disk leaves the running
+   program alone.
+4. On the SAMDOS 2.0 distribution menu press **L** to exit to BASIC, then
+   dismiss the bars again with **Space**.
+
+### Keep a program on drive 2
+
+Use the **New disk** button on drive 2 to create a blank 800K MGT data disk.
+With SAMDOS loaded, try the following lines in BASIC.
+
+```basic
+10 PRINT 42
+SAVE "d2:hello"
+```
+
+Use **Save drive 2** to download the changed disk before ejecting, replacing
+it or leaving the page. The browser remembers the mounted file. Guest changes
+are held in memory until you export them. To check the download, insert it
+in drive 2, clear BASIC with `NEW`, dismiss the bars, enter `LOAD "d2:hello"`
+and then `RUN`. The result should be `42`.
+
+Each drive has independent write protection, motor and head position.
+The track and sector indicators follow the controller. ZIP files use the
+first supported disk. Startup URLs can pass `disk0` and `disk1` for drives
+1 and 2 respectively.
+
+| Image | Handling |
+| --- | --- |
+| MGT or raw DSK | 819,200 bytes, 80 cylinders, two heads interleaved, ten 512-byte sectors per side |
+| SAD | 22-byte header and a standard 800 KiB payload, assuming side-major ordering |
+| CPC DSK or extended DSK | Detected by signature and saved as extended DSK. Sector IDs, marks and error flags travel with the image |
+
+An image that develops a layout or sector flags a raw dump cannot represent
+exports as extended DSK. Index timing, rotational delays and track commands
+are approximations. Flux images and copy-protected track layouts are outside
+the current support.
+
 ## Keyboard
 
 The ROM scans the keyboard matrix and handles repeat. Use the host keyboard
@@ -27,6 +71,7 @@ for letters, numbers, arithmetic operators and double quotes.
 | Shift, Alt, Ctrl | Shift, Symbol, Control |
 | Insert, Home | Edit, Inv |
 | Numeric keypad 0–9 | F0–F9 |
+| Page Up | F9 (normally BOOT) |
 | Pause | BREAK (NMI) |
 
 The browser reserves the top-row function keys. Keyboard support currently
@@ -42,7 +87,8 @@ remain to be implemented.
 | Display | Mode 4 startup and BASIC tested. Modes 1–3 have initial rendering paths. The full frame contains 624 × 288 dots at half-width pixel aspect |
 | Sound | One-bit speaker via the BORDER register. SAA1099 synthesis is pending |
 | Debugging | Z80 register access, tracing, memory map, beam stops, RAM export and screenshots |
-| Peripherals | Disk, tape, MIDI, mouse, joystick, expansion RAM and snapshot support are pending |
+| Floppy | Two independently addressed 1772 controllers with polled data requests at 250 kbit/s |
+| Peripherals | Tape, MIDI, mouse, joystick, expansion RAM and snapshot support are pending |
 
 Memory wait phases, mode 1 slowdown, LINE pulse width, pen counters and
 mid-scanline effects are provisional. Booting BASIC establishes firmware
@@ -61,5 +107,11 @@ the headless ROM cache and regenerate the startup picture. Then run
 `pnpm exec vitest run tests/sam-coupe`. The MGT boot tests also accept a local
 file via `SAM_ROM`. They skip when the file is absent. The synthetic ROM,
 paging, keyboard and raster tests run offline.
+
+Set `SAM_DOS_DISK` to the path of `SAMDOSVersion2.0.dsk` to include the
+[dual-drive test](../../tests/sam-coupe/disks.test.ts). It verifies the ROM
+handoff at `$8009`, the distribution disk's AUTO menu, saving to drive 2
+and running the reloaded program. The test reads the local fixture and
+writes only to a separate in-memory disk.
 
 [Machine source](../../src/machines/sam-coupe/) · [Integration plan](../plans/sam-coupe-integration.md)

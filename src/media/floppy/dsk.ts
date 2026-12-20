@@ -22,7 +22,7 @@ function asciiAt(data: Uint8Array, offset: number, len: number): string {
 
 // ── Track parser ────────────────────────────────────────────────────────────
 
-function parseTrack(data: Uint8Array, trackOffset: number, trackSize: number, isExtended: boolean): DskTrack | null {
+function parseTrack(data: Uint8Array, trackOffset: number, trackSize: number, isExtended: boolean, strict: boolean): DskTrack | null {
   if (trackSize < 256) return null;
 
   const magic = asciiAt(data, trackOffset, 12);
@@ -35,6 +35,7 @@ function parseTrack(data: Uint8Array, trackOffset: number, trackSize: number, is
   // lies about the real size.
   const trackN = data[trackOffset + 0x14];
   const sectorCount = data[trackOffset + 0x15];
+  if (strict && sectorCount > 29) throw new Error('DSK sector table exceeds track header');
   const sizeOf = (n: number): number => (n <= 5 ? (128 << n) : n === 6 ? 6144 : 0);
   // Tolerance for writers that leave the Track-Info N unset: if the sectors'
   // own N sizes exactly fill the declared track area and the Track-Info N
@@ -75,6 +76,10 @@ function parseTrack(data: Uint8Array, trackOffset: number, trackSize: number, is
       actualSize = sibDataLen;
     } else {
       actualSize = sizeOf(isExtended || !useTrackN ? n : trackN);
+    }
+
+    if (strict && (!actualSize || dataOffset + actualSize > trackOffset + trackSize)) {
+      throw new Error('Invalid DSK sector length');
     }
 
     // Extract sector data, handling truncated files gracefully
@@ -119,7 +124,9 @@ function parseTrack(data: Uint8Array, trackOffset: number, trackSize: number, is
 
 // ── Main parser ─────────────────────────────────────────────────────────────
 
-export function parseDSK(data: Uint8Array): DskImage {
+/** Strict mounting rejects damaged records before replacing a writable disk.
+ *  The default retains the tolerant recovery path for existing callers. */
+export function parseDSK(data: Uint8Array, { strict = false } = {}): DskImage {
   if (data.length < 256) throw new Error('DSK file too small');
 
   const magic = asciiAt(data, 0, 8);
@@ -136,6 +143,12 @@ export function parseDSK(data: Uint8Array): DskImage {
   const numSides = data[0x31];
 
   if (numTracks === 0 || numSides === 0) throw new Error('DSK has no tracks');
+
+  if (strict && (numTracks > 84 || numSides > 2)) throw new Error('Invalid DSK geometry');
+  if (strict && asciiAt(data, 0, 34) !== (isExtended
+    ? 'EXTENDED CPC DSK File\r\nDisk-Info\r\n' : 'MV - CPCEMU Disk-File\r\nDisk-Info\r\n')) {
+    throw new Error('Invalid DSK signature');
+  }
 
   // Build track size table
   const totalTracks = numTracks * numSides;
@@ -170,7 +183,9 @@ export function parseDSK(data: Uint8Array): DskImage {
         // Unformatted track
         continue;
       }
-      tracks[t][s] = parseTrack(data, offset, size, isExtended);
+      if (strict && (size < 256 || offset + size > data.length)) throw new Error('Truncated DSK track');
+      tracks[t][s] = parseTrack(data, offset, size, isExtended, strict);
+      if (strict && !tracks[t][s]) throw new Error('Missing DSK track header');
       offset += size;
     }
   }

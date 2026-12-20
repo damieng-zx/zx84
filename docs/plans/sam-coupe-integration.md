@@ -11,7 +11,9 @@ Z80 bus. The ROM checks memory, draws the startup bars, scans the matrix and
 enters BASIC. The [boot tests](../../tests/sam-coupe/boot.test.ts) exercise
 editing and arithmetic on both RAM populations. The first renderer fetches
 eight-T groups. Fine timing and signal readbacks still need measurement.
-The drive, tape, SAA1099 and native state sections below describe later work.
+Both models now fit two drives. The [disk tests](../../tests/sam-coupe/disks.test.ts)
+cover controller isolation, timing, image validation, SAMDOS boot and a
+two-drive save and reload. Tape, SAA1099 and native state remain future work.
 
 ## Design choices
 
@@ -19,7 +21,7 @@ The drive, tape, SAA1099 and native state sections below describe later work.
 | --- | --- | --- |
 | RAM identity | Two catalogue models or one model with an expansion toggle | Two models for 256 and 512 KiB. Selection, snapshot compatibility and regression coverage become explicit. A toggle would give fewer picker entries but require a rebuild and settings persistence |
 | First rendering path | Whole line, or ordered fetch groups | Fetch groups. Mixed modes, late palette writes, ATTR and bus contention share one clock. A whole-line preview can help bring-up but cannot qualify raster accuracy |
-| Drive population | Fixed pair, or configurable modules | Start with one fitted and an optional second. Include drive-less headless tests. Exposing zero drives in the UI may need a separate capability gate because the ordinary drive list protects the final drive |
+| Drive population | Fixed pair, or configurable modules | Both models always have drives 1 and 2, each with an independent controller |
 | Audio | Dedicated SAA1099 core, or a reduced tone-only prototype | Build the dedicated core. Tone-only output cannot validate envelope-driven effects and sampled music |
 | Loading | Execute firmware at pulse/sector level, or add ROM shortcuts | Implement the physical paths first. Reconsider fast loading only with exact firmware identity and equivalence tests |
 | Serial peripherals | Disconnected lines, local loopback or live endpoints | Disconnected by default and loopback for tests. Live devices introduce timing, permissions and replay concerns |
@@ -76,7 +78,21 @@ The following are observations of the local [CPU](../../src/cores/z80/core.ts), 
 
 ### Disk and tape
 
-The existing [WD179x family core](../../src/cores/wd179x.ts) supports motor-on bit 7, disabled side compare, optional address CRC and ten-sector formatting. Select one local unit per instance. The public drives can still appear as A and B. Inspect both the polled and timed paths. At this baseline polled lost-data timing can depend on the number of polls and the timed byte interface uses 1 MHz units. One such unit equals six SAM T-states. Merely calling its tick function does not make the polled path cycle accurate. Preserve remainders and test real DRQ pacing. If a gap blocks software, specify a shared controller improvement with tests for existing users. Do not introduce per-title polling delays.
+Each socket owns a [clocked WD1772](../../src/cores/wd1772.ts) driving one
+local unit of the [WD179x sector engine](../../src/cores/wd179x.ts). The
+board converts absolute Z80 time to microseconds, retaining partial units
+across instructions and frames. The controller schedules DRQ independently
+of polls at 32 µs per decoded byte. Neither controller interrupts the Z80.
+Write-mark changes wait for the first byte on this path so a missed initial
+request leaves the medium untouched. Other WD179x users retain their existing
+write timing.
+
+The descriptor fixes the drive count and supplies a blank disk through the
+ordinary media mount path. Both capabilities are optional. The shared DSK
+parser's strict bounds checks are opt-in for this writable image path.
+The [SAM disk codec](../../src/media/floppy/sam-disk.ts) remembers the
+original sector container through same-family model switches. See the
+[machine guide](../machines/sam-coupe.md) for supported formats and limits.
 
 Use the [DSK codec](../../src/media/floppy/dsk.ts) for structured DSKs and the [MGT codec](../../src/media/floppy/mgt-image.ts) with explicit MGT ordering for raw SAM images. The latter's IMG path assumes side-major order. See the [disk reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/disk.md) for distinguishing sectors. Retain the original format and write-protection metadata when mounting. Cancel pending writes safely on reset and preserve committed data.
 

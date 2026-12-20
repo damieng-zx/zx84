@@ -18,7 +18,7 @@ rows.forEach((row, r) => row.forEach((name, c) => contacts.set(name, r * 8 + c))
 const physical: Record<string, string> = {
   ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Control', ControlRight: 'Control',
   AltLeft: 'Symbol', AltRight: 'Symbol', Backspace: 'Delete', NumpadEnter: 'Enter',
-  Space: ' ', F10: 'F0', Insert: 'Edit', Home: 'Inv',
+  Space: ' ', PageUp: 'F9', F10: 'F0', Insert: 'Edit', Home: 'Inv',
   Minus: '-', Equal: '=', Quote: '"', Semicolon: ';', Comma: ',', Period: '.',
 };
 const shifted: Record<string, string> = {

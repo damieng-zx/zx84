@@ -89,6 +89,8 @@ export interface WD179xOptions {
    * does to find where the head is, turns it on.
    */
   readonly addressCrc?: boolean;
+  /** A clocked front end can miss the first DRQ before the write gate opens. */
+  readonly deferWriteMark?: boolean;
 }
 
 /** CRC-16/CCITT-FALSE of `bytes` from `crc`, as the controller computes it over a field. */
@@ -172,6 +174,8 @@ export class WD179x implements FloppyController {
   private readonly onInterrupt?: (asserted: boolean) => void;
   private readonly lostDataPolls: number;
   private readonly addressCrc: boolean;
+  private readonly deferWriteMark: boolean;
+  private pendingWrite: DskSector | null = null;
   /** An FD1771 (see WD179xOptions.variant). */
   readonly is1771: boolean;
   /** A write command has raised DRQ and the first byte has not arrived yet. */
@@ -192,6 +196,7 @@ export class WD179x implements FloppyController {
     this.onInterrupt = options.onInterrupt;
     this.lostDataPolls = options.lostDataPolls ?? 0;
     this.addressCrc = options.addressCrc ?? false;
+    this.deferWriteMark = options.deferWriteMark ?? false;
   }
 
   // ── Registers ─────────────────────────────────────────────────────────
@@ -320,6 +325,7 @@ export class WD179x implements FloppyController {
   private motorFrames = 0;
 
   reset(): void {
+    this.pendingWrite = null;
     this.lastCommand = -1;
     this.statusReg = 0;
     this.trackReg = 0;
@@ -640,6 +646,10 @@ export class WD179x implements FloppyController {
     this.awaitingFirstByte = false;
     if (this.formatting) { this.formatByte(v); return; }
     if (this.buffer !== null && this.writing) {
+      if (this.pendingWrite) {
+        this.markWritten(this.pendingWrite);
+        this.pendingWrite = null;
+      }
       this.buffer[this.bufPos++] = v;
       if (this.interruptDriven) this.statusReg &= ~ST_DRQ;
       if (this.bufPos >= this.buffer.length) this.finishWrite();
@@ -658,6 +668,7 @@ export class WD179x implements FloppyController {
     // (e.g. a driver bug, or racing the DRQ polling loop) would silently
     // overwrite the in-flight one instead of being dropped.
     if ((this.statusReg & ST_BUSY) !== 0 && hi !== 0xD) return;
+    this.pendingWrite = null;
     this.motorOn = true;
     this.motorFrames = MOTOR_FRAMES;
     this.busyCountdown = 0; // drop any pending Type I BUSY pulse from a prior cmd
@@ -883,6 +894,12 @@ export class WD179x implements FloppyController {
     if (this.interruptDriven) this.scheduleByte('next');
   }
 
+  private markWritten(sec: DskSector): void {
+    setSectorDam(sec, this.writeMark);
+    sec.copies = undefined;
+    this.dirty[this.currentDrive] = true;
+  }
+
   private writeSectorCmd(multi: boolean, mark: number, sideCompare: boolean, sideExpected: number): void {
     if (this.writeProtect[this.currentDrive]) { this.failCommand(ST_WRITEPROT); return; }
     const track = this.locateTrack();
@@ -891,21 +908,16 @@ export class WD179x implements FloppyController {
     this.sideExpected = sideExpected;
     const sec = this.findSector(track, sideCompare, sideExpected);
     if (!sec) { this.failCommand(ST_RNF); return; }
-    // The command picks the address mark laid down with the sector — see
-    // writeMark. Applied up front: the mark precedes the data field on the
-    // physical track, and multi-sector writes reuse the same mark.
+    // Multi-sector writes reuse this mark. The clocked interface opens
+    // the write gate only when the host supplies the first byte.
     this.writeMark = mark;
-    setSectorDam(sec, mark);
-    // A real write lays down one deterministic bit pattern, destroying any
-    // weak-bit variation the sector had — drop stale `copies` so a later
-    // read doesn't still randomly return pre-write data (see readCopy).
-    sec.copies = undefined;
+    if (this.deferWriteMark) this.pendingWrite = sec;
+    else this.markWritten(sec);
     this.buffer = sec.data;      // written into the image in place
     this.bufPos = 0;
     this.writing = true;
     this.multi = multi;
     this.curTrack = track;
-    this.dirty[this.currentDrive] = true;
     this.statusReg = this.base() | ST_BUSY | ST_DRQ;
     this.latch(true);
     this.awaitFirstByte();
@@ -965,8 +977,8 @@ export class WD179x implements FloppyController {
     const sec = this.curTrack ? this.findSector(this.curTrack, this.sideCompare, this.sideExpected) : null;
     if (this.curTrack && sec) {
       if (writing) {
-        setSectorDam(sec, this.writeMark);
-        sec.copies = undefined; // see writeSectorCmd — a write kills weak-bit variation
+        if (this.deferWriteMark) this.pendingWrite = sec;
+        else this.markWritten(sec);
         this.buffer = sec.data;
         this.recFlags = 0;
       } else {
