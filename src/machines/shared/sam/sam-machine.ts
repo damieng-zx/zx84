@@ -112,6 +112,7 @@ export abstract class SamMachine<M extends SamMemory> extends M6809MachineBase {
   /** A listing being typed at the keyboard, one key at a time. */
   private paste: string[] = [];
   private pasteAt = 0;
+  private setupPending = false;
   private pasteHold = 0;
   private pasteGap = 0;
   private pasteHeldEnter = false;
@@ -510,10 +511,22 @@ export abstract class SamMachine<M extends SamMemory> extends M6809MachineBase {
   }
 
   // ── Paste (typed listings) ────────────────────────────────────────────
+  /** Allow a following paste (e.g. CLOAD) to follow a media setup
+   * command even when both are submitted before the next frame. */
+  protected queueSetupCommand(command: string): void {
+    this.typeText(command + '\n');
+    this.setupPending = true;
+  }
+
   /** Queue `text` at the keyboard, one key at a time. Newlines are ENTER. */
   typeText(text: string): number {
     const keys = [...text.replace(/\r\n?/g, '\n')]
       .filter((ch) => ch === '\n' || this.keyboardTypes(ch));
+    if (this.setupPending && this.pasteRemaining) {
+      this.paste = this.paste.concat(keys);
+      this.setupPending = false;
+      return keys.length;
+    }
     this.cancelPaste();
     this.paste = keys;
     this.pasteAt = 0;
@@ -529,6 +542,7 @@ export abstract class SamMachine<M extends SamMemory> extends M6809MachineBase {
   get pasteRemaining(): number { return this.paste.length - this.pasteAt; }
 
   cancelPaste(): void {
+    this.setupPending = false;
     if (this.pasteHold > 0) this.keyboard.releaseAll();
     this.paste = [];
     this.pasteAt = 0;

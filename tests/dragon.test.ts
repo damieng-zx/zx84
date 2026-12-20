@@ -211,6 +211,41 @@ describe.skipIf(!rom)('Dragon Data 16K BASIC 1.0', () => {
     expect(m.services.inspect.basicListing()).toEqual([{ lineNumber: 10, text: 'PRINT "TEST"' }]);
   }, 15000);
 
+  // A low-memory autorun image from $0100 through $35FF followed by
+  // a BASIC file. 53 full 255-byte records plus 53 bytes span $3500.
+  function pictureTape() {
+    const bytes = [60, 0, 15, 65, ...new Uint8Array(7).fill(32), 2, 0, 0, 3, 2, 1, 0, 56];
+    for (let i = 0; i < 53; i++) bytes.push(60, 1, 255, ...new Uint8Array(255), 0);
+    bytes.push(60, 1, 53, ...new Uint8Array(53), 54, 60, 255, 0, 255,
+      60, 0, 15, 65, ...new Uint8Array(7).fill(32), ...new Uint8Array(7), 48,
+      60, 1, 2, 0, 0, 3, 60, 255, 0, 255);
+    return Uint8Array.from(bytes);
+  }
+
+  it('queues PCLEAR at a clean boot prompt ahead of the next paste', async () => {
+    const result = await m.services.media.mount(pictureTape(), 'picture.cas');
+    expect(result.message).toContain('typing PCLEAR 8');
+    type('PRINT 6*7');
+    expect(m.ocrScreenForMcp()).toMatch(/PCLEAR 8\s+OK\s+PRINT 6\*7\s+42\s+OK/);
+    expect([...m.memory.ram.slice(0x19, 0x1B)]).toEqual([0x36, 1]);
+  });
+
+  it.each(['A=42', '10 PRINT 1', 'PCLEAR 2'])('only suggests PCLEAR after %s', async command => {
+    type(command);
+    const result = await m.services.media.mount(pictureTape(), 'picture.cas');
+    expect(result.message).toContain('recommended PCLEAR 8');
+    expect(m.pasteRemaining).toBe(0);
+  });
+
+  it('leaves a partly typed command alone', async () => {
+    m.typeText('PR');
+    frames(70);
+    const result = await m.services.media.mount(pictureTape(), 'picture.cas');
+    expect(result.message).toContain('recommended PCLEAR 8');
+    type('INT 42');
+    expect(m.ocrScreenForMcp()).toMatch(/PRINT 42\s+42\s+OK/);
+  });
+
   it('plays a compact CAS with two-byte leaders through the ROM', async () => {
     // 10 PRINT "TEST", with the next-line pointer at $1E0E. Checksums
     // are the sums of type, length and payload modulo 256.

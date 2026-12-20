@@ -135,13 +135,24 @@ The Save menu also exports a PNG screenshot and all physical RAM (32 or 64 KiB).
 
 The ROM controls the cassette motor. Tape turbo accelerates the machine
 while the tape runs. Turning turbo off lets you follow loading at normal
-speed. The CAS reader restores short leaders at verified file boundaries and
-between gapped blocks. It also recognises extended name records and
-bit-shifted opening blocks. WAV plays the supplied waveform.
+speed. The CAS reader restores leader tones between gapped blocks, at
+file boundaries and when a multi-stage loader starts the motor twice.
+It recognises extended name records, bit-shifted headers and the custom
+`$87` and `$2A` block sequences. It preserves loader code and recorded
+checksums. WAV plays the supplied waveform.
 
-If a BASIC tape reports `?OM ERROR`, try `PCLEAR 1` before loading on a
-fresh machine, or try 64K BASIC on the Dragon 64. Some software expects
-the original graphics pages, so this depends on the program.
+Some tapes need a different graphics allocation before loading. A large
+BASIC program may need fewer than the usual four pages. A machine-code
+loader that puts a picture below BASIC may need more. When the CAS
+records indicate either case, the mount message includes `PCLEAR n`.
+At the fresh, empty BASIC startup prompt the emulator types the command
+for you. Wait for `OK` before typing `CLOAD` or `CLOADM`.
+
+If you've started typing, have a program or variables in memory, or
+have DragonDOS fitted, the message only suggests the command. Save
+your work first because `PCLEAR` clears variables. The check uses the
+available memory in the current BASIC mode. An oversized program may
+already fit in Dragon 64 native mode (`EXEC 48000`).
 
 ## Tools and integration
 

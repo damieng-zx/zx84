@@ -120,6 +120,22 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
     pia1.portBInput = 0xFB;
   }
 
+  /** PCLEAR discards variables. Only type it at an untouched startup
+   * prompt with an empty BASIC workspace and no keyboard activity. */
+  prepareGraphicsPages(pages: number): boolean {
+    if (this.cassette.motor || this.fdcPresent || this.cartridgeName || this.pasteRemaining
+        || this.keyboard.rowsFor(0) !== 0xFF || this.cpu.pc < 0x8000 || this.sam.p1) return false;
+    const ram = this.memory.ram;
+    const word = (a: number) => ram[a] << 8 | ram[a + 1];
+    if (word(0x19) !== 0x1E01 || word(0x1B) !== 0x1E03 || word(0x1D) !== 0x1E03
+        || word(0x1F) !== 0x1E03 || word(0x1E01) !== 0 || word(0x88) !== 0x04A0) return false;
+    const year = this.sam.ty ? '1983' : '1982';
+    if (this.ocrScreenForMcp().trim() !==
+        `(C) ${year} DRAGON DATA LTD\n16K BASIC INTERPRETER 1.0\n(C) ${year} BY MICROSOFT\n\nOK`) return false;
+    this.queueSetupCommand(`PCLEAR ${pages}`);
+    return true;
+  }
+
   override insertCartridge(data: Uint8Array, name: string, autostart = true): boolean {
     return super.insertCartridge(dragonCartridgeRom(data, name), name, autostart);
   }

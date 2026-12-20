@@ -5,9 +5,10 @@ import type { DeckTapeService } from '@/machines/shared/deck-tape-service.ts';
 import type { NativeSnapshotService } from '@/machines/shared/native-state.ts';
 import type { TapeBlock } from '@/media/tape/tap.ts';
 import { wavToPulseBlocks } from '@/media/tape/wav.ts';
-import { cocoLoadCommand, cocoNameBlock, parseCocoCas, splitCocoCas } from '@/media/tape/coco-cas.ts';
+import { COCO_BLOCK_NAME, cocoLoadCommand, cocoNameBlock, parseCocoCas, splitCocoCas } from '@/media/tape/coco-cas.ts';
 import { restoreDragonLeaders } from '@/media/tape/dragon-cas.ts';
 import { parseCocoDisk } from '@/machines/shared/sam/disks.ts';
+import { dragonPClear } from '../tape-loader.ts';
 import type { DragonMachine } from '../dragon-machine.ts';
 import { dragonCartridgeRom, dragonRomModel } from '../memory.ts';
 
@@ -57,17 +58,29 @@ export class DragonMedia implements MediaService {
     }
     if (ext === 'cas' || ext === 'wav') {
       if (ext === 'cas') data = restoreDragonLeaders(data);
+      // A sync pattern in a custom payload can look like a name header.
+      // Keep the raw bytes but never stop the tape for a bad checksum.
+      const records = ext === 'cas' ? splitCocoCas(data) : [];
+      const playable = records.filter(b => b.type !== COCO_BLOCK_NAME || b.checksumOk);
       let blocks: TapeBlock[];
       try {
-        blocks = ext === 'wav' ? wavToPulseBlocks(data) : parseCocoCas(data);
+        blocks = ext === 'wav' ? wavToPulseBlocks(data)
+          : parseCocoCas(data, playable);
       } catch (e) {
         return { ok: false, message: `Error: ${(e as Error).message}` };
       }
       if (blocks.length === 0) return { ok: false, message: `${name} is empty` };
       this.tape.mountBlocks(blocks, name);
-      const first = ext === 'cas' ? splitCocoCas(data).map(cocoNameBlock).find((f) => f !== null) : undefined;
+      const first = playable.map(cocoNameBlock).find(f => f !== null);
+      const pages = dragonPClear(records, this.machine.model === 'dragon64' && this.machine.sam.ty);
+      let setup = '';
+      if (pages !== null) {
+        setup = this.machine.prepareGraphicsPages(pages)
+          ? ` — typing PCLEAR ${pages}, wait for OK`
+          : ` — recommended PCLEAR ${pages} before loading (clears variables)`;
+      }
       const hint = first ? ` — type ${cocoLoadCommand(first)}${first.fileType === 2 ? " if BASIC returns to OK" : ""}` : '';
-      return { ok: true, target: 'tape', message: `Tape loaded: ${name}${hint}` };
+      return { ok: true, target: 'tape', message: `Tape loaded: ${name}${setup}${hint}` };
     }
     if (this.snapshots.formats().some(f => f.ext === '.' + ext)) {
       const r = await this.snapshots.apply(data, name);

@@ -3,7 +3,8 @@ import { DragonMachine } from '@/machines/dragon/dragon-machine.ts';
 import { Dragon64Machine } from '@/machines/dragon/dragon64-machine.ts';
 import { decodeDragonPak } from '@/machines/dragon/snapshots/pak.ts';
 import { restoreDragonLeaders } from '@/media/tape/dragon-cas.ts';
-import { splitCocoCas } from '@/media/tape/coco-cas.ts';
+import { dragonPClear } from '@/machines/dragon/tape-loader.ts';
+import { cocoCasRun, splitCocoCas } from '@/media/tape/coco-cas.ts';
 
 // Synthetic PC-Dragon records. Register order checked against a stacked
 // MC6809 IRQ in the collection: CC,A,B,DP,X,Y,U,PC on the 6809 stack,
@@ -152,6 +153,67 @@ describe('compact Dragon cassettes', () => {
     expect(image[277]).toBe(60);
   });
 
+  it('allows two ROM motor starts before a headerless stage', () => {
+    const image = Uint8Array.of(...name, ...block, ...end, 85, ...block, ...block, ...end);
+    const bytes = restoreDragonLeaders(image);
+    // The EOF finishes at 285. One trailer and two 128-byte leaders.
+    expect(splitCocoCas(bytes).map(b => b.sync)).toEqual([128, 276, 281, 542, 547, 552]);
+    expect(restoreDragonLeaders(bytes)).toBe(bytes);
+  });
+
+  it.each([0x87, 0x2A])('leaves copy time between custom type %i blocks', type => {
+    const chunk = [60, type, 128, ...new Uint8Array(128), (type + 128) & 255];
+    const image = Uint8Array.of(...name, ...block, ...end, ...chunk, ...chunk);
+    const bytes = restoreDragonLeaders(image);
+    expect([...bytes.slice(542)]).toEqual([...chunk, 85, 85, 85, 85, ...chunk]);
+  });
+
+  it('leaves an invalid custom block and all following bytes intact', () => {
+    const bad = [60, 135, 128, ...new Uint8Array(128), 8]; // correct checksum is 7
+    const image = Uint8Array.of(...name, ...block, ...end, ...bad, ...block);
+    expect([...restoreDragonLeaders(image).slice(285)]).toEqual([...bad, ...block]);
+  });
+
+  it('preserves the zero checksum marker only recognised after an extended name', () => {
+    const long = [60, 0, 16, ...name.slice(3, -1), 255, 48];
+    const marker = [60, 255, 0, 0];
+    const image = Uint8Array.of(...long, ...block, ...marker, ...block);
+    const bytes = restoreDragonLeaders(image);
+    expect([...bytes.slice(282, 286)]).toEqual(marker);
+    expect(bytes[543]).toBe(60);
+    const damaged = Uint8Array.of(...name, ...block, ...marker, ...block);
+    expect([...restoreDragonLeaders(damaged).slice(281)]).toEqual([...marker, ...block]);
+  });
+
+  it('keeps a false name in a custom payload in the same uninterrupted recording', async () => {
+    m = new DragonMachine();
+    const bad = [...name];
+    bad[18] = 0;
+    const image = Uint8Array.of(...name, ...block, ...end, 85, 85, ...bad, 85, 85, ...block);
+    await m.services.media.mount(image, 'custom.cas');
+    const runs = m.cassette.deck.blocks.map(cocoCasRun).filter(run => run !== undefined);
+    expect(runs).toHaveLength(2);
+    expect([...runs[1].image.slice(runs[1].to - 26, runs[1].to)]).toEqual([...bad, 85, 85, ...block]);
+  });
+
+  it('allows BASIC to initialise before opening a gapped data file', () => {
+    const dataName = [...name];
+    dataName.splice(11, 3, 1, 255, 255);
+    dataName[18] = 47;
+    const bytes = Uint8Array.of(...name, ...block, ...end, ...dataName, ...block, ...end);
+    const image = restoreDragonLeaders(bytes);
+    // The first file ends at 285. 1024 alternating bytes last 5.12 s.
+    expect(image.indexOf(60, 285)).toBe(1309);
+    expect(restoreDragonLeaders(image)).toBe(image);
+  });
+
+  it('supplies a clean trailer at later dirty name boundaries', () => {
+    const file = [...name, 0xD5, 0x54, ...new Uint8Array(128).fill(85), ...block, ...end];
+    const image = restoreDragonLeaders(Uint8Array.of(85, 85, ...file, ...new Uint8Array(130).fill(85), ...file));
+    const headers = splitCocoCas(image).filter(b => b.type === 0);
+    expect(headers.map(b => image[b.endBit / 8])).toEqual([85, 85]);
+  });
+
   it('keeps a bit-shifted name intact across the post-name pause', () => {
     const bytes = Uint8Array.of(85, 85, 85, ...name, 85, 85, 85, 85, ...block, ...end, 85);
     // Delay the entire recording by one bit. CAS is LSB first.
@@ -166,5 +228,43 @@ describe('compact Dragon cassettes', () => {
     const broken = Uint8Array.of(...name, ...block, ...end);
     broken[18]++;
     expect(restoreDragonLeaders(broken)).toBe(broken);
+  });
+});
+
+describe('Dragon BASIC cassette memory', () => {
+  // Each line takes 100 bytes including its link, line number and NUL.
+  function basic(size: number, base = 0x1201) {
+    const body = new Uint8Array(size + 2);
+    for (let i = 0; i < size; i += 100) {
+      const next = base + i + 100;
+      const line = i / 100 + 1;
+      body.set([next >> 8, next & 255, line >> 8, line & 255, 135, 34], i);
+      body.fill(65, i + 6, i + 98);
+      body[i + 98] = 34;
+    }
+    const bytes = [85, 85, 60, 0, 15, 65, ...new Uint8Array(7).fill(32), ...new Uint8Array(7), 48, 85, 85];
+    for (let i = 0; i < body.length; i += 255) {
+      const chunk = body.subarray(i, i + 255);
+      bytes.push(60, 1, chunk.length, ...chunk, chunk.reduce((a, b) => a + b, 1 + chunk.length) & 255);
+    }
+    bytes.push(60, 255, 0, 255);
+    return splitCocoCas(Uint8Array.from(bytes));
+  }
+
+  it('reclaims pages only when the default allocation would overflow', () => {
+    const blocks = basic(26000);
+    expect(dragonPClear(blocks, false)).toBe(2);
+    expect(dragonPClear(blocks, true)).toBeNull();
+    expect(dragonPClear(basic(24000), false)).toBeNull();
+    expect(dragonPClear(basic(28000, 0xC01), false)).toBe(1);
+    expect(dragonPClear(basic(26000, 0x1234), false)).toBeNull();
+    expect(dragonPClear(basic(32000), false)).toBeNull();
+  });
+
+  it('requires a complete, checksummed program', () => {
+    const blocks = basic(26000);
+    expect(dragonPClear(blocks.slice(0, -1), false)).toBeNull();
+    blocks[2].checksumOk = false;
+    expect(dragonPClear(blocks, false)).toBeNull();
   });
 });
