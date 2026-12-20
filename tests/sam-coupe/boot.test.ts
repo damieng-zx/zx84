@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
-import { beamDisk, fetchRaceDisk, linePulseDisk, rasterDisk, registerDisk } from './raster-disk.ts';
+import { beamDisk, fetchRaceDisk, interruptDisk, linePulseDisk, rasterDisk, registerDisk } from './raster-disk.ts';
 
 // Populate the same cache as the headless host with
 // pnpm exec tsx tools/machine-images.ts screen sam-coupe
@@ -56,6 +56,29 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
       checkPicture(m, frame, rows);
       // The last pair of HPEN results crosses into the bottom border.
       expect([m.cpu.d, m.cpu.e]).toEqual([191, 192]);
+    }
+    m.destroy();
+  }, 15_000);
+
+  it.each(models)('re-enters LINE across the first Mode 3 fetch on %s', async model => {
+    const m = await bootDisk(model, interruptDisk());
+    // After EI / NOP the second acknowledge starts at T108 or T112.
+    // IM 2 pushes two bytes and reads two vector bytes. The ASIC owns
+    // T128, so the final vector byte gets T132 or T140. Handler fetch
+    // slots are T140/148 or T148/156, with OUT ending at T160 or T168.
+    const rows = [160, 168, 160].map(strobe => {
+      const start = (strobe - 132) * 2;
+      const row = new Uint32Array(512);
+      for (let x = 0; x < 512; x += 2) {
+        row[x] = x < start || x >= start + 96 ? 0xff000000 : x < start + 48 ? 0xff0000db : 0xff00db00;
+        row[x + 1] = 0xff242424;
+      }
+      return row;
+    });
+    for (let frame = 0; frame < 2; frame++) {
+      m.runUntil(1);
+      checkPicture(m, frame, rows);
+      expect(m.cpu.sp).toBe(0xbff0);
     }
     m.destroy();
   }, 15_000);

@@ -257,6 +257,13 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.drives[1]?.advanceTo(us);
   }
 
+  private pauseFrame(): void {
+    this.advanceMedia();
+    this.advanceSound(this.frameTime);
+    this.asic.flush(this.frameTime);
+    this.midFrame = this.needsDisplay = true;
+  }
+
   protected runFrame(): void {
     if (!this.openFrame(FRAME)) {
       this.asic.beginFrame(this.frameNumber);
@@ -266,29 +273,25 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.portWatchHit = this.memWatchHit = null;
     const cpu = this.cpu;
     while (cpu.tStates < this.frameEndT) {
-      if (this.checkStops(cpu.pc)) {
-        this.advanceMedia();
-        this.advanceSound(this.frameTime);
-        this.asic.flush(this.frameTime);
-        this.midFrame = this.needsDisplay = true;
-        return;
-      }
+      if (this.checkStops(cpu.pc)) return this.pauseFrame();
+      // Acknowledge runs outside step(). Attribute stack/vector accesses
+      // to the interrupted PC and stop before executing the handler.
       if (this.keyboard.breakPending) {
         this.keyboard.breakPending = false;
+        this.insnPc = cpu.pc;
         cpu.nmi();
+        if (this.memWatchHit) return this.pauseFrame();
         continue;
       } else if (cpu.iff1 && this.asic.status(this.frameTime) !== 31) {
-        if (cpu.interrupt()) continue;
+        this.insnPc = cpu.pc;
+        if (cpu.interrupt()) {
+          if (this.memWatchHit) return this.pauseFrame();
+          continue;
+        }
       }
       this.beforeInsn(cpu.pc);
       cpu.step();
-      if (this.afterInsn()) {
-        this.advanceMedia();
-        this.advanceSound(this.frameTime);
-        this.asic.flush(this.frameTime);
-        this.midFrame = this.needsDisplay = true;
-        return;
-      }
+      if (this.afterInsn()) return this.pauseFrame();
     }
     this.advanceMedia();
     this.asic.flush(FRAME);

@@ -174,3 +174,29 @@ export function beamDisk(): Uint8Array {
     0x2c, 0xfb, 0xc9,                   // advance to odd row, EI / RET
   ]);
 }
+
+// Accept the same LINE pulse twice. The second IM 2 vector goes to a
+// short colour handler whose entry straddles the first display fetch.
+export function interruptDisk(): Uint8Array {
+  const disk = rasterBoot([
+    0x21, 0x20, 0x81, 0x22, 0xff, 0x85, // second vector 85FF points to 8120
+    0x11, 0x44, 0x22, 0x21, 0, 0,       // D red, E green, H black, L row
+    0xfb, 0x76, 0x18, 0xfd,             // EI / HALT / JR HALT
+  ], [
+    0xdb, 0xf9, 0xe6, 8, 0x20, 11,      // skip FRAME handler on LINE
+    0xaf, 0x6f, 0xd3, 0xf9,             // clear L and request row 0
+    0x3e, 8, 0x3d, 0x20, 0xfd,          // wait past FRAME pulse
+    0xfb, 0xc9,                         // EI / RET
+    0x3e, 0x85, 0xed, 0x47,             // LD A,85 / LD I,A
+    0xcb, 0x75, 0x28, 2, 0, 0,          // BIT 6,L / JR Z over two NOPs
+    0xfb, 0, 0xf3,                      // EI / NOP / DI
+    0x3e, 0x84, 0xed, 0x47,             // restore the main vector
+    0x2c, 0x7d, 0xd3, 0xf9,             // request next row
+    0xfb, 0xc9,                         // EI / RET
+  ]);
+  bootSector(disk).set([
+    0xed, 0x51, 0xed, 0x59, 0xed, 0x61, // red, green, black
+    0xc9,                               // RET to DI
+  ], 0x120);
+  return disk;
+}

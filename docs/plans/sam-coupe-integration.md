@@ -565,6 +565,47 @@ Using the old write times gave 144,950 differing dots in Big Scroller.
 This checks debugger consistency with ZX84. Physical timing still needs
 hardware measurements.
 
+### Interrupt entry at the first display fetch
+
+Separate the instant the CPU accepts INT from the start of the handler.
+The beam log's IRQ entry is **after** acknowledge, stack writes and any
+IM 2 vector reads. Watchpoints on these accesses identify the interrupted
+PC. A break on one stops at the handler address before its first instruction.
+The [watchpoint tests](../../tests/sam-coupe/beam-log.test.ts) cover LINE,
+BREAK and a high vector byte that must wait for the display.
+
+The six windows above had 7,470 IM 1 entries, including 7,180 LINE
+entries. The LINE handlers started 14–17 T after acceptance, at T15–39
+relative to the comparator. Before the fix, the debugger attributed
+13,874 of 14,940 interrupt stack writes to a different PC. Stopping at
+every entry and resuming reproduced all 360 uninterrupted frames.
+
+Boot `interruptDisk()` from [raster-disk.ts](../../tests/sam-coupe/raster-disk.ts)
+with F9 to test later acceptance. Like the double FRAME entry in Scrolly
+Bars and Bouncy Balls, this relies on INT remaining active. Here a first
+IM 2 handler changes I from `$84` to `$85` and executes EI followed by
+a NOP during the same LINE pulse. The nested handler writes red, green
+and black to CLUT 0 and returns to DI. The outer handler restores I and
+requests the next row. Count 384 LINE entries and one FRAME per frame.
+
+| Picture rows | Second acceptance | Stack writes complete | Vector reads granted | Handler begins | Red dots | Green dots |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0–63, 128–191 | T108 | T119, T123 | T124, T132 | T135 | 56–103 | 104–151 |
+| 64–127 | T112 | T123, T127 | T132, T140 | T143 | 72–119 | 120–167 |
+
+Times are relative to the row compare. Only even dots change. Odd dots
+stay grey. The display owns T128, so delaying acceptance by four T pushes
+the first colour write from T160 to T168, shifting the stripe by 16 dots.
+The [boot tests](../../tests/sam-coupe/boot.test.ts) check every dot on
+both RAM sizes and verify that the stack unwinds.
+
+In sensitivity runs, moving the first stolen slot from T128 to T120
+shifted both stripes 16 dots right. Moving it to T136 shifted them 16
+dots left. A 112 T LINE pulse removed only the middle stripe. These
+predictions assume the current WAIT phase and IM 2 vector byte `$FF`.
+Check INT, M1, WAIT, the vector read strobes and RGB on a physical board
+before drawing conclusions from stripe positions.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.

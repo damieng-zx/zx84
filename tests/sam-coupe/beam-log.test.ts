@@ -115,3 +115,83 @@ describe('SAM beam log timing', () => {
     m.destroy();
   });
 });
+
+// The return address is the PC at the interrupt boundary. Entry is a
+// separate bus sequence, before any instruction in the handler executes.
+describe('SAM interrupt entry watchpoints', () => {
+  it('attributes the IM 2 stack and vector accesses to the interrupted PC', () => {
+    const m = at(26108, [0]); // NOP ends at the row 0 compare with PC = 2
+    m.cpu.sp = 0xc000;
+    m.cpu.i = 0x84;
+    m.cpu.im = 2;
+    m.cpu.iff1 = true;
+    m.memory.ram[0].set([0x80, 0x80], 0x4ff);
+    m.memWatchpoints = [{ start: 0x84ff, end: 0xbfff, mode: 'rw', action: 'log' }];
+    m.interruptLogging = true;
+    m.breakpoints.add(0x8080);
+    writePort(m, 0xf9, 0, 26108);
+    m.runUntil(1);
+    // Seven T acknowledge. Four internal accesses get border slots
+    // 8,12,16,20. Writes complete three T later, reads log the grant.
+    const log = m.beamLog!;
+    expect(log.length).toBe(5);
+    const accesses = Array.from({ length: 4 }, (_, i) => log.get(i));
+    expect(accesses.map(e => [e.pc, e.addr, e.value, e.t - 26112])).toEqual([
+      [2, 0xbfff, 0, 11], [2, 0xbffe, 2, 15],
+      [2, 0x84ff, 0x80, 16], [2, 0x8500, 0x80, 20],
+    ]);
+    expect(log.get(4)).toMatchObject({ pc: 2, addr: 0x8080, t: 26135 });
+    m.destroy();
+  });
+
+  it.each([
+    { accept: 108, entry: 135, x: 56 },
+    { accept: 112, entry: 143, x: 72 },
+  ])('stops on the high IM 2 vector byte after accepting LINE at T$accept', ({ accept, entry, x }) => {
+    // Start one NOP before the compare. EI and the following NOP
+    // put the low vector read either just before or after the T128 fetch.
+    const m = at(26108, [...Array(accept / 4 - 1).fill(0), 0xfb, 0]);
+    m.cpu.sp = 0xc000;
+    m.cpu.i = 0x85;
+    m.cpu.im = 2;
+    m.cpu.bc = 0xf8;
+    m.cpu.d = 0x7f;
+    m.memory.ram[0].set([0x20, 0x81], 0x5ff);
+    m.memory.ram[0].set([0xed, 0x51, 0x76], 0x120); // OUT (C),D / HALT
+    m.memWatchpoints = [{ start: 0x8600, end: 0x8600, mode: 'read' }];
+    writePort(m, 0xf9, 0, 26108);
+    m.runUntil(1);
+    expect(m.stopReason).toMatchObject({ kind: 'watch', pc: 0x8120 });
+    expect(m.beam()).toEqual({ frame: 0, t: 26112 + entry });
+    m.runUntil(1);
+    const row = new Uint32Array(m.pixels.buffer, (48 * 624 + 56) * 4, 512);
+    expect(row.findIndex(dot => dot === 0xffffffff)).toBe(x);
+    m.destroy();
+  });
+
+  it.each([
+    { name: 'LINE', nmi: false, handler: 0x38 },
+    { name: 'BREAK', nmi: true, handler: 0x66 },
+  ])('stops on a $name stack write before the first handler instruction', ({ nmi, handler }) => {
+    const m = at(26112, []);
+    m.cpu.sp = 0xc000;
+    m.cpu.im = 1;
+    m.cpu.iff1 = true;
+    m.cpu.d = 0;
+    m.memory.rom[0].set([0x14, 0xc9], handler); // INC D / RET
+    if (nmi) m.keyboard.breakPending = true;
+    else writePort(m, 0xf9, 0, 26112);
+    m.memWatchpoints = [{ start: 0xbfff, end: 0xbfff, mode: 'write' }];
+    m.runUntil(1);
+    expect(m.stopReason).toMatchObject({ kind: 'watch', pc: handler });
+    expect(m.beam()).toEqual({ frame: 0, t: 26127 });
+    expect(m.cpu.d).toBe(0);
+    expect(m.cpu.sp).toBe(0xbffe);
+    m.breakpoints.add(1);
+    m.runUntil(1);
+    expect(m.stopReason).toMatchObject({ kind: 'breakpoint', pc: 1 });
+    expect(m.cpu.d).toBe(1);
+    expect(m.cpu.sp).toBe(0xc000);
+    m.destroy();
+  });
+});
