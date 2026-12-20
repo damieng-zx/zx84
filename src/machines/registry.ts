@@ -36,6 +36,7 @@ import { msxEntry } from '@/machines/msx/descriptor.ts';
 import { zx8xEntry } from '@/machines/zx8x/descriptor.ts';
 import { mtxEntry } from '@/machines/mtx/descriptor.ts';
 import { lynxEntry } from '@/machines/lynx/descriptor.ts';
+import { samCoupeEntry } from '@/machines/sam-coupe/descriptor.ts';
 import { aceEntry } from '@/machines/jupiter-ace/descriptor.ts';
 import { pcwEntry } from '@/machines/pcw/descriptor.ts';
 import { bbcEntry } from '@/machines/bbc/descriptor.ts';
@@ -69,6 +70,7 @@ const entries = [
   mtxEntry,
   lynxEntry,
   aceEntry,
+  samCoupeEntry,
   pcwEntry,
   bbcEntry,
   electronEntry,

@@ -43,6 +43,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'msx', model: 'hx-10', label: 'Toshiba HX-10' },
   { sheet: 'memotech-mtx', model: 'mtx512', label: 'Memotech MTX512' },
   { sheet: 'camputers-lynx', model: 'lynx48', label: 'Camputers Lynx 48K' },
+  { sheet: 'sam-coupe', model: 'sam-coupe-512', label: 'SAM Coupé 512K', frames: 200 },
   { sheet: 'jupiter-ace', model: 'jupiter-ace', label: 'Jupiter Ace' },
   { sheet: 'enterprise', model: 'ep128', label: 'Enterprise 128', frames: 800 },
   { sheet: 'acorn-system', model: 'acorn-system5', label: 'Acorn System 5' },

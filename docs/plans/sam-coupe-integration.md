@@ -1,0 +1,146 @@
+# How the SAM fits ZX84
+
+[SAM Coupé hardware specification](https://github.com/damieng-zx/sam-coupe-spec) · [Adding a machine](../adding-a-machine.md) · [Machine SPI](../../src/machines/machine.ts)
+
+This plan covers ZX84 integration against d26373a7. The hardware specification and verification procedures live in the private damieng-zx/sam-coupe-spec repository. Its chapter links below follow the main branch.
+
+## Interactive boot milestone
+
+Both [SAM Coupé models](../machines/sam-coupe.md) now run MGT 3.0 through the
+Z80 bus. The ROM checks memory, draws the startup bars, scans the matrix and
+enters BASIC. The [boot tests](../../tests/sam-coupe/boot.test.ts) exercise
+editing and arithmetic on both RAM populations. The first renderer fetches
+eight-T groups. Fine timing and signal readbacks still need measurement.
+The drive, tape, SAA1099 and native state sections below describe later work.
+
+## Design choices
+
+| Decision | Options | Recommendation and consequence |
+| --- | --- | --- |
+| RAM identity | Two catalogue models or one model with an expansion toggle | Two models for 256 and 512 KiB. Selection, snapshot compatibility and regression coverage become explicit. A toggle would give fewer picker entries but require a rebuild and settings persistence |
+| First rendering path | Whole line, or ordered fetch groups | Fetch groups. Mixed modes, late palette writes, ATTR and bus contention share one clock. A whole-line preview can help bring-up but cannot qualify raster accuracy |
+| Drive population | Fixed pair, or configurable modules | Start with one fitted and an optional second. Include drive-less headless tests. Exposing zero drives in the UI may need a separate capability gate because the ordinary drive list protects the final drive |
+| Audio | Dedicated SAA1099 core, or a reduced tone-only prototype | Build the dedicated core. Tone-only output cannot validate envelope-driven effects and sampled music |
+| Loading | Execute firmware at pulse/sector level, or add ROM shortcuts | Implement the physical paths first. Reconsider fast loading only with exact firmware identity and equivalence tests |
+| Serial peripherals | Disconnected lines, local loopback or live endpoints | Disconnected by default and loopback for tests. Live devices introduce timing, permissions and replay concerns |
+
+## Ownership
+
+Proposed kind `sam-coupe`, models `sam-coupe-256` and `sam-coupe-512`, family `z80`, locale `uk`. All SAM-specific modules belong under `src/machines/sam-coupe/`. The paths below denote planned responsibilities.
+
+| Owner | Responsibility | Existing seam |
+| --- | --- | --- |
+| Machine class | CPU and chips, wire bus hooks, reset, timing and frame completion | [Z80MachineBase](../../src/machines/shared/z80-machine-base.ts) and [BaseMachine](../../src/machines/base-machine.ts) |
+| Memory | Authoritative internal pages, ROM halves, optional external stores, four slots and access classes | IMachineMemory |
+| ASIC, contention and video | Register latches, fetch and output pipeline, WAIT phase, interrupts, scan counters and palette | Direct concrete calls inside the board |
+| I/O and keyboard | Ordered port decode, high-byte selection, contact ownership, shared cassette and MIDI pins | [Z80](../../src/cores/z80.ts) memory and port hooks |
+| Drive modules | Two independent controller instances, side select and timing | [WD179x](../../src/cores/wd179x.ts) and [neutral disk model](../../src/media/floppy/disk-image.ts) |
+| Audio | New generic SAA1099 in `src/cores/`, SAM wiring and speaker on the board | [StereoAudioSource and AudioMixer](../../src/machines/shared/audio-mixer.ts) |
+| Tape | Transport, pulse capture and ROM-specific metadata | [DeckTapeService](../../src/machines/shared/deck-tape-service.ts), [pulse recorder](../../src/media/tape/pulse-recorder.ts) |
+| Descriptor, models and services | Pure metadata, factory and host actions | MachineEntry, MachineServices |
+| Optional UI | Keyboard face and hardware-specific controls | Lazy family contributions through [machine UI manifest](../../src/ui/machine-ui.ts) |
+
+The SAM ASIC belongs to this board. The SAA1099 is commodity silicon and must be usable without SAM ports or a machine import. A new SAD codec, if needed, should know only bytes, geometry and the shared disk model. Keep the format and its tests distinct from SAMDOS and device wiring. Extend shared code only for a demonstrated missing generic facility. Document the impact on its existing users. Never import another machine's memory, UI, port handlers or tape loader.
+
+## Execution contract
+
+1. Construct hardware without a DOM, display or audio device. Install the ROM through the same service used by the host. Validate the model and population before reset.
+2. Bind Z80 memory and port hooks directly. Read and write through the current slot views. Recompute affected pointers on paging writes in constant time. Cache physical target and accessibility separately. A protected bank can still have a writable alias.
+3. Within a frame, use the base driver's open, stop, before-instruction and after-instruction seams. Resume an open frame after a debugger stop. Route accepted interrupts to the driver's interrupt log. Let the machine sample INT and NMI and the CPU handle acceptance.
+4. At each timed access determine target, wait phase and sample or commit time as described in [timing](https://github.com/damieng-zx/sam-coupe-spec/blob/main/timing.md). Advance only affected components to that time. Flush pending video before a visible RAM change. Keep independent deadlines for sound, tape, drives and serial edges. Advance all components through the frame boundary once.
+5. Present the completed buffer if requested. Continue with carried time. Preserve correct guest timing under turbo by skipping host work first. A muted speaker, skipped picture or missing canvas must not change guest results.
+
+Use preallocated pixel, contention and telemetry storage. A phase table by region and low time bits is possible once phase is measured. Avoid memory copies on bank switches, objects per access, generic services in instruction or scanline code and timer callbacks for emulated events. Check the shared [matrix keyboard helper](../../src/machines/shared/matrix-key-keyboard.ts) carefully. Its eight five-bit rows alone cannot express the SAM's split eight-column scan and RDMSEL row.
+
+## Mapping the specification to existing components
+
+Use the [registry](../../src/machines/registry.ts) and the SPI for integration decisions. The hardware specification supplies the independent reference for component behavior.
+
+### Z80 bus callbacks
+
+The following are observations of the local [CPU](../../src/cores/z80/core.ts), [main dispatch](../../src/cores/z80/exec-main.ts) and [extended dispatch](../../src/cores/z80/exec-ed.ts). They describe the API at the design baseline. Numbers exclude waits.
+
+| Operation | I/O start from instruction start | Hook time | Nominal end |
+| --- | --- | --- | --- |
+| Immediate input | 7 | 10 | 11 |
+| Immediate output | 7 | 7 | 11 |
+| Register input | 8 | 11 | 12 |
+| Register output | 8 | 8 | 12 |
+| Block input, one non-repeating iteration | 9 | 12 | 16 |
+| Block output, one non-repeating iteration | 12 | 12 | 16 |
+
+- Recover the request time three T before an input callback. Output callbacks already occur at request time. Determine added waits from the request phase, then sample input or schedule the output at the actual strobe. Do not advance past a possible input request before it is known.
+- Memory hooks receive the start of each access. The CPU owns ordinary instruction timing. The board adds only extra waits. Re-evaluate the next access at its delayed time. Treat internal CPU-only cycles separately from real memory requests. Audit HALT fetches, prefixes, stack pushes, repeated block operations and interrupt entry.
+- The output block high byte uses the decremented counter. Input blocks use the original counter. This is observable on the CLUT and keyboard. Normal immediate I/O uses the accumulator as the high byte.
+- Track elapsed CPU time including waits. Keep a carry across frame boundaries. If an instruction finishes 5 T after frame end, those 5 T belong to the next frame. Split peripheral work at the boundary even when host presentation is skipped.
+
+### Disk and tape
+
+The existing [WD179x family core](../../src/cores/wd179x.ts) supports motor-on bit 7, disabled side compare, optional address CRC and ten-sector formatting. Select one local unit per instance. The public drives can still appear as A and B. Inspect both the polled and timed paths. At this baseline polled lost-data timing can depend on the number of polls and the timed byte interface uses 1 MHz units. One such unit equals six SAM T-states. Merely calling its tick function does not make the polled path cycle accurate. Preserve remainders and test real DRQ pacing. If a gap blocks software, specify a shared controller improvement with tests for existing users. Do not introduce per-title polling delays.
+
+Use the [DSK codec](../../src/media/floppy/dsk.ts) for structured DSKs and the [MGT codec](../../src/media/floppy/mgt-image.ts) with explicit MGT ordering for raw SAM images. The latter's IMG path assumes side-major order. See the [disk reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/disk.md) for distinguishing sectors. Retain the original format and write-protection metadata when mounting. Cancel pending writes safely on reset and preserve committed data.
+
+The [tape deck](../../src/media/tape/tap.ts) scales reference pulses using its configured CPU clock. Configure 6 MHz once and leave incoming TZX reference durations unchanged. See the [cassette reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/firmware.md) for the conversion checks. Gate any fast path on exact ROM identity and fall back to pulse playback for unknown or custom loaders.
+
+### Audio and display
+
+Evaluate the existing [PSG output stage](../../src/cores/psg-output.ts) for stereo and sample integration against the [audio checks](https://github.com/damieng-zx/sam-coupe-spec/blob/main/audio.md). Preserve chip state when the host pauses or mutes playback.
+
+Use a full-border buffer of 624 × 288, active 512 × 192 at (56,48), with horizontal pixel aspect 0.5 in low-resolution pixel units. Duplicate low-resolution dots horizontally and preserve every mode 3 dot. This yields a 256 × 192 apparent active picture with stable mixed-mode geometry. Preserve the timing of blank intervals outside the buffer. Check the full border, normal and cropped views with a one-dot checkerboard and a mid-frame resolution switch.
+
+### Host input
+
+Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.
+
+Count input owners independently so releasing a synthetic modifier cannot release a physical hold. Deactivate host auto-repeat, let the ROM implement repeat and release all host-owned contacts on lost focus or machine switch. Pace typed chords in emulated frames with a release interval. Calibrate against ROM acceptance at normal and turbo speed. The on-screen keyboard and automation must use the same contacts. Show unavailable host shortcuts through clickable keys.
+
+Cancel synthetic typing separately from physically held keys on reset. Map pen position through the current crop and aspect ratio. Keep passive inspection from strobing the mouse. Start with disconnected MIDI and require opt-in for external endpoints. See the [interface reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/interfaces.md).
+
+## Services and presentation
+
+| Surface | Minimum useful behavior |
+| --- | --- |
+| ROMs | [SingleRomService](../../src/machines/shared/single-rom-service.ts) for one physical socket and a full override. Two logical ROM pages for inspection. Advertise only verified ROM sources |
+| Media | List actually supported types. Resolve ambiguous DSK names with content. Validate before mount, keep the previous medium on failure, and let the shell own archive selection and persistence |
+| Disks | Supply fitted drives with stable IDs and user labels 1 and 2. Implement insert, eject, protect, inspection and lossless save. Keep filename, format, dirty and protection state separate per drive. Provide a blank option only after format checks |
+| Tape | Deck transport, seek, rewind, pause and restore. Retain the user's paused state. Report recordings only with a tested export path |
+| Debug | Use [Z80DebugService](../../src/debug/z80/service.ts). Side-effect-free memory peeks, register edits, disassembly, breakpoints, stepping, interrupt and beam logs. Make deliberate port operations distinct from passive inspection |
+| Inspect | Four CPU slots with physical labels, screen pages even if unmapped, ROM overlays and protection. Show actual RAM bank count. Gate BASIC, variables, font and OCR on validated firmware context |
+| Input | Matrix and character chords, two controller rows, BREAK and RESET as separate actions. Expose mouse types only after packet support |
+| Probe | Overwrite one FrameIndicators instance in place. Drive motor, access, tape and audio indicators from hardware. Reset unused fields on every sample. Keep formatting and LED hold times in the host |
+| Snapshots | Use the shared native container below. Advertise save support through formats only when the entire state round-trips |
+
+Return null for absent optional hardware services where the SPI permits it. Omit unsupported hooks. A descriptor is a pure function of model, with static capabilities and appropriate gates for removable hardware. Do not advertise a printer, cartridge, selectable timing mode or screen export until it works. Map full-border geometry and active offsets as specified in [video](https://github.com/damieng-zx/sam-coupe-spec/blob/main/video.md). Keep the debugger's 64 KiB snapshot a fresh copy. Expose physical pages through live bank views on demand. Never allocate an address-space snapshot per instruction.
+
+### Native state proposal
+
+Use [native-state](../../src/machines/shared/native-state.ts) and its [state I/O](../../src/machines/shared/state-io.ts). Reserve a unique four-character magic and extension after checking the catalogue. Start with version 1. Call completeFrame before saving. This closes a partially executed debugger frame. Account for CPU overshoot into the next frame.
+
+| Section | Persist | Rebuild or exclude |
+| --- | --- | --- |
+| Header | Model, population, fitted devices, clock profile, ROM CRCs and media policy | No ROM payload |
+| CPU and board | Complete CPU state including HALT, EI delay and interrupt mode, time carry, page latches, protection, pending interrupt and NMI state | Rebuild closures and slot views |
+| Memory | Every installed internal and external bank once | No duplicate CPU view or screen copy |
+| ASIC | CLUT, LINE, BORDER, pen latches, mode, flash phase, serial shifts, deadlines and any pending delayed effects | Rebuild colour tables and blank presentation buffer |
+| Audio | Address latch, active and pending registers, dividers, noise and envelope state, chip/sample remainders, speaker and filter history | No host audio queue |
+| Drives and tape | Heads, side, motor, index, registers, buffers, DRQ, deadlines, dirty state, protection, deck pulse position, recording and pause state | Include mounted media in portable saves. Synchronous reload relies on host remount |
+| Input | Guest-visible latches, mouse counters and packet phase | Release stale host key ownership and disconnect live endpoints |
+
+Validate version, body length and checksum, model, device bounds, section sizes, ROM identity and media compatibility before replacing live state. Preserve the running machine on invalid input. Restore dependencies before timed devices, then recompute mappings, redraw and refresh indicators. Test both portable saves and browser reload. Do not silently interpret a guest disk snapshot, Spectrum snapshot or screen file as a native save.
+
+## Host acceptance tests
+
+Run both RAM models headless and with the renderer. Compare the boot observations in the [verification plan](https://github.com/damieng-zx/sam-coupe-spec/blob/main/verification.md).
+
+- **State** — stop at a beam position with disk or tape active, request a native save, and compare two runs from the resulting frame boundary. Compare CPU registers, RAM, the next 100 frames of emulated I/O, pixel data, audio samples and media changes. Compare continuous, paused, turbo and headless runs. Reject corrupted and wrong-model states without mutation.
+- **Host** — check model switching, keyboard focus loss, browser reload, write protection, drive LEDs, audio resume, all border crops and no stale telemetry. Inspect through services while running. No extra tape edges, mouse reads, disk bytes consumed or lost interrupt requests are permitted.
+
+## Delivery sequence
+
+1. **Bench** — independent synthetic ROM and hardware traces, clocks, memory and port tests. Resolve the highest priority [open measurements](https://github.com/damieng-zx/sam-coupe-spec/blob/main/verification.md).
+2. **Interactive boot** — frame loop, mapping, keyboard, display, interrupts, speaker and ROM. Exercise both RAM populations headlessly and expose the catalogue only when usable.
+3. **Media and sound** — register-accurate SAA1099, disk boot, two controllers, tape playback and safe writes. Separate exact timing claims from basic compatibility.
+4. **Product integration** — native state, debugger, indicators, keyboard drawing, media restoration, inspection and accessibility. Add optional peripherals only with dedicated acceptance cases.
+5. **Publication** — follow the [machine checklist](../adding-a-machine.md). Update the kind, model union, registry, picker labels and maker group, UI manifest as applicable, README, machine sheet and image tool lists. Generate genuine images from the running machine. No generic pane or shell branch should test for SAM.
+
+Run type checking, dependency checks and the full test suite for implementation. Include catalogue coverage, capability tests, the model menu and all-machine beam, trace and stop tests. Check browser audio, keyboard focus, aspect ratio, media persistence and switching families after headless tests pass.

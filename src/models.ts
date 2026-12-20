@@ -20,6 +20,7 @@ export type { MsxModel } from '@/machines/msx/models.ts';
 export type { Zx8xModel } from '@/machines/zx8x/models.ts';
 export type { MtxModel } from '@/machines/mtx/models.ts';
 export type { LynxModel } from '@/machines/lynx/models.ts';
+export type { SamCoupeModel } from '@/machines/sam-coupe/models.ts';
 export type { JupiterAceModel } from '@/machines/jupiter-ace/models.ts';
 export type { PcwModel } from '@/machines/pcw/models.ts';
 export type { BbcModel } from '@/machines/bbc/models.ts';
@@ -64,6 +65,7 @@ export { isMsxModel } from '@/machines/msx/models.ts';
 export { isZx8xModel } from '@/machines/zx8x/models.ts';
 export { isMtxModel } from '@/machines/mtx/models.ts';
 export { isLynxModel } from '@/machines/lynx/models.ts';
+export { isSamCoupeModel } from '@/machines/sam-coupe/models.ts';
 export { isJupiterAceModel } from '@/machines/jupiter-ace/models.ts';
 export { isPcwModel } from '@/machines/pcw/models.ts';
 export { isBbcModel } from '@/machines/bbc/models.ts';
@@ -159,6 +161,7 @@ import type { MsxModel } from '@/machines/msx/models.ts';
 import type { Zx8xModel } from '@/machines/zx8x/models.ts';
 import type { MtxModel } from '@/machines/mtx/models.ts';
 import type { LynxModel } from '@/machines/lynx/models.ts';
+import type { SamCoupeModel } from '@/machines/sam-coupe/models.ts';
 import type { JupiterAceModel } from '@/machines/jupiter-ace/models.ts';
 import type { PcwModel } from '@/machines/pcw/models.ts';
 import type { BbcModel } from '@/machines/bbc/models.ts';
@@ -188,6 +191,7 @@ export type MachineModel =
   | MtxModel
   | LynxModel
   | JupiterAceModel
+  | SamCoupeModel
   | PcwModel
   | BbcModel
   | ElectronModel

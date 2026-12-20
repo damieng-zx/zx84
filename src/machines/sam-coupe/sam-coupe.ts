@@ -1,0 +1,142 @@
+import { Audio } from '@/audio.ts';
+import { Z80 } from '@/cores/z80.ts';
+import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
+import { Z80Trace } from '@/debug/z80/trace.ts';
+import type { IScreenRenderer } from '@/display/renderer.ts';
+import type { BorderMode, Machine, MachineHost, MachineServices, SettingsView } from '@/machines/machine.ts';
+import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
+import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
+import { CLOCK, FRAME, HEIGHT, LINE, SamAsic, WIDTH } from './asic.ts';
+import { samDescriptor } from './descriptor.ts';
+import { wireBus } from './io.ts';
+import { SamKeyboard } from './keyboard.ts';
+import { SamMemory } from './memory.ts';
+import type { SamCoupeModel } from './models.ts';
+import { samServices } from './services/index.ts';
+
+export class SamCoupeMachine extends Z80MachineBase implements Machine {
+  readonly kind = 'sam-coupe';
+  readonly cpuClockHz = CLOCK;
+  readonly tStatesPerFrame = FRAME;
+  readonly frameWidth = WIDTH;
+  readonly frameHeight = HEIGHT;
+  readonly cpu = new Z80();
+  readonly memory: SamMemory;
+  readonly keyboard = new SamKeyboard();
+  readonly asic: SamAsic;
+  readonly audio = new Audio();
+  readonly mixer = new AudioMixer(CLOCK);
+  // The speaker uses the mixer's clock. No independent PSG clock yet.
+  protected readonly audioChip = { setSampleRate() {} };
+  protected override tracer = new Z80Trace(this);
+  host: MachineHost | null = null;
+  readonly services: MachineServices;
+  keyboardRead = false;
+  speakerChanged = false;
+  private speakerTime = 0;
+
+  constructor(readonly model: SamCoupeModel, public display: IScreenRenderer | null = null) {
+    super();
+    this.memory = new SamMemory(model);
+    this.asic = new SamAsic(this.memory);
+    this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
+    this.mixer.beeperGain = 1;
+    wireBus(this);
+    this.services = samServices(this);
+  }
+
+  get descriptor() { return samDescriptor(this.model); }
+  get pixels(): Uint8Array { return this.asic.pixels; }
+  get frameTime(): number { return this.cpu.tStates - this.frameStartT; }
+  protected framePixels(): Uint8Array { return this.pixels; }
+  protected inTurbo(): boolean { return this.turbo; }
+  attachHost(host: MachineHost): void { this.host = host; }
+  loadROM(data: Uint8Array): void { this.memory.loadROM(data); }
+  applySettings(view: SettingsView): void { this.audio.setVolume(view.get('volume', 70) / 100); }
+
+  ocrScreenForMcp(): string { return 'SAM Coupé screen transcription is unavailable'; }
+
+  ramExportBytes() {
+    const data = new Uint8Array(this.memory.ramBankCount * 0x4000);
+    this.memory.ram.forEach((page, i) => data.set(page, i * 0x4000));
+    return { data, filename: this.model + '-ram.bin' };
+  }
+
+  resolveMemoryRegion(value: string) {
+    if (value === 'rom0') return { data: this.memory.rom[0], baseAddr: 0 };
+    if (value === 'rom1') return { data: this.memory.rom[1], baseAddr: 0xc000 };
+    return null;
+  }
+
+  setBorderSize(mode: BorderMode): void {
+    const x = 28 * (2 - mode);
+    const y = 24 * (2 - mode);
+    this.display?.setViewport(x, y, WIDTH - 2 * x, HEIGHT - 2 * y);
+  }
+
+  reset(): void {
+    this.stop();
+    this.cpu.reset();
+    this.memory.reset();
+    this.keyboard.reset();
+    this.asic.reset();
+    this.mixer.reset();
+    this.audio.reset();
+    this.speakerTime = 0;
+    this.frameStartT = 0;
+    this.resetFrameCount();
+    this.needsDisplay = true;
+    this.setStatus('Reset');
+  }
+
+  beam(): BeamPos { return this.gridBeam(); }
+  beamInfo(): BeamInfo {
+    return {
+      cyclesPerLine: LINE, linesPerFrame: 312, displayStart: 68,
+      note: 'Frame INT at line 0. The first display fetch is at line 68 T128, with output four T later.',
+    };
+  }
+
+  advanceSpeaker(t: number): void {
+    if (this.speedMultiplier === 1 && t > this.speakerTime) {
+      this.mixer.accumulate((this.asic.border >> 4) & 1, t - this.speakerTime);
+      this.mixer.generateSamples(this.audio, null, false);
+    }
+    this.speakerTime = t;
+  }
+
+  protected runFrame(): void {
+    if (!this.openFrame(FRAME)) {
+      this.asic.beginFrame(this.frameNumber);
+      this.keyboardRead = this.speakerChanged = false;
+    }
+    this.portWatchHit = this.memWatchHit = null;
+    const cpu = this.cpu;
+    while (cpu.tStates < this.frameEndT) {
+      if (this.checkStops(cpu.pc)) {
+        this.asic.flush(this.frameTime);
+        this.midFrame = this.needsDisplay = true;
+        return;
+      }
+      if (this.keyboard.breakPending) {
+        this.keyboard.breakPending = false;
+        cpu.nmi();
+        continue;
+      } else if (cpu.iff1 && this.asic.status(this.frameTime) !== 31) {
+        if (cpu.interrupt()) continue;
+      }
+      this.beforeInsn(cpu.pc);
+      cpu.step();
+      if (this.afterInsn()) {
+        this.asic.flush(this.frameTime);
+        this.midFrame = this.needsDisplay = true;
+        return;
+      }
+    }
+    this.asic.flush(FRAME);
+    this.advanceSpeaker(Math.max(FRAME, this.speakerTime));
+    this.speakerTime -= FRAME;
+    if (this.speedMultiplier !== 1) this.mixer.discardPending();
+    this.needsDisplay = true;
+  }
+}
