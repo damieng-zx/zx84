@@ -11,7 +11,7 @@ Z80 bus. The ROM checks memory, draws the startup bars, scans the matrix and
 enters BASIC. The [boot tests](../../tests/sam-coupe/boot.test.ts) exercise
 editing and arithmetic on both RAM populations. The first renderer fetches
 eight-T groups. Fine timing and signal readbacks still need measurement.
-Both models now fit two drives. The [disk tests](../../tests/sam-coupe/disks.test.ts)
+Both models default to two drives. The [disk tests](../../tests/sam-coupe/disks.test.ts)
 cover controller isolation, timing, image validation, SAMDOS boot and a
 two-drive save and reload. The [SAA1099 tests](../../tests/cores/saa1099.test.ts)
 and [board tests](../../tests/sam-coupe/sound.test.ts) cover the first stereo
@@ -27,7 +27,7 @@ Both models support an optional One Meg pack through the Peripherals pane.
 | --- | --- | --- |
 | RAM identity | Two catalogue models or one model with an expansion toggle | Two models for 256 and 512 KiB. Selection, snapshot compatibility and regression coverage become explicit. A toggle would give fewer picker entries but require a rebuild and settings persistence |
 | First rendering path | Whole line, or ordered fetch groups | Fetch groups. Mixed modes, late palette writes, ATTR and bus contention share one clock. A whole-line preview can help bring-up but cannot qualify raster accuracy |
-| Drive population | Fixed pair, or configurable modules | Both models always have drives 1 and 2, each with an independent controller |
+| Drive population | Fixed pair, or configurable modules | Both models default to two independent controllers. The drive count menu can remove the second module |
 | Audio | Dedicated SAA1099 core, or a reduced tone-only prototype | Build the dedicated core. Tone-only output cannot validate envelope-driven effects and sampled music |
 | Loading | Execute firmware at pulse/sector level, or add ROM shortcuts | Implement the physical paths first. Reconsider fast loading only with exact firmware identity and equivalence tests |
 | Serial peripherals | Disconnected lines, local loopback or live endpoints | Disconnected by default and loopback for tests. Live devices introduce timing, permissions and replay concerns |
@@ -65,7 +65,7 @@ Proposed kind `sam-coupe`, models `sam-coupe-256` and `sam-coupe-512`, family `z
 | Memory | Authoritative internal pages, ROM halves, optional external stores, four slots and access classes | IMachineMemory |
 | ASIC, contention and video | Register latches, fetch and output pipeline, WAIT phase, interrupts, scan counters and palette | Direct concrete calls inside the board |
 | I/O and keyboard | Ordered port decode, high-byte selection, contact ownership, shared cassette and MIDI pins | [Z80](../../src/cores/z80.ts) memory and port hooks |
-| Drive modules | Two independent controller instances, side select and timing | [WD179x](../../src/cores/wd179x.ts) and [neutral disk model](../../src/media/floppy/disk-image.ts) |
+| Drive modules | One or two independent controller instances, side select and timing | [WD179x](../../src/cores/wd179x.ts) and [neutral disk model](../../src/media/floppy/disk-image.ts) |
 | Audio | New generic SAA1099 in `src/cores/`, SAM wiring and speaker on the board | [StereoAudioSource and AudioMixer](../../src/machines/shared/audio-mixer.ts) |
 | Tape | Transport, pulse capture and ROM-specific metadata | [DeckTapeService](../../src/machines/shared/deck-tape-service.ts), [pulse recorder](../../src/media/tape/pulse-recorder.ts) |
 | Descriptor, models and services | Pure metadata, factory and host actions | MachineEntry, MachineServices |
@@ -123,14 +123,31 @@ Write-mark changes wait for the first byte on this path so a missed initial
 request leaves the medium untouched. Other WD179x users retain their existing
 write timing.
 
-The descriptor fixes the drive count and supplies a blank disk through the
-ordinary media mount path. Both capabilities are optional. The shared DSK
+The descriptor exposes a maximum of two drives and a blank disk through
+the ordinary media mount path. The shared DSK
 parser's strict bounds checks are opt-in for this writable image path.
 The [SAM disk codec](../../src/media/floppy/sam-disk.ts) remembers the
 original sector container through same-family model switches. See the
 [machine guide](../machines/sam-coupe.md) for supported formats and limits.
 
 Use the [DSK codec](../../src/media/floppy/dsk.ts) for structured DSKs and the [MGT codec](../../src/media/floppy/mgt-image.ts) with explicit MGT ordering for raw SAM images. The latter's IMG path assumes side-major order. See the [disk reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/disk.md) for distinguishing sectors. Retain the original format and write-protection metadata when mounting. Cancel pending writes safely on reset and preserve committed data.
+
+### B-DOS drive detection
+
+The local B-DOS distribution's `BDOSINFO.T` describes single-floppy operation
+and a hard disk as the second drive. In 1.7J the probe writes `$A0` to `$F7`,
+then selects other registers through `$F5`. With a fitted drive 2 those
+writes only change its data and track latches. The loop at `$690C` checks
+Escape and reads `$F6` and `$F7`. It repeats while bit 7 of the second read
+is set. No command is pending to change that byte. Inserting a blank disk
+has no effect.
+
+Use the shared `drive-count:sam-coupe` setting. With one module, reads of
+`$F0–F7` return `$FF` and writes have no effect. The earlier presence test
+then takes the absence path. Eleven local images passed detection this way,
+including 1.4e, 1.5a, 1.6c, 1.7d/g/i/j/n/q, Blancmange Burps 2 and Open 3D.
+The 1.4e and Open 3D disks have no AUTO file. With both drives fitted,
+Escape followed by F9 lets these disks continue without changing the bus.
 
 ### Structured SAM disks
 
@@ -142,6 +159,17 @@ N is 2 or 3. All 1,776 IDs matched and unused space was zero. Preserve
 sector order and mixed sizes. Reject unknown prefixes, duplicate IDs,
 bad CRCs, overflowing sectors and unrecognized padding. Export changes
 outside this subset as extended DSK.
+
+The Prince of Persia SDF examined here has valid ID checksums but a
+damaged record at cylinder 11, head 1 (record 91). Its 512-byte sectors
+end midway through the game's 1,022-byte payloads. The first ends in
+`FF 00`, which the guest follows to head 1, cylinder 127, sector 0.
+The local TransDisk disk's BASIC lines 350 and 450–510 specify seven
+sectors for the 6,655-byte `intro` file starting at track 139, sector 1.
+All four surviving 512-byte prefixes and the 1,545 bytes on the next
+track match that file. Rebuilding just record 91 in a separate copy as
+five 1,024-byte sectors with two-byte links reached level 1 on 512K.
+The sector order is inferred. Never patch an image during normal import.
 
 The shared [Teledisk reader](../../src/media/floppy/td0.ts) supplies sectors
 for single-volume TD0 disks. Validate that they fit extended DSK on import.
@@ -253,6 +281,11 @@ Use [native-state](../../src/machines/shared/native-state.ts) and its [state I/O
 | Drives and tape | Heads, side, motor, index, registers, buffers, DRQ, deadlines, dirty state, protection, deck pulse position, recording and pause state | Include mounted media in portable saves. Refresh remounts and verifies clean media by CRC and embeds dirty disks and active writes |
 | Input | Guest-visible latches, mouse counters and packet phase | Release stale host key ownership and disconnect live endpoints |
 
+The SAMC v1 header stores the fitted drive count. Each module has one
+media entry and a controller section, with `FDC2` present only for a pair.
+The two-drive layout is unchanged. Stage and validate the saved hardware
+before reflecting its count in the host's drive menu.
+
 The SAMC v1 `RAM ` section starts with a bank count, LMPR and HMPR.
 Counts of 16 and 32 retain the original internal-only layout. Counts of
 80 and 96 add 64 external banks after the internal banks, followed by
@@ -265,7 +298,7 @@ Validate version, body length and checksum, model, device bounds, section sizes,
 Decode the media section and validate the remaining body on a detached
 board. A portable file for the other RAM size requests a host model switch
 and replay. Verify the ROM against the target machine before installing
-state. A refresh only resumes the current model. Synchronize both drive
+state. A refresh only resumes the current model. Synchronize the fitted drive
 names, tape transport and protection settings after restore.
 
 ## Host acceptance tests

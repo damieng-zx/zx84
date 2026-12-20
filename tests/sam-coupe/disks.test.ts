@@ -16,6 +16,56 @@ function board() {
 }
 
 describe('independent SAM drive modules', () => {
+  it('distinguishes an empty second drive from an unclaimed socket during a B-DOS probe', () => {
+    const m = board();
+    // B-DOS 1.7J selects a hard disk and reads its status via F5/F6/F7.
+    // With a floppy module fitted these are the track, sector and data latches.
+    function probe() {
+      writePort(m, 0xf6f5, 0xf6, 0);
+      writePort(m, 0xa0f7, 0xa0, 0);
+      writePort(m, 0xeff5, 0xef, 0);
+      readPort(m, 0xeff6, 0);
+      return readPort(m, 0xf7, 0);
+    }
+    expect(probe()).toBe(0xa0);
+    expect(readPort(m, 0xf1, 0)).toBe(0xef);
+    m.applySettings({ get: <T>(k: string, fallback: T) => k === 'drive-count:sam-coupe' ? 1 as T : fallback });
+    m.reset();
+    expect(probe()).toBe(0xff);
+    for (let port = 0xf0; port <= 0xf7; port++) {
+      writePort(m, port, 0x80, 0);
+      expect(readPort(m, port | 0xff00, 0)).toBe(0xff);
+    }
+    expect(m.diskAccess).toBe(false);
+    expect(m.diskLoading).toBe(false);
+    expect(readPort(m, 0xe1, 0)).toBe(0);
+    const indicators = createFrameIndicators();
+    m.services.probe.frameTick?.(indicators);
+    m.services.probe.sample(indicators);
+    expect(indicators.driveLed[1]).toBe(-1);
+    m.destroy();
+  });
+
+  it('refuses media in a missing module and keeps drive 1 available across drive-count changes', async () => {
+    const m = board();
+    const { disks, media } = m.services;
+    const raw = new Uint8Array(819200);
+    raw[5120] = 0x56;
+    expect((await media.mount(raw, 'first.mgt')).ok).toBe(true);
+    m.setDriveCount(1);
+    expect(disks!.drives.map(d => d.label)).toEqual(['1']);
+    for (const id of ['b', '2', 'unit:1']) {
+      expect((await media.mount(raw, 'second.mgt', id)).ok).toBe(false);
+      expect(disks!.image!(id)).toBeNull();
+      expect(disks!.save(id)).toBeNull();
+    }
+    expect(disks!.save('a')!.data[5120]).toBe(0x56);
+    m.setDriveCount(2);
+    expect(disks!.drives[1]).toMatchObject({ loaded: false, label: '2' });
+    expect(disks!.drives[0].mediaName).toBe('first.mgt');
+    m.destroy();
+  });
+
   it('decodes A2 as head, A4 as unit and ignores the high byte', () => {
     const m = board();
     const disk = new Uint8Array(819200);

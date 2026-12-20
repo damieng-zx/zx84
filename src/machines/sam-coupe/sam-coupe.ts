@@ -30,12 +30,12 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   readonly cpu = new Z80();
   readonly memory: SamMemory;
   readonly keyboard = new SamKeyboard();
-  readonly drives = [new WD1772(), new WD1772()] as const;
+  readonly drives = [new WD1772(), new WD1772()];
   diskAccess = false;
   readonly cassette = new SamCassette();
   private turboMedia = false;
   get diskLoading(): boolean {
-    return this.turboMedia && (this.drives[0].busy || this.drives[1].busy);
+    return this.turboMedia && (this.drives[0].busy || !!this.drives[1]?.busy);
   }
   get loadingTurbo(): boolean {
     return this.diskLoading || (this.turboMedia && this.cassette.loading);
@@ -76,18 +76,33 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.sound.setGains(gains.beeper, gains.psg);
     this.turboMedia = view.get('tape-turbo-load', true);
     this.cassette.autoRewind = view.get('tape-auto-rewind', true);
+    this.setDriveCount(view.get<number>('drive-count:sam-coupe', 2) === 1 ? 1 : 2);
     this.drives[0].writeProtected = view.get('write-protect-a', false);
-    this.drives[1].writeProtected = view.get('write-protect-b', false);
+    if (this.drives[1]) this.drives[1].writeProtected = view.get('write-protect-b', false);
+  }
+
+  // Each fitted module includes its own controller. Removing a module
+  // releases its ports, whereas ejecting its disk leaves the latches alive.
+  setDriveCount(count: 1 | 2): void {
+    if (count === this.drives.length) return;
+    if (count === 2) this.drives.push(new WD1772());
+    else {
+      this.drives.pop();
+      this.lastDrive = 0;
+      this.diskAccess = false;
+    }
   }
 
   busTime(t: number): number { return this.frameStartT + t; }
 
   // Each module has its own controller. Absolute time retains the fractional
   // microsecond between calls, including instructions crossing a frame edge.
-  diskPort(port: number, t: number): WD1772 {
+  diskPort(port: number, t: number): WD1772 | undefined {
+    const index = (port >> 4) & 1;
+    const drive = this.drives[index];
+    if (!drive) return undefined;
     this.diskAccess = true;
-    this.lastDrive = (port >> 4) & 1;
-    const drive = this.drives[this.lastDrive];
+    this.lastDrive = index;
     drive.advanceTo(Math.floor(this.busTime(t) / 6));
     return drive;
   }
@@ -152,7 +167,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     w.section('ASIC', () => this.asic.saveState(w));
     w.section('SND ', () => this.sound.saveState(w));
     w.section('FDC1', () => this.drives[0].saveState(w));
-    w.section('FDC2', () => this.drives[1].saveState(w));
+    if (this.drives[1]) w.section('FDC2', () => this.drives[1].saveState(w));
     w.section('TAPE', () => this.cassette.saveState(w));
   }
 
@@ -174,7 +189,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
       this.diskAccess = s.bool(); this.lastDrive = s.u8();
       const now = this.cpu.tStates;
       if (![now, this.frameNumber, this.frameStartT, this.frameEndT].every(Number.isSafeInteger) ||
-          now < 0 || this.frameNumber < 0 || this.frameStartT < 0 || this.cpu.im > 2 || this.lastDrive > 1 ||
+          now < 0 || this.frameNumber < 0 || this.frameStartT < 0 || this.cpu.im > 2 || this.lastDrive >= this.drives.length ||
           (this.frameEndT !== -1 && (this.frameEndT !== this.frameStartT + FRAME || now < this.frameEndT))) {
         throw new Error('Invalid SAM processor or frame clock');
       }
@@ -193,7 +208,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     section('ASIC', s => this.asic.loadState(s));
     section('SND ', s => this.sound.loadState(s));
     section('FDC1', s => this.drives[0].loadState(s));
-    section('FDC2', s => this.drives[1].loadState(s));
+    if (this.drives[1]) section('FDC2', s => this.drives[1].loadState(s));
     section('TAPE', s => this.cassette.loadState(s));
     if (r.remaining) throw new Error('Unexpected SAM snapshot data');
     this.audio.reset();
@@ -216,7 +231,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.cassette.advance(this.cpu.tStates);
     const us = Math.floor(this.cpu.tStates / 6);
     this.drives[0].advanceTo(us);
-    this.drives[1].advanceTo(us);
+    this.drives[1]?.advanceTo(us);
   }
 
   protected runFrame(): void {

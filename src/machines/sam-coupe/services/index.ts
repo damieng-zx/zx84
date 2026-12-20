@@ -77,7 +77,7 @@ export function samServices(m: SamCoupeMachine): MachineServices {
         }
         // Deliver at most one format event per UI frame.
         if (m.drives[0].takeFormatted()) out.formattedSlot = 0;
-        else if (m.drives[1].takeFormatted()) out.formattedSlot = 1;
+        else if (m.drives[1]?.takeFormatted()) out.formattedSlot = 1;
       },
       sample(out) {
         out.keyboard = m.keyboardRead ? 1 : 0;
@@ -107,7 +107,7 @@ export function samServices(m: SamCoupeMachine): MachineServices {
         out.driveDirty.fill(0);
         out.driveSector.fill(-1);
         out.mdvSector.fill(-1);
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < m.drives.length; i++) {
           const d = m.drives[i];
           out.driveLed[i] = !d.motorOn ? 0 : !d.busy ? 1 : d.writing ? 3 : 2;
           out.driveTrack[i] = d.track;

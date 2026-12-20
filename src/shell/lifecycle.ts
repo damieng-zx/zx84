@@ -76,7 +76,7 @@ function applySpeedMultiplier(target: Machine, multiplier: number | null): void 
  * model-upgrade requests (128K snapshot on a 48K), and the EPROM box backing
  * the machine's RomService. All shell-owned state stays behind this seam.
  */
-function buildMachineHost(): MachineHost {
+function buildMachineHost(kind: Machine['kind']): MachineHost {
   return {
     setStatus,
     async requestModel(model, _reason) {
@@ -91,6 +91,9 @@ function buildMachineHost(): MachineHost {
     persistMedia(_kind, _data, _name) {
       // Persistence currently stays in shell reflection (reflectSpectrumMount
       // and the pane helpers) so keys/behaviour are byte-identical.
+    },
+    setDriveCount(count) {
+      settings.setDriveCountFor(kind, count);
     },
     setFlagSetting(key, on) {
       // The machine has already applied it; re-pushing the settings keeps every
@@ -150,7 +153,7 @@ export async function createMachine(): Promise<boolean> {
   const isCurrent = () => machine === built && generation === machineBuildGeneration
     && selection === modelSwitchGeneration && model === currentModel() && locale === currentLocale();
   applySpeedMultiplier(built, SPEED_MULTIPLIERS[speedStep()] ?? 1);
-  built.attachHost?.(buildMachineHost());
+  built.attachHost?.(buildMachineHost(built.kind));
   resetBootDiskPhantom();   // fresh FDC on the new machine
   built.onStatus = (msg: string) => setStatus(msg);
   built.onFrame = onFrame;

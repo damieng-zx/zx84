@@ -23,7 +23,6 @@ const ui: MachineUiCapabilities = {
   builtinDisk: true,
   builtinDrives: 2,
   builtinDriveLabels: ['1', '2'],
-  fixedDriveCount: true,
   blankDisk: { label: 'Blank 800K MGT', name: 'blank.mgt', create: () => new Uint8Array(819200) },
   joystick: false,
   fixedJoystick: false,

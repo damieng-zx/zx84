@@ -704,6 +704,9 @@ export interface MachineHost {
   /** The same for a setting with a text value (the RAM expansion a program
    *  needs, chosen before the machine is rebuilt for it). Absent headless. */
   setTextSetting?(key: string, value: string): void;
+  /** Reflect a snapshot's fitted drive count in the host's per-family
+   *  drive menu. The machine has already installed the controllers. */
+  setDriveCount?(count: number): void;
   /** The operator's EPROM box: persistence + rebuild ops backing RomService.
    *  Provided by the shell (rom-manager + model switch); absent headless. */
   roms?: RomHostOps;

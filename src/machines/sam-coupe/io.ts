@@ -5,7 +5,7 @@ import { FRAME, LINE, samColour } from './asic.ts';
 const IDLE_PINS = 0;
 
 export function readPort(m: SamCoupeMachine, port: number, t: number): number {
-  if ((port & 0xe8) === 0xe0) return m.diskPort(port, t).read(port & 3, (port >> 2) & 1);
+  if ((port & 0xe8) === 0xe0) return m.diskPort(port, t)?.read(port & 3, (port >> 2) & 1) ?? 0xff;
   const time = t % FRAME;
   const { asic, memory, keyboard } = m;
   const high = (port >> 8) & 255;
@@ -33,7 +33,7 @@ export function readPort(m: SamCoupeMachine, port: number, t: number): number {
 
 export function writePort(m: SamCoupeMachine, port: number, value: number, t: number): void {
   if ((port & 0xe8) === 0xe0) {
-    m.diskPort(port, t).write(port & 3, (port >> 2) & 1, value);
+    m.diskPort(port, t)?.write(port & 3, (port >> 2) & 1, value);
     return;
   }
   const { asic, memory } = m;

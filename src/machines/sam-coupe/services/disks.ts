@@ -21,7 +21,7 @@ export class SamDisks implements DiskService, MediaService {
   get drives() {
     return this.m.drives.map((drive, i) => ({
       id: IDS[i], label: String(i + 1), loaded: !!drive.image,
-      mediaName: this.names[i], motorOn: drive.motorOn, writeProtected: drive.writeProtected,
+      mediaName: drive.image ? this.names[i] : '', motorOn: drive.motorOn, writeProtected: drive.writeProtected,
     }));
   }
 
@@ -44,6 +44,7 @@ export class SamDisks implements DiskService, MediaService {
 
   insert(id: string, media: DriveMedia, name: string): void {
     const i = unit(id);
+    if (!this.m.drives[i]) throw new Error('SAM drive ' + (i + 1) + ' is not fitted');
     const image = media instanceof Uint8Array ? parseSamDisk(media, name) : media;
     this.m.drives[i].mount(image);
     this.names[i] = name;
@@ -51,19 +52,20 @@ export class SamDisks implements DiskService, MediaService {
 
   eject(id: string): void {
     const i = unit(id);
-    this.m.drives[i].mount(null);
+    this.m.drives[i]?.mount(null);
     this.names[i] = '';
   }
 
-  image(id: string) { return this.m.drives[unit(id)].image; }
+  image(id: string) { return this.m.drives[unit(id)]?.image ?? null; }
 
   save(id: string) {
     const i = unit(id);
-    const image = this.m.drives[i].image;
+    const image = this.m.drives[i]?.image;
     return image ? saveSamDisk(image, baseName(this.names[i], 'sam-drive-' + (i + 1))) : null;
   }
 
   setWriteProtect(id: string, on: boolean): void {
-    this.m.drives[unit(id)].writeProtected = on;
+    const drive = this.m.drives[unit(id)];
+    if (drive) drive.writeProtected = on;
   }
 }

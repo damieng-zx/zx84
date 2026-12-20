@@ -1,7 +1,7 @@
 # SAM Coupé
 
 ZX84 runs the MGT 3.0 ROM on a 6 MHz Z80 with 256 or 512 KiB of internal RAM.
-Both models have two 3½-inch drives and run SAM BASIC and disk software.
+Both models default to two 3½-inch drives and run SAM BASIC and disk software.
 
 <p align="center">
   <img src="../images/machines/sam-coupe.png" alt="SAM Coupé colour bars and 512K startup message">
@@ -45,13 +45,25 @@ RAM. Only internal RAM can supply the display.
    shortcut is **L** or **M** depending on the release. Dismiss the bars
    again with **Space**.
 
+### Choose one or two drives
+
+Open **Drives → Drive 1 options (⋮) → Drive count** and select **1** or
+**2**. The choice applies to both SAM models. Changing it restarts the
+machine and keeps drive 1 mounted. Export any drive 2 edits before removing
+its controller.
+
 ### If the disk stops at startup
 
-- **B-DOS 1.7** can wait on the second controller during its hardware
-  check. Press **Escape**, wait for `84 Escape requested` and press **Page Up**
-  (SAM F9) again. Both drives stay fitted. On the Open 3D disk, use
-  `DIR` to choose a program after `101 No AUTO* file`. For example,
-  `LOAD "womblerama"` opens the table maker.
+- **B-DOS** uses the second floppy controller's ports to detect a hard
+  disk. Select **1** drive before booting. Ejecting the disk leaves the
+  controller fitted. To keep both drives, press **Escape** during detection,
+  wait for BASIC, then press **Page Up** (SAM F9) again. Older releases
+  may display a detection message while newer ones leave the screen blank.
+  On Open 3D, use `LOAD "womblerama"` after `101 No AUTO* file`.
+- **Prince of Persia** starts level 1 with **Space** at the title. If an
+  SDF stops at the palace before the title appears on 512K, check cylinder
+  11 on head 1. One dump has short sectors there. The recovery notes are
+  in the [integration plan](../plans/sam-coupe-integration.md#structured-sam-disks).
 - **Banzai Pictures** and **Archimedes Graphics** ask for DOS. Insert a
   SAMDOS disk, enter `BOOT 1`, wait for `0 OK`, reinsert the picture
   disk and press **Page Up**.
@@ -180,12 +192,13 @@ produce empty or incomplete results.
 ## Save and restore a snapshot
 
 Choose **Save** and select `.samstate`. The file includes RAM, processor
-and peripheral state, both mounted disks with edits, the tape and any
+and peripheral state, mounted disks with edits, the tape and any
 recording. It requires the same ROM, which is excluded from the file.
 
 Use **Load** on either SAM model to open the file. ZX84 switches to the
-saved 256K or 512K model and restores the pack setting, its contents and
-both page selectors. Older files restore with the pack off.
+saved 256K or 512K model and restores the drive count, RAM pack setting,
+pack contents and both page selectors. Files made before the drive-count
+option restore with two drives.
 Export any current disk edits and tape recording first because loading
 replaces the running session and its media. Saving during a debugger stop finishes the current frame.
 
@@ -243,7 +256,7 @@ remain to be implemented.
 | Display | Mode 4 startup and BASIC tested. Modes 1–3 have initial rendering paths. The full frame contains 624 × 288 dots at half-width pixel aspect |
 | Sound | Six stereo SAA1099 channels, two noise generators, two envelopes and a centered one-bit speaker on BORDER D4 |
 | Debugging | Z80 register access, tracing, memory map, beam stops, RAM export and screenshots |
-| Floppy | Two independently addressed 1772 controllers with polled data requests at 250 kbit/s |
+| Floppy | One or two independently addressed 1772 controllers with polled data requests at 250 kbit/s |
 | Cassette | Timed EAR input and MIC output, pulse playback and TZX recording. The shared electrical behavior of EAR and MIC is provisional |
 | Peripherals | Optional 1 MiB RAM pack. MIDI, mouse and joystick are pending |
 
@@ -290,7 +303,8 @@ With a cached ROM or `SAM_ROM`, run
 `pnpm exec tsx tools/sam-disks.ts "path to disks" --limit 10`. Supply a
 file or a directory containing DSK, MGT, SAD, SDF, TD0 or ZIP files. Each disk
 starts in a fresh 512K guest with an empty second drive. Add `--256` to
-test the smaller model and `--one-meg` to fit the pack on either model.
+test the smaller model, `--one-meg` to fit the pack or `--single-drive`
+to remove the second controller. For B-DOS try `--single-drive --frames 1350`.
 The tool never writes back to the source files. It skips emulator directories
 and filenames containing `SimCoupe`.
 

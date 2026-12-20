@@ -43,6 +43,51 @@ describe('SAM native snapshots', () => {
     n.memory.ram.forEach((page, i) => expect(page.every(v => v === i + 1)).toBe(true));
   });
 
+  it('restores fitted controllers and their disks in both directions, including refresh', async () => {
+    const m = board();
+    const setDriveCount = vi.fn();
+    m.attachHost({ requestModel: async () => false, setStatus() {}, persistMedia() {}, setDriveCount });
+    const media = m.services.media;
+    const disk = new Uint8Array(819200);
+    disk[0] = 67;
+    await media.mount(disk, 'second.dsk', 'b');
+    writePort(m, 0xf2, 9, 0);
+    const dual = await m.services.snapshots!.save('samstate');
+    const single = board();
+    single.setDriveCount(1);
+    await single.services.media.mount(disk, 'first.dsk');
+    const one = await single.services.snapshots!.save('samstate');
+    expect((await media.mount(one, file)).ok).toBe(true);
+    expect(setDriveCount).toHaveBeenCalledWith(1);
+    expect(m.services.disks!.drives.map(d => d.mediaName)).toEqual(['first.dsk']);
+    expect(readPort(m, 0xf2, 0)).toBe(255);
+    const refresh = m.services.snapshots!.saveSync!()!;
+    expect(await m.services.snapshots!.restoreSync!(refresh)).toBe(true);
+    expect(m.drives).toHaveLength(1);
+    expect((await media.mount(dual, file)).ok).toBe(true);
+    expect(setDriveCount).toHaveBeenLastCalledWith(2);
+    expect(readPort(m, 0xf2, 0)).toBe(9);
+    expect(m.services.disks!.save('b')!.data[0]).toBe(67);
+    expect(m.services.disks!.image!('a')).toBeNull();
+    single.destroy();
+    m.destroy();
+  });
+
+  it('rejects a mismatched controller section without removing the live second drive', async () => {
+    const single = board();
+    single.setDriveCount(1);
+    const data = single.services.snapshots!.saveSync!()!;
+    const tag = Buffer.from(data).indexOf('FDC1');
+    data[tag + 3] = 50; // FDC2 in place of FDC1
+    new DataView(data.buffer).setUint32(6, crc32(data.subarray(14)), true);
+    const m = board();
+    writePort(m, 0xf2, 6, 0);
+    expect(await m.services.snapshots!.restoreSync!(data)).toBe(false);
+    expect(readPort(m, 0xf2, 0)).toBe(6);
+    m.destroy();
+    single.destroy();
+  });
+
   it('completes the open frame, then reproduces 100 frames of bus, video and stereo samples', async () => {
     const m = board();
     await m.services.media.mount(tape, 'pilot.tzx');

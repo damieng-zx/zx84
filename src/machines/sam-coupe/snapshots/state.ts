@@ -14,22 +14,27 @@ export const samState: NativeStateSpec = {
   maxBody: 256 * 1024 * 1024,
   modelName: model => model === 'sam-coupe-256' ? 'SAM Coupé 256K'
     : model === 'sam-coupe-512' ? 'SAM Coupé 512K' : null,
-  writeHead(w) {
-    w.u32(CLOCK); w.u32(FRAME); w.u8(2);
+  writeHead(w, m: SamCoupeMachine) {
+    w.u32(CLOCK); w.u32(FRAME); w.u8(m.drives.length);
   },
   readHead(r) {
-    if (r.u32() !== CLOCK || r.u32() !== FRAME || r.u8() !== 2) throw new Error('Unsupported SAM hardware');
+    if (r.u32() !== CLOCK || r.u32() !== FRAME) throw new Error('Unsupported SAM hardware');
+    const count = r.u8();
+    if (count !== 1 && count !== 2) throw new Error('Invalid SAM drive count');
+    return count;
   },
 };
 
-const units = ['a', 'b'] as const;
+function units(m: SamCoupeMachine) {
+  return m.drives.length === 1 ? ['a'] : ['a', 'b'];
+}
 
 // A portable state is self-contained apart from the ROM. A browser refresh
 // references the host's persisted images, except where that would lose edits.
 export function saveMedia(m: SamCoupeMachine, w: StateWriter, portable: boolean): void {
   const disks = m.services.disks!;
   const drives = disks.drives;
-  for (const [i, id] of units.entries()) {
+  for (const [i, id] of units(m).entries()) {
     const drive = m.drives[i];
     const image = drive.image;
     w.bool(!!image);
@@ -57,7 +62,7 @@ export function saveMedia(m: SamCoupeMachine, w: StateWriter, portable: boolean)
 // be asynchronous. No host switch, CPU stop or eject occurs during parsing.
 async function stageMedia(live: SamCoupeMachine, staged: SamCoupeMachine, r: StateReader, portable: boolean) {
   const disks = staged.services.disks!;
-  for (const id of units) {
+  for (const id of units(staged)) {
     if (!r.bool()) continue;
     const name = r.str();
     if (r.bool()) {
@@ -92,7 +97,7 @@ async function stageMedia(live: SamCoupeMachine, staged: SamCoupeMachine, r: Sta
 function installMedia(m: SamCoupeMachine, staged: SamCoupeMachine): void {
   const disks = m.services.disks!;
   const saved = staged.services.disks!.drives;
-  for (const [i, id] of units.entries()) {
+  for (const [i, id] of units(m).entries()) {
     const image = staged.drives[i].image;
     if (image) disks.insert(id, image, saved[i].mediaName);
     else disks.eject(id);
@@ -136,7 +141,9 @@ export class SamSnapshots implements SnapshotService {
         throw new Error('SAM snapshot requires different ROM firmware');
       }
       if (!file && info.model !== m.model) return { ok: false, message: 'Wrong refresh model' };
+      const driveCount = info.head === 1 ? 1 : 2;
       staged = new SamCoupeMachine(info.model);
+      staged.setDriveCount(driveCount);
       await stageMedia(m, staged, body.section('MEDI'), file);
       staged.loadState(body.fork());
       if (info.model !== m.model) {
@@ -147,9 +154,16 @@ export class SamSnapshots implements SnapshotService {
       }
       const packChanged = m.memory.expanded !== staged.memory.expanded;
       m.stop();
-      for (const [i, id] of units.entries()) {
+      const previousCount = m.drives.length;
+      if (previousCount !== driveCount) {
+        m.setDriveCount(driveCount);
+        m.host?.setDriveCount?.(driveCount);
+      }
+      for (const [i, id] of units(m).entries()) {
         const protection = staged.drives[i].writeProtected;
-        if (m.drives[i].writeProtected !== protection) m.host?.setFlagSetting?.('write-protect-' + id, protection);
+        if (i >= previousCount || m.drives[i].writeProtected !== protection) {
+          m.host?.setFlagSetting?.('write-protect-' + id, protection);
+        }
       }
       installMedia(m, staged);
       m.loadState(body);

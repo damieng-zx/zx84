@@ -546,11 +546,11 @@ export function DrivePane() {
       else if (activeCount() !== countBefore) void switchModel(currentModel());
       const disks = machine?.services.disks;
       if (disks) {
-        disks.setWriteProtect('a', false); disks.setWriteProtect('b', false);
-        disks.setForceReady?.('b', false);
-        if (builtinFourDrives()) { disks.setWriteProtect('c', false); disks.setWriteProtect('d', false); }
-        disks.setWriteProtect('plusd:0', false); disks.setWriteProtect('plusd:1', false);
-        disks.setWriteProtect('beta:0', false); disks.setWriteProtect('beta:1', false);
+        // Only fitted drives have valid service IDs on this machine.
+        for (const drive of disks.drives) {
+          disks.setWriteProtect(drive.id, false);
+          if (drive.id === 'b') disks.setForceReady?.('b', false);
+        }
       }
     }}>
       <Show when={builtinDisk()}>
