@@ -133,6 +133,22 @@ describe.skipIf(!existsSync(cached(source)))('Dragon Data 64K BASIC', () => {
     frames(130);
   });
 
+  it('enters native 64K BASIC with NTSC field interrupts', () => {
+    const rom = m.memory.rom.slice();
+    m.destroy();
+    m = new Dragon64Machine(null, true);
+    m.loadROM(rom);
+    m.reset();
+    frames(160);
+    type('EXEC 48000', 260);
+    type('PRINT MEM');
+    expect(m.ocrScreenForMcp()).toMatch(/PRINT MEM\s+41241\s+OK/);
+    let irqs = 0;
+    m.cpu.onInterrupt = vector => { if (vector === 0xFFF8) irqs++; };
+    frames(60);
+    expect(irqs).toBe(60);
+  }, 15000);
+
   it('switches from 24871 to 41241 free bytes through the real ROM bootstrap', () => {
     type('PRINT MEM');
     expect(m.ocrScreenForMcp()).toMatch(/PRINT MEM\s+24871\s+OK/);

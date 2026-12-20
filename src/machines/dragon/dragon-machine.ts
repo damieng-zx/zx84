@@ -1,4 +1,4 @@
-/** UK PAL Dragon 32. See https://www.6809.org.uk/dragon/hardware.shtml.
+/** Dragon 32. See https://www.6809.org.uk/dragon/hardware.shtml.
  * The PAL circuit pads the 262-line VDG field with two sets of 25 lines.
  * Model continuous HS through padding, as observed on Dragon 32 boards.
  * The first pause extends FS low. The second extends the top border. */
@@ -14,14 +14,15 @@ import { crc32, type StateReader, type StateWriter } from '@/machines/shared/sta
 import { readTapeBlocks, writeTapeBlocks } from '@/media/tape/tape-block-state.ts';
 import { DragonKeyboard } from './keyboard.ts';
 import { dragonCartridgeRom, DragonMemory } from './memory.ts';
-import { dragonDescriptor } from './meta.ts';
+import { dragonDescriptorFor } from './meta.ts';
 import { createDragonServices, type DragonServices } from './services/index.ts';
 import { dragonChips } from './chip-dump.ts';
 
 export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
   readonly kind = 'dragon';
   get model(): 'dragon32' | 'dragon64' { return 'dragon32'; }
-  get descriptor() { return dragonDescriptor; }
+  get descriptor() { return dragonDescriptorFor(this.model, this.ntsc); }
+  get standard() { return this.ntsc ? 'NTSC' : 'PAL'; }
   get name(): string { return this.model === 'dragon64' ? 'Dragon 64' : 'Dragon 32'; }
   get romSizeError(): string { return `${this.name} BASIC requires a ${this.memory.rom.length / 1024} KiB ROM image`; }
   readonly services: DragonServices;
@@ -32,12 +33,12 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
   get fdcPresent(): boolean { return this.fdcFitted && this.dos.romLoaded; }
   protected override get cartridgeBusy(): boolean { return this.fdcPresent; }
 
-  constructor(display?: IScreenRenderer | null) {
+  constructor(display?: IScreenRenderer | null, readonly ntsc = false) {
     super(new DragonKeyboard(), display);
     this.memory.scsRead = addr => this.fdcPresent ? this.dos.read(addr) : 0xFF;
     this.memory.scsPeek = addr => this.fdcPresent ? this.dos.peek(addr) : 0xFF;
     this.memory.scsWrite = (addr, value) => { if (this.fdcPresent) this.dos.write(addr, value); };
-    this.video.artifact = 'off';
+    this.video.artifact = ntsc ? 'red-blue' : 'off';
     this.services = createDragonServices(this);
   }
 
@@ -54,6 +55,10 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
 
   override applySettings(view: SettingsView): void {
     super.applySettings(view);
+    if (this.ntsc) {
+      const phase = view.get<string>('dragon-artifact', 'red-blue');
+      this.video.artifact = phase === 'off' || phase === 'blue-red' ? phase : 'red-blue';
+    }
     if (this.fdcFitted && !view.get('dragon-fdc', false)) this.setFdcFitted(false);
   }
 
@@ -109,8 +114,8 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
     this.runLineEvents();
   }
 
-  protected get fieldLines(): number { return 312; }
-  protected get fsHighLine(): number { return 224 + 25; }
+  protected get fieldLines(): number { return this.ntsc ? 262 : 312; }
+  protected get fsHighLine(): number { return this.ntsc ? 224 : 224 + 25; }
   protected createMemory(): DragonMemory { return new DragonMemory(this.sam); }
 
   protected drivePia1Pins(): void {
@@ -147,7 +152,7 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: SAM_CLOCK_PER_LINE, linesPerFrame: this.fieldLines, displayStart: 0,
-      note: `PAL ${this.name}. SAM half-cycles, 114 per line. Lines 0–191 active, HS on CA1, FS on CB1.`,
+      note: `${this.standard} ${this.name}. SAM half-cycles, 114 per line. Lines 0–191 active, HS on CA1, FS on CB1.`,
     };
   }
 

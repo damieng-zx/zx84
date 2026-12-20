@@ -26,6 +26,14 @@ describe('model menu', () => {
     expect(stray).toEqual([]);
   });
 
+  it.each(['dragon32', 'dragon64'])('offers PAL first and NTSC for %s', model => {
+    const group = MODEL_MENU.find(item => item.label === 'British Obscure');
+    const item = group?.children?.find(child => child.value === model);
+    expect(item?.flags?.map(f => [f.locale, f.value])).toEqual([
+      ['PAL', model + ':uk'], ['NTSC', model + ':us'],
+    ]);
+  });
+
   it('lists each model once', () => {
     const models = menuModels();
     expect(new Set(models).size).toBe(models.length);

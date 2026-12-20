@@ -141,6 +141,8 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   atari800xe: ['uk', 'us'],
   atari130xe: ['uk', 'us'],
   c64: ['uk', 'us'],
+  dragon32: ['uk', 'us'],
+  dragon64: ['uk', 'us'],
   vic20: ['uk', 'us'],
   c128: ['uk', 'us'],
   ts2068: ['uk', 'us'],
@@ -152,6 +154,7 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
 const TV_STANDARD_MODELS: ReadonlySet<MachineModel> = new Set<MachineModel>([
   'atari400', 'atari800', 'atari600xl', 'atari800xl', 'atari1200xl',
   'atari65xe', 'atari800xe', 'atari130xe', 'c64', 'vic20', 'c128', 'ts2068', 'plus4', 'c16',
+  'dragon32', 'dragon64',
 ]);
 const TV_STANDARD_LABELS: Partial<Record<MachineLocale, string>> = { uk: 'PAL', us: 'NTSC' };
 

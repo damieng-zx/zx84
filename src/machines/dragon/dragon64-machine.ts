@@ -1,14 +1,12 @@
-/** PAL Dragon 64. Both BASIC modes run directly from Dragon Data's
+/** Dragon 64. Both BASIC modes run directly from Dragon Data's
  * firmware. The ROM bootstrap does its own page switches and RAM copy. */
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import { DragonMachine } from './dragon-machine.ts';
 import { Dragon64Memory } from './dragon64-memory.ts';
-import { dragon64Descriptor } from './meta.ts';
 
 export class Dragon64Machine extends DragonMachine {
   declare readonly memory: Dragon64Memory;
   override get model() { return 'dragon64' as const; }
-  override get descriptor() { return dragon64Descriptor; }
   protected override createMemory() { return new Dragon64Memory(this.sam, this.pia1); }
 
   override basicRam(): Uint8Array {
@@ -35,6 +33,7 @@ export class Dragon64Machine extends DragonMachine {
    * No HS edges during either pause. FS rises at the second one.
    * https://www.6809.org.uk/dragon/hardware.shtml */
   protected override lineStart(line: number): void {
+    if (this.ntsc) return super.lineStart(line);
     if (line >= 216 && line < 241) return;
     if (line >= this.fsHighLine && line < this.fsHighLine + 25) {
       if (line === this.fsHighLine) this.pia0.setCB1(true);

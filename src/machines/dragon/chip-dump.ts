@@ -12,7 +12,7 @@ export function dragonChips(m: DragonMachine): ChipSection[] {
       `SAM ${hx(sam.reg, 4)} TY=${Number(sam.ty)} P1=${Number(sam.p1)} M=${sam.m} R=${sam.r}`,
       `V=${sam.v} F=${sam.f} display ${hx(sam.displayBase & (m.memory.ram.length - 1), 4)}, ${sam.bytesPerRow} bytes per row, ${sam.linesPerRow} lines`,
     ].join('\n') },
-    { name: 'vdg', description: 'MC6847 PAL video', dump: () =>
+    { name: 'vdg', description: `MC6847 ${m.standard} video`, dump: () =>
       `${vdg.modeName} A/G=${Number(vdg.ag)} GM=${vdg.gm} CSS=${Number(vdg.css)}` },
     { name: 'pia0', description: 'Keyboard, fire, sync and multiplexer', dump: () => piaLines(m.pia0, {
       hex: hx, base: 0xFF00, ports: ['Rows, fire and comparator', 'Columns and printer data'],

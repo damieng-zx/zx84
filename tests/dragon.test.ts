@@ -168,6 +168,19 @@ describe.skipIf(!rom)('Dragon Data 16K BASIC 1.0', () => {
     text.deactivate();
   });
 
+  it('boots the NTSC ROM configuration and takes one IRQ per 60 Hz field', () => {
+    m.destroy();
+    m = dragonEntry.create('dragon32', null, 'us');
+    m.loadROM(readFileSync(rom!));
+    m.reset();
+    frames(160);
+    expect(m.ocrScreenForMcp()).toMatch(/1982 DRAGON DATA LTD[\s\S]*OK/);
+    let irqs = 0;
+    m.cpu.onInterrupt = vector => { if (vector === 0xFFF8) irqs++; };
+    frames(60);
+    expect(irqs).toBe(60);
+  });
+
   it('takes one field IRQ per PAL field', () => {
     let irqs = 0;
     const log = m.cpu.onInterrupt;

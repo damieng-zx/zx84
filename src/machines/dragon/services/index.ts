@@ -17,6 +17,20 @@ import { DragonMedia } from './media.ts';
 const STATE: NativeStateSpec = {
   magic: 'ZXDR', version: 1, ext: '.dragonstate', machineName: 'Dragon',
   maxBody: 1 << 27,
+  // Original PAL snapshots go straight from the model to the media flag.
+  // Reject a field length mismatch before restoring the raster and PIA state.
+  writeHead(w, m) {
+    if ((m as DragonMachine).ntsc) w.section('NTSC', () => {});
+  },
+  readHead(r) {
+    if (!r.peekSection('NTSC')) return false;
+    r.section('NTSC');
+    return true;
+  },
+  refuse(m, info) {
+    if ((m as DragonMachine).ntsc === info.head) return '';
+    return `Select ${info.head ? 'NTSC' : 'PAL'} before loading this Dragon snapshot`;
+  },
   modelName: (model) => model === 'dragon32' ? 'Dragon 32' : model === 'dragon64' ? 'Dragon 64' : null,
 };
 

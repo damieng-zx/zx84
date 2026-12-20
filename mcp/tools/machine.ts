@@ -131,9 +131,9 @@ export function register(server: McpServer): void {
 
   server.registerTool(
     'model',
-    { description: 'Show or switch the machine model. Creates a fresh machine when switching. The Atari and the Commodore 64 may select the NTSC machine (tv "ntsc", otherwise PAL). ZX80/ZX81/TS1000 may select 16KB RAM (the TS1500 has it built in); ZX81-class models (ZX81, TS1000, TS1500) may select one high-resolution graphics device.', inputSchema: {
+    { description: 'Show or switch the machine model. Creates a fresh machine when switching. Models with a TV standard selector, including Dragon 32 and Dragon 64, may select the NTSC machine (tv "ntsc", otherwise PAL). ZX80/ZX81/TS1000 may select 16KB RAM (the TS1500 has it built in); ZX81-class models (ZX81, TS1000, TS1500) may select one high-resolution graphics device.', inputSchema: {
       target: z.enum(MCP_MODELS).optional().describe('Model to switch to (omit to show current)'),
-      tv: z.enum(['pal', 'ntsc']).optional().describe('Atari and Commodore 64 only: the TV standard (default PAL). Switching it builds a fresh machine'),
+      tv: z.enum(['pal', 'ntsc']).optional().describe('TV standard for supported machines including both Dragons (default PAL). Switching it builds a fresh machine'),
       vbxe: z.enum(['none', 'd640', 'd740']).optional().describe('Atari XL/XE only: fit VBXE FX 1.26a at the selected address'),
       dragonDos: z.boolean().optional().describe('Dragon 32 or Dragon 64. Fit the DragonDOS 1.0 cartridge and drives 1–4.'),
       ram16k: z.boolean().optional().describe('ZX80/ZX81 only: enable or disable 16KB RAM'),

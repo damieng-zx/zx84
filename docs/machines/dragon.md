@@ -18,14 +18,32 @@ With the stock ROM and a fresh workspace you should see **24871**.
 | **zx84 kind** | `dragon` in [src/machines/dragon/](../../src/machines/dragon/) |
 | **Model ids** | `dragon32`, `dragon64` |
 | **Accuracy** | Bus-cycle CPU timing, scanline video and pulse-level tape |
-| **Status** | UK PAL machines tested with Dragon BASIC 1.0, DragonDOS 1.0, cassette software and a test cartridge |
+| **Status** | PAL and NTSC tested with Dragon BASIC 1.0. PAL also tested with DragonDOS 1.0, cassette software and a test cartridge. |
 
 ## Models
 
 | Model | Year | RAM | ROM | Video | Sound | Storage |
 | --- | --- | --- | --- | --- | --- | --- |
-| Dragon 32 (`dragon32`) | 1982 | 32 KiB | 16 KiB | PAL, 32 × 16 text, up to 256 × 192 graphics | 6-bit DAC and one-bit output | Cassette, cartridge and optional disk drives |
-| Dragon 64 (`dragon64`) | 1983 | 64 KiB | 2 × 16 KiB | PAL, 32 × 16 text, up to 256 × 192 graphics | 6-bit DAC and one-bit output | Cassette, cartridge and optional disk drives |
+| Dragon 32 (`dragon32`) | 1982 | 32 KiB | 16 KiB | PAL or NTSC, 32 × 16 text, up to 256 × 192 graphics | 6-bit DAC and one-bit output | Cassette, cartridge and optional disk drives |
+| Dragon 64 (`dragon64`) | 1983 | 64 KiB | 2 × 16 KiB | PAL or NTSC, 32 × 16 text, up to 256 × 192 graphics | 6-bit DAC and one-bit output | Cassette, cartridge and optional disk drives |
+
+### Choosing PAL or NTSC
+
+In **Hardware → British Obscure**, select the PAL or NTSC flag beside
+either Dragon. PAL is the default. Switching standards starts a fresh
+machine with the same BASIC ROMs. Choose the matching standard before
+opening a `.dragonstate` snapshot. Older snapshots use PAL.
+
+[NTSC timing](https://www.6809.org.uk/dragon/hardware.shtml) runs the
+video chip continuously for 262 lines per field, about 60 fields per
+second. PAL adds 50 lines and runs at about 50 fields per second.
+The CPU clock and cassette rate stay the same. Software that counts
+field interrupts will run faster on NTSC.
+
+On NTSC, **Display** lets you select red first (default), blue first or
+no artefacts. The first two approximate the composite colours produced
+by alternating pixels in buff-on-black PMODE 4. Swap phases if the
+colours look reversed. This setting is independent of the CoCo.
 
 ### Using 64K BASIC
 
@@ -59,7 +77,7 @@ halves in order, `d64_1.rom` (CRC32 `60A4634C`) followed by `d64_2.rom`
 | Part | Behaviour |
 | --- | --- |
 | MC6809E and MC6883 SAM | At power-on, 32 KiB RAM at `$0000–$7FFF`, BASIC at `$8000–$BFFF`, cartridge at `$C000–$FEFF`. The top 32 bytes mirror the end of BASIC. |
-| MC6847 | Text, semigraphics and bitmap modes. The PAL field has 312 lines with 192 active. |
+| MC6847 | Text, semigraphics and bitmap modes. PAL has 312 lines per field and NTSC has 262. Both have 192 active lines. |
 | PIA 0 | Keyboard matrix, joystick buttons and comparator, multiplexer selection, horizontal and field sync. |
 | PIA 1 | Cassette motor and signal, sound, video mode, RAM sense and cartridge interrupt. |
 | Dragon 64 RAM and ROM | [PIA 1 PB2](https://dragon32.info/info/memmap.html) selects the BASIC chip. SAM P1 pages upper RAM into the lower half in ROM mode. TY maps RAM through `$FEFF`, leaving I/O and vectors accessible. |
@@ -127,7 +145,7 @@ simulate rotational latency or write precompensation.
 | `.rom`, `.dgn` | Raw cartridge, headered DGN or compatible DGN disk ROM. Known system ROMs are detected separately. | — |
 | `.txt`, `.bas` | A plain text listing is typed through the keyboard. Include a final newline to enter the last line. | — |
 | `.pak` | PC-Dragon 32K snapshot, plain or compressed. | — |
-| `.dragonstate` | Restore a native snapshot with the same model and DragonDOS setting. | Includes RAM, chips, cartridge, mounted disks and tape with playback position. |
+| `.dragonstate` | Restore a native snapshot with the same model, TV standard and DragonDOS setting. | Includes RAM, chips, cartridge, mounted disks and tape with playback position. |
 
 The Save menu also exports a PNG screenshot and all physical RAM (32 or 64 KiB).
 
@@ -205,6 +223,7 @@ copy the selected ROM byte to its lower RAM alias.
 | --- | --- |
 | Browser | Cold boot, keyboard entry, clickable caps and the BASIC prompt. |
 | MCP with `--model dragon32` | Typed and ran the example above, read the output with `ocr`, checked both BASIC tools, `chip_state` and `screenshot`. |
+| [Dragon NTSC tests](../../tests/dragon-ntsc.test.ts) | Field and sync timing, PMODE 4 colour phases and snapshot compatibility on both models. |
 | [Dragon media tests](../../tests/dragon-media.test.ts) | PAK register and screen restoration, compressed runs, malformed input, DGN mapping and compact tapes. |
 | [Dragon 64 tests](../../tests/dragon64.test.ts) | ROM selection, SAM paging, PAL sync, serial timing, snapshots, both BASIC modes, large arrays, warm reset and DragonDOS. Firmware tests use the MCP cache. |
 | [DragonDOS tests](../../tests/dragondos.test.ts) | Formatted a scratch disk using the ROM, saved and reloaded a program across a cold boot and verified a write-protected snapshot. The ROM tests use the MCP cache. |
