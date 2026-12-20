@@ -9,6 +9,7 @@ export const HEIGHT = 288;
 const FIRST_LINE = 68;
 const LINE_PULSE = 128; // provisional width in T-states
 const FIRST_FETCH = FIRST_LINE * LINE + 128;
+export const DISPLAY_START = FIRST_FETCH + 4;
 const BLACK = 0xff000000;
 // The row buffer holds CLUT indices 0–15, Mode 3 pairs 16–19 or blank.
 const MODE3_PAIR = 16;
@@ -145,7 +146,7 @@ export class SamAsic {
     // LPEN D0 follows the CLUT address, even if two entries have identical
     // colours. Sample the first dot of the T until the dot phase is measured.
     // Use the output origin so the last four T wrap into the next interval.
-    const picture = t - FIRST_FETCH - 4;
+    const picture = t - DISPLAY_START;
     const x = picture % LINE;
     let index = this.borderIndex;
     if (picture >= 0 && picture < 192 * LINE && x < 256) {

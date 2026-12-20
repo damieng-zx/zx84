@@ -536,6 +536,35 @@ The deliberately shifted reads demonstrate timing sensitivity. Physical
 confirmation needs a capture of sync, I/O read strobes, data and RGB,
 especially for the vertical counter transition and LPEN dot selection.
 
+### Debugger timing for raster traces
+
+Use `beam_log_read` with `rel=display` to locate a transfer in the
+picture. SAM display output starts at frame T26244 (line 68, cycle 132),
+four T after the first fetch. Subtract 26244 and divide by 384 to get
+the display row and cycle. Cycles 0–255 of rows 0–191 span the picture
+at two dots per T. For example, T26496 is frame line 69 cycle 0 but
+display row 0 cycle 252. A CLUT change there can affect the last eight
+dots of row 0. Screen RAM writes still depend on when the group is fetched.
+
+The log records memory reads at bus grant and port reads at the input
+sample. After waits, a memory write completes three T after grant and
+a port write four T after the start of the I/O cycle. Carry transfers at
+or beyond T119808 into the next frame **before** applying frame and line
+filters. Filters use frame coordinates regardless of the output format.
+See [beam log tests](../../tests/sam-coupe/beam-log.test.ts) for cases
+at fetch, line and frame boundaries.
+
+Across 360 sampled frames from six demos, logging at the start of writes
+and leaving overrun timestamps in the old frame placed 734 events on
+the wrong line, including 128 in the wrong frame. For example, Big
+Scroller changed CLUT 0 at T99840 (row 191, dot 504), previously logged
+at T99836. With corrected timestamps all 821,995 checked accesses agreed
+with the ASIC callbacks. Replaying the logged writes from each frame's
+starting state reproduced all 64,696,320 output dots including borders.
+Using the old write times gave 144,950 differing dots in Big Scroller.
+This checks debugger consistency with ZX84. Physical timing still needs
+hardware measurements.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.

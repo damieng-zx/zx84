@@ -4,6 +4,10 @@ import { FRAME, samColour } from './asic.ts';
 // SPEN inactive. D7 sense remains provisional. The cassette supplies D6.
 const IDLE_PINS = 0;
 
+// From the post-WAIT Z80 callback to the transfer seen by the board.
+export const MEMORY_WRITE_T = 3;
+export const PORT_WRITE_T = 4;
+
 export function readPort(m: SamCoupeMachine, port: number, t: number): number {
   if ((port & 0xe8) === 0xe0) return m.diskPort(port, t)?.read(port & 3, (port >> 2) & 1) ?? 0xff;
   const time = t % FRAME;
@@ -81,7 +85,7 @@ export function wireBus(m: SamCoupeMachine): void {
     if (page >= 0) {
       cpu.tStates += asic.memoryWait(m.frameTime);
       if (page === asic.page || (asic.mode >= 3 && page === asic.page + 1)) {
-        asic.beforeScreenWrite(page, addr, m.frameTime + 3);
+        asic.beforeScreenWrite(page, addr, m.frameTime + MEMORY_WRITE_T);
       }
     }
     memory.writeByte(addr, value);
@@ -98,7 +102,7 @@ export function wireBus(m: SamCoupeMachine): void {
   };
   cpu.portOutHandler = (port, value) => {
     if ((port & 255) >= 0xf8) cpu.tStates += (4 - m.frameTime) & 7;
-    writePort(m, port, value, m.frameTime + 4);
+    writePort(m, port, value, m.frameTime + PORT_WRITE_T);
     if (m.portWatchpoints.size || m.portLogPorts.size) m.recordPortWatch(port, value, 'out');
   };
 }

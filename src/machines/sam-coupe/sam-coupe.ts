@@ -1,7 +1,7 @@
 import { Audio } from '@/audio.ts';
 import { WD1772 } from '@/cores/wd1772.ts';
 import { Z80 } from '@/cores/z80.ts';
-import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
+import { BEAM_IO, type BeamInfo, type BeamPos } from '@/debug/beam-log.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { BorderMode, Machine, MachineHost, MachineServices, SettingsView } from '@/machines/machine.ts';
@@ -9,10 +9,10 @@ import { soundDeviceGains } from '@/machines/machine.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
-import { CLOCK, FRAME, HEIGHT, LINE, SamAsic, WIDTH } from './asic.ts';
+import { CLOCK, DISPLAY_START, FRAME, HEIGHT, LINE, SamAsic, WIDTH } from './asic.ts';
 import { SamCassette } from './cassette.ts';
 import { samDescriptor } from './descriptor.ts';
-import { wireBus } from './io.ts';
+import { MEMORY_WRITE_T, PORT_WRITE_T, wireBus } from './io.ts';
 import { SamKeyboard } from './keyboard.ts';
 import { ONE_MEG_PAGES, SamMemory } from './memory.ts';
 import type { SamCoupeModel } from './models.ts';
@@ -218,11 +218,31 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.needsDisplay = true;
   }
 
-  beam(): BeamPos { return this.gridBeam(); }
+  beam(offset = 0): BeamPos {
+    // A bus transfer or watchpoint stop can cross frame INT before the
+    // instruction loop has closed the old frame. Normalize before filtering.
+    const pos = this.gridBeam();
+    pos.t += offset;
+    if (pos.t >= FRAME) {
+      pos.frame++;
+      pos.t -= FRAME;
+    }
+    return pos;
+  }
+
+  protected override logAccess(addr: number, value: number, write: boolean, port: boolean, values?: number[]): void {
+    const log = this.beamLog;
+    if (!log || (values && !values.includes(value))) return;
+    const offset = write ? (port ? PORT_WRITE_T : MEMORY_WRITE_T) : 0;
+    const pos = this.beam(offset);
+    log.push(BEAM_IO, pos.frame, pos.t, this.insnPc, addr, value, (write ? 1 : 0) | (port ? 2 : 0));
+  }
+
   beamInfo(): BeamInfo {
     return {
-      cyclesPerLine: LINE, linesPerFrame: 312, displayStart: 68,
-      note: 'Frame INT at line 0. The first display fetch is at line 68 T128, with output four T later.',
+      cyclesPerLine: LINE, linesPerFrame: FRAME / LINE, displayStart: DISPLAY_START,
+      note: 'Frame INT at line 0. The first display fetch is at line 68 T128, with output four T later',
+      accessNote: 'SAM timestamps mark memory read grants, port input samples and write completion after waits.',
     };
   }
 
