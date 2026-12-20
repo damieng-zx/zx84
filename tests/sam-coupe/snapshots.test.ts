@@ -43,6 +43,93 @@ describe('SAM native snapshots', () => {
     n.memory.ram.forEach((page, i) => expect(page.every(v => v === i + 1)).toBe(true));
   });
 
+  it.each(['portable', 'refresh'])('preserves a Mode 3 palette split on the paused %s frame', async profile => {
+    const m = board();
+    m.cpu.halted = true;
+    m.memory.ram[0].fill(0x11);
+    writePort(m, 0xfc, 0x40, 0);
+    writePort(m, 0xf8, 0x22, 0);
+    m.beamTarget = { frame: 0, t: 26248 };
+    m.runUntil(1);
+    // Eight dots have reached the DAC, alternating pen 0 and black.
+    writePort(m, 0xf8, 0x44, 26248);
+    const n = board();
+    if (profile === 'portable') {
+      const bytes = await m.services.snapshots!.save('samstate');
+      expect((await n.services.media.mount(bytes, file)).ok).toBe(true);
+    } else {
+      expect(await n.services.snapshots!.restoreSync!(m.services.snapshots!.saveSync!()!)).toBe(true);
+    }
+    expect(n.beam()).toEqual(m.beam());
+    const dots = new Uint32Array(n.pixels.buffer);
+    const start = 48 * 624 + 56;
+    expect([dots[0], dots[start + 6], dots[start + 7], dots[start + 8], dots.at(-1)])
+      .toEqual([0xff0000db, 0xff0000db, 0xff000000, 0xff00db00, 0xff00db00]);
+    // The restored display must not repaint the next frame or change the CLUT.
+    n.runUntil(1);
+    expect(dots[start + 6]).toBe(0xff00db00);
+    m.destroy();
+    n.destroy();
+  });
+
+  it('keeps the last fetched dots when screen RAM is cleared before output', async () => {
+    const m = board();
+    m.cpu.halted = true;
+    writePort(m, 0xfc, 0x40, 0);
+    writePort(m, 0x3f8, 0x7f, 0);
+    m.memory.ram[1][0x1fff] = 0xff;
+    // The last group was fetched at T99832. At T99840 the final
+    // four dots have not yet been emitted but their indices are latched.
+    m.beamTarget = { frame: 0, t: 99840 };
+    m.runUntil(1);
+    m.cpu.write8(0x5fff, 0);
+    const n = board();
+    expect(await n.services.snapshots!.restoreSync!(m.services.snapshots!.saveSync!()!)).toBe(true);
+    expect(n.memory.readByte(0x5fff)).toBe(0);
+    const edge = new Uint32Array(n.pixels.buffer, (239 * 624 + 563) * 4, 6);
+    expect([...edge]).toEqual([0xff000000, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xff000000]);
+    n.runUntil(1);
+    expect(edge.every(dot => dot === 0xff000000)).toBe(true);
+    m.destroy();
+    n.destroy();
+  });
+
+  it('omits raster data when the saved flash phase and RAM reproduce the picture', async () => {
+    const m = board();
+    m.cpu.halted = true;
+    writePort(m, 0x1f8, 0x7f, 0);
+    m.memory.ram[0][0x1800] = 0x81; // flashing white ink on black, empty bitmap
+    m.runUntil(17); // the first frame with ink and paper swapped
+    const data = m.services.snapshots!.saveSync!()!;
+    expect(Buffer.from(data).indexOf('RAST')).toBe(-1);
+    const n = board();
+    expect(await n.services.snapshots!.restoreSync!(data)).toBe(true);
+    expect(new Uint32Array(n.pixels.buffer)[48 * 624 + 56]).toBe(0xffffffff);
+    m.destroy();
+    n.destroy();
+  });
+
+  it('rejects a raster skip past the final border dot before changing the live machine', async () => {
+    const m = board();
+    m.cpu.halted = true;
+    m.beamTarget = { frame: 0, t: 118400 }; // after the final visible border
+    m.runUntil(1);
+    writePort(m, 0xf8, 0x7f, 118400);
+    const data = m.services.snapshots!.saveSync!()!;
+    // The entire drawn frame was black. Replace its last colour byte
+    // with a two-dot skip and recompute the outer checksum.
+    expect(Buffer.from(data).indexOf('RAST')).toBe(data.length - 8 - 624 * 288);
+    data[data.length - 1] = 0x81;
+    new DataView(data.buffer).setUint32(6, crc32(data.subarray(14)), true);
+    const n = board();
+    n.memory.ram[0][0] = 0x55;
+    expect(await n.services.snapshots!.restoreSync!(data)).toBe(false);
+    expect(n.memory.ram[0][0]).toBe(0x55);
+    expect(n.frameNumber).toBe(0);
+    m.destroy();
+    n.destroy();
+  });
+
   it('keeps frozen beam coordinates across frame boundaries and portable restore', async () => {
     const m = board();
     writePort(m, 0xfc, 0x40, 0);

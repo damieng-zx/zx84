@@ -602,6 +602,36 @@ the C and D selector bytes. Reject any other population for the saved
 model. After validation, synchronize the saved pack setting with the
 host without a second machine rebuild.
 
+#### Raster effects on a paused frame
+
+A frame can show many palettes and video pages, and bytes in screen RAM
+can change after the ASIC fetches them. Redrawing from the end-of-frame
+registers loses these effects until execution resumes. Portable saves and
+browser refreshes use the same [raster correction](../../src/machines/sam-coupe/snapshots/raster.ts).
+
+After completing the frame, render a reference picture from the final
+registers, RAM and flash phase on a detached ASIC. Only if the pictures
+differ, append a `RAST` section after `TAPE`. A reset with no completed
+frame also omits this section. This work runs only on save.
+
+Read the section in display order across the full 624 × 288 raster,
+including the border. Bytes 0–127 replace one dot with a SAM colour
+code independent of the live CLUT. Bytes 128–255 skip 1–128 matching
+dots. The section must advance exactly 179,712 dots. Reject underruns,
+overruns and trailing data before updating the live machine. Apply the
+correction once to the reconstructed picture without modifying guest
+memory, advancing the CPU or carrying effects into the next frame.
+Older v1 snapshots still load with the static redraw. Builds predating
+this extension reject files containing the extra section.
+
+Across the six demo windows above, restoring each of 360 completed
+frames through the refresh path reproduced all 64,696,320 dots. A static
+redraw alone differed on 14,352,299 dots. The first portable save from
+each window grew by 610–2,448 bytes after compression. The uncompressed
+refresh copies grew by 5,938–116,529 bytes. Stopping the beam 13 times
+per frame around LINE, fetch, page and border boundaries gave the same
+completed images and final refresh states as uninterrupted execution.
+
 Validate version, body length and checksum, model, device bounds, section sizes, ROM identity and media compatibility before replacing live state. Preserve the running machine on invalid input. Restore dependencies before timed devices, then recompute mappings, redraw and refresh indicators. Test both portable saves and browser reload. Do not silently interpret a guest disk snapshot, Spectrum snapshot or screen file as a native save.
 
 Decode the media section and validate the remaining body on a detached

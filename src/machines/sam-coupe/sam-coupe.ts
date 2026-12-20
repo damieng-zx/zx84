@@ -18,6 +18,7 @@ import { ONE_MEG_PAGES, SamMemory } from './memory.ts';
 import type { SamCoupeModel } from './models.ts';
 import { samServices } from './services/index.ts';
 import { SamInspection } from './services/inspect.ts';
+import { loadRaster, saveRaster } from './snapshots/raster.ts';
 import { saveMedia } from './snapshots/state.ts';
 import { SamSound } from './sound.ts';
 
@@ -169,6 +170,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     w.section('FDC1', () => this.drives[0].saveState(w));
     if (this.drives[1]) w.section('FDC2', () => this.drives[1].saveState(w));
     w.section('TAPE', () => this.cassette.saveState(w));
+    saveRaster(w, this);
   }
 
   /** The snapshot service resolves MEDI before either pass. No CPU time
@@ -210,6 +212,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     section('FDC1', s => this.drives[0].loadState(s));
     if (this.drives[1]) section('FDC2', s => this.drives[1].loadState(s));
     section('TAPE', s => this.cassette.loadState(s));
+    if (r.peekSection('RAST')) section('RAST', s => loadRaster(s, this.pixels));
     if (r.remaining) throw new Error('Unexpected SAM snapshot data');
     this.audio.reset();
     this.needsDisplay = true;
