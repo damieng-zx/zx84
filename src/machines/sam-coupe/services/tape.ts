@@ -13,9 +13,14 @@ export function isTape(name: string): boolean {
 
 interface SamStash extends TapeStashState {
   userOverride?: boolean;
+  source?: Uint8Array;
 }
 
 export class SamTape extends DeckTapeService {
+  private source: Uint8Array | null = null;
+
+  mountedBytes(): Uint8Array | null { return this.source; }
+
   constructor(private readonly cassette: SamCassette) {
     const { deck, recorder } = cassette;
     super({
@@ -69,6 +74,7 @@ export class SamTape extends DeckTapeService {
     }
     this.cassette.deck.stopPlayback();
     this.cassette.resetAdvance();
+    this.source = data.slice();
     this.cassette.userOverride = false;
     return true;
   }
@@ -97,6 +103,7 @@ export class SamTape extends DeckTapeService {
 
   override eject(): void {
     super.eject();
+    this.source = null;
     this.cassette.resetAdvance();
   }
 
@@ -110,12 +117,13 @@ export class SamTape extends DeckTapeService {
   override rewind(): void { this.seek(0); }
 
   override stashState(): SamStash | null {
-    return this.loaded ? { ...super.stashState(), userOverride: this.cassette.userOverride } : null;
+    return this.loaded ? { ...super.stashState(), userOverride: this.cassette.userOverride, source: this.source ?? undefined } : null;
   }
 
   override restoreStash(state: SamStash, name: string): void {
     this.cassette.deck.stopPlayback();
     super.restoreStash(state, name);
+    this.source = state.source ?? null;
     this.cassette.resetAdvance();
     this.cassette.userOverride = state.userOverride ?? false;
   }

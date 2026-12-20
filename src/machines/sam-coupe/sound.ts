@@ -1,3 +1,4 @@
+import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import type { Audio } from '@/audio.ts';
 import { SAA1099 } from '@/cores/saa1099.ts';
 import type { AudioMixer, StereoAudioSource } from '@/machines/shared/audio-mixer.ts';
@@ -46,6 +47,30 @@ export class SamSound implements StereoAudioSource {
     this.active = false;
     this.clearWindow();
     this.mixer.reset();
+  }
+
+  saveState(w: StateWriter): void {
+    w.u32(this.rate); w.u32(this.cursor); w.u32(this.elapsed);
+    w.f64(this.speakerArea); w.bool(this.active);
+    this.saa.saveState(w);
+    this.mixer.saveFilterState(w);
+  }
+
+  loadState(r: StateReader): void {
+    const rate = r.u32();
+    this.cursor = r.u32(); this.elapsed = r.u32();
+    this.speakerArea = r.f64(); this.active = r.bool();
+    if (rate < 8000 || rate > 768000 || this.cursor >= FRAME || this.elapsed >= MASTER ||
+        !(this.speakerArea >= 0 && this.speakerArea <= this.elapsed)) throw new Error('Invalid SAM audio clock');
+    this.saa.setClockScale(3 * rate);
+    this.saa.loadState(r);
+    this.mixer.loadFilterState(r);
+    // A different output device cannot consume a partially integrated
+    // sample in the old timebase. Keep oscillator phase and filter history.
+    if (rate !== this.rate) {
+      this.saa.setClockScale(3 * this.rate);
+      this.clearWindow();
+    }
   }
 
   generateSampleStereo() {

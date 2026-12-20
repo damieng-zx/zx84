@@ -1,3 +1,4 @@
+import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import type { SamMemory } from './memory.ts';
 
 export const CLOCK = 6_000_000;
@@ -42,6 +43,20 @@ export class SamAsic {
     this.vmpr = this.border = 0;
     // The CLUT and LINE latch survive a warm reset.
     this.beginFrame(0);
+  }
+
+  saveState(w: StateWriter): void {
+    w.u8(this.border); w.u8(this.vmpr); w.u8(this.compare); w.bool(this.flash);
+    for (const colour of this.palette) w.u32(colour);
+  }
+
+  loadState(r: StateReader): void {
+    this.border = r.u8(); this.vmpr = r.u8(); this.compare = r.u8();
+    if (this.vmpr > 127) throw new Error('Invalid SAM video page');
+    // At a frame boundary no LINE pulse or partially fetched group survives.
+    this.beginFrame(r.bool() ? 16 : 0);
+    for (let i = 0; i < 16; i++) this.palette[i] = r.u32();
+    this.flush(FRAME);
   }
 
   beginFrame(frame: number): void {

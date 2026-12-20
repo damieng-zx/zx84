@@ -274,26 +274,41 @@ async function reflectMount(
  * what is in the drives and on the tape behind the panes' backs: show it, and
  * persist it so a reload does not bring back what was there before.
  */
-function syncMediaFromMachine(m: Machine): void {
+export function syncMediaFromMachine(m: Machine, persist = true): void {
   if (m.services.roms.cartridge) {
     setCartridgeNameSig(m.services.roms.cartridge.name);
     // A snapshot with an empty slot must not bring a stale cartridge back on reload.
-    if (m.descriptor.ui.bootCartridge && !m.services.roms.cartridge.name) clearCartridge(m.kind);
+    if (persist && m.descriptor.ui.bootCartridge && !m.services.roms.cartridge.name) clearCartridge(m.kind);
   }
   const disks = m.services.disks;
   if (disks) {
     DISK_UNITS.forEach((u, unit) => {
       const drive = disks.drives.find(d => d.id === u.id);
-      const saved = drive?.loaded ? disks.save(u.id) : null;
+      const saved = persist && drive?.loaded ? disks.save(u.id) : null;
       u.setInfo(drive?.loaded ? disks.image?.(u.id) ?? null : null);
       u.setName(drive?.loaded ? drive.mediaName : '');
-      if (!drive) return;
+      if (!persist || !drive) return;
       if (saved && m.descriptor.ui.persistMedia) persistDisk(unit, saved.data, drive.mediaName || saved.name, m.kind);
       else if (!saved) clearDisk(unit, m.kind);
     });
   }
   const tape = m.services.tape;
   if (!tape) return;
+  const source = tape.loaded && tape.mountedBytes?.();
+  if (source) {
+    batch(() => {
+      setTapeLoaded(true);
+      setTapeName(tape.name);
+      setTapeBlocks([...tape.rawBlocks]);
+      setCasBlocks([]);
+      setCasPosition(-1);
+      setTapePosition(tape.position);
+      setTapePaused(tape.paused);
+      setTapePlaying(tape.playing);
+    });
+    if (persist) persistTape(m.kind, source, tape.name);
+    return;
+  }
   const cas = tape.loaded ? tape.stashState()?.casData : undefined;
   if (cas) {
     reflectInstantCassette(cas, tape.name);
@@ -308,7 +323,7 @@ function syncMediaFromMachine(m: Machine): void {
       setTapePaused(true);
       setTapePlaying(false);
     });
-    clearTape(m.kind);
+    if (persist) clearTape(m.kind);
   }
 }
 

@@ -17,7 +17,8 @@ two-drive save and reload. The [SAA1099 tests](../../tests/cores/saa1099.test.ts
 and [board tests](../../tests/sam-coupe/sound.test.ts) cover the first stereo
 implementation. The [cassette tests](../../tests/sam-coupe/tape.test.ts)
 cover pulse timing, transport overrides and MGT 3.0 save and reload.
-Native state remains future work.
+Native snapshots and browser refresh are implemented for both RAM models.
+The MGT 3.0 inspectors expose screen text, BASIC programs and variables.
 
 ## Design choices
 
@@ -168,9 +169,25 @@ Cancel synthetic typing separately from physically held keys on reset. Map pen p
 
 Return null for absent optional hardware services where the SPI permits it. Omit unsupported hooks. A descriptor is a pure function of model, with static capabilities and appropriate gates for removable hardware. Do not advertise a printer, cartridge, selectable timing mode or screen export until it works. Map full-border geometry and active offsets as specified in [video](https://github.com/damieng-zx/sam-coupe-spec/blob/main/video.md). Keep the debugger's 64 KiB snapshot a fresh copy. Expose physical pages through live bank views on demand. Never allocate an address-space snapshot per instruction.
 
-### Native state proposal
+### Text and BASIC inspection
 
-Use [native-state](../../src/machines/shared/native-state.ts) and its [state I/O](../../src/machines/shared/state-io.ts). Reserve a unique four-character magic and extension after checking the catalogue. Start with version 1. Call completeFrame before saving. This closes a partially executed debugger frame. Account for CPU overshoot into the next frame.
+[SamInspection](../../src/machines/sam-coupe/services/inspect.ts) checks the
+two MGT 3.0 ROM halves and workspace initialization. The [text reader](../../src/ocr/sam-coupe.ts)
+matches glyphs from the current font at `$5190` in the normal page-zero
+mapping against completed pixels. It removes matched dots only on a copy
+for the overlay. The debugger gets plain text from the same recognition pass.
+
+The [BASIC reader](../../src/basic/sam-coupe.ts) follows physical page and
+offset triples, independently of the current CPU view. The program starts
+at the pointer at `$5A9F` and is bounded by the numeric table at `$5A87`.
+The reader checks lengths and link bounds before following records. When
+extending token or variable coverage, enter controlled examples through
+the keyboard and check the guest's `LIST` and `PRINT` output. Keep synthetic
+fixtures for bad links, truncated values and records spanning pages.
+
+### Native state
+
+Use [native-state](../../src/machines/shared/native-state.ts) and its [state I/O](../../src/machines/shared/state-io.ts). The [SAM codec](../../src/machines/sam-coupe/snapshots/state.ts) uses `SAMC` version 1 and `.samstate`. Call completeFrame before saving. This closes a partially executed debugger frame. Account for CPU overshoot into the next frame.
 
 | Section | Persist | Rebuild or exclude |
 | --- | --- | --- |
@@ -179,16 +196,22 @@ Use [native-state](../../src/machines/shared/native-state.ts) and its [state I/O
 | Memory | Every installed internal and external bank once | No duplicate CPU view or screen copy |
 | ASIC | CLUT, LINE, BORDER, pen latches, mode, flash phase, serial shifts, deadlines and any pending delayed effects | Rebuild colour tables and blank presentation buffer |
 | Audio | Address latch, active and pending registers, dividers, noise and envelope state, chip/sample remainders, speaker and filter history | No host audio queue |
-| Drives and tape | Heads, side, motor, index, registers, buffers, DRQ, deadlines, dirty state, protection, deck pulse position, recording and pause state | Include mounted media in portable saves. Synchronous reload relies on host remount |
+| Drives and tape | Heads, side, motor, index, registers, buffers, DRQ, deadlines, dirty state, protection, deck pulse position, recording and pause state | Include mounted media in portable saves. Refresh remounts and verifies clean media by CRC and embeds dirty disks and active writes |
 | Input | Guest-visible latches, mouse counters and packet phase | Release stale host key ownership and disconnect live endpoints |
 
 Validate version, body length and checksum, model, device bounds, section sizes, ROM identity and media compatibility before replacing live state. Preserve the running machine on invalid input. Restore dependencies before timed devices, then recompute mappings, redraw and refresh indicators. Test both portable saves and browser reload. Do not silently interpret a guest disk snapshot, Spectrum snapshot or screen file as a native save.
+
+Decode the media section and validate the remaining body on a detached
+board. A portable file for the other RAM size requests a host model switch
+and replay. Verify the ROM against the target machine before installing
+state. A refresh only resumes the current model. Synchronize both drive
+names, tape transport and protection settings after restore.
 
 ## Host acceptance tests
 
 Run both RAM models headless and with the renderer. Compare the boot observations in the [verification plan](https://github.com/damieng-zx/sam-coupe-spec/blob/main/verification.md).
 
-- **State** — stop at a beam position with disk or tape active, request a native save, and compare two runs from the resulting frame boundary. Compare CPU registers, RAM, the next 100 frames of emulated I/O, pixel data, audio samples and media changes. Compare continuous, paused, turbo and headless runs. Reject corrupted and wrong-model states without mutation.
+- **State** — stop at a beam position with disk or tape active, request a native save, and compare two runs from the resulting frame boundary. Compare CPU registers, RAM, the next 100 frames of emulated I/O, pixel data, audio samples and media changes. Compare continuous, paused, turbo and headless runs. Reject corrupt files and mismatched refresh states without mutation. Open a portable file from the other RAM model and verify the switch and replay.
 - **Host** — check model switching, keyboard focus loss, browser reload, write protection, drive LEDs, audio resume, all border crops and no stale telemetry. Inspect through services while running. No extra tape edges, mouse reads, disk bytes consumed or lost interrupt requests are permitted.
 
 ## Delivery sequence

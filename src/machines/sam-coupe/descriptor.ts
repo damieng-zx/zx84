@@ -9,7 +9,7 @@ import { tapeExtensions } from './services/tape.ts';
 const ui: MachineUiCapabilities = {
   hiddenPanes: [
     'microdrive-panel', 'joystick-panel', 'mouse-panel',
-    'font-panel', 'sysvar-panel', 'basic-panel', 'basic-vars-panel', 'keyboard-panel', 'text-panel',
+    'font-panel', 'sysvar-panel', 'keyboard-panel',
   ],
   memoryLayout: true,
   trace: true,
@@ -32,7 +32,7 @@ const ui: MachineUiCapabilities = {
     { id: 'beeper', label: 'Speaker', volumeSetting: 'beeper-volume' },
     { id: 'psg', label: 'SAA1099', volumeSetting: 'psg-volume' },
   ],
-  statusLeds: ['kbd', 'ear', 'load', 'beep', 'chip', 'dsk'],
+  statusLeds: ['kbd', 'ear', 'load', 'text', 'beep', 'chip', 'dsk'],
   keyboardBus: 'matrix',
   typedCharacters: true,
   tape: 'deck',

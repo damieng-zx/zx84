@@ -1,3 +1,5 @@
+import type { StateSink, StateSource } from '@/utils/state-stream.ts';
+
 /**
  * Philips SAA1099. Independent of the host bus and its audio sample rate.
  * The timing and routing reference is damieng-zx/sam-coupe-spec, audio.md.
@@ -21,6 +23,15 @@ class Envelope {
       this.control = (this.control & ~0x10) | (value & 0x10);
       this.pending = value;
     }
+  }
+
+  saveState(w: StateSink): void {
+    w.u8(this.control); w.i32(this.pending); w.u8(this.step); w.bool(this.stopped);
+  }
+
+  loadState(r: StateSource): void {
+    this.control = r.u8(); this.pending = r.i32(); this.step = r.u8(); this.stopped = r.bool();
+    if (this.pending < -1 || this.pending > 255 || this.step > 33) throw new Error('Invalid SAA1099 envelope');
   }
 
   private load(value: number): void {
@@ -207,6 +218,47 @@ export class SAA1099 {
     this.sample.right = divisor ? this.rightArea / divisor : 0;
     this.discardSample();
     return this.sample;
+  }
+
+  saveState(w: StateSink): void {
+    w.u8(this.address); w.raw(this.registers); w.u8(this.tones);
+    for (const ticks of this.remaining) w.f64(ticks);
+    for (let g = 0; g < 2; g++) {
+      w.u32(this.noise[g]); w.f64(this.noiseRemaining[g]);
+      this.envelopes[g].saveState(w);
+    }
+    w.f64(this.leftArea); w.f64(this.rightArea); w.f64(this.duration);
+  }
+
+  // The board sets the saved clock subdivision before restoring counters.
+  loadState(r: StateSource): void {
+    this.address = r.u8(); r.rawInto(this.registers); this.tones = r.u8();
+    if (this.address > 31 || this.tones > 63) throw new Error('Invalid SAA1099 latch');
+    for (let i = 0; i < 6; i++) {
+      this.tune(i);
+      const left = r.f64();
+      if (!Number.isSafeInteger(left) || left < 1 || left > this.period[i] * this.scale) {
+        throw new Error('Invalid SAA1099 divider');
+      }
+      this.remaining[i] = left;
+    }
+    for (let g = 0; g < 2; g++) {
+      this.noise[g] = r.u32();
+      const left = r.f64();
+      if (this.noise[g] > 0x1ffff || !this.noise[g] ||
+          !Number.isSafeInteger(left) || left < 1 || left > this.noisePeriod(g)) {
+        throw new Error('Invalid SAA1099 noise state');
+      }
+      this.noiseRemaining[g] = left;
+      this.envelopes[g].loadState(r);
+    }
+    this.leftArea = r.f64(); this.rightArea = r.f64(); this.duration = r.f64();
+    if (!Number.isSafeInteger(this.duration) || this.duration < 0 ||
+        !(this.leftArea >= 0 && this.leftArea <= 90 * this.duration) ||
+        !(this.rightArea >= 0 && this.rightArea <= 90 * this.duration)) {
+      throw new Error('Invalid SAA1099 sample');
+    }
+    this.mix();
   }
 
   discardSample(): void {

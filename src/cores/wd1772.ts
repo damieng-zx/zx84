@@ -1,3 +1,4 @@
+import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { WD179x } from './wd179x.ts';
 
@@ -64,6 +65,34 @@ export class WD1772 {
     this.now = this.motorEnd = this.motorStart = 0;
     this.next = this.indexIrq = Infinity;
     this.irq = false;
+  }
+
+  saveState(w: StateSink): void {
+    w.u8(this.command); w.u8(this.status); w.u8(this.data); w.u8(this.side);
+    w.u8(this.lost); w.bool(this.first); w.str(this.phase);
+    w.f64(this.next); w.f64(this.motorStart); w.f64(this.motorEnd); w.f64(this.now);
+    w.bool(this.irq); w.f64(this.indexIrq); w.bool(this.writeProtected);
+    this.chip.saveState(w);
+  }
+
+  /** Mount the image first so the transfer buffer can reattach to its sector. */
+  loadState(r: StateSource): void {
+    this.command = r.u8(); this.status = r.u8(); this.data = r.u8(); this.side = r.u8();
+    this.lost = r.u8(); this.first = r.bool();
+    const phase = r.str();
+    if (phase !== 'idle' && phase !== 'start' && phase !== 'byte' && phase !== 'finish') {
+      throw new Error('Invalid WD1772 phase');
+    }
+    this.phase = phase;
+    this.next = r.f64(); this.motorStart = r.f64(); this.motorEnd = r.f64(); this.now = r.f64();
+    this.irq = r.bool(); this.indexIrq = r.f64(); this.chip.writeProtect[0] = r.bool();
+    if (this.side > 1 || !Number.isSafeInteger(this.now) || this.now < 0 ||
+        !Number.isSafeInteger(this.motorStart) || this.motorStart < 0 ||
+        !(this.motorEnd >= 0) || !(this.indexIrq >= 0) ||
+        (this.busy ? !Number.isSafeInteger(this.next) || this.next < this.now : this.next !== Infinity)) {
+      throw new Error('Invalid WD1772 timing');
+    }
+    this.chip.loadState(r);
   }
 
   mount(image: DskImage | null): void {

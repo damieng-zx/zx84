@@ -901,6 +901,8 @@ export interface TapeService {
   rewind(): void;
   seek(block: number): void;
   eject(): void;
+  /** Original file of a pulse deck carried by a portable snapshot. */
+  mountedBytes?(): Uint8Array | null;
   /** Bytes the machine has written to its cassette port since the last reset,
    *  for the Save menu's 'tape-tap' entry, or null when it has saved nothing.
    *  Omitted by machines that do not record what they save. */
@@ -1061,6 +1063,8 @@ export interface SnapshotService {
   apply(data: Uint8Array, filename: string): Promise<SnapshotApplyResult>;
   /** Serialize current state (async: some formats compress). */
   save(ext: string): Promise<Uint8Array>;
+  /** A refresh state whose in-flight transfers bind to already mounted media. */
+  readonly remountBeforeRestore?: boolean;
   /** Synchronous full-state snapshot for the browser-refresh path (must run from
    *  a `beforeunload` handler). null when the machine can't serialise
    *  synchronously; its presence also gates whether the shell attempts refresh

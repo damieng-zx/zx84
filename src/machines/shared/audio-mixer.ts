@@ -7,6 +7,7 @@
  * DSP, not owned by any single machine folder.
  */
 
+import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import type { Audio } from '@/audio.ts';
 import { DcBlocker } from '@/machines/shared/dc-blocker.ts';
 
@@ -260,6 +261,20 @@ export class AudioMixer {
         Math.max(-1, Math.min(1, right))
       );
     }
+  }
+
+  /** For boards that integrate their own sample window and feed complete
+   * samples to the beeper and stereo PSG paths. Gains are host settings. */
+  saveFilterState(w: StateSink): void {
+    this.beeperDC.saveState(w);
+    this.psgDCLeft.saveState(w);
+    this.psgDCRight.saveState(w);
+  }
+
+  loadFilterState(r: StateSource): void {
+    this.beeperDC.loadState(r);
+    this.psgDCLeft.loadState(r);
+    this.psgDCRight.loadState(r);
   }
 
   reset(): void {

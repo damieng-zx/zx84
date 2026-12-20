@@ -68,6 +68,9 @@ export class StateReader {
     this.view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   }
 
+  /** A fresh cursor over the unread portion, for a non-mutating validation pass. */
+  fork(): StateReader { return new StateReader(this.data.subarray(this.pos)); }
+
   get remaining(): number { return this.data.length - this.pos; }
 
   private take(n: number): number {

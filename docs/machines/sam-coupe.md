@@ -96,6 +96,49 @@ Try loading the saved TZX on a fresh SAM with **numpad 7**, then type
 `RUN`. The result should be `42`. For faster recordings enter `DEVICE t35`
 before `SAVE`. Both speeds use the same pulse capture path.
 
+## Read text and inspect BASIC
+
+Click **TEXT** for a selectable text overlay. The **Text** pane and the
+debugger's OCR command read the same completed frame. Recognition uses the
+live MGT 3.0 font and the standard 32-column layout in modes 1, 2 and 4,
+or 85 columns in mode 3. Graphics and unmatched characters remain visible
+under the overlay. Custom fonts, spacing and graphics may leave gaps in
+copied text.
+
+In **Panes → Developer**, enable **BASIC Listing** and **BASIC Variables**.
+Try entering the following lines, then type `LIST`.
+
+```basic
+10 PRINT "hello"
+20 PRINT SIN (1)
+LET count=-2.5
+LET t$="ok"
+DIM a(2,4)
+LET a(2,3)=12
+```
+
+The listing shows the two stored lines even when the screen is clear.
+Variables include `count`, `t$` and `a(2,4)` alongside the ROM's own
+variables. Arrays show up to 16 entries. FOR counters show the limit and
+step. The inspectors expect the supplied MGT 3.0 firmware and an initialized
+BASIC workspace. Other firmware and programs reusing this memory may
+produce empty or incomplete results.
+
+## Save and restore a snapshot
+
+Choose **Save** and select `.samstate`. The file includes RAM, processor
+and peripheral state, both mounted disks with edits, the tape and any
+recording. It requires the same ROM, which is excluded from the file.
+
+Use **Load** on either SAM model to open the file. ZX84 switches to the
+saved 256K or 512K model automatically. Export any current disk edits and
+tape recording first because loading replaces the running session and
+its media. Saving during a debugger stop finishes the current frame.
+
+Browser refresh can also resume the same model using the locally stored
+media. It depends on browser storage and matching media. Keep a downloaded
+snapshot for sessions you want to keep.
+
 ## Check stereo sound
 
 The **Speaker** and **SAA1099** volume controls are independent. Turn the
@@ -148,7 +191,7 @@ remain to be implemented.
 | Debugging | Z80 register access, tracing, memory map, beam stops, RAM export and screenshots |
 | Floppy | Two independently addressed 1772 controllers with polled data requests at 250 kbit/s |
 | Cassette | Timed EAR input and MIC output, pulse playback and TZX recording. The shared electrical behavior of EAR and MIC is provisional |
-| Peripherals | MIDI, mouse, joystick, expansion RAM and snapshot support are pending |
+| Peripherals | MIDI, mouse, joystick and expansion RAM are pending |
 
 Memory wait phases, mode 1 slowdown, LINE pulse width, pen counters and
 mid-scanline effects are provisional. Booting BASIC establishes firmware
@@ -181,5 +224,26 @@ writes only to a separate in-memory disk.
 The [cassette tests](../../tests/sam-coupe/tape.test.ts) include ROM saves
 at speeds 112 and 35. Each recording loads on a fresh machine via F7.
 The test checks the digits rendered by the reloaded program.
+
+The [inspection tests](../../tests/sam-coupe/inspection.test.ts) compare
+the program, variables and `LIST` output in all four modes. The
+[snapshot tests](../../tests/sam-coupe/snapshots.test.ts) exercise portable
+and browser saves, including invalid input and active peripherals.
+
+### Survey local disks
+
+With a cached ROM or `SAM_ROM`, run
+`pnpm exec tsx tools/sam-disks.ts "path to disks" --limit 10`. Supply a
+file or a directory containing DSK, MGT, SAD or ZIP files. Each disk
+starts in a fresh 512K guest with an empty second drive. Add `--256` to
+test the smaller model. The tool never writes back to the source files.
+
+Each JSON line records a mount error or a boot observation. `handoff`
+means execution reached `$8009` after F9. This alone cannot establish
+that a program works. Check the captured text, BASIC line count and
+variable names, or increase the observation time with `--frames 500`
+(default 250 frames after handoff). Data disks may have no boot loader.
+Use `--screens "new directory"` to capture each final frame for visual
+review. The tool numbers the PNGs and refuses to overwrite them.
 
 [Machine source](../../src/machines/sam-coupe/) · [Integration plan](../plans/sam-coupe-integration.md)

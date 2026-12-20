@@ -12,6 +12,18 @@ const GEOMETRY = [2, 80, 10, 8]; // sides, cylinders, sectors, 64-byte units
 type Format = 'mgt' | 'raw-dsk' | 'sad' | 'dsk';
 const formats = new WeakMap<DskImage, Format>();
 
+/** Preserve the source container independently of the drive's display name. */
+export function samDiskFormat(image: DskImage): Format {
+  return formats.get(image) ?? 'dsk';
+}
+
+export function restoreSamDiskFormat(image: DskImage, format: string): void {
+  if (format !== 'mgt' && format !== 'raw-dsk' && format !== 'sad' && format !== 'dsk') {
+    throw new Error('Invalid SAM disk format');
+  }
+  formats.set(image, format);
+}
+
 export function parseSamDisk(data: Uint8Array, name: string): DskImage {
   const container = sniffDiskContainer(data);
   if (container === 'cpc-dsk') {
@@ -47,7 +59,7 @@ function rawCompatible(image: DskImage): boolean {
 }
 
 export function saveSamDisk(image: DskImage, stem: string): { name: string; data: Uint8Array } {
-  const format = formats.get(image) ?? 'dsk';
+  const format = samDiskFormat(image);
   // Raw dumps cannot carry a deleted mark, weak copies or a different layout.
   if (format === 'dsk' || !rawCompatible(image)) {
     return { data: serializeDSK(image), name: stem + '.dsk' };

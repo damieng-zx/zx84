@@ -2,6 +2,7 @@ import type { MachineServices, MemoryMapSnapshot } from '@/machines/machine.ts';
 import { Z80DebugService } from '@/debug/z80/service.ts';
 import { SingleRomService } from '@/machines/shared/single-rom-service.ts';
 import { fixedDrive } from '@/media/floppy/floppy-sound.ts';
+import { SamSnapshots, samState } from '../snapshots/state.ts';
 import { SamDisks } from './disks.ts';
 import { isTape, SamTape, tapeExtensions } from './tape.ts';
 import type { SamCoupeMachine } from '../sam-coupe.ts';
@@ -34,20 +35,34 @@ export function samServices(m: SamCoupeMachine): MachineServices {
   const { cassette } = m;
   const { deck } = cassette;
   const tape = new SamTape(cassette);
+  const snapshots = new SamSnapshots(m);
   return {
     roms: new SingleRomService(m, () => m.host),
     input: m.keyboard,
     debug: new Z80DebugService(m),
-    inspect: { memoryMap: () => memoryMap(m) },
-    disks, tape, snapshots: null,
+    inspect: {
+      memoryMap: () => memoryMap(m),
+      basicListing: () => m.inspection.listing(),
+      basicVars: () => m.inspection.variables(),
+    },
+    disks, tape, snapshots,
     media: {
-      accepts: () => [...disks.accepts(), ...tapeExtensions.map(ext => ({ ext, target: 'tape' }))],
-      mount(data, name, target) {
+      accepts: () => [
+        ...disks.accepts(), ...tapeExtensions.map(ext => ({ ext, target: 'tape' })),
+        { ext: samState.ext, target: 'snapshot' },
+      ],
+      async mount(data, name, target) {
+        if (target === 'snapshot' || (!target && name.toLowerCase().endsWith(samState.ext))) {
+          const result = await snapshots.apply(data, name);
+          if (!result.ok) return result;
+          return { ...result, target: 'snapshot', replay: result.needsReplay, mediaChanged: !result.needsReplay };
+        }
         if (target === 'tape' || (!target && isTape(name))) return tape.mount(data, name);
         return disks.mount(data, name, target);
       },
     },
     probe: {
+      transcribe: m.inspection,
       diskImageForSlot: slot => m.drives[slot]?.image ?? null,
       frameTick(out) {
         if (cassette.rewindPending) {

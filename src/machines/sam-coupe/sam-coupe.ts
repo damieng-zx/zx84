@@ -7,6 +7,7 @@ import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { BorderMode, Machine, MachineHost, MachineServices, SettingsView } from '@/machines/machine.ts';
 import { soundDeviceGains } from '@/machines/machine.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
+import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { CLOCK, FRAME, HEIGHT, LINE, SamAsic, WIDTH } from './asic.ts';
 import { SamCassette } from './cassette.ts';
@@ -16,6 +17,8 @@ import { SamKeyboard } from './keyboard.ts';
 import { SamMemory } from './memory.ts';
 import type { SamCoupeModel } from './models.ts';
 import { samServices } from './services/index.ts';
+import { SamInspection } from './services/inspect.ts';
+import { saveMedia } from './snapshots/state.ts';
 import { SamSound } from './sound.ts';
 
 export class SamCoupeMachine extends Z80MachineBase implements Machine {
@@ -45,6 +48,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   protected get audioChip(): SamSound { return this.sound; }
   protected override tracer = new Z80Trace(this);
   host: MachineHost | null = null;
+  readonly inspection = new SamInspection(this);
   readonly services: MachineServices;
   keyboardRead = false;
   speakerChanged = false;
@@ -87,7 +91,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     return drive;
   }
 
-  ocrScreenForMcp(): string { return 'SAM Coupé screen transcription is unavailable'; }
+  ocrScreenForMcp(): string { return this.inspection.text(); }
 
   ramExportBytes() {
     const data = new Uint8Array(this.memory.ramBankCount * 0x4000);
@@ -122,6 +126,66 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.resetFrameCount();
     this.needsDisplay = true;
     this.setStatus('Reset');
+  }
+
+  stateRomCrcs(): number[] { return this.memory.rom.map(page => crc32(page)); }
+
+  saveState(w: StateWriter, portable: boolean): void {
+    this.completeFrame();
+    w.section('MEDI', () => saveMedia(this, w, portable));
+    w.section('Z80 ', () => {
+      this.cpu.saveState(w);
+      w.f64(this.frameNumber); w.f64(this.frameStartT); w.f64(this.frameEndT);
+      w.bool(this.keyboard.breakPending); w.bool(this.keyboardRead); w.bool(this.speakerChanged);
+      w.bool(this.diskAccess); w.u8(this.lastDrive);
+    });
+    w.section('RAM ', () => {
+      w.u8(this.memory.ramBankCount); w.u8(this.memory.lmpr); w.u8(this.memory.hmpr);
+      for (const page of this.memory.ram) w.raw(page);
+    });
+    w.section('ASIC', () => this.asic.saveState(w));
+    w.section('SND ', () => this.sound.saveState(w));
+    w.section('FDC1', () => this.drives[0].saveState(w));
+    w.section('FDC2', () => this.drives[1].saveState(w));
+    w.section('TAPE', () => this.cassette.saveState(w));
+  }
+
+  /** The snapshot service resolves MEDI before either pass. No CPU time
+   * elapses during restore, including when rebuilding the display. */
+  loadState(r: StateReader): void {
+    const section = (tag: string, read: (s: StateReader) => void) => {
+      const s = r.section(tag);
+      read(s);
+      if (s.remaining) throw new Error('Invalid SAM section ' + tag);
+    };
+    this.resetFrameCount();
+    this.resumeSkipPc = -1;
+    this.keyboard.releaseAll();
+    section('Z80 ', s => {
+      this.cpu.loadState(s);
+      this.frameNumber = s.f64(); this.frameStartT = s.f64(); this.frameEndT = s.f64();
+      this.keyboard.breakPending = s.bool(); this.keyboardRead = s.bool(); this.speakerChanged = s.bool();
+      this.diskAccess = s.bool(); this.lastDrive = s.u8();
+      const now = this.cpu.tStates;
+      if (![now, this.frameNumber, this.frameStartT, this.frameEndT].every(Number.isSafeInteger) ||
+          now < 0 || this.frameNumber < 0 || this.frameStartT < 0 || this.cpu.im > 2 || this.lastDrive > 1 ||
+          (this.frameEndT !== -1 && (this.frameEndT !== this.frameStartT + FRAME || now < this.frameEndT))) {
+        throw new Error('Invalid SAM processor or frame clock');
+      }
+    });
+    section('RAM ', s => {
+      if (s.u8() !== this.memory.ramBankCount) throw new Error('Wrong SAM memory size');
+      this.memory.page(s.u8(), s.u8());
+      for (const page of this.memory.ram) s.rawInto(page);
+    });
+    section('ASIC', s => this.asic.loadState(s));
+    section('SND ', s => this.sound.loadState(s));
+    section('FDC1', s => this.drives[0].loadState(s));
+    section('FDC2', s => this.drives[1].loadState(s));
+    section('TAPE', s => this.cassette.loadState(s));
+    if (r.remaining) throw new Error('Unexpected SAM snapshot data');
+    this.audio.reset();
+    this.needsDisplay = true;
   }
 
   beam(): BeamPos { return this.gridBeam(); }

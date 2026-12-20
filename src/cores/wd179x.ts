@@ -1258,9 +1258,13 @@ export class WD179x implements FloppyController {
     this.writeMark = r.bool() ? DAM_DELETED : DAM_DATA;
     // The stream keeps only deleted-or-not; a write in flight laid its mark
     // on the sector up front, so the 1771's FA/F9 come back from there.
+    this.pendingWrite = null;
     if (kind === 1 && this.writing && buf !== null) {
       const sec = this.curTrack?.sectors.find(x => x.data === buf);
-      if (sec) this.writeMark = sectorDam(sec);
+      // A clocked writer waiting for byte zero has not committed its new
+      // mark yet. Keep the command's mark and re-arm the deferred write.
+      if (this.deferWriteMark && this.bufPos === 0) this.pendingWrite = sec ?? null;
+      else if (sec) this.writeMark = sectorDam(sec);
     }
     this.sideCompare = r.bool(); this.sideExpected = r.u8();
     this.addressRotation = r.u16();

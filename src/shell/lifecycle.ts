@@ -38,7 +38,7 @@ import {
   assembleSystemRom, applySidewaysRomOverrides,
 } from '@/shell/rom.ts';
 import {
-  stashOutgoingTape, restoreTapeForMachine, restoreMedia,
+  stashOutgoingTape, restoreTapeForMachine, restoreMedia, syncMediaFromMachine,
   applyBootDisk, resetBootDiskPhantom,
   applyBootCartridge,
   captureBuiltinDisks, restoreBuiltinDisks,
@@ -213,8 +213,10 @@ export async function createMachine(): Promise<boolean> {
     setFloppySound(null);
   }
 
-  // Restore the tape stashed for the NEW machine's platform kind (if any).
-  restoreTapeForMachine(built);
+  // A refresh that bound device state to remounted media already has the
+  // right deck position and drive contents. Reflect them without a rewind.
+  if (refreshRestored && built.services.snapshots?.remountBeforeRestore) syncMediaFromMachine(built, false);
+  else restoreTapeForMachine(built);
 
   // Mount a machine-declared hidden boot disk when its profile is enabled and
   // drive 0 is empty. Explicit user media always takes precedence.
@@ -526,13 +528,11 @@ export async function init(): Promise<void> {
     if (generation !== modelSwitchGeneration || currentModel() !== model) return;
     setRomData(data);
     setRomStatus('');
-    await createMachine();
+    const resumed = await createMachine();
     if (generation !== modelSwitchGeneration || currentModel() !== model) return;
 
-    // Always re-mount persisted media. The refresh SZX snapshot restored by
-    // createMachine() captures RAM/CPU/AY state but NOT the mounted disk and
-    // tape *images* — those are persisted separately.
-    await restoreMedia();
+    // Some refresh formats must mount the media before restoring the CPU.
+    if (!resumed || !machine?.services.snapshots?.remountBeforeRestore) await restoreMedia();
   }
 }
 
@@ -607,6 +607,10 @@ export async function restoreRefreshState(isCurrent: () => boolean = () => true)
     const snapshots = machine?.services.snapshots;
     if (!snapshots?.restoreSync || !romData) return false;
 
+    if (snapshots.remountBeforeRestore) {
+      await restoreMedia();
+      if (!isCurrent()) return false;
+    }
     const ok = await snapshots.restoreSync(data);
     if (!isCurrent()) return false;
     if (!ok) { localStorage.removeItem(REFRESH_STATE_KEY); return false; }

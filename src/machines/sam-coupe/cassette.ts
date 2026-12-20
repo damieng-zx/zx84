@@ -1,3 +1,4 @@
+import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import { TapeDeck } from '@/media/tape/tap.ts';
 import { CLOCK } from './asic.ts';
@@ -27,6 +28,25 @@ export class SamCassette {
 
   get running(): boolean { return this.deck.playing && !this.deck.paused; }
   get loading(): boolean { return this.running && this.cursor - this.lastPoll < IDLE; }
+
+  saveState(w: StateWriter): void {
+    w.bool(this.userOverride); w.bool(this.automatic); w.bool(this.sampled); w.bool(this.rewindPending);
+    w.f64(this.cursor); w.f64(this.lastRead); w.f64(this.lastPoll); w.f64(this.run);
+    this.recorder.saveState(w);
+    this.deck.saveState(w);
+  }
+
+  loadState(r: StateReader): void {
+    this.userOverride = r.bool(); this.automatic = r.bool(); this.sampled = r.bool(); this.rewindPending = r.bool();
+    this.cursor = r.f64(); this.lastRead = r.f64(); this.lastPoll = r.f64(); this.run = r.f64();
+    if (!Number.isSafeInteger(this.cursor) || this.cursor < 0 || !Number.isSafeInteger(this.run) ||
+        this.run < 0 || !(this.lastRead <= this.cursor) || !(this.lastPoll <= this.cursor)) {
+      throw new Error('Invalid cassette clock');
+    }
+    this.recorder.loadState(r);
+    this.deck.loadState(r);
+    this.deck.validatePosition();
+  }
 
   reset(): void {
     this.recorder.reset();

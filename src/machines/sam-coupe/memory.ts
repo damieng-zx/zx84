@@ -1,4 +1,5 @@
 import type { IMachineMemory } from '@/machines/machine.ts';
+import { crc32 } from '@/utils/crc32.ts';
 import type { SamCoupeModel } from './models.ts';
 
 const PAGE = 0x4000;
@@ -12,6 +13,7 @@ export class SamMemory implements IMachineMemory {
   readonly writable = new Uint8Array(4);
   // Negative IDs distinguish the sockets and unmapped space from internal RAM.
   readonly pages = new Int8Array(4);
+  mgt30 = false;
   lmpr = 0;
   hmpr = 0;
 
@@ -25,6 +27,8 @@ export class SamMemory implements IMachineMemory {
     if (data.length !== 2 * PAGE) throw new Error('SAM Coupé requires one 32 KiB ROM');
     this.rom[0].set(data.subarray(0, PAGE));
     this.rom[1].set(data.subarray(PAGE));
+    // Identified MGT 3.0 uppercase PLC build in the firmware specification.
+    this.mgt30 = crc32(this.rom[0]) === 0xebd6bfbb && crc32(this.rom[1]) === 0xf031aed4;
   }
 
   reset(): void {
