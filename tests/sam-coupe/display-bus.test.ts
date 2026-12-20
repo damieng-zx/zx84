@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
+import { readPort, writePort } from '@/machines/sam-coupe/io.ts';
+
+// SAM timing.md and video.md. Exercise the CPU's real bus hooks with a
+// synthetic ROM so the disk, firmware and keyboard cannot change the phase.
+function board(program: number[] | Uint8Array = []) {
+  const m = new SamCoupeMachine('sam-coupe-512');
+  const rom = new Uint8Array(32768);
+  rom.set(program);
+  m.loadROM(rom);
+  m.reset();
+  writePort(m, 0xfc, 0x40, 0);
+  return m;
+}
+
+describe('SAM display bus', () => {
+  it('drives 192 Mode 3 stripes from LINE with one-dot detail on both display pages', () => {
+    // Start after FRAME expires, select IM 1 and wait for row 0. B:C
+    // addresses CLUT 0, D holds the next LINE, HL records HPEN in RAM.
+    const rom = new Uint8Array(32768);
+    rom.set([0xc3, 0x00, 0x01]); // JP 0100
+    rom.set([
+      0x31, 0x00, 0xc0, 0x01, 0xf8, 0x00, // LD SP,C000 / LD BC,00F8
+      0x16, 0, 0x21, 0, 0x80,             // LD D,0 / LD HL,8000
+      0xed, 0x56, 0xfb, 0x76, 0x18, 0xfd, // IM 1 / EI / HALT / JR HALT
+    ], 0x120);
+    rom.set([
+      0x14, 0x7a, 0xd3, 0xf9, // INC D / LD A,D / OUT (LINE),A
+      0x3e, 1, 0xdb, 0xf8,    // LD A,1 / IN A,(HPEN)
+      0x77, 0x23, 0xed, 0x51, // LD (HL),A / INC HL / OUT (C),D
+      0x3e, 8, 0x3d, 0x20, 0xfd, 0xfb, 0xc9, // wait past pulse, EI / RET
+    ], 0x38);
+    const m = board(rom);
+    m.memory.ram[2].fill(0x11); // alternating indices 0 and 1
+    m.memory.ram[3].fill(0x22); // alternating indices 0 and 2
+    writePort(m, 0xfc, 0x42, 0);
+    writePort(m, 0x1f8, 0x7f, 0);
+    writePort(m, 0x2f8, 0x08, 0);
+    writePort(m, 0xf9, 0, 0);
+    m.runUntil(1);
+    expect(m.cpu.d).toBe(192);
+    expect([...m.memory.ram[0].slice(0, 192)]).toEqual(Array.from({ length: 192 }, (_, y) => y));
+    const dots = new Uint32Array(m.pixels.buffer);
+    for (const [row, ink] of [[0, 0xff490000], [1, 0xff000049], [127, 0xff000000],
+      [128, 0xff490000], [191, 0xff009200]]) {
+      const start = (48 + row) * 624 + 56;
+      const other = row < 128 ? 0xffffffff : 0xff242424;
+      expect([dots[start], dots[start + 1], dots[start + 510], dots[start + 511]], 'row ' + row)
+        .toEqual([ink, other, ink, other]);
+    }
+    m.destroy();
+  });
+
+  it('samples the displayed CLUT address on LPEN, independent of the RGB value', () => {
+    const m = board([0xdb, 0xf8, 0xdb, 0xf8]); // IN A,(F8) twice
+    // Every pair in group 0 is index 1, group 2 is index 0. Both are black.
+    m.memory.ram[0].fill(0x55, 0, 4);
+    m.cpu.tStates = 26236;
+    m.cpu.a = 0;
+    m.cpu.step();
+    const first = m.cpu.a & 1;
+    m.cpu.a = 0;
+    m.cpu.step();
+    expect([first, m.cpu.a & 1]).toEqual([1, 0]);
+  });
+
+  it('reads the fetched Mode 3 group after a RAM overwrite, then the border', () => {
+    const m = board();
+    m.memory.ram[0].fill(0x55, 0, 4);
+    m.asic.flush(26243);
+    m.memory.ram[0].fill(0);
+    expect(readPort(m, 0xf8, 26247) & 1).toBe(1);
+    writePort(m, 0xfe, 1, 26256);
+    expect(readPort(m, 0xf8, 26263) & 1).toBe(0);
+    expect(readPort(m, 0xf8, 26503) & 1).toBe(1);
+  });
+
+  it('keeps the last four T of row 191 in the LPEN picture window', () => {
+    const m = board();
+    m.memory.ram[1].fill(0x55, 0x1ffc, 0x2000);
+    expect(readPort(m, 0xf8, 99843) & 1).toBe(1);
+    expect(readPort(m, 0xf8, 99844) & 1).toBe(0);
+  });
+
+  it('holds both coordinates during SOFF without stopping LINE interrupts', () => {
+    const m = board();
+    writePort(m, 0xf9, 1, 0);
+    writePort(m, 0xfe, 0x80, 26256);
+    // T144 on picture row 0, 16 T after the first fetch.
+    expect(readPort(m, 0xf8, 26263) & 0xfc).toBe(16);
+    expect(readPort(m, 0xf9, 26496) & 1).toBe(0);
+    writePort(m, 0xfe, 0x83, 26528); // still off
+    expect(readPort(m, 0xf8, 26599) & 0xfc).toBe(16);
+    expect(readPort(m, 0x1f8, 26599)).toBe(0);
+    writePort(m, 0xfe, 0, 26600);
+    expect(readPort(m, 0x1f8, 26607)).toBe(1);
+  });
+
+  it('freezes only when D7 is effective, including entry and exit through VMPR', () => {
+    const m = board();
+    writePort(m, 0xfc, 0x20, 0); // Mode 2
+    writePort(m, 0xfe, 0x80, 26240);
+    expect(readPort(m, 0x1f8, 26503)).toBe(1);
+    writePort(m, 0xfc, 0x60, 26512); // Mode 4
+    writePort(m, 0xfc, 0x42, 26912); // still disabled
+    expect(readPort(m, 0x1f8, 27271)).toBe(1);
+    writePort(m, 0xfc, 0x20, 27280);
+    expect(readPort(m, 0x1f8, 27287)).toBe(3);
+  });
+
+  it('reads the third packed byte at every CPU lead-in across the page boundary', () => {
+    for (const residue of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const m = board([0xdb, 0xff, 0xed, 0x78]); // IN A,(FF), IN A,(C)
+      m.memory.ram[0].set([0x11, 0x22, 0x44, 0x88], 0x3ffc);
+      m.memory.ram[1].set([0x11, 0x22, 0x77, 0x88], 0);
+      // Row 127 group 31 begins at 195*384+376. IN samples after 10 T.
+      m.cpu.tStates = 75256 - 10 + residue;
+      m.cpu.step();
+      const last = m.cpu.a;
+      // Row 128 group 0 begins at 196*384+128. Register IN samples after 11 T.
+      m.cpu.bc = 0x00ff;
+      m.cpu.tStates = 75392 - 11 + residue;
+      m.cpu.step();
+      expect([last, m.cpu.a], 'lead-in ' + residue).toEqual([0x44, 0x77]);
+      m.destroy();
+    }
+  });
+});

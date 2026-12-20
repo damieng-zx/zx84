@@ -30,6 +30,7 @@ export class SamAsic {
   readonly palette = this.colours.subarray(0, 16);
   border = 0;
   vmpr = 0;
+  private frozenPen = 0;
   private compare = 0xff;
   private lineStart = FRAME;
   private lineEnd = -1;
@@ -45,7 +46,7 @@ export class SamAsic {
   get borderIndex(): number { return (this.border & 7) | ((this.border >> 2) & 8); }
 
   reset(): void {
-    this.vmpr = this.border = 0;
+    this.vmpr = this.border = this.frozenPen = 0;
     // The CLUT and LINE latch survive a warm reset.
     this.beginFrame(0);
   }
@@ -53,6 +54,7 @@ export class SamAsic {
   saveState(w: StateWriter): void {
     w.u8(this.border); w.u8(this.vmpr); w.u8(this.compare); w.bool(this.flash);
     for (const colour of this.palette) w.u32(colour);
+    if (this.disabled) w.u16(this.frozenPen);
   }
 
   loadState(r: StateReader): void {
@@ -61,6 +63,8 @@ export class SamAsic {
     // At a frame boundary no LINE pulse or partially fetched group survives.
     this.beginFrame(r.bool() ? 16 : 0);
     for (let i = 0; i < 16; i++) this.palette[i] = r.u32();
+    // Older v1 snapshots did not retain a disabled screen's pen position.
+    this.frozenPen = this.disabled && r.remaining ? r.u16() : 0;
     this.flush(FRAME);
   }
 
@@ -110,6 +114,44 @@ export class SamAsic {
   private bank(y: number): Uint8Array {
     const page = this.page + (this.mode >= 3 ? y >> 7 : 0);
     return this.memory.ram[page] ?? this.memory.floating;
+  }
+
+  // HPEN runs through the lower border. The pre-picture level and the
+  // exact horizontal counter phase remain provisional.
+  private vertical(t: number): number {
+    const y = Math.floor(t / LINE) - FIRST_LINE;
+    return y >= 0 ? y : 255;
+  }
+
+  private horizontal(t: number): number {
+    return (t % LINE - 128) & 0xfc;
+  }
+
+  readPen(high: boolean, t: number): number {
+    if (this.disabled) return high ? this.frozenPen >> 8 : this.frozenPen & 0xfc;
+    if (high) return this.vertical(t);
+
+    // LPEN D0 follows the CLUT address, even if two entries have identical
+    // colours. Sample the first dot of the T until the dot phase is measured.
+    // Use the output origin so the last four T wrap into the next interval.
+    const picture = t - FIRST_FETCH - 4;
+    const x = picture % LINE;
+    let index = this.borderIndex;
+    if (picture >= 0 && picture < 192 * LINE && x < 256) {
+      this.flush(t);
+      index = this.indices[x * 2]; // Mode 3 quartet selection leaves D0 alone
+    }
+    return this.horizontal(t) | (index & 1);
+  }
+
+  setVideo(vmpr: number, border: number, t: number): void {
+    if (vmpr !== this.vmpr || ((this.border ^ border) & 0xa7)) this.flush(t);
+    if (!this.disabled && (vmpr & 0x40) && (border & 0x80)) {
+      const time = t % FRAME;
+      this.frozenPen = (this.vertical(time) << 8) | this.horizontal(time);
+    }
+    this.vmpr = vmpr;
+    this.border = border;
   }
 
   readAttr(t: number): number {

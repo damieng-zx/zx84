@@ -43,6 +43,22 @@ describe('SAM native snapshots', () => {
     n.memory.ram.forEach((page, i) => expect(page.every(v => v === i + 1)).toBe(true));
   });
 
+  it('keeps frozen beam coordinates across frame boundaries and portable restore', async () => {
+    const m = board();
+    writePort(m, 0xfc, 0x40, 0);
+    // Picture row 63, T192. Disable and let a full frame pass.
+    writePort(m, 0xfe, 0x80, 131 * 384 + 192);
+    m.runUntil(1);
+    const data = await m.services.snapshots!.save('samstate');
+    const n = board();
+    expect((await n.services.media.mount(data, file)).ok).toBe(true);
+    n.runUntil(1);
+    expect(readPort(n, 0x1f8, 0)).toBe(63);
+    expect(readPort(n, 0xf8, 0) & 0xfc).toBe(64);
+    n.destroy();
+    m.destroy();
+  });
+
   it('restores fitted controllers and their disks in both directions, including refresh', async () => {
     const m = board();
     const setDriveCount = vi.fn();

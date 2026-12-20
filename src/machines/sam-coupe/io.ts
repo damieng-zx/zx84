@@ -1,5 +1,5 @@
 import type { SamCoupeMachine } from './sam-coupe.ts';
-import { FRAME, LINE, samColour } from './asic.ts';
+import { FRAME, samColour } from './asic.ts';
 
 // SPEN inactive. D7 sense remains provisional. The cassette supplies D6.
 const IDLE_PINS = 0;
@@ -10,13 +10,7 @@ export function readPort(m: SamCoupeMachine, port: number, t: number): number {
   const { asic, memory, keyboard } = m;
   const high = (port >> 8) & 255;
   switch (port & 255) {
-    case 0xf8: {
-      const y = Math.floor(time / LINE) - 68;
-      // HPEN continues into the lower border. Disk software waits for
-      // row 192 before changing VMPR. The pre-picture level is provisional.
-      if (high & 1) return y >= 0 ? y : 255;
-      return ((time % LINE - 128) & 0xfc) | (asic.borderIndex & 1);
-    }
+    case 0xf8: return asic.readPen(!!(high & 1), time);
     case 0xf9:
       m.keyboardRead = true;
       return asic.status(time) | (keyboard.scan(high) & 0xe0);
@@ -53,17 +47,15 @@ export function writePort(m: SamCoupeMachine, port: number, value: number, t: nu
       memory.page(memory.lmpr, value);
       break;
     case 0xfc:
-      asic.flush(t);
-      asic.vmpr = value & 127;
+      asic.setVideo(value & 127, asic.border, t);
       break;
     case 0xfe:
-      if ((asic.border ^ value) & 0xa7) asic.flush(t);
       if ((asic.border ^ value) & 0x10) {
         m.advanceSound(t);
         m.speakerChanged = true;
       }
       if ((asic.border ^ value) & 8) m.cassette.recorder.observe((value >> 3) & 1, m.busTime(t));
-      asic.border = value;
+      asic.setVideo(asic.vmpr, value, t);
       break;
     case 0xff:
       m.advanceSound(t);

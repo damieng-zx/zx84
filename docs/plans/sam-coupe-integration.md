@@ -287,6 +287,41 @@ and 5.561 MHz with video off. These are guest throughput estimates.
 The clock remains 6 MHz. The [raster tests](../../tests/sam-coupe/hardware.test.ts)
 cover the group boundaries without requiring any disk images.
 
+### Beam reads and display timing checks
+
+The [display bus tests](../../tests/sam-coupe/display-bus.test.ts) run a
+synthetic Mode 3 program. Its LINE handler schedules the next row, samples
+HPEN and changes CLUT entry 0. One frame should record rows 0–191 exactly
+once and show alternating single dots. The second index changes from 1
+to 2 when display fetches cross the 16 KiB boundary at row 128. In the
+current model, relative to each LINE compare, the next LINE write finishes
+at T40, the HPEN sample lands at T63 and the CLUT write finishes at T96.
+These phases are observations for comparison with hardware.
+
+LPEN bit 0 follows the output CLUT address, including the final four T of
+the picture across the line boundary. The first of the two dots per T is
+a provisional choice. Effective SOFF freezes both coordinates until the
+screen is enabled. This can happen by changing VMPR with BORDER bit 7
+already set. A disabled screen adds the held coordinates to the ASIC
+snapshot section. Older saves without them load with zero coordinates.
+
+With MGT 3.0 and 512K, these samples had constant accepted interrupt
+counts per frame. The counts include FRAME whenever the guest accepted
+it. The demos polled HPEN. The LPEN checks use synthetic inputs.
+
+| Disk and screen | Mode at sample start | Frames sampled | Accepted INT per frame |
+| --- | --- | ---: | ---: |
+| Solar Flare menu | 3 | 50 | 3 |
+| The Entropy Experience startup text | 3 | 70 | 0 |
+| SCPDSA menu | 3 | 50 | 8 |
+| Kinetik credits | 3 | 70 | 2 |
+| Big Scroller | 4 | 60 | 16 |
+| Scrolly Bars and Bouncy Balls | 4 with Mode 2 splits | 60 | 97 |
+
+FIDZI's video toggle changed RAM throughput only in modes 3 and 4. The
+Mode 1 and 2 results stayed constant for both memory sources. These
+checks cover guest behaviour without establishing physical WAIT phase.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.
