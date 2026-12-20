@@ -176,6 +176,44 @@ for single-volume TD0 disks. Validate that they fit extended DSK on import.
 The [structured disk tests](../../tests/sam-coupe/structured-disks.test.ts)
 cover mixed sectors, corrupt input, snapshots and export.
 
+### Distinguishing media failures from controller faults
+
+For a standard SAMDOS image, follow each directory entry through its
+510-byte payloads and two-byte links. Compare the chain against the
+sector count, allocation bitmap and length in the nine-byte file header.
+Check the final link, reject loops and check for sectors shared by files.
+These are offline diagnostics. Custom formats need their own interpretation.
+
+The following checks used MGT 3.0 and separate local copies. None of the
+reconstructed files or media belong in the repository.
+
+- The raw and SAD versions of **TransDisk & GameDOS** have identical
+  sector contents. After cylinder 5, sector 10 the bootstrap requests
+  cylinder 180. The link encodes cylinder 52 on head 1. Exchanging the
+  last 11 DOS sectors with 11 data sectors on head 0 and updating the
+  links, starting addresses and bitmaps preserves all 53 file payloads.
+  F9 then reaches the target disk prompt on 512K with the One Meg pack.
+  Keep the physical seek and the filesystem's side encoding separate.
+- The **Haxagonia** loader requests `hscr`. A SamCo birthday compilation
+  has that screen alongside identical `hinit` and `hprgdemo` files.
+  Adding only the missing screen restored the title and main menu.
+- **NET 23** has a 12,274-byte run of alternating `0F 0E` in the compressed
+  TD0 stream at byte offset 539,648. The intact prefix contains 1,426
+  sectors with valid data checksums. Of 42 directory entries, 39 have
+  complete chains and matching bitmaps. The three incomplete files are
+  `Back2_9`, `Back2_10` and `back2_11`. A separate copy with compacted
+  entries and a slideshow limit of 39 read all 37 pictures and wrapped
+  to the first. Keep normal TD0 import strict.
+- With no usable directory, scanning for complete, disjoint SAM file
+  chains found 41 candidates on **Sam Adventure System v1.2**, 13 on
+  **PC2SAM Disk 6** and 28 on **Pictures & Demos**. File chains alone
+  cannot establish original filenames, autorun settings or which files
+  had been deleted. Using v1.0 metadata as a guide recovered both
+  Adventure System menu options. Disk 6's surviving BASIC loader and
+  Disk 5's matching title data allowed a partial slideshow to cycle
+  through 11 surviving pictures with the **1** key. The filenames and
+  positions of three missing pictures remain inferred.
+
 ### Cassette
 
 The [cassette](../../src/machines/sam-coupe/cassette.ts) clocks the shared

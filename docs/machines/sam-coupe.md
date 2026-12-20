@@ -73,8 +73,18 @@ its controller.
   stops, then enter `RUN`. The **SNA to SAM converter** also accepts `RUN`
   after its statement error.
 - **Pickasso's Gfx** has a broken menu file. After the end-of-file error,
-  try `LOAD "lobo" SCREEN$` or `LOAD "samcoupe" SCREEN$`. The unfinished
-  **Capricorn disk 3** can load `LOAD "cube"` after the menu fails.
+  try `LOAD "lobo" SCREEN$` or `LOAD "samcoupe" SCREEN$`.
+- **Capricorn disk 3** is unfinished. From a fresh start, type `BOOT 1`,
+  wait for `0 OK`, then enter `LOAD "menu"` to open Program Manager.
+  If the intro already stopped on a black screen, `LOAD "cube"` opens
+  the cube demo directly.
+- **TransDisk & GameDOS** needs 512K internal RAM and the **1 MiB RAM expansion**.
+  Boot MasterDOS 2.3 with `BOOT 1`, swap in TransDisk and enter
+  `LOAD "auto"`. Stop at the target disk prompt unless you intend to
+  write a disk.
+- **SAM Adventure System Test Disk** contains a template that tries to
+  load `GAME  .CMP` (two spaces). Supply a compiled adventure under that
+  name. The separate v1.0 disk includes `SPAMCO.CMP` and its graphics.
 - A loader can set all colours to black before a missing file or a BASIC
   error stops it. Check **BASIC Listing** for the requested filename.
   Some disks also need expansion RAM or a peripheral such as a sampler.
