@@ -442,6 +442,53 @@ T48 or T56, well before the next fetch. None of the six windows changed
 the HMPR quartet or screen disable state. The diagnostic covers these
 otherwise untested transitions.
 
+### LINE pulse width and STATUS at frame wrap
+
+An IN can start in the last instruction of a frame and sample STATUS in
+the next one. The port sees wrapped time before the frame loop resets
+the comparator. Test both ends of the active LINE interval. Otherwise
+a sample at T7 can appear to precede the previous pulse's trailing edge
+and incorrectly report LINE alongside FRAME.
+
+In 50 frames of Solar Flare's menu, 24 reads of `$F7F9` crossed this
+boundary. Each now returns `$F7` instead of `$F6` with keys idle. Across
+all six windows, those were the only changed values in 41,734 STATUS
+reads. The interrupt timings, port writes and rendered dots matched
+before and after the fix. The [interrupt tests](../../tests/sam-coupe/interrupts.test.ts)
+include a synthetic IN starting at T119804 and sampling at T7.
+
+| Scene | Frames | FRAME entries | LINE entries | Latest LINE acceptance | Latest active LINE read |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Solar Flare menu | 50 | 50 | 100 | T11 | T63 |
+| The Entropy Experience startup | 70 | 0 | 0 | — | — |
+| SCPDSA menu | 50 | 50 | 350 | T25 | T79 |
+| Big Scroller | 60 | 0 | 960 | T22 | T63 |
+| Scrolly Bars and Bouncy Balls | 60 | 120 | 5,700 | T22 | T63 |
+| Kinetik credits | 70 | 70 | 70 | T13 | T63 |
+
+Times are relative to the LINE compare. Count entries separately from
+pulses. Scrolly Bars and Bouncy Balls re-enables interrupts in time to
+accept the same FRAME pulse twice, plus 95 distinct LINE pulses per frame.
+A pulse that expires during EI's delay produces no deferred entry.
+
+The demos alone cannot distinguish a LINE duration of 120 T from 128 T.
+For a closer check, boot `linePulseDisk()` from
+[raster-disk.ts](../../tests/sam-coupe/raster-disk.ts) with F9. Each
+handler reads STATUS at T39 and requests the next row at T80, then
+samples bit 0 twice. Green on even dots means the earlier sample was
+active. Red means the later sample was idle. Odd dots stay grey.
+
+| Picture rows | Earlier / later sample | Red span | Green span |
+| --- | --- | --- | --- |
+| 0–63 and 128–191 | T119 / T135 | 136–279 | 280–327 |
+| 64–127 | T127 / T151 | 168–311 | 312–359 |
+
+At the predicted sampling times, seeing both colours in all bands
+bounds the width to 128–135 T inclusive. A 120 T pulse loses green in
+the middle band. Check the actual I/O strobes, INT and sync on a board
+before inferring a physical width. The 128 T LINE duration and write
+ordering exactly at the comparator remain provisional.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.

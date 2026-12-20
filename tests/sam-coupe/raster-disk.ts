@@ -121,3 +121,24 @@ export function registerDisk(): Uint8Array {
   ], 0x1c0);
   return disk;
 }
+
+// Sample STATUS on either side of the provisional LINE trailing edge.
+// The later sample drives red and the earlier one drives green.
+export function linePulseDisk(): Uint8Array {
+  return rasterBoot([
+    0x0c, 0x21, 0, 0,                   // BC = 00F9, HL = 0
+    0xfb, 0x76, 0x18, 0xfd,             // EI / HALT / JR HALT
+  ], [
+    0xdb, 0xf9, 0xe6, 8, 0x20, 11,      // skip FRAME handler on LINE
+    0xaf, 0x6f, 0xd3, 0xf9,             // clear L and request row 0
+    0x3e, 8, 0x3d, 0x20, 0xfd,          // wait past FRAME pulse
+    0xfb, 0xc9,                         // EI / RET
+    0x2c, 0x7d, 0xd3, 0xf9,             // request next row during this pulse
+    0x3d, 0xcb, 0x77, 0x28, 3, 0, 0, 0, // test current row bit 6, JR Z over three NOPs
+    0xed, 0x50, 0xed, 0x78, 0x0d,       // IN D,(C) / IN A,(C) / DEC C
+    0x0f, 0x9f, 0xe6, 0x22, 0xed, 0x79, // red if LINE released
+    0x7a, 0x0f, 0x9f, 0x2f, 0xe6, 0x44, // green if LINE was still asserted
+    0xed, 0x79, 0xed, 0x61,             // output sample, restore black
+    0x0c, 0xfb, 0xc9,                   // INC C / EI / RET
+  ]);
+}

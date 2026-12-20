@@ -7,6 +7,7 @@ export const FRAME = 312 * LINE;
 export const WIDTH = 624;
 export const HEIGHT = 288;
 const FIRST_LINE = 68;
+const LINE_PULSE = 128; // provisional width in T-states
 const FIRST_FETCH = FIRST_LINE * LINE + 128;
 const BLACK = 0xff000000;
 // The row buffer holds CLUT indices 0–15, Mode 3 pairs 16–19 or blank.
@@ -78,10 +79,13 @@ export class SamAsic {
   status(t: number): number {
     // Keep an asserted pulse alive even if the handler reprograms LINE.
     if (t >= this.lineStart) {
-      this.lineEnd = this.lineStart + 128;
+      this.lineEnd = this.lineStart + LINE_PULSE;
       this.lineStart = FRAME;
     }
-    return 0x1f ^ (t < 128 ? 8 : 0) ^ (t < this.lineEnd ? 1 : 0);
+    // An IN can sample the next frame before beginFrame runs. Its wrapped
+    // time must be inside both edges of the pulse to assert LINE.
+    const line = t < this.lineEnd && t >= this.lineEnd - LINE_PULSE;
+    return 0x1f ^ (t < 128 ? 8 : 0) ^ (line ? 1 : 0);
   }
 
   setLine(value: number, t: number): void {

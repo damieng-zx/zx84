@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
-import { fetchRaceDisk, rasterDisk, registerDisk } from './raster-disk.ts';
+import { fetchRaceDisk, linePulseDisk, rasterDisk, registerDisk } from './raster-disk.ts';
 
 // Populate the same cache as the headless host with
 // pnpm exec tsx tools/machine-images.ts screen sam-coupe
@@ -38,6 +38,26 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
       expect(mismatch, 'first differing dot on frame ' + frame + ' row ' + y).toBe(-1);
     }
   }
+
+  it.each(models)('samples LINE around the trailing edge on every Mode 3 row on %s', async model => {
+    const m = await bootDisk(model, linePulseDisk());
+    // Red marks a released second sample. Green marks an active first
+    // sample. The two paths straddle T128 at T119/135 and T127/151.
+    const rows = [200, 216, 200].map(strobe => {
+      const first = (strobe - 132) * 2;
+      const row = new Uint32Array(512);
+      for (let x = 0; x < 512; x += 2) {
+        row[x] = x < first || x >= first + 192 ? 0xff000000 : x < first + 144 ? 0xff0000db : 0xff00db00;
+        row[x + 1] = 0xff242424;
+      }
+      return row;
+    });
+    for (let frame = 0; frame < 2; frame++) {
+      m.runUntil(1);
+      checkPicture(m, frame, rows);
+    }
+    m.destroy();
+  }, 15_000);
 
   it.each(models)('separates output and fetch timing at the same Mode 3 strobe on %s', async model => {
     const m = await bootDisk(model, registerDisk());
