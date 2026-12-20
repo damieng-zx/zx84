@@ -398,6 +398,50 @@ T76311 missed it by seven T. The display bus tests reproduce these
 cases with synthetic instructions. The replay checks consistency with
 the chosen timing model. Absolute phase still needs a hardware trace.
 
+### Comparing register delays at the same beam position
+
+The local specification's V2 experiment separates output changes from
+fetch changes. Boot `registerDisk()` from [raster-disk.ts](../../tests/sam-coupe/raster-disk.ts)
+with F9. The starting pattern alternates red and green dots. A single
+LINE handler executes the same pair of OUT instructions on every row,
+selecting the port and values from a table. The first OUT completes at
+line T256 in ZX84. The second follows five NOPs later.
+
+| Rows | Change | Restore | Predicted effect in picture dots (inclusive) |
+| --- | --- | ---: | --- |
+| 0–31 | CLUT entry 0 | T320 | Solid green at 248–375 |
+| 32–63 | HMPR quartet | T320 | Solid green at 248–375 |
+| 64–95 | VMPR page pair | T320 | Solid green at 256–383 |
+| 96–127 | VMPR Mode 3 to 4 | T320 | Solid green at 256–383 |
+| 128–159 | BORDER screen disable | T288 | Black at 248–319 |
+| 160–191 | VMPR bit 0 only | T320 | Alternating dots throughout |
+
+At two dots per T, the current output position is 2 × (256 − 132) = 248.
+A group fetched at T256 reaches the output four T later at dot 256.
+Screen disable shortens the instruction sequence by freeing RAM slots.
+At T288 the first enabled fetch starts, with visible output at T292.
+The [display bus tests](../../tests/sam-coupe/display-bus.test.ts)
+also sweep each operation over the 32 group starts without firmware.
+
+For a physical comparison capture the two I/O strobes, WAIT, horizontal
+sync and RGB. Check the eight-dot displacement between bands separately
+from the absolute horizontal position. Record whether the last band
+stays unchanged. These predictions still need hardware confirmation.
+
+A separate replay of the six demo windows (360 frames, 512K) held CPU
+and memory timings fixed and delayed CLUT writes by four T. Only Big
+Scroller changed, with 144,728 border dots and 46 picture dots affected.
+All 46 fell in the last eight dots of row 191 across six frames. A write
+to pen 0 at T99840 coincides with the start of interval 260, while the
+last picture dots are leaving the ASIC. The ROM-free regression includes
+the case where pen 1 occupies the first two of those dots.
+
+Delaying VMPR alone by one eight-T fetch group had no visible effect.
+All 120 changes in Scrolly Bars and Bouncy Balls landed at line T40,
+T48 or T56, well before the next fetch. None of the six windows changed
+the HMPR quartet or screen disable state. The diagnostic covers these
+otherwise untested transitions.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.

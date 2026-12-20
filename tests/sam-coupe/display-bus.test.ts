@@ -101,6 +101,66 @@ describe('SAM display bus', () => {
     m.destroy();
   });
 
+  it('sweeps six register changes across all 32 fetch positions in Mode 3', () => {
+    const m = board(Array.from({ length: 192 }, () => [0xed, 0x51]).flat()); // OUT (C),D
+    for (const page of [0, 1]) m.memory.ram[page].fill(0x11);
+    for (const page of [2, 3]) m.memory.ram[page].fill(0x55);
+    writePort(m, 0xf8, 0x22, 0);
+    for (const pen of [1, 4, 5]) writePort(m, (pen << 8) | 0xf8, 0x44, 0);
+
+    const red = 0xff0000db, green = 0xff00db00;
+    const probes = [
+      { port: 0xf8, value: 0x44, restore: 0x22, delay: 0, colour: green },
+      { port: 0xfb, value: 0x20, restore: 0, delay: 0, colour: green },
+      { port: 0xfc, value: 0x42, restore: 0x40, delay: 4, colour: green },
+      { port: 0xfc, value: 0x60, restore: 0x40, delay: 4, colour: green },
+      { port: 0xfe, value: 0x80, restore: 0, delay: 0, colour: black },
+      { port: 0xfc, value: 0x41, restore: 0x40, delay: 0, colour: null },
+    ];
+    const dots = new Uint32Array(m.pixels.buffer);
+    for (let y = 0; y < 192; y++) {
+      const { port, value, restore, delay, colour } = probes[y % 6];
+      const line = (68 + y) * 384;
+      const phase = 128 + Math.floor(y / 6) * 8;
+      m.cpu.bc = port;
+      m.cpu.d = value;
+      m.cpu.tStates = line + phase - 12;
+      m.cpu.step();
+      expect(m.cpu.tStates).toBe(line + phase);
+      writePort(m, port, restore, line + 416); // after the last border dot
+
+      // Output begins at T132. At the T128 strobe only the border has
+      // reached the DAC. The last group spans the counter wrap at T384.
+      const edge = (phase + delay - 132) * 2;
+      const start = (48 + y) * 624 + 56;
+      const mismatch = dots.subarray(start, start + 512).findIndex((dot, x) => {
+        const normal = x & 1 ? green : red;
+        return dot !== (x >= edge && colour !== null ? colour : normal);
+      });
+      expect(mismatch, 'first differing dot on row ' + y + ' at T' + phase).toBe(-1);
+    }
+    m.destroy();
+  });
+
+  it('applies the Big Scroller palette edge to the last eight dots before the bottom border', () => {
+    const m = board([0xed, 0x51]); // OUT (C),D
+    writePort(m, 0xfc, 0x7e, 0);
+    writePort(m, 0x1f8, 0x7f, 0);
+    m.memory.ram[31].set([0, 0, 0x10, 0], 0x1ffc);
+    m.cpu.bc = 0x00f8;
+    m.cpu.d = 7;
+    // Request at T99832, commit at 260 * 384. Four T of picture
+    // remain, with the first doubled pixel using unaffected pen 1.
+    m.cpu.tStates = 99824;
+    m.cpu.step();
+    expect(m.cpu.tStates).toBe(99840);
+    m.asic.flush(119808);
+    const dots = new Uint32Array(m.pixels.buffer, (239 * 624 + 558) * 4, 12);
+    const grey = 0xff494949;
+    expect([...dots]).toEqual([black, black, white, white, grey, grey, grey, grey, grey, grey, grey, grey]);
+    m.destroy();
+  });
+
   it('samples the displayed CLUT address on LPEN, independent of the RGB value', () => {
     const m = board([0xdb, 0xf8, 0xdb, 0xf8]); // IN A,(F8) twice
     // Every pair in group 0 is index 1, group 2 is index 0. Both are black.

@@ -1,8 +1,12 @@
 // Standalone, DOS-free MGT diagnostic. The ROM loads track 4 sector 1
 // into C and enters at $8009. Only the SAM boot marker is required.
+function bootSector(disk: Uint8Array): Uint8Array {
+  return disk.subarray(40960, 40960 + 512);
+}
+
 function rasterBoot(start: number[], handler: number[]): Uint8Array {
   const disk = new Uint8Array(819200);
-  const boot = disk.subarray(40960, 40960 + 512);
+  const boot = bootSector(disk);
   boot.set([0x42, 0x4f, 0x4f, 0xd4], 256); // BOOT
 
   boot.set([
@@ -70,4 +74,50 @@ export function fetchRaceDisk(): Uint8Array {
     0xe6, 31, 0x20, 4, 0x2c, 0x2c, 0x2c, 0x2c, // advance L at band edges
     0x31, 0xee, 0xbf, 0xfb, 0xc9,          // restore interrupt stack, EI / RET
   ]);
+}
+
+// Compare six different register writes with the same LINE handler.
+// Each table entry is a port (BC), restore value (E) and probe value (D).
+export function registerDisk(): Uint8Array {
+  const disk = rasterBoot([0xc3, 0x20, 0x81], [ // JP 8120
+    0xdb, 0xf9, 0xe6, 8, 0x20, 10,         // skip FRAME handler on LINE
+    0xaf, 0xd3, 0xf9,                      // request row 0
+    0x3e, 8, 0x3d, 0x20, 0xfd, 0xfb, 0xc9, // wait past FRAME pulse, EI / RET
+    0x3e, 1, 0xdb, 0xf8, 0x3c, 0xd3, 0xf9, // HPEN + 1 selects next LINE
+    0x3d, 0xe6, 0xe0, 0x0f, 0x0f, 0x0f,    // 4 * (row >> 5)
+    0xf6, 0xc0, 0x6f, 0x26, 0x81,          // HL = 81C0 + offset
+    0xf9, 0xc1, 0xd1, 0x31, 0xee, 0xbf,    // POP BC,DE from table, restore SP
+    0xed, 0x51, 0, 0, 0, 0, 0,             // OUT (C),D / five NOPs
+    0xed, 0x59, 0xfb, 0xc9,                // OUT (C),E / EI / RET
+  ]);
+  const boot = bootSector(disk);
+  // Patch the table from the boot-time mapping. Toggling bit 2 of
+  // the screen pair leaves bit 3 opposite to the boot code page.
+  boot.set([
+    0x3e, 0x82, 0xd3, 0xfe,                // disable while filling second pair
+    0xdb, 0xfc, 0xe6, 0x5e,                // original even Mode 3 VMPR
+    0x32, 0xca, 0x81, 0x32, 0xce, 0x81,    // save page and mode restore values
+    0x32, 0xd6, 0x81, 0x3c, 0x32, 0xd7, 0x81, // odd alias control
+    0x3d, 0xee, 0x20, 0x32, 0xcf, 0x81,    // same pair, Mode 4
+    0xee, 0x24, 0x32, 0xcb, 0x81,          // different pair, Mode 3
+    0xe6, 0x1e, 0xf6, 0x20, 0xd3, 0xfa,    // map second pair at 0000
+    0x21, 0, 0, 0x11, 1, 0, 0x01, 0xff, 0x5f,
+    0x36, 0x55, 0xed, 0xb0,                // fill with index 1
+    0xdb, 0xfb, 0x32, 0xc6, 0x81,          // retain code page during HMPR tests
+    0xf6, 0x20, 0x32, 0xc7, 0x81,          // select quartet 4
+    0x01, 0xf8, 0, 0x3e, 0x22, 0xed, 0x79, // pen 0 red
+    0x04, 0x3e, 0x44, 0xed, 0x79,          // pen 1 green
+    0x06, 4, 0xed, 0x79, 0x04, 0xed, 0x79, // pens 4 and 5 green
+    0x3e, 2, 0xd3, 0xfe,                   // enable display
+    0xfb, 0x76, 0x18, 0xfd,                // EI / HALT / JR HALT
+  ], 0x120);
+  boot.set([
+    0xf8, 0, 0x22, 0x44, // CLUT 0
+    0xfb, 0, 0, 0,       // HMPR quartet
+    0xfc, 0, 0, 0,       // VMPR page
+    0xfc, 0, 0, 0,       // VMPR mode
+    0xfe, 0, 2, 0x82,    // SOFF
+    0xfc, 0, 0, 0,       // VMPR bit 0
+  ], 0x1c0);
+  return disk;
 }

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
-import { fetchRaceDisk, rasterDisk } from './raster-disk.ts';
+import { fetchRaceDisk, rasterDisk, registerDisk } from './raster-disk.ts';
 
 // Populate the same cache as the headless host with
 // pnpm exec tsx tools/machine-images.ts screen sam-coupe
@@ -29,6 +29,36 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     return m;
   }
 
+  function checkPicture(m: SamCoupeMachine, frame: number, rows: Uint32Array[]) {
+    const dots = new Uint32Array(m.pixels.buffer);
+    for (let y = 0; y < 192; y++) {
+      const start = (y + 48) * 624 + 56;
+      const row = rows[Math.floor(y * rows.length / 192)];
+      const mismatch = row.findIndex((colour, x) => dots[start + x] !== colour);
+      expect(mismatch, 'first differing dot on frame ' + frame + ' row ' + y).toBe(-1);
+    }
+  }
+
+  it.each(models)('separates output and fetch timing at the same Mode 3 strobe on %s', async model => {
+    const m = await bootDisk(model, registerDisk());
+    const rows = Array.from({ length: 6 }, (_, band) => {
+      const row = new Uint32Array(512);
+      for (let x = 0; x < 512; x++) row[x] = x & 1 ? 0xff00db00 : 0xff0000db;
+      // Strobes at T256 and T320. Output starts at T132, fetch at T128.
+      if (band < 2) row.fill(0xff00db00, 248, 376); // CLUT and HMPR
+      else if (band < 4) row.fill(0xff00db00, 256, 384); // VMPR page and mode
+      // SOFF releases the bus. The restore moves to T288 and the first
+      // re-enabled fetch reaches the output at T292. Band 5 is the control.
+      else if (band === 4) row.fill(0xff000000, 248, 320);
+      return row;
+    });
+    for (let frame = 0; frame < 2; frame++) {
+      m.runUntil(1);
+      checkPicture(m, frame, rows);
+    }
+    m.destroy();
+  }, 15_000);
+
   it.each(models)('preserves short Mode 3 screen writes only at fetch time on %s', async model => {
     const m = await bootDisk(model, fetchRaceDisk());
     // For each band the fetch advances by 8 T, from T144 through T184.
@@ -41,15 +71,10 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
       if (band <= 3) row.fill(0xffffffff, left + 4, left + 8);
       return row;
     });
-    const dots = new Uint32Array(m.pixels.buffer);
     for (let frame = 0; frame < 2; frame++) {
       m.runUntil(1);
       expect(m.memory.readBlock(0, 24576).every(v => v === 0x11)).toBe(true);
-      for (let y = 0; y < 192; y++) {
-        const start = (y + 48) * 624 + 56;
-        const mismatch = rows[y >> 5].findIndex((colour, x) => dots[start + x] !== colour);
-        expect(mismatch, 'first differing dot on frame ' + frame + ' row ' + y).toBe(-1);
-      }
+      checkPicture(m, frame, rows);
     }
     m.destroy();
   }, 15_000);
@@ -63,14 +88,9 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
       row[x] = x < 24 || x >= 408 ? 0xff000000 : (x - 24) % 96 < 48 ? 0xff0000db : 0xff00db00;
       row[x + 1] = 0xff242424;
     }
-    const dots = new Uint32Array(m.pixels.buffer);
     for (let frame = 0; frame < 3; frame++) {
       m.runUntil(1);
-      for (let y = 0; y < 192; y++) {
-        const start = (y + 48) * 624 + 56;
-        const mismatch = row.findIndex((colour, x) => dots[start + x] !== colour);
-        expect(mismatch, 'first differing dot on frame ' + frame + ' row ' + y).toBe(-1);
-      }
+      checkPicture(m, frame, [row]);
     }
     m.destroy();
   }, 15_000);
