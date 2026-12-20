@@ -34,16 +34,21 @@ RAM. Only internal RAM can supply the display.
 
 ## Boot a disk
 
-1. Insert a bootable disk in **drive 1** using the Drives pane. The main Load
-   button also targets drive 1. For a test disk, use
-   [SAMDOS 2.0 from World of SAM](https://www.worldofsam.org/products/samdos).
-2. Press **Space** once if the startup bars are visible.
-3. At the BASIC cursor, press **Page Up** or **numpad 9** for SAM F9. You can
-   also type `BOOT` and press Enter. Mounting a disk leaves the running
-   program alone.
-4. Choose **Exit to BASIC** on the SAMDOS 2.0 distribution menu. The
-   shortcut is **L** or **M** depending on the release. Dismiss the bars
-   again with **Space**.
+Use **Load** or drop a bootable disk on ZX84 to start it automatically.
+This replaces the disk in **drive 1**, resets the SAM and sends Space
+and SAM F9 when the ROM is ready. Save any running work first.
+
+Use the **Drives** pane to swap disks during a program or insert a data
+disk. Drive swaps and disks restored on reload leave the machine running.
+A brief tip over the screen shows how to load the disk.
+
+1. To boot manually, put the bootable disk in **drive 1**. Press **Space**
+   once if the startup bars are visible.
+2. At the BASIC cursor, press **Page Up** or **numpad 9** for SAM F9. You can
+   also type `BOOT` and press Enter.
+3. On the [SAMDOS 2.0 distribution](https://www.worldofsam.org/products/samdos),
+   choose **Exit to BASIC** from the menu. The shortcut is **L** or **M**
+   depending on the release. Dismiss the bars again with **Space**.
 
 ### Choose one or two drives
 
@@ -253,9 +258,16 @@ for letters, numbers, arithmetic operators and double quotes.
 | Page Up | F9 (normally BOOT) |
 | Pause | BREAK (NMI) |
 
-The browser reserves the top-row function keys. Keyboard support currently
-covers common BASIC input. Some symbol chords and the clickable keyboard
-remain to be implemented.
+The browser reserves some function keys. Click the corresponding key on
+the right-hand pad or use the numeric keypad. On the on-screen keyboard,
+tap **Shift**, **Symbol** or **CNTRL** before the key to modify. Tap the
+modifier again to cancel.
+
+![SAM Coupé on-screen keyboard](../images/machines/sam-coupe-keyboard.png)
+
+The layout follows the [SAM Coupé photograph](https://www.samcoupe.com/2021k/sam1.jpg)
+and the [Centre for Computing History close-up](https://www.computinghistory.org.uk/userdata/images/large/99/37/product-119937.jpg).
+The case is shortened to fit under the display.
 
 ## Hardware and limits
 

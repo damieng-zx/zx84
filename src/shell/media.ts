@@ -41,7 +41,7 @@ import {
 import { setTranscribeMode, transcribeMode } from '@/state/activity-state.ts';
 import { setViewedPicture } from '@/state/display-state.ts';
 import { machine, romData, setStatus, romManager } from '@/shell/context.ts';
-import { unpause } from '@/shell/lifecycle.ts';
+import { autoBootLoad, unpause } from '@/shell/lifecycle.ts';
 import { downloadFile } from '@/shell/download.ts';
 import { reflectPeripheralMount, restorePeripheralDrives } from '@/shell/peripheral-drives.ts';
 
@@ -167,10 +167,8 @@ export function saveMenuItems(): SaveMenuItemView[] {
 }
 
 export interface LoadOptions {
-  /** Boot what was just mounted, where that makes sense: a Beta Disk (.trd/.scl)
-   *  in drive A is run through TR-DOS. Set by the Load button and drag-and-drop,
-   *  where the user is opening a program; not by a drive's own insert, which only
-   *  swaps media under a running machine, nor by the library, which boots its own. */
+  /** Load and drop request a boot when the mounted device supports it.
+   *  Drive inserts only swap media. The library handles its own boot. */
   autoBoot?: boolean;
   /** The file was already re-dispatched once after its drive was set to the
    *  model it needs (MountResult.needsDriveModel); not to be tried again. */
@@ -225,6 +223,7 @@ async function reflectMount(
   }
   const m = machine;
   const persistMedia = m.descriptor.ui.persistMedia;
+  let message = result.message;
   const target = result.target ?? '';
   if (target === 'tape') {
     batch(() => {
@@ -245,6 +244,14 @@ async function reflectMount(
     if (unit === 0) bootDiskPhantom = false;
     u.setInfo(m.services.disks?.image?.(target) ?? null);
     u.setName(filename);
+    const hint = m.descriptor.ui.builtinDriveHints?.[unit];
+    if (unit === 0 && options.autoBoot && result.bootOnOpen && m.armBootTrap) {
+      // Reset clears the last-file entry, so boot before persisting this disk.
+      autoBootLoad('disk');
+      message = `Booting ${filename}…`;
+    } else if (hint) {
+      message = hint;
+    }
     if (persistMedia) {
       if (unit === 0) persistLastFile(data, filename);
       persistDisk(unit, data, filename, m.kind);
@@ -266,7 +273,7 @@ async function reflectMount(
       unpause();
     }
   }
-  setStatus(result.message);
+  setStatus(message);
 }
 
 /**
@@ -588,6 +595,14 @@ export function captureBuiltinDisks(): CarriedDisk[] {
   return out;
 }
 
+/** Show just one tip when several drives return together, preferring the boot drive. */
+export function restoredDiskHint(): string | undefined {
+  const hints = machine?.descriptor.ui.builtinDriveHints;
+  if (!hints) return;
+  const drives = machine?.services.disks?.drives;
+  return hints.find((hint, i) => hint && drives?.some(d => d.id === DISK_UNITS[i]?.id && d.loaded));
+}
+
 /** Put `carried` back into the rebuilt machine's drives, and back on the pane.
  *  Drives the new model has not got (the 8512's B: on an 8256) are dropped. */
 export function restoreBuiltinDisks(carried: readonly CarriedDisk[]): void {
@@ -601,6 +616,8 @@ export function restoreBuiltinDisks(carried: readonly CarriedDisk[]): void {
     u.setInfo(disks.image?.(c.id) ?? null);
     u.setName(c.name);
   }
+  const hint = restoredDiskHint();
+  if (hint) setStatus(hint);
 }
 
 // ── Drives set up one at a time (ui.driveModels) ──────────────────────────
@@ -977,6 +994,8 @@ export async function restoreMedia(): Promise<void> {
     }
 
     await restorePeripheralDrives(disks);
+    const hint = machine === m && restoredDiskHint();
+    if (hint) setStatus(hint);
   }
 }
 

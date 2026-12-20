@@ -36,7 +36,7 @@ export class SamDisks implements DiskService, MediaService {
         data = await gunzip(data, /\.sdf$/i.test(name) ? SAM_SDF_BYTES : MAX_SAM_RAW_BYTES);
       }
       this.insert(IDS[i], data, name);
-      return { ok: true, target: IDS[i], message: `Drive ${i + 1}: ${name}` };
+      return { ok: true, target: IDS[i], bootOnOpen: i === 0, message: `Drive ${i + 1}: ${name}` };
     } catch (error) {
       return { ok: false, message: 'Disk error: ' + (error as Error).message };
     }
@@ -46,12 +46,14 @@ export class SamDisks implements DiskService, MediaService {
     const i = unit(id);
     if (!this.m.drives[i]) throw new Error('SAM drive ' + (i + 1) + ' is not fitted');
     const image = media instanceof Uint8Array ? parseSamDisk(media, name) : media;
+    if (i === 0) this.m.keyboard.cancelDiskBoot();
     this.m.drives[i].mount(image);
     this.names[i] = name;
   }
 
   eject(id: string): void {
     const i = unit(id);
+    if (i === 0) this.m.keyboard.cancelDiskBoot();
     this.m.drives[i]?.mount(null);
     this.names[i] = '';
   }

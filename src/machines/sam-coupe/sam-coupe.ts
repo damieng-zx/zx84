@@ -132,6 +132,10 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.display?.setViewport(x, y, WIDTH - 2 * x, HEIGHT - 2 * y);
   }
 
+  armBootTrap(kind: string): void {
+    if (kind === 'disk' && this.drives[0].image) this.keyboard.armDiskBoot();
+  }
+
   reset(): void {
     this.stop();
     this.cpu.reset();
@@ -341,6 +345,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     }
     this.advanceMedia();
     this.asic.flush(FRAME);
+    this.keyboard.advanceDiskBoot(this.keyboardRead);
     this.sound.finishFrame((this.asic.border >> 4) & 1, this.speedMultiplier !== 1 || this.loadingTurbo);
     this.needsDisplay = true;
   }

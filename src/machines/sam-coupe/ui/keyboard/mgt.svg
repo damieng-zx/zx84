@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 82 30" fill="#172052">
+  <title>MGT · Miles Gordon Technology plc</title>
+  <!-- The letters are the unprinted parts of the badge. -->
+  <path d="M0 0H25L12.6 21.5ZM26.5 0H28.5L16.1 21.5H14.1Z"/>
+  <path d="M33 0H39.6L33 11.6ZM21 21.5L28.5 9.2V21.5ZM34 21.5L41 9.1V21.5Z"/>
+  <path d="M44.7 0H49.8Q46.6 1.6 44.7 5ZM44.7 21.5V17Q46.8 20 50.2 21.5Z
+    M58.5 0H62.5V2.1Q61 1 58.5 0ZM59 21.5Q65 18.9 65 10.5H54V14.4H59
+    C56.3 18.9 49.2 17.3 49.2 11.1C49.2 5.2 56.8 3.6 59.1 8H65V5H69.3V21.5Z"/>
+  <path d="M74.8 5H80V0H82V21.5H74.8Z"/>
+  <path fill="#b53126" d="M41 18H44.7V21.5H41ZM55 18H58.5V21.5H55ZM69.8 18H73.5V21.5H69.8Z"/>
+  <text x="13" y="28" font-family="Arial,sans-serif" font-weight="700" font-size="4.4" textLength="68" lengthAdjust="spacingAndGlyphs">MILES GORDON TECHNOLOGY plc</text>
+</svg>

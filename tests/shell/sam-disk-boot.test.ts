@@ -1,0 +1,82 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
+import { setMachine } from '@/shell/context.ts';
+import { loadFile, restoreMedia } from '@/shell/media.ts';
+import { currentDiskName } from '@/state/disk-state.ts';
+import { statusText } from '@/state/machine-state.ts';
+import { rasterDisk } from '../sam-coupe/raster-disk.ts';
+
+vi.mock('@/store/persistence.ts', async (original) => ({
+  ...(await original<typeof import('@/store/persistence.ts')>()),
+  persistDisk: vi.fn(),
+  persistLastFile: vi.fn(),
+  restoreDisk: async (unit: number) => ({ data: rasterDisk(), name: unit ? 'second.mgt' : 'restored.mgt' }),
+  restoreTape: async () => null,
+}));
+
+const rom = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
+
+describe.each(['sam-coupe-256', 'sam-coupe-512'] as const)('%s disk loading', model => {
+  let m: SamCoupeMachine;
+  beforeEach(() => {
+    m = new SamCoupeMachine(model);
+    setMachine(m);
+    m.reset();
+  });
+  afterEach(() => {
+    m.destroy();
+    setMachine(null);
+  });
+
+  it.skipIf(!existsSync(rom))('starts a disk opened with Load or drop through the ROM boot vector', async () => {
+    m.loadROM(new Uint8Array(readFileSync(rom)));
+    m.runUntil(200);
+    const disk = rasterDisk();
+    await loadFile(disk, 'raster.mgt', undefined, { autoBoot: true });
+    expect(m.frameNumber).toBe(0);
+    m.breakpoints.add(0x8009);
+    m.runUntil(400);
+    expect(m.cpu.pc).toBe(0x8009);
+    expect(m.memory.readBlock(0x8000, 512)).toEqual(disk.slice(40960, 41472));
+    expect(m.keyboard.scan(0x7f) & 1).toBe(1); // Space
+    expect(m.keyboard.scan(0xfb) & 128).toBe(128); // F9
+  });
+
+  it('cancels pending boot keys when a disk is swapped or ejected', async () => {
+    for (const action of ['swap', 'eject']) {
+      await loadFile(rasterDisk(), 'first.mgt', undefined, { autoBoot: true });
+      const keyboard = m.keyboard;
+      for (let i = 0; i < 4; i++) keyboard.advanceDiskBoot(true);
+      expect(keyboard.scan(0x7f) & 1).toBe(0);
+      if (action === 'swap') await loadFile(rasterDisk(), 'replacement.mgt', 0);
+      else m.services.disks!.eject('a');
+      expect(keyboard.scan(0x7f) & 1).toBe(1);
+      for (let i = 0; i < 30; i++) {
+        keyboard.advanceDiskBoot(true);
+        expect(keyboard.scan(0xfb) & 128).toBe(128);
+      }
+    }
+  });
+
+  it('leaves the running program alone for manual inserts, drive 2 and failed loads', async () => {
+    m.runUntil(3);
+    await loadFile(rasterDisk(), 'swap.mgt', 0);
+    expect(statusText()).toContain('Page Up');
+    expect(statusText()).toContain('BOOT');
+    await loadFile(rasterDisk(), 'data.mgt', 1, { autoBoot: true });
+    expect(statusText()).toContain('d2:');
+    await loadFile(new Uint8Array(12), 'bad.mgt', undefined, { autoBoot: true });
+    expect(currentDiskName()).toBe('swap.mgt');
+    expect(m.frameNumber).toBe(3);
+  });
+
+  it('prefers the boot tip when both disks return without resetting the machine', async () => {
+    m.runUntil(3);
+    await restoreMedia();
+    expect(currentDiskName()).toBe('restored.mgt');
+    expect(statusText()).toContain('Space');
+    expect(m.frameNumber).toBe(3);
+  });
+});

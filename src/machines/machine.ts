@@ -541,6 +541,8 @@ export interface MachineUiCapabilities {
   /** Labels of the built-in drives in order, where they are not A:, B:, C:,
    *  D: (the Atari's D1: to D4:). */
   readonly builtinDriveLabels?: readonly string[];
+  /** Brief loading tips for inserted or restored built-in disks, in drive order. */
+  readonly builtinDriveHints?: readonly string[];
   /** Models a built-in drive can be set to, offered in each drive's Model
    *  sub-menu. A machine that lists these also adds and removes drives one at
    *  a time (the drive list, not a separate count, says how many are fitted),
@@ -786,6 +788,8 @@ export interface MountResult {
   readonly ok: boolean;
   /** Device the media actually landed in (when ok). */
   readonly target?: MediaTargetId;
+  /** Allow Load and drop to reset and arm the disk boot keys for this mount. */
+  readonly bootOnOpen?: boolean;
   /** Human status line ("Disk A: loaded: game.dsk" / error text). */
   readonly message: string;
   /** Set when the mount triggered a host.requestModel() rebuild (e.g. a 128K
@@ -1269,6 +1273,12 @@ export interface InputService {
   /** Returns true when the event was consumed (shell then preventDefaults). */
   keyDown(e: HostKeyEvent): boolean;
   keyUp(e: HostKeyEvent): boolean;
+  /** Active-low contact rows for an on-screen keyboard. Pointer holds have
+   *  separate ownership from physical keys and typed text. */
+  readonly keyMatrix?: {
+    readonly rows: ArrayLike<number>;
+    setKey(row: number, bit: number, down: boolean): void;
+  };
   /** Release everything (window blur). */
   releaseAll(): void;
   /**

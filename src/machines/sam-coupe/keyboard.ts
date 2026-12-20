@@ -1,7 +1,7 @@
 import type { HostKeyEvent, InputService } from '@/machines/machine.ts';
 
 // In column order, low five contacts on FE and the other three on F9.
-const rows = [
+export const samKeyRows = [
   ['Shift', 'z', 'x', 'c', 'v', 'F1', 'F2', 'F3'],
   ['a', 's', 'd', 'f', 'g', 'F4', 'F5', 'F6'],
   ['q', 'w', 'e', 'r', 't', 'F7', 'F8', 'F9'],
@@ -11,9 +11,10 @@ const rows = [
   ['Enter', 'l', 'k', 'j', 'h', ';', ':', 'Edit'],
   [' ', 'Symbol', 'm', 'n', 'b', ',', '.', 'Inv'],
   ['Control', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
-];
+] as const;
+export type SamKey = typeof samKeyRows[number][number];
 const contacts = new Map<string, number>();
-rows.forEach((row, r) => row.forEach((name, c) => contacts.set(name, r * 8 + c)));
+samKeyRows.forEach((row, r) => row.forEach((name, c) => contacts.set(name, r * 8 + c)));
 
 const physical: Record<string, string> = {
   ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Control', ControlRight: 'Control',
@@ -29,12 +30,50 @@ const shifted: Record<string, string> = {
 export class SamKeyboard implements InputService {
   readonly mouse = null;
   private readonly matrix = new Uint8Array(9).fill(255);
+  readonly keyMatrix = {
+    rows: this.matrix,
+    setKey: (row: number, bit: number, down: boolean) => {
+      const key = samKeyRows[row]?.[bit];
+      if (!key) return;
+      const owner = 'screen:' + key;
+      if (down) this.press(owner, key);
+      else this.release(owner);
+    },
+  };
   private readonly holds = new Uint8Array(72);
   private readonly owners = new Map<string, number[]>();
   // Shift + '=' produces '+' on a PC. The SAM has a dedicated '+' key,
   // and Shift + '+' would produce '*'. Mask host Shift only for that chord.
   private readonly unshifted = new Set<string>();
   breakPending = false;
+  private bootFrame = -1;
+
+  armDiskBoot(): void {
+    this.cancelDiskBoot();
+    this.bootFrame = 0;
+  }
+
+  cancelDiskBoot(): void {
+    this.release('disk-boot');
+    this.bootFrame = -1;
+  }
+
+  // The RAM test takes longer on 512K. Wait for four consecutive frames
+  // of keyboard scans, then dismiss the bars and let BASIC initialise.
+  // Count emulated frames so turbo and pauses preserve the key timings.
+  advanceDiskBoot(scanned: boolean): void {
+    if (this.bootFrame < 0) return;
+    if (this.bootFrame < 4 && !scanned) {
+      this.bootFrame = 0;
+      return;
+    }
+    switch (++this.bootFrame) {
+      case 4: this.press('disk-boot', ' '); break;
+      case 8: this.release('disk-boot'); break;
+      case 24: this.press('disk-boot', 'F9'); break;
+      case 28: this.cancelDiskBoot(); break;
+    }
+  }
 
   scan(high: number): number {
     if (high === 255) return this.matrix[8];
@@ -96,12 +135,14 @@ export class SamKeyboard implements InputService {
   charUp(char: string): void { this.release('text:' + char); }
 
   reset(): void {
+    this.cancelDiskBoot();
     // A reset cancels pending text entry, leaving held physical keys down.
     for (const owner of this.owners.keys()) if (owner.startsWith('text:')) this.release(owner);
     this.breakPending = false;
   }
 
   releaseAll(): void {
+    this.bootFrame = -1;
     this.owners.clear();
     this.unshifted.clear();
     this.holds.fill(0);

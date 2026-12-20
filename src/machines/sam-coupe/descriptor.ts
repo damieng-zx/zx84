@@ -10,7 +10,7 @@ import { tapeExtensions } from './services/tape.ts';
 const ui: MachineUiCapabilities = {
   hiddenPanes: [
     'microdrive-panel', 'joystick-panel', 'mouse-panel',
-    'font-panel', 'sysvar-panel', 'keyboard-panel',
+    'font-panel', 'sysvar-panel',
   ],
   memoryLayout: true,
   peripherals: [{
@@ -23,6 +23,10 @@ const ui: MachineUiCapabilities = {
   builtinDisk: true,
   builtinDrives: 2,
   builtinDriveLabels: ['1', '2'],
+  builtinDriveHints: [
+    'Space at colour bars, then Page Up (F9) or BOOT',
+    'In SAMDOS, type LOAD "d2:filename"',
+  ],
   blankDisk: { label: 'Blank 800K MGT', name: 'blank.mgt', create: () => new Uint8Array(819200) },
   joystick: false,
   fixedJoystick: false,

@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BeamLog } from '@/debug/beam-log.ts';
 import { entryForModel } from '@/machines/registry.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 import {
-  attrDisk, beamDisk, fetchRaceDisk, interruptDisk, linePulseDisk, modeSweepDisk, rasterDisk, registerDisk,
+  attrDisk, beamDisk, blankingDisk, fetchRaceDisk, interruptDisk, linePulseDisk, modeSweepDisk, rasterDisk, registerDisk,
 } from './raster-disk.ts';
 
 // Populate the same cache as the headless host with
@@ -14,7 +15,7 @@ const path = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/
 describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
   const models = ['sam-coupe-256', 'sam-coupe-512'] as const;
 
-  async function bootDisk(model: typeof models[number], disk: Uint8Array) {
+  async function bootDisk(model: typeof models[number], disk: Uint8Array, expectedMode = 3) {
     const m = new SamCoupeMachine(model);
     m.loadROM(new Uint8Array(readFileSync(path)));
     m.reset();
@@ -27,18 +28,68 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
       m.runUntil(20);
     }
     m.runUntil(160);
-    expect(m.asic.mode).toBe(3);
+    expect(m.asic.mode).toBe(expectedMode);
     return m;
   }
 
   function checkPicture(m: SamCoupeMachine, frame: number, rows: Uint32Array[]) {
     const dots = new Uint32Array(m.pixels.buffer);
     for (let y = 0; y < 192; y++) {
-      const start = (y + 48) * 624 + 56;
       const row = rows[Math.floor(y * rows.length / 192)];
+      const start = (y + 48) * 624 + (624 - row.length) / 2;
       const mismatch = row.findIndex((colour, x) => dots[start + x] !== colour);
       expect(mismatch, 'first differing dot on frame ' + frame + ' row ' + y).toBe(-1);
     }
+  }
+
+  for (const control of [false, true]) {
+    const port = control ? 'CLUT 0' : 'BORDER';
+    it.each(models)(`sweeps ${port} pulses through the right border in Modes 3, 4 and 2 on %s`, async model => {
+      const m = await bootDisk(model, blankingDisk(control), 2);
+      const log = m.beamLog = new BeamLog(256);
+      m.portLogPorts.add(control ? 0xf8 : 0xfe);
+      const strobes: number[] = [];
+      const red = 0xff0000db, green = 0xff00db00, blue = 0xffdb0000, black = 0xff000000;
+      const rows = Array.from({ length: 192 }, (_, y) => {
+        const row = new Uint32Array(624).fill(blue);
+        for (let x = 0; x < 512; x++) {
+          // Mode 3 has one green dot per quartet. The other modes double it.
+          row[56 + x] = x % 4 < (y < 64 ? 3 : 2) ? red : green;
+        }
+        if (y & 1) return row; // undisturbed reference line
+
+        // From T160, JP (HL), N NOPs and ED 59 need N+3 RAM fetches.
+        // With video active 28 fit before T384. All others take 4 T.
+        // Allow 4 T for OUT and round its end up to an ASIC slot.
+        const blank = !control && y < 128;
+        const fetches = 3 + (y % 64) / 2;
+        const slow = blank ? 0 : Math.min(28, fetches);
+        const end = 160 + 8 * slow + 4 * (fetches - slow) + 4;
+        const restore = Math.ceil(end / 8) * 8;
+        const line = (68 + y) * 384;
+        strobes.push(line + 160, line + restore);
+
+        // Visible border starts at T104. SOFF forces black immediately,
+        // then the first new fetch takes 4 T to reach the output.
+        const start = 2 * (160 - 104), stop = 2 * (restore - 104);
+        if (blank) row.fill(black, start, stop + 8);
+        else if (control) {
+          for (let x = start; x < stop; x++) if (row[x] === red) row[x] = black;
+        } else {
+          // Mode 2 ignores D7. Pen 0 replaces pen 10 in the border only.
+          if (stop > 568) row.fill(red, 568, stop);
+        }
+        return row;
+      });
+      for (let frame = 0; frame < 2; frame++) {
+        log.clear();
+        m.runUntil(1);
+        expect(log.dropped).toBe(0);
+        expect(Array.from({ length: log.length }, (_, i) => log.get(i).t)).toEqual(strobes);
+        checkPicture(m, frame, rows);
+      }
+      m.destroy();
+    }, 15_000);
   }
 
   it.each(models)('matches the beam readout stripes on consecutive Mode 3 rows on %s', async model => {

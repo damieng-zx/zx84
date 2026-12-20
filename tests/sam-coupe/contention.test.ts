@@ -42,6 +42,36 @@ describe('SAM internal bus arbitration', () => {
     m.destroy();
   });
 
+  it.each(['BORDER', 'VMPR'])('releases and reclaims RAM slots as %s toggles SOFF', port => {
+    const m = ramProgram([0xed, 0x51, 0xed, 0x59, 0]); // OUT (C),D / OUT (C),E / NOP
+    writePort(m, 0xf8, 0x22, 0); // pen 0 red, including in Mode 2
+    if (port === 'VMPR') {
+      writePort(m, 0xfc, 0x24, 0); // Mode 2 ignores the pending BORDER D7
+      writePort(m, 0xfe, 0x80, 0);
+      m.cpu.bc = 0xfc;
+      m.cpu.de = 0x4224; // Mode 3 then Mode 2
+    } else {
+      m.cpu.bc = 0xfe;
+      m.cpu.de = 0x8000;
+    }
+    const line = 68 * 384;
+    m.cpu.tStates = line + 136;
+    m.cpu.step(); // grants at T140 and T148, OUT ends at T160
+    expect(m.cpu.tStates - line).toBe(160);
+    expect(m.asic.readPen(false, line + 167)).toBe(32);
+    m.cpu.step(); // grants at T160 and T164, OUT ends at T176
+    expect(m.cpu.tStates - line).toBe(176);
+    m.cpu.step(); // T176 taken by display, NOP starts at T180
+    expect(m.cpu.tStates - line).toBe(184);
+    m.asic.flush(line + 184);
+    const dots = new Uint32Array(m.pixels.buffer, (48 * 624 + 56) * 4, 104);
+    // T160 cuts the previous group short. The T176 fetch appears at T180.
+    const expected = new Uint32Array(104).fill(0xff0000db);
+    expected.fill(0xff000000, 56, 96);
+    expect(dots).toEqual(expected);
+    m.destroy();
+  });
+
   it('checks the upcoming memory slot on either side of the display window', () => {
     const m = ramProgram([]);
     // T128 is the first display fetch, so the next CPU slot is T132.

@@ -1,0 +1,88 @@
+.sam-board {
+  --u: var(--keyboard-scene-px);
+  background: linear-gradient(165deg, #e5e4df, #d2cfc8 62%, #c2bfb8);
+  box-shadow: inset 0 calc(-4 * var(--u)) calc(3 * var(--u)) #948f88;
+  font-family: Arial, sans-serif;
+  user-select: none;
+  touch-action: none;
+}
+.sam-board::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(39 * var(--u)) auto;
+  height: calc(11 * var(--u));
+  background: repeating-linear-gradient(90deg, #99968f, #e2dfda calc(3 * var(--u)), #d8d5ce calc(24 * var(--u)), #585650 calc(26 * var(--u)), #4b4944 calc(27 * var(--u)));
+  box-shadow: 0 var(--u) #f2f0ea;
+}
+.sam-well {
+  background: #332f29;
+  border: calc(4 * var(--u)) solid;
+  border-color: #aaa69e #fbfaf7 #f4f3ec #bcb8b0;
+  box-shadow: inset 0 calc(3 * var(--u)) calc(6 * var(--u)) #100e0b;
+}
+.sam-key {
+  cursor: pointer;
+  color: #151722;
+  font-size: calc(15 * var(--u));
+  line-height: 1;
+  border-radius: calc(4 * var(--u));
+  background: linear-gradient(105deg, #9b988f 3%, #c9c6bd 15%, #c1beb8 70%, #8c8880 88%, #65615d 98%);
+  box-shadow: inset 0 var(--u) var(--u) #fff8, inset 0 calc(-5 * var(--u)) calc(3 * var(--u)) #0003,
+    0 calc(2 * var(--u)) calc(2 * var(--u)) #0c0b09;
+}
+.sam-key::before {
+  content: "";
+  position: absolute;
+  inset: calc(1 * var(--u)) calc(7 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
+  background: linear-gradient(105deg, #dddcd6, #c9c6bf 50%, #d7d5ce);
+  border-radius: calc(4 * var(--u));
+  box-shadow: inset var(--u) 0 var(--u) #fffa;
+}
+.sam-main, .sam-upper {
+  position: absolute;
+  left: calc(7 * var(--u));
+  bottom: calc(10 * var(--u));
+}
+.sam-upper {
+  top: calc(5 * var(--u));
+  bottom: auto;
+  font-size: calc(10 * var(--u));
+}
+.sam-key--function .sam-main {
+  font-size: calc(11 * var(--u));
+  bottom: calc(14 * var(--u));
+}
+.sam-key--arrow .sam-main {
+  font-size: calc(23 * var(--u));
+  left: 43%;
+  top: 41%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+}
+.sam-key--control, .sam-key--return {
+  background: linear-gradient(105deg, #68655e, #99958e 12%, #8a8780 78%, #53514c);
+  font-size: calc(10 * var(--u));
+  font-weight: bold;
+}
+.sam-key--control::before, .sam-key--return::before {
+  background: linear-gradient(110deg, #a7a49d, #96938c 54%, #a09d96);
+  box-shadow: inset var(--u) 0 var(--u) #fff5;
+}
+.sam-key--return::before {
+  clip-path: polygon(51% 0,100% 0,100% 100%,0 100%,0 56%,51% 56%);
+}
+.sam-key--control .sam-main, .sam-key--return .sam-main {
+  left: 0;
+  right: calc(3 * var(--u));
+  text-align: center;
+  bottom: calc(16 * var(--u));
+}
+.sam-key:hover { filter: brightness(1.12); }
+.sam-board .pressed {
+  transform: translateY(calc(2 * var(--u)));
+  box-shadow: inset 0 0 calc(5 * var(--u)) #111b;
+  filter: brightness(.86);
+}
+.sam-board .pressed::before { background: #9dcbf8; }
+.sam-mgt { background: url('./mgt.svg') center / contain no-repeat; }
+.sam-badge { background: url('./sam-coupe.svg') center / contain no-repeat; }

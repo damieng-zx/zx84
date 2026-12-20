@@ -492,6 +492,46 @@ group through T259. These are model predictions. On a physical board
 capture sync, VMPR write strobes, WAIT and RGB together to separate
 instruction timing from the delay between fetch and output.
 
+### Separating screen blanking from palette changes
+
+The same six demo windows made no BORDER writes in 360 frames. A separate
+table reserved T128, T136, …, T376 on each picture row. For each internal
+RAM request in Modes 2–4, round up to the next multiple of four T and
+skip a further four T if the slot is reserved. All 5,586,947 requests
+matched this schedule. Display fetches delayed 1,329,042 requests,
+including 16,680 arriving at T125–127 that had to wait for T132. Another
+17,519 at T381–383 got the free T384 slot. All six frame sequences
+retained their original hashes.
+
+To exercise SOFF, boot [blankingDisk](../../tests/sam-coupe/raster-disk.ts)
+with F9, then repeat with its palette control. Both disks run the same
+instructions. Only the port changes. At T160 the handler writes `$80`
+to BORDER or CLUT 0. It jumps through HL, executes 0–31 NOPs, then
+writes `$22` to the same port. Each even row adds one NOP within a band.
+Odd rows show the undisturbed pattern.
+
+| Rows | Mode | BORDER effect | CLUT 0 effect |
+| --- | --- | --- | --- |
+| 0–63 | 3 | Black across both pens | One green dot survives per four |
+| 64–127 | 4 | Black across both pens | Two green dots survive per four |
+| 128–191 | 2 | Picture unchanged, late restores leave red in the right border | Two green dots survive per four |
+
+Count one opcode fetch for the jump, one per NOP and two for the OUT.
+With SOFF effective each costs 4 T. With video active the first 28 cost
+8 T each, then the right border gives the CPU every 4 T slot. Add 4 T
+for I/O and round up to the next 8 T boundary. The first restore lands
+at T176 with SOFF and T192 with fetching active. With 31 NOPs those
+times become T304 and T416. The palette changes immediately. After
+SOFF, the first restored group reaches the output four T after its fetch.
+
+The [boot tests](../../tests/sam-coupe/boot.test.ts) check every strobe
+and all 624 dots on each picture row. Both RAM sizes reproduced all 96
+pairs for 16 consecutive frames per disk in the local sweep. The
+[RAM tests](../../tests/sam-coupe/contention.test.ts) also switch SOFF
+through VMPR while BORDER D7 stays high. Absolute slot phase and the
+delay from re-enabling fetches to visible output still need confirmation
+on hardware.
+
 ### LINE pulse width and STATUS at frame wrap
 
 An IN can start in the last instruction of a frame and sample STATUS in

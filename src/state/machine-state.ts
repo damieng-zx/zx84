@@ -87,7 +87,8 @@ export function saveModel(model: MachineModel): void {
 }
 
 // Status messages
-const _statusText = createSignal('Load a ROM to start');
+// Repeating the same action (e.g. swapping two disks) should restart the toast.
+const _statusText = createSignal('Load a ROM to start', { equals: false });
 export const statusText = _statusText[0];
 export const setStatusText = _statusText[1];
 

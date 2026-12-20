@@ -217,8 +217,7 @@ export function App() {
       <div id="main">
         <Screen />
         <StatusBar />
-        {/* The on-screen keyboard is a per-machine UI contribution (only the
-            Spectrum supplies one); machines without one show no keyboard. */}
+        {/* The active machine supplies its own on-screen keyboard. */}
         <Show when={!isPaneUserHidden('keyboard-panel') && machineUi(machineKind()).Keyboard} keyed>
           {(Keyboard) => <Keyboard />}
         </Show>

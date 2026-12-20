@@ -41,7 +41,7 @@ import {
   stashOutgoingTape, restoreTapeForMachine, restoreMedia, syncMediaFromMachine,
   applyBootDisk, resetBootDiskPhantom,
   applyBootCartridge,
-  captureBuiltinDisks, restoreBuiltinDisks,
+  captureBuiltinDisks, restoreBuiltinDisks, restoredDiskHint,
 } from '@/shell/media.ts';
 import { applyDisplaySettings, buildSettingsView } from '@/shell/settings.ts';
 
@@ -620,7 +620,7 @@ export async function restoreRefreshState(isCurrent: () => boolean = () => true)
 
     localStorage.removeItem(REFRESH_STATE_KEY);
 
-    setStatus('Refresh: State restored');
+    setStatus(restoredDiskHint() ?? 'Refresh: State restored');
     return true;
   } catch (err) {
     if (!isCurrent()) return false;
