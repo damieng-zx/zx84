@@ -161,6 +161,89 @@ describe('SAM display bus', () => {
     m.destroy();
   });
 
+  it.each([16, 46, 127, 191])('polls HPEN through the last T of row %i before writing the palette', y => {
+    // A synthetic wait loop with the T383 / T31 read pair seen in the demos.
+    // Run from internal RAM and pass a nonzero alias in the high port byte.
+    const m = board();
+    writePort(m, 0xfc, 0x42, 0);
+    m.memory.ram[0].set([
+      0xed, 0x78, 0xba, 0xc2, 0, 0x80, // IN A,(C) / CP D / JP NZ,8000
+      0xed, 0x59,                      // OUT (C),E
+    ]);
+    m.cpu.bc = 0x03f8; // Big Scroller also selects HPEN via A8 at this address
+    m.cpu.d = y + 1;
+    m.cpu.e = 0x7f;
+    m.cpu.pc = 0x8000;
+    const edge = (69 + y) * 384;
+    m.cpu.tStates = edge - 24;
+    m.cpu.step();
+    expect(m.cpu.tStates).toBe(edge);
+    expect(m.cpu.a).toBe(y);
+    for (let i = 0; i < 3; i++) m.cpu.step(); // compare, branch, sample again
+    expect(m.cpu.tStates).toBe(edge + 32);
+    expect(m.cpu.a).toBe(y + 1);
+    for (let i = 0; i < 3; i++) m.cpu.step(); // compare, fall through, write CLUT
+    expect(m.cpu.tStates).toBe(edge + 64);
+    expect(m.asic.palette[3]).toBe(white);
+    m.destroy();
+  });
+
+  it('wraps HPEN from the lower border to the top blank level during an IN', () => {
+    // The Entropy Experience polls across frame INT. The final interval
+    // is 311, so the last lower-border counter value is 311 - 68 = 243.
+    const m = board([
+      0xdb, 0xf8, // sample at T119775
+      0x01, 0, 0, 0x01, 0, 0, 0x01, 0, 0, // three LD BC,0 take 30 T
+      0xdb, 0xf8, // A8 is still high, sample at T15 of the next frame
+    ]);
+    m.cpu.a = 1;
+    m.cpu.tStates = 119765;
+    m.cpu.step();
+    expect(m.cpu.a).toBe(243);
+    for (let i = 0; i < 3; i++) m.cpu.step();
+    expect(m.cpu.tStates).toBe(119806);
+    m.cpu.step();
+    expect(m.cpu.tStates).toBe(119824);
+    expect(m.cpu.a).toBe(255);
+    m.destroy();
+  });
+
+  it.each([3, 4])('distinguishes LPEN output from ATTR fetches in Mode %i at every I/O slot', mode => {
+    const m = board([0xed, 0x78]); // IN A,(C) from ROM
+    writePort(m, 0xfc, mode === 3 ? 0x41 : 0x61, 0);
+    writePort(m, 0xfe, 1, 0);
+    for (const y of [0, 127, 128, 191]) {
+      const bank = m.memory.ram[y < 128 ? 0 : 1];
+      for (let group = 0; group < 32; group++) {
+        bank.set([0x11, group & 1 ? 0x11 : 0x44, y ^ group, 0x88], (y % 128) * 128 + group * 4);
+      }
+    }
+    // Probe each port independently at the same slot. Only LPEN advances
+    // the display, so the second probe does not rewind the beam.
+    function sample(port: number, t: number) {
+      m.cpu.pc = 0;
+      m.cpu.bc = port;
+      m.cpu.tStates = t - 11;
+      m.cpu.step();
+      return m.cpu.a;
+    }
+    for (const y of [-1, 0, 127, 128, 191, 192]) {
+      for (let phase = 7; phase < 384; phase += 8) {
+        const t = (68 + y) * 384 + phase;
+        const group = (phase - 135) / 8;
+        const active = y >= 0 && y < 192 && group >= 0;
+        // At T135 the output is at dot 6 (second byte). With $44,
+        // Mode 3 shows index 1, Mode 4 shows 4. ATTR reads byte three.
+        const penBit = mode === 3 ? 1 - (group & 1) : group & 1;
+        const pen = sample(0xfef8, t);
+        const attr = sample(0xffff, t);
+        expect([pen & 1, attr], 'row ' + y + ' T' + phase)
+          .toEqual(active ? [penBit, y ^ group] : [1, 255]);
+      }
+    }
+    m.destroy();
+  });
+
   it('samples the displayed CLUT address on LPEN, independent of the RGB value', () => {
     const m = board([0xdb, 0xf8, 0xdb, 0xf8]); // IN A,(F8) twice
     // Every pair in group 0 is index 1, group 2 is index 0. Both are black.

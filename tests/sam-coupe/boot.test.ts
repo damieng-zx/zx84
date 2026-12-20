@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
-import { fetchRaceDisk, linePulseDisk, rasterDisk, registerDisk } from './raster-disk.ts';
+import { beamDisk, fetchRaceDisk, linePulseDisk, rasterDisk, registerDisk } from './raster-disk.ts';
 
 // Populate the same cache as the headless host with
 // pnpm exec tsx tools/machine-images.ts screen sam-coupe
@@ -38,6 +38,27 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
       expect(mismatch, 'first differing dot on frame ' + frame + ' row ' + y).toBe(-1);
     }
   }
+
+  it.each(models)('matches the beam readout stripes on consecutive Mode 3 rows on %s', async model => {
+    const m = await bootDisk(model, beamDisk());
+    // $11 $44 $22 $88. Only pen 0 carries the sample results.
+    const pens = [0, 1, 0, 1, 1, 0, 1, 0, 0, 2, 0, 2, 2, 0, 2, 0];
+    const reference = new Uint32Array(512);
+    for (let x = 0; x < 512; x++) reference[x] = pens[x % 16] === 1 ? 0xff242424 : 0xff000000;
+    const stripe = reference.slice();
+    // On picture rows both paths write at T192, T280 and T304. Output starts at T132.
+    for (let x = 120; x < 344; x++) {
+      if (pens[x % 16] === 0) stripe[x] = x < 296 ? 0xff00db00 : 0xff0000db;
+    }
+    const rows = [reference, ...Array<Uint32Array>(191).fill(stripe)];
+    for (let frame = 0; frame < 2; frame++) {
+      m.runUntil(1);
+      checkPicture(m, frame, rows);
+      // The last pair of HPEN results crosses into the bottom border.
+      expect([m.cpu.d, m.cpu.e]).toEqual([191, 192]);
+    }
+    m.destroy();
+  }, 15_000);
 
   it.each(models)('samples LINE around the trailing edge on every Mode 3 row on %s', async model => {
     const m = await bootDisk(model, linePulseDisk());

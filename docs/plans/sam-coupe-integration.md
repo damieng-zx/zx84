@@ -489,6 +489,53 @@ the middle band. Check the actual I/O strobes, INT and sync on a board
 before inferring a physical width. The 128 T LINE duration and write
 ordering exactly at the comparator remain provisional.
 
+### Reading the beam at a scanline boundary
+
+The six windows above made 275,610 HPEN reads and no LPEN or ATTR
+reads. In the current model, 3,380 HPEN samples would return a different
+value if the vertical counter advanced one T earlier. Big Scroller made
+8,588 of its 40,125 reads through `$03F8`. Address bit 8 selects HPEN.
+The Entropy Experience repeatedly read 243 at T119775 and 255 at T15
+in the next frame. The top blank level remains provisional.
+
+To isolate the effect of a single read, start at the first frame of
+each window below. Supply the next row number at T383 just once and
+stop at the next CLUT write. Normally the loop polls again at T31 of
+the next interval. The modified read skips that poll. All four writes
+selected the same entry and colour as before and stayed ahead of the
+visible left border at T104.
+
+| Scene | Picture row at T383 | Normal write in next interval | Write with early advance |
+| --- | ---: | ---: | ---: |
+| Solar Flare menu | 16 | T88 | T56 |
+| The Entropy Experience startup | 46 | T88 | T56 |
+| SCPDSA menu | 50 | T88 | T56 |
+| Scrolly Bars and Bouncy Balls | 0 | T64 | T32 |
+
+The [display bus tests](../../tests/sam-coupe/display-bus.test.ts)
+reproduce the polling cadence and sample LPEN and ATTR at all 48
+aligned I/O positions on selected picture and border rows in modes
+3 and 4. For hardware comparison, boot `beamDisk()` from
+[raster-disk.ts](../../tests/sam-coupe/raster-disk.ts) with F9.
+The first row is a reference. Rows 1–191 should show two uninterrupted
+bands on the dots using pen 0. Other dots stay grey or black.
+
+| Rows | Green at x = 120–295 | Red at x = 296–343 |
+| --- | --- | --- |
+| Odd | LPEN bit 0 set at T135 | ATTR returns `$22` at T255 |
+| Even after row 0 | HPEN at preceding T383 still gives the odd row | HPEN at T15 gives the new even row |
+
+Each group contains `11 44 22 88` hex. At T135, dot 6 of `$44` selects
+index 1 and dot 7 selects 0. Sampling the other dot would remove green
+on odd rows. The odd-row handler sends ATTR directly to CLUT 0, so
+a different byte may change the colour. The final HPEN pair should
+read 191 then 192. Its second result is in the bottom border, where
+internal RAM runs faster and the stripes are no longer visible.
+
+The deliberately shifted reads demonstrate timing sensitivity. Physical
+confirmation needs a capture of sync, I/O read strobes, data and RGB,
+especially for the vertical counter transition and LPEN dot selection.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.

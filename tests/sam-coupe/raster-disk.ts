@@ -142,3 +142,35 @@ export function linePulseDisk(): Uint8Array {
     0x0c, 0xfb, 0xc9,                   // INC C / EI / RET
   ]);
 }
+
+// The odd row shows LPEN bit 0 and the raw ATTR colour. The following
+// row checks HPEN on either side of the counter wrap.
+export function beamDisk(): Uint8Array {
+  return rasterBoot([
+    0x21, 0x11, 0x44, 0x22, 0, 0,       // first two bytes: 11 44
+    0x21, 0x22, 0x88, 0x22, 2, 0,       // next two: 22 88
+    0x21, 0, 0, 0x11, 4, 0, 0x01, 0xfc, 0x5f,
+    0xed, 0xb0,                         // repeat group across both pages
+    0x01, 0xf8, 0, 0x26, 0,             // BC = CLUT 0, H = black
+    0xfb, 0x76, 0x18, 0xfd,             // EI / HALT / JR HALT
+  ], [
+    0xdb, 0xf9, 0xe6, 8, 0x20, 12,      // skip FRAME handler on LINE
+    0x2e, 1, 0x7d, 0xd3, 0xf9,          // L = 1, request first odd row
+    0x3e, 8, 0x3d, 0x20, 0xfd,          // wait past FRAME pulse
+    0xfb, 0xc9,                         // EI / RET
+    0x7d, 0x3c, 0x3c, 0xd3, 0xf9,       // request L + 2
+    ...Array(8).fill(0),                // LPEN at T135, picture dot 6
+    0xed, 0x78, 0x0f, 0x9f, 0xe6, 0x44, // LPEN bit 0 selects green
+    0xed, 0x79, ...Array(5).fill(0),    // output, wait for ATTR
+    0xdb, 0xff, 0xed, 0x79,             // read ATTR, output
+    0xed, 0x61, 0x04,                   // black, BC = HPEN
+    ...Array(6).fill(0),                // reach T383, just before wrap
+    0xed, 0x50, 0xed, 0x58, 0x05,       // IN D,(C) / IN E,(C) / DEC B
+    ...Array(25).fill(0),               // align the two rows' colour strobes
+    0x7a, 0xad, 0xd6, 1, 0x9f, 0xe6, 0x44, // green if D = L
+    0xed, 0x79, 0x2c,                   // output, advance to even row
+    0x7b, 0xad, 0xd6, 1, 0x9f, 0xe6, 0x22, // red if E = L
+    0xed, 0x79, 0xed, 0x61,             // output, restore black
+    0x2c, 0xfb, 0xc9,                   // advance to odd row, EI / RET
+  ]);
+}
