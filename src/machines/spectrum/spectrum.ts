@@ -20,6 +20,7 @@ import type { IScreenRenderer } from '@/display/renderer.ts';
 import { Audio } from '@/audio.ts';
 import { TapeDeck } from '@/media/tape/tap.ts';
 import { UPD765A } from '@/cores/upd765a.ts';
+import { CF2_40, DD35_80 } from '@/cores/floppy-drive.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { Contention } from '@/machines/spectrum/contention.ts';
 import { ScreenText, OCR_GRIDS, HIRES_GRID_KEYS, detectGrid } from '@/ocr/spectrum.ts';
@@ -637,6 +638,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
       this.fdc.writeProtect[0] = view.get('write-protect-a', false);
       this.fdc.writeProtect[1] = view.get('write-protect-b', false);
       this.fdc.forceReady[1] = view.get('drive-b-force-ready', false);
+      this.fdc.clockHz = this.contention.timing.cpuClock;
+      this.fdc.timing = view.get('disk-real-timing', false) ? 'real' : 'instant';
     }
     this.specdrum.enabled = view.get('specdrum', false);
     this.setUlaPlusFitted(view.get('ulaplus', false));
@@ -1428,7 +1431,10 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // game/level loading off disk). The same "Turbo while loading" setting
     // accelerates it. Status polls/seeks don't read the data port, so an idle
     // game on disk reads zero here and turbo releases.
-    const diskLoading = this.activity.fdcAccesses > 0;
+    // With realistic timing a drive can be busy for frames on end with the
+    // CPU only polling status (a seek, a sector coming round), which the
+    // data-port count does not see.
+    const diskLoading = this.activity.fdcAccesses > 0 || this.fdc.busy;
 
     if (tapeLoading || diskLoading) {
       if (this.tapeTurbo && !this._tapeTurboActive) {
@@ -1610,6 +1616,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
   }
 
   loadDisk(image: DskImage, unit: number = 0): void {
+    // The mechanism for realistic timing: the +3's own 3" drive, or the 3.5"
+    // 80-track drive a 720K disc needs.
+    this.fdc.mechanics[unit & 1] = image.numTracks > 42 ? DD35_80 : CF2_40;
     this.fdc.insertDisk(image, unit);
   }
 

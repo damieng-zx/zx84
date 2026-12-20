@@ -21,7 +21,7 @@ import { currentModel } from '@/state/machine-state.ts';
 import {
   diskSoundA, setDiskSoundA, diskSoundB, setDiskSoundB,
   writeProtectA, setWriteProtectA, writeProtectB, setWriteProtectB,
-  driveBForceReady, setDriveBForceReady,
+  driveBForceReady, setDriveBForceReady, diskRealTiming, setDiskRealTiming,
   diskSoundC, setDiskSoundC, diskSoundD, setDiskSoundD,
   writeProtectC, setWriteProtectC, writeProtectD, setWriteProtectD,
   plusDEnabled, betaDiskEnabled, tapeTurbo, setTapeTurbo,
@@ -98,6 +98,9 @@ function DiskInfo(props: {
   /** Show the global "Turbo while loading" toggle in this drive's menu (+3 /
    *  CPC drives, whose FDC reads engage disk turbo). */
   showTurbo?: boolean;
+  /** Show the global "Realistic timing" toggle (machines with
+   *  `ui.diskTiming`: the drives can run on mechanical time). */
+  showRealTiming?: boolean;
   /** On a group's first drive: the "Drive count" sub-menu (1..max fitted). */
   driveCount?: { max: number; current: number; onChange: (count: number) => void };
   /** Machines whose drives are set up one at a time: this drive's Model
@@ -151,6 +154,9 @@ function DiskInfo(props: {
               ? [{ value: '__sep', label: '', separator: true },
                  { value: 'turbo', label: 'Turbo while loading', checked: tapeTurbo() }]
               : []),
+            ...(props.showRealTiming
+              ? [{ value: 'real-timing', label: 'Realistic timing', checked: diskRealTiming() }]
+              : []),
             ...(props.driveCount
               ? [{ value: '__sep-count', label: '', separator: true },
                  {
@@ -180,6 +186,11 @@ function DiskInfo(props: {
             else if (value === 'wp') props.onToggleWriteProtect();
             else if (value === 'force-ready') props.onToggleForceReady?.();
             else if (value.startsWith('count-')) props.driveCount?.onChange(parseInt(value.slice(6), 10));
+            else if (value === 'real-timing') {
+              setDiskRealTiming(!diskRealTiming());
+              persistSetting('disk-real-timing', diskRealTiming() ? 'on' : 'off');
+              machine?.services.disks?.setRealTiming?.(diskRealTiming());
+            }
             else if (value === 'turbo') {
               setTapeTurbo(!tapeTurbo());
               persistSetting('tape-turbo-load', tapeTurbo() ? 'on' : 'off');
@@ -536,6 +547,7 @@ export function DrivePane() {
       if (disks) {
         disks.setWriteProtect('a', false); disks.setWriteProtect('b', false);
         disks.setForceReady?.('b', false);
+        disks.setRealTiming?.(false);
         if (builtinFourDrives()) { disks.setWriteProtect('c', false); disks.setWriteProtect('d', false); }
         disks.setWriteProtect('plusd:0', false); disks.setWriteProtect('plusd:1', false);
         disks.setWriteProtect('beta:0', false); disks.setWriteProtect('beta:1', false);
@@ -552,6 +564,7 @@ export function DrivePane() {
           side={diskSideA()}
           onFlip={() => flipDisk(0)}
           showTurbo
+          showRealTiming={machineCaps().diskTiming}
           driveCount={driveSetupModels() ? undefined : countMenu(builtinMax(), builtinCount())}
           driveSetup={driveSetupFor(0)}
           newItems={builtinDiskItems(0)}
@@ -584,6 +597,7 @@ export function DrivePane() {
           side={diskSideB()}
           onFlip={() => flipDisk(1)}
           showTurbo
+          showRealTiming={machineCaps().diskTiming}
           driveSetup={driveSetupFor(1)}
           newItems={builtinDiskItems(1)}
           onNewDisk={(value) => {

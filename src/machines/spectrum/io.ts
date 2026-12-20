@@ -355,12 +355,12 @@ export function wirePortIO(s: Spectrum): void {
       if (v.decodes1FFD(port)) {
         const wasLocked = s.memory.pagingLocked;
         s.memory.bankSwitch1FFD(val, s.hasSlot0Overlay);
-        if (v.hasFDC && !wasLocked) s.fdc.motorOn = (val & 0x08) !== 0;
+        if (v.hasFDC && !wasLocked) s.fdc.setMotor((val & 0x08) !== 0, s.cpu.tStates);
       }
 
       // FDC data write: port 0x3FFD
       if (v.decodesFDCData(port)) {
-        s.fdc.writeData(val);
+        s.fdc.writeData(val, s.cpu.tStates);
         s.activity.fdcAccesses++;
       }
     }
@@ -437,12 +437,12 @@ export function wirePortIO(s: Spectrum): void {
     if (v.hasSpecialPaging) {
       if (v.decodesFDCStatus(port)) {
         if (!v.hasFDC) return 0xFF;
-        return s.fdc.readStatus();
+        return s.fdc.readStatus(s.cpu.tStates);
       }
       if (v.decodesFDCData(port)) {
         if (!v.hasFDC) return 0xFF;
         s.activity.fdcAccesses++;
-        return s.fdc.readData();
+        return s.fdc.readData(s.cpu.tStates);
       }
     }
 

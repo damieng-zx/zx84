@@ -531,6 +531,11 @@ export interface MachineUiCapabilities {
     /** The joystick ports belong to an add-on (the Electron's Plus 1). */
     readonly joystick?: CapabilityGate;
   };
+  /** The built-in drives can run on realistic mechanical timing (seek, settle,
+   *  rotation, 32 µs bytes) instead of finishing every command at once. Off by
+   *  default; the Drives pane offers the switch, and `DiskService.setRealTiming`
+   *  applies it. */
+  readonly diskTiming?: boolean;
   /** Built-in drives fitted, A: onward — defaults to 2 when `builtinDisk`.
    *  The Lynx's FD1793 addresses four. Peripheral drives are not counted. */
   readonly builtinDrives?: number;
@@ -937,6 +942,38 @@ export interface BootDiskRequest {
   parse(data: Uint8Array): DriveMedia;
 }
 
+/**
+ * Where the built-in drives' time went under realistic timing. Every duration
+ * is in CPU cycles (`clockHz` per second). A transfer command splits into
+ * waiting for the disc to reach speed (`spinUp`), for the head to settle after
+ * a seek (`settle`), for it to load (`headLoad`), for the sector to come round
+ * (`rotation`), moving the data (`transfer`), and the two index pulses a
+ * missing sector costs (`errorWait`); `seek` is stepping time and `cpuGap`
+ * the CPU's own time between one result and the next command. `misses` are
+ * sectors reached less than a quarter turn late, `missedBy` how late each was.
+ */
+export interface DiskTimingProfile {
+  readonly clockHz: number;
+  readonly commands: number;
+  readonly sectors: number;
+  readonly bytes: number;
+  readonly steps: number;
+  readonly fastSteps: number;
+  readonly seek: number;
+  readonly spinUp: number;
+  readonly settle: number;
+  readonly headLoad: number;
+  readonly rotation: number;
+  readonly transfer: number;
+  readonly errorWait: number;
+  readonly misses: number;
+  readonly missedBy: readonly number[];
+  readonly cpuGap: number;
+  readonly gaps: number;
+  readonly overruns: number;
+  readonly notReady: number;
+}
+
 /** Every drive-bearing device the machine currently has fitted, flattened:
  *  the +3's internal uPD765A units and any enabled +D/Beta/IF1 drives appear
  *  side by side, distinguished only by their descriptors. */
@@ -957,6 +994,12 @@ export interface DiskService {
   image?(id: string): DskImage | null;
   /** Force the drive-ready line on regardless of media (uPD765A drives). */
   setForceReady?(id: string, on: boolean): void;
+  /** Run the built-in drives on realistic mechanical timing (see
+   *  `MachineUiCapabilities.diskTiming`), or instantly. */
+  setRealTiming?(on: boolean): void;
+  /** What realistic timing has measured since the last reset, or null when it
+   *  is off. `reset` starts a fresh measurement after reading this one. */
+  timingProfile?(reset?: boolean): DiskTimingProfile | null;
   /** Flip a "flippy" double-sided image to its other side; returns the new
    *  side (0/1), or null when the drive's media isn't flippy. */
   flipSide?(id: string): number | null;

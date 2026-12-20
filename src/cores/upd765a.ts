@@ -13,6 +13,10 @@ import type { DskImage, DskSector, DskTrack } from '@/media/floppy/disk-image.ts
 import { locateTrack, trackAt } from '@/media/floppy/disk-state.ts';
 import type { FloppyController } from '@/cores/floppy-controller.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
+import {
+  CF2_40, TRACK_PREAMBLE, MFM_TRACK_BYTES, sectorSpan, trackLayout,
+  type DriveMechanics, type TrackLayout,
+} from '@/cores/floppy-drive.ts';
 
 // ── Command codes (lower 5 bits of command byte) ────────────────────────
 
@@ -128,6 +132,58 @@ type CommandMethod =
   | 'cmdRecalibrate' | 'cmdSenseInt' | 'cmdReadID' | 'cmdFormat'
   | 'cmdSeek' | 'cmdVersion' | 'cmdScan';
 
+/** Commands that work on the disc surface, and so wait for it. */
+function isTransferMethod(m: CommandMethod): boolean {
+  return m === 'cmdReadWrite' || m === 'cmdScan' || m === 'cmdReadTrack'
+    || m === 'cmdReadID' || m === 'cmdFormat';
+}
+
+/**
+ * Where the time went, as realistic timing measured it. Every duration is in
+ * host cycles (`clockHz` per second). A transfer command's time splits into
+ * waiting for the disc to reach speed (`spinUp`), for the head to settle after
+ * a seek (`settle`), for it to load (`headLoad`), for the sector to come round
+ * (`rotation`), moving the data (`transfer`), and the two index pulses a
+ * missing sector costs (`errorWait`). `seek` is stepping time, which the CPU
+ * spends waiting for the seek interrupt. `cpuGap` is the CPU's own time
+ * between one result and the next command.
+ */
+export interface Upd765Profile {
+  clockHz: number;
+  /** Transfer commands issued (read, write, scan, read track, read ID, format). */
+  commands: number;
+  sectors: number;
+  bytes: number;
+  steps: number;
+  /** Steps taken faster than the drive is rated for. */
+  fastSteps: number;
+  seek: number;
+  spinUp: number;
+  settle: number;
+  headLoad: number;
+  rotation: number;
+  transfer: number;
+  errorWait: number;
+  /** Sectors the controller reached less than a quarter turn too late, so
+   *  that it waited most of a revolution for them. */
+  misses: number;
+  /** How late each of those was (up to 256 of them). */
+  missedBy: number[];
+  cpuGap: number;
+  gaps: number;
+  overruns: number;
+  /** Transfers refused because the motor was off. */
+  notReady: number;
+}
+
+function emptyProfile(): Upd765Profile {
+  return {
+    clockHz: 0, commands: 0, sectors: 0, bytes: 0, steps: 0, fastSteps: 0,
+    seek: 0, spinUp: 0, settle: 0, headLoad: 0, rotation: 0, transfer: 0, errorWait: 0,
+    misses: 0, missedBy: [], cpuGap: 0, gaps: 0, overruns: 0, notReady: 0,
+  };
+}
+
 const COMMANDS: ReadonlyMap<number, CommandSpec> = new Map<number, CommandSpec>([
   [CMD_READ_TRACK,    { name: 'READ_TRACK',    params: 8, method: 'cmdReadTrack' }],
   [CMD_SPECIFY,       { name: 'SPECIFY',       params: 2, method: 'cmdSpecify' }],
@@ -210,10 +266,22 @@ export class UPD765A implements FloppyController {
 
   private pcn = [0, 0]; // Present Cylinder Number (per physical drive)
 
-  // Specify parameters are accepted and discarded (mechanical timing).
+  /** Motor on/off — set externally via port 0x1FFD bit 3 (+3), &FA7E (CPC).
+   *  With realistic timing, prefer {@link setMotor}, which says when. */
+  get motorOn(): boolean { return this.motorState; }
+  set motorOn(on: boolean) { this.setMotor(on); }
 
-  /** Motor on/off — set externally via port 0x1FFD bit 3 */
-  motorOn = false;
+  /** Switch the drive motor, at host cycle `now` when the host knows it. The
+   *  disc starts turning from rest: its index hole is at the head the moment
+   *  the motor comes on, and it is up to speed after the drive's spin-up. */
+  setMotor(on: boolean, now?: number): void {
+    if (on === this.motorState) return;
+    this.sync(now);
+    this.motorState = on;
+    if (on) this.motorOnAt = this.t;
+  }
+
+  private motorState = false;
 
   // ── Disk image ─────────────────────────────────────────────────────
 
@@ -405,6 +473,407 @@ export class UPD765A implements FloppyController {
    */
   private resEotOnly = false;
 
+  // ── Realistic timing ────────────────────────────────────────────────
+  //
+  // Off by default. With `timing = 'instant'` every command finishes the
+  // moment its last parameter byte is written, which is what this core has
+  // always done and what every machine here was verified against; none of the
+  // code below runs.
+  //
+  // With `timing = 'real'` the controller keeps time in host CPU cycles. Time
+  // moves on only when the host passes `now` to a port access (`readStatus`,
+  // `readData`, `writeData`, `setMotor`): nothing is ticked, and everything that
+  // would have happened in between is worked out on the next access. The
+  // command logic itself is unchanged — the same sectors are found, the same
+  // status bits reported — and the timing layer decides only *when* each
+  // execution byte and result becomes visible: steps at Specify's step rate,
+  // the head settling and loading, the disc turning to the sector, 32 µs per
+  // byte, and two index pulses for a sector that is not there. A byte the CPU
+  // fails to take in time is a real overrun.
+
+  /** 'instant' (default) or 'real'. Switching resets the controller's clock. */
+  get timing(): 'instant' | 'real' { return this.timed ? 'real' : 'instant'; }
+  set timing(mode: 'instant' | 'real') {
+    const timed = mode === 'real';
+    if (timed === this.timed) return;
+    // Anything still in flight finishes now, so no command straddles the switch.
+    for (let u = 0; u < 4; u++) {
+      const due = this.seekDue[u];
+      if (due) { this.seekInt[u] = { st0: due.st0, pcn: due.pcn }; this.seekDue[u] = null; }
+    }
+    this.timed = timed;
+    this.t = 0;
+    this.lastNow = NaN;
+    this.motorOnAt = -1e9;     // a motor already running is up to speed
+    this.headReadyAt = [0, 0];
+    this.headLoadedUntil = -1;
+    this.resultAt = 0;
+    this.segAt = [];
+    this.segOff = [];
+  }
+  private timed = false;
+
+  /** The rate the host's `now` counts at, in Hz (the CPU clock). */
+  clockHz = 4_000_000;
+
+  /** The controller's own clock in MHz. Specify's units are defined at 8 MHz
+   *  and scale with it: the +3, CPC and PCW all run theirs at 4 MHz, which
+   *  doubles every Specify time. */
+  fdcMHz = 4;
+
+  /** The mechanism on each physical drive. */
+  mechanics: DriveMechanics[] = [CF2_40, CF2_40];
+
+  /** Controller time, in host cycles. Only ever moves forward. */
+  private t = 0;
+  /** The host's `now` at the last access; NaN until the first. */
+  private lastNow = NaN;
+  /** When the motor last came on. */
+  private motorOnAt = -1e9;
+
+  // Specify's timing fields as last programmed. The chip's registers are not
+  // defined at power-on; every firmware here programs them while booting, and
+  // until then these are the +3 ROM's values (12 ms step, 480 ms unload, 4 ms
+  // load at 4 MHz).
+  private srt = 0x0A;
+  private hut = 0x0F;
+  private hlt = 0x01;
+
+  /** Per physical drive: when the head is settled after its last seek. */
+  private headReadyAt = [0, 0];
+  /** When the loaded head unloads (HUT after the last transfer); -1 = unloaded. */
+  private headLoadedUntil = -1;
+  /** When the pending result phase opens to the CPU. */
+  private resultAt = 0;
+  /** Seeks still stepping, per logical unit: when they end and what they report. */
+  private seekDue: ({ at: number; st0: number; pcn: number } | null)[] = [null, null, null, null];
+  /** End of the field the execution phase is on, and where the next search starts. */
+  private exEndAt = 0;
+  /** Host cycles per byte on the track in hand. */
+  private exByteCycles = 0;
+  /** The execution buffer's timeline: byte `segOff[i]` passes the head at
+   *  `segAt[i]`, and the bytes after it follow one per `exByteCycles`. */
+  private segAt: number[] = [];
+  private segOff: number[] = [];
+  /** What the data register last held. */
+  private dataLatch = 0xFF;
+  /** When the CPU last finished reading a result, for the profiler's CPU gap. */
+  private lastDoneAt = -1;
+  /** finishExecution calls, so `exec` can tell who set the result time. */
+  private finishes = 0;
+
+  /** Bytes of the IDAM's preceding sync field the data separator needs to lock
+   *  on to: a search that starts later than this misses the ID. */
+  private static readonly ID_LEAD = 4;
+
+  private prof: Upd765Profile = emptyProfile();
+
+  /** What realistic timing has measured since the last reset. Cycle counts are
+   *  host cycles; `clockHz` converts them. */
+  get profile(): Upd765Profile {
+    return { ...this.prof, clockHz: this.clockHz, missedBy: this.prof.missedBy.slice() };
+  }
+
+  resetProfile(): void { this.prof = emptyProfile(); }
+
+  /** True while a command is running or a seek is stepping (realistic timing). */
+  get busy(): boolean {
+    if (this.phase === Phase.Execution) return true;
+    if (this.phase === Phase.Result && this.t < this.resultAt) return true;
+    const d = this.seekDue;
+    return d[0] !== null || d[1] !== null || d[2] !== null || d[3] !== null;
+  }
+
+  private ms(ms: number): number { return ms * this.clockHz / 1000; }
+  private get unitScale(): number { return 8 / this.fdcMHz; }
+  /** Specify's step rate, in milliseconds per step. */
+  private get stepMs(): number { return (16 - this.srt) * this.unitScale; }
+  private get headUnloadMs(): number { return (this.hut || 16) * 16 * this.unitScale; }
+  private get headLoadMs(): number { return (this.hlt || 128) * 2 * this.unitScale; }
+  private revCycles(phys: number): number { return this.clockHz * 60 / this.mechanics[phys].rpm; }
+
+  /** Bring controller time up to the host's `now`, and let anything that was
+   *  due by then happen: seeks ending, a byte left too long overrunning. */
+  private sync(now: number | undefined): void {
+    if (!this.timed) return;
+    if (now !== undefined) {
+      const d = now - this.lastNow;
+      // A host clock that went backwards (reset, snapshot) is re-anchored.
+      if (d > 0) this.t += d;
+      this.lastNow = now;
+    }
+    const due = this.seekDue;
+    for (let u = 0; u < 4; u++) {
+      const s = due[u];
+      if (s && this.t >= s.at) { this.seekInt[u] = { st0: s.st0, pcn: s.pcn }; due[u] = null; }
+    }
+    if (this.phase === Phase.Execution && !this.exFormatting && this.segAt.length > 0
+        && this.exPos < this.exBuf.length) {
+      const deadline = this.byteAt(this.exPos) + this.exByteCycles;
+      if (this.t >= deadline) {
+        this.log(`  ✗ Overrun at byte ${this.exPos}`);
+        this.prof.overruns++;
+        this.exST1 |= 0x10;
+        if (isScanCmd(this.exCmd)) this.exST2 &= ~(ST2_SH | ST2_SN);
+        this.exEndAt = deadline;
+        this.finishExecution();
+      }
+    }
+  }
+
+  /** When execution byte `k` is ready: read from the disc (a byte after it
+   *  starts passing the head), or wanted for writing (as it starts). */
+  private byteAt(k: number): number {
+    let i = this.segOff.length - 1;
+    while (i > 0 && this.segOff[i] > k) i--;
+    const at = this.segAt[i] + (k - this.segOff[i]) * this.exByteCycles;
+    return this.exWriting ? at : at + this.exByteCycles;
+  }
+
+  private byteReady(): boolean {
+    return this.segAt.length === 0 || this.t >= this.byteAt(this.exPos);
+  }
+
+  /** The first time at or after `from` that track position `at` (cycles past
+   *  the index) is under the head. */
+  private nextPass(from: number, at: number, rev: number): number {
+    let rel = (from - this.motorOnAt) % rev;
+    if (rel < 0) rel += rev;
+    let dt = at - rel;
+    if (dt < 0) dt += rev;
+    return from + dt;
+  }
+
+  /** The second index pulse after `from`: when a search that finds nothing gives up. */
+  private secondIndex(from: number, phys: number): number {
+    const rev = this.revCycles(phys);
+    return this.nextPass(from, 0, rev) + rev;
+  }
+
+  private sideOf(phys: number, head: number): number {
+    return (this.singleSided[phys] ? 0 : head) + this.flipSide[phys];
+  }
+
+  private layoutFor(phys: number, head: number, track: DskTrack): TrackLayout {
+    return trackLayout(this.disks[phys], track, this.pcn[phys], this.sideOf(phys, head));
+  }
+
+  /**
+   * When a transfer command on `phys` can start looking at the disc: the disc
+   * up to speed, the head settled from its last seek, and the head loaded
+   * (HLT, unless it is still loaded from the last command). Charges each wait
+   * to the profiler.
+   */
+  private searchStart(phys: number): number {
+    const p = this.prof;
+    const s = this.t;
+    const a = Math.max(s, this.motorOnAt + this.ms(this.mechanics[phys].spinUpMs));
+    p.spinUp += a - s;
+    const b = Math.max(a, this.headReadyAt[phys]);
+    p.settle += b - a;
+    const c = this.t < this.headLoadedUntil ? b : Math.max(b, s + this.ms(this.headLoadMs));
+    p.headLoad += c - b;
+    this.headLoadedUntil = Infinity;
+    return c;
+  }
+
+  /** Line the sector just found up with the disc: its ID comes round, its data
+   *  follows, and the search for the next sector starts where it ends. */
+  private armSector(sector: DskSector): void {
+    if (!this.timed) return;
+    const track = this.exTrack;
+    const phys = this.physUnit(this.exUnit);
+    const idx = track ? track.sectors.indexOf(sector) : -1;
+    if (!track || idx < 0) return;
+    const layout = this.layoutFor(phys, this.exHead, track);
+    const slot = layout.slots[idx];
+    const rev = this.revCycles(phys);
+    const B = rev / layout.bytes;
+    this.exByteCycles = B;
+    const from = this.exEndAt;
+    const lead = slot.idam - UPD765A.ID_LEAD;
+    const arrive = this.nextPass(from, lead * B, rev);
+    const wait = arrive - from;
+    const p = this.prof;
+    p.rotation += wait;
+    // Late by less than a quarter turn: the CPU only just missed it.
+    if (wait > rev * 0.75) {
+      p.misses++;
+      if (p.missedBy.length < 256) p.missedBy.push(rev - wait);
+    }
+    const dataAt = arrive + (slot.data - lead) * B;
+    this.segAt = [dataAt];
+    this.segOff = [0];
+    this.exEndAt = dataAt + (this.exBuf.length + 2) * B;
+    p.transfer += this.exEndAt - arrive;
+    p.sectors++;
+    p.bytes += this.exBuf.length;
+  }
+
+  /** Before a command runs: refuse a transfer with the motor off, and work out
+   *  when the controller can start on the disc. False = handled here. */
+  private timedPreExec(method: CommandMethod): boolean {
+    if (!isTransferMethod(method)) return true;
+    const unit = this.cmdBuf[1] & 0x03;
+    const head = (this.cmdBuf[1] >> 2) & 1;
+    const phys = this.physUnit(unit);
+    this.prof.commands++;
+    if (!this.motorState && this.disks[phys] && this.connected[phys]) {
+      // No motor, no index pulses: the drive is not ready.
+      this.log(`  ✗ Unit=${unit} motor off — not ready`);
+      this.prof.notReady++;
+      const chrn = this.cmdBuf.length >= 6 ? this.cmdBuf.slice(2, 6) : [0, head, 0, 0];
+      this.result([ST0_ABNORMAL | ST0_NOT_READY | (head << 2) | unit, 0, 0, ...chrn]);
+      return false;
+    }
+    this.exEndAt = this.searchStart(phys);
+    this.segAt = [];
+    this.segOff = [];
+    return true;
+  }
+
+  /** After a command runs: put its effects on the clock. */
+  private timedPostExec(method: CommandMethod, pcnBefore: number[], finishes: number): void {
+    const unit = this.cmdBuf[1] & 0x03;
+    const head = (this.cmdBuf[1] >> 2) & 1;
+    const phys = this.physUnit(unit);
+    if (method === 'cmdSeek' || method === 'cmdRecalibrate') {
+      this.timeSeek(method, unit, phys, pcnBefore[phys]);
+      return;
+    }
+    if (!isTransferMethod(method)) return;
+    const t0 = this.exEndAt;
+    const rev = this.revCycles(phys);
+
+    if (this.phase === Phase.Result && this.finishes === finishes) {
+      // Over before it reached the execution phase.
+      if (method === 'cmdReadID' && (this.resBuf[0] & ST0_ABNORMAL) === 0) {
+        this.timeReadId(phys, head, t0, rev);
+      } else if (this.resBuf[0] & ST0_NOT_READY) {
+        this.resultAt = this.t;
+      } else if (this.resBuf[1] & 0x02) {
+        this.resultAt = t0;                              // write protected
+      } else {
+        this.resultAt = this.secondIndex(t0, phys);      // MA / ND: two index pulses
+        this.prof.errorWait += this.resultAt - t0;
+      }
+      this.headLoadedUntil = this.resultAt + this.ms(this.headUnloadMs);
+      return;
+    }
+    if (this.phase !== Phase.Execution) return;
+
+    if (method === 'cmdReadTrack' && this.exTrack) {
+      // From the index hole, every sector's data field in turn.
+      const track = this.exTrack;
+      const layout = this.layoutFor(phys, this.exHead, track);
+      const B = rev / layout.bytes;
+      this.exByteCycles = B;
+      const indexAt = this.nextPass(t0, 0, rev);
+      this.prof.rotation += indexAt - t0;
+      const count = Math.max(1, Math.min(this.exEOT, track.sectors.length));
+      let off = 0;
+      this.segAt = [];
+      this.segOff = [];
+      for (let i = 0; i < count; i++) {
+        this.segAt.push(indexAt + layout.slots[i].data * B);
+        this.segOff.push(off);
+        off += 128 << (track.sectors[i].n & 7);
+      }
+      const last = this.segAt.length - 1;
+      this.exEndAt = this.segAt[last] + (off - this.segOff[last] + 2) * B;
+      this.prof.transfer += this.exEndAt - indexAt;
+      this.prof.sectors += count;
+      this.prof.bytes += off;
+    } else if (method === 'cmdFormat') {
+      // From the index hole, one revolution; the CPU hands over each sector's
+      // ID as the controller reaches it.
+      const n = this.cmdBuf[2], sc = this.cmdBuf[3], gpl = this.cmdBuf[4];
+      const bytes = (this.cmdBuf[0] & 0x40) ? MFM_TRACK_BYTES : MFM_TRACK_BYTES / 2;
+      const B = rev / bytes;
+      this.exByteCycles = B;
+      const indexAt = this.nextPass(t0, 0, rev);
+      this.prof.rotation += indexAt - t0;
+      const span = sectorSpan(n, gpl);
+      this.segAt = [];
+      this.segOff = [];
+      for (let i = 0; i < sc; i++) {
+        this.segAt.push(indexAt + (TRACK_PREAMBLE + i * span) * B);
+        this.segOff.push(i * 4);
+      }
+      this.exEndAt = indexAt + rev;
+      this.prof.transfer += rev;
+    }
+    // Read/write/scan lined their first sector up as they found it (armSector).
+  }
+
+  /** Read ID: the controller reports the first ID field that comes round. */
+  private timeReadId(phys: number, head: number, t0: number, rev: number): void {
+    const track = this.getTrack(this.cmdBuf[1] & 0x03, head);
+    if (!track || track.sectors.length === 0) { this.resultAt = t0; return; }
+    const layout = this.layoutFor(phys, head, track);
+    const B = rev / layout.bytes;
+    let best = -1;
+    let bestAt = Infinity;
+    for (let i = 0; i < layout.slots.length; i++) {
+      const at = this.nextPass(t0, (layout.slots[i].idam - UPD765A.ID_LEAD) * B, rev);
+      if (at < bestAt) { bestAt = at; best = i; }
+    }
+    const s = track.sectors[best];
+    this.resBuf[3] = s.c; this.resBuf[4] = s.h; this.resBuf[5] = s.r; this.resBuf[6] = s.n;
+    this.idIndex[phys] = best + 1;
+    const slot = layout.slots[best];
+    this.resultAt = bestAt + (slot.idEnd - (slot.idam - UPD765A.ID_LEAD)) * B;
+    this.prof.rotation += bestAt - t0;
+    this.log(`  → Read ID by angle: sector ${best} R=${s.r}`);
+  }
+
+  /** Seek / recalibrate: the head steps at the step rate, and the seek-end
+   *  interrupt is held back until it gets there. */
+  private timeSeek(method: CommandMethod, unit: number, phys: number, before: number): void {
+    const si = this.seekInt[unit];
+    if (!si) return;
+    let steps = Math.abs(this.pcn[phys] - before);
+    if (method === 'cmdRecalibrate') {
+      if (!this.connected[phys]) {
+        steps = 77;                                     // no track 0 signal ever comes
+      } else if (before > 77) {
+        // The uPD765A gives up after 77 step pulses: an 80-track drive parked
+        // past cylinder 77 needs a second recalibrate.
+        steps = 77;
+        this.pcn[phys] = before - 77;
+        si.st0 |= ST0_ABNORMAL | ST0_EQUIP_CHECK;
+        si.pcn = this.pcn[phys];
+      }
+    }
+    const stepCycles = this.ms(this.stepMs);
+    const at = this.t + steps * stepCycles;
+    const p = this.prof;
+    p.steps += steps;
+    p.seek += steps * stepCycles;
+    if (steps > 0 && this.stepMs < this.mechanics[phys].minStepMs) {
+      p.fastSteps += steps;
+      this.log(`  ⚠ Step rate ${this.stepMs} ms is faster than the drive's ${this.mechanics[phys].minStepMs} ms`);
+    }
+    if (steps > 0) this.headReadyAt[phys] = at + this.ms(this.mechanics[phys].settleMs);
+    this.seekInt[unit] = null;
+    this.seekDue[unit] = { at, st0: si.st0, pcn: si.pcn };
+    this.sync(undefined);                                // a zero-step seek is done now
+  }
+
+  /** MSR with realistic timing (see readStatus for the bits). */
+  private readStatusTimed(): number {
+    const d = this.seekDue;
+    const seeking = (d[0] ? 1 : 0) | (d[1] ? 2 : 0) | (d[2] ? 4 : 0) | (d[3] ? 8 : 0);
+    switch (this.phase) {
+      case Phase.Idle:    return 0x80 | seeking;
+      case Phase.Command: return 0x90 | seeking;
+      case Phase.Execution:
+        return (this.byteReady() ? 0x80 : 0) | (this.exWriting ? 0 : 0x40) | 0x30 | seeking;
+      case Phase.Result:
+        return (this.t < this.resultAt ? 0x10 : 0xD0) | seeking;
+    }
+  }
+
   // ── Public API ─────────────────────────────────────────────────────
 
   /**
@@ -443,6 +912,7 @@ export class UPD765A implements FloppyController {
     if (!rising) return;
 
     if (this.phase === Phase.Execution) {
+      this.exEndAt = this.t;
       if (this.exFormatting) {
         this.finishFormat();
       } else if (isScanCmd(this.exCmd)) {
@@ -489,6 +959,13 @@ export class UPD765A implements FloppyController {
    */
   get interruptLine(): boolean {
     if (this.intCountdown > 0) return false;
+    if (this.timed) {
+      if (this.phase === Phase.Execution) return this.nonDma && this.byteReady();
+      if (this.phase === Phase.Result && this.t < this.resultAt) {
+        const si = this.seekInt;
+        return si[0] !== null || si[1] !== null || si[2] !== null || si[3] !== null;
+      }
+    }
     if (this.phase === Phase.Execution) return this.nonDma;
     const si = this.seekInt;
     return si[0] !== null || si[1] !== null || si[2] !== null || si[3] !== null
@@ -632,7 +1109,11 @@ export class UPD765A implements FloppyController {
    *   4  CB    — 1 = command in progress
    *  3-0 D0–D3 — individual drive seek-in-progress flags
    */
-  readStatus(): number {
+  readStatus(now?: number): number {
+    if (this.timed) {
+      this.sync(now);
+      return this.readStatusTimed();
+    }
     switch (this.phase) {
       case Phase.Idle:      return 0x80; // RQM
       case Phase.Command:   return 0x90; // RQM + CB
@@ -659,7 +1140,17 @@ export class UPD765A implements FloppyController {
   // ── Data Register (port 0x3FFD) ────────────────────────────────────
 
   /** Read data register — returns next result byte or execution data. */
-  readData(): number {
+  readData(now?: number): number {
+    if (this.timed) {
+      this.sync(now);
+      if (this.phase === Phase.Execution && !this.exWriting) {
+        // Read before RQM: the register still holds the last byte.
+        if (!this.byteReady()) return this.dataLatch;
+        return (this.dataLatch = this.readExecution());
+      }
+      if (this.phase === Phase.Result && this.t < this.resultAt) return this.dataLatch;
+      if (this.phase === Phase.Result && this.resPos === this.resBuf.length - 1) this.lastDoneAt = this.t;
+    }
     if (this.phase === Phase.Execution && !this.exWriting) {
       this.exOverrunPolls = 0; // CPU is still reading — reset overrun counter
       return this.readExecution();
@@ -671,7 +1162,17 @@ export class UPD765A implements FloppyController {
   }
 
   /** Write data register — feeds command/parameter bytes or execution data. */
-  writeData(val: number): void {
+  writeData(val: number, now?: number): void {
+    if (this.timed) {
+      this.sync(now);
+      if (this.phase === Phase.Idle && this.lastDoneAt >= 0) {
+        // The CPU's own time between commands; a pause of a second or more is
+        // the machine idle, not the driver working.
+        const gap = this.t - this.lastDoneAt;
+        if (gap < this.clockHz) { this.prof.cpuGap += gap; this.prof.gaps++; }
+        this.lastDoneAt = -1;
+      }
+    }
     if (this.phase === Phase.Execution && this.exWriting) {
       this.exOverrunPolls = 0; // CPU is still writing — reset overrun counter
       this.writeExecution(val);
@@ -809,6 +1310,7 @@ export class UPD765A implements FloppyController {
           this.exST1 = f.st1;
           this.exST2 = f.st2;
           if (f.abnormal) this.exAbnormal = true;
+          this.armSector(s);
           return true;
         }
       }
@@ -861,6 +1363,7 @@ export class UPD765A implements FloppyController {
     this.exST1 = flags.st1;
     this.exST2 = flags.st2;
     if (flags.abnormal) this.exAbnormal = true;
+    this.armSector(sector);
 
     return true;
   }
@@ -1049,6 +1552,22 @@ export class UPD765A implements FloppyController {
     // stopped rather than run off the end.
     this.resEotOnly = this.exHitEOT && !this.exAbnormal
       && (st1 & ~0x80) === 0 && this.exST2 === 0;
+
+    this.finishes++;
+    if (this.timed) {
+      // The result opens when the controller is done with the disc: the end of
+      // the last field, or two index pulses after a sector that never came.
+      let end = this.exEndAt;
+      if ((st1 & ST1_NO_DATA) && !(st1 & 0x10)) {
+        const wait = this.secondIndex(end, this.physUnit(this.exUnit));
+        this.prof.errorWait += wait - end;
+        end = wait;
+      }
+      this.resultAt = Math.max(this.t, end);
+      this.headLoadedUntil = this.resultAt + this.ms(this.headUnloadMs);
+      this.segAt = [];
+      this.segOff = [];
+    }
   }
 
   // ── Command dispatch ───────────────────────────────────────────────
@@ -1062,8 +1581,13 @@ export class UPD765A implements FloppyController {
     this.log(`CMD: ${spec?.name ?? 'UNKNOWN'} (0x${cmd.toString(16).padStart(2, '0').toUpperCase()})`,
              `params=[${this.cmdBuf.slice(1).map(b => '0x' + b.toString(16).padStart(2, '0')).join(', ')}]`);
 
-    if (spec) UPD765A.IMPL[spec.method](this);
-    else this.cmdInvalid();
+    if (!spec) { this.cmdInvalid(); return; }
+    if (!this.timed) { UPD765A.IMPL[spec.method](this); return; }
+    if (!this.timedPreExec(spec.method)) return;
+    const pcnBefore = this.pcn.slice();
+    const finishes = this.finishes;
+    UPD765A.IMPL[spec.method](this);
+    this.timedPostExec(spec.method, pcnBefore, finishes);
   }
 
   // ── Command implementations ────────────────────────────────────────
@@ -1076,6 +1600,11 @@ export class UPD765A implements FloppyController {
     // byte itself, which changes what the INT pin does during the execution
     // phase. See `interruptLine`.
     this.nonDma = (this.cmdBuf[2] & 0x01) !== 0;
+    // The timing fields only matter with realistic timing, but are kept either
+    // way so switching it on mid-session picks up what the firmware set.
+    this.srt = this.cmdBuf[1] >> 4;
+    this.hut = this.cmdBuf[1] & 0x0F;
+    this.hlt = this.cmdBuf[2] >> 1;
     this.phase = Phase.Idle;
   }
 
@@ -1409,6 +1938,7 @@ export class UPD765A implements FloppyController {
     this.exSingleSector = (sector.c !== physCyl);
 
     this.phase = Phase.Execution;
+    this.armSector(sector);
   }
 
   /**
@@ -1776,6 +2306,7 @@ export class UPD765A implements FloppyController {
       this.exBuf = this.prepareReadBuffer(sector);
       this.exPos = 0;
       this.latchR = r;
+      this.armSector(sector);
       return true;
     }
   }
@@ -1845,6 +2376,8 @@ export class UPD765A implements FloppyController {
     // Only finishExecution's End-of-Cylinder path re-arms this (see
     // setTerminalCount); every other command's result clears it.
     this.resEotOnly = false;
+    // Ready at once unless whoever called this puts it later.
+    this.resultAt = this.t;
   }
 
   /**
@@ -1883,8 +2416,15 @@ export class UPD765A implements FloppyController {
     this.intCountdown = 0;
     this.nonDma = false;
     this.pcn = [0, 0];
-    this.motorOn = false;
+    this.motorState = false;
     this.tc = false;
+    this.seekDue = [null, null, null, null];
+    this.headReadyAt = [0, 0];
+    this.headLoadedUntil = -1;
+    this.resultAt = 0;
+    this.segAt = [];
+    this.segOff = [];
+    this.lastDoneAt = -1;
     this.exBuf = new Uint8Array(0);
     this.exPos = 0;
     this.exWriting = false;
@@ -1949,6 +2489,23 @@ export class UPD765A implements FloppyController {
     w.bool(this.exFormatting); w.u8(this.exSC); w.u8(this.exGPL); w.u8(this.exFiller);
     w.bool(this.tc); w.bool(this.resEotOnly);
     w.u32(this.intCountdown);
+    // Realistic timing, added later: a reader of an older stream finds it
+    // absent and keeps its defaults. Specify's fields are the firmware's, so
+    // they are saved in either mode.
+    w.u8(1);
+    w.u8(this.srt); w.u8(this.hut); w.u8(this.hlt);
+    w.bool(this.timed);
+    w.f64(this.t); w.f64(this.motorOnAt);
+    w.f64(this.headReadyAt[0]); w.f64(this.headReadyAt[1]);
+    w.f64(this.headLoadedUntil); w.f64(this.resultAt);
+    for (const d of this.seekDue) {
+      w.bool(d !== null);
+      if (d) { w.f64(d.at); w.u8(d.st0); w.u8(d.pcn); }
+    }
+    w.f64(this.exEndAt); w.f64(this.exByteCycles);
+    w.u16(this.segAt.length);
+    for (let i = 0; i < this.segAt.length; i++) { w.f64(this.segAt[i]); w.u32(this.segOff[i]); }
+    w.u8(this.dataLatch);
   }
 
   /** Restore what {@link saveState} wrote. Mount the disks first: a transfer
@@ -1986,5 +2543,38 @@ export class UPD765A implements FloppyController {
     this.exFormatting = r.bool(); this.exSC = r.u8(); this.exGPL = r.u8(); this.exFiller = r.u8();
     this.tc = r.bool(); this.resEotOnly = r.bool();
     this.intCountdown = r.u32();
+    if (r.remaining !== undefined && r.remaining === 0) return;
+    if (r.u8() !== 1) throw new Error('Snapshot is corrupt (uPD765A timing)');
+    this.srt = r.u8(); this.hut = r.u8(); this.hlt = r.u8();
+    // The mode itself is a setting, not state: keep this machine's, but take
+    // the saved clock only if both agree it is running.
+    const savedTimed = r.bool();
+    const t = r.f64(), motorOnAt = r.f64();
+    const ready0 = r.f64(), ready1 = r.f64();
+    const loaded = r.f64(), resultAt = r.f64();
+    const due: ({ at: number; st0: number; pcn: number } | null)[] = [];
+    for (let u = 0; u < 4; u++) due.push(r.bool() ? { at: r.f64(), st0: r.u8(), pcn: r.u8() } : null);
+    const endAt = r.f64(), byteCycles = r.f64();
+    const segAt: number[] = [], segOff: number[] = [];
+    for (let n = r.u16(); n > 0; n--) { segAt.push(r.f64()); segOff.push(r.u32()); }
+    this.dataLatch = r.u8();
+    this.lastNow = NaN;              // the host clock re-anchors on the next access
+    if (savedTimed && this.timed) {
+      this.t = t; this.motorOnAt = motorOnAt;
+      this.headReadyAt = [ready0, ready1];
+      this.headLoadedUntil = loaded; this.resultAt = resultAt;
+      this.seekDue = due;
+      this.exEndAt = endAt; this.exByteCycles = byteCycles;
+      this.segAt = segAt; this.segOff = segOff;
+    } else {
+      // Whatever was in flight is finished as of now.
+      for (let u = 0; u < 4; u++) {
+        const d = due[u];
+        if (d && !this.seekInt[u]) this.seekInt[u] = { st0: d.st0, pcn: d.pcn };
+      }
+      this.seekDue = [null, null, null, null];
+      this.resultAt = 0;
+      this.segAt = []; this.segOff = [];
+    }
   }
 }
