@@ -76,7 +76,7 @@ describe('SAM raster', () => {
     expect(a.status(26112)).toBe(30);
   });
 
-  it('decodes CLUT via the high byte and preserves the already fetched group', () => {
+  it('decodes CLUT via the high byte and splits Mode 4 output at the write edge', () => {
     const m = new SamCoupeMachine('sam-coupe-256');
     m.reset();
     writePort(m, 0x18f8, 0x88, 0);
@@ -87,9 +87,89 @@ describe('SAM raster', () => {
     m.asic.flush(119808);
     const dots = new Uint32Array(m.pixels.buffer);
     expect(dots[0]).toBe(0xff242424);
-    expect(dots[48 * 624 + 71]).toBe(0xff0000db);
-    expect(dots[48 * 624 + 72]).toBe(0xff00db00);
+    // Output starts at 26244. Four T later eight dots have left the ASIC.
+    expect(dots[48 * 624 + 63]).toBe(0xff0000db);
+    expect(dots[48 * 624 + 64]).toBe(0xff00db00);
     expect(dots.at(-1)).toBe(0xff242424);
+  });
+
+  it('keeps Mode 3 bits fetched four T before output but uses the live HMPR quartet', () => {
+    const m = new SamCoupeMachine('sam-coupe-256');
+    m.reset();
+    writePort(m, 0xfc, 0x40, 0);
+    m.memory.ram[0].fill(0x1b, 0, 8); // 00 01 10 11 in each byte
+    writePort(m, 0x01f8, 0x7f, 0);
+    writePort(m, 0x05f8, 0x22, 0);
+    m.asic.flush(26243);
+    m.memory.ram[0].fill(0, 0, 8);
+    writePort(m, 0xfb, 0x20, 26248);
+    m.asic.flush(119808);
+    const dots = new Uint32Array(m.pixels.buffer);
+    const x = 48 * 624 + 56;
+    // Dots 0–7 preceded the switch. Dots 8–15 use the original bits with
+    // quartet 4. The following fetch sees zeros in the modified RAM.
+    expect([dots[x + 5], dots[x + 9], dots[x + 13], dots[x + 17]])
+      .toEqual([0xffffffff, 0xff0000db, 0xff0000db, 0xff000000]);
+  });
+
+  it('keeps two overlapping Mode 3 fetches stable across short beam advances', () => {
+    const m = new SamCoupeMachine('sam-coupe-256');
+    m.reset();
+    writePort(m, 0xfc, 0x40, 0);
+    writePort(m, 0x01f8, 0x7f, 0);
+    m.memory.ram[0].fill(0x55, 0, 8);
+    // At T26249 five T have been emitted, but two groups were fetched.
+    m.asic.flush(26249);
+    m.memory.ram[0].fill(0);
+    for (let t = 26250; t <= 26262; t++) m.asic.flush(t);
+    const dots = new Uint32Array(m.pixels.buffer);
+    const x = 48 * 624 + 56;
+    expect([dots[x + 10], dots[x + 31], dots[x + 32]])
+      .toEqual([0xffffffff, 0xffffffff, 0xff000000]);
+  });
+
+  it('changes the left border at the first fetch and the last picture dots at line wrap', () => {
+    const m = new SamCoupeMachine('sam-coupe-256');
+    m.reset();
+    writePort(m, 0xfc, 0x40, 0);
+    writePort(m, 0xf8, 0x22, 26240); // T128, four T of border remain
+    writePort(m, 0xf8, 0x7f, 26496); // T384, four T of picture remain
+    m.asic.flush(119808);
+    const dots = new Uint32Array(m.pixels.buffer);
+    expect([47, 48, 55, 559, 560, 567, 568].map(x => dots[48 * 624 + x]))
+      .toEqual([0xff000000, 0xff0000db, 0xff0000db, 0xff0000db, 0xffffffff, 0xffffffff, 0xffffffff]);
+  });
+
+  it('keeps the outgoing Mode 3 dots when VMPR switches page and resolution', () => {
+    const m = new SamCoupeMachine('sam-coupe-256');
+    m.reset();
+    writePort(m, 0xfc, 0x40, 0);
+    writePort(m, 0x01f8, 0x22, 0);
+    writePort(m, 0x02f8, 0x44, 0);
+    m.memory.ram[0][3] = 0x1b;
+    m.memory.ram[2][4] = 0x21;
+    writePort(m, 0xfc, 0x62, 26248);
+    m.asic.flush(119808);
+    const dots = new Uint32Array(m.pixels.buffer);
+    const x = 48 * 624 + 68;
+    // Last four single dots of page 0, then two doubled pixels on page 2.
+    expect([...dots.subarray(x, x + 8)]).toEqual([
+      0xff000000, 0xff0000db, 0xff00db00, 0xff000000,
+      0xff00db00, 0xff00db00, 0xff0000db, 0xff0000db,
+    ]);
+  });
+
+  it('blanks the output during SOFF even with nonblack entry zero', () => {
+    const m = new SamCoupeMachine('sam-coupe-256');
+    m.reset();
+    writePort(m, 0xfc, 0x40, 0);
+    writePort(m, 0xf8, 0x7f, 0);
+    writePort(m, 0xfe, 0x80, 26248);
+    writePort(m, 0xfe, 0, 26264);
+    m.asic.flush(119808);
+    const dots = new Uint32Array(m.pixels.buffer);
+    expect([63, 64, 95, 104].map(x => dots[48 * 624 + x]))
+      .toEqual([0xffffffff, 0xff000000, 0xff000000, 0xffffffff]);
   });
 
   it('reads both mode 4 pages, ignoring VMPR bit zero and CPU overlays', () => {

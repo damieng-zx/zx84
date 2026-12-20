@@ -265,6 +265,28 @@ hardware measurement.
 
 Use a full-border buffer of 624 × 288, active 512 × 192 at (56,48), with horizontal pixel aspect 0.5 in low-resolution pixel units. Duplicate low-resolution dots horizontally and preserve every mode 3 dot. This yields a 256 × 192 apparent active picture with stable mixed-mode geometry. Preserve the timing of blank intervals outside the buffer. Check the full border, normal and cropped views with a one-dot checkerboard and a mid-frame resolution switch.
 
+The [ASIC](../../src/machines/sam-coupe/asic.ts) latches pixel indices
+every eight T starting at T128. Output follows four T later, so two
+successive groups can be in flight together. A VMPR change selects the
+mode and page for subsequent fetches. CLUT and Mode 3 HMPR changes take
+effect at output in this model. Exact register latency, simultaneous
+writes and SOFF recovery still need hardware measurements.
+
+For a synthetic Mode 3 check, change CLUT entry 0 during a solid row
+at line T360. On the 624-dot raster including the border, the transition
+falls at x = 2 × (360 − 104) = 512. Applying the palette at fetch time
+would defer it to x = 520.
+
+**Big Scroller** changes entry 0 at frame T99840, the beginning of
+interval 260. The last eight dots of row 191 are still visible at
+raster x = 560–567. They take the new colour before the right border.
+
+**FIDZI Speed Test** provides a separate contention check. In Mode 3,
+the ROM test reported 5.988 MHz. RAM reported 4.883 MHz with video on
+and 5.561 MHz with video off. These are guest throughput estimates.
+The clock remains 6 MHz. The [raster tests](../../tests/sam-coupe/hardware.test.ts)
+cover the group boundaries without requiring any disk images.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.

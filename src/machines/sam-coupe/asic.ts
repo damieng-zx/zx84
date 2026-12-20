@@ -9,6 +9,9 @@ export const HEIGHT = 288;
 const FIRST_LINE = 68;
 const FIRST_FETCH = FIRST_LINE * LINE + 128;
 const BLACK = 0xff000000;
+// The row buffer holds CLUT indices 0–15, Mode 3 pairs 16–19 or blank.
+const MODE3_PAIR = 16;
+const BLANK = 20;
 
 // The low intensity bit is shared by all three DACs. Pixels are RGBA bytes.
 export function samColour(code: number): number {
@@ -23,13 +26,15 @@ export function samColour(code: number): number {
 export class SamAsic {
   readonly pixels = new Uint8Array(WIDTH * HEIGHT * 4);
   private readonly dots = new Uint32Array(this.pixels.buffer);
-  readonly palette = new Uint32Array(16).fill(BLACK);
+  private readonly colours = new Uint32Array(BLANK + 1).fill(BLACK);
+  readonly palette = this.colours.subarray(0, 16);
   border = 0;
   vmpr = 0;
   private compare = 0xff;
   private lineStart = FRAME;
   private lineEnd = -1;
-  private nextFetch = 0;
+  private readonly indices = new Uint8Array(512);
+  private nextOutput = 0;
   private flash = false;
 
   constructor(private readonly memory: SamMemory) {}
@@ -60,7 +65,7 @@ export class SamAsic {
   }
 
   beginFrame(frame: number): void {
-    this.nextFetch = 20 * LINE + 104;
+    this.nextOutput = 20 * LINE + 104;
     this.flash = !!(frame & 16);
     this.lineStart = this.compare < 192 ? (FIRST_LINE + this.compare) * LINE : FRAME;
     this.lineEnd = -1;
@@ -114,69 +119,94 @@ export class SamAsic {
       ? 0xff : this.bank(y)[this.attribute(y, col)];
   }
 
-  // Process groups in fetch order. A write flushes only the groups already
-  // fetched. The fourth T after each fetch starts its 16 dots on the CRT.
+  // A group fetched at T128 reaches the DAC at T132..139. At T136
+  // the next group is already fetched while the first is still visible.
+  // Keep the fetched indices for one row and apply the live palette only
+  // to the dots leaving the ASIC before this bus event.
   flush(until: number): void {
-    let t = this.nextFetch;
+    let t = this.nextOutput;
     while (t < until && t < 308 * LINE + 104) {
       const row = Math.floor((t - 104) / LINE) - 20;
       const phase = t - (row + 20) * LINE;
+      const stop = Math.min(416, phase + until - t);
+      const start = row * WIDTH + (phase - 104) * 2;
+      const end = row * WIDTH + (stop - 104) * 2;
       const y = row - 48;
-      const active = y >= 0 && y < 192;
-      if (active && phase >= 128 && phase < 384) {
-        const col = (phase - 128) >> 3;
-        const out = row * WIDTH + 56 + col * 16;
-        if (this.disabled) this.dots.fill(BLACK, out, out + 16);
-        else this.drawGroup(y, col, out);
-        t += 8;
+      const border = this.disabled ? BLACK : this.palette[this.borderIndex];
+      if (y < 0 || y >= 192) {
+        this.dots.fill(border, start, end);
       } else {
-        // The picture spans T132..388. Its fetches occupy T128..384.
-        // The right border wraps into the next 384-T interval.
-        const end = active && phase < 128 ? 128 : 416;
-        const stop = Math.min(end, phase + until - t);
-        const left = active && phase >= 384 ? Math.max(388, phase) : phase;
-        const right = active && stop === 128 ? 132 : stop;
-        const base = row * WIDTH - 208;
-        this.dots.fill(this.disabled ? BLACK : this.palette[this.borderIndex], base + left * 2, base + right * 2);
-        t += stop - phase;
-        if (stop === 416) t += LINE + 104 - 416;
+        if (phase < 132) this.dots.fill(border, start, Math.min(end, row * WIDTH + 56));
+        if (stop > 388) this.dots.fill(border, Math.max(start, row * WIDTH + 568), end);
+        this.picture(y, phase, stop);
       }
+      t += stop - phase;
+      if (stop === 416) t += LINE + 104 - 416;
     }
-    this.nextFetch = t;
+    this.nextOutput = t;
   }
 
-  private drawGroup(y: number, col: number, out: number): void {
+  private picture(y: number, phase: number, stop: number): void {
+    // Fetch at T128,136,...,376. A write exactly at a fetch is visible
+    // to that fetch. No rounded-up output at a short debugger stop.
+    const first = Math.max(0, (phase - 128 + 7) >> 3);
+    const last = Math.min(32, (stop - 128 + 7) >> 3);
+    if (this.disabled) {
+      // Don't expose stale indices from the previous row when SOFF clears.
+      if (first < last) this.indices.fill(BLANK, first * 16, last * 16);
+    } else {
+      for (let col = first; col < last; col++) this.fetchGroup(y, col);
+    }
+
+    const base = (y + 48) * WIDTH + 56;
+    const quartet = (this.memory.hmpr >> 3) & 12;
+    const end = Math.min(512, (stop - 132) * 2);
+    const start = Math.max(0, (phase - 132) * 2);
+    if (this.disabled) {
+      if (start < end) this.dots.fill(BLACK, base + start, base + end);
+      return;
+    }
+    const colours = this.colours;
+    colours[MODE3_PAIR] = colours[quartet];
+    colours[MODE3_PAIR + 1] = colours[quartet + 1];
+    colours[MODE3_PAIR + 2] = colours[quartet + 2];
+    colours[MODE3_PAIR + 3] = colours[quartet + 3];
+    for (let x = start; x < end; x++) this.dots[base + x] = colours[this.indices[x]];
+  }
+
+  private fetchGroup(y: number, col: number): void {
     const ram = this.bank(y);
-    const pal = this.palette;
-    const dots = this.dots;
+    const indices = this.indices;
+    let out = col * 16;
     if (this.mode < 3) {
       const attr = ram[this.attribute(y, col)];
       const bright = (attr >> 3) & 8;
-      const ink = pal[bright | (attr & 7)];
-      const paper = pal[bright | ((attr >> 3) & 7)];
+      const ink = bright | (attr & 7);
+      const paper = bright | ((attr >> 3) & 7);
       const bits = ram[this.bitmap(y, col)] ^ (this.flash && (attr & 128) ? 255 : 0);
       for (let mask = 128; mask; mask >>= 1) {
-        const colour = bits & mask ? ink : paper;
-        dots[out++] = colour;
-        dots[out++] = colour;
+        const index = bits & mask ? ink : paper;
+        indices[out++] = index;
+        indices[out++] = index;
       }
       return;
     }
 
     const start = (y & 127) * 128 + col * 4;
-    const quartet = (this.memory.hmpr >> 3) & 12;
     for (let i = start; i < start + 4; i++) {
       const b = ram[i];
       if (this.mode === 4) {
-        dots[out++] = pal[b >> 4];
-        dots[out++] = pal[b >> 4];
-        dots[out++] = pal[b & 15];
-        dots[out++] = pal[b & 15];
+        indices[out++] = b >> 4;
+        indices[out++] = b >> 4;
+        indices[out++] = b & 15;
+        indices[out++] = b & 15;
       } else {
-        dots[out++] = pal[quartet | (b >> 6)];
-        dots[out++] = pal[quartet | ((b >> 4) & 3)];
-        dots[out++] = pal[quartet | ((b >> 2) & 3)];
-        dots[out++] = pal[quartet | (b & 3)];
+        // Tag Mode 3 pairs so a later VMPR change cannot reinterpret
+        // them, but HMPR can still select a different quartet.
+        indices[out++] = MODE3_PAIR | (b >> 6);
+        indices[out++] = MODE3_PAIR | ((b >> 4) & 3);
+        indices[out++] = MODE3_PAIR | ((b >> 2) & 3);
+        indices[out++] = MODE3_PAIR | (b & 3);
       }
     }
   }
