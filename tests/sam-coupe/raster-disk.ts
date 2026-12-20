@@ -225,3 +225,51 @@ export function attrDisk(): Uint8Array {
     0xfb, 0xc9,                            // EI / RET
   ]);
 }
+
+// Sweep VMPR over all 32 group starts in each band. The even row
+// changes mode, the following odd row keeps the destination mode.
+export function modeSweepDisk(extraNop = false): Uint8Array {
+  const entry = extraNop ? 0xbf : 0xc0; // last switch at T384 or T376
+  const disk = rasterBoot([0xc3, 0x20, 0x81], [ // JP 8120
+    0xdb, 0xf9, 0xe6, 8, 0x20, 20,         // skip FRAME handler on LINE
+    0x01, 0xfc, 0, 0x21, entry, 0x81,      // B = row, C = VMPR, HL = delay entry
+    0xed, 0x5b, 0xf0, 0x81,                // E = Mode 3, D = Mode 4
+    0xaf, 0xd3, 0xf9,                      // request row 0
+    0x3e, 8, 0x3d, 0x20, 0xfd, 0xfb, 0xc9, // wait past FRAME pulse, EI / RET
+    0x04, 0x04, 0x78, 0xd3, 0xf9,          // schedule next even row
+    0xed, 0x59, 0, 0, 0xe9,                // OUT (C),E / two NOPs / JP (HL)
+  ]);
+  const boot = bootSector(disk);
+  const fill = (hi: number, size: number, value: number) => [
+    0x21, 0, hi, 0x11, 1, hi,              // HL = start, DE = start + 1
+    0x01, 0xff, (size >> 8) - 1,           // BC = size - 1
+    0x36, value, 0xed, 0xb0,               // LD (HL),value / LDIR
+  ];
+  boot.set([
+    0x3e, 0x80, 0xd3, 0xfe,                // SOFF, border pen 0
+    ...fill(0, 0x4000, 0x1b),              // Mode 3 pairs 0,1,2,3 or Mode 4 nibbles 1,B
+    ...fill(0x40, 0x2000, 0xe4),           // reversed pairs on second page
+    0xdb, 0xfc, 0xe6, 0x5e,                // original even Mode 3 VMPR
+    0x32, 0xf0, 0x81, 0x32, 0xf3, 0x81,    // overlapping pairs 3→4, 4→2, 2→3
+    0xee, 0x20, 0x32, 0xf1, 0x81,          // Mode 4 on same pair
+    0xee, 0x44, 0x32, 0xf2, 0x81,          // Mode 2 on a separate page
+    0xd3, 0xfa,                            // map Mode 2 page into A
+    ...fill(0, 0x1800, 0xaa),              // alternate ink and paper
+    ...fill(0x20, 0x1800, 0x2c),           // ink 4, paper 5
+    0x01, 0xf8, 1,                         // CLUT 1–5, then 11
+    ...[0x22, 0x44, 0x7f, 0x66, 0x55].flatMap(c => [0x3e, c, 0xed, 0x79, 0x04]),
+    0x06, 11, 0x3e, 0x11, 0xed, 0x79,
+    0xaf, 0xd3, 0xfe,                      // enable display
+    0xfb, 0x76, 0x18, 0xfd,                // EI / HALT / JR HALT
+  ], 0x120);
+  // The zero bytes at 81A0–81BF are NOPs. Enter one byte earlier on
+  // each successive pair of rows to add one group before the switch.
+  boot.set([
+    0xed, 0x51, 0x2d,                      // OUT (C),D / DEC L
+    0x78, 0xe6, 63, 0x20, 16,              // change pair at rows 64 and 128
+    0x2e, entry, 0xcb, 0x78, 0x20, 6,      // reset delay / BIT 7,B
+    0xed, 0x5b, 0xf1, 0x81, 0xfb, 0xc9,    // 4→2 / EI / RET
+    0xed, 0x5b, 0xf2, 0x81, 0xfb, 0xc9,    // 2→3 / EI / RET
+  ], 0x1c0);
+  return disk;
+}

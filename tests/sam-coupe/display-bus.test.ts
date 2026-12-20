@@ -142,6 +142,47 @@ describe('SAM display bus', () => {
     m.destroy();
   });
 
+  it.each([
+    [2, 3], [3, 2], [3, 4], [4, 3], [2, 4], [4, 2],
+  ] as const)('separates fetch and output when switching Mode %i to %i', (from, to) => {
+    const m = board([0xed, 0x51]); // OUT (C),D from ROM
+    // Row 128 uses the upper page of a packed pair. Odd VMPR aliases
+    // must still select the pair. Each mode has a distinct ATTR value.
+    const modes = {
+      2: { vmpr: 0x24, attr: 0x2c, pens: [4, 4, 5, 5] },
+      3: { vmpr: 0x41, attr: 0x1b, pens: [0, 1, 2, 3] },
+      4: { vmpr: 0x63, attr: 0xa3, pens: [10, 10, 3, 3] },
+    };
+    m.memory.ram[4].fill(0xaa, 0x1000, 0x1020);
+    m.memory.ram[4].fill(0x2c, 0x3000, 0x3020);
+    m.memory.ram[1].fill(0x1b, 0, 128);
+    m.memory.ram[3].fill(0xa3, 0, 128);
+    // Tag each pen distinctly to inspect indices independently of the DAC.
+    for (let i = 0; i < 16; i++) m.asic.palette[i] = 0xff000000 + i;
+    writePort(m, 0xfc, modes[from].vmpr, 0);
+    m.cpu.bc = 0xfc;
+    m.cpu.d = modes[to].vmpr;
+    const edge = 196 * 384 + 256;
+    m.cpu.tStates = edge - 12;
+    m.cpu.step();
+    expect(m.cpu.tStates).toBe(edge);
+
+    // Independent observations at the same strobe, not additional CPU
+    // instructions. At T256 ATTR already selects group 16. LPEN and
+    // the DAC still see the last eight dots of group 15 through T259.
+    expect(readPort(m, 0xff, edge)).toBe(modes[to].attr);
+    for (let dt = 0; dt < 8; dt++) {
+      const mode = dt < 4 ? from : to;
+      expect(readPort(m, 0xf8, edge + dt) & 1, 'LPEN at +' + dt).toBe(modes[mode].pens[(dt * 2) % 4] & 1);
+    }
+    m.asic.flush(edge + 8);
+    const dots = new Uint32Array(m.pixels.buffer, ((48 + 128) * 624 + 56 + 248) * 4, 16);
+    expect(Array.from(dots, dot => dot & 15)).toEqual([
+      ...modes[from].pens, ...modes[from].pens, ...modes[to].pens, ...modes[to].pens,
+    ]);
+    m.destroy();
+  });
+
   it('applies the Big Scroller palette edge to the last eight dots before the bottom border', () => {
     const m = board([0xed, 0x51]); // OUT (C),D
     writePort(m, 0xfc, 0x7e, 0);

@@ -442,6 +442,56 @@ T48 or T56, well before the next fetch. None of the six windows changed
 the HMPR quartet or screen disable state. The diagnostic covers these
 otherwise untested transitions.
 
+### Moving a mode change across every fetch group
+
+The six screened demo windows contain 120 VMPR writes, all in Scrolly
+Bars and Bouncy Balls. A replay of the logged writes reproduced the
+active picture in all 360 frames. Holding CPU timing, palette updates
+and RAM writes fixed, delay only the effect of VMPR on display fetches.
+In this model a write exactly on a fetch applies to that fetch.
+
+| Added delay | Switches affecting RGB | Affected frames out of 60 | Different dots |
+| ---: | ---: | ---: | ---: |
+| 72 T | 0 | 0 | 0 |
+| 73 T | 6 | 6 | 18 |
+| 81 T | 22 | 16 | 84 |
+| 128 T | 81 | 56 | 416 |
+| 384 T | 120 | 60 | 6,376 |
+
+The latest writes at T56 have 72 T to spare before T128. Even a missed
+fetch can be invisible if both modes give the same colours. For example,
+in the first sampled frame the switch at row 171 T56 first changes RGB
+at x = 128. Its first eight groups look identical in both modes.
+
+For a more sensitive comparison boot `modeSweepDisk()` and then
+`modeSweepDisk(true)` from [raster-disk.ts](../../tests/sam-coupe/raster-disk.ts)
+with F9. Each LINE handler sets the source mode at T104 on an even row.
+In each band, number the row pairs from n = 0 to 31. The first disk
+switches at T128 + 8n. The extra NOP in the second disk puts the switch
+one fetch later. Odd rows stay in the destination mode for reference.
+
+| Rows | Switch | Repeated source pen indices | Repeated destination pen indices |
+| --- | --- | --- | --- |
+| 0–63 | 3 → 4 | 0, 1, 2, 3 | 1, 1, 11, 11 |
+| 64–127 | 4 → 2 | 1, 1, 11, 11 | 4, 4, 5, 5 |
+| 128–191 | 2 → 3 | 4, 4, 5, 5 | 3, 2, 1, 0 |
+
+The first band decodes the same byte `$1B` at both resolutions. Mode 2
+uses bitmap `$AA` and attribute `$2C` on a separate page. The last band
+reads `$E4` from the upper packed page. Compare the even rows at dots
+16n through 16n + 15. Exactly 12 dots per pair differ in the first
+band and 16 in the other bands, a total of 1,408 dots per frame.
+On rows 62, 126 and 190 the later OUT ends at T384. The last eight
+dots are still in flight but all 32 groups have already been fetched.
+
+The [boot tests](../../tests/sam-coupe/boot.test.ts) check both disks on
+256K and 512K. The [bus tests](../../tests/sam-coupe/display-bus.test.ts)
+check all six directions at T256 on row 128 without firmware. ATTR can
+reflect the new group immediately while LPEN and RGB retain the outgoing
+group through T259. These are model predictions. On a physical board
+capture sync, VMPR write strobes, WAIT and RGB together to separate
+instruction timing from the delay between fetch and output.
+
 ### LINE pulse width and STATUS at frame wrap
 
 An IN can start in the last instruction of a frame and sample STATUS in

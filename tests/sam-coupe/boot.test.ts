@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
-import { attrDisk, beamDisk, fetchRaceDisk, interruptDisk, linePulseDisk, rasterDisk, registerDisk } from './raster-disk.ts';
+import {
+  attrDisk, beamDisk, fetchRaceDisk, interruptDisk, linePulseDisk, modeSweepDisk, rasterDisk, registerDisk,
+} from './raster-disk.ts';
 
 // Populate the same cache as the headless host with
 // pnpm exec tsx tools/machine-images.ts screen sam-coupe
@@ -122,6 +124,34 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     }
     m.destroy();
   }, 15_000);
+
+  for (const extraNop of [false, true]) {
+    const last = extraNop ? 384 : 376;
+    it.each(models)('sweeps VMPR through T' + last + ' in three mode pairs on %s', async model => {
+      const m = await bootDisk(model, modeSweepDisk(extraNop));
+      const black = 0xff000000, red = 0xff0000db, green = 0xff00db00, white = 0xffffffff;
+      const blue = 0xffdb0000, yellow = 0xff00dbdb, cyan = 0xffdbdb00;
+      // $1B gives single dots 0,1,2,3 in Mode 3 and doubled 1,B in
+      // Mode 4. Mode 2 uses bitmap $AA with attribute $2C (ink 4,
+      // paper 5). Mode 3 on the second page reverses the pairs ($E4).
+      const patterns = [
+        [black, red, green, white], [red, red, blue, blue],
+        [yellow, yellow, cyan, cyan], [white, green, red, black],
+      ];
+      const rows = Array.from({ length: 192 }, (_, y) => {
+        const band = Math.floor(y / 64);
+        // Even rows switch one group later on every pair. Odd rows
+        // keep the destination mode, including after a T384 write.
+        const split = y & 1 ? 0 : 16 * ((y % 64) / 2 + Number(extraNop));
+        return Uint32Array.from({ length: 512 }, (_, x) => patterns[x < split ? band : band + 1][x % 4]);
+      });
+      for (let frame = 0; frame < 2; frame++) {
+        m.runUntil(1);
+        checkPicture(m, frame, rows);
+      }
+      m.destroy();
+    }, 15_000);
+  }
 
   it.each(models)('copies ATTR into the Mode 3 row between fetches on %s', async model => {
     const m = await bootDisk(model, attrDisk());
