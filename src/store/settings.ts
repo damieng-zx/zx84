@@ -105,6 +105,7 @@ export const SETTINGS = {
   'write-protect-a': { def: 'off', pane: 'drive', kind: 'bool' },
   'write-protect-b': { def: 'off', pane: 'drive', kind: 'bool' },
   'drive-b-force-ready': { def: 'off', pane: 'drive', kind: 'bool' },
+  'disk-real-timing': { def: 'off', pane: 'drive', kind: 'bool' },
   'disk-sound-c': { def: 'on', pane: 'drive', kind: 'bool' },
   'disk-sound-d': { def: 'on', pane: 'drive', kind: 'bool' },
   'write-protect-c': { def: 'off', pane: 'drive', kind: 'bool' },
@@ -396,6 +397,7 @@ export const [diskSoundB, setDiskSoundB] = setting('disk-sound-b', savedFlag('di
 export const [writeProtectA, setWriteProtectA] = setting('write-protect-a', savedFlag('write-protect-a'));
 export const [writeProtectB, setWriteProtectB] = setting('write-protect-b', savedFlag('write-protect-b'));
 export const [driveBForceReady, setDriveBForceReady] = setting('drive-b-force-ready', savedFlag('drive-b-force-ready'));
+export const [diskRealTiming, setDiskRealTiming] = setting('disk-real-timing', savedFlag('disk-real-timing'));
 export const [diskSoundC, setDiskSoundC] = setting('disk-sound-c', savedFlag('disk-sound-c'));
 export const [diskSoundD, setDiskSoundD] = setting('disk-sound-d', savedFlag('disk-sound-d'));
 export const [writeProtectC, setWriteProtectC] = setting('write-protect-c', savedFlag('write-protect-c'));

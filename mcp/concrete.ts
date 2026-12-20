@@ -108,6 +108,11 @@ let zx81QuickSilva = false;
 let electronPlus1 = false;
 let electronPlus3 = false;
 let electronDfs = false;
+// Realistic floppy timing is a session setting the `disk_timing` tool sets, so
+// a machine rebuilt by a model switch keeps it.
+let diskRealTiming = false;
+export function mcpDiskRealTiming(): boolean { return diskRealTiming; }
+export function setMcpDiskRealTiming(on: boolean): void { diskRealTiming = on; }
 
 export function atariVbxe(): 'none' | 'd640' | 'd740' {
   const base = activeAtari()?.vbxe?.base;
@@ -179,6 +184,7 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
       if (key === 'electron-plus1') return electronPlus1 as T;
       if (key === 'electron-plus3') return electronPlus3 as T;
       if (key === 'electron-dfs') return electronDfs as T;
+      if (key === 'disk-real-timing') return diskRealTiming as T;
       return fallback;
     },
   };

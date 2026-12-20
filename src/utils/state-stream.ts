@@ -35,4 +35,7 @@ export interface StateSource {
   /** Length-prefixed bytes, copied; `max` guards a corrupt length. */
   bytes(max?: number): Uint8Array;
   str(): string;
+  /** Bytes left in this stream or section, when the source knows: a chip that
+   *  grew new fields reads them only if an older stream did not stop first. */
+  readonly remaining?: number;
 }
