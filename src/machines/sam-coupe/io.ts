@@ -53,10 +53,15 @@ export function writePort(m: SamCoupeMachine, port: number, value: number, t: nu
     case 0xfe:
       if ((asic.border ^ value) & 0xa7) asic.flush(t);
       if ((asic.border ^ value) & 0x10) {
-        m.advanceSpeaker(t);
+        m.advanceSound(t);
         m.speakerChanged = true;
       }
       asic.border = value;
+      break;
+    case 0xff:
+      m.advanceSound(t);
+      if (port & 0x100) m.sound.saa.select(value);
+      else m.sound.saa.write(value);
       break;
   }
 }

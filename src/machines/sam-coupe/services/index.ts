@@ -47,7 +47,8 @@ export function samServices(m: SamCoupeMachine): MachineServices {
         out.keyboard = m.keyboardRead ? 1 : 0;
         out.beeper = m.speakerChanged ? 1 : 0;
         out.tracingActive = m.traceActive;
-        out.joystick = out.mouse = out.tapeIn = out.tapeLoad = out.psg = out.videoFx = 0;
+        out.joystick = out.mouse = out.tapeIn = out.tapeLoad = out.videoFx = 0;
+        out.psg = m.sound.active ? 1 : 0;
         out.disk = m.diskAccess ? 1 : 0;
         out.tapeTurbo = m.diskLoading;
         out.tapeLoaded = out.tapePlaying = out.tapeFinished = out.fastRomLoading = false;

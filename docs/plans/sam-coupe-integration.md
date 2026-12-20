@@ -13,7 +13,9 @@ editing and arithmetic on both RAM populations. The first renderer fetches
 eight-T groups. Fine timing and signal readbacks still need measurement.
 Both models now fit two drives. The [disk tests](../../tests/sam-coupe/disks.test.ts)
 cover controller isolation, timing, image validation, SAMDOS boot and a
-two-drive save and reload. Tape, SAA1099 and native state remain future work.
+two-drive save and reload. The [SAA1099 tests](../../tests/cores/saa1099.test.ts)
+and [board tests](../../tests/sam-coupe/sound.test.ts) cover the first stereo
+implementation. Tape and native state remain future work.
 
 ## Design choices
 
@@ -100,7 +102,21 @@ The [tape deck](../../src/media/tape/tap.ts) scales reference pulses using its c
 
 ### Audio and display
 
-Evaluate the existing [PSG output stage](../../src/cores/psg-output.ts) for stereo and sample integration against the [audio checks](https://github.com/damieng-zx/sam-coupe-spec/blob/main/audio.md). Preserve chip state when the host pauses or mutes playback.
+The [SAA1099](../../src/cores/saa1099.ts) integrates stereo levels between
+divider edges. The [board](../../src/machines/sam-coupe/sound.ts) splits
+those intervals at register writes and host sample boundaries using the
+24 MHz master clock. It carries partial samples across frames. The shared
+mixer supplies DC blocking and independent gains for the chip and speaker.
+Its optional null sink lets turbo advance the filters without queuing sound.
+Existing callers continue to supply an audio sink.
+
+The [BASIC check](../machines/sam-coupe.md#check-stereo-sound) exercises both
+sides through the Z80 bus. The [audio specification](https://github.com/damieng-zx/sam-coupe-spec/blob/main/audio.md)
+leaves several measurements open. The provisional model uses a deterministic
+17-bit noise sequence, attenuates a high tone when enabled noise is low,
+clocks internal envelopes on rising edges and clocks each external envelope
+on its own address pulse. Live retuning preserves fractional phase.
+The current level model omits electrical PWM and analogue filter response.
 
 Use a full-border buffer of 624 × 288, active 512 × 192 at (56,48), with horizontal pixel aspect 0.5 in low-resolution pixel units. Duplicate low-resolution dots horizontally and preserve every mode 3 dot. This yields a 256 × 192 apparent active picture with stable mixed-mode geometry. Preserve the timing of blank intervals outside the buffer. Check the full border, normal and cropped views with a one-dot checkerboard and a mid-frame resolution switch.
 

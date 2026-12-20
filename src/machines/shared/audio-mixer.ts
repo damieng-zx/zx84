@@ -179,8 +179,9 @@ export class AudioMixer {
     this.auxLastElapsed = 0;
   }
 
-  /** Generate audio samples when enough T-states have accumulated. */
-  generateSamples(audio: Audio, psg: StereoAudioSource | null, psgEnabled: boolean, aux: MonoAudioSource | null = null): void {
+  /** Generate audio samples when enough T-states have accumulated. A null
+   *  sink advances the sources and filters without queuing turbo audio. */
+  generateSamples(audio: Audio | null, psg: StereoAudioSource | null, psgEnabled: boolean, aux: MonoAudioSource | null = null): void {
     const tps = this.tStatesPerSample;
     while (this.beeperTStatesAccum >= tps) {
       // Time-weighted duty of the window. The common case — an instruction that
@@ -254,7 +255,7 @@ export class AudioMixer {
         this.monoDC.idle();
       }
 
-      audio.pushSample(
+      audio?.pushSample(
         Math.max(-1, Math.min(1, left)),
         Math.max(-1, Math.min(1, right))
       );

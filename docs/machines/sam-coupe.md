@@ -59,6 +59,27 @@ exports as extended DSK. Index timing, rotational delays and track commands
 are approximations. Flux images and copy-protected track layouts are outside
 the current support.
 
+## Check stereo sound
+
+The **Speaker** and **SAA1099** volume controls are independent. Turn the
+volume down before trying this sustained tone test. Enter the lines in
+BASIC, then type `RUN`. Listen for a low note (250 Hz) on the left and
+a higher note (2 kHz) on the right.
+
+```basic
+10 OUT 511,28:OUT 255,2
+20 OUT 511,0:OUT 255,15
+30 OUT 511,1:OUT 255,240
+40 OUT 511,8:OUT 255,11
+50 OUT 511,9:OUT 255,11
+60 OUT 511,16:OUT 255,99
+70 OUT 511,20:OUT 255,3
+80 OUT 511,28:OUT 255,1
+```
+
+Enter `OUT 511,28:OUT 255,0` to silence the chip. The computer's reset
+button leaves the sound registers intact until the ROM writes to them.
+
 ## Keyboard
 
 The ROM scans the keyboard matrix and handles repeat. Use the host keyboard
@@ -85,7 +106,7 @@ remain to be implemented.
 | CPU and memory | Z80B at 6 MHz, four 16 KiB slots, two ROM halves, 16 or 32 RAM pages, slot A write protection |
 | SAM ASIC | 312 lines of 384 T-states, frame and line interrupts, CLUT and border changes, display fetches from physical RAM |
 | Display | Mode 4 startup and BASIC tested. Modes 1–3 have initial rendering paths. The full frame contains 624 × 288 dots at half-width pixel aspect |
-| Sound | One-bit speaker via the BORDER register. SAA1099 synthesis is pending |
+| Sound | Six stereo SAA1099 channels, two noise generators, two envelopes and a centered one-bit speaker on BORDER D4 |
 | Debugging | Z80 register access, tracing, memory map, beam stops, RAM export and screenshots |
 | Floppy | Two independently addressed 1772 controllers with polled data requests at 250 kbit/s |
 | Peripherals | Tape, MIDI, mouse, joystick, expansion RAM and snapshot support are pending |
@@ -93,6 +114,10 @@ remain to be implemented.
 Memory wait phases, mode 1 slowdown, LINE pulse width, pen counters and
 mid-scanline effects are provisional. Booting BASIC establishes firmware
 compatibility for this path. Raster accuracy still needs hardware measurements.
+
+The sound model integrates levels over each sample. Noise feedback, the
+combined tone and noise levels, envelope clocks, pitch changes during a
+note and the analogue balance still need hardware measurements.
 
 ## ROM and verification
 

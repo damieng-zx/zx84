@@ -5,6 +5,7 @@ import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { BorderMode, Machine, MachineHost, MachineServices, SettingsView } from '@/machines/machine.ts';
+import { soundDeviceGains } from '@/machines/machine.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { CLOCK, FRAME, HEIGHT, LINE, SamAsic, WIDTH } from './asic.ts';
@@ -14,6 +15,7 @@ import { SamKeyboard } from './keyboard.ts';
 import { SamMemory } from './memory.ts';
 import type { SamCoupeModel } from './models.ts';
 import { samServices } from './services/index.ts';
+import { SamSound } from './sound.ts';
 
 export class SamCoupeMachine extends Z80MachineBase implements Machine {
   readonly kind = 'sam-coupe';
@@ -34,21 +36,19 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   readonly asic: SamAsic;
   readonly audio = new Audio();
   readonly mixer = new AudioMixer(CLOCK);
-  // The speaker uses the mixer's clock. No independent PSG clock yet.
-  protected readonly audioChip = { setSampleRate() {} };
+  readonly sound = new SamSound(this.mixer, this.audio);
+  protected get audioChip(): SamSound { return this.sound; }
   protected override tracer = new Z80Trace(this);
   host: MachineHost | null = null;
   readonly services: MachineServices;
   keyboardRead = false;
   speakerChanged = false;
-  private speakerTime = 0;
 
   constructor(readonly model: SamCoupeModel, public display: IScreenRenderer | null = null) {
     super();
     this.memory = new SamMemory(model);
     this.asic = new SamAsic(this.memory);
     this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
-    this.mixer.beeperGain = 1;
     wireBus(this);
     this.services = samServices(this);
   }
@@ -62,6 +62,8 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   loadROM(data: Uint8Array): void { this.memory.loadROM(data); }
   applySettings(view: SettingsView): void {
     this.audio.setVolume(view.get('volume', 70) / 100);
+    const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
+    this.sound.setGains(gains.beeper, gains.psg);
     this.turboDisks = view.get('tape-turbo-load', true);
     this.drives[0].writeProtected = view.get('write-protect-a', false);
     this.drives[1].writeProtected = view.get('write-protect-b', false);
@@ -105,9 +107,8 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.memory.reset();
     this.keyboard.reset();
     this.asic.reset();
-    this.mixer.reset();
+    this.sound.reset();
     this.audio.reset();
-    this.speakerTime = 0;
     this.frameStartT = 0;
     this.resetFrameCount();
     this.needsDisplay = true;
@@ -122,12 +123,8 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     };
   }
 
-  advanceSpeaker(t: number): void {
-    if (this.speedMultiplier === 1 && !this.diskLoading && t > this.speakerTime) {
-      this.mixer.accumulate((this.asic.border >> 4) & 1, t - this.speakerTime);
-      this.mixer.generateSamples(this.audio, null, false);
-    }
-    this.speakerTime = t;
+  advanceSound(t: number): void {
+    this.sound.advance(t, (this.asic.border >> 4) & 1, this.speedMultiplier !== 1 || this.diskLoading);
   }
 
   private advanceDrives(): void {
@@ -140,12 +137,14 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     if (!this.openFrame(FRAME)) {
       this.asic.beginFrame(this.frameNumber);
       this.diskAccess = this.keyboardRead = this.speakerChanged = false;
+      this.sound.active = false;
     }
     this.portWatchHit = this.memWatchHit = null;
     const cpu = this.cpu;
     while (cpu.tStates < this.frameEndT) {
       if (this.checkStops(cpu.pc)) {
         this.advanceDrives();
+        this.advanceSound(this.frameTime);
         this.asic.flush(this.frameTime);
         this.midFrame = this.needsDisplay = true;
         return;
@@ -161,6 +160,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
       cpu.step();
       if (this.afterInsn()) {
         this.advanceDrives();
+        this.advanceSound(this.frameTime);
         this.asic.flush(this.frameTime);
         this.midFrame = this.needsDisplay = true;
         return;
@@ -168,9 +168,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     }
     this.advanceDrives();
     this.asic.flush(FRAME);
-    this.advanceSpeaker(Math.max(FRAME, this.speakerTime));
-    this.speakerTime -= FRAME;
-    if (this.speedMultiplier !== 1 || this.diskLoading) this.mixer.discardPending();
+    this.sound.finishFrame((this.asic.border >> 4) & 1, this.speedMultiplier !== 1 || this.diskLoading);
     this.needsDisplay = true;
   }
 }

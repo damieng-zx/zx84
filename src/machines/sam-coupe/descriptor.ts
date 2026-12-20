@@ -26,7 +26,12 @@ const ui: MachineUiCapabilities = {
   romPages: 0,
   beeper: true,
   psgControls: [],
-  statusLeds: ['kbd', 'beep', 'dsk'],
+  soundChip: 'SAA1099',
+  soundDevices: [
+    { id: 'beeper', label: 'Speaker', volumeSetting: 'beeper-volume' },
+    { id: 'psg', label: 'SAA1099', volumeSetting: 'psg-volume' },
+  ],
+  statusLeds: ['kbd', 'beep', 'chip', 'dsk'],
   keyboardBus: 'matrix',
   typedCharacters: true,
   tapeSound: false,
