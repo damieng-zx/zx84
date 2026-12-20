@@ -93,21 +93,23 @@ describe('SAM native snapshots', () => {
     await m.services.media.mount(disk, 'data.mgt');
     await m.services.media.mount(disk, 'second.dsk', 'b');
     m.drives[1].writeProtected = true;
-    for (const base of [0xe0, 0xf0]) {
-      writePort(m, base + 2, 1, 0);
-      writePort(m, base, base === 0xe0 ? 0xa9 : 0x88, 0);
-    }
-    expect(readPort(m, 0xe0, 192) & 3).toBe(3);
-    expect(readPort(m, 0xf0, 192) & 3).toBe(3);
+    // Start the write 22 byte periods later so that both first-byte
+    // requests are asserted at the same instant, before either is served.
+    writePort(m, 0xf2, 1, 0);
+    writePort(m, 0xf0, 0x88, 0);
+    writePort(m, 0xe2, 1, 4224);
+    writePort(m, 0xe0, 0xa9, 4224);
+    expect(readPort(m, 0xe0, 4416) & 3).toBe(3);
+    expect(readPort(m, 0xf0, 4416) & 3).toBe(3);
     const n = board();
     const bytes = await m.services.snapshots!.save('samstate');
     expect((await n.services.media.mount(bytes, file)).mediaChanged).toBe(true);
     expect(n.services.disks!.drives.map(d => d.mediaName)).toEqual(['data.mgt', 'second.dsk']);
     expect(n.drives[1].writeProtected).toBe(true);
-    expect(readPort(n, 0xf3, 193)).toBe(0x87);
-    expect(readPort(n, 0xf3, 384)).toBe(0x41);
+    expect(readPort(n, 0xf3, 4417)).toBe(0x87);
     expect(n.drives[0].dirty).toBe(false);
-    writePort(n, 0xe3, 0x5a, 200);
+    writePort(n, 0xe3, 0x5a, 4420);
+    expect(readPort(n, 0xf3, 4608)).toBe(0x41);
     expect(n.drives[0].dirty).toBe(true);
     const sector = n.drives[0].image!.tracks[0][0]!.sectors[0];
     expect(sector.data[0]).toBe(0x5a);

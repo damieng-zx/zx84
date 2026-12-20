@@ -12,7 +12,9 @@ export function readPort(m: SamCoupeMachine, port: number, t: number): number {
   switch (port & 255) {
     case 0xf8: {
       const y = Math.floor(time / LINE) - 68;
-      if (high & 1) return y >= 0 && y < 192 ? y : 255;
+      // HPEN continues into the lower border. Disk software waits for
+      // row 192 before changing VMPR. The pre-picture level is provisional.
+      if (high & 1) return y >= 0 ? y : 255;
       return ((time % LINE - 128) & 0xfc) | (asic.borderIndex & 1);
     }
     case 0xf9:

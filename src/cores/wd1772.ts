@@ -6,6 +6,9 @@ import { WD179x } from './wd179x.ts';
 // Sector images carry IDs and bytes, not actual gap lengths or index position.
 const REV = 200_000;
 const BYTE = 32;
+// The sector ID precedes the payload. Use the documented double-density
+// write-gate interval as the minimum separation on sector-only images.
+const ID_GAP = 22 * BYTE;
 const STEPS = [6000, 12000, 2000, 3000];
 const BUSY = 1, DRQ = 2, LOST = 4, RNF = 16, PROTECT = 64, MOTOR = 128;
 
@@ -150,6 +153,9 @@ export class WD1772 {
         if (track && index !== undefined) {
           const offset = Math.floor(index * REV / track.sectors.length);
           delay += (offset + REV - (this.now + delay - this.motorStart) % REV) % REV;
+          // Writes request their first byte at the ID, reads only when
+          // data arrives. Subsequent bytes retain the 32 µs cadence.
+          if (cmd < 0xa0) delay += ID_GAP;
         }
       }
       if (cmd < 0xf0) delay += BYTE;
@@ -184,7 +190,7 @@ export class WD1772 {
     // A read advances the disk into the latch, even if the CPU never reads it.
     if (!this.writing) this.data = this.chip.readData();
     this.status = BUSY | DRQ | this.lost;
-    this.next += this.first && this.writing ? (this.command >= 0xf0 ? 3 : 22) * BYTE : BYTE;
+    this.next += this.first && this.writing ? (this.command >= 0xf0 ? 3 * BYTE : ID_GAP) : BYTE;
   }
 
   private clockByte(): void {

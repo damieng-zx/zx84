@@ -28,6 +28,20 @@ Both models have two 3½-inch drives and run SAM BASIC and disk software.
    shortcut is **L** or **M** depending on the release. Dismiss the bars
    again with **Space**.
 
+### If the disk stops at startup
+
+- **B-DOS 1.7** can wait on the second controller during its hardware
+  check. Press **Escape**, wait for `84 Escape requested` and press **Page Up**
+  (SAM F9) again. Both drives stay fitted. On the Open 3D disk, use
+  `DIR` to choose a program after `101 No AUTO* file`. For example,
+  `LOAD "womblerama"` opens the table maker.
+- **Banzai Pictures** and **Archimedes Graphics** ask for DOS. Insert a
+  SAMDOS disk, enter `BOOT 1`, wait for `0 OK`, reinsert the picture
+  disk and press **Page Up**.
+- A loader can set all colours to black before a missing file or a BASIC
+  error stops it. Check **BASIC Listing** for the requested filename.
+  Some disks also need expansion RAM or a peripheral such as a sampler.
+
 ### Keep a program on drive 2
 
 Use the **New disk** button on drive 2 to create a blank 800K MGT data disk.

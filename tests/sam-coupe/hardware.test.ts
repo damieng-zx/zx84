@@ -60,6 +60,14 @@ describe('SAM raster', () => {
     expect(a.status(26240)).toBe(0x1f);
   });
 
+  it('exposes row 192 on HPEN at the first lower border line', () => {
+    const m = new SamCoupeMachine('sam-coupe-512');
+    // The active rows occupy frame intervals 68–259 at 384 T per line.
+    expect(readPort(m, 0x01f8, 99839)).toBe(191);
+    expect(readPort(m, 0x01f8, 99840)).toBe(192);
+    expect(readPort(m, 0x01f8, 100224)).toBe(193);
+  });
+
   it('waits for the next frame when LINE is programmed after its compare point', () => {
     const a = new SamAsic(new SamMemory('sam-coupe-256'));
     a.setLine(0, 26120);

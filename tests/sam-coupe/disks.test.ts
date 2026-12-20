@@ -30,7 +30,7 @@ describe('independent SAM drive modules', () => {
     expect(readPort(m, 0xe5, 0)).toBe(0);
     expect(readPort(m, 0xf0, 0) & 0x81).toBe(0);
     expect(readPort(m, 0xe8, 0)).toBe(255);
-    expect(readPort(m, 0xe7, 192)).toBe(0x47);
+    expect(readPort(m, 0xe7, 4416)).toBe(0x47);
     const out = createFrameIndicators();
     m.services.probe.sample(out);
     expect([...out.driveLed]).toEqual([2, 0, -1, -1]);
@@ -43,14 +43,31 @@ describe('independent SAM drive modules', () => {
     m.services.disks!.insert('a', disk, 'test.dsk');
     writePort(m, 0xe2, 1, 0);
     writePort(m, 0xe0, 0x88, 0);
-    for (let i = 0; i < 500; i++) expect(readPort(m, 0xe0, 191) & 3).toBe(1);
-    expect(readPort(m, 0xe0, 192) & 3).toBe(3);
-    expect(readPort(m, 0xe3, 210)).toBe(7);
-    expect(readPort(m, 0xe0, 383) & 3).toBe(1);
-    expect(readPort(m, 0xe0, 384) & 3).toBe(3);
-    expect(readPort(m, 0xe3, 576)).toBe(9);
-    expect(readPort(m, 0xe0, 576) & 7).toBe(5);
-    expect(readPort(m, 0xe0, 98496) & 7).toBe(4);
+    // The sector-image timing model allows 22 byte periods from ID to
+    // data, then 192 T per byte at 250 kbit/s. Polls must not advance it.
+    for (let i = 0; i < 500; i++) expect(readPort(m, 0xe0, 4415) & 3).toBe(1);
+    expect(readPort(m, 0xe0, 4416) & 3).toBe(3);
+    expect(readPort(m, 0xe3, 4434)).toBe(7);
+    expect(readPort(m, 0xe0, 4607) & 3).toBe(1);
+    expect(readPort(m, 0xe0, 4608) & 3).toBe(3);
+    expect(readPort(m, 0xe3, 4800)).toBe(9);
+    expect(readPort(m, 0xe0, 4800) & 7).toBe(5);
+    expect(readPort(m, 0xe0, 102720) & 7).toBe(4);
+  });
+
+  it('does not lose sector one when a step finishes just before the next index', () => {
+    const m = board();
+    const disk = new Uint8Array(819200);
+    disk[10240] = 0x5a; // cylinder 1, head 0, sector 1
+    m.services.disks!.insert('a', disk, 'step.mgt');
+    writePort(m, 0xe0, 0x08, 0);
+    writePort(m, 0xe0, 0x5b, 1181700); // step in, update track, 3 ms
+    expect(readPort(m, 0xe1, 1199700)).toBe(1);
+    writePort(m, 0xe2, 1, 1199760);
+    writePort(m, 0xe0, 0x80, 1199820);
+    expect(readPort(m, 0xe0, 1200600) & 7).toBe(1);
+    expect(readPort(m, 0xe0, 1204416) & 7).toBe(3);
+    expect(readPort(m, 0xe3, 1204420)).toBe(0x5a);
   });
 
   it('moves the head on seek completion and acknowledges INTRQ on status read', () => {

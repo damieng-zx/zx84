@@ -88,6 +88,13 @@ local unit of the [WD179x sector engine](../../src/cores/wd179x.ts). The
 board converts absolute Z80 time to microseconds, retaining partial units
 across instructions and frames. The controller schedules DRQ independently
 of polls at 32 µs per decoded byte. Neither controller interrupts the Z80.
+For sector dumps, a rotational slot marks the sector ID. The first read
+request allows 22 byte periods for the gap and one for the first payload
+byte. This uses the documented write-gate interval as a provisional estimate.
+The previous model delivered data at the ID and could overrun the latch
+immediately after a step from sector 10 to sector 1. Leave the subsequent
+32 µs deadlines unchanged, including the lost-data check.
+
 Write-mark changes wait for the first byte on this path so a missed initial
 request leaves the medium untouched. Other WD179x users retain their existing
 write timing.
@@ -142,6 +149,11 @@ leaves several measurements open. The provisional model uses a deterministic
 clocks internal envelopes on rising edges and clocks each external envelope
 on its own address pulse. Live retuning preserves fractional phase.
 The current level model omits electrical PWM and analogue filter response.
+
+HPEN continues counting through row 192 at the start of the lower border.
+FRED 44 and Sam Adventure Club 10b wait for that value before switching
+the display. The exact phase and level outside the picture still need
+hardware measurement.
 
 Use a full-border buffer of 624 × 288, active 512 × 192 at (56,48), with horizontal pixel aspect 0.5 in low-resolution pixel units. Duplicate low-resolution dots horizontally and preserve every mode 3 dot. This yields a 256 × 192 apparent active picture with stable mixed-mode geometry. Preserve the timing of blank intervals outside the buffer. Check the full border, normal and cropped views with a one-dot checkerboard and a mid-frame resolution switch.
 
