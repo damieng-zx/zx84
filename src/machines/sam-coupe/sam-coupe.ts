@@ -14,7 +14,7 @@ import { SamCassette } from './cassette.ts';
 import { samDescriptor } from './descriptor.ts';
 import { wireBus } from './io.ts';
 import { SamKeyboard } from './keyboard.ts';
-import { SamMemory } from './memory.ts';
+import { ONE_MEG_PAGES, SamMemory } from './memory.ts';
 import type { SamCoupeModel } from './models.ts';
 import { samServices } from './services/index.ts';
 import { SamInspection } from './services/inspect.ts';
@@ -70,6 +70,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   attachHost(host: MachineHost): void { this.host = host; }
   loadROM(data: Uint8Array): void { this.memory.loadROM(data); }
   applySettings(view: SettingsView): void {
+    this.memory.setExpansion(view.get('sam-one-meg', false));
     this.audio.setVolume(view.get('volume', 70) / 100);
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
     this.sound.setGains(gains.beeper, gains.psg);
@@ -95,11 +96,15 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
 
   ramExportBytes() {
     const data = new Uint8Array(this.memory.ramBankCount * 0x4000);
-    this.memory.ram.forEach((page, i) => data.set(page, i * 0x4000));
+    for (let i = 0; i < this.memory.ramBankCount; i++) data.set(this.memory.getRamBank(i), i * 0x4000);
     return { data, filename: this.model + '-ram.bin' };
   }
 
   resolveMemoryRegion(value: string) {
+    if (this.memory.expanded && /^ext\d+$/.test(value)) {
+      const page = Number(value.slice(3));
+      if (page < ONE_MEG_PAGES) return { data: this.memory.getRamBank(this.memory.ram.length + page), baseAddr: 0 };
+    }
     if (value === 'rom0') return { data: this.memory.rom[0], baseAddr: 0 };
     if (value === 'rom1') return { data: this.memory.rom[1], baseAddr: 0xc000 };
     return null;
@@ -141,7 +146,8 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     });
     w.section('RAM ', () => {
       w.u8(this.memory.ramBankCount); w.u8(this.memory.lmpr); w.u8(this.memory.hmpr);
-      for (const page of this.memory.ram) w.raw(page);
+      for (let i = 0; i < this.memory.ramBankCount; i++) w.raw(this.memory.getRamBank(i));
+      if (this.memory.expanded) w.raw(this.memory.externalPages);
     });
     w.section('ASIC', () => this.asic.saveState(w));
     w.section('SND ', () => this.sound.saveState(w));
@@ -174,9 +180,15 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
       }
     });
     section('RAM ', s => {
-      if (s.u8() !== this.memory.ramBankCount) throw new Error('Wrong SAM memory size');
-      this.memory.page(s.u8(), s.u8());
-      for (const page of this.memory.ram) s.rawInto(page);
+      // Stock v1 states contain only internal banks. A fitted pack adds
+      // exactly 64 banks followed by the independent C and D selectors.
+      const extra = s.u8() - this.memory.ram.length;
+      if (extra !== 0 && extra !== ONE_MEG_PAGES) throw new Error('Wrong SAM memory size');
+      const low = s.u8(), high = s.u8();
+      this.memory.setExpansion(extra !== 0);
+      for (let i = 0; i < this.memory.ramBankCount; i++) s.rawInto(this.memory.getRamBank(i));
+      if (extra) s.rawInto(this.memory.externalPages);
+      this.memory.page(low, high);
     });
     section('ASIC', s => this.asic.loadState(s));
     section('SND ', s => this.sound.loadState(s));

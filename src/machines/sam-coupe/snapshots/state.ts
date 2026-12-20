@@ -145,6 +145,7 @@ export class SamSnapshots implements SnapshotService {
         }
         throw new Error('Switch to ' + samState.modelName(info.model) + ' to load this snapshot');
       }
+      const packChanged = m.memory.expanded !== staged.memory.expanded;
       m.stop();
       for (const [i, id] of units.entries()) {
         const protection = staged.drives[i].writeProtected;
@@ -152,6 +153,7 @@ export class SamSnapshots implements SnapshotService {
       }
       installMedia(m, staged);
       m.loadState(body);
+      if (packChanged) m.host?.setFlagSetting?.('sam-one-meg', m.memory.expanded);
       void m.start();
       return { ok: true, message: 'Loaded SAM Coupé snapshot ' + name };
     } catch (error) {

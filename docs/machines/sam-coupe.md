@@ -1,6 +1,6 @@
 # SAM Coupé
 
-ZX84 runs the MGT 3.0 ROM on a 6 MHz Z80 with either 256 or 512 KiB of RAM.
+ZX84 runs the MGT 3.0 ROM on a 6 MHz Z80 with 256 or 512 KiB of internal RAM.
 Both models have two 3½-inch drives and run SAM BASIC and disk software.
 
 <p align="center">
@@ -14,6 +14,23 @@ Both models have two 3½-inch drives and run SAM BASIC and disk software.
 2. Wait for the RAM check to finish. The colour bars show the installed memory at the bottom.
 3. Press and release **Space** to dismiss the bars. The ROM consumes this first key.
 4. Type `PRINT 2+2` and press **Enter**. Look for `4` at the top and `0 OK` near the bottom.
+
+## Fit the One Meg RAM pack
+
+Enable **Peripherals → 1 MiB RAM expansion** on either model. The pack is
+off by default. Changing the checkbox restarts the machine, so save your
+work first. The startup bars still report the internal RAM size. With a
+MasterDOS 2.3 disk in drive 1, type `BOOT 1` at the BASIC cursor and look
+for `1024K External Memory`.
+
+For Daton Walker and Metempsychosis, select **SAM Coupé 512K** and enable
+the pack. Both demos ask MasterDOS for a 160-track RAM disk. On the 256K
+model with the same pack that request gave `Out of memory`. A 120-track
+RAM disk worked on the smaller model.
+
+The **Memory** pane offers **External 0** through **External 63** while the
+pack is fitted. A RAM export appends those pages in order after internal
+RAM. Only internal RAM can supply the display.
 
 ## Boot a disk
 
@@ -156,9 +173,10 @@ and peripheral state, both mounted disks with edits, the tape and any
 recording. It requires the same ROM, which is excluded from the file.
 
 Use **Load** on either SAM model to open the file. ZX84 switches to the
-saved 256K or 512K model automatically. Export any current disk edits and
-tape recording first because loading replaces the running session and
-its media. Saving during a debugger stop finishes the current frame.
+saved 256K or 512K model and restores the pack setting, its contents and
+both page selectors. Older files restore with the pack off.
+Export any current disk edits and tape recording first because loading
+replaces the running session and its media. Saving during a debugger stop finishes the current frame.
 
 Browser refresh can also resume the same model using the locally stored
 media. It depends on browser storage and matching media. Keep a downloaded
@@ -216,7 +234,7 @@ remain to be implemented.
 | Debugging | Z80 register access, tracing, memory map, beam stops, RAM export and screenshots |
 | Floppy | Two independently addressed 1772 controllers with polled data requests at 250 kbit/s |
 | Cassette | Timed EAR input and MIC output, pulse playback and TZX recording. The shared electrical behavior of EAR and MIC is provisional |
-| Peripherals | MIDI, mouse, joystick and expansion RAM are pending |
+| Peripherals | Optional 1 MiB RAM pack. MIDI, mouse and joystick are pending |
 
 Memory wait phases, mode 1 slowdown, LINE pulse width, pen counters and
 mid-scanline effects are provisional. Booting BASIC establishes firmware
@@ -261,7 +279,12 @@ With a cached ROM or `SAM_ROM`, run
 `pnpm exec tsx tools/sam-disks.ts "path to disks" --limit 10`. Supply a
 file or a directory containing DSK, MGT, SAD or ZIP files. Each disk
 starts in a fresh 512K guest with an empty second drive. Add `--256` to
-test the smaller model. The tool never writes back to the source files.
+test the smaller model and `--one-meg` to fit the pack on either model.
+The tool never writes back to the source files.
+
+The [expansion tests](../../tests/sam-coupe/expansion.test.ts) also cover
+the RAM disk if `SAM_MASTERDOS_DISK` points to a local MasterDOS 2.3 disk
+image or a ZIP containing that disk and the MGT ROM is available.
 
 Each JSON line records a mount error or a boot observation with the image format and geometry. `handoff`
 means execution reached `$8009` after F9. This alone cannot establish

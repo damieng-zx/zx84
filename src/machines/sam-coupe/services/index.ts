@@ -3,6 +3,7 @@ import { Z80DebugService } from '@/debug/z80/service.ts';
 import { SingleRomService } from '@/machines/shared/single-rom-service.ts';
 import { fixedDrive } from '@/media/floppy/floppy-sound.ts';
 import { SamSnapshots, samState } from '../snapshots/state.ts';
+import { EXTERNAL_SLOT } from '../memory.ts';
 import { SamDisks } from './disks.ts';
 import { isTape, SamTape, tapeExtensions } from './tape.ts';
 import type { SamCoupeMachine } from '../sam-coupe.ts';
@@ -17,7 +18,8 @@ function memoryMap({ memory, asic }: SamCoupeMachine): MemoryMapSnapshot {
       const screen = page === asic.page || (asic.mode >= 3 && page === asic.page + 1);
       return {
         range: ranges[slot],
-        read: page >= 0 ? 'RAM ' + page : page === -3 ? 'Unmapped' : 'ROM' + (-1 - page),
+        read: page === EXTERNAL_SLOT ? 'External ' + memory.externalPages[slot - 2]
+          : page >= 0 ? 'RAM ' + page : page === -3 ? 'Unmapped' : 'ROM' + (-1 - page),
         write: memory.writable[slot] ? undefined : 'Disabled',
         flags: screen ? ['screen'] : [],
       };
@@ -26,6 +28,10 @@ function memoryMap({ memory, asic }: SamCoupeMachine): MemoryMapSnapshot {
       { name: 'LMPR', value: memory.lmpr.toString(16) },
       { name: 'HMPR', value: memory.hmpr.toString(16) },
       { name: 'VMPR', value: asic.vmpr.toString(16) },
+      ...(memory.expanded ? [
+        { name: 'EXT C', value: memory.externalPages[0].toString(16) },
+        { name: 'EXT D', value: memory.externalPages[1].toString(16) },
+      ] : []),
     ],
   };
 }

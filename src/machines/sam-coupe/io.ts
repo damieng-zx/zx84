@@ -38,6 +38,10 @@ export function writePort(m: SamCoupeMachine, port: number, value: number, t: nu
   }
   const { asic, memory } = m;
   switch (port & 255) {
+    case 0x80:
+    case 0x81:
+      memory.selectExternal(port & 1, value);
+      break;
     case 0xf8:
       asic.flush(t);
       asic.palette[(port >> 8) & 15] = samColour(value);

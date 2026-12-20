@@ -3,23 +3,29 @@ import { crc32 } from '@/utils/crc32.ts';
 import type { SamCoupeModel } from './models.ts';
 
 const PAGE = 0x4000;
+export const ONE_MEG_PAGES = 64;
+export const EXTERNAL_SLOT = -4;
 
 export class SamMemory implements IMachineMemory {
   readonly rom = [new Uint8Array(PAGE), new Uint8Array(PAGE)];
   readonly ram: Uint8Array[];
-  readonly ramBankCount: number;
+  // Keep the ASIC and BASIC inspectors confined to internal pages. Host
+  // bank numbers append unit zero's pages after the installed internal RAM.
+  private external: Uint8Array[] = [];
+  readonly externalPages = new Uint8Array(2);
+  get expanded(): boolean { return this.external.length !== 0; }
+  get ramBankCount(): number { return this.ram.length + this.external.length; }
   readonly floating = new Uint8Array(PAGE).fill(0xff);
   private readonly slots: Uint8Array[] = [];
   readonly writable = new Uint8Array(4);
-  // Negative IDs distinguish the sockets and unmapped space from internal RAM.
+  // Only internal RAM has non-negative IDs and incurs ASIC wait states.
   readonly pages = new Int8Array(4);
   mgt30 = false;
   lmpr = 0;
   hmpr = 0;
 
   constructor(model: SamCoupeModel) {
-    this.ramBankCount = model === 'sam-coupe-256' ? 16 : 32;
-    this.ram = Array.from({ length: this.ramBankCount }, () => new Uint8Array(PAGE));
+    this.ram = Array.from({ length: model === 'sam-coupe-256' ? 16 : 32 }, () => new Uint8Array(PAGE));
     this.reset();
   }
 
@@ -33,11 +39,34 @@ export class SamMemory implements IMachineMemory {
 
   reset(): void {
     // Front-panel reset changes the map but leaves DRAM intact.
+    this.externalPages.fill(0);
     this.page(0, 0);
   }
 
+  setExpansion(on: boolean): void {
+    if (on === this.expanded) return;
+    this.external = on ? Array.from({ length: ONE_MEG_PAGES }, () => new Uint8Array(PAGE)) : [];
+    this.externalPages.fill(0);
+    this.page(this.lmpr, this.hmpr);
+  }
+
+  selectExternal(index: number, value: number): void {
+    if (!this.expanded) return;
+    this.externalPages[index] = value;
+    if (this.hmpr & 0x80) this.mapExternal(index);
+  }
+
+  private mapExternal(index: number): void {
+    // Bits 7–6 select the unit. Index the full byte so units 1–3 float.
+    const bank = this.external[this.externalPages[index]];
+    const slot = index + 2;
+    this.pages[slot] = bank ? EXTERNAL_SLOT : -3;
+    this.slots[slot] = bank ?? this.floating;
+    this.writable[slot] = bank ? 1 : 0;
+  }
+
   private map(slot: number, page: number): void {
-    if (page >= this.ramBankCount) page = -3;
+    if (page >= this.ram.length) page = -3;
     this.pages[slot] = page;
     this.slots[slot] = page >= 0 ? this.ram[page] : this.rom[-1 - page] ?? this.floating;
     this.writable[slot] = page >= 0 ? 1 : 0;
@@ -49,9 +78,14 @@ export class SamMemory implements IMachineMemory {
     this.map(0, low & 0x20 ? low & 31 : -1);
     if (low & 0x80) this.writable[0] = 0;
     this.map(1, (low + 1) & 31);
-    // No external RAM fitted. ROM1 takes precedence over external D.
-    this.map(2, high & 0x80 ? -3 : high & 31);
-    this.map(3, low & 0x40 ? -2 : high & 0x80 ? -3 : (high + 1) & 31);
+    // Provisional priority from the board spec, including an empty socket.
+    if (high & 0x80) {
+      this.mapExternal(0);
+      this.mapExternal(1);
+    } else {
+      this.map(2, high & 31);
+      this.map(3, low & 0x40 ? -2 : (high + 1) & 31);
+    }
   }
 
   readByte(addr: number): number {
@@ -75,5 +109,7 @@ export class SamMemory implements IMachineMemory {
     return copy;
   }
 
-  getRamBank(n: number): Uint8Array { return this.ram[n]; }
+  getRamBank(n: number): Uint8Array {
+    return n < this.ram.length ? this.ram[n] : this.external[n - this.ram.length];
+  }
 }

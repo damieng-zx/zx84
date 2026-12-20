@@ -120,6 +120,7 @@ export const SETTINGS = {
   'tape-sound': { def: 'on', pane: 'tape', kind: 'bool' },
 
   // ── hardware
+  'sam-one-meg': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'multiface': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'vtx5000': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'specdrum': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -274,6 +275,7 @@ export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-m
 export const [atariVbxe, setAtariVbxe] = setting('atari-vbxe', savedText('atari-vbxe'));
 export const [atariVbxeAspect, setAtariVbxeAspect] = setting('atari-vbxe-aspect', savedText('atari-vbxe-aspect'));
 export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', savedText('atari-color-map'));
+export const [samOneMeg, setSamOneMeg] = setting('sam-one-meg', savedFlag('sam-one-meg'));
 /** CoCo NTSC artifact colours in PMODE 4 (see machines/coco/video.ts). */
 export const [cocoArtifact, setCocoArtifact] = setting('coco-artifact', savedText('coco-artifact'));
 export const [cocoFdc, setCocoFdc] = setting('coco-fdc', savedFlag('coco-fdc'));

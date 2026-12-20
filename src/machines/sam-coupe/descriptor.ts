@@ -3,6 +3,7 @@ import type { MachineDescriptor, MachineEntry, MachineUiCapabilities } from '@/m
 import type { MachineModel } from '@/models.ts';
 import { WIDTH, HEIGHT } from './asic.ts';
 import { SamCoupeMachine } from './sam-coupe.ts';
+import { ONE_MEG_PAGES } from './memory.ts';
 import { isSamCoupeModel } from './models.ts';
 import { tapeExtensions } from './services/tape.ts';
 
@@ -12,6 +13,11 @@ const ui: MachineUiCapabilities = {
     'font-panel', 'sysvar-panel', 'keyboard-panel',
   ],
   memoryLayout: true,
+  peripherals: [{
+    id: 'one-meg', category: 'memory', setting: 'sam-one-meg', fit: 'rebuild',
+    label: '1 MiB RAM expansion',
+    title: 'Fit the One Meg external RAM pack as unit 0. Changing this restarts the SAM.',
+  }],
   trace: true,
   accuracy: false,
   builtinDisk: true,
@@ -43,7 +49,12 @@ const ui: MachineUiCapabilities = {
   persistMedia: true,
   bootDisk: false,
   library: false,
-  memoryRegions: [{ value: 'rom0', label: 'ROM0' }, { value: 'rom1', label: 'ROM1' }],
+  memoryRegions: [
+    { value: 'rom0', label: 'ROM0' }, { value: 'rom1', label: 'ROM1' },
+    ...Array.from({ length: ONE_MEG_PAGES }, (_, i) => ({
+      value: 'ext' + i, label: 'External ' + i, needs: 'sam-one-meg', ram: true,
+    })),
+  ],
   charset: 'spectrum',
 };
 

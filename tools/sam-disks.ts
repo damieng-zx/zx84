@@ -17,15 +17,17 @@ const { positionals, values } = parseArgs({
     limit: { type: 'string', default: '10' },
     frames: { type: 'string', default: '250' },
     '256': { type: 'boolean' },
+    'one-meg': { type: 'boolean' },
   },
 });
 const limit = Number(values.limit);
 const frames = Number(values.frames);
 if (positionals.length !== 1 || !Number.isSafeInteger(limit) || limit < 1 ||
     !Number.isSafeInteger(frames) || frames < 1) {
-  throw new Error('Usage: pnpm exec tsx tools/sam-disks.ts <file-or-directory> [--limit 10] [--frames 250] [--256] [--screens directory]');
+  throw new Error('Usage: pnpm exec tsx tools/sam-disks.ts <file-or-directory> [--limit 10] [--frames 250] [--256] [--one-meg] [--screens directory]');
 }
 const rom = readFileSync(process.env.SAM_ROM ?? join(import.meta.dirname, '../mcp/.cache/mgt/sam30-plc.rom'));
+const oneMeg = !!values['one-meg'];
 const model = values['256'] ? 'sam-coupe-256' : 'sam-coupe-512';
 if (values.screens) mkdirSync(values.screens, { recursive: true });
 const disks = ['.dsk', '.mgt', '.sad'];
@@ -48,6 +50,7 @@ function* files(path: string): Generator<string> {
 async function boot(data: Uint8Array, name: string) {
   const m = new SamCoupeMachine(model);
   try {
+    m.memory.setExpansion(oneMeg);
     m.loadROM(rom);
     m.reset();
     const mount = await m.services.media.mount(data, name);
@@ -92,7 +95,7 @@ for (const path of files(resolve(positionals[0]))) {
     for (const entry of entries) {
       if (skip(entry.name)) continue;
       try {
-        console.log(JSON.stringify({ path, name: entry.name, model, ...await boot(entry.data, entry.name) }));
+        console.log(JSON.stringify({ path, name: entry.name, model, oneMeg, ...await boot(entry.data, entry.name) }));
       } catch (e) {
         console.log(JSON.stringify({ path, name: entry.name, error: String(e) }));
       }

@@ -19,6 +19,7 @@ implementation. The [cassette tests](../../tests/sam-coupe/tape.test.ts)
 cover pulse timing, transport overrides and MGT 3.0 save and reload.
 Native snapshots and browser refresh are implemented for both RAM models.
 The MGT 3.0 inspectors expose screen text, BASIC programs and variables.
+Both models support an optional One Meg pack through the Peripherals pane.
 
 ## Design choices
 
@@ -30,6 +31,29 @@ The MGT 3.0 inspectors expose screen text, BASIC programs and variables.
 | Audio | Dedicated SAA1099 core, or a reduced tone-only prototype | Build the dedicated core. Tone-only output cannot validate envelope-driven effects and sampled music |
 | Loading | Execute firmware at pulse/sector level, or add ROM shortcuts | Implement the physical paths first. Reconsider fast loading only with exact firmware identity and equivalence tests |
 | Serial peripherals | Disconnected lines, local loopback or live endpoints | Disconnected by default and loopback for tests. Live devices introduce timing, permissions and replay concerns |
+
+## External RAM
+
+The `sam-one-meg` setting fits one unit at code 0 and defaults to off.
+Changing it rebuilds the machine. The [memory map](../../src/machines/sam-coupe/memory.ts)
+follows the [board specification](https://github.com/damieng-zx/sam-coupe-spec/blob/main/board.md).
+With HMPR bit 7 set, CPU slots C and D use the independent selectors
+written at `$80` and `$81`. Bits 5–0 select a 16 KiB page and bits 7–6
+select the unit. External cycles bypass internal RAM waits. Video fetches
+and BASIC inspection continue to address internal pages only.
+
+Provisional choices are external D priority over ROM1, `$FF` reads for
+empty sockets and selector ports, and both selectors clearing to zero
+on reset while RAM survives. Neither MGT 3.0 startup nor the four
+expansion disk checks exercised simultaneous ROM1 and external D requests.
+
+The [expansion tests](../../tests/sam-coupe/expansion.test.ts) cover these
+mappings and save states. MasterDOS 2.3 reported 1024K external on both
+models. With 512K internal, Daton Walker and Metempsychosis reached their
+graphics, and both TransDisk variants reached the target-disk prompt after
+`BOOT 1` from MasterDOS and a disk swap. Testing stopped before copying.
+With 256K internal all four stopped at the 160-track D3 format request.
+The reason for the different allocation limit remains open.
 
 ## Ownership
 
@@ -210,6 +234,13 @@ Use [native-state](../../src/machines/shared/native-state.ts) and its [state I/O
 | Audio | Address latch, active and pending registers, dividers, noise and envelope state, chip/sample remainders, speaker and filter history | No host audio queue |
 | Drives and tape | Heads, side, motor, index, registers, buffers, DRQ, deadlines, dirty state, protection, deck pulse position, recording and pause state | Include mounted media in portable saves. Refresh remounts and verifies clean media by CRC and embeds dirty disks and active writes |
 | Input | Guest-visible latches, mouse counters and packet phase | Release stale host key ownership and disconnect live endpoints |
+
+The SAMC v1 `RAM ` section starts with a bank count, LMPR and HMPR.
+Counts of 16 and 32 retain the original internal-only layout. Counts of
+80 and 96 add 64 external banks after the internal banks, followed by
+the C and D selector bytes. Reject any other population for the saved
+model. After validation, synchronize the saved pack setting with the
+host without a second machine rebuild.
 
 Validate version, body length and checksum, model, device bounds, section sizes, ROM identity and media compatibility before replacing live state. Preserve the running machine on invalid input. Restore dependencies before timed devices, then recompute mappings, redraw and refresh indicators. Test both portable saves and browser reload. Do not silently interpret a guest disk snapshot, Spectrum snapshot or screen file as a native save.
 
