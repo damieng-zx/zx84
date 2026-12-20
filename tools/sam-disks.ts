@@ -7,6 +7,7 @@ import { basename, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { SamCoupeMachine } from '../src/machines/sam-coupe/sam-coupe.ts';
 import { encodePNG } from '../mcp/png.ts';
+import { samDiskFormat } from '../src/media/floppy/sam-disk.ts';
 import { unzip } from '../src/media/zip.ts';
 
 const { positionals, values } = parseArgs({
@@ -51,6 +52,10 @@ async function boot(data: Uint8Array, name: string) {
     m.reset();
     const mount = await m.services.media.mount(data, name);
     if (!mount.ok) return { error: mount.message };
+    const disk = m.drives[0].image!;
+    const track = disk.tracks[0]?.[0];
+    const format = samDiskFormat(disk);
+    const geometry = { cylinders: disk.numTracks, heads: disk.numSides, firstTrackSectors: track?.sectors.length };
     m.runUntil(220);
     function key(key: string) {
       m.keyboard.charDown(key);
@@ -68,7 +73,7 @@ async function boot(data: Uint8Array, name: string) {
     const screen = values.screens && join(values.screens, String(count + 1).padStart(4, '0') + '.png');
     if (screen) writeFileSync(screen, encodePNG(m.pixels, 624, 288), { flag: 'wx' });
     return {
-      handoff, screen, frame: m.frameNumber, mode: m.asic.mode, pc: m.cpu.pc.toString(16),
+      handoff, format, geometry, screen, frame: m.frameNumber, mode: m.asic.mode, pc: m.cpu.pc.toString(16),
       text: m.services.debug.ocr().trim().slice(0, 512),
       lines: m.services.inspect!.basicListing!().length,
       variables: m.services.inspect!.basicVars!().map(v => v.name).slice(0, 32),

@@ -1,6 +1,7 @@
 import type { DiskService, DriveMedia, MediaService, MountResult } from '@/machines/machine.ts';
 import { baseName } from '@/machines/shared/disk-save.ts';
-import { parseSamDisk, saveSamDisk } from '@/media/floppy/sam-disk.ts';
+import { gunzip } from '@/utils/compress.ts';
+import { MAX_SAM_RAW_BYTES, parseSamDisk, saveSamDisk } from '@/media/floppy/sam-disk.ts';
 import type { SamCoupeMachine } from '../sam-coupe.ts';
 
 const IDS = ['a', 'b'] as const;
@@ -30,6 +31,7 @@ export class SamDisks implements DiskService, MediaService {
   async mount(data: Uint8Array, name: string, target = 'a'): Promise<MountResult> {
     try {
       const i = unit(target);
+      if (data[0] === 0x1f && data[1] === 0x8b) data = await gunzip(data, MAX_SAM_RAW_BYTES);
       this.insert(IDS[i], data, name);
       return { ok: true, target: IDS[i], message: `Drive ${i + 1}: ${name}` };
     } catch (error) {

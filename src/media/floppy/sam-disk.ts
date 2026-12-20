@@ -1,11 +1,17 @@
 import { hasRegularLayout, sniffDiskContainer } from './disk-detect.ts';
 import type { DskImage } from './disk-image.ts';
 import { parseDSK, serializeDSK } from './dsk.ts';
-import { parseMgt, serializeMgt } from './mgt-image.ts';
+import { parseMgtGeometry, serializeMgt } from './mgt-image.ts';
 
-const SIZE = 80 * 2 * 10 * 512;
+const RAW_800K = 80 * 2 * 10 * 512;
+const RAW_720K = 80 * 2 * 9 * 512;
+export const MAX_SAM_RAW_BYTES = 22 + 84 * 2 * 10 * 512;
 const SAD = new TextEncoder().encode("Aley's disk backup");
-const GEOMETRY = [2, 80, 10, 8]; // sides, cylinders, sectors, 64-byte units
+const BOOT = new TextEncoder().encode('BOOT');
+
+function validLayout(tracks: number, spt: number): boolean {
+  return (tracks === 80 && spt === 9) || (tracks >= 80 && tracks <= 84 && spt === 10);
+}
 
 // A raw .dsk uses the same ordering as MGT. Preserve the container even when
 // the host carries the image across a model switch without the source bytes.
@@ -34,40 +40,49 @@ export function parseSamDisk(data: Uint8Array, name: string): DskImage {
   if (container) throw new Error('Unsupported disk container: ' + container);
 
   const sad = SAD.every((b, i) => data[i] === b);
+  const tracks = sad ? data[19] : 80;
+  const spt = sad ? data[20] : data.length === RAW_720K ? 9 : 10;
   if (sad) {
-    if (data.length !== SIZE + 22 || GEOMETRY.some((v, i) => data[18 + i] !== v)) {
-      throw new Error('Expected a complete 800 KiB SAD disk with 512-byte sectors');
+    if (data[18] !== 2 || data[21] !== 8 || !validLayout(tracks, spt)
+        || data.length !== 22 + tracks * 2 * spt * 512) {
+      throw new Error('Invalid SAD geometry or payload length');
     }
   } else if (/\.sad$/i.test(name)) {
-    throw new Error('Missing SAD header');
-  } else if (data.length !== SIZE || !/\.(mgt|dsk)$/i.test(name)) {
-    throw new Error('Expected an 800 KiB MGT or raw DSK disk');
+    // Some raw dumps have a SAD suffix. The SAM boot marker at C4/H0/S1
+    // distinguishes the interleaved dump from a headerless side-major image.
+    const p = 40960 + 256;
+    // Collection images use upper or lower case, sometimes with bit 7 on T.
+    if (data.length !== RAW_800K || !BOOT.every((b, i) => (data[p + i] & (i === 3 ? 0x5f : 0xdf)) === b)) {
+      throw new Error('Missing SAD header');
+    }
+  } else if ((data.length !== RAW_800K && data.length !== RAW_720K) || !/\.(mgt|dsk)$/i.test(name)) {
+    throw new Error('Expected a 720 or 800 KiB MGT or raw DSK disk');
   }
 
-  // The existing IMG codec stores one whole side before the other, as in SAD.
-  const image = parseMgt(sad ? data.subarray(22) : data, sad ? 'img' : 'mgt')!;
-  image.diskFormat = 'SAM Coupé 800K';
-  formats.set(image, sad ? 'sad' : /\.dsk$/i.test(name) ? 'raw-dsk' : 'mgt');
+  const image = parseMgtGeometry(sad ? data.subarray(22) : data, sad ? 'img' : 'mgt', { tracks, sides: 2, spt });
+  image.diskFormat = 'SAM Coupé ' + (tracks * spt) + 'K';
+  formats.set(image, sad ? 'sad' : /\.mgt$/i.test(name) ? 'mgt' : 'raw-dsk');
   return image;
 }
 
-function rawCompatible(image: DskImage): boolean {
-  return image.numTracks === 80 && image.numSides === 2
+function rawCompatible(image: DskImage, sectors: number): boolean {
+  return validLayout(image.numTracks, sectors) && image.numSides === 2 && image.tracks.length === image.numTracks
     && image.tracks.every(sides => sides.length === 2 && sides.every((track, h) =>
-      track?.sectors.length === 10 && track.sectors.every(s => s.h === h)))
-    && hasRegularLayout(image, { sectors: 10, firstId: 1, size: 512, encoding: 'mfm' });
+      track?.sectors.length === sectors && track.sectors.every(s => s.h === h)))
+    && hasRegularLayout(image, { sectors, firstId: 1, size: 512, encoding: 'mfm' });
 }
 
 export function saveSamDisk(image: DskImage, stem: string): { name: string; data: Uint8Array } {
   const format = samDiskFormat(image);
   // Raw dumps cannot carry a deleted mark, weak copies or a different layout.
-  if (format === 'dsk' || !rawCompatible(image)) {
+  const sectors = image.tracks[0]?.[0]?.sectors.length ?? 0;
+  if (format === 'dsk' || (format !== 'sad' && image.numTracks !== 80) || !rawCompatible(image, sectors)) {
     return { data: serializeDSK(image), name: stem + '.dsk' };
   }
   if (format === 'sad') {
-    const data = new Uint8Array(SIZE + 22);
+    const data = new Uint8Array(image.numTracks * 2 * sectors * 512 + 22);
     data.set(SAD);
-    data.set(GEOMETRY, 18);
+    data.set([2, image.numTracks, sectors, 8], 18);
     data.set(serializeMgt(image, 'img'), 22);
     return { data, name: stem + '.sad' };
   }

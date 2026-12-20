@@ -5,6 +5,7 @@ import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 import { readPort, writePort } from '@/machines/sam-coupe/io.ts';
 import { createFrameIndicators } from '@/machines/machine.ts';
 import { parseSamDisk, saveSamDisk } from '@/media/floppy/sam-disk.ts';
+import { deflate } from '@/utils/compress.ts';
 import { serializeDSK } from '@/media/floppy/dsk.ts';
 import { expectBasicOutput } from './basic.ts';
 
@@ -152,6 +153,61 @@ describe('SAM sector containers', () => {
     }
     sad[19] = 0;
     expect(() => parseSamDisk(sad, 'bad.sad')).toThrow(/SAD/);
+  });
+
+  it('recognizes a mislabelled raw SAD only with the boot marker at the interleaved offset', () => {
+    const raw = new Uint8Array(819200);
+    raw.set([66, 79, 79, 212], 20480 + 256);
+    expect(() => parseSamDisk(raw, 'side.sad')).toThrow(/SAD/);
+    raw.set([66, 79, 79, 212], 40960 + 256);
+    raw[5120] = 0x51;
+    const image = parseSamDisk(raw, 'dump.sad');
+    expect(image.tracks[0][1]!.sectors[0].data[0]).toBe(0x51);
+    expect(saveSamDisk(image, 'dump').name).toBe('dump.dsk');
+    raw.set([98, 111, 111, 244], 40960 + 256);
+    expect(parseSamDisk(raw, 'lower.sad').tracks[4][0]!.sectors[0].data[259]).toBe(244);
+  });
+
+  it('keeps all nine Pro-DOS sectors per head, including the last byte', () => {
+    const raw = new Uint8Array(737280);
+    raw[4608] = 11;
+    raw[9216] = 22;
+    raw[737279] = 33;
+    const image = parseSamDisk(raw, 'system.dsk');
+    expect(image.tracks[0][1]!.sectors[0].data[0]).toBe(11);
+    expect(image.tracks[1][0]!.sectors[0].data[0]).toBe(22);
+    expect(image.tracks[79][1]!.sectors).toHaveLength(9);
+    expect(image.tracks[79][1]!.sectors[8].data[511]).toBe(33);
+    expect(Buffer.from(saveSamDisk(image, 'system').data).equals(raw)).toBe(true);
+  });
+
+  it.each([[80, 9, 737302], [82, 10, 839702], [84, 10, 860182]])(
+    'uses SAD header geometry for %i cylinders and %i sectors per track', (tracks, sectors, size) => {
+      const bytes = new Uint8Array(size);
+      bytes.set(new TextEncoder().encode("Aley's disk backup"));
+      bytes.set([2, tracks, sectors, 8], 18);
+      bytes[22 + (size - 22) / 2] = 88;
+      const image = parseSamDisk(bytes, 'archive.dsk');
+      expect(image.tracks[0][1]!.sectors[0].data[0]).toBe(88);
+      expect(image.tracks).toHaveLength(tracks);
+      expect(Buffer.from(saveSamDisk(image, 'archive').data).equals(bytes)).toBe(true);
+      expect(() => parseSamDisk(bytes.subarray(0, -1), 'truncated.sad')).toThrow(/SAD/);
+    });
+
+  it('limits gzip expansion and keeps the old disk when compressed media fails validation', async () => {
+    const m = board();
+    const bytes = new Uint8Array(819222);
+    bytes.set(new TextEncoder().encode("Aley's disk backup"));
+    bytes.set([2, 80, 10, 8], 18);
+    bytes[22] = 99;
+    const media = m.services.media;
+    expect((await media.mount(await deflate(bytes, 'gzip'), 'good.sad')).ok).toBe(true);
+    const saved = m.services.disks!.save('a')!;
+    expect(Buffer.from(saved.data).equals(bytes)).toBe(true);
+    const bad = await deflate(new Uint8Array(860183), 'gzip');
+    expect((await media.mount(bad, 'huge.sad')).message).toMatch(/exceed|limit/i);
+    expect(m.services.disks!.drives[0].mediaName).toBe('good.sad');
+    m.destroy();
   });
 
   it('preserves sector errors with extended DSK and rejects truncated records before mounting', async () => {

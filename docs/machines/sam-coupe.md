@@ -24,8 +24,9 @@ Both models have two 3½-inch drives and run SAM BASIC and disk software.
 3. At the BASIC cursor, press **Page Up** or **numpad 9** for SAM F9. You can
    also type `BOOT` and press Enter. Mounting a disk leaves the running
    program alone.
-4. On the SAMDOS 2.0 distribution menu press **L** to exit to BASIC, then
-   dismiss the bars again with **Space**.
+4. Choose **Exit to BASIC** on the SAMDOS 2.0 distribution menu. The
+   shortcut is **L** or **M** depending on the release. Dismiss the bars
+   again with **Space**.
 
 ### Keep a program on drive 2
 
@@ -50,9 +51,19 @@ first supported disk. Startup URLs can pass `disk0` and `disk1` for drives
 
 | Image | Handling |
 | --- | --- |
-| MGT or raw DSK | 819,200 bytes, 80 cylinders, two heads interleaved, ten 512-byte sectors per side |
-| SAD | 22-byte header and a standard 800 KiB payload, assuming side-major ordering |
+| MGT or raw DSK | 80 cylinders with interleaved heads and 512-byte sectors. Ten sectors per track for 800 KiB or nine for 720 KiB Pro-DOS disks |
+| SAD | 22-byte header with side-major data. Supports 80 cylinders with nine or ten sectors per track and 81–84 cylinders with ten |
 | CPC DSK or extended DSK | Detected by signature and saved as extended DSK. Sector IDs, marks and error flags travel with the image |
+
+ZX84 recognizes a SAD header even under a `.dsk` name. Some `.sad` files
+contain an 800 KiB raw dump instead. ZX84 checks for a boot marker at the
+interleaved offset and exports these as `.dsk`. A gzip wrapper inside a
+disk file is expanded up to 860,182 bytes. Downloads are uncompressed.
+
+A `53 No DOS` response to F9 can mean the disk contains data only.
+Boot a compatible DOS first, swap disks and use `DIR`. For a Pro-DOS
+system disk, start with the boot disk in drive 1, replace it at the
+prompt and press **Space**.
 
 An image that develops a layout or sector flags a raw dump cannot represent
 exports as extended DSK. Index timing, rotational delays and track commands
@@ -238,7 +249,7 @@ file or a directory containing DSK, MGT, SAD or ZIP files. Each disk
 starts in a fresh 512K guest with an empty second drive. Add `--256` to
 test the smaller model. The tool never writes back to the source files.
 
-Each JSON line records a mount error or a boot observation. `handoff`
+Each JSON line records a mount error or a boot observation with the image format and geometry. `handoff`
 means execution reached `$8009` after F9. This alone cannot establish
 that a program works. Check the captured text, BASIC line count and
 variable names, or increase the observation time with `--frames 500`
