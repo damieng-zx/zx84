@@ -1,53 +1,37 @@
-/** TRS-80 Color Computer (CoCo 1/2) hardware constants. */
+import {
+  SAM_MASTER_CLOCK as COCO_MASTER_CLOCK,
+  SAM_CPU_CLOCK as COCO_CPU_CLOCK,
+  SAM_CYCLES_PER_LINE as COCO_CYCLES_PER_LINE,
+  SAM_CLOCK_HZ as COCO_CLOCK_HZ,
+  SAM_CLOCK_PER_SLOW_CYCLE as COCO_CLOCK_PER_SLOW_CYCLE,
+  SAM_CLOCK_PER_LINE as COCO_CLOCK_PER_LINE,
+  SAM_ACTIVE_LINES as COCO_ACTIVE_LINES,
+  SAM_HS_LOW_CLOCKS as COCO_HS_LOW_CLOCKS,
+  SAM_ACTIVE_WIDTH as COCO_ACTIVE_WIDTH,
+  SAM_ACTIVE_HEIGHT as COCO_ACTIVE_HEIGHT,
+  SAM_BORDER_LEFT as COCO_BORDER_LEFT,
+  SAM_BORDER_TOP as COCO_BORDER_TOP,
+  SAM_SCREEN_WIDTH as COCO_SCREEN_WIDTH,
+  SAM_SCREEN_HEIGHT as COCO_SCREEN_HEIGHT,
+  SAM_PIXEL_ASPECT_X as COCO_PIXEL_ASPECT_X,
+  SAM_TEXT_COLS as COCO_TEXT_COLS,
+  SAM_TEXT_ROWS as COCO_TEXT_ROWS,
+} from '@/machines/shared/sam/constants.ts';
 
-/** The 14.31818 MHz master crystal (four times the NTSC colour burst). */
-export const COCO_MASTER_CLOCK = 14_318_180;
+export {
+  COCO_MASTER_CLOCK, COCO_CPU_CLOCK, COCO_CYCLES_PER_LINE, COCO_CLOCK_HZ,
+  COCO_CLOCK_PER_SLOW_CYCLE, COCO_CLOCK_PER_LINE, COCO_ACTIVE_LINES, COCO_HS_LOW_CLOCKS,
+  COCO_ACTIVE_WIDTH, COCO_ACTIVE_HEIGHT, COCO_BORDER_LEFT, COCO_BORDER_TOP,
+  COCO_SCREEN_WIDTH, COCO_SCREEN_HEIGHT, COCO_PIXEL_ASPECT_X, COCO_TEXT_COLS, COCO_TEXT_ROWS,
+};
 
-/** The 6809E at the SAM's slow rate: the master clock divided by 16. */
-export const COCO_CPU_CLOCK = COCO_MASTER_CLOCK / 16;
-
-/** An NTSC line is 228 VDG clocks of 3.58 MHz, which is 912 master ticks or
- *  57 slow CPU cycles; a field is 262 lines. */
-export const COCO_CYCLES_PER_LINE = 57;
+/** NTSC field. Line zero starts the active picture. */
 export const COCO_LINES_PER_FRAME = 262;
 export const COCO_TSTATES_PER_FRAME = COCO_CYCLES_PER_LINE * COCO_LINES_PER_FRAME;
-/** Field rate the frame loop is paced at (about 59.92 Hz). */
 export const COCO_FRAME_HZ = COCO_CPU_CLOCK / COCO_TSTATES_PER_FRAME;
-
-/** The frame loop counts time in SAM half-cycles of 8 master ticks
- *  (1.79 MHz), because the CPU's cycle length follows the SAM's rate bits
- *  and the address it touches: a slow cycle is 2 half-cycles, a fast one 1.
- *  The raster and the audio mixer run on this clock. */
-export const COCO_CLOCK_HZ = COCO_MASTER_CLOCK / 8;
-export const COCO_CLOCK_PER_SLOW_CYCLE = 2;
-export const COCO_CLOCK_PER_LINE = COCO_CYCLES_PER_LINE * COCO_CLOCK_PER_SLOW_CYCLE;
 export const COCO_CLOCK_PER_FRAME = COCO_CLOCK_PER_LINE * COCO_LINES_PER_FRAME;
-
-/** The frame loop's line 0 is the first active line; lines 0-191 are the
- *  active field. FS (field sync, PIA 0 CB1) goes low after the last active
- *  line and comes back high 32 lines later. UNVERIFIED: the FS window is the
- *  one the Atom port uses for the same chip; check it against the MC6847
- *  datasheet's field timing. */
-export const COCO_ACTIVE_LINES = 192;
 export const COCO_FS_LOW_LINE = 192;
 export const COCO_FS_HIGH_LINE = 224;
-/** HS (PIA 0 CA1) is low for the first few cycles of each line: the 6847's
- *  4.5 us horizontal sync pulse is about 4 slow CPU cycles (8 half-cycles). */
-export const COCO_HS_LOW_CLOCKS = 8;
-
-/** The 6847's active field and the bordered buffer around it. */
-export const COCO_ACTIVE_WIDTH = 256;
-export const COCO_ACTIVE_HEIGHT = 192;
-export const COCO_BORDER_LEFT = 32;
-export const COCO_BORDER_TOP = 24;
-export const COCO_SCREEN_WIDTH = COCO_ACTIVE_WIDTH + COCO_BORDER_LEFT * 2;
-export const COCO_SCREEN_HEIGHT = COCO_ACTIVE_HEIGHT + COCO_BORDER_TOP * 2;
-/** A 256x192 picture on a 4:3 display: square pixels. */
-export const COCO_PIXEL_ASPECT_X = 1;
-
-/** Text screen geometry: 32 columns by 16 rows of 8x12 cells. */
-export const COCO_TEXT_COLS = 32;
-export const COCO_TEXT_ROWS = 16;
 
 /** ROM sockets: Extended Color BASIC, Color BASIC, and the cartridge port. */
 export const COCO_EXTBASIC_BASE = 0x8000;

@@ -28,6 +28,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Commodore 128](docs/machines/commodore-128.md) | Commodore 128 (PAL and NTSC) | 8502 / Z80 |
 | [Commodore Plus/4 and Commodore 16](docs/machines/commodore-plus-4.md) | Plus/4, C16 (PAL and NTSC) | 7501 |
 | [Commodore VIC-20](docs/machines/commodore-vic-20.md) | VIC-20 (PAL and NTSC) | 6502 |
+| [Dragon Data](docs/machines/dragon.md) | Dragon 32 and Dragon 64 (PAL and NTSC) | 6809 |
 | [Enterprise](docs/machines/enterprise.md) | 64, 128 | Z80 |
 | [GCE Vectrex](docs/machines/gce-vectrex.md) | Vectrex | 6809 |
 | [Jupiter Ace](docs/machines/jupiter-ace.md) | Jupiter Ace | Z80 |
@@ -94,7 +95,7 @@ Known models:
 `pentagon128` `pentagon512` `pentagon1024` `scorpion256` `zx80` `zx81` `ts1000` `ts1500`
 `cpc464` `cpc664` `cpc6128` `cpc6128plus` `gx4000` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
 `einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `mtx500` `mtx512` `rs128`
-`lynx48` `lynx96` `lynx128` `jupiter-ace` `ep64` `ep128`
+`lynx48` `lynx96` `lynx128` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
 `atmos` `oric1`
 `bbc-b` `bbc-a` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`

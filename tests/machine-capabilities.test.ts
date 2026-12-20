@@ -142,7 +142,7 @@ describe('machine capabilities', () => {
           const reqs = machine.prepare({
             get: <T,>(_key: string, fallback: T): T => (typeof fallback === 'boolean' ? true : fallback) as T,
           });
-          for (const r of reqs) r.apply(new Uint8Array(0x4000));
+          for (const r of reqs) r.apply(new Uint8Array(r.expectedBytes ?? 0x4000));
         }
         // The Drive pane addresses the built-ins as 'a' and 'b'.
         expect(disks!.drives.some(d => d.id === 'a')).toBe(true);

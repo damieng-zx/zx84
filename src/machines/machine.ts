@@ -25,7 +25,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -744,6 +744,8 @@ export interface SettingsView {
  * `bootRoms()` hooks return these, and the shell fulfils them uniformly.
  */
 export interface AuxRomRequest {
+  /** Exact chip image size for peripherals that require a fixed-size ROM. */
+  readonly expectedBytes?: number;
   /** IndexedDB cache key. */
   readonly cacheKey: string;
   /** Bare filename or explicit path/URL fetched on a cache miss. */
@@ -978,6 +980,8 @@ export interface DiskTimingProfile {
  *  the +3's internal uPD765A units and any enabled +D/Beta/IF1 drives appear
  *  side by side, distinguished only by their descriptors. */
 export interface DiskService {
+  /** Preferred blank image when a drive accepts several sector formats. */
+  readonly blankDiskFormat?: 'vdk' | 'jvc';
   readonly drives: readonly DriveDescriptor[];
   /** Optional hidden disk mounted in the first drive when the profile is
    * enabled and no explicit user disk occupies it. */

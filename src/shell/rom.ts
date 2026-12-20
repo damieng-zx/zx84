@@ -187,10 +187,7 @@ export async function resetSystemRomPage(page: RomPage): Promise<void> {
 export async function applyROM(data: Uint8Array, fileLabel: string): Promise<void> {
   setRomData(data);
 
-  // Which machine+model a raw ROM image lands on is machine knowledge: ask each
-  // registered family to classify it (ROM-size → model); the first that claims
-  // it wins. Today only the Spectrum family does — a raw image always boots a
-  // Spectrum, defaulting to 128K when a CPC is active.
+  // First match wins. Exact ROM signatures precede size-based fallbacks in the registry.
   const current = currentModelValue();
   let detectedModel: MachineModel | null = null;
   for (const entry of registry) {
@@ -273,6 +270,7 @@ export async function ensure128kROM(): Promise<boolean> {
  *  Returns true on success. */
 export async function loadAuxRom(r: AuxRomRequest, isCurrent: () => boolean = () => true): Promise<boolean> {
   let data = await dbLoad(r.cacheKey);
+  if (data && r.expectedBytes !== undefined && data.length !== r.expectedBytes) data = null;
   if (!isCurrent()) return false;
   if (!data) {
     try {
@@ -280,6 +278,9 @@ export async function loadAuxRom(r: AuxRomRequest, isCurrent: () => boolean = ()
       const resp = await fetch(resolveRomSource(r.source));
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       data = new Uint8Array(await resp.arrayBuffer());
+      if (r.expectedBytes !== undefined && data.length !== r.expectedBytes) {
+        throw new Error(`Expected ${r.expectedBytes} ROM bytes, received ${data.length}`);
+      }
       await dbSave(r.cacheKey, data);
     } catch (err) {
       if (!isCurrent()) return false;

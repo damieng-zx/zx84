@@ -32,6 +32,7 @@ import { machineCaps, machineDescriptor } from '@/state/machine-caps.ts';
 import { DISK_FORMATS, formatLabel, createBlankDisk } from '@/media/floppy/dsk.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { createBlankHfe } from '@/media/floppy/hfe.ts';
+import { formattedDragonDisk } from '@/media/floppy/dragon-disk.ts';
 import { blankCocoDisk, formattedCocoDisk } from '@/media/floppy/coco-disk.ts';
 import { blankC64Disk, blankC64Disk71, c64DiskImage } from '@/media/floppy/c64-disk.ts';
 import { blankD81 } from '@/media/floppy/c64-d81.ts';
@@ -114,6 +115,7 @@ function DiskInfo(props: {
     onRemove?: () => void;
   };
 }) {
+  const unitLabel = () => props.label.replace(/^drive /i, '');
   return (
     <div class="disk-section">
       <div class="drive-header">
@@ -126,7 +128,7 @@ function DiskInfo(props: {
         </span>
         <DropDownMenuButton
           icon={<HiOutlineDocumentPlus />}
-          title={`New disk in drive ${props.label}`}
+          title={`New disk in drive ${unitLabel()}`}
           size="sm"
           items={props.newItems}
           onSelect={(value) => props.onNewDisk(value)}
@@ -134,7 +136,7 @@ function DiskInfo(props: {
         <button
           class="btn btn-sm ddmenu-btn"
           classList={{ 'btn-dirty': props.status.dirty }}
-          title={props.status.dirty ? `Save drive ${props.label} (unsaved changes)` : `Save drive ${props.label}`}
+          title={props.status.dirty ? `Save drive ${unitLabel()} (unsaved changes)` : `Save drive ${unitLabel()}`}
           disabled={!props.diskInfo}
           onClick={() => props.onSave()}
         >
@@ -142,7 +144,7 @@ function DiskInfo(props: {
         </button>
         <DropDownMenuButton
           icon={<HiOutlineEllipsisVertical />}
-          title={`Drive ${props.label} options`}
+          title={`Drive ${unitLabel()} options`}
           size="sm"
           items={[
             { value: 'sound', label: 'Drive sounds', checked: props.soundEnabled },
@@ -320,6 +322,13 @@ const C64_D81_NEW_ITEMS = [
 // CoCo disks are JVC sector dumps (.dsk); the FD-500's drives are 35-track
 // single-sided 5¼". A disk can come out of the box (DSKINI formats it) or
 // already formatted, as DSKINI0 leaves one.
+const VDK_NEW_ITEMS = [
+  { value: 'vdk', label: 'VDK image', children: [
+    { value: 'vdk-formatted', label: 'Blank 180K SS/40T (DragonDOS)' },
+    { value: 'vdk-unformatted', label: 'Blank disk (use DSKINIT)' },
+  ] },
+];
+
 const COCO_NEW_ITEMS = [
   { value: 'coco', label: 'JVC image', children: [
     { value: 'coco-formatted', label: 'Blank 156K SS/35T (formatted)' },
@@ -356,6 +365,8 @@ function blankForValue(value: string): { image: DskImage; label: string } | null
       label: `Blank ${ldf.tracks === 40 ? '200K' : '800K'}`,
     };
   }
+  if (value === 'vdk-formatted') return { image: formattedDragonDisk(), label: 'blank.vdk' };
+  if (value === 'vdk-unformatted') return { image: blankCocoDisk(), label: 'blank.vdk' };
   if (value === 'coco-formatted') return { image: formattedCocoDisk(), label: 'blank.dsk' };
   if (value === 'coco-unformatted') return { image: blankCocoDisk(), label: 'blank.dsk' };
   if (value.startsWith('msx-')) {
@@ -508,8 +519,7 @@ export function DrivePane() {
       void switchModel(currentModel());
     },
   };
-  // The built-in drives' blank-disk menu is the machine's own disk format: the
-  // Lynx accepts .ldf, the BBC .ssd, everything else here uses the +3 DSK/HFE set.
+  // Use each drive's preferred blank format when extensions overlap.
   const builtinDiskItems = (unit = 0) => {
     const accepts = machine?.services.media.accepts() ?? [];
     // The 64's drives are a 1541, 1571 or 1581 each, with a disk format of its own.
@@ -519,8 +529,9 @@ export function DrivePane() {
     if (model === '1541') return C64_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ldf')) return LYNX_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ssd')) return DFS_NEW_ITEMS;
-    // .vdk only the CoCo takes; check it before .dmk, which it takes too.
-    if (accepts.some(t => t.ext === '.vdk')) return COCO_NEW_ITEMS;
+    const format = machine?.services.disks?.blankDiskFormat;
+    if (format === 'vdk') return VDK_NEW_ITEMS;
+    if (format === 'jvc') return COCO_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.dmk')) return MSX_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.adl')) return ADFS_NEW_ITEMS;
     // .img is a FAT sector dump, unless .mgt is taken too (then it is the +D's MGT).

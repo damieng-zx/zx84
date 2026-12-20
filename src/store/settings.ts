@@ -45,7 +45,9 @@ export const SETTINGS = {
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
   'atari-vbxe-aspect': { def: 'square', pane: 'display', kind: 'string' },
   'atari-color-map': { def: 'tv', pane: 'display', kind: 'string' },
+  'dragon-artifact': { def: 'red-blue', pane: 'display', kind: 'string' },
   'coco-artifact': { def: 'red-blue', pane: 'display', kind: 'string' },
+  'dragon-fdc': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'coco-fdc': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'coco3-monitor': { def: 'cmp', pane: 'display', kind: 'string' },
   'coco3-512k': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -277,6 +279,8 @@ export const [atariVbxeAspect, setAtariVbxeAspect] = setting('atari-vbxe-aspect'
 export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', savedText('atari-color-map'));
 /** CoCo NTSC artifact colours in PMODE 4 (see machines/coco/video.ts). */
 export const [cocoArtifact, setCocoArtifact] = setting('coco-artifact', savedText('coco-artifact'));
+export const [dragonArtifact, setDragonArtifact] = setting('dragon-artifact', savedText('dragon-artifact'));
+export const [dragonFdc, setDragonFdc] = setting('dragon-fdc', savedFlag('dragon-fdc'));
 export const [cocoFdc, setCocoFdc] = setting('coco-fdc', savedFlag('coco-fdc'));
 export const [coco3Monitor, setCoco3Monitor] = setting('coco3-monitor', savedText('coco3-monitor'));
 export const [coco3Ram512k, setCoco3Ram512k] = setting('coco3-512k', savedFlag('coco3-512k'));

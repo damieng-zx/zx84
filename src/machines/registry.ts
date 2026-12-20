@@ -53,6 +53,7 @@ import { atomEntry } from '@/machines/atom/descriptor.ts';
 import { plus4Entry } from '@/machines/plus4/descriptor.ts';
 import { trs80Entry } from '@/machines/trs80/descriptor.ts';
 import { vectrexEntry } from '@/machines/vectrex/descriptor.ts';
+import { dragonEntry } from '@/machines/dragon/descriptor.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
 
 /**
@@ -61,6 +62,8 @@ import { cocoEntry } from '@/machines/coco/descriptor.ts';
  * below) while still rejecting an entry that does not honour `MachineEntry`.
  */
 const entries = [
+  // Check exact Dragon ROM checksums before the size-based ROM detectors.
+  dragonEntry,
   spectrumEntry,
   cpcEntry,
   einsteinEntry,
