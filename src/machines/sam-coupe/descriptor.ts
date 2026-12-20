@@ -4,10 +4,11 @@ import type { MachineModel } from '@/models.ts';
 import { WIDTH, HEIGHT } from './asic.ts';
 import { SamCoupeMachine } from './sam-coupe.ts';
 import { isSamCoupeModel } from './models.ts';
+import { tapeExtensions } from './services/tape.ts';
 
 const ui: MachineUiCapabilities = {
   hiddenPanes: [
-    'microdrive-panel', 'joystick-panel', 'mouse-panel', 'tape-panel',
+    'microdrive-panel', 'joystick-panel', 'mouse-panel',
     'font-panel', 'sysvar-panel', 'basic-panel', 'basic-vars-panel', 'keyboard-panel', 'text-panel',
   ],
   memoryLayout: true,
@@ -31,12 +32,13 @@ const ui: MachineUiCapabilities = {
     { id: 'beeper', label: 'Speaker', volumeSetting: 'beeper-volume' },
     { id: 'psg', label: 'SAA1099', volumeSetting: 'psg-volume' },
   ],
-  statusLeds: ['kbd', 'beep', 'chip', 'dsk'],
+  statusLeds: ['kbd', 'ear', 'load', 'beep', 'chip', 'dsk'],
   keyboardBus: 'matrix',
   typedCharacters: true,
+  tape: 'deck',
   tapeSound: false,
-  tapeExtensions: [],
-  saveMenu: ['screenshot-png', 'ram-bin'],
+  tapeExtensions,
+  saveMenu: ['screenshot-png', 'ram-bin', 'tape-tap'],
   zipPolicy: 'media',
   persistMedia: true,
   bootDisk: false,

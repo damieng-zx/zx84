@@ -93,6 +93,7 @@ export function TapePane() {
               persistSetting('tape-sound', tapeSoundEnabled() ? 'on' : 'off');
             } else if (value === 'auto-rewind') {
               toggleAutoRewind();
+              applyDisplaySettings();
             } else if (value === 'collapse-blocks') {
               setTapeCollapseBlocks(!tapeCollapseBlocks());
               persistSetting('tape-collapse-blocks', tapeCollapseBlocks() ? 'on' : 'off');

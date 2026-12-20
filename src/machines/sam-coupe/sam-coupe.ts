@@ -9,6 +9,7 @@ import { soundDeviceGains } from '@/machines/machine.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { CLOCK, FRAME, HEIGHT, LINE, SamAsic, WIDTH } from './asic.ts';
+import { SamCassette } from './cassette.ts';
 import { samDescriptor } from './descriptor.ts';
 import { wireBus } from './io.ts';
 import { SamKeyboard } from './keyboard.ts';
@@ -28,9 +29,13 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   readonly keyboard = new SamKeyboard();
   readonly drives = [new WD1772(), new WD1772()] as const;
   diskAccess = false;
-  private turboDisks = false;
+  readonly cassette = new SamCassette();
+  private turboMedia = false;
   get diskLoading(): boolean {
-    return this.turboDisks && (this.drives[0].busy || this.drives[1].busy);
+    return this.turboMedia && (this.drives[0].busy || this.drives[1].busy);
+  }
+  get loadingTurbo(): boolean {
+    return this.diskLoading || (this.turboMedia && this.cassette.loading);
   }
   lastDrive = 0;
   readonly asic: SamAsic;
@@ -57,17 +62,20 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   get pixels(): Uint8Array { return this.asic.pixels; }
   get frameTime(): number { return this.cpu.tStates - this.frameStartT; }
   protected framePixels(): Uint8Array { return this.pixels; }
-  protected inTurbo(): boolean { return this.turbo || this.diskLoading; }
+  protected inTurbo(): boolean { return this.turbo || this.loadingTurbo; }
   attachHost(host: MachineHost): void { this.host = host; }
   loadROM(data: Uint8Array): void { this.memory.loadROM(data); }
   applySettings(view: SettingsView): void {
     this.audio.setVolume(view.get('volume', 70) / 100);
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
     this.sound.setGains(gains.beeper, gains.psg);
-    this.turboDisks = view.get('tape-turbo-load', true);
+    this.turboMedia = view.get('tape-turbo-load', true);
+    this.cassette.autoRewind = view.get('tape-auto-rewind', true);
     this.drives[0].writeProtected = view.get('write-protect-a', false);
     this.drives[1].writeProtected = view.get('write-protect-b', false);
   }
+
+  busTime(t: number): number { return this.frameStartT + t; }
 
   // Each module has its own controller. Absolute time retains the fractional
   // microsecond between calls, including instructions crossing a frame edge.
@@ -75,7 +83,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.diskAccess = true;
     this.lastDrive = (port >> 4) & 1;
     const drive = this.drives[this.lastDrive];
-    drive.advanceTo(Math.floor((this.frameStartT + t) / 6));
+    drive.advanceTo(Math.floor(this.busTime(t) / 6));
     return drive;
   }
 
@@ -108,6 +116,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.keyboard.reset();
     this.asic.reset();
     this.sound.reset();
+    this.cassette.reset();
     this.audio.reset();
     this.frameStartT = 0;
     this.resetFrameCount();
@@ -124,10 +133,11 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   }
 
   advanceSound(t: number): void {
-    this.sound.advance(t, (this.asic.border >> 4) & 1, this.speedMultiplier !== 1 || this.diskLoading);
+    this.sound.advance(t, (this.asic.border >> 4) & 1, this.speedMultiplier !== 1 || this.loadingTurbo);
   }
 
-  private advanceDrives(): void {
+  private advanceMedia(): void {
+    this.cassette.advance(this.cpu.tStates);
     const us = Math.floor(this.cpu.tStates / 6);
     this.drives[0].advanceTo(us);
     this.drives[1].advanceTo(us);
@@ -137,13 +147,13 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     if (!this.openFrame(FRAME)) {
       this.asic.beginFrame(this.frameNumber);
       this.diskAccess = this.keyboardRead = this.speakerChanged = false;
-      this.sound.active = false;
+      this.sound.active = this.cassette.sampled = false;
     }
     this.portWatchHit = this.memWatchHit = null;
     const cpu = this.cpu;
     while (cpu.tStates < this.frameEndT) {
       if (this.checkStops(cpu.pc)) {
-        this.advanceDrives();
+        this.advanceMedia();
         this.advanceSound(this.frameTime);
         this.asic.flush(this.frameTime);
         this.midFrame = this.needsDisplay = true;
@@ -159,16 +169,16 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
       this.beforeInsn(cpu.pc);
       cpu.step();
       if (this.afterInsn()) {
-        this.advanceDrives();
+        this.advanceMedia();
         this.advanceSound(this.frameTime);
         this.asic.flush(this.frameTime);
         this.midFrame = this.needsDisplay = true;
         return;
       }
     }
-    this.advanceDrives();
+    this.advanceMedia();
     this.asic.flush(FRAME);
-    this.sound.finishFrame((this.asic.border >> 4) & 1, this.speedMultiplier !== 1 || this.diskLoading);
+    this.sound.finishFrame((this.asic.border >> 4) & 1, this.speedMultiplier !== 1 || this.loadingTurbo);
     this.needsDisplay = true;
   }
 }

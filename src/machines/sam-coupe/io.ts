@@ -1,30 +1,30 @@
 import type { SamCoupeMachine } from './sam-coupe.ts';
 import { FRAME, LINE, samColour } from './asic.ts';
 
-// EAR pulled high, SPEN inactive. D7 sense remains provisional.
-const IDLE_PINS = 0x40;
+// SPEN inactive. D7 sense remains provisional. The cassette supplies D6.
+const IDLE_PINS = 0;
 
 export function readPort(m: SamCoupeMachine, port: number, t: number): number {
   if ((port & 0xe8) === 0xe0) return m.diskPort(port, t).read(port & 3, (port >> 2) & 1);
-  t %= FRAME;
+  const time = t % FRAME;
   const { asic, memory, keyboard } = m;
   const high = (port >> 8) & 255;
   switch (port & 255) {
     case 0xf8: {
-      const y = Math.floor(t / LINE) - 68;
+      const y = Math.floor(time / LINE) - 68;
       if (high & 1) return y >= 0 && y < 192 ? y : 255;
-      return ((t % LINE - 128) & 0xfc) | (asic.borderIndex & 1);
+      return ((time % LINE - 128) & 0xfc) | (asic.borderIndex & 1);
     }
     case 0xf9:
       m.keyboardRead = true;
-      return asic.status(t) | (keyboard.scan(high) & 0xe0);
+      return asic.status(time) | (keyboard.scan(high) & 0xe0);
     case 0xfa: return memory.lmpr;
     case 0xfb: return memory.hmpr;
     case 0xfc: return asic.vmpr | 0x80;
     case 0xfe:
       m.keyboardRead = true;
-      return IDLE_PINS | (keyboard.scan(high) & 31);
-    case 0xff: return asic.readAttr(t);
+      return IDLE_PINS | m.cassette.read(m.busTime(t)) | (keyboard.scan(high) & 31);
+    case 0xff: return asic.readAttr(time);
     default: return 255;
   }
 }
@@ -56,6 +56,7 @@ export function writePort(m: SamCoupeMachine, port: number, value: number, t: nu
         m.advanceSound(t);
         m.speakerChanged = true;
       }
+      if ((asic.border ^ value) & 8) m.cassette.recorder.observe((value >> 3) & 1, m.busTime(t));
       asic.border = value;
       break;
     case 0xff:

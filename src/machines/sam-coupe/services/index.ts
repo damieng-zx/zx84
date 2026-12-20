@@ -3,6 +3,7 @@ import { Z80DebugService } from '@/debug/z80/service.ts';
 import { SingleRomService } from '@/machines/shared/single-rom-service.ts';
 import { fixedDrive } from '@/media/floppy/floppy-sound.ts';
 import { SamDisks } from './disks.ts';
+import { isTape, SamTape, tapeExtensions } from './tape.ts';
 import type { SamCoupeMachine } from '../sam-coupe.ts';
 
 const profile = fixedDrive('3.5inch');
@@ -30,15 +31,29 @@ function memoryMap({ memory, asic }: SamCoupeMachine): MemoryMapSnapshot {
 
 export function samServices(m: SamCoupeMachine): MachineServices {
   const disks = new SamDisks(m);
+  const { cassette } = m;
+  const { deck } = cassette;
+  const tape = new SamTape(cassette);
   return {
     roms: new SingleRomService(m, () => m.host),
     input: m.keyboard,
     debug: new Z80DebugService(m),
     inspect: { memoryMap: () => memoryMap(m) },
-    disks, media: disks, tape: null, snapshots: null,
+    disks, tape, snapshots: null,
+    media: {
+      accepts: () => [...disks.accepts(), ...tapeExtensions.map(ext => ({ ext, target: 'tape' }))],
+      mount(data, name, target) {
+        if (target === 'tape' || (!target && isTape(name))) return tape.mount(data, name);
+        return disks.mount(data, name, target);
+      },
+    },
     probe: {
       diskImageForSlot: slot => m.drives[slot]?.image ?? null,
       frameTick(out) {
+        if (cassette.rewindPending) {
+          tape.rewind();
+          deck.paused = true;
+        }
         // Deliver at most one format event per UI frame.
         if (m.drives[0].takeFormatted()) out.formattedSlot = 0;
         else if (m.drives[1].takeFormatted()) out.formattedSlot = 1;
@@ -47,13 +62,19 @@ export function samServices(m: SamCoupeMachine): MachineServices {
         out.keyboard = m.keyboardRead ? 1 : 0;
         out.beeper = m.speakerChanged ? 1 : 0;
         out.tracingActive = m.traceActive;
-        out.joystick = out.mouse = out.tapeIn = out.tapeLoad = out.videoFx = 0;
+        out.joystick = out.mouse = out.videoFx = 0;
+        out.tapeIn = cassette.sampled ? 1 : 0;
+        out.tapeLoad = cassette.loading ? 1 : 0;
         out.psg = m.sound.active ? 1 : 0;
         out.disk = m.diskAccess ? 1 : 0;
-        out.tapeTurbo = m.diskLoading;
-        out.tapeLoaded = out.tapePlaying = out.tapeFinished = out.fastRomLoading = false;
-        out.tapePaused = true;
-        out.tapePosition = out.mdvCount = out.mdvMotorMask = 0;
+        out.tapeTurbo = m.loadingTurbo;
+        out.tapeLoaded = deck.loaded;
+        out.tapePlaying = deck.playing;
+        out.tapeFinished = deck.loaded && !deck.playing && deck.finished;
+        out.tapePaused = deck.paused;
+        out.tapePosition = deck.position;
+        out.fastRomLoading = false;
+        out.mdvCount = out.mdvMotorMask = 0;
         out.casBlock = -1;
         out.columns = out.replayFrame = out.replayTotal = 0;
         out.floppySlot = m.lastDrive;

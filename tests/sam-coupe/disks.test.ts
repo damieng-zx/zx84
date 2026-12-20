@@ -6,6 +6,7 @@ import { readPort, writePort } from '@/machines/sam-coupe/io.ts';
 import { createFrameIndicators } from '@/machines/machine.ts';
 import { parseSamDisk, saveSamDisk } from '@/media/floppy/sam-disk.ts';
 import { serializeDSK } from '@/media/floppy/dsk.ts';
+import { expectBasicOutput } from './basic.ts';
 
 function board() {
   const m = new SamCoupeMachine('sam-coupe-256');
@@ -230,19 +231,6 @@ it.skipIf(!existsSync(rom) || !dos)('MGT 3.0 boots SAMDOS 2.0 and saves and relo
   m.runUntil(200);
   type('run\n');
   m.runUntil(25);
-  // Read the two output glyphs back from mode 4 pixels at the top left.
-  const pixels = new Uint32Array(m.pixels.buffer);
-  const paper = pixels[48 * 624 + 56];
-  for (const [col, digit] of ['4', '2'].entries()) {
-    const font = 0x5190 + (digit.charCodeAt(0) - 32) * 8;
-    for (let y = 0; y < 8; y++) {
-      let bits = 0;
-      for (let x = 0; x < 8; x++) {
-        const index = (48 + y) * 624 + 56 + 16 * col + x * 2;
-        bits = bits * 2 + Number(pixels[index] !== paper);
-      }
-      expect(bits).toBe(m.memory.readByte(font + y));
-    }
-  }
+  expectBasicOutput(m, '42');
   m.destroy();
 }, 20000);

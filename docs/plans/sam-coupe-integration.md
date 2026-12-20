@@ -15,7 +15,9 @@ Both models now fit two drives. The [disk tests](../../tests/sam-coupe/disks.tes
 cover controller isolation, timing, image validation, SAMDOS boot and a
 two-drive save and reload. The [SAA1099 tests](../../tests/cores/saa1099.test.ts)
 and [board tests](../../tests/sam-coupe/sound.test.ts) cover the first stereo
-implementation. Tape and native state remain future work.
+implementation. The [cassette tests](../../tests/sam-coupe/tape.test.ts)
+cover pulse timing, transport overrides and MGT 3.0 save and reload.
+Native state remains future work.
 
 ## Design choices
 
@@ -98,7 +100,29 @@ original sector container through same-family model switches. See the
 
 Use the [DSK codec](../../src/media/floppy/dsk.ts) for structured DSKs and the [MGT codec](../../src/media/floppy/mgt-image.ts) with explicit MGT ordering for raw SAM images. The latter's IMG path assumes side-major order. See the [disk reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/disk.md) for distinguishing sectors. Retain the original format and write-protection metadata when mounting. Cancel pending writes safely on reset and preserve committed data.
 
-The [tape deck](../../src/media/tape/tap.ts) scales reference pulses using its configured CPU clock. Configure 6 MHz once and leave incoming TZX reference durations unchanged. See the [cassette reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/firmware.md) for the conversion checks. Gate any fast path on exact ROM identity and fall back to pulse playback for unknown or custom loaders.
+The [cassette](../../src/machines/sam-coupe/cassette.ts) clocks the shared
+[deck](../../src/media/tape/tap.ts) at 6 MHz. TAP and TZX reference pulse
+durations pass to the deck unchanged. The board samples EAR on every FE
+read and captures MIC changes at the output timestamp. Both signals use
+absolute CPU time across frame boundaries. See the
+[cassette reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/firmware.md)
+for the timing and header layout.
+
+Automatic transport is a host heuristic. MGT 3.0 keyboard scans reached
+18 closely spaced reads in the BASIC test. The deck waits for 64 consecutive
+FE reads at most 100 µs apart and parks after 250 ms without sustained
+polling. Manual playback keeps running. Manual pause, stop and TZX stops
+take priority. Turbo changes host pacing while the guest runs its own loader.
+
+The [tape service](../../src/machines/sam-coupe/services/tape.ts) accepts TAP,
+TZX, CSW and WAV. The [native header reader](../../src/media/tape/sam-tape.ts)
+tags complete headers that pass XOR parity and leaves the recorded data
+intact. The shared TZX writer can now store the initial level and the actual
+capture clock. Other callers still default to 3.5 MHz. A 6 MHz CSW block
+preserves asymmetric SAM pulses without splitting a long guest file at
+64 KiB. Playback rounds through the deck's 3.5 MHz reference units.
+Capture is bounded at 16,777,216 pulses per reset. Overflow disables export
+to avoid handing the user a truncated recording.
 
 ### Audio and display
 

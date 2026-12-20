@@ -59,6 +59,43 @@ exports as extended DSK. Index timing, rotational delays and track commands
 are approximations. Flux images and copy-protected track layouts are outside
 the current support.
 
+## Load a tape
+
+1. Insert a TAP, TZX, CSW or WAV file with **Load** or the **Tape** pane.
+   The tape waits for the loader. TAP and TZX data blocks with a valid
+   native header show the SAM filename, type and size.
+2. Dismiss the startup bars with **Space**. With the tape device selected,
+   press **numpad 7** (SAM F7) for BASIC or **numpad 8** (F8) for CODE.
+   After using a disk, enter `DEVICE t112` to select tape first.
+3. The deck starts when the loader repeatedly reads EAR. Wait for `0 OK`
+   and type `RUN` for a BASIC program without an automatic start line.
+
+**Pause** holds the current pulse. Release it to continue. **Stop** holds
+the deck until you press **Play**, which restarts the selected block.
+If a custom loader doesn't trigger automatic playback, release **Pause**
+to start it manually. The Tape options include **Auto-rewind** and
+**Turbo while loading**. Turbo speeds up the whole machine while the ROM
+reads the waveform.
+
+### Record a tape
+
+In BASIC, enter the following lines.
+
+```basic
+10 PRINT 42
+SAVE "hello"
+```
+
+At the tape prompt press **Space** and wait for `0 OK`. Choose
+**Save → Saved tape** to download `sam-recording.tzx`. The recording
+contains MIC pulses since the last reset, including any earlier saves.
+Export it before resetting or switching machines. The Tape pane's
+**Download tape** button downloads the original mounted file.
+
+Try loading the saved TZX on a fresh SAM with **numpad 7**, then type
+`RUN`. The result should be `42`. For faster recordings enter `DEVICE t35`
+before `SAVE`. Both speeds use the same pulse capture path.
+
 ## Check stereo sound
 
 The **Speaker** and **SAA1099** volume controls are independent. Turn the
@@ -92,6 +129,7 @@ for letters, numbers, arithmetic operators and double quotes.
 | Shift, Alt, Ctrl | Shift, Symbol, Control |
 | Insert, Home | Edit, Inv |
 | Numeric keypad 0–9 | F0–F9 |
+| Numpad 7, Numpad 8 | F7 (tape BASIC), F8 (tape CODE) |
 | Page Up | F9 (normally BOOT) |
 | Pause | BREAK (NMI) |
 
@@ -109,7 +147,8 @@ remain to be implemented.
 | Sound | Six stereo SAA1099 channels, two noise generators, two envelopes and a centered one-bit speaker on BORDER D4 |
 | Debugging | Z80 register access, tracing, memory map, beam stops, RAM export and screenshots |
 | Floppy | Two independently addressed 1772 controllers with polled data requests at 250 kbit/s |
-| Peripherals | Tape, MIDI, mouse, joystick, expansion RAM and snapshot support are pending |
+| Cassette | Timed EAR input and MIC output, pulse playback and TZX recording. The shared electrical behavior of EAR and MIC is provisional |
+| Peripherals | MIDI, mouse, joystick, expansion RAM and snapshot support are pending |
 
 Memory wait phases, mode 1 slowdown, LINE pulse width, pen counters and
 mid-scanline effects are provisional. Booting BASIC establishes firmware
@@ -138,5 +177,9 @@ Set `SAM_DOS_DISK` to the path of `SAMDOSVersion2.0.dsk` to include the
 handoff at `$8009`, the distribution disk's AUTO menu, saving to drive 2
 and running the reloaded program. The test reads the local fixture and
 writes only to a separate in-memory disk.
+
+The [cassette tests](../../tests/sam-coupe/tape.test.ts) include ROM saves
+at speeds 112 and 35. Each recording loads on a fresh machine via F7.
+The test checks the digits rendered by the reloaded program.
 
 [Machine source](../../src/machines/sam-coupe/) · [Integration plan](../plans/sam-coupe-integration.md)
