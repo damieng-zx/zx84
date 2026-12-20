@@ -360,6 +360,44 @@ changed. For example, the Entropy startup made 176,960 HPEN reads over
 70 frames, down from 187,880. FIDZI's displayed Mode 3 RAM result stayed
 at 4.883 MHz, so that benchmark alone cannot distinguish these timings.
 
+### Screen writes close to a fetch
+
+The second diagnostic in [raster-disk.ts](../../tests/sam-coupe/raster-disk.ts),
+`fetchRaceDisk()`, boots with F9. Each LINE handler writes two adjacent
+Mode 3 bytes and restores them on the same line. Every 32 rows the target
+moves right by one four-byte group. The contents of RAM after a frame
+should be `11` hex throughout the picture, regardless of the marks seen.
+
+ZX84 writes the right byte (white) at line T143 and the left byte (green)
+at T151. It restores them at T175 and T183 respectively. Each byte covers
+four dots. For comparison on a board, record which bands show each colour
+and whether the marks remain stable. These are predictions of the current
+bus phase. The fetch times refer to the target group, before the DAC delay.
+
+| Picture rows | First target dot | Fetch | Left byte | Right byte |
+| --- | ---: | ---: | --- | --- |
+| 0–31 | 32 | T144 | background | white |
+| 32–63 | 48 | T152 | green | white |
+| 64–95 | 64 | T160 | green | white |
+| 96–127 | 80 | T168 | green | white |
+| 128–159 | 96 | T176 | green | background |
+| 160–191 | 112 | T184 | background | background |
+
+In modes 3 and 4 each screen byte has a single fetch per frame while
+the mapping is fixed. Before changing RAM, catch up only if that fetch
+has passed and the renderer has yet to process it. A change of VMPR
+first completes any pending fetches using the previous mapping.
+
+Across the six windows above, a separate replay reconstructed all
+64,696,320 dots from initial RAM, display registers and timed writes.
+Of 432,001 writes in the mapped packed picture, 136,019 changed a byte.
+Only two changes were within eight T of the corresponding fetch, both
+in Kinetik's credits on page 31. At row 155, x = 152, the store at
+T85831 beat the fetch by one T. At row 130, x = 292, the store at
+T76311 missed it by seven T. The display bus tests reproduce these
+cases with synthetic instructions. The replay checks consistency with
+the chosen timing model. Absolute phase still needs a hardware trace.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.

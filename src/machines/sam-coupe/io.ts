@@ -81,7 +81,7 @@ export function wireBus(m: SamCoupeMachine): void {
     if (page >= 0) {
       cpu.tStates += asic.memoryWait(m.frameTime);
       if (page === asic.page || (asic.mode >= 3 && page === asic.page + 1)) {
-        asic.flush(m.frameTime + 3);
+        asic.beforeScreenWrite(page, addr, m.frameTime + 3);
       }
     }
     memory.writeByte(addr, value);

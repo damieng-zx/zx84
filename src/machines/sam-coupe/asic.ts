@@ -168,6 +168,21 @@ export class SamAsic {
       ? 0xff : this.bank(y)[this.attribute(y, col)];
   }
 
+  beforeScreenWrite(page: number, addr: number, t: number): void {
+    // In packed modes each byte has one fetch per frame. Preserve the
+    // old value only if that fetch is due and hasn't been rendered yet.
+    // VMPR changes already flush the previous mode and page.
+    if (this.mode >= 3) {
+      const offset = ((page & 1) << 14) | (addr & 0x3fff);
+      if (offset >= 0x6000) return;
+      const row = offset >> 7;
+      const group = (offset & 127) >> 2;
+      const fetch = FIRST_FETCH + row * LINE + group * 8;
+      if (fetch < this.nextOutput || fetch >= t) return;
+    }
+    this.flush(t);
+  }
+
   // A group fetched at T128 reaches the DAC at T132..139. At T136
   // the next group is already fetched while the first is still visible.
   // Keep the fetched indices for one row and apply the live palette only

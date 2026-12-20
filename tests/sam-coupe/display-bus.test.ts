@@ -52,6 +52,55 @@ describe('SAM display bus', () => {
     m.destroy();
   });
 
+  // Reproduce the two close writes in the Kinetik credits on the upper
+  // display page. Also test the last byte while it is still in the pipeline.
+  const black = 0xff000000, white = 0xffffffff;
+  it.each([
+    { y: 155, x: 152, t: 85831, old: 0xfc, value: 0, visible: [black, black, black, black] },
+    { y: 130, x: 292, t: 76311, old: 0xf0, value: 0x3c, visible: [white, white, black, black] },
+    { y: 130, x: 300, t: 76311, old: 0xf0, value: 0x3c, visible: [white, white, black, black] },
+  ])('latches Mode 3 dots at ($x, $y) across a store at T$t', ({ y, x, t, old, value, visible }) => {
+    const m = board([0x77]); // LD (HL),A from ROM
+    writePort(m, 0xfb, 30, 0);
+    writePort(m, 0xfc, 0x5f, 0); // odd VMPR aliases pages 30 and 31
+    writePort(m, 0x3f8, 0x7f, 0);
+    const offset = (y - 128) * 128 + x / 4;
+    m.memory.ram[31][offset] = old;
+    m.cpu.hl = 0xc000 + offset;
+    m.cpu.a = value;
+    m.cpu.tStates = t - 7;
+    m.cpu.step();
+    expect(m.cpu.tStates).toBe(t);
+    m.asic.flush(119808);
+    const dots = new Uint32Array(m.pixels.buffer, ((48 + y) * 624 + 56 + x) * 4, 4);
+    expect([...dots]).toEqual(visible);
+    m.asic.beginFrame(1);
+    m.asic.flush(119808);
+    expect([...dots]).toEqual(value ? [black, white, white, black] : [black, black, black, black]);
+    m.destroy();
+  });
+
+  it('captures the last Mode 4 byte between consecutive writes via slot C', () => {
+    const m = board([0x77, 0x70]); // LD (HL),A / LD (HL),B
+    writePort(m, 0xfb, 1, 0); // upper display page mapped at 8000
+    writePort(m, 0xfc, 0x60, 0);
+    writePort(m, 0x1f8, 0x7f, 0);
+    m.cpu.hl = 0x9fff;
+    m.cpu.a = 0x10;
+    m.cpu.b = 0;
+    // Row 191, group 31 fetch at 259 * 384 + 376 = 99832.
+    // The stores finish at 99831 and 99839, before output at 99842.
+    m.cpu.tStates = 99824;
+    m.cpu.step();
+    m.cpu.step();
+    expect(m.cpu.tStates).toBe(99839);
+    expect(m.memory.ram[1][0x1fff]).toBe(0);
+    m.asic.flush(119808);
+    const dots = new Uint32Array(m.pixels.buffer, (239 * 624 + 564) * 4, 4);
+    expect([...dots]).toEqual([white, white, black, black]);
+    m.destroy();
+  });
+
   it('samples the displayed CLUT address on LPEN, independent of the RGB value', () => {
     const m = board([0xdb, 0xf8, 0xdb, 0xf8]); // IN A,(F8) twice
     // Every pair in group 0 is index 1, group 2 is index 0. Both are black.

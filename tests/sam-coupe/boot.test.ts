@@ -3,18 +3,20 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
-import { rasterDisk } from './raster-disk.ts';
+import { fetchRaceDisk, rasterDisk } from './raster-disk.ts';
 
 // Populate the same cache as the headless host with
 // pnpm exec tsx tools/machine-images.ts screen sam-coupe
 const path = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
 
 describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
-  it.each(['sam-coupe-256', 'sam-coupe-512'] as const)('boots the Mode 3 raster disk on %s', async model => {
+  const models = ['sam-coupe-256', 'sam-coupe-512'] as const;
+
+  async function bootDisk(model: typeof models[number], disk: Uint8Array) {
     const m = new SamCoupeMachine(model);
     m.loadROM(new Uint8Array(readFileSync(path)));
     m.reset();
-    expect((await m.services.media.mount(rasterDisk(), 'scanlines.dsk')).ok).toBe(true);
+    expect((await m.services.media.mount(disk, 'diagnostic.dsk')).ok).toBe(true);
     m.runUntil(220);
     for (const key of [' ', 'F9']) {
       m.keyboard.charDown(key);
@@ -24,7 +26,36 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     }
     m.runUntil(160);
     expect(m.asic.mode).toBe(3);
+    return m;
+  }
 
+  it.each(models)('preserves short Mode 3 screen writes only at fetch time on %s', async model => {
+    const m = await bootDisk(model, fetchRaceDisk());
+    // For each band the fetch advances by 8 T, from T144 through T184.
+    // White lasts from T143 to T175 and green from T151 to T183.
+    const rows = Array.from({ length: 6 }, (_, band) => {
+      const row = new Uint32Array(512);
+      for (let x = 0; x < 512; x++) row[x] = x & 1 ? 0xff242424 : 0xff000000;
+      const left = 32 + band * 16;
+      if (band >= 1 && band <= 4) row.fill(0xff00db00, left, left + 4);
+      if (band <= 3) row.fill(0xffffffff, left + 4, left + 8);
+      return row;
+    });
+    const dots = new Uint32Array(m.pixels.buffer);
+    for (let frame = 0; frame < 2; frame++) {
+      m.runUntil(1);
+      expect(m.memory.readBlock(0, 24576).every(v => v === 0x11)).toBe(true);
+      for (let y = 0; y < 192; y++) {
+        const start = (y + 48) * 624 + 56;
+        const mismatch = rows[y >> 5].findIndex((colour, x) => dots[start + x] !== colour);
+        expect(mismatch, 'first differing dot on frame ' + frame + ' row ' + y).toBe(-1);
+      }
+    }
+    m.destroy();
+  }, 15_000);
+
+  it.each(models)('boots the Mode 3 raster disk on %s', async model => {
+    const m = await bootDisk(model, rasterDisk());
     // First colour strobe at T144, twelve T after picture output begins.
     // Eight 24-T stripes are followed by black. The odd dots stay grey.
     const row = new Uint32Array(512);
