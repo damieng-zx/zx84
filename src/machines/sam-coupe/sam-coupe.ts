@@ -264,6 +264,65 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.midFrame = this.needsDisplay = true;
   }
 
+  private interruptLabel(t: number): string | null {
+    if (this.keyboard.breakPending) return 'NMI (BREAK)';
+    if (!this.cpu.iff1 || this.cpu.eiDelay) return null;
+    const status = this.asic.status(t);
+    if (!(status & 8)) return 'INT (FRAME)';
+    return status & 1 ? null : 'INT (LINE)';
+  }
+
+  protected override interruptEntryPending(): boolean {
+    return this.interruptLabel(this.frameTime) !== null;
+  }
+
+  stepEvent(): string | null {
+    return this.interruptLabel(this.beam().t) ?? (this.cpu.halted ? 'HALT (wait)' : null);
+  }
+
+  private stepping = false;
+
+  stepInstruction(): void {
+    // A watchpoint can stop after an instruction that crossed frame INT.
+    // Close that frame first so the requested step still does real work.
+    if (this.midFrame && this.cpu.tStates >= this.frameEndT) this.tick();
+    this.resumeSkipPc = -1;
+    this.stepping = true;
+    try {
+      this.tick();
+    } finally {
+      this.stepping = false;
+    }
+  }
+
+  stepHalted(): void {
+    // An enabled HALT wakes on LINE, FRAME or BREAK. A masked HALT
+    // still performs one fetch. A frame is enough to reach the next INT.
+    const limit = this.cpu.tStates + FRAME;
+    do {
+      this.stepInstruction();
+    } while (this.cpu.halted && this.cpu.iff1 && !this.stopReason && this.cpu.tStates < limit);
+  }
+
+  private executeOne(): boolean {
+    const cpu = this.cpu;
+    // Acknowledge runs outside step(). Attribute stack/vector accesses
+    // to the interrupted PC and stop before executing the handler.
+    if (this.keyboard.breakPending) {
+      this.keyboard.breakPending = false;
+      this.insnPc = cpu.pc;
+      cpu.nmi();
+      return this.memWatchHit !== null;
+    }
+    if (cpu.iff1 && this.asic.status(this.frameTime) !== 31) {
+      this.insnPc = cpu.pc;
+      if (cpu.interrupt()) return this.memWatchHit !== null;
+    }
+    this.beforeInsn(cpu.pc);
+    cpu.step();
+    return this.afterInsn();
+  }
+
   protected runFrame(): void {
     if (!this.openFrame(FRAME)) {
       this.asic.beginFrame(this.frameNumber);
@@ -272,26 +331,13 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     }
     this.portWatchHit = this.memWatchHit = null;
     const cpu = this.cpu;
-    while (cpu.tStates < this.frameEndT) {
-      if (this.checkStops(cpu.pc)) return this.pauseFrame();
-      // Acknowledge runs outside step(). Attribute stack/vector accesses
-      // to the interrupted PC and stop before executing the handler.
-      if (this.keyboard.breakPending) {
-        this.keyboard.breakPending = false;
-        this.insnPc = cpu.pc;
-        cpu.nmi();
-        if (this.memWatchHit) return this.pauseFrame();
-        continue;
-      } else if (cpu.iff1 && this.asic.status(this.frameTime) !== 31) {
-        this.insnPc = cpu.pc;
-        if (cpu.interrupt()) {
-          if (this.memWatchHit) return this.pauseFrame();
-          continue;
-        }
+    if (this.stepping) {
+      this.executeOne();
+      if (cpu.tStates < this.frameEndT) return this.pauseFrame();
+    } else {
+      while (cpu.tStates < this.frameEndT) {
+        if (this.checkStops(cpu.pc) || this.executeOne()) return this.pauseFrame();
       }
-      this.beforeInsn(cpu.pc);
-      cpu.step();
-      if (this.afterInsn()) return this.pauseFrame();
     }
     this.advanceMedia();
     this.asic.flush(FRAME);

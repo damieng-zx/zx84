@@ -78,19 +78,17 @@ export class SamAsic {
   }
 
   status(t: number): number {
-    // Keep an asserted pulse alive even if the handler reprograms LINE.
-    if (t >= this.lineStart) {
-      this.lineEnd = this.lineStart + LINE_PULSE;
-      this.lineStart = FRAME;
-    }
-    // An IN can sample the next frame before beginFrame runs. Its wrapped
-    // time must be inside both edges of the pulse to assert LINE.
-    const line = t < this.lineEnd && t >= this.lineEnd - LINE_PULSE;
+    // Reading STATUS (including a debugger preview) never consumes a pulse.
+    // An IN can sample the next frame before beginFrame runs, so check
+    // both edges even when the previous pulse's end is still latched.
+    const end = t >= this.lineStart ? this.lineStart + LINE_PULSE : this.lineEnd;
+    const line = t < end && t >= end - LINE_PULSE;
     return 0x1f ^ (t < 128 ? 8 : 0) ^ (line ? 1 : 0);
   }
 
   setLine(value: number, t: number): void {
-    this.status(t);
+    // Preserve a pulse already triggered by the old compare.
+    if (t >= this.lineStart) this.lineEnd = this.lineStart + LINE_PULSE;
     this.compare = value;
     const start = (FIRST_LINE + value) * LINE;
     this.lineStart = value < 192 && t <= start ? start : FRAME;

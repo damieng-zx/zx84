@@ -606,6 +606,39 @@ predictions assume the current WAIT phase and IM 2 vector byte `$FF`.
 Check INT, M1, WAIT, the vector read strobes and RGB on a physical board
 before drawing conclusions from stripe positions.
 
+### Single-stepping a raster handler
+
+Use `run` with `until_line` and `until_cycle` to stop on an instruction
+boundary. The next `step` advances one instruction, one HALT fetch or
+one accepted interrupt through the same frame loop as normal execution.
+The step line names HALT, LINE, FRAME or BREAK when the CPU will not
+execute the opcode at PC. An interrupt step ends at the handler address.
+The PC trap for the interrupted instruction waits until it can execute.
+
+In the UI, Step Into and Step Over from an enabled HALT advance to the
+actual wake-up, which may be a LINE interrupt in the current frame.
+With interrupts masked they advance one fetch unless BREAK is pending.
+The [stepping tests](../../tests/sam-coupe/stepping.test.ts) also cover
+EI delay, a watchpoint spanning frame INT and the first visible dots.
+
+For example, in `interruptDisk()` stop at frame line 68 cycle 108.
+The next step enters the nested handler at T135. Six dots have already
+left the ASIC. Its first OUT completes at T160, by which time 56 dots
+have left. The new red colour starts at dot 56 and becomes visible on
+the next step. Repeat on frame line 132, where the second acceptance
+is at T112 and the first OUT ends at T168.
+
+The raw CPU shortcut diverged within each of 360 sampled frames.
+In The Entropy Experience the first mismatch was an eight-T difference
+at the start of display contention, even without accepted interrupts.
+With frame-aware stepping, 3,460,240 instruction and interrupt boundaries
+agreed on PC and elapsed T. All 437,255 watched port and interrupt events
+and 64,696,320 output dots matched uninterrupted runs. The six synthetic
+disks also matched on 256K and 512K when alternating the UI step controls
+at HALT. Compare at the **next FRAME handler entry** (T23 in these tests)
+because the UI step includes the acknowledge after the frame edge.
+These are repeatability checks within ZX84.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.
