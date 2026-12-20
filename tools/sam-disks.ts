@@ -30,10 +30,11 @@ const rom = readFileSync(process.env.SAM_ROM ?? join(import.meta.dirname, '../mc
 const oneMeg = !!values['one-meg'];
 const model = values['256'] ? 'sam-coupe-256' : 'sam-coupe-512';
 if (values.screens) mkdirSync(values.screens, { recursive: true });
-const disks = ['.dsk', '.mgt', '.sad'];
+const disks = ['.dsk', '.mgt', '.sad', '.sdf', '.td0'];
 
 function skip(name: string) {
-  return name.split(/[\\/]/).some(part => part.startsWith('.') || /^(emulators?|__MACOSX)$/i.test(part));
+  return name.split(/[\\/]/).some(part =>
+    part.startsWith('.') || /^(emulators?|__MACOSX)$/i.test(part) || /simcoupe/i.test(part));
 }
 
 function* files(path: string): Generator<string> {

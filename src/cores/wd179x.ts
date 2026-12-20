@@ -38,6 +38,7 @@ import type { FloppyController } from '@/cores/floppy-controller.ts';
 import {
   locateTrack, readDskSector, trackAt, writeDskSector,
 } from '@/media/floppy/disk-state.ts';
+import { crcCcitt } from '@/utils/crc-ccitt.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
 export interface WD179xOptions {
@@ -91,15 +92,6 @@ export interface WD179xOptions {
   readonly addressCrc?: boolean;
   /** A clocked front end can miss the first DRQ before the write gate opens. */
   readonly deferWriteMark?: boolean;
-}
-
-/** CRC-16/CCITT-FALSE of `bytes` from `crc`, as the controller computes it over a field. */
-function crcCcitt(bytes: readonly number[], crc = 0xFFFF): number {
-  for (const b of bytes) {
-    crc ^= b << 8;
-    for (let i = 0; i < 8; i++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
-  }
-  return crc;
 }
 
 // ── Status register bits ────────────────────────────────────────────────────

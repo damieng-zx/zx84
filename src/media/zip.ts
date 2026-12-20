@@ -28,7 +28,7 @@ const LOADABLE_EXTS = [
   '.dsk', '.hfe', '.scp', '.ldf', '.td0',
   '.rom', '.cas', '.cpr',
   '.mtx', '.mfloppy', '.mfloppy-03', '.mfloppy-07',
-  '.trd', '.scl', '.mgt', '.sad', '.img', '.mdr', '.mdv',
+  '.trd', '.scl', '.mgt', '.sad', '.sdf', '.img', '.mdr', '.mdv',
   '.o', '.80', '.p', '.81', '.p81',
 ];
 

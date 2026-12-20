@@ -132,6 +132,24 @@ original sector container through same-family model switches. See the
 
 Use the [DSK codec](../../src/media/floppy/dsk.ts) for structured DSKs and the [MGT codec](../../src/media/floppy/mgt-image.ts) with explicit MGT ordering for raw SAM images. The latter's IMG path assumes side-major order. See the [disk reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/disk.md) for distinguishing sectors. Retain the original format and write-protection metadata when mounting. Cancel pending writes safely on reset and preserve committed data.
 
+### Structured SAM disks
+
+The [SDF codec](../../src/media/floppy/sam-sdf.ts) implements the subset observed
+in two local disks. Each has 160 side-major records of 6,144 bytes, 80 per
+head. A one-byte count precedes physical-order sectors. Each has two zero
+bytes, C/H/R/N, a big-endian MFM ID CRC, then `128 << N` payload bytes.
+N is 2 or 3. All 1,776 IDs matched and unused space was zero. Preserve
+sector order and mixed sizes. Reject unknown prefixes, duplicate IDs,
+bad CRCs, overflowing sectors and unrecognized padding. Export changes
+outside this subset as extended DSK.
+
+The shared [Teledisk reader](../../src/media/floppy/td0.ts) supplies sectors
+for single-volume TD0 disks. Validate that they fit extended DSK on import.
+The [structured disk tests](../../tests/sam-coupe/structured-disks.test.ts)
+cover mixed sectors, corrupt input, snapshots and export.
+
+### Cassette
+
 The [cassette](../../src/machines/sam-coupe/cassette.ts) clocks the shared
 [deck](../../src/media/tape/tap.ts) at 6 MHz. TAP and TZX reference pulse
 durations pass to the deck unchanged. The board samples EAR on every FE

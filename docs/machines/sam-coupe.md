@@ -55,6 +55,14 @@ RAM. Only internal RAM can supply the display.
 - **Banzai Pictures** and **Archimedes Graphics** ask for DOS. Insert a
   SAMDOS disk, enter `BOOT 1`, wait for `0 OK`, reinsert the picture
   disk and press **Page Up**.
+- **Haxagonia** tries to load a missing `hscr` file after turning the screen
+  black. Wait for the drive to stop and type `RUN 50`, then **Enter**, to
+  reach the menu. For **Joypen**, wait until the title fades and the drive
+  stops, then enter `RUN`. The **SNA to SAM converter** also accepts `RUN`
+  after its statement error.
+- **Pickasso's Gfx** has a broken menu file. After the end-of-file error,
+  try `LOAD "lobo" SCREEN$` or `LOAD "samcoupe" SCREEN$`. The unfinished
+  **Capricorn disk 3** can load `LOAD "cube"` after the menu fails.
 - A loader can set all colours to black before a missing file or a BASIC
   error stops it. Check **BASIC Listing** for the requested filename.
   Some disks also need expansion RAM or a peripheral such as a sampler.
@@ -84,12 +92,15 @@ first supported disk. Startup URLs can pass `disk0` and `disk1` for drives
 | --- | --- |
 | MGT or raw DSK | 80 cylinders with interleaved heads and 512-byte sectors. Ten sectors per track for 800 KiB or nine for 720 KiB Pro-DOS disks |
 | SAD | 22-byte header with side-major data. Supports 80 cylinders with nine or ten sectors per track and 81–84 cylinders with ten |
+| SAM SDF | 80 cylinders per side in side-major order, 512- and 1024-byte sectors with valid IDs. Preserves mixed sizes and physical order. Unknown flags or padding are rejected |
+| Teledisk TD0 | Single-volume images, including compressed archives. Downloads use extended DSK |
 | CPC DSK or extended DSK | Detected by signature and saved as extended DSK. Sector IDs, marks and error flags travel with the image |
 
 ZX84 recognizes a SAD header even under a `.dsk` name. Some `.sad` files
 contain an 800 KiB raw dump instead. ZX84 checks for a boot marker at the
 interleaved offset and exports these as `.dsk`. A gzip wrapper inside a
-disk file is expanded up to 860,182 bytes. Downloads are uncompressed.
+disk file is expanded up to 860,182 bytes, or 983,040 bytes for SDF.
+Downloads are uncompressed.
 
 A `53 No DOS` response to F9 can mean the disk contains data only.
 Boot a compatible DOS first, swap disks and use `DIR`. For a Pro-DOS
@@ -277,10 +288,11 @@ and browser saves, including invalid input and active peripherals.
 
 With a cached ROM or `SAM_ROM`, run
 `pnpm exec tsx tools/sam-disks.ts "path to disks" --limit 10`. Supply a
-file or a directory containing DSK, MGT, SAD or ZIP files. Each disk
+file or a directory containing DSK, MGT, SAD, SDF, TD0 or ZIP files. Each disk
 starts in a fresh 512K guest with an empty second drive. Add `--256` to
 test the smaller model and `--one-meg` to fit the pack on either model.
-The tool never writes back to the source files.
+The tool never writes back to the source files. It skips emulator directories
+and filenames containing `SimCoupe`.
 
 The [expansion tests](../../tests/sam-coupe/expansion.test.ts) also cover
 the RAM disk if `SAM_MASTERDOS_DISK` points to a local MasterDOS 2.3 disk
