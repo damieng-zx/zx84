@@ -37,6 +37,7 @@ export class SamAsic {
   private lineStart = FRAME;
   private lineEnd = -1;
   private readonly indices = new Uint8Array(512);
+  private fetchedAttr = 0xff;
   private nextOutput = 0;
   private flash = false;
 
@@ -167,8 +168,11 @@ export class SamAsic {
   readAttr(t: number): number {
     const y = Math.floor(t / LINE) - FIRST_LINE;
     const col = ((t % LINE) - 128) >> 3;
-    return y < 0 || y >= 192 || col < 0 || this.disabled
-      ? 0xff : this.bank(y)[this.attribute(y, col)];
+    if (y < 0 || y >= 192 || col < 0 || this.disabled) return 0xff;
+    // Writes and page switches flush up to (but excluding) their edge.
+    // If that included this group's fetch, RAM may already have changed.
+    if ((t & ~7) < this.nextOutput) return this.fetchedAttr;
+    return this.bank(y)[this.attribute(y, col)];
   }
 
   beforeScreenWrite(page: number, addr: number, t: number): void {
@@ -218,6 +222,11 @@ export class SamAsic {
     // to that fetch. No rounded-up output at a short debugger stop.
     const first = Math.max(0, (phase - 128 + 7) >> 3);
     const last = Math.min(32, (stop - 128 + 7) >> 3);
+    // Only a stop inside a group can leave its ATTR byte readable
+    // after RAM or VMPR changes. Whole rows need no extra fetches.
+    if (first < last && stop < 384 && (stop & 7)) {
+      this.fetchedAttr = this.disabled ? 0xff : this.bank(y)[this.attribute(y, last - 1)];
+    }
     if (this.disabled) {
       // Don't expose stale indices from the previous row when SOFF clears.
       if (first < last) this.indices.fill(BLANK, first * 16, last * 16);

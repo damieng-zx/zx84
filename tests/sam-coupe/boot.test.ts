@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
-import { beamDisk, fetchRaceDisk, interruptDisk, linePulseDisk, rasterDisk, registerDisk } from './raster-disk.ts';
+import { attrDisk, beamDisk, fetchRaceDisk, interruptDisk, linePulseDisk, rasterDisk, registerDisk } from './raster-disk.ts';
 
 // Populate the same cache as the headless host with
 // pnpm exec tsx tools/machine-images.ts screen sam-coupe
@@ -119,6 +119,32 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     for (let frame = 0; frame < 2; frame++) {
       m.runUntil(1);
       checkPicture(m, frame, rows);
+    }
+    m.destroy();
+  }, 15_000);
+
+  it.each(models)('copies ATTR into the Mode 3 row between fetches on %s', async model => {
+    const m = await bootDisk(model, attrDisk());
+    // T143 samples byte 6. INI writes at T151 and LD (HL),D restores
+    // at T175. Only groups 3, 4 and 5 fetch inside that interval.
+    const rows = Array.from({ length: 192 }, (_, y) => {
+      const row = new Uint32Array(512);
+      for (let x = 0; x < 512; x++) row[x] = x & 1 ? 0xff242424 : 0xff000000;
+      const colour = y & 1 ? 0xff0000db : 0xff00db00;
+      row.fill(colour, 24, 28);
+      const group = 2 + (y >> 5);
+      if (group >= 3 && group <= 5) row.fill(colour, group * 16 + 8, group * 16 + 12);
+      return row;
+    });
+    for (let frame = 0; frame < 2; frame++) {
+      m.runUntil(1);
+      checkPicture(m, frame, rows);
+      const ram = m.memory.readBlock(0, 24576);
+      const mismatch = ram.findIndex((value, i) => {
+        const source = i & 128 ? 0xff : 0xaa;
+        return value !== ((i & 127) === 6 ? source : 0x11);
+      });
+      expect(mismatch, 'first unrestored byte on frame ' + frame).toBe(-1);
     }
     m.destroy();
   }, 15_000);

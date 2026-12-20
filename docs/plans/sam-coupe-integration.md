@@ -639,6 +639,53 @@ at HALT. Compare at the **next FRAME handler entry** (T23 in these tests)
 because the UI step includes the acknowledge after the frame edge.
 These are repeatability checks within ZX84.
 
+### Copying ATTR back into a Mode 3 screen
+
+In the current model, port `$FF` reports the attribute fetched for the
+current eight-T group. In modes 3 and 4 this is its third packed byte.
+A write to that byte after fetch changes RAM immediately. If rendering
+stops inside the group, preserve the fetched byte until the next group.
+This keeps ATTR consistent with the latched pixels when inspecting the
+bus at a write watchpoint. The port returns `$FF` outside the fetch window,
+including the final four T of picture output after the line counter wraps.
+
+Boot `attrDisk()` from [raster-disk.ts](../../tests/sam-coupe/raster-disk.ts)
+with F9. The third byte of group 1 alternates between `$AA` on even
+rows and `$FF` on odd rows. The four dots at x = 24–27 alternate green
+and red. Every LINE handler uses INI to read that byte via `$01FF` at
+T143, writes it to a later group at T151 and restores `$11` at T175.
+The destination moves one group right every 32 rows. After the frame,
+RAM contains only the source stripe and the alternating-dot background.
+
+| Rows | Destination x | Fetch | Expected copy |
+| --- | ---: | ---: | --- |
+| 0–31 | 40–43 | T144 | Absent, before write |
+| 32–63 | 56–59 | T152 | Visible |
+| 64–95 | 72–75 | T160 | Visible |
+| 96–127 | 88–91 | T168 | Visible |
+| 128–159 | 104–107 | T176 | Absent, after restore |
+| 160–191 | 120–123 | T184 | Absent, after restore |
+
+Removing or adding one NOP before INI moved the read to T135 or T151.
+Both selected the background and removed all copies. Adding a NOP after
+INI delayed the restore to T183 and exposed a fourth copy on the second
+screen page. Check the read strobe, data, memory writes and RGB on a
+board to establish the physical phase.
+
+The [boot checks](../../tests/sam-coupe/boot.test.ts) cover both RAM
+sizes. Separate [bus checks](../../tests/sam-coupe/display-bus.test.ts)
+sample ATTR immediately after stores. A subsequent guest IN cannot reach
+that same slot. Live RAM disagreed with the fetched byte at 64 of 384
+such stops per model, on the first band's write and fourth band's
+restore. Keeping the fetched value removed those differences.
+
+None of the six demo windows issued ATTR or LPEN reads. Passive probes
+of ATTR, LPEN and HPEN at T135 + 8n matched a replay of memory and port
+writes across all 2,211,840 groups. In Scrolly Bars and Bouncy Balls the
+120 switches between modes 4 and 2 all completed at T40, T48 or T56,
+at least 72 T before the first fetch. These scenes therefore give no
+direct evidence for the exact latency of a VMPR change during fetch.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.

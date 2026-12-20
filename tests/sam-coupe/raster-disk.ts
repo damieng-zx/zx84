@@ -200,3 +200,28 @@ export function interruptDisk(): Uint8Array {
   ], 0x120);
   return disk;
 }
+
+// Read the third byte of a group via ATTR and feed it back to the screen
+// with INI. Move the destination one group later every 32 lines, then
+// restore the background before the handler returns.
+export function attrDisk(): Uint8Array {
+  return rasterBoot([
+    0x01, 0xf8, 2, 0x3e, 0x44, 0xed, 0x79, // pen 2 green
+    0x04, 0x3e, 0x22, 0xed, 0x79,          // pen 3 red
+    0xaf, 0xd3, 0xfe,                      // black border
+    0x21, 6, 0, 0x11, 128, 0, 0x06, 192,   // HL = source, DE = stride
+    0x3e, 0xaa, 0x77, 0x19, 0xee, 0x55,    // alternate AA and FF each row
+    0x10, 0xfa, 0x16, 0x11,                // DJNZ / D = background
+    0xfb, 0x76, 0x18, 0xfd,                // EI / HALT / JR HALT
+  ], [
+    0xdb, 0xf9, 0xe6, 8, 0x20, 13,         // skip FRAME handler on LINE
+    0x21, 10, 0, 0xaf, 0xd3, 0xf9,         // reset destination, request row 0
+    0x3e, 8, 0x3d, 0x20, 0xfd, 0xfb, 0xc9, // wait past FRAME pulse, EI / RET
+    0x3e, 1, 0xdb, 0xf8, 0x3c, 0xd3, 0xf9, // HPEN + 1 selects next LINE
+    0x01, 0xff, 1, 0, 0, 0, 0,             // BC = 01FF, four NOPs
+    0xed, 0xa2, 0x2b, 0x72,                // INI / DEC HL / LD (HL),D
+    0x01, 128, 0, 0x09,                    // advance HL one row
+    0xe6, 31, 0x20, 4, 0x2c, 0x2c, 0x2c, 0x2c, // next group every 32 rows
+    0xfb, 0xc9,                            // EI / RET
+  ]);
+}

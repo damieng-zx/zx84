@@ -301,6 +301,75 @@ describe('SAM display bus', () => {
     expect(readPort(m, 0x1f8, 27287)).toBe(3);
   });
 
+  it.each([
+    { mode: 1, vmpr: 0x00, addr: 0x1802 },
+    { mode: 2, vmpr: 0x20, addr: 0x2002 },
+    { mode: 3, vmpr: 0x41, addr: 10 },
+    { mode: 4, vmpr: 0x61, addr: 10 },
+  ])('keeps the Mode $mode ATTR fetch when INI overwrites its byte', ({ vmpr, addr }) => {
+    // Group 1 supplies INI at T143. Group 2 fetches at T144, then
+    // INI replaces its attribute at T151. Observe the bus at that stop
+    // without executing another guest instruction.
+    const m = board();
+    m.memory.page(0x20, 2);
+    writePort(m, 0xfc, vmpr, 0);
+    const stride = vmpr < 0x40 ? 1 : 4;
+    m.memory.ram[0][addr - stride] = 0xaa;
+    m.memory.ram[0][addr] = 0x11;
+    m.memory.ram[0][addr + stride] = 0x22;
+    m.memory.ram[2].set([0xed, 0xa2]); // INI
+    m.cpu.pc = 0x8000;
+    m.cpu.bc = 0x01ff;
+    m.cpu.hl = addr;
+    m.cpu.tStates = 26112 + 124;
+    m.cpu.step();
+    expect(m.cpu.tStates).toBe(26112 + 151);
+    expect(m.memory.ram[0][addr]).toBe(0xaa);
+    expect(readPort(m, 0xffff, 26112 + 151)).toBe(0x11);
+    expect(readPort(m, 0x00ff, 26112 + 152)).toBe(0x22);
+    m.destroy();
+  });
+
+  it('retains a fetched Mode 3 byte through a page change until the next group', () => {
+    const m = board();
+    m.memory.ram[1][2] = 0x44;
+    m.memory.ram[2][0x3000] = 0x55;
+    m.memory.ram[2][0x3001] = 0x66;
+    // Row 128 starts on page 1. Change to Mode 2, page 2, between
+    // fetches, as a bus probe independent of CPU I/O alignment.
+    writePort(m, 0xfc, 0x22, 75396);
+    expect(readPort(m, 0xff, 75399)).toBe(0x44);
+    expect(readPort(m, 0xff, 75407)).toBe(0x66);
+    m.destroy();
+  });
+
+  it('returns blank for a group missed during SOFF and resumes at the next fetch', () => {
+    const m = board();
+    m.memory.ram[0].set([0, 0, 0x44, 0, 0, 0, 0x22, 0]);
+    writePort(m, 0xfe, 0x80, 26240);
+    writePort(m, 0xfe, 0, 26244); // re-enable between T128 and T136
+    expect(readPort(m, 0xff, 26247)).toBe(0xff);
+    expect(readPort(m, 0xff, 26248)).toBe(0x22);
+    m.asic.beginFrame(1);
+    expect(readPort(m, 0xff, 26247)).toBe(0x44);
+    m.destroy();
+  });
+
+  it('ends ATTR at the last fetch boundary while the final dots are still leaving the ASIC', () => {
+    const m = board([0x77]); // LD (HL),A
+    m.memory.page(0, 1);
+    m.memory.ram[1][0x1ffe] = 0xaa;
+    m.cpu.hl = 0x9ffe;
+    m.cpu.a = 0x11;
+    m.cpu.tStates = 99832;
+    m.cpu.step();
+    expect(m.cpu.tStates).toBe(99839);
+    expect(m.memory.ram[1][0x1ffe]).toBe(0x11);
+    expect(readPort(m, 0xffff, 99839)).toBe(0xaa);
+    expect(readPort(m, 0xffff, 99840)).toBe(0xff);
+    m.destroy();
+  });
+
   it('reads the third packed byte at every CPU lead-in across the page boundary', () => {
     for (const residue of [0, 1, 2, 3, 4, 5, 6, 7]) {
       const m = board([0xdb, 0xff, 0xed, 0x78]); // IN A,(FF), IN A,(C)
