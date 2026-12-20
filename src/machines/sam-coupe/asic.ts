@@ -92,11 +92,18 @@ export class SamAsic {
   }
 
   memoryWait(t: number): number {
-    const x = t % LINE;
-    const picture = t >= FIRST_FETCH && t < (FIRST_LINE + 192) * LINE && x >= 128;
-    // Provisional request phase. Mode 1 also steals alternate 8-cell blocks.
+    // Check ownership at the next four-T slot, including requests that
+    // cross into or out of the picture. The ASIC takes the first slot of
+    // each slow group. The second is always available to the CPU.
+    const wait = (-t) & 3;
+    const slot = t + wait;
+    if (slot & 4) return wait;
+    const x = slot % LINE;
+    const picture = slot >= FIRST_FETCH && slot < (FIRST_LINE + 192) * LINE && x >= 128;
+    // Mode 1 also steals alternate eight-cell blocks. Absolute WAIT phase
+    // is provisional. This gives 24 T per immediate OUT during fetches.
     const slow = (picture && !this.disabled) || (this.mode === 1 && ((x + 8) & 64) !== 0);
-    return (-t) & (slow ? 7 : 3);
+    return slow ? wait + 4 : wait;
   }
 
   private bitmap(y: number, col: number): number {

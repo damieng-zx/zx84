@@ -322,6 +322,44 @@ FIDZI's video toggle changed RAM throughput only in modes 3 and 4. The
 Mode 1 and 2 results stayed constant for both memory sources. These
 checks cover guest behaviour without establishing physical WAIT phase.
 
+### Internal RAM and raster writes
+
+[The local timing specification](https://github.com/damieng-zx/sam-coupe-spec/blob/main/timing.md)
+gives a steady-state comparison for consecutive instructions in internal
+RAM. The [contention tests](../../tests/sam-coupe/contention.test.ts)
+sweep all eight starting offsets and discard the initial alignment step.
+
+| Operation | Normal border or effective screen disable | Picture fetches |
+| --- | ---: | ---: |
+| NOP or HALT fetch | 4 T | 8 T |
+| LD A,(HL) or LD (HL),A in internal RAM | 8 T | 16 T |
+| OUT (F8),A | 16 T | 24 T |
+
+The current model checks the next four-T slot before deciding whether
+the display owns it. For example, a memory request at line T125 reaches
+T128, the first display fetch, and waits until T132. At T381 the next
+slot is T384, already outside the fetch window. Using the first slot
+of each fetch group for the CPU previously allowed an immediate OUT
+every 16 T even during active display. The measured wait windows and
+steady-state comparison support giving that slot to the display. The
+absolute WAIT sampling edge still needs confirmation on a physical SAM.
+
+The [raster disk](../../tests/sam-coupe/raster-disk.ts) boots directly
+with F9 and needs no DOS. Its interrupt handler schedules each Mode 3
+row and executes eight register outputs followed by a black reset.
+[Boot tests](../../tests/sam-coupe/boot.test.ts) check alternating
+single dots across both RAM models. In this implementation the first
+red dot is at picture x = 24. The eight red and green bands each occupy
+48 dots and end at x = 408 exclusive. For a board comparison, record the
+first transition and subsequent spacing separately. Capture LINE,
+memory requests, WAIT and I/O strobes relative to horizontal sync.
+
+The six demo windows above retained their LINE programs and interrupt
+rows after the slot change. Poll counts and within-line write times
+changed. For example, the Entropy startup made 176,960 HPEN reads over
+70 frames, down from 187,880. FIDZI's displayed Mode 3 RAM result stayed
+at 4.883 MHz, so that benchmark alone cannot distinguish these timings.
+
 ### Host input
 
 Keep a physical map and a character map. The former sends contacts exactly as pressed. The latter expands text into target key chords using the [user guide keyboard tables](https://www.hal.varese.it/filesmuseo/mgt/samusersguide.pdf). Never synthesize ASCII directly into the ROM buffer. Provide distinct Shift, Symbol, Control, Caps, Inv and Edit bindings. Map the arrows to RDMSEL, Backspace to Delete, Enter to Return, and provide explicit access to F0 and BREAK. F9 can be redefined by guest software. Deliver it as a key, including for optional boot automation.

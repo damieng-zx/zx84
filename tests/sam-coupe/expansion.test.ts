@@ -84,7 +84,8 @@ describe('SAM One Meg external memory', () => {
     expect(readPort(m, 0xff, t)).toBe(0x32);
     m.memory.page(0, 0);
     m.cpu.read8(0x9800);
-    expect(m.cpu.tStates).toBe(t + 7);
+    // Back on internal RAM, T129 waits for the CPU slot at T132.
+    expect(m.cpu.tStates).toBe(68 * 384 + 132);
   });
 
   it('exports 64 independent banks after internal RAM and retains them across reset', () => {

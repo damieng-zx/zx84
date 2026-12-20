@@ -3,12 +3,47 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
+import { rasterDisk } from './raster-disk.ts';
 
 // Populate the same cache as the headless host with
 // pnpm exec tsx tools/machine-images.ts screen sam-coupe
 const path = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
 
 describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
+  it.each(['sam-coupe-256', 'sam-coupe-512'] as const)('boots the Mode 3 raster disk on %s', async model => {
+    const m = new SamCoupeMachine(model);
+    m.loadROM(new Uint8Array(readFileSync(path)));
+    m.reset();
+    expect((await m.services.media.mount(rasterDisk(), 'scanlines.dsk')).ok).toBe(true);
+    m.runUntil(220);
+    for (const key of [' ', 'F9']) {
+      m.keyboard.charDown(key);
+      m.runUntil(4);
+      m.keyboard.charUp(key);
+      m.runUntil(20);
+    }
+    m.runUntil(160);
+    expect(m.asic.mode).toBe(3);
+
+    // First colour strobe at T144, twelve T after picture output begins.
+    // Eight 24-T stripes are followed by black. The odd dots stay grey.
+    const row = new Uint32Array(512);
+    for (let x = 0; x < 512; x += 2) {
+      row[x] = x < 24 || x >= 408 ? 0xff000000 : (x - 24) % 96 < 48 ? 0xff0000db : 0xff00db00;
+      row[x + 1] = 0xff242424;
+    }
+    const dots = new Uint32Array(m.pixels.buffer);
+    for (let frame = 0; frame < 3; frame++) {
+      m.runUntil(1);
+      for (let y = 0; y < 192; y++) {
+        const start = (y + 48) * 624 + 56;
+        const mismatch = row.findIndex((colour, x) => dots[start + x] !== colour);
+        expect(mismatch, 'first differing dot on frame ' + frame + ' row ' + y).toBe(-1);
+      }
+    }
+    m.destroy();
+  }, 15_000);
+
   for (const [model, screenPage] of [['sam-coupe-256', 14], ['sam-coupe-512', 30]] as const) {
     it(model + ' sizes RAM, scans the matrix and evaluates PRINT in BASIC', () => {
       const m = entryForModel(model).create(model, null);
