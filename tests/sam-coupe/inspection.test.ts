@@ -135,6 +135,14 @@ it.skipIf(!existsSync(rom))('inspects real MGT BASIC and its text in all four mo
     expect(text).toContain('0 OK');
     expect(m.services.probe.transcribe!.run().text).toBe(text);
   }
+  // Top Gun uses compact text during FORMAT and double height for disk swaps.
+  for (const [pitch, grid] of [[8, '32x24'], [10, '32x19'], [16, '32x12']] as const) {
+    type('csize 8,' + pitch + '\n');
+    type('cls:print "disk"\n');
+    const result = m.services.probe.transcribe!.run();
+    expect(result.grid).toBe(grid);
+    expect(result.text.trim()).toMatch(/^disk\s+0 OK/);
+  }
   m.memory.page(4, 7);
   expect(m.services.inspect!.basicListing!()).toEqual([
     { lineNumber: 10, text: 'PRINT "hello"' }, { lineNumber: 20, text: 'PRINT SIN (1)' },

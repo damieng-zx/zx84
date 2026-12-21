@@ -20,7 +20,9 @@ export class SamInspection implements TranscribeDriver {
 
   private read(overlay: boolean) {
     const { memory, pixels, asic } = this.m;
-    return samScreen(pixels, memory.ram[0].subarray(0x1190, 0x1490), asic.mode, overlay);
+    const page = memory.ram[0];
+    // MGT 3.0 stores the CSIZE line pitch at $5A36 in the system page.
+    return samScreen(pixels, page.subarray(0x1190, 0x1490), asic.mode, overlay, page[0x1a36]);
   }
 
   text(): string { return this.ready ? this.read(false).text : ''; }

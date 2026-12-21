@@ -31,6 +31,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   readonly cpu = new Z80();
   readonly memory: SamMemory;
   readonly keyboard = new SamKeyboard();
+  readonly mouse = this.keyboard.mouse;
   readonly drives = [new WD1772(), new WD1772()];
   diskAccess = false;
   readonly cassette = new SamCassette();
@@ -143,6 +144,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.diskAccess = false;
     this.memory.reset();
     this.keyboard.reset();
+    this.mouse.reset();
     this.asic.reset();
     this.sound.reset();
     this.cassette.reset();
@@ -167,7 +169,10 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     w.section('RAM ', () => {
       w.u8(this.memory.ramBankCount); w.u8(this.memory.lmpr); w.u8(this.memory.hmpr);
       for (let i = 0; i < this.memory.ramBankCount; i++) w.raw(this.memory.getRamBank(i));
-      if (this.memory.expanded) w.raw(this.memory.externalPages);
+      if (this.memory.expanded) {
+        w.raw(this.memory.externalPages);
+        w.u8(this.memory.externalUnit);
+      }
     });
     w.section('ASIC', () => this.asic.saveState(w));
     w.section('SND ', () => this.sound.saveState(w));
@@ -175,6 +180,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     if (this.drives[1]) w.section('FDC2', () => this.drives[1].saveState(w));
     w.section('TAPE', () => this.cassette.saveState(w));
     saveRaster(w, this);
+    this.mouse.saveState(w, this.cpu.tStates);
   }
 
   /** The snapshot service resolves MEDI before either pass. No CPU time
@@ -208,7 +214,14 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
       const low = s.u8(), high = s.u8();
       this.memory.setExpansion(extra !== 0);
       for (let i = 0; i < this.memory.ramBankCount; i++) s.rawInto(this.memory.getRamBank(i));
-      if (extra) s.rawInto(this.memory.externalPages);
+      if (extra) {
+        s.rawInto(this.memory.externalPages);
+        // Older states used unit zero. Keep their guest page tables valid
+        // until reset, including selectors written after the restore.
+        const unit = s.remaining ? s.u8() : 0;
+        if (unit !== 0 && unit !== 1) throw new Error('Invalid SAM RAM unit');
+        this.memory.externalUnit = unit;
+      }
       this.memory.page(low, high);
     });
     section('ASIC', s => this.asic.loadState(s));
@@ -217,6 +230,8 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     if (this.drives[1]) section('FDC2', s => this.drives[1].loadState(s));
     section('TAPE', s => this.cassette.loadState(s));
     if (r.peekSection('RAST')) section('RAST', s => loadRaster(s, this.pixels));
+    this.mouse.setMode(null);
+    if (r.peekSection('MOUS')) section('MOUS', s => this.mouse.loadState(s, this.cpu.tStates));
     if (r.remaining) throw new Error('Unexpected SAM snapshot data');
     this.audio.reset();
     this.needsDisplay = true;
@@ -331,7 +346,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     if (!this.openFrame(FRAME)) {
       this.asic.beginFrame(this.frameNumber);
       this.diskAccess = this.keyboardRead = this.speakerChanged = false;
-      this.sound.active = this.cassette.sampled = false;
+      this.mouse.sampled = this.sound.active = this.cassette.sampled = false;
     }
     this.portWatchHit = this.memWatchHit = null;
     const cpu = this.cpu;

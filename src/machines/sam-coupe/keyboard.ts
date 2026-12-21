@@ -1,4 +1,5 @@
-import type { HostKeyEvent, InputService } from '@/machines/machine.ts';
+import type { HostKeyEvent, InputService, JoystickInput } from '@/machines/machine.ts';
+import { SamMouse } from './mouse.ts';
 
 // In column order, low five contacts on FE and the other three on F9.
 export const samKeyRows = [
@@ -27,8 +28,33 @@ const shifted: Record<string, string> = {
   '~': '0', '/': '-', '*': '+', '_': '=',
 };
 
+// The two halves of the joystick splitter share the digit contacts.
+const sticks: readonly Record<string, SamKey>[] = [
+  { left: '6', right: '7', down: '8', up: '9', fire: '0' },
+  { left: '5', right: '4', down: '3', up: '2', fire: '1' },
+];
+
 export class SamKeyboard implements InputService {
-  readonly mouse = null;
+  readonly mouse = new SamMouse();
+  readonly mice = this.mouse;
+  private stickMask = 0;
+  get joystickActive(): boolean { return this.stickMask !== 0; }
+  readonly joystick: JoystickInput = {
+    press: (dir, down, _mode, player) => {
+      const digit = sticks[player]?.[dir];
+      if (!digit) return;
+      const owner = 'stick:' + digit;
+      const bit = 1 << Number(digit);
+      if (down) {
+        this.press(owner, digit);
+        this.stickMask |= bit;
+      } else {
+        this.release(owner);
+        this.stickMask &= ~bit;
+      }
+    },
+  };
+
   private readonly matrix = new Uint8Array(9).fill(255);
   readonly keyMatrix = {
     rows: this.matrix,
@@ -142,6 +168,8 @@ export class SamKeyboard implements InputService {
   }
 
   releaseAll(): void {
+    this.stickMask = 0;
+    this.mouse.releaseButtons();
     this.bootFrame = -1;
     this.owners.clear();
     this.unshifted.clear();

@@ -17,16 +17,20 @@ Both models default to two 3½-inch drives and run SAM BASIC and disk software.
 
 ## Fit the One Meg RAM pack
 
-Enable **Peripherals → 1 MiB RAM expansion** on either model. The pack is
+Enable **Peripherals → 1Mb RAM** on either model. The pack is
 off by default. Changing the checkbox restarts the machine, so save your
 work first. The startup bars still report the internal RAM size. With a
 MasterDOS 2.3 disk in drive 1, type `BOOT 1` at the BASIC cursor and look
 for `1024K External Memory`.
 
-For Daton Walker and Metempsychosis, select **SAM Coupé 512K** and enable
-the pack. Both demos ask MasterDOS for a 160-track RAM disk. On the 256K
-model with the same pack that request gave `Out of memory`. A 120-track
-RAM disk worked on the smaller model.
+For **Top Gun 1Mb Demo**, enable the pack and use **Load** to boot Disk 1.
+This also resets the RAM mapping if a restored session stopped at
+`1 Out of memory, 13:1`. At each prompt, use **Drives** to swap the disk
+in **drive 1** and press **Space**. Insert Disk 2 first, then return to
+Disk 1 and leave it in the drive. Using **Load** for a swap restarts the demo.
+
+Daton Walker and Metempsychosis also use the pack. Both can now create
+their 160-track RAM disk on either SAM model.
 
 The **Memory** pane offers **External 0** through **External 63** while the
 pack is fitted. A RAM export appends those pages in order after internal
@@ -83,7 +87,7 @@ its controller.
   wait for `0 OK`, then enter `LOAD "menu"` to open Program Manager.
   If the intro already stopped on a black screen, `LOAD "cube"` opens
   the cube demo directly.
-- **TransDisk & GameDOS** needs 512K internal RAM and the **1 MiB RAM expansion**.
+- **TransDisk & GameDOS** uses the **1Mb RAM** pack.
   Boot MasterDOS 2.3 with `BOOT 1`, swap in TransDisk and enter
   `LOAD "auto"`. Stop at the target disk prompt unless you intend to
   write a disk.
@@ -269,6 +273,28 @@ The layout follows the [SAM Coupé photograph](https://www.samcoupe.com/2021k/sa
 and the [Centre for Computing History close-up](https://www.computinghistory.org.uk/userdata/images/large/99/37/product-119937.jpg).
 The case is shortened to fit under the display.
 
+## Joysticks and mouse
+
+Open **Joysticks** to use either player's on-screen pad. Each has one
+fire button. Select **Cursor keys** (Space or right Alt fires), **WASD + Space**
+or **Configure Gamestick** to bind a gamepad. Choose **No mapping** to
+return the mapped keys to BASIC. Space fires both sticks if both players
+use keyboard mappings.
+
+The SAM joystick splitter shares these keys with the keyboard. For games
+that ask you to define keys, use the row for your player.
+
+| Player | Left | Right | Down | Up | Fire |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 6 | 7 | 8 | 9 | 0 |
+| 2 | 5 | 4 | 3 | 2 | 1 |
+
+For mouse-aware software, select **Mouse → SAMCo mouse** and press
+**Esc** to release the pointer. The guest receives relative movement and
+three buttons. To try it with the SAMCo v1.2 disk, boot the disk, select
+**2** and press **Space** at the prompt. Hold the right button to draw.
+The left button clears the picture and centers the cursor.
+
 ## Hardware and limits
 
 | Component | Current behavior |
@@ -280,7 +306,7 @@ The case is shortened to fit under the display.
 | Debugging | Z80 register access, tracing, memory map, beam stops, RAM export and screenshots |
 | Floppy | One or two independently addressed 1772 controllers with polled data requests at 250 kbit/s |
 | Cassette | Timed EAR input and MIC output, pulse playback and TZX recording. The shared electrical behavior of EAR and MIC is provisional |
-| Peripherals | Optional 1 MiB RAM pack. MIDI, mouse and joystick are pending |
+| Peripherals | Two single-button joysticks, SAMCo mouse and optional 1Mb RAM pack. MIDI is pending |
 
 Memory wait phases, mode 1 slowdown, LINE pulse width, pen counters and
 mid-scanline effects are provisional. Booting BASIC establishes firmware
@@ -303,6 +329,14 @@ the headless ROM cache and regenerate the startup picture. Then run
 `pnpm exec vitest run tests/sam-coupe`. The MGT boot tests also accept a local
 file via `SAM_ROM`. They skip when the file is absent. The synthetic ROM,
 paging, keyboard and raster tests run offline.
+
+Set `SAM_TOP_GUN_DISK` to the first Top Gun 1Mb Demo `.sad` or its ZIP
+to test both models through the Disk 2 prompt. The [expansion tests](../../tests/sam-coupe/expansion.test.ts)
+also accept `SAM_MASTERDOS_DISK` for a MasterDOS 2.3 RAM disk save and reload.
+
+Set `SAM_MOUSE_DISK` to the extracted SAMCo v1.2 driver disk to include
+the [BASIC drawing test](../../tests/sam-coupe/input.test.ts). It checks
+the coordinates reported by the driver and the drawn and erased endpoint.
 
 Set `SAM_DOS_DISK` to the path of `SAMDOSVersion2.0.dsk` to include the
 [dual-drive test](../../tests/sam-coupe/disks.test.ts). It verifies the ROM

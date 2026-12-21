@@ -10,9 +10,12 @@ export class SamMemory implements IMachineMemory {
   readonly rom = [new Uint8Array(PAGE), new Uint8Array(PAGE)];
   readonly ram: Uint8Array[];
   // Keep the ASIC and BASIC inspectors confined to internal pages. Host
-  // bank numbers append unit zero's pages after the installed internal RAM.
+  // bank numbers append the pack's pages after the installed internal RAM.
   private external: Uint8Array[] = [];
   readonly externalPages = new Uint8Array(2);
+  // MasterDOS reserves selectors 0–31 for internal RAM. Fit the pack at
+  // unit 1 ($40–$7F) so all 64 pages are usable. Old states used unit 0.
+  externalUnit: 0 | 1 = 1;
   get expanded(): boolean { return this.external.length !== 0; }
   get ramBankCount(): number { return this.ram.length + this.external.length; }
   readonly floating = new Uint8Array(PAGE).fill(0xff);
@@ -39,6 +42,7 @@ export class SamMemory implements IMachineMemory {
 
   reset(): void {
     // Front-panel reset changes the map but leaves DRAM intact.
+    this.externalUnit = 1;
     this.externalPages.fill(0);
     this.page(0, 0);
   }
@@ -46,6 +50,7 @@ export class SamMemory implements IMachineMemory {
   setExpansion(on: boolean): void {
     if (on === this.expanded) return;
     this.external = on ? Array.from({ length: ONE_MEG_PAGES }, () => new Uint8Array(PAGE)) : [];
+    this.externalUnit = 1;
     this.externalPages.fill(0);
     this.page(this.lmpr, this.hmpr);
   }
@@ -57,8 +62,8 @@ export class SamMemory implements IMachineMemory {
   }
 
   private mapExternal(index: number): void {
-    // Bits 7–6 select the unit. Index the full byte so units 1–3 float.
-    const bank = this.external[this.externalPages[index]];
+    const selector = this.externalPages[index];
+    const bank = (selector >> 6) === this.externalUnit ? this.external[selector & 63] : undefined;
     const slot = index + 2;
     this.pages[slot] = bank ? EXTERNAL_SLOT : -3;
     this.slots[slot] = bank ?? this.floating;

@@ -30,14 +30,18 @@ function escape(c: string): string {
   return c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '&' ? '&amp;' : c;
 }
 
-export function samScreen(pixels: Uint8Array, font: Uint8Array, mode: number, overlay = false) {
+export function samScreen(pixels: Uint8Array, font: Uint8Array, mode: number, overlay = false, linePitch = 9) {
   const raster = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.byteLength / 4);
   const clean = overlay ? raster.slice() : null;
   const width = mode === 3 ? 6 : 8;
   const scale = mode === 3 ? 1 : 2;
   const pitch = width * scale;
   const cols = Math.floor(512 / pitch);
-  const height = mode === 1 ? 8 : 9;
+  // CSIZE changes line spacing independently of the display mode. The
+  // ROM doubles each glyph row once the pitch reaches 16 scanlines.
+  const height = mode === 1 ? 8 : linePitch >= 8 && linePitch <= 32 ? linePitch : 9;
+  const rowScale = height >= 16 ? 2 : 1;
+  const bottomOffset = 192 % height;
   const rows = Math.floor(192 / height);
   const grid: OcrGridName = `${cols}x${rows}`;
   const glyphs = alphabet(font, width);
@@ -51,10 +55,12 @@ export function samScreen(pixels: Uint8Array, font: Uint8Array, mode: number, ov
       let b = -1, key = '';
       for (let row = 0; row < 8; row++) {
         let bits = 0;
-        const base = start + row * 624;
+        const base = start + row * rowScale * 624;
         for (let x = 0; x < pitch; x += scale) {
           const colour = raster[base + x];
           if (scale === 2 && colour !== raster[base + x + 1]) continue cells;
+          if (rowScale === 2 && (colour !== raster[base + x + 624] ||
+              (scale === 2 && colour !== raster[base + x + 625]))) continue cells;
           if (colour !== a) {
             if (b < 0) b = colour;
             else if (colour !== b) continue cells;
@@ -71,7 +77,7 @@ export function samScreen(pixels: Uint8Array, font: Uint8Array, mode: number, ov
     // Preserve the drawing if the stroke runs into an unmatched neighbour.
     if (found.length === 1 && found[0].char === '_') {
       const { col, ink } = found[0];
-      const left = origin + (y + 7) * 624 + col * pitch;
+      const left = origin + (y + 7 * rowScale) * 624 + col * pitch;
       if ((col > 0 && raster[left - 1] === ink) ||
           (col + 1 < cols && raster[left + pitch] === ink)) return [];
     }
@@ -83,10 +89,9 @@ export function samScreen(pixels: Uint8Array, font: Uint8Array, mode: number, ov
     let y = r * height;
     let hits = scan(y);
     // The main listing grows from the top, the editor from the bottom.
-    // With nine-line spacing the bottom grid is three lines lower.
-    if (height === 9) {
-      const lower = scan(y + 3);
-      if (lower.length > hits.length) { hits = lower; y += 3; }
+    if (bottomOffset) {
+      const lower = scan(y + bottomOffset);
+      if (lower.length > hits.length) { hits = lower; y += bottomOffset; }
     }
     const text = Array<string>(cols).fill(' ');
     const html = overlay ? [...text] : [];
@@ -94,7 +99,7 @@ export function samScreen(pixels: Uint8Array, font: Uint8Array, mode: number, ov
       text[col] = char;
       if (!clean) continue;
       const start = origin + y * 624 + col * pitch;
-      for (let i = start; i < start + 8 * 624; i += 624) clean.fill(paper, i, i + pitch);
+      for (let i = start; i < start + 8 * rowScale * 624; i += 624) clean.fill(paper, i, i + pitch);
       html[col] = '<span style="color:' + cssColour(ink) + '">' + escape(char) + '</span>';
     }
     lines.push(text.join('').trimEnd());

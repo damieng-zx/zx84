@@ -8,15 +8,12 @@ import { isSamCoupeModel } from './models.ts';
 import { tapeExtensions } from './services/tape.ts';
 
 const ui: MachineUiCapabilities = {
-  hiddenPanes: [
-    'microdrive-panel', 'joystick-panel', 'mouse-panel',
-    'font-panel', 'sysvar-panel',
-  ],
+  hiddenPanes: ['microdrive-panel', 'font-panel', 'sysvar-panel'],
   memoryLayout: true,
   peripherals: [{
     id: 'one-meg', category: 'memory', setting: 'sam-one-meg', fit: 'rebuild',
-    label: '1 MiB RAM expansion',
-    title: 'Fit the One Meg external RAM pack as unit 0. Changing this restarts the SAM.',
+    label: '1Mb RAM',
+    title: 'Fit the One Meg external RAM pack as unit 1. Changing this restarts the SAM.',
   }],
   trace: true,
   accuracy: false,
@@ -28,9 +25,11 @@ const ui: MachineUiCapabilities = {
     'In SAMDOS, type LOAD "d2:filename"',
   ],
   blankDisk: { label: 'Blank 800K MGT', name: 'blank.mgt', create: () => new Uint8Array(819200) },
-  joystick: false,
-  fixedJoystick: false,
-  mouseTypes: [],
+  joystick: true,
+  fixedJoystick: true,
+  joystickFireButtons: 1,
+  joystickButtonLabels: ['Fire'],
+  mouseTypes: [{ id: 'samco', label: 'SAMCo mouse' }],
   cartridge: false,
   systemRomLabel: 'SAM ROM',
   romPages: 0,
@@ -41,7 +40,7 @@ const ui: MachineUiCapabilities = {
     { id: 'beeper', label: 'Speaker', volumeSetting: 'beeper-volume' },
     { id: 'psg', label: 'SAA1099', volumeSetting: 'psg-volume' },
   ],
-  statusLeds: ['kbd', 'ear', 'load', 'text', 'beep', 'chip', 'dsk'],
+  statusLeds: ['kbd', 'mouse', 'ear', 'load', 'text', 'beep', 'chip', 'dsk'],
   keyboardBus: 'matrix',
   typedCharacters: true,
   tape: 'deck',

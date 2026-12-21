@@ -21,9 +21,15 @@ export function readPort(m: SamCoupeMachine, port: number, t: number): number {
     case 0xfa: return memory.lmpr;
     case 0xfb: return memory.hmpr;
     case 0xfc: return asic.vmpr | 0x80;
-    case 0xfe:
+    case 0xfe: {
       m.keyboardRead = true;
-      return IDLE_PINS | m.cassette.read(m.busTime(t)) | (keyboard.scan(high) & 31);
+      const now = m.busTime(t);
+      let keys = keyboard.scan(high) & 31;
+      // The mouse can pull D0–D3 low alongside Control and the arrows.
+      // D4 stays with Right and EAR is sampled on every FE read.
+      if (high === 255 && m.mouse.connected) keys &= 16 | m.mouse.read(now);
+      return IDLE_PINS | m.cassette.read(now) | keys;
+    }
     case 0xff: return asic.readAttr(time);
     default: return 255;
   }

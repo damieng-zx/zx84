@@ -18,7 +18,7 @@ function memoryMap({ memory, asic }: SamCoupeMachine): MemoryMapSnapshot {
       const screen = page === asic.page || (asic.mode >= 3 && page === asic.page + 1);
       return {
         range: ranges[slot],
-        read: page === EXTERNAL_SLOT ? 'External ' + memory.externalPages[slot - 2]
+        read: page === EXTERNAL_SLOT ? 'External ' + (memory.externalPages[slot - 2] & 63)
           : page >= 0 ? 'RAM ' + page : page === -3 ? 'Unmapped' : 'ROM' + (-1 - page),
         write: memory.writable[slot] ? undefined : 'Disabled',
         flags: screen ? ['screen'] : [],
@@ -83,7 +83,9 @@ export function samServices(m: SamCoupeMachine): MachineServices {
         out.keyboard = m.keyboardRead ? 1 : 0;
         out.beeper = m.speakerChanged ? 1 : 0;
         out.tracingActive = m.traceActive;
-        out.joystick = out.mouse = out.videoFx = 0;
+        out.joystick = m.keyboard.joystickActive ? 1 : 0;
+        out.mouse = m.mouse.sampled ? 1 : 0;
+        out.videoFx = 0;
         out.tapeIn = cassette.sampled ? 1 : 0;
         out.tapeLoad = cassette.loading ? 1 : 0;
         out.psg = m.sound.active ? 1 : 0;

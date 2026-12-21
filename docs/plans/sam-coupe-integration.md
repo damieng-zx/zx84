@@ -34,7 +34,7 @@ Both models support an optional One Meg pack through the Peripherals pane.
 
 ## External RAM
 
-The `sam-one-meg` setting fits one unit at code 0 and defaults to off.
+The **1Mb RAM** setting (`sam-one-meg`) fits one unit at code 1 and defaults to off.
 Changing it rebuilds the machine. The [memory map](../../src/machines/sam-coupe/memory.ts)
 follows the [board specification](https://github.com/damieng-zx/sam-coupe-spec/blob/main/board.md).
 With HMPR bit 7 set, CPU slots C and D use the independent selectors
@@ -52,8 +52,21 @@ mappings and save states. MasterDOS 2.3 reported 1024K external on both
 models. With 512K internal, Daton Walker and Metempsychosis reached their
 graphics, and both TransDisk variants reached the target-disk prompt after
 `BOOT 1` from MasterDOS and a disk swap. Testing stopped before copying.
-With 256K internal all four stopped at the 160-track D3 format request.
-The reason for the different allocation limit remains open.
+All four also passed the 160-track D3 format on 256K with unit 1.
+
+Top Gun 1Mb Demo Disk 1 exposed a difference between detection and
+allocation. Its MasterDOS probes all 256 selectors, but its RAM disk
+allocator searches down from `$FF` through `$20`. Lower page numbers
+refer to internal RAM during transfers. A pack at unit 0 reports 1024K
+but only 32 external pages are available to the allocator. Unit 1 puts
+all 64 pages at `$40–$7F`. The Memory pane still numbers them 0–63.
+The two FORMATs at lines 12 and 13 (109 and 86 tracks) then succeed
+on both SAM models. Both reached the Disk 2 prompt, copied files 4–8,
+requested Disk 1 again and continued into the demo.
+
+Expanded saves append the unit code after the two selectors in the
+`RAM ` section. If that byte is absent, keep unit 0 until reset so
+the guest can still access its existing RAM disk.
 
 ## Ownership
 
@@ -784,6 +797,35 @@ Count input owners independently so releasing a synthetic modifier cannot releas
 
 Cancel synthetic typing separately from physically held keys on reset. Map pen position through the current crop and aspect ratio. Keep passive inspection from strobing the mouse. Start with disconnected MIDI and require opt-in for external endpoints. See the [interface reference](https://github.com/damieng-zx/sam-coupe-spec/blob/main/interfaces.md).
 
+### Joystick splitter and SAMCo mouse
+
+Both fixed joystick ports use the keyboard's counted digit contacts.
+Left, right, down, up and fire map to 6, 7, 8, 9, 0 for player 1 and
+5, 4, 3, 2, 1 for player 2. Releasing a joystick leaves any physical,
+on-screen or typed hold on the same digit in place. The host mapping is
+independent of the interface selector used by configurable machines.
+
+Only reads of `$FFFE` clock the captured SAMCo interface. Combine the
+low four data lines with the selected keyboard contacts by AND. Preserve
+Right on D4 and the cassette input on D6. The initial strobe latches
+buttons and movement. The following reads give an idle nibble, active-low
+buttons, three Y nibbles, three X nibbles and an optional idle terminator.
+The interface sends the most significant nibble first.
+
+The SAMCo v1.2 disk driver issued nine reads, with 40 T-states to the
+second read and 48 between subsequent reads. It stopped at X low.
+Retire the latched displacement there so the next packet includes motion
+received during the transfer. The BASIC drawing demo confirmed that ten
+host moves of (+4, −3) changed (128, 95) to (168, 125). The 180 T-state
+inter-read timeout, retaining motion after an aborted read and 12-bit
+wraparound remain provisional pending hardware measurements.
+
+The optional `MOUS` snapshot section stores pending X and Y movement,
+the phase, remaining timeout and latched packet. Restore a partial
+packet without reasserting live button holds. Older states without the
+section start disconnected. Run the guest test with `SAM_MOUSE_DISK`
+pointing to an extracted local driver disk and the MGT 3.0 ROM available.
+
 ## Services and presentation
 
 | Surface | Minimum useful behavior |
@@ -805,7 +847,10 @@ Return null for absent optional hardware services where the SPI permits it. Omit
 [SamInspection](../../src/machines/sam-coupe/services/inspect.ts) checks the
 two MGT 3.0 ROM halves and workspace initialization. The [text reader](../../src/ocr/sam-coupe.ts)
 matches glyphs from the current font at `$5190` in the normal page-zero
-mapping against completed pixels. It removes matched dots only on a copy
+mapping against completed pixels. The MGT 3.0 line pitch at `$5A36`
+tracks `CSIZE`. Top Gun uses eight scanlines for errors and sixteen
+for the second disk swap, with each glyph row drawn twice. The reader
+checks both rows before accepting a doubled glyph. It removes matched dots only on a copy
 for the overlay. The debugger gets plain text from the same recognition pass.
 
 The [BASIC reader](../../src/basic/sam-coupe.ts) follows physical page and
