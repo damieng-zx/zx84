@@ -74,12 +74,14 @@ its controller.
   wait for BASIC, then press **Page Up** (SAM F9) again. Older releases
   may display a detection message while newer ones leave the screen blank.
   On Open 3D, use `LOAD "womblerama"` after `101 No AUTO* file`.
-- **Prince of Persia** starts level 1 with **Space** at the title. Try
-  **512K** for the Revelation DSK and **256K** for the Revelation SDF.
-  The DSK tested here returned to the startup bars on 256K. The SDF
-  stalled at the palace on 512K because of short sectors at cylinder 11
-  on head 1. Both results were the same with and without the RAM pack.
-  See the [recovery notes](../plans/sam-coupe-integration.md#structured-sam-disks).
+- **Prince of Persia** has two different loaders in the Revelation images
+  tested here. Use **512K** for the DSK demo. On 256K its loader overwrites
+  SAMDOS and the startup bars return. The SDF reached level 1 on **both**
+  models. Try **256K** for a shorter wait. On 512K this dump spends nearly
+  two minutes of emulated time at the palace retrying disk reads. Wait
+  until the **Prince of Persia** lettering appears, then press **Space**.
+  The external RAM pack does not change either loader's behavior.
+  See the [loader comparison](../plans/sam-coupe-integration.md#prince-of-persia-on-256k-and-512k).
 - **Banzai Pictures** and **Archimedes Graphics** ask for DOS. Insert a
   SAMDOS disk, enter `BOOT 1`, wait for `0 OK`, reinsert the picture
   disk and press **Page Up**.

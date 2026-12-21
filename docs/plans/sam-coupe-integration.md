@@ -189,6 +189,60 @@ for single-volume TD0 disks. Validate that they fit extended DSK on import.
 The [structured disk tests](../../tests/sam-coupe/structured-disks.test.ts)
 cover mixed sectors, corrupt input, snapshots and export.
 
+### Prince of Persia on 256K and 512K
+
+The two local Revelation disks have different boot programs. The table
+identifies the uncompressed images by SHA-256 prefix. Each run started
+with MGT 3.0 and two drives and used the disk auto-boot sequence.
+Space was pressed after the game title appeared or, for the failed
+DSK boot, after the startup bars returned. The times below are checkpoints
+from power-on, sampled every 25 frames on ZX84. Turbo changes wall time.
+
+| Disk | 256K internal | 512K internal |
+| --- | --- | --- |
+| Raw DSK `3678d081cd42` | Returned to startup bars after 380 sector read commands | Level 1 after 504 reads |
+| SDF `6d3ee0560dee` | Title by frame 1,725, then level 1 | Title by frame 5,850, then level 1 |
+| SDF with only record 91 reconstructed | Same reads and display as the original on 256K | Title by frame 1,550, then level 1 |
+
+For each model, repacking the raw DSK sectors as SDF or extended DSK
+gave the same read sequence, sampled screen checksums and post-Space
+result as the original. Repacking the SDF sectors as extended DSK also
+preserved the results. The 1Mb RAM pack made no difference. Neither
+loader used its page selectors. These checks cover entry into level 1.
+
+**DSK demo.** The boot sector loads SAMDOS 2 and `AutoPoP` identifies
+itself as a demo. BASIC line 100 loads CODE files 1 through 10 at their
+stored addresses. File 6 loads 3,584 bytes into page 13 at offset `$1800`.
+On 256K the DOS page indicator at `$5BC2` is 13. During the transfer both
+B and C map page 13, so writes to `$9800–$A5FF` change `$5800–$65FF` in
+the running DOS. After the read from cylinder 60, head 0, sector 7,
+execution entered overwritten code at `$5D3C` and reached the ROM reset
+entry via `$5D41`. On 512K SAMDOS occupies page 29, clear of that load.
+
+In a diagnostic run on 256K, buffering the transfers to page 13 from
+files 6 and 10 kept DOS intact. Applying those bytes just as file 11
+entered the game at `$C000` produced the same level 1 frame checksum as
+the unmodified 512K run. Only the temporary test harness delayed these
+writes. Normal paging must still let the guest overwrite its own data.
+
+**SDF loader.** The native loader compares its saved page value at
+`$0045` against `$10`. With `$0E` (256K) it skips the extra loads at
+`$0076`. The common load crosses into absent page 16 at the end of a
+transfer. In ZX84 the link reads as `FF FF`. Ten failed reads follow,
+then the loader continues to the title. It never requests the short
+sectors on cylinder 11, head 1.
+
+With `$1E` (512K) the loader takes the extra path. It reads the damaged
+`intro` chain described above. After ten attempts at sector 0 the
+loader starts a restore command. The next sector register write arrives
+while the controller is busy. ZX84 ignores that write, leaving sector 0
+selected. Six more groups of ten failed reads follow before execution
+continues. An earlier check ended at frame 4,559, still inside these
+retries. The palace screen alone is insufficient evidence of a hang.
+On the reconstructed track the 512K run made no such requests. The
+busy-write behavior and absent-page read value still need hardware
+confirmation.
+
 ### Distinguishing media failures from controller faults
 
 For a standard SAMDOS image, follow each directory entry through its
