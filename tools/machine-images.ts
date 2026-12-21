@@ -45,6 +45,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'camputers-lynx', model: 'lynx48', label: 'Camputers Lynx 48K' },
   { sheet: 'sam-coupe', model: 'sam-coupe-512', label: 'SAM Coupé 512K', frames: 200 },
   { sheet: 'jupiter-ace', model: 'jupiter-ace', label: 'Jupiter Ace' },
+  { sheet: 'dragon', model: 'dragon32', label: 'Dragon 32' },
   { sheet: 'enterprise', model: 'ep128', label: 'Enterprise 128', frames: 800 },
   { sheet: 'acorn-system', model: 'acorn-system5', label: 'Acorn System 5' },
   { sheet: 'acorn-atom', model: 'atom', label: 'Acorn Atom' },

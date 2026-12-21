@@ -73,6 +73,11 @@ export interface WD179xOptions {
    * the status register and leave this unset.
    */
   readonly onInterrupt?: (asserted: boolean) => void;
+  /** Per-byte delay in the host's tick units for interrupt transfers. */
+  readonly byteCycles?: number;
+  /** Delay the first DRQ status bit until the byte-ready interrupt edge.
+   * The Acorn interface exposes the first byte immediately to polling. */
+  readonly deferFirstDrq?: boolean;
   /**
    * Lost-data timeout for the polled hosts, in status/line polls. A Write
    * Sector or Write Track command raises DRQ for its first byte; on real silicon
@@ -163,6 +168,8 @@ export class WD179x implements FloppyController {
   private readonly statusBit7Mode: WD179xOptions['statusBit7'];
   private formatSectorsPerTrack: number;
   private readonly hasSideCompare: boolean;
+  private readonly byteCycles: number;
+  private readonly deferFirstDrq: boolean;
   private readonly onInterrupt?: (asserted: boolean) => void;
   private readonly lostDataPolls: number;
   private readonly addressCrc: boolean;
@@ -186,6 +193,8 @@ export class WD179x implements FloppyController {
     // The 1771 has no MFM: it reads and writes single density only.
     if (this.is1771) this.singleDensity = true;
     this.onInterrupt = options.onInterrupt;
+    this.byteCycles = options.byteCycles ?? BYTE_CYCLES;
+    this.deferFirstDrq = options.deferFirstDrq ?? false;
     this.lostDataPolls = options.lostDataPolls ?? 0;
     this.addressCrc = options.addressCrc ?? false;
     this.deferWriteMark = options.deferWriteMark ?? false;
@@ -482,7 +491,8 @@ export class WD179x implements FloppyController {
    *  handler for the previous byte has returned before the next edge. */
   private scheduleByte(after: 'next' | 'readDone' | 'writeDone' | 'formatDone'): void {
     this.setDataRequest(false);
-    this.byteDelay = BYTE_CYCLES;
+    if (this.deferFirstDrq) this.statusReg &= ~ST_DRQ;
+    this.byteDelay = this.byteCycles;
     this.afterByte = after;
   }
 
@@ -491,11 +501,11 @@ export class WD179x implements FloppyController {
    *  where even an immediately-failing command takes some time to complete. */
   private scheduleCompletion(): void {
     this.setDataRequest(false);
-    this.byteDelay = BYTE_CYCLES;
+    this.byteDelay = this.byteCycles;
     this.afterByte = 'complete';
   }
 
-  /** Advance the per-byte transfer cadence (called at the 1 MHz disc clock). */
+  /** Advance the per-byte transfer cadence in host tick units. */
   tick(cycles: number): void {
     if (this.byteDelay <= 0) return;
     this.byteDelay -= cycles;
@@ -536,7 +546,7 @@ export class WD179x implements FloppyController {
     this.searchCmd = cmd;
     this.searchLooks = 0;
     this.statusReg = this.base() | ST_BUSY;
-    this.byteDelay = BYTE_CYCLES;
+    this.byteDelay = this.byteCycles;
     this.afterByte = 'search';
     return true;
   }
@@ -1158,8 +1168,11 @@ export class WD179x implements FloppyController {
     if (this.headTrack[this.currentDrive] === 0) s |= ST_TRACK0;
     if (this.writeProtect[this.currentDrive]) s |= ST_WRITEPROT;
     this.statusReg = s; // BUSY cleared
-    if (this.interruptDriven) this.scheduleCompletion();
-    else if (cmd & 0x08) this.setCompletion(true);
+    // D0 cancels the transfer silently. Only I3 requests an immediate edge.
+    if (cmd & 0x08) {
+      if (this.interruptDriven) this.scheduleCompletion();
+      else this.setCompletion(true);
+    }
   }
 
   private latch(writing: boolean): void {

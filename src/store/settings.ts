@@ -45,7 +45,9 @@ export const SETTINGS = {
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
   'atari-vbxe-aspect': { def: 'square', pane: 'display', kind: 'string' },
   'atari-color-map': { def: 'tv', pane: 'display', kind: 'string' },
+  'dragon-artifact': { def: 'red-blue', pane: 'display', kind: 'string' },
   'coco-artifact': { def: 'red-blue', pane: 'display', kind: 'string' },
+  'dragon-fdc': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'coco-fdc': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'coco3-monitor': { def: 'cmp', pane: 'display', kind: 'string' },
   'coco3-512k': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -105,6 +107,7 @@ export const SETTINGS = {
   'write-protect-a': { def: 'off', pane: 'drive', kind: 'bool' },
   'write-protect-b': { def: 'off', pane: 'drive', kind: 'bool' },
   'drive-b-force-ready': { def: 'off', pane: 'drive', kind: 'bool' },
+  'disk-real-timing': { def: 'off', pane: 'drive', kind: 'bool' },
   'disk-sound-c': { def: 'on', pane: 'drive', kind: 'bool' },
   'disk-sound-d': { def: 'on', pane: 'drive', kind: 'bool' },
   'write-protect-c': { def: 'off', pane: 'drive', kind: 'bool' },
@@ -278,6 +281,8 @@ export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', save
 export const [samOneMeg, setSamOneMeg] = setting('sam-one-meg', savedFlag('sam-one-meg'));
 /** CoCo NTSC artifact colours in PMODE 4 (see machines/coco/video.ts). */
 export const [cocoArtifact, setCocoArtifact] = setting('coco-artifact', savedText('coco-artifact'));
+export const [dragonArtifact, setDragonArtifact] = setting('dragon-artifact', savedText('dragon-artifact'));
+export const [dragonFdc, setDragonFdc] = setting('dragon-fdc', savedFlag('dragon-fdc'));
 export const [cocoFdc, setCocoFdc] = setting('coco-fdc', savedFlag('coco-fdc'));
 export const [coco3Monitor, setCoco3Monitor] = setting('coco3-monitor', savedText('coco3-monitor'));
 export const [coco3Ram512k, setCoco3Ram512k] = setting('coco3-512k', savedFlag('coco3-512k'));
@@ -398,6 +403,7 @@ export const [diskSoundB, setDiskSoundB] = setting('disk-sound-b', savedFlag('di
 export const [writeProtectA, setWriteProtectA] = setting('write-protect-a', savedFlag('write-protect-a'));
 export const [writeProtectB, setWriteProtectB] = setting('write-protect-b', savedFlag('write-protect-b'));
 export const [driveBForceReady, setDriveBForceReady] = setting('drive-b-force-ready', savedFlag('drive-b-force-ready'));
+export const [diskRealTiming, setDiskRealTiming] = setting('disk-real-timing', savedFlag('disk-real-timing'));
 export const [diskSoundC, setDiskSoundC] = setting('disk-sound-c', savedFlag('disk-sound-c'));
 export const [diskSoundD, setDiskSoundD] = setting('disk-sound-d', savedFlag('disk-sound-d'));
 export const [writeProtectC, setWriteProtectC] = setting('write-protect-c', savedFlag('write-protect-c'));

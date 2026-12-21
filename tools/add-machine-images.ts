@@ -41,6 +41,7 @@ export const PAIRS: readonly ImagePair[] = [
   { sheet: 'jupiter-ace', screen: 'The Ace at power-on: it clears to paper white and waits at the FORTH prompt for input', keyboard: 'The Jupiter Ace keyboard, with its FORTH word legends' },
   { sheet: 'enterprise', screen: 'The Enterprise 128 showing its animated EXOS copyright screen', keyboard: null },
   { sheet: 'acorn-system', screen: 'The Acorn System 5 at the Acorn DOS prompt', keyboard: 'The ASCII keyboard deck the System machines used' },
+  { sheet: 'dragon', screen: 'Dragon 32 BASIC at the OK prompt', keyboard: 'The Dragon 32 keyboard' },
   { sheet: 'acorn-atom', screen: 'The Acorn Atom at its ACORN ATOM banner', keyboard: 'The Atom keyboard, with its matrix legends' },
   { sheet: 'bbc-micro', screen: 'The BBC Micro Model B at its BASIC prompt', keyboard: 'The Model B keyboard, with its red function keys' },
   { sheet: 'acorn-electron', screen: 'The Acorn Electron at its BASIC prompt', keyboard: 'The Electron keyboard, with its function keys' },

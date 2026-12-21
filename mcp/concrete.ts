@@ -30,6 +30,10 @@ function narrow<T>(kind: Machine['kind']): T | null {
   return m && m.kind === kind ? (m as unknown as T) : null;
 }
 
+export function dragonDosFitted(): boolean {
+  return state.spec?.descriptor.ui.requires?.builtinDisk === 'dragon-fdc' && !!state.spec.services.disks?.drives.length;
+}
+
 /** The active machine as a Spectrum, or null. Spectrum-only tools use this to
  *  bail gracefully on other machines. */
 export function activeSpectrum(): Spectrum | null {
@@ -108,6 +112,11 @@ let zx81QuickSilva = false;
 let electronPlus1 = false;
 let electronPlus3 = false;
 let electronDfs = false;
+// Realistic floppy timing is a session setting the `disk_timing` tool sets, so
+// a machine rebuilt by a model switch keeps it.
+let diskRealTiming = false;
+export function mcpDiskRealTiming(): boolean { return diskRealTiming; }
+export function setMcpDiskRealTiming(on: boolean): void { diskRealTiming = on; }
 
 export function atariVbxe(): 'none' | 'd640' | 'd740' {
   const base = activeAtari()?.vbxe?.base;
@@ -169,6 +178,7 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
   // defaults — the same ones the browser shell's settings view supplies.
   const view = {
     get<T>(key: string, fallback: T): T {
+      if (key === 'dragon-fdc') return (options.dragonDos ?? false) as T;
       if (key === 'atari-vbxe') return (options.atariVbxe ?? fallback) as T;
       if (key === 'zx8x-16k-ram') return zx8x16k as T;
       if (key === 'zx81-udg-ram') return zx81Udg as T;
@@ -179,6 +189,7 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
       if (key === 'electron-plus1') return electronPlus1 as T;
       if (key === 'electron-plus3') return electronPlus3 as T;
       if (key === 'electron-dfs') return electronDfs as T;
+      if (key === 'disk-real-timing') return diskRealTiming as T;
       return fallback;
     },
   };

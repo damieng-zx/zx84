@@ -1,5 +1,10 @@
 /**
- * MOS 6551A Asynchronous Communications Interface Adapter (ACIA).
+ * 6551 Asynchronous Communications Interface Adapter (ACIA).
+ *
+ * The following notes describe the original Plus/4 model. For a Rockwell
+ * R6551 with a 1.8432 MHz crystal, supply the host tick frequency. That
+ * profile uses the Rockwell command bits and internal baud-rate table
+ * (Rockwell data book, R6551 status, command and control registers).
  *
  * The part on the Commodore Plus/4's RS-232 port (it has no other use there, and
  * the C16 has none at all). Four registers, selected by A0-A1, mirrored through
@@ -65,10 +70,13 @@ const ST_IRQ = 0x80;
  *  own crystal, so these are the chip's nominal values only. */
 const BAUD_DIVISORS = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
+const ROCKWELL_BAUD = [0, 50, 75, 110, 134.5, 150, 300, 600, 1200, 1800, 2400, 3600, 4800, 7200, 9600, 19200];
+
 export class Mc6551 {
   /** Transmit rate in bits per second for a CPU clock of `cpuClock` Hz, from
    *  the control register (the board's clock divisor is the machine's). */
   txBaud(cpuClock: number, externalDivisor = 1): number {
+    if (this.rockwellClock) return ROCKWELL_BAUD[this.control & 15];
     const d = BAUD_DIVISORS[(this.control >> 5) & 0x0F] * externalDivisor;
     return cpuClock / (2 * d);
   }
@@ -76,6 +84,12 @@ export class Mc6551 {
   /** The bits in one character frame: start, data, parity (if enabled) and
    *  stop, from the control register's word format (bits 3-1). */
   private get frameBits(): number {
+    if (this.rockwellClock) {
+      const bits = 8 - ((this.control >> 5) & 3);
+      const parity = (this.command >> 5) & 1;
+      const extra = !(this.control & 0x80) || (bits === 8 && parity) ? 0 : bits === 5 && !parity ? 0.5 : 1;
+      return 2 + bits + parity + extra;
+    }
     const format = (this.control >> 1) & 0x07;
     const data = 8 - (format & 0x03);
     const stop = format >= 4 ? 2 : 1;
@@ -85,6 +99,10 @@ export class Mc6551 {
 
   /** CPU cycles one frame takes: the chip's baud divisor is 2 cycles a bit. */
   private get frameCycles(): number {
+    if (this.rockwellClock) {
+      const baud = ROCKWELL_BAUD[this.control & 15];
+      return baud ? Math.round(this.frameBits * this.rockwellClock / baud) : Number.MAX_SAFE_INTEGER;
+    }
     return this.frameBits * 2 * BAUD_DIVISORS[(this.control >> 5) & 0x0F];
   }
 
@@ -105,7 +123,7 @@ export class Mc6551 {
   private rxDoneAt = -1;
   private rxPending = -1;
 
-  constructor() {
+  constructor(private readonly rockwellClock = 0) {
     this.reset();
   }
 
@@ -127,6 +145,14 @@ export class Mc6551 {
     if (this.now >= this.txDoneAt) s |= ST_TDRE;
     if (this.dcdPin) s |= ST_DCD;
     if (this.dsrPin) s |= ST_DSR;
+    if (this.rockwellClock) {
+      // IRQ latches on a newly ready byte. Reading status acknowledges
+      // the interrupt without consuming a pending receive byte.
+      const tx = (this.command & 0x0C) === 4 && (s & ~this.status & ST_TDRE);
+      if ((this.command & 1) && (tx || (this.status & ST_IRQ))) s |= ST_IRQ;
+      this.status = s;
+      return;
+    }
     const rxInt = ((this.command >> 2) & 3) !== 0
       && (s & (ST_RDRF | (((this.command >> 2) & 3) === 3 ? ST_OVRN : 0))) !== 0;
     const txInt = (this.command & 0x02) !== 0 && (s & ST_TDRE) !== 0;
@@ -146,9 +172,12 @@ export class Mc6551 {
         this.refreshStatus();
         return value;
       }
-      case 1:
+      case 1: {
         this.refreshStatus();
-        return this.status;
+        const status = this.status;
+        if (this.rockwellClock) this.status &= ~ST_IRQ;
+        return status;
+      }
       case 2:
         return this.command;
       default:
@@ -178,12 +207,17 @@ export class Mc6551 {
         this.refreshStatus();
         break;
       case 1:
-        // The status register is read-only.
+        if (this.rockwellClock) {
+          // Programmed reset leaves the control and parity bits intact.
+          this.command &= 0xE0;
+          this.status &= ~(ST_OVRN | ST_IRQ);
+          this.refreshStatus();
+        }
         break;
       case 2:
         this.command = v;
         // The DTR/break bit clears every status flag.
-        if ((v & 0x01) !== 0) this.status &= 0;
+        if (!this.rockwellClock && (v & 0x01) !== 0) this.status = 0;
         this.refreshStatus();
         break;
       default:
@@ -204,6 +238,7 @@ export class Mc6551 {
   /** A byte arrives from the host: it becomes available once its frame has
    *  been clocked in, or overruns a receiver that still holds one. */
   receive(byte: number): void {
+    if (this.rockwellClock && !(this.command & 1)) return;
     if (this.rxPending >= 0 || (this.status & ST_RDRF) !== 0) {
       this.status |= ST_OVRN;
       this.refreshStatus();
@@ -214,15 +249,20 @@ export class Mc6551 {
     this.refreshStatus();
   }
 
-  get irq(): boolean { this.refreshStatus(); return (this.status & ST_IRQ) !== 0; }
+  get irq(): boolean { return (this.status & ST_IRQ) !== 0; }
 
   tick(now: number): void {
+    if (this.rockwellClock && this.rxPending < 0 && this.now >= this.txDoneAt) {
+      this.now = now;
+      return;
+    }
     this.now = now;
     if (this.rxPending >= 0 && now >= this.rxDoneAt) {
       this.rxData = this.rxPending;
       this.rxPending = -1;
       this.rxDoneAt = -1;
       this.status |= ST_RDRF;
+      if (this.rockwellClock && (this.command & 3) === 1) this.status |= ST_IRQ;
     }
     this.refreshStatus();
   }

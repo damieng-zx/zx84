@@ -45,6 +45,13 @@ Reference). Each [machine sheet](../docs/machines) lists the tools, media
 formats and limits for that machine.
 
 Use `model` to switch machines. Switching always creates a fresh machine.
+When mounting a Dragon `.cas`, check the load message for `PCLEAR`. At a fresh empty BASIC prompt, any suggested graphics allocation is typed automatically ahead of the next pasted command. Otherwise the message shows the command for manual use because it clears BASIC variables.
+
+Use `load` on either Dragon with a PC-Dragon `.pak` or its ZIP to resume a 32K snapshot.
+
+To start a Dragon in NTSC mode, use `model` with `target` set to `dragon32` or `dragon64` and `tv` set to `ntsc`. Switching standards restarts the machine. Use `tv` set to `pal` to switch back.
+
+For Dragon disk drives, use `model` with `target` set to `dragon32` or `dragon64` and `dragonDos` set to `true`. Load a `.vdk` with `load`. Drive A corresponds to DragonDOS drive 1. For 64K BASIC, select `dragon64` with `dragonDos` off and type `EXEC 48000` at the first prompt.
 
 ## Tool Reference
 
@@ -58,7 +65,7 @@ Use `model` to switch machines. Switching always creates a fresh machine.
 | `continue` | `max_frames` (default `5000`) | Run until a breakpoint, watchpoint, trap, or reset trap hits. |
 | `registers` | | Display CPU and machine state. |
 | `set_register` | `register`, `value` | Set A/F/AF, B/C/BC, D/E/DE, H/L/HL, SP, PC, IX, or IY. |
-| `model` | `target`, `tv`, `ram16k`, `udgRam`, `udg128Ram`, `wrxHires`, `memotechHrg`, `quickSilvaHrg` (optional) | Show or switch the active model; `tv` (`pal` or `ntsc`) picks the Atari's or Commodore 64's TV standard, `ram16k` selects ZX80/ZX81 16KB RAM, while the graphics options select one mutually exclusive ZX81 hi-res device. |
+| `model` | `target`, `tv`, `dragonDos`, `ram16k`, `udgRam`, `udg128Ram`, `wrxHires`, `memotechHrg`, `quickSilvaHrg` (optional) | Show or switch the active model; `tv` (`pal` or `ntsc`) selects the TV standard on supported models including the Dragon 32 and Dragon 64, `ram16k` selects ZX80/ZX81 16KB RAM, while the graphics options select one mutually exclusive ZX81 hi-res device. |
 
 ### Memory And Symbols
 

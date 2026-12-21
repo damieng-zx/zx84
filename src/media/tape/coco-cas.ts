@@ -251,9 +251,8 @@ export const COCO_PULSES_PER_BYTE = 16;
  * from its name block to its end-of-file block, with CSAVE's pause after the
  * name block. An image whose blocks cannot be found plays as one run.
  */
-export function parseCocoCas(data: Uint8Array): TapeBlock[] {
+export function parseCocoCas(data: Uint8Array, blocks = splitCocoCas(data)): TapeBlock[] {
   if (data.length === 0) return [];
-  const blocks = splitCocoCas(data);
   const out: TapeBlock[] = [silence(LEAD_IN)];
   const push = (from: number, to: number, label: string, detail?: string) => {
     const block: CswBlock = { kind: 'csw', pulses: encodeCocoBytes(data.subarray(from, to)), startLevel: 1, role: 'data', label };

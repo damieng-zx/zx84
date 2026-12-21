@@ -41,11 +41,24 @@ function isZipArchive(d: Uint8Array): boolean {
  *
  * `unzip` already filters to loadable extensions, so a README or licence file
  * packed alongside the image is ignored. An archive holding more than one ROM
- * is ambiguous, and is rejected rather than guessed at.
+ * is ambiguous unless the source URL names the chips in wiring order,
+ * for example board.zip#lower.rom,upper.rom.
  */
 export async function unwrapRomArchive(data: Uint8Array, name: string): Promise<Uint8Array> {
   if (!isZipArchive(data)) return data;
   const entries = await unzip(data);
+  const members = name.split('#')[1];
+  if (members) {
+    const pages = members.split(',').map(member => {
+      const matches = entries.filter(entry => entry.name === member);
+      if (matches.length !== 1) throw new Error(`${name} needs exactly one ${member}`);
+      return matches[0].data;
+    });
+    const image = new Uint8Array(pages.reduce((n, page) => n + page.length, 0));
+    let at = 0;
+    for (const page of pages) { image.set(page, at); at += page.length; }
+    return image;
+  }
   if (entries.length === 0) throw new Error(`${name} contains no ROM image`);
   if (entries.length > 1) {
     throw new Error(`${name} contains ${entries.length} ROMs; expected exactly one`);

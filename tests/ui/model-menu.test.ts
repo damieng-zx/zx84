@@ -26,6 +26,14 @@ describe('model menu', () => {
     expect(stray).toEqual([]);
   });
 
+  it.each(['dragon32', 'dragon64'])('offers PAL first and NTSC for %s', model => {
+    const group = MODEL_MENU.find(item => item.label === 'British Obscure');
+    const item = group?.children?.find(child => child.value === model);
+    expect(item?.flags?.map(f => [f.locale, f.value])).toEqual([
+      ['PAL', model + ':uk'], ['NTSC', model + ':us'],
+    ]);
+  });
+
   it('lists each model once', () => {
     const models = menuModels();
     expect(new Set(models).size).toBe(models.length);
@@ -69,6 +77,7 @@ describe('model menu', () => {
     expect(british).toHaveLength(1);
     expect(MODEL_MENU[MODEL_MENU.length - 1].label).toBe('British Obscure');
     expect((british[0].children ?? []).map(item => item.value).sort()).toEqual([
+      'dragon32', 'dragon64',
       'einstein-tc01', 'einstein-256',
       'mtx500', 'mtx512', 'rs128',
       'lynx48', 'lynx96', 'lynx128',
@@ -79,6 +88,7 @@ describe('model menu', () => {
     ].sort());
     // The group names no maker, so each entry keeps its maker's own name.
     expect((british[0].children ?? []).map(item => item.label)).toEqual([
+      'Dragon 32', 'Dragon 64',
       'Einstein TC-01', 'Einstein 256',
       'Memotech MTX500', 'Memotech MTX512', 'Memotech RS128',
       'Camputers Lynx 48K', 'Camputers Lynx 96K', 'Camputers Lynx 128K',

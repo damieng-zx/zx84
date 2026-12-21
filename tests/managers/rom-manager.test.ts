@@ -708,6 +708,17 @@ describe('ROMManager zipped ROM sources', () => {
     expect(Array.from(got!.data)).toEqual([1, 2, 3]);
   });
 
+  it('selects only explicitly named chips, in board order, from a multi-ROM ZIP', async () => {
+    const { unwrapRomArchive } = await import('@/managers/rom-manager.ts');
+    const archive = makeZip([
+      { name: 'second.rom', data: Uint8Array.of(0xBB) },
+      { name: 'disk.rom', data: Uint8Array.of(0xDD) },
+      { name: 'first.rom', data: Uint8Array.of(0xAA) },
+    ]);
+    expect(await unwrapRomArchive(archive, 'set.zip#first.rom,second.rom')).toEqual(Uint8Array.of(0xAA, 0xBB));
+    await expect(unwrapRomArchive(archive, 'set.zip#first.rom,missing.rom')).rejects.toThrow(/missing.rom/);
+  });
+
   it('refuses an archive holding two ROMs rather than guessing', async () => {
     installFetch({
       [`${ROM_BASE}sinclair/48.rom`]: {

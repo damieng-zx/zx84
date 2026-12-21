@@ -21,8 +21,7 @@ import { hex16 as h16 } from '../src/utils/hex.ts';
 
 interface State {
   model: MachineModel;
-  /** The locale the machine was built with ('us' is the NTSC machine on the
-   *  Atari and the Commodore 64); undefined for the default. */
+  /** Machine locale. TV-standard models use 'us' for NTSC. */
   locale?: MachineLocale;
   spec: Machine;
   romData: Uint8Array;
@@ -35,9 +34,10 @@ export const symbols = new SymbolTable();
 
 export interface InitMachineOptions {
   validateRom?: (rom: Uint8Array) => void;
+  /** Dragon 32 disk controller cartridge. */
+  dragonDos?: boolean;
   atariVbxe?: 'none' | 'd640' | 'd740';
-  /** Build the machine for this locale. The Atari and the Commodore 64 take
-   *  their TV standard from it: 'us' is NTSC, anything else PAL. */
+  /** Build the machine for this locale. TV-standard models default to PAL. */
   locale?: MachineLocale;
   /** ZX80/ZX81 RAM pack. Ignored by other machine families. */
   zx8x16kRam?: boolean;

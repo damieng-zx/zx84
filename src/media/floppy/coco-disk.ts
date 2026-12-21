@@ -1,5 +1,5 @@
 /**
- * TRS-80 Color Computer disk images: JVC (Jeff Vavasour's format, `.dsk` and
+ * Dragon and TRS-80 Color Computer disk images: JVC (Jeff Vavasour's format, `.dsk` and
  * `.os9`) and VDK (PC-Dragon's, `.vdk`). Both are sector dumps in track order,
  * each track's sides one after the other. A `.dsk` may instead hold a DMK
  * track image (dmk.ts), told apart by its header.
@@ -16,11 +16,11 @@
  *
  * VDK: a header starting "dk", its length (little-endian) in bytes 2-3, the
  * track count in byte 8 and the side count in byte 9; then 18 × 256-byte
- * sectors a track side, numbered from 1. UNVERIFIED: the layout is taken from
- * the format's description; no VDK image has been checked against it.
+ * sectors a track side, numbered from 1. See the Dragon Archive's
+ * Tape/Disk Preservation notes.
  *
- * A disk saves back as JVC: headerless when its geometry is the default, else
- * with the shortest header that says what differs. A disk whose tracks are not
+ * Standard Dragon disks save as VDK. JVC exports use the shortest header
+ * that describes their geometry. A disk whose tracks are not
  * all alike (a DMK, a protected disk, or one formatted another way) saves as an
  * extended DSK, which keeps every track as it is.
  */
@@ -115,6 +115,8 @@ export function parseVdk(data: Uint8Array): DskImage | string {
   const sides = data[9];
   if (headerLen < 12 || headerLen > data.length) return 'its header length is wrong';
   if (sides < 1 || sides > 2) return `its header gives ${sides} sides`;
+  if (data[11] & 7) return 'compressed VDK images are unsupported';
+  if (data.length < headerLen + data[8] * sides * COCO_SECTORS * COCO_SECTOR_SIZE) return 'truncated VDK sector data';
   const geom = { sectorsPerTrack: COCO_SECTORS, sides, sizeCode: 1, firstSector: 1 };
   const body = data.subarray(headerLen, headerLen + data[8] * sides * COCO_SECTORS * COCO_SECTOR_SIZE);
   if (body.length < COCO_SECTOR_SIZE) return 'it holds no whole sector';
@@ -155,9 +157,22 @@ export function serializeJvc(image: DskImage): Uint8Array {
   const values = [geom.sectorsPerTrack, geom.sides, geom.sizeCode, geom.firstSector];
   let headerLen = 0;
   values.forEach((v, i) => { if (v !== JVC_DEFAULTS[i]) headerLen = i + 1; });
+  return sectorBytes(image, geom, values.slice(0, headerLen));
+}
+
+/** Uncompressed VDK 1.0. The header carries geometry and write protection. */
+export function serializeVdk(image: DskImage, protect = false): Uint8Array {
+  const geom = jvcLayout(image);
+  if (!geom || geom.sectorsPerTrack !== 18 || geom.sizeCode !== 1 || geom.firstSector !== 1
+      || image.numTracks > 255 || image.numSides > 2) throw new Error('This disk does not fit the VDK layout');
+  return sectorBytes(image, geom, [0x64, 0x6B, 12, 0, 0x10, 0x10, 0, 0, image.numTracks, image.numSides, Number(protect), 0]);
+}
+
+function sectorBytes(image: DskImage, geom: JvcGeometry, header: number[]): Uint8Array {
+  const headerLen = header.length;
   const size = 128 << geom.sizeCode;
   const out = new Uint8Array(headerLen + image.tracks.length * geom.sides * geom.sectorsPerTrack * size);
-  out.set(values.slice(0, headerLen));
+  out.set(header);
   let off = headerLen;
   for (const sides of image.tracks) {
     for (let h = 0; h < geom.sides; h++) {
