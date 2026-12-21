@@ -28,6 +28,25 @@ describe('SAM joystick splitter', () => {
     m.destroy();
   });
 
+  it('releases Fire only after the last keyboard, gamepad or pointer hold', () => {
+    const m = board();
+    const joy = m.services.input.joystick!;
+    const fire = (source: string, down: boolean) => joy.press('fire', down, 'fixed', 0, source);
+    fire('Space', true);
+    fire('AltRight', true);
+    fire('Space', false);
+    expect(readPort(m, 0xeffe, 0) & 1).toBe(0);
+    fire('gamepad', true);
+    fire('AltRight', false);
+    fire('pad', false); // pointer leaves an unpressed button
+    expect(m.keyboard.joystickActive).toBe(true);
+    expect(readPort(m, 0xeffe, 0) & 1).toBe(0);
+    fire('gamepad', false);
+    expect(readPort(m, 0xeffe, 0) & 1).toBe(1);
+    expect(m.keyboard.joystickActive).toBe(false);
+    m.destroy();
+  });
+
   it('keeps the two fire buttons independent of held 0 and 1 keys', () => {
     const m = board();
     const input = m.services.input;

@@ -534,8 +534,6 @@ export interface MachineUiCapabilities {
   /** Built-in drives fitted, A: onward — defaults to 2 when `builtinDisk`.
    *  The Lynx's FD1793 addresses four. Peripheral drives are not counted. */
   readonly builtinDrives?: number;
-  /** The installed drive count is fixed by the board. */
-  readonly fixedDriveCount?: boolean;
   /** A native blank image to mount through the ordinary media path. */
   readonly blankDisk?: { readonly label: string; readonly name: string; create(): Uint8Array };
   /** Labels of the built-in drives in order, where they are not A:, B:, C:,
@@ -694,8 +692,10 @@ export interface MachineHost {
   setStatus(msg: string): void;
   /** Ask to be rebuilt as `model` (e.g. a 128K-only snapshot on a 48K, a CPC
    *  .sna for a different CPC). Resolves false if the host declines. The
-   *  current machine instance is destroyed on success — treat as terminal. */
-  requestModel(model: MachineModel, reason: string): Promise<boolean>;
+   *  current machine instance is destroyed on success — treat as terminal.
+   *  If supplied, call validateRom on the assembled target firmware before
+   *  replacing the live session. A thrown error cancels the switch. */
+  requestModel(model: MachineModel, reason: string, validateRom?: (rom: Uint8Array) => void): Promise<boolean>;
   /** Persist (data) or clear (null) a piece of mounted media under a
    *  machine-chosen key, so a reload can restore it. */
   persistMedia(kind: string, data: Uint8Array | null, name: string): void;
@@ -934,6 +934,8 @@ export interface DriveDescriptor {
   readonly label: string;
   readonly loaded: boolean;
   readonly mediaName: string;
+  /** Edits that must travel with this image when the board is rebuilt. */
+  readonly dirty?: boolean;
   readonly writeProtected: boolean;
   readonly motorOn: boolean;
 }
@@ -960,7 +962,7 @@ export interface DiskService {
   readonly bootDisk?: BootDiskRequest | null;
   /** Live enable switch for profiles whose hidden boot disk is optional. */
   setBootDiskEnabled?(on: boolean): void;
-  insert(id: string, media: DriveMedia, name: string): void;
+  insert(id: string, media: DriveMedia, name: string, dirty?: boolean): void;
   eject(id: string): void;
   /** Serialize the drive's current image for download (the name carries the
    *  format-appropriate extension), or null if the drive is empty. */
@@ -1253,7 +1255,8 @@ export interface MouseInput {
 /** Joystick delivery: direction/fire press mapped onto the machine's own
  *  joystick hardware (Kempston port, PPI matrix row, …). */
 export interface JoystickInput {
-  press(dir: string, pressed: boolean, mode: string, player: number): void;
+  /** Independent sources may hold the same direction or button together. */
+  press(dir: string, pressed: boolean, mode: string, player: number, source?: string): void;
   /**
    * Proportional stick position, for a machine whose joystick is analogue (a
    * BBC Micro's ADC, the Apple II's paddle timers, …). `value` runs from -1
@@ -1279,7 +1282,7 @@ export interface InputService {
     readonly rows: ArrayLike<number>;
     setKey(row: number, bit: number, down: boolean): void;
   };
-  /** Release everything (window blur). */
+  /** Release held host input on window blur. */
   releaseAll(): void;
   /**
    * Press (or release) the key that produces `char` on this machine, mapped

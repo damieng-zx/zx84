@@ -23,10 +23,21 @@ const physical: Record<string, string> = {
   Space: ' ', PageUp: 'F9', F10: 'F0', Insert: 'Edit', Home: 'Inv',
   Minus: '-', Equal: '=', Quote: '"', Semicolon: ';', Comma: ',', Period: '.',
 };
-const shifted: Record<string, string> = {
-  '!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '&': '6', "'": '7', '(': '8', ')': '9',
-  '~': '0', '/': '-', '*': '+', '_': '=',
+// MGT BASIC uses Symbol for the legends above letters and Shift on
+// punctuation and digits. The text service and the key caps share this table.
+export const samLegends: Partial<Record<SamKey, string>> = {
+  '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '&', '7': "'", '8': '(', '9': ')', '0': '~',
+  '-': '/', '+': '*', '=': '_', '"': '©', Inv: '\\',
+  q: '<', w: '>', r: '[', t: ']', f: '{', g: '}', h: '↑', l: '£', x: '?',
 };
+const chords = new Map<string, { key: string; modifier: 'Shift' | 'Symbol' }>();
+for (const [key, legend] of Object.entries(samLegends)) {
+  const modifier = /^[a-z]$/.test(key) ? 'Symbol' : 'Shift';
+  chords.set(legend, { key, modifier });
+}
+// The SAM character set uses the ASCII caret and grave positions for ↑ and £.
+chords.set('^', chords.get('↑')!);
+chords.set('`', chords.get('£')!);
 
 // The two halves of the joystick splitter share the digit contacts.
 const sticks: readonly Record<string, SamKey>[] = [
@@ -37,20 +48,19 @@ const sticks: readonly Record<string, SamKey>[] = [
 export class SamKeyboard implements InputService {
   readonly mouse = new SamMouse();
   readonly mice = this.mouse;
-  private stickMask = 0;
-  get joystickActive(): boolean { return this.stickMask !== 0; }
+  private readonly stickHolds = new Set<string>();
+  get joystickActive(): boolean { return this.stickHolds.size !== 0; }
   readonly joystick: JoystickInput = {
-    press: (dir, down, _mode, player) => {
+    press: (dir, down, _mode, player, source = 'pad') => {
       const digit = sticks[player]?.[dir];
       if (!digit) return;
-      const owner = 'stick:' + digit;
-      const bit = 1 << Number(digit);
+      const owner = 'stick:' + digit + ':' + source;
       if (down) {
         this.press(owner, digit);
-        this.stickMask |= bit;
+        this.stickHolds.add(owner);
       } else {
         this.release(owner);
-        this.stickMask &= ~bit;
+        this.stickHolds.delete(owner);
       }
     },
   };
@@ -68,8 +78,8 @@ export class SamKeyboard implements InputService {
   };
   private readonly holds = new Uint8Array(72);
   private readonly owners = new Map<string, number[]>();
-  // Shift + '=' produces '+' on a PC. The SAM has a dedicated '+' key,
-  // and Shift + '+' would produce '*'. Mask host Shift only for that chord.
+  // Suppress host Shift when a shifted PC character needs a bare SAM
+  // contact (+) or a Symbol chord (<). Restore it on that key's release.
   private readonly unshifted = new Set<string>();
   breakPending = false;
   private bootFrame = -1;
@@ -139,7 +149,8 @@ export class SamKeyboard implements InputService {
   private type(owner: string, ch: string): boolean {
     if (ch === '\n' || ch === '\r') return this.press(owner, 'Enter');
     if (/^[A-Z]$/.test(ch)) return this.press(owner, ch.toLowerCase(), 'Shift');
-    if (shifted[ch]) return this.press(owner, shifted[ch], 'Shift');
+    const chord = chords.get(ch);
+    if (chord) return this.press(owner, chord.key, chord.modifier);
     return this.press(owner, ch);
   }
 
@@ -149,7 +160,9 @@ export class SamKeyboard implements InputService {
       return this.press(e.code, 'F' + e.code.slice(-1));
     }
     if (e.key.length === 1 && !e.ctrl && !e.alt && this.type(e.code, e.key)) {
-      if (e.shift && contacts.has(e.key) && !/[a-z]/.test(e.key)) this.unshifted.add(e.code);
+      if (e.shift && ((contacts.has(e.key) && !/[a-z]/.test(e.key)) || chords.get(e.key)?.modifier === 'Symbol')) {
+        this.unshifted.add(e.code);
+      }
       return true;
     }
     const key = e.code.replace(/^(Key|Digit)/, '').toLowerCase();
@@ -168,13 +181,11 @@ export class SamKeyboard implements InputService {
   }
 
   releaseAll(): void {
-    this.stickMask = 0;
+    this.stickHolds.clear();
     this.mouse.releaseButtons();
-    this.bootFrame = -1;
-    this.owners.clear();
-    this.unshifted.clear();
-    this.holds.fill(0);
-    this.matrix.fill(255);
+    // Window blur releases host input. Disk boot belongs to the board
+    // and may be holding Space or F9 while the window is unfocused.
+    for (const owner of this.owners.keys()) if (owner !== 'disk-boot') this.release(owner);
     this.breakPending = false;
   }
 }

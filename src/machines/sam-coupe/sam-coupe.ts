@@ -193,6 +193,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     };
     this.resetFrameCount();
     this.resumeSkipPc = -1;
+    this.keyboard.cancelDiskBoot();
     this.keyboard.releaseAll();
     section('Z80 ', s => {
       this.cpu.loadState(s);

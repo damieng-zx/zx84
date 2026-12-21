@@ -147,7 +147,14 @@ export class SamSnapshots implements SnapshotService {
       await stageMedia(m, staged, body.section('MEDI'), file);
       staged.loadState(body.fork());
       if (info.model !== m.model) {
-        if (await m.host?.requestModel(info.model, 'SAM Coupé snapshot ' + name)) {
+        // Each model has its own ROM overrides. Check the exact bytes the
+        // host will install while the original session is still running.
+        const target = staged;
+        const validateRom = (rom: Uint8Array) => {
+          target.loadROM(rom);
+          if (nativeRomMismatch(target, info)) throw new Error('SAM snapshot requires different ROM firmware');
+        };
+        if (await m.host?.requestModel(info.model, 'SAM Coupé snapshot ' + name, validateRom)) {
           return { ok: true, needsReplay: true, message: '' };
         }
         throw new Error('Switch to ' + samState.modelName(info.model) + ' to load this snapshot');

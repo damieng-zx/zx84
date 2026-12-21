@@ -81,7 +81,7 @@ its controller.
   two minutes of emulated time at the palace retrying disk reads. Wait
   until the **Prince of Persia** lettering appears, then press **Space**.
   The external RAM pack does not change either loader's behavior.
-  See the [loader comparison](../plans/sam-coupe-integration.md#prince-of-persia-on-256k-and-512k).
+  See the [loader comparison](../plans/sam-coupe-verification.md#prince-of-persia-on-256k-and-512k).
 - **Banzai Pictures** and **Archimedes Graphics** ask for DOS. Insert a
   SAMDOS disk, enter `BOOT 1`, wait for `0 OK`, reinsert the picture
   disk and press **Page Up**.
@@ -222,6 +222,7 @@ produce empty or incomplete results.
 Choose **Save** and select `.samstate`. The file includes RAM, processor
 and peripheral state, mounted disks with edits, the tape and any
 recording. It requires the same ROM, which is excluded from the file.
+If the saved model's ROM is missing or incompatible, the current session stays open.
 
 Use **Load** on either SAM model to open the file. ZX84 switches to the
 saved 256K or 512K model and restores the drive count, RAM pack setting,
@@ -259,6 +260,8 @@ button leaves the sound registers intact until the ROM writes to them.
 
 The ROM scans the keyboard matrix and handles repeat. Use the host keyboard
 for letters, numbers, arithmetic operators and double quotes.
+For comparisons in BASIC, type `<` and `>` directly or use Symbol with Q and W.
+Symbol with X gives `?`, R and T give square brackets, and F and G give braces.
 
 | Host | SAM |
 | --- | --- |

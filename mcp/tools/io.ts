@@ -217,7 +217,10 @@ export function register(server: McpServer): void {
       }
       const press = (action: Action, down: boolean): void => {
         if ('char' in action) {
-          if (down) input.charDown!(action.char); else input.charUp!(action.char);
+          if (!down) input.charUp!(action.char);
+          else if (!input.charDown!(action.char)) {
+            throw new Error(`Cannot type ${JSON.stringify(action.char)} on ${spec.model}`);
+          }
         } else for (const k of action.keys) setKey(KEY_NAME_MAP[k], down);
       };
       let hit: string | null = null;

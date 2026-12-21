@@ -308,14 +308,26 @@ describe('SAM native snapshots', () => {
     m.memory.rom[1][100] = 1;
     const data = await board().services.snapshots!.save('samstate');
     expect((await m.services.media.mount(data, file)).ok).toBe(false);
-    const requestModel = vi.fn(async () => true);
+    const targetROM = new Uint8Array(32768);
+    const requestModel = vi.fn(async (_model, _reason, validateRom) => {
+      validateRom(targetROM);
+      return true;
+    });
     m.attachHost({ requestModel, setStatus() {}, persistMedia() {} });
     const other = board('sam-coupe-512');
     const bytes = await other.services.snapshots!.save('samstate');
     expect((await m.services.media.mount(bytes.subarray(0, -9), file)).ok).toBe(false);
     expect(requestModel).not.toHaveBeenCalled();
+    m.memory.ram[0][123] = 0xba;
+    const refused = await m.services.media.mount(bytes, file);
+    expect(refused.ok).toBe(false);
+    expect(refused.message).toContain('different ROM firmware');
+    expect(m.memory.ram[0][123]).toBe(0xba);
+    requestModel.mockClear();
+    targetROM.set(other.memory.rom[0]);
+    targetROM.set(other.memory.rom[1], 16384);
     expect((await m.services.media.mount(bytes, file)).replay).toBe(true);
-    expect(requestModel).toHaveBeenCalledWith('sam-coupe-512', expect.any(String));
+    expect(requestModel).toHaveBeenCalledWith('sam-coupe-512', expect.any(String), expect.any(Function));
     expect(await m.services.snapshots!.restoreSync!(other.services.snapshots!.saveSync!()!)).toBe(false);
     expect(requestModel).toHaveBeenCalledTimes(1);
   });

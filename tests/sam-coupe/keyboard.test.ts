@@ -36,6 +36,21 @@ describe('SAM on-screen keyboard', () => {
     m.destroy();
   });
 
+  it('temporarily replaces PC Shift with Symbol for less-than', () => {
+    const m = new SamCoupeMachine('sam-coupe-256');
+    const shift = { code: 'ShiftLeft', key: 'Shift', shift: true, ctrl: false, alt: false };
+    const less = { ...shift, code: 'Comma', key: '<' };
+    m.keyboard.keyDown(shift);
+    m.keyboard.keyDown(less);
+    expect(m.keyboard.scan(0xfe)).toBe(0xff);
+    expect(m.keyboard.scan(0xfb)).toBe(0xfe); // Q
+    expect(m.keyboard.scan(0x7f)).toBe(0xfd); // Symbol alone
+    m.keyboard.keyUp(less);
+    expect(m.keyboard.scan(0xfe)).toBe(0xfe);
+    expect(m.keyboard.scan(0x7f)).toBe(0xff);
+    m.destroy();
+  });
+
   it('keeps the physical Page Up press independent of a pointer on F9', () => {
     const m = new SamCoupeMachine('sam-coupe-512');
     const input = m.services.input;

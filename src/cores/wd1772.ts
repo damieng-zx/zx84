@@ -28,7 +28,7 @@ export class WD1772 {
   private side = 0;
   private lost = 0;
   private first = false;
-  private phase: 'idle' | 'start' | 'byte' | 'finish' = 'idle';
+  private phase: 'idle' | 'start' | 'sector' | 'byte' | 'finish' = 'idle';
   private next = Infinity;
   private motorStart = 0;
   private motorEnd = 0;
@@ -83,7 +83,7 @@ export class WD1772 {
     this.command = r.u8(); this.status = r.u8(); this.data = r.u8(); this.side = r.u8();
     this.lost = r.u8(); this.first = r.bool();
     const phase = r.str();
-    if (phase !== 'idle' && phase !== 'start' && phase !== 'byte' && phase !== 'finish') {
+    if (phase !== 'idle' && phase !== 'start' && phase !== 'sector' && phase !== 'byte' && phase !== 'finish') {
       throw new Error('Invalid WD1772 phase');
     }
     this.phase = phase;
@@ -98,11 +98,11 @@ export class WD1772 {
     this.chip.loadState(r);
   }
 
-  mount(image: DskImage | null): void {
+  mount(image: DskImage | null, dirty = false): void {
     // Cancel transfers before detaching the old buffer. Keep the physical head.
     if (this.busy) this.issue(0xd0);
     this.chip.formattedUnit = -1;
-    if (image) this.chip.insertDisk(image);
+    if (image) this.chip.insertDisk(image, 0, dirty);
     else this.chip.ejectDisk();
   }
 
@@ -110,6 +110,7 @@ export class WD1772 {
     while (this.next <= us) {
       this.now = this.next;
       if (this.phase === 'start') this.start();
+      else if (this.phase === 'sector') this.startTransfer();
       else if (this.phase === 'byte') this.clockByte();
       else this.finish(this.status & ~BUSY);
     }
@@ -118,6 +119,15 @@ export class WD1772 {
       this.irq = true;
       this.indexIrq = Infinity;
     }
+  }
+
+  // Sector images approximate the ID fields as equally spaced in track order.
+  private idDelay(at: number): number | undefined {
+    const track = this.image?.tracks[this.track]?.[this.side];
+    const index = track?.sectorMap.get(this.sector);
+    if (!track || index === undefined) return;
+    const offset = Math.floor(index * REV / track.sectors.length);
+    return (offset + REV - (at - this.motorStart) % REV) % REV;
   }
 
   private issue(cmd: number): void {
@@ -147,12 +157,9 @@ export class WD1772 {
     } else {
       if (cmd & 4) delay += 15_000;
       if (cmd < 0xc0) {
-        // Approximate equally spaced ID fields in physical track order.
-        const track = this.image?.tracks[this.track]?.[this.side];
-        const index = track?.sectorMap.get(this.sector);
-        if (track && index !== undefined) {
-          const offset = Math.floor(index * REV / track.sectors.length);
-          delay += (offset + REV - (this.now + delay - this.motorStart) % REV) % REV;
+        const rotation = this.idDelay(this.now + delay);
+        if (rotation !== undefined) {
+          delay += rotation;
           // Writes request their first byte at the ID, reads only when
           // data arrives. Subsequent bytes retain the 32 µs cadence.
           if (cmd < 0xa0) delay += ID_GAP;
@@ -181,6 +188,10 @@ export class WD1772 {
       } else this.finish(flags);
       return;
     }
+    this.startTransfer();
+  }
+
+  private startTransfer(): void {
     this.phase = 'byte';
     this.first = true;
     this.offer();
@@ -208,6 +219,14 @@ export class WD1772 {
     const flags = this.chip.readStatus();
     if (!(flags & BUSY)) {
       this.finish(flags | this.lost);
+      return;
+    }
+    // The backing controller chains R+1 as the last byte arrives. Wait
+    // for its ID, then give the CPU a fresh 22-byte first-DRQ window.
+    if (this.writing && this.chip.waitingForWriteGate) {
+      this.phase = 'sector';
+      this.status = BUSY | this.lost;
+      this.next += (this.idDelay(this.now) ?? 0) + BYTE;
       return;
     }
     this.first = false;

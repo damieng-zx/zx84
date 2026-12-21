@@ -79,18 +79,16 @@ function applySpeedMultiplier(target: Machine, multiplier: number | null): void 
 function buildMachineHost(kind: Machine['kind']): MachineHost {
   return {
     setStatus,
-    async requestModel(model, _reason) {
-      if (model === 'zx128k') {
+    async requestModel(model, _reason, validateRom) {
+      if (!validateRom && model === 'zx128k') {
         // Any 128K-class machine with a restorable ROM satisfies a 128K
         // snapshot — same fallback chain ensure128kROM always used.
         return await ensure128kROM();
       }
-      await switchModel(model);
-      return true;
+      return selectModel(model, validateRom);
     },
     persistMedia(_kind, _data, _name) {
-      // Persistence currently stays in shell reflection (reflectSpectrumMount
-      // and the pane helpers) so keys/behaviour are byte-identical.
+      // reflectMount and the pane helpers own browser media persistence.
     },
     setDriveCount(count) {
       settings.setDriveCountFor(kind, count);
@@ -192,8 +190,7 @@ export async function createMachine(): Promise<boolean> {
     await fulfillAuxRoms(built.bootRoms?.(view) ?? [], isCurrent);
     if (!isCurrent()) return false;
 
-    // Refresh-state restore needs a machine that can serialise synchronously
-    // (SnapshotService.saveSync — the Spectrum). CPC/others start fresh.
+    // Only machines with a synchronous unload save can resume after refresh.
     if (built.services.snapshots?.saveSync) refreshRestored = await restoreRefreshState(isCurrent);
     if (!isCurrent()) return false;
     if (!refreshRestored) {
@@ -433,17 +430,41 @@ export function stopTrace(): void {
 let modelSwitchGeneration = 0;
 
 export async function switchModel(model: MachineModel): Promise<void> {
-  const generation = ++modelSwitchGeneration;
-  setCurrentModel(model);
-  saveModel(model);
+  await selectModel(model);
+}
 
-  // The +D/Beta are model-independent peripherals: preserve any mounted disks
-  // across the rebuild so a model switch doesn't leave the new controller empty.
+async function selectModel(model: MachineModel, validateRom?: (rom: Uint8Array) => void): Promise<boolean> {
+  const generation = ++modelSwitchGeneration;
+  const previous = currentModel();
+  const select = () => {
+    setCurrentModel(model);
+    saveModel(model);
+  };
+  // Interactive selections update the menu immediately. A snapshot must
+  // leave both the selected model and its running board intact on failure.
+  if (!validateRom) select();
+  const stale = () => generation !== modelSwitchGeneration || currentModel() !== (validateRom ? previous : model);
+  const romModel = effectiveROMModel(model);
+  const locale = currentLocale();
+  const key = effectiveROMKey(model, locale);
+  let entry = await restoreROM(key);
+  if (!entry) entry = await fetchDefaultROM(romModel, key, locale);
+  if (stale()) return false;
+  const data = entry ? await assembleSystemRom(entry.data, romModel, key) : null;
+  if (stale()) return false;
+  if (validateRom) {
+    if (!data) throw new Error('Target firmware is unavailable');
+    validateRom(data);
+    select();
+  }
+  setRomData(data);
+  setRomStatus('');
+  if (generation !== modelSwitchGeneration || currentModel() !== model) return false;
+
+  // Capture just before rebuilding to include writes made while loading
+  // firmware. Built-in media follows a machine family. +D and Beta Disk
+  // media follows the peripheral whenever the new board has it fitted.
   const disksSvc = machine?.services.disks;
-  // Built-in drives survive a switch *within* a family (a PCW8256 to a
-  // PCW8512, a CPC 464 to a 6128): same discs, same
-  // drives. A switch to another machine gets a clean set, since its controller
-  // and disc formats are unrelated.
   const previousKind = machine?.kind ?? null;
   const carriedBuiltin = captureBuiltinDisks();
   const carriedPlusD = disksSvc?.drives.some(d => d.id === 'plusd:0')
@@ -453,29 +474,9 @@ export async function switchModel(model: MachineModel): Promise<void> {
     ? [disksSvc.image?.('beta:0') ?? null, disksSvc.image?.('beta:1') ?? null]
     : null;
 
-  const romModel = effectiveROMModel(model);
-  const locale = currentLocale();
-  const key = effectiveROMKey(model, locale);
-  let entry = await restoreROM(key);
-  if (!entry) entry = await fetchDefaultROM(romModel, key, locale);
-
-  // A newer selection may have completed while this ROM was loading.
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return;
-
-  if (entry) {
-    const data = await assembleSystemRom(entry.data, romModel, key);
-    if (generation !== modelSwitchGeneration || currentModel() !== model) return;
-    setRomData(data);
-    setRomStatus('');
-  } else {
-    setRomData(null);
-    setRomStatus('');
-  }
-
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return;
   await createMachine();
 
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return;
+  if (generation !== modelSwitchGeneration || currentModel() !== model) return false;
 
   if (previousKind && machine?.kind === previousKind) restoreBuiltinDisks(carriedBuiltin);
 
@@ -488,6 +489,7 @@ export async function switchModel(model: MachineModel): Promise<void> {
     if (carriedBeta[0]) newDisks.insert('beta:0', carriedBeta[0], '');
     if (carriedBeta[1]) newDisks.insert('beta:1', carriedBeta[1], '');
   }
+  return machine?.model === model;
 }
 
 // ── Canvas / display ──────────────────────────────────────────────────────
@@ -548,7 +550,7 @@ export function initAudio(): void {
 const REFRESH_STATE_KEY = 'zx84-refresh-state';
 
 /** Base64-encode bytes in chunks — String.fromCharCode(...all) overflows the
- *  call stack for the ~128KB uncompressed snapshot, so feed it 32KB at a time. */
+ *  call stack for large snapshots, so feed it 32KB at a time. */
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const CHUNK = 0x8000;
@@ -569,11 +571,11 @@ export function saveRefreshState(): void {
   try {
     if (!emulationPaused()) machine!.stop();
 
-    const szxData = snapshots.saveSync();
-    if (!szxData) return;
+    const snapshotData = snapshots.saveSync();
+    if (!snapshotData) return;
 
     const state = {
-      snapshot: bytesToBase64(szxData),
+      snapshot: bytesToBase64(snapshotData),
       model: currentModel(),
       timestamp: Date.now(),
     };

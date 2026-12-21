@@ -20,7 +20,7 @@ export class SamDisks implements DiskService, MediaService {
 
   get drives() {
     return this.m.drives.map((drive, i) => ({
-      id: IDS[i], label: String(i + 1), loaded: !!drive.image,
+      id: IDS[i], label: String(i + 1), loaded: !!drive.image, dirty: drive.dirty,
       mediaName: drive.image ? this.names[i] : '', motorOn: drive.motorOn, writeProtected: drive.writeProtected,
     }));
   }
@@ -42,12 +42,12 @@ export class SamDisks implements DiskService, MediaService {
     }
   }
 
-  insert(id: string, media: DriveMedia, name: string): void {
+  insert(id: string, media: DriveMedia, name: string, dirty = false): void {
     const i = unit(id);
     if (!this.m.drives[i]) throw new Error('SAM drive ' + (i + 1) + ' is not fitted');
     const image = media instanceof Uint8Array ? parseSamDisk(media, name) : media;
     if (i === 0) this.m.keyboard.cancelDiskBoot();
-    this.m.drives[i].mount(image);
+    this.m.drives[i].mount(image, dirty);
     this.names[i] = name;
   }
 

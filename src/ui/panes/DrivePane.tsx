@@ -470,7 +470,6 @@ export function DrivePane() {
     ? driveModelsFor(driveKind(), machineCaps().defaultDriveModels ?? [])
     : null;
   const builtinCount = () => {
-    if (machineCaps().fixedDriveCount) return builtinMax();
     const models = driveSetupModels();
     return models ? Math.min(builtinMax(), Math.max(1, models.length)) : driveCountFor(driveKind(), builtinMax());
   };
@@ -564,7 +563,7 @@ export function DrivePane() {
           side={diskSideA()}
           onFlip={() => flipDisk(0)}
           showTurbo
-          driveCount={driveSetupModels() || machineCaps().fixedDriveCount ? undefined : countMenu(builtinMax(), builtinCount())}
+          driveCount={driveSetupModels() ? undefined : countMenu(builtinMax(), builtinCount())}
           driveSetup={driveSetupFor(0)}
           newItems={builtinDiskItems(0)}
           onNewDisk={value => newBuiltinDisk(value, 0)}

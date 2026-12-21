@@ -380,12 +380,18 @@ export class WD179x implements FloppyController {
 
   // ── Disk management ───────────────────────────────────────────────────
   // The FD179x drives two select lines, so four units (A-D).
-  insertDisk(image: DskImage, unit = 0): void { this.disks[unit & 3] = image; this.dirty[unit & 3] = false; }
+  insertDisk(image: DskImage, unit = 0, dirty = false): void {
+    this.disks[unit & 3] = image;
+    this.dirty[unit & 3] = dirty;
+  }
   ejectDisk(unit = 0): void { this.disks[unit & 3] = null; this.dirty[unit & 3] = false; }
   getDiskImage(unit: number): DskImage | null { return this.disks[unit & 3]; }
 
   /** True if the disk in `unit` has unsaved writes since insert/save. */
   isDirty(unit: number): boolean { return this.dirty[unit & 3]; }
+
+  /** A clocked controller must reopen the write gate for each sector. */
+  get waitingForWriteGate(): boolean { return this.pendingWrite !== null; }
 
   /** Clear the dirty flag — called once the modified image has been saved. */
   clearDirty(unit: number): void { this.dirty[unit & 3] = false; }

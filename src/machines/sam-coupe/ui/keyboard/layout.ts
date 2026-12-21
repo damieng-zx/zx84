@@ -1,6 +1,6 @@
 import type { SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import type { LatchCell } from '@/ui/keyboard/latch-keyboard.ts';
-import { samKeyRows, type SamKey } from '../../keyboard.ts';
+import { samLegends, samKeyRows, type SamKey } from '../../keyboard.ts';
 
 export interface SamCap {
   readonly key: SamKey;
@@ -23,31 +23,31 @@ export function samCaps(): SamCap[] {
     x = 46 + column * 44;
     y = 46 + index * 44;
   }
-  function cap(key: SamKey, label: string, width = 1, style: SamCap['style'] = 'control', upper?: string) {
+  function cap(key: SamKey, label: string, width = 1, style: SamCap['style'] = 'control') {
     const box = { x, y, width: width * 44 - 2, height: style === 'return' ? 86 : 42 };
-    caps.push({ key, label, upper, style, cells: [positions.get(key)!], box });
+    caps.push({ key, label, upper: samLegends[key], style, cells: [positions.get(key)!], box });
     x += width * 44;
   }
-  function letters(keys: readonly SamKey[], legends: string) {
-    keys.forEach((key, i) => cap(key, key.toUpperCase(), 1, 'main', legends[i]?.trim()));
+  function letters(keys: readonly SamKey[]) {
+    keys.forEach(key => cap(key, key.toUpperCase(), 1, 'main'));
   }
 
   row(0);
   cap('Escape', 'ESC');
-  letters(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '+'], "!@#$%&'()~/*");
+  letters(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '+']);
   cap('Delete', 'DELETE', 1.5);
   row(1);
   cap('Tab', 'TAB', 1.5);
-  letters(['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '=', '"'], '<> []     _©');
+  letters(['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '=', '"']);
   row(2);
   cap('CapsLock', 'CAPS', 1.75);
-  letters(['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', ':'], '   {}↑  £');
+  letters(['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', ':']);
   row(1, 12.75);
   cap('Enter', 'RETURN', 1.75, 'return');
   row(3);
   cap('Shift', 'SHIFT', 2.25);
-  letters(['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.'], ' ?');
-  cap('Inv', 'INV', 1, 'function', '\\');
+  letters(['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.']);
+  cap('Inv', 'INV', 1, 'function');
   cap('Shift', 'SHIFT', 2.25);
   row(4);
   cap('Symbol', 'SYMBOL', 1.75);

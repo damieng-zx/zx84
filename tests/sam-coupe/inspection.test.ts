@@ -122,6 +122,9 @@ it.skipIf(!existsSync(rom))('inspects real MGT BASIC and its text in all four mo
     m.runUntil(20);
   }
   type(' ');
+  type('5 rem <>[]{}?\\\n');
+  expect(m.services.inspect!.basicListing!()).toEqual([{ lineNumber: 5, text: 'REM <>[]{}?\\' }]);
+  type('5\n');
   for (const line of ['10 print "hello"', '20 print sin(1)', 'let count=-2.5', 'let t$="ok"', 'dim a(2,4)', 'let a(2,3)=12']) {
     type(line + '\n');
   }

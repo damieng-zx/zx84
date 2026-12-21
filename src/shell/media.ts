@@ -199,8 +199,7 @@ export async function loadFile(data: Uint8Array, filename: string, unit?: number
 /**
  * Reflect a MediaService mount into the shell's signals / persistence / status.
  * Persistence policy is descriptor-declared: tapes persist for every machine
- * (per-kind keys); disks/snapshots only where `ui.persistMedia` is set (the
- * Spectrum — CPC/Einstein disks were always session-only).
+ * (per-kind keys). Disk and snapshot persistence requires `ui.persistMedia`.
  */
 async function reflectMount(
   result: MountResult,
@@ -277,7 +276,7 @@ async function reflectMount(
 }
 
 /**
- * A snapshot that carried its own disks and cassette (the Atari's) has changed
+ * A snapshot that carried its own disks and cassette has changed
  * what is in the drives and on the tape behind the panes' backs: show it, and
  * persist it so a reload does not bring back what was there before.
  */
@@ -569,6 +568,7 @@ const DISK_UNITS: readonly DiskUnitSignals[] = [
 
 /** One built-in drive's contents, carried across a machine rebuild. */
 export interface CarriedDisk {
+  readonly dirty?: boolean;
   readonly id: string;
   readonly image: DskImage;
   readonly name: string;
@@ -586,11 +586,13 @@ export function captureBuiltinDisks(): CarriedDisk[] {
   const disks = machine?.services.disks;
   if (!disks) return [];
   const out: CarriedDisk[] = [];
+  const drives = disks.drives;
   for (const u of DISK_UNITS) {
-    if (!disks.drives.some(d => d.id === u.id)) continue;
+    const drive = drives.find(d => d.id === u.id);
+    if (!drive) continue;
     const image = disks.image?.(u.id) ?? null;
     if (!image) continue;
-    out.push({ id: u.id, image, name: u.name() });
+    out.push({ id: u.id, image, name: u.name(), dirty: drive.dirty });
   }
   return out;
 }
@@ -612,7 +614,7 @@ export function restoreBuiltinDisks(carried: readonly CarriedDisk[]): void {
     if (!disks.drives.some(d => d.id === c.id)) continue;
     const u = DISK_UNITS.find(x => x.id === c.id);
     if (!u) continue;
-    disks.insert(c.id, c.image, c.name);
+    disks.insert(c.id, c.image, c.name, c.dirty);
     u.setInfo(disks.image?.(c.id) ?? null);
     u.setName(c.name);
   }
@@ -863,8 +865,8 @@ export function loadDiskToUnit(data: Uint8Array, filename: string, unit: number)
 
 // ── Joystick / mouse routing ────────────────────────────────────────────
 
-export function joyPressForType(dir: string, pressed: boolean, mode: string, player = 0): void {
-  machine?.services.input.joystick?.press(dir, pressed, mode, player);
+export function joyPressForType(dir: string, pressed: boolean, mode: string, player = 0, source?: string): void {
+  machine?.services.input.joystick?.press(dir, pressed, mode, player, source);
 }
 
 /** The id of the captured mouse interface, from `ui.mouseTypes`, or null. */

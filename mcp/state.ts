@@ -34,6 +34,7 @@ export const state = {} as State;
 export const symbols = new SymbolTable();
 
 export interface InitMachineOptions {
+  validateRom?: (rom: Uint8Array) => void;
   atariVbxe?: 'none' | 'd640' | 'd740';
   /** Build the machine for this locale. The Atari and the Commodore 64 take
    *  their TV standard from it: 'us' is NTSC, anything else PAL. */
@@ -60,21 +61,19 @@ export interface InitMachineOptions {
 }
 
 export async function initMachine(m: MachineModel, options: InitMachineOptions = {}): Promise<string> {
-  // Tear down the machine being replaced (headless this just cancels timers
-  // and closes audio/turbo plumbing) — including when a mount triggered this
-  // rebuild via host.requestModel, mid-mount on the OLD machine; its service
-  // returns needsReplay immediately afterwards and touches nothing more.
-  state.spec?.destroy();
-  state.model = m;
-  state.romData = await fetchROM(m);
+  let rom = await fetchROM(m);
   // Machines with no on-board ROM (CPC Plus / GX4000) have empty romSources and
   // boot from a hidden default cartridge instead; fetch it via the generic
   // entry hook and install it as the boot image (loadROM routes a .CPR through
   // memory.loadCartridge). Mirrors the shell's applyBootCartridge.
-  if (state.romData.length === 0) {
+  if (rom.length === 0) {
     const cartSource = entryForModel(m).bootCartridgeSource?.(m);
-    if (cartSource) state.romData = await fetchBootCartridge(cartSource);
+    if (cartSource) rom = await fetchBootCartridge(cartSource);
   }
+  options.validateRom?.(rom);
+  state.spec?.destroy();
+  state.model = m;
+  state.romData = rom;
   state.locale = options.locale;
   const machine = entryForModel(m).create(m, null, options.locale);
   machine.attachHost(createMcpHost());

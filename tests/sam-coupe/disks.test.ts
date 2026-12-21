@@ -155,6 +155,36 @@ describe('independent SAM drive modules', () => {
     expect(disks.image!('b')!.tracks[0][0]!.sectors[0].data[0]).toBe(0x31);
   });
 
+  it('waits for the next sector ID and reopens its write gate even across a snapshot', async () => {
+    const m = board();
+    m.services.disks!.insert('a', new Uint8Array(819200).fill(0x31), 'multi.mgt');
+    writePort(m, 0xe2, 1, 0);
+    writePort(m, 0xe0, 0xb9, 0); // multiple, deleted mark, motor already up
+    writePort(m, 0xe3, 0x47, 192);
+    for (let i = 1; i < 512; i++) writePort(m, 0xe3, 0x47, 4416 + (i - 1) * 192);
+    // 300 rpm, ten evenly spaced IDs. Sector 2 is 20 ms (120,000 T)
+    // later. First DRQ lasts 22 byte periods at 192 T per byte.
+    expect(readPort(m, 0xe0, 110000) & 7).toBe(1);
+    const saved = m.services.snapshots!.saveSync!()!;
+    const n = board();
+    expect(await n.services.snapshots!.restoreSync!(saved)).toBe(true);
+    for (const b of [m, n]) {
+      expect(readPort(b, 0xe0, 120191) & 7).toBe(1);
+      expect(readPort(b, 0xe0, 120192) & 7).toBe(3);
+      expect(readPort(b, 0xe0, 124415) & 7).toBe(3);
+    }
+    writePort(n, 0xe3, 0x55, 124415);
+    expect(readPort(n, 0xe0, 124416) & 7).toBe(3);
+    expect(n.drives[0].image!.tracks[0][0]!.sectors[1].data[0]).toBe(0x55);
+    expect(readPort(m, 0xe0, 124416) & 7).toBe(4);
+    const sectors = m.drives[0].image!.tracks[0][0]!.sectors;
+    expect(sectors[0].data[511]).toBe(0x47);
+    expect(sectors[1].data[0]).toBe(0x31);
+    expect(sectors[1].st2 & 0x40).toBe(0);
+    m.destroy();
+    n.destroy();
+  });
+
   it('honours protection and keeps a completed write across reset and export', () => {
     const m = board();
     const disks = m.services.disks!;

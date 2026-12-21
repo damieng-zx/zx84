@@ -202,7 +202,7 @@ export class InputController {
       if (!keyMap || (joySelectors[p]() === 'none' && !machine.descriptor?.ui.fixedJoystick)) continue;
       const joyDir = keyMap[e.code];
       if (joyDir) {
-        joyPressForType(joyDir, pressed, joySelectors[p](), p);
+        joyPressForType(joyDir, pressed, joySelectors[p](), p, e.code);
         setDpadHighlight(p, joyDir, pressed);
         handled = true;
       }
@@ -259,7 +259,7 @@ export class InputController {
     const prev = this.gamepadPrevState[p];
     for (const dir of BINDING_DIRS) {
       if (prev[dir]) {
-        joyPressForType(dir, false, mode, p);
+        joyPressForType(dir, false, mode, p, 'gamepad');
         setDpadHighlight(p, dir, false);
         prev[dir] = false;
       }
@@ -424,7 +424,7 @@ export class InputController {
 
       for (const dir of BINDING_DIRS) {
         if (dir in dirs && dirs[dir] !== (prev[dir] ?? false)) {
-          joyPressForType(dir, dirs[dir], mode, p);
+          joyPressForType(dir, dirs[dir], mode, p, 'gamepad');
           setDpadHighlight(p, dir, dirs[dir]);
           prev[dir] = dirs[dir];
         }

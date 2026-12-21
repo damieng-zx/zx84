@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 import { setMachine } from '@/shell/context.ts';
-import { loadFile, restoreMedia } from '@/shell/media.ts';
+import { writePort } from '@/machines/sam-coupe/io.ts';
+import { captureBuiltinDisks, restoreBuiltinDisks, loadFile, restoreMedia } from '@/shell/media.ts';
 import { currentDiskName } from '@/state/disk-state.ts';
 import { statusText } from '@/state/machine-state.ts';
 import { rasterDisk } from '../sam-coupe/raster-disk.ts';
@@ -42,6 +43,41 @@ describe.each(['sam-coupe-256', 'sam-coupe-512'] as const)('%s disk loading', mo
     expect(m.memory.readBlock(0x8000, 512)).toEqual(disk.slice(40960, 41472));
     expect(m.keyboard.scan(0x7f) & 1).toBe(1); // Space
     expect(m.keyboard.scan(0xfb) & 128).toBe(128); // F9
+  });
+
+  it('retains edits through a rebuild followed by refresh from the original disk', async () => {
+    await loadFile(rasterDisk(), 'original.mgt', 0);
+    writePort(m, 0xe2, 1, 0);
+    writePort(m, 0xe0, 0xa8, 0);
+    writePort(m, 0xe3, 0x5a, 192);
+    writePort(m, 0xe0, 0xd0, 200);
+    const carried = captureBuiltinDisks();
+    m.destroy();
+    m = new SamCoupeMachine(model === 'sam-coupe-256' ? 'sam-coupe-512' : 'sam-coupe-256');
+    setMachine(m);
+    m.reset();
+    restoreBuiltinDisks(carried);
+    expect(m.drives[0].dirty).toBe(true);
+    const refresh = m.services.snapshots!.saveSync!()!;
+    await restoreMedia();
+    expect(m.drives[0].dirty).toBe(false);
+    expect(await m.services.snapshots!.restoreSync!(refresh)).toBe(true);
+    expect(m.services.disks!.save('a')!.data[0]).toBe(0x5a);
+  });
+
+  it('releases physical keys on blur without cancelling Space or F9 during boot', async () => {
+    await loadFile(rasterDisk(), 'first.mgt', undefined, { autoBoot: true });
+    const k = m.keyboard;
+    for (let frame = 1; frame <= 28; frame++) {
+      k.advanceDiskBoot(true);
+      if ([1, 5, 14, 26].includes(frame)) {
+        k.charDown('a');
+        k.releaseAll();
+        expect(k.scan(0xfd) & 1).toBe(1);
+      }
+      expect(k.scan(0x7f) & 1).toBe(frame >= 4 && frame < 8 ? 0 : 1);
+      expect(k.scan(0xfb) & 128).toBe(frame >= 24 && frame < 28 ? 0 : 128);
+    }
   });
 
   it('cancels pending boot keys when a disk is swapped or ejected', async () => {
