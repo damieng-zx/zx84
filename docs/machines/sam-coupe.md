@@ -29,8 +29,13 @@ This also resets the RAM mapping if a restored session stopped at
 in **drive 1** and press **Space**. Insert Disk 2 first, then return to
 Disk 1 and leave it in the drive. Using **Load** for a swap restarts the demo.
 
-Daton Walker and Metempsychosis also use the pack. Both can now create
-their 160-track RAM disk on either SAM model.
+If Top Gun Disk 1 reports `53 No DOS`, the raw DSK copy may lack a
+bootable DOS. Boot MasterDOS 2.3 with `BOOT 1`, use **Drives** to put
+Disk 1 back in drive 1, then type `LOAD "auto"`. Follow the same disk
+swap prompts. This worked on both SAM models.
+
+Daton Walker and Metempsychosis (The Wizard) also use the pack. Both
+can create their 160-track RAM disk on either SAM model.
 
 The **Memory** pane offers **External 0** through **External 63** while the
 pack is fitted. A RAM export appends those pages in order after internal
@@ -69,10 +74,12 @@ its controller.
   wait for BASIC, then press **Page Up** (SAM F9) again. Older releases
   may display a detection message while newer ones leave the screen blank.
   On Open 3D, use `LOAD "womblerama"` after `101 No AUTO* file`.
-- **Prince of Persia** starts level 1 with **Space** at the title. If an
-  SDF stops at the palace before the title appears on 512K, check cylinder
-  11 on head 1. One dump has short sectors there. The recovery notes are
-  in the [integration plan](../plans/sam-coupe-integration.md#structured-sam-disks).
+- **Prince of Persia** starts level 1 with **Space** at the title. Try
+  **512K** for the Revelation DSK and **256K** for the Revelation SDF.
+  The DSK tested here returned to the startup bars on 256K. The SDF
+  stalled at the palace on 512K because of short sectors at cylinder 11
+  on head 1. Both results were the same with and without the RAM pack.
+  See the [recovery notes](../plans/sam-coupe-integration.md#structured-sam-disks).
 - **Banzai Pictures** and **Archimedes Graphics** ask for DOS. Insert a
   SAMDOS disk, enter `BOOT 1`, wait for `0 OK`, reinsert the picture
   disk and press **Page Up**.
@@ -363,10 +370,6 @@ test the smaller model, `--one-meg` to fit the pack or `--single-drive`
 to remove the second controller. For B-DOS try `--single-drive --frames 1350`.
 The tool never writes back to the source files. It skips emulator directories
 and filenames containing `SimCoupe`.
-
-The [expansion tests](../../tests/sam-coupe/expansion.test.ts) also cover
-the RAM disk if `SAM_MASTERDOS_DISK` points to a local MasterDOS 2.3 disk
-image or a ZIP containing that disk and the MGT ROM is available.
 
 Each JSON line records a mount error or a boot observation with the image format and geometry. `handoff`
 means execution reached `$8009` after F9. This alone cannot establish
