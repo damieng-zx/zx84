@@ -179,6 +179,17 @@ export function SceneKey(props: SceneKeyProps) {
     const px = (n: number) => `calc(var(--keyboard-scene-px) * ${n})`;
     return { inset: `${px(profile.top)} ${px(profile.right)} ${px(profile.bottom)} ${px(profile.left)}` };
   };
+  /** The front of a cap that shows it, mitred to the corners of the face. */
+  const frontStyle = (name: CapProfileName): JSX.CSSProperties | undefined => {
+    if (props.hitClip || (name !== 'deep' && name !== 'fronted')) return undefined;
+    const { left, right, bottom } = CAP_PROFILES[name];
+    const px = (n: number) => `calc(var(--keyboard-scene-px) * ${n})`;
+    const inner = (n: number) => `calc(100% - var(--keyboard-scene-px) * ${n})`;
+    return {
+      height: px(bottom + 2),
+      'clip-path': `polygon(0 100%, ${px(left + 1.2)} 0, ${inner(right + 1.2)} 0, 100% 100%)`,
+    };
+  };
   return (
     <div
       class={`keyboard-scene__key${props.sculpted ? ' sculpted-cap' : ''}${props.class ? ` ${props.class}` : ''}`}
@@ -196,7 +207,14 @@ export function SceneKey(props: SceneKeyProps) {
       onPointerCancel={props.onUp}
     >
       <Show when={props.sculpted} fallback={props.children}>
-        {(name) => <span class="sculpted-cap__face" style={faceStyle(name())}>{props.children}</span>}
+        {(name) => (
+          <>
+            <Show when={frontStyle(name())}>
+              {(front) => <span class="sculpted-cap__front" style={front()} />}
+            </Show>
+            <span class="sculpted-cap__face" style={faceStyle(name())}>{props.children}</span>
+          </>
+        )}
       </Show>
     </div>
   );

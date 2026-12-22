@@ -21,6 +21,7 @@
 
 import type { SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import type { CapProfileName } from '@/ui/components/cap-shape.ts';
+import { PETSCII_FRONTS } from './petscii-fronts.tsx';
 
 export type CbmKeyAction = 'key' | 'modifier' | 'shift-lock' | 'restore';
 
@@ -35,6 +36,8 @@ export interface CbmKeyDef {
   readonly shift?: string;
   /** What is printed on the cap's front face: the colour a CTRL or C= chord gives. */
   readonly front?: string;
+  /** The cap's front carries its two graphics characters (`PETSCII_FRONTS`). */
+  readonly graphics?: boolean;
   readonly action: CbmKeyAction;
   /** The function keys are grey, the rest dark. */
   readonly grey?: boolean;
@@ -104,6 +107,7 @@ export function cbmDeck(left: number, top: number, cap?: CapProfileName) {
       main,
       shift: o.shift,
       front: o.front,
+      graphics: id in PETSCII_FRONTS,
       action,
       word: o.word,
       cap: o.cap ?? cap,
@@ -123,14 +127,14 @@ export function cbmDeck(left: number, top: number, cap?: CapProfileName) {
 /** A blank above-legend: the 0 key prints nothing there but is set like the other digits. */
 const NO_SHIFT = '\u00a0';
 
-const { keys, put, run } = cbmDeck(PAD_X - X0 * U, PAD_Y);
+const { keys, put, run } = cbmDeck(PAD_X - X0 * U, PAD_Y, 'fronted');
 
 // Row 0: ← 1 2 3 4 5 6 7 8 9 0 + - £ CLR/HOME INST/DEL
 let x = put(0.5, 0, 1, 'arrow-left', '←');
 x = run(x, 0, [
-  ['1', '1', '!'], ['2', '2', '"'], ['3', '3', '#'], ['4', '4', '$'],
-  ['5', '5', '%'], ['6', '6', '&'], ['7', '7', '\''], ['8', '8', '('],
-  ['9', '9', ')'], ['0', '0', NO_SHIFT],
+  ['1', '1', '!', 'BLK'], ['2', '2', '"', 'WHT'], ['3', '3', '#', 'RED'], ['4', '4', '$', 'CYN'],
+  ['5', '5', '%', 'PUR'], ['6', '6', '&', 'GRN'], ['7', '7', '\'', 'BLU'], ['8', '8', '(', 'YEL'],
+  ['9', '9', ')', 'RVS\nON'], ['0', 'Ø', NO_SHIFT, 'RVS\nOFF'],
   ['+', '+'], ['-', '-'], ['pound', '£'],
 ]);
 x = put(x, 0, 1, 'home', 'HOME', { shift: 'CLR', word: true });
@@ -140,7 +144,7 @@ put(x, 0, 1, 'del', 'DEL', { shift: 'INST', word: true });
 x = put(0.5, 1, 1.5, 'ctrl', 'CTRL', { action: 'modifier', word: true });
 x = run(x, 1, [
   ['q', 'Q'], ['w', 'W'], ['e', 'E'], ['r', 'R'], ['t', 'T'], ['y', 'Y'], ['u', 'U'], ['i', 'I'],
-  ['o', 'O'], ['p', 'P'], ['@', '@'], ['*', '*'], ['arrow-up', '↑', 'π'],
+  ['o', 'O'], ['p', 'P'], ['@', '@'], ['*', '*'], ['arrow-up', '↑', undefined, 'π'],
 ]);
 put(x, 1, RIGHT_EDGE - x, 'restore', 'RESTORE', { action: 'restore', word: true });
 
@@ -172,7 +176,7 @@ put(3, 4, slashX - 3, 'space', '', { word: true });
 // The function keys: a column of grey caps two keys wide, in step with the rows.
 [['f1', 'f2'], ['f3', 'f4'], ['f5', 'f6'], ['f7', 'f8']].forEach(([main, shift], i) => {
   const box: SceneBox = { x: (FKEY_X - X0) * U + PAD_X, y: PAD_Y + i * U, width: 2 * U - GAP, height: CAP_HEIGHT };
-  keys.push({ id: main, name: main, main, front: shift, action: 'key', grey: true, box });
+  keys.push({ id: main, name: main, main, front: shift, action: 'key', grey: true, cap: 'fronted', box });
 });
 
 export const CBM_KEYS: readonly CbmKeyDef[] = keys;

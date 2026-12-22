@@ -1,5 +1,5 @@
 /**
- * Skeuomorphic Atari XL keyboards: dark sculpted caps in a dark bezel set into
+ * Skeuomorphic Atari XL keyboards: dark sculpted caps in a dark panel across
  * the beige case, with the flat aluminium console keys down the right on the
  * 600XL/800XL and along the top on the 1200XL (see xl-geometry.ts).
  */
@@ -11,7 +11,7 @@ import {
   SceneElement,
   SceneKey,
 } from '@/ui/components/KeyboardScene.tsx';
-import { FujiLogo } from './AtariPlate.tsx';
+import { FujiLogo, XlLettering } from './AtariPlate.tsx';
 import { useAtariKeyboard, type AtariKeyboardController } from './keyboard-common.tsx';
 import {
   ATARI_XL_FACES,
@@ -44,7 +44,7 @@ export function XlKey(props: { placed: PlacedAtariXlKey; keyboard: AtariKeyboard
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted={flat ? undefined : 'tall'}
+      sculpted={flat ? undefined : 'deep'}
       class={[
         'atarixl-key',
         `atarixl-key--${key.tone}`,
@@ -119,12 +119,12 @@ export function XlKeyboard(props: { variant: AtariXlVariant; name: string }) {
       width={face().scene.width}
       height={face().scene.height}
       unit={face().scene.unit}
-      class={`atarixl-keyboard atarixl-keyboard--${props.variant}${face().fullWidth ? ' atarixl-keyboard--full-width' : ''}`}
+      class={`atarixl-keyboard atarixl-keyboard--${props.variant}`}
       surround={face().badge ? undefined : {
-        top: 24,
+        top: 40,
         trim: (
-          <SceneElement box={{ x: 16, y: 9, width: 300, height: 18 }} class="case-badge atarixl-nameplate">
-            <b>ATARI</b><span>{props.name}</span>
+          <SceneElement box={{ x: 46, y: 12, width: 116, height: 20 }} class="atarixl-nameplate">
+            <XlLettering name={props.name} />
           </SceneElement>
         ),
       }}
@@ -132,13 +132,13 @@ export function XlKeyboard(props: { variant: AtariXlVariant; name: string }) {
       fill
     >
       <SceneElement box={face().bezel} class="atarixl-bezel" />
+      <SceneElement box={face().smoke} class="atarixl-smoke" />
       <SceneElement box={face().strip} class="atarixl-strip" />
-      <CaseOpening boxes={[face().well]} />
+      <CaseOpening boxes={face().openings} />
       <Show when={face().badge}>
         {(badge) => (
           <SceneElement box={badge()} class="atarixl-badge">
-            <span class="atarixl-badge__atari">ATARI</span>
-            <span class="atarixl-badge__model">1200XL</span>
+            <XlLettering name={props.name} />
           </SceneElement>
         )}
       </Show>

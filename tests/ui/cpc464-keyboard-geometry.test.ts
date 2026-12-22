@@ -54,10 +54,12 @@ describe('CPC 464 keyboard scene geometry', () => {
     expect(byId('colon')).toMatchObject({ main: ':', shift: '*', cell: [3, 5] });
     expect(byId('backslash')).toMatchObject({ cell: [2, 6] });
     expect(byId('backslash').shift, 'backslash shift legend').toBeUndefined();
-    // The braces are printed on the 6128 only.
+    expect(byId('comma')).toMatchObject({ main: ',', shift: '<', cell: [4, 7] });
+    expect(byId('dot')).toMatchObject({ main: '.', shift: '>', cell: [3, 7] });
+    // Photographs show the braces on the 664 and 6128, and bare caps on the 464.
     for (const id of ['open-bracket', 'close-bracket']) {
       expect(cpcKeyShift(byId(id), 'cpc464'), `${id} on the 464`).toBeUndefined();
-      expect(cpcKeyShift(byId(id), 'cpc664'), `${id} on the 664`).toBeUndefined();
+      expect(cpcKeyShift(byId(id), 'cpc664'), `${id} on the 664`).toBeDefined();
       expect(cpcKeyShift(byId(id), 'cpc6128'), `${id} on the 6128`).toBeDefined();
     }
   });

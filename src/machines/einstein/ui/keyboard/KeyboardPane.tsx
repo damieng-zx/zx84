@@ -34,7 +34,7 @@ function EinsteinKey(props: {
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted="tall"
+      sculpted="deep"
       hitClip={props.placed.hitClip}
       class={[
         `${props.prefix}-key`,

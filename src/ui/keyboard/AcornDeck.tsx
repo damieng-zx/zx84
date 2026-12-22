@@ -30,7 +30,7 @@ function DeckKey(props: { placed: PlacedDeckKey; driver: DeckDriver }) {
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted="tall"
+      sculpted="deep"
       class={`atom-key atom-key--${key.region}${key.shift ? ' atom-key--shifted' : ''}`}
       pressed={props.driver.isDown(key)}
       label={key.main.replace('\n', ' ') || 'SPACE'}

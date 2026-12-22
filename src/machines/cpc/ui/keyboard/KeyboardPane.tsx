@@ -25,6 +25,19 @@ import {
   type CpcKeyboardVariant,
 } from './variants.ts';
 
+/** The 664's cursor wedges carry open chevrons, where the 464 has arrows. */
+const CHEVRON_TURN: Readonly<Record<string, number>> = {
+  'cursor-up': 0, 'cursor-right': 90, 'cursor-down': 180, 'cursor-left': 270,
+};
+
+function Chevron(props: { turn: number }) {
+  return (
+    <svg class="cpc664-key__chevron" viewBox="-8 -8 16 16" aria-hidden="true">
+      <path d="M-6.5 2.5L0 -2.5L6.5 2.5" transform={`rotate(${props.turn})`} fill="none" stroke="currentColor" stroke-width="1.1" />
+    </svg>
+  );
+}
+
 function CpcKey(props: {
   placed: PlacedCpcKey;
   keyboard: CpcKeyboardController;
@@ -36,10 +49,11 @@ function CpcKey(props: {
   // Keypad caps print the function legend alone, with only the f italicised.
   const fkey = () => main() === key.fn;
   const lines = () => main().split('\n');
+  const chevron = () => props.variant === 'cpc664' ? CHEVRON_TURN[key.id] : undefined;
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted="tall"
+      sculpted={props.variant === 'cpc6128' ? 'tall' : 'deep'}
       hitClip={props.placed.hitClip}
       class={[
         'cpc464-key',
@@ -65,7 +79,12 @@ function CpcKey(props: {
         <Show
           when={fkey()}
           fallback={
-            <For each={lines()}>{(line) => <span>{line || '\u00a0'}</span>}</For>
+            <Show
+              when={chevron() !== undefined}
+              fallback={<For each={lines()}>{(line) => <span>{line || '\u00a0'}</span>}</For>}
+            >
+              <Chevron turn={chevron()!} />
+            </Show>
           }
         >
           <span><i>f</i>{main().slice(1)}</span>
@@ -95,6 +114,7 @@ function CpcClassicKeyboard(props: { variant: CpcKeyboardVariant; name?: string 
           is664() ? 'cpc664-keyboard' : '',
           is6128() ? 'cpc6128-keyboard' : '',
         ].filter(Boolean).join(' ')}
+        surround={is6128() ? undefined : { top: 9, trim: null }}
         label={`Amstrad CPC ${modelName()} keyboard`}
       >
         <Show

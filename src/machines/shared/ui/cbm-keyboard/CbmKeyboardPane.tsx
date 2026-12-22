@@ -11,6 +11,7 @@ import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/compone
 import { clipPoints, openingsFor } from '@/ui/components/cap-shape.ts';
 import { CbmBadge, CbmPower, CBM_BADGE_SIZE, CommodoreLogo, type CbmBadgeModel } from './CbmBadge.tsx';
 import { useCbmKeyboard, type ActiveCbmKeyboard, type CbmKeyboardController } from './keyboard-common.tsx';
+import { PetsciiFront } from './petscii-fronts.tsx';
 import { CBM_FACE, type CbmFace, type CbmKeyDef } from './layout.ts';
 
 function CbmKey(props: { def: CbmKeyDef; keyboard: CbmKeyboardController }) {
@@ -41,13 +42,17 @@ function CbmKey(props: { def: CbmKeyDef; keyboard: CbmKeyboardController }) {
         <Show when={key.shift}>
           <span class="c64-key__shift">{key.shift}</span>
         </Show>
+        <Show when={key.shift && key.id.startsWith('crsr')}>
+          <span class="c64-key__crsr">CRSR</span>
+        </Show>
         <Show when={key.id === 'cbm'} fallback={<span class="c64-key__main">{key.main}</span>}>
           <CommodoreLogo class="c64-key__logo" />
         </Show>
       </span>
       <Show when={key.front}>
-        <span class="c64-key__front">{key.front}</span>
+        <span class="c64-key__front" classList={{ 'c64-key__front--pi': key.front === 'π' }}>{key.front}</span>
       </Show>
+      <Show when={key.graphics}><PetsciiFront id={key.id} class="c64-key__graphics" /></Show>
     </SceneKey>
   );
 }

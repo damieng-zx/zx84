@@ -106,6 +106,15 @@ put('cursor-left', 625, 174, 49, 38);
 put('cursor-right', 676, 174, 48, 38);
 put('cursor-down', 651, 214, 48, 40);
 
+/** The holes to cut in the case: the caps' boxes, but RETURN's in two, since the
+ *  case steps in beside its stem. */
+export function hx10Openings(boxes: readonly { readonly id: string; readonly box: SceneBox }[]): SceneBox[] {
+  return boxes.flatMap(({ id, box }) => id !== 'return' ? [box] : [
+    { ...box, height: 38 },
+    { x: box.x + 10, y: box.y + ROW_PITCH, width: 38, height: 38 },
+  ]);
+}
+
 export function placeHx10Keys(): readonly PlacedHx10Key[] {
   return placed;
 }

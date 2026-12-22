@@ -19,7 +19,7 @@ function Apple1Key(props: { placed: PlacedApple1Key; keyboard: Apple1KeyboardCon
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted="tall"
+      sculpted="deep"
       class={`a2-key a2-key--${key.region} a2-key--${key.id}${key.shift ? ' a2-key--shifted' : ''}`}
       pressed={props.keyboard.isDown(key)}
       label={key.main.replace('\n', ' ') || 'SPACE'}

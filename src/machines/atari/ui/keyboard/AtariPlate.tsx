@@ -52,6 +52,48 @@ function Lettering(props: { model: '400' | '800'; x: number; line: string }) {
   );
 }
 
+/** The XL's thin figures and letters: centre lines on a cell 12 tall, and how
+ *  far each moves the next along. */
+const THIN: Readonly<Record<string, readonly [d: string, advance: number]>> = {
+  0: ['M3.6 .6C1.5 .6 .6 2.8 .6 6S1.5 11.4 3.6 11.4S6.6 9.2 6.6 6S5.7 .6 3.6 .6Z', 8.6],
+  1: ['M.6 3L3 .6V11.4', 5.2],
+  2: ['M.8 3.4C.9 1.6 2 .6 3.6 .6S6.3 1.7 6.3 3.3C6.3 5.6 .7 8.6 .7 11.4H6.5', 8.4],
+  3: ['M.8 2.4C1.3 1.2 2.3 .6 3.5 .6C5.2 .6 6.2 1.6 6.2 3S5.1 5.5 3 5.5C5.3 5.5 6.6 6.7 6.6 8.4S5.3 11.4 3.5 11.4S.8 10.5 .6 9', 8.6],
+  5: ['M6.1 .6H1.5L1 5.5C1.7 4.9 2.5 4.6 3.5 4.6C5.4 4.6 6.6 6 6.6 7.9S5.3 11.4 3.5 11.4C2.1 11.4 1 10.7 .6 9.5', 8.6],
+  6: ['M5.4 .6C2.6 2.1 .6 5 .6 8C.6 10 1.9 11.4 3.6 11.4S6.6 10 6.6 8S5.4 4.7 3.7 4.7C2.2 4.7 1 5.7 .7 7.2', 8.6],
+  8: ['M3.6 5.4C2.2 5.4 1.2 4.4 1.2 3S2.2 .6 3.6 .6S6 1.6 6 3S5 5.4 3.6 5.4C1.8 5.4 .6 6.7 .6 8.4S1.8 11.4 3.6 11.4S6.6 10.1 6.6 8.4S5.4 5.4 3.6 5.4Z', 8.6],
+  X: ['M.5 .6L6.7 11.4M6.7 .6L.5 11.4', 8.8],
+  L: ['M.6 .6V11.4H5.2', 6.4],
+  E: ['M5.4 .6H.6V11.4H5.6M.6 5.8H5', 6.4],
+};
+
+/** ATARI in the heavy capitals and the model in thin ones beside it, standing on
+ *  one line, 12 tall. */
+export function XlLettering(props: { name: string }) {
+  const figures = () => {
+    let x = 47;
+    return [...props.name].flatMap((c) => {
+      const glyph = THIN[c];
+      if (!glyph) return [];
+      const placed = { d: glyph[0], x };
+      x += glyph[1];
+      return [placed];
+    });
+  };
+  const width = () => [...props.name].reduce((sum, c) => sum + (THIN[c]?.[1] ?? 0), 47) - 1.2;
+  return (
+    <svg viewBox={`0 0 ${width()} 12`} role="img" aria-label={`ATARI ${props.name}`}>
+      <g transform="scale(.11 .0816) translate(-175 -318)" fill="currentColor" fill-rule="evenodd">
+        <For each={[A, T, R, I]}>{(d) => <path d={d} />}</For>
+        <path d={A} transform="translate(156)" />
+      </g>
+      <g fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round">
+        <For each={figures()}>{(figure) => <path d={figure.d} transform={`translate(${figure.x})`} />}</For>
+      </g>
+    </svg>
+  );
+}
+
 /** What each plate needs of its scene, in design units. */
 export const ATARI_PLATE_WIDTH = { 400: 174, 800: 210 } as const;
 export const ATARI_PLATE_HEIGHT = 34;

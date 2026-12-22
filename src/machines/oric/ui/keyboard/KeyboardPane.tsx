@@ -29,7 +29,7 @@ function OricKey(props: { placed: PlacedOricKey; keyboard: OricKeyboardControlle
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted={props.blank ? undefined : 'tall'}
+      sculpted={props.blank ? undefined : 'deep'}
       class={[
         'oric-key',
         `oric-key--${key.region}`,

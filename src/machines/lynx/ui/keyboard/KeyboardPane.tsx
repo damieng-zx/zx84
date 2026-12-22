@@ -46,7 +46,7 @@ function LynxKey(props: { placed: PlacedLynxKey; keyboard: LynxKeyboardControlle
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted="tall"
+      sculpted="deep"
       class={[
         'lynx-key',
         `lynx-key--${key.region}`,

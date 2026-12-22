@@ -850,26 +850,40 @@ canvas {
 .sculpted-cap {
   --cu: var(--keyboard-scene-px);
   --cap: #c9c6bf;
+  /* The slopes, on a cap whose top is printed or worn another colour. */
+  --side: var(--cap);
   z-index: 2;
   overflow: hidden;
   border-radius: calc(var(--cu) * 3.5);
   background:
     linear-gradient(180deg, transparent calc(100% - var(--cu) * 7), rgba(0,0,0,0.26) calc(100% - var(--cu) * 1.5), rgba(0,0,0,0.42)),
     linear-gradient(90deg,
-      color-mix(in srgb, var(--cap), black 34%),
-      color-mix(in srgb, var(--cap), white 12%) calc(var(--cu) * 1.6),
-      color-mix(in srgb, var(--cap), black 10%) calc(var(--cu) * 5),
-      color-mix(in srgb, var(--cap), black 14%) calc(100% - var(--cu) * 6),
-      color-mix(in srgb, var(--cap), black 40%) calc(100% - var(--cu) * 2.5),
-      color-mix(in srgb, var(--cap), black 58%));
+      color-mix(in srgb, var(--side), black 34%),
+      color-mix(in srgb, var(--side), white 12%) calc(var(--cu) * 1.6),
+      color-mix(in srgb, var(--side), black 10%) calc(var(--cu) * 5),
+      color-mix(in srgb, var(--side), black 14%) calc(100% - var(--cu) * 6),
+      color-mix(in srgb, var(--side), black 40%) calc(100% - var(--cu) * 2.5),
+      color-mix(in srgb, var(--side), black 58%));
   box-shadow:
-    inset 0 var(--cu) var(--cu) color-mix(in srgb, var(--cap), white 40%),
+    inset 0 var(--cu) var(--cu) color-mix(in srgb, var(--side), white 40%),
     inset 0 0 0 calc(var(--cu) * 0.4) rgba(0,0,0,0.35),
     0 calc(var(--cu) * 2) calc(var(--cu) * 2) rgba(0,0,0,0.6);
   cursor: pointer;
   user-select: none;
   touch-action: none;
   transition: filter 0.06s ease, transform 0.05s ease;
+}
+/* The front slope of a cap that shows one, in the shade of its face. */
+.sculpted-cap__front {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--side), white 7%),
+    color-mix(in srgb, var(--side), black 16%) 45%,
+    color-mix(in srgb, var(--side), black 38%));
+  pointer-events: none;
 }
 .sculpted-cap__face {
   position: absolute;
@@ -881,6 +895,13 @@ canvas {
   box-shadow:
     inset var(--cu) calc(var(--cu) * 0.6) var(--cu) color-mix(in srgb, var(--cap), white 36%),
     inset 0 calc(var(--cu) * -0.7) calc(var(--cu) * 0.7) color-mix(in srgb, var(--cap), white 16%);
+}
+/* Light catches the edge where the face turns down into a front slope. */
+.sculpted-cap__front + .sculpted-cap__face {
+  border-radius: calc(var(--cu) * 4);
+  box-shadow:
+    inset var(--cu) calc(var(--cu) * 0.6) var(--cu) color-mix(in srgb, var(--cap), white 30%),
+    inset 0 calc(var(--cu) * -0.6) 0 color-mix(in srgb, var(--cap), white 46%);
 }
 .sculpted-cap:hover { filter: brightness(1.12); }
 /* Down, or latched down: the cap sinks and its face turns blue, so a held SHIFT
@@ -1015,9 +1036,22 @@ canvas {
 .oric1-lines { --band: linear-gradient(180deg, #7fb4d6 0 28%, transparent 28% 72%, #7fb4d6 72%); }
 /* The HX-10's grey panel sits between black strips. */
 .hx10-strip { --band: linear-gradient(180deg, #2e2e30, #232325); }
-.atarixl-nameplate { color: #7f7f7c; font-family: Helvetica, Arial, sans-serif; text-shadow: 0 1px 0 rgba(255,255,255,0.7); }
-.atarixl-nameplate > b { font-size: calc(var(--bu) * 15); font-weight: 900; letter-spacing: -0.03em; }
-.atarixl-nameplate > span { font-size: calc(var(--bu) * 15); font-weight: 300; }
+/* The XL's silver label, just above the dark panel. */
+.atarixl-nameplate {
+  --bu: var(--keyboard-scene-px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(var(--bu) * 1);
+  color: #25272a;
+  background:
+    linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.6) 45%, transparent 60%),
+    linear-gradient(180deg, #d3d8d9, #b9bfc1);
+  box-shadow:
+    0 0 0 calc(var(--bu) * 0.6) rgba(90,84,70,0.65),
+    0 calc(var(--bu) * 1.4) 0 rgba(255,255,255,0.6);
+}
+.atarixl-nameplate > svg { height: calc(var(--bu) * 11.5); }
 /* A maker's plate, drawn whole as an SVG. */
 .case-plate svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* Trim that runs the full width of the case. */
@@ -1805,6 +1839,14 @@ canvas {
 .zxk--zx81 .zxk-key.pressed { --pad: #9dbfe4; }
 .zxk--zx81 .zxk-main { color: #17181a; }
 .zxk--zx81 .zxk-capfn, .zxk--zx81 .zxk-shift { color: #d62828; }
+/* The red word or arrow is ranged right, over the graphic and clear of the digit. */
+.zxk--zx81 .zxk-key:not(.zxk-key--label) .zxk-capfn { right: calc(var(--u1) * 4); text-align: right; }
+.zxk--zx81 .zxk-capfn--arrow {
+  top: calc(var(--u1) * 2);
+  font-size: calc(var(--u1) * 13);
+  transform: scaleX(1.5);
+  transform-origin: right center;
+}
 .zxk--zx81 .zxk-key--mod .zxk-main { color: #d62828; } /* SHIFT prints red */
 .zxk--zx81 .zxk-block { border-color: #000; }
 .zxk--zx81 .zxk-block rect { fill: #1b1b1b; }
@@ -3591,8 +3633,16 @@ input[type="range"]::-moz-range-thumb {
    controls, double-height ENTER, cursor diamond and function/numeric pad. */
 .cpc464-keyboard {
   --cpc-u: var(--keyboard-scene-px);
+  /* The row of slots along the top of the case. */
+  --cpc-ribs:
+    repeating-linear-gradient(
+      90deg,
+      rgba(8,10,12,0.7) 0 calc(var(--cpc-u) * 4),
+      rgba(85,91,94,0.42) calc(var(--cpc-u) * 4) calc(var(--cpc-u) * 6)
+    ) top / 100% calc(var(--cpc-u) * 5) no-repeat;
   --cpc-case-border: #111419;
   --cpc-case:
+    var(--cpc-ribs),
     linear-gradient(180deg, rgba(255,255,255,0.055), transparent 18%),
     radial-gradient(ellipse at 48% -20%, #414850 0%, #2d333a 52%, #20252b 100%);
   font-family: var(--font-ui);
@@ -3717,6 +3767,9 @@ input[type="range"]::-moz-range-thumb {
   --cap: #5f76d6;
 }
 
+/* The 464's own letters are bold and sit high on the cap; the later light caps'
+   are lighter and centred. */
+.cpc464-key:not(.cpc664-key, .cpc6128-key) :is(.cpc464-key__main, .cpc464-key__shift) { font-weight: 700; }
 .cpc464-key__main {
   position: absolute;
   inset: 0;
@@ -3724,7 +3777,7 @@ input[type="range"]::-moz-range-thumb {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: calc(var(--cpc-u) * 17);
+  font-size: calc(var(--cpc-u) * 14.5);
   font-weight: 500;
   line-height: 0.92;
   text-shadow: 0 1px rgba(0,0,0,0.65);
@@ -3779,6 +3832,7 @@ input[type="range"]::-moz-range-thumb {
 .cpc664-keyboard {
   --cpc-case-border: #23282c;
   --cpc-case:
+    var(--cpc-ribs),
     linear-gradient(180deg, rgba(255,255,255,0.06), transparent 20%),
     radial-gradient(ellipse at 48% -18%, #596066 0%, #3e454a 50%, #2a3035 100%);
 }
@@ -3790,15 +3844,21 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .cpc664-key {
-  --cap: #e4e5dc;
+  --cap: #e6e5dd;
+  --side: #cfcdc4;
   color: #20272d;
+  font-family: Helvetica, Arial, sans-serif;
 }
 .cpc664-key--blue {
-  --cap: #9bbff0;
+  --cap: #9cc8ee;
+  --side: #7fb2de;
 }
+.cpc664-key__chevron { width: calc(var(--cpc-u) * 15); height: calc(var(--cpc-u) * 15); }
 .cpc664-key .cpc464-key__main,
 .cpc664-key .cpc464-key__shift {
-  color: #000;
+  color: #17191b;
+  font-weight: 400;
+  -webkit-text-stroke: calc(var(--cpc-u) * 0.2) currentColor;
   text-shadow: none;
 }
 
@@ -3821,11 +3881,7 @@ input[type="range"]::-moz-range-thumb {
 .cpc6128-keyboard {
   --cpc-case-border: #171b1f;
   --cpc-case:
-    repeating-linear-gradient(
-      90deg,
-      rgba(8,10,12,0.7) 0 calc(var(--cpc-u) * 4),
-      rgba(85,91,94,0.42) calc(var(--cpc-u) * 4) calc(var(--cpc-u) * 6)
-    ) top / 100% calc(var(--cpc-u) * 5) no-repeat,
+    var(--cpc-ribs),
     linear-gradient(180deg, rgba(255,255,255,0.05), transparent 19%),
     radial-gradient(ellipse at 47% -20%, #53595e 0%, #3a4045 54%, #272d31 100%);
 }
@@ -3966,23 +4022,28 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .hx10-key {
-  --cap: #dfded5;
+  --cap: #ecebe4;
+  --side: #bdbdb8;
   color: #303538;
 }
 .hx10-key--dark {
   --cap: #42484a;
+  --side: var(--cap);
   color: #f2f1ea;
 }
 .hx10-key--red {
   --cap: #cd4238;
+  --side: var(--cap);
   color: #fff8ef;
 }
 .hx10-key--green {
   --cap: #3f8c57;
+  --side: var(--cap);
   color: #fffdf3;
 }
 .hx10-key--blue {
   --cap: #3f66b8;
+  --side: var(--cap);
   color: #fff;
 }
 
@@ -4016,17 +4077,19 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 500;
 }
 .hx10-key--word .hx10-key__main {
-  font-size: calc(var(--hx-u) * 8.4);
+  font-size: calc(var(--hx-u) * 7.6);
   font-weight: 700;
 }
 .hx10-key--dual-function .hx10-key__main {
-  inset: auto auto calc(var(--hx-u) * 4) calc(var(--hx-u) * 16);
+  inset: auto auto calc(var(--hx-u) * 3) calc(var(--hx-u) * 13);
+  line-height: 1;
   font-size: calc(var(--hx-u) * 11);
 }
 .hx10-key__aux {
-  top: calc(var(--hx-u) * 5);
-  right: calc(var(--hx-u) * 14);
-  font-size: calc(var(--hx-u) * 12);
+  top: calc(var(--hx-u) * 3);
+  right: calc(var(--hx-u) * 13);
+  line-height: 1;
+  font-size: calc(var(--hx-u) * 11);
   font-weight: 700;
 }
 .hx10-key--edit .hx10-key__main {
@@ -4110,7 +4173,8 @@ input[type="range"]::-moz-range-thumb {
 }
 .atom-badge > i.lit { background: #ff5a36; box-shadow: 0 0 calc(var(--atom-u) * 4) rgba(255,90,54,0.7); }
 .atom-key {
-  --cap: #393939;
+  --cap: #34353a;
+  --side: #1c1d20;
   color: var(--atom-legend);
 }
 .atom-key__legend {
@@ -4124,14 +4188,15 @@ input[type="range"]::-moz-range-thumb {
   pointer-events: none;
   line-height: 1;
 }
-.atom-key__main { font-size: calc(var(--atom-u) * 13); font-weight: 500; }
-.atom-key__shift { font-size: calc(var(--atom-u) * 9); color: #d9d5c9; }
+.atom-key__main { font-size: calc(var(--atom-u) * 14); -webkit-text-stroke: calc(var(--atom-u) * 0.2) currentColor; }
+.atom-key__shift { font-size: calc(var(--atom-u) * 10); }
 .atom-key--shifted .atom-key__main { font-size: calc(var(--atom-u) * 11); }
 .atom-key--word .atom-key__main {
-  font-size: calc(var(--atom-u) * 7.5);
+  font-size: calc(var(--atom-u) * 7);
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
 }
+.atom-key:is(.atom-key--word, .atom-key--mod) .atom-key__main { -webkit-text-stroke: 0; }
 .atom-key--cursor .atom-key__main { font-size: calc(var(--atom-u) * 13); }
 .atom-key--mod .atom-key__main { font-size: calc(var(--atom-u) * 8); font-weight: 700; letter-spacing: 0.02em; }
 
@@ -4469,12 +4534,13 @@ input[type="range"]::-moz-range-thumb {
   --case-lip-shade: rgba(60,50,34,0.45);
   --case-well: #211e1a;
 }
-.atarixl-keyboard--800 .atarixl-key--cap { --cap: #37342e; }
+.atarixl-keyboard--800 .atarixl-key--cap { --cap: #37342e; --side: #211f1b; }
+.atarixl-keyboard--800 .atarixl-key--backspace :is(.atarixl-key__main, .atarixl-key__top) { font-size: calc(var(--ax-u) * 6.6); letter-spacing: 0; }
 .atarixl-keyboard--800 .atarixl-key--console { color: #4b3a1c; }
-.atarixl-keyboard--800 .atarixl-key--reset { --cap: #cf8a2c; }
-.atarixl-keyboard--800 .atarixl-key--option { --cap: #e59a35; }
-.atarixl-keyboard--800 .atarixl-key--select { --cap: #f3ab27; }
-.atarixl-keyboard--800 .atarixl-key--start { --cap: #fabe1c; }
+.atarixl-keyboard--800 .atarixl-key--reset { --cap: #cf8a2c; --side: var(--cap); }
+.atarixl-keyboard--800 .atarixl-key--option { --cap: #e59a35; --side: var(--cap); }
+.atarixl-keyboard--800 .atarixl-key--select { --cap: #f3ab27; --side: var(--cap); }
+.atarixl-keyboard--800 .atarixl-key--start { --cap: #fabe1c; --side: var(--cap); }
 /* The held blue mixes with the cap, and over amber that comes out grey. */
 .atarixl-keyboard--800 .atarixl-key--console.pressed { --cap: #4f8fd6; color: #f4f8fd; }
 .atarixl-keyboard--800 .atarixl-key--console .atarixl-key__main {
@@ -4549,15 +4615,6 @@ input[type="range"]::-moz-range-thumb {
     0 2px 5px rgba(0,0,0,0.5);
 }
 
-.atarixl-bezel {
-  border-radius: calc(var(--ax-u) * 3);
-  background: linear-gradient(180deg, #2f2b28 0%, #24211f 100%);
-  box-shadow:
-    inset 0 calc(var(--ax-u) * 1) 0 rgba(255,255,255,0.08),
-    0 calc(var(--ax-u) * 1) 0 rgba(255,255,255,0.45);
-}
-/* The 800XL's console column is a raised step on the bezel; the 1200XL's
-   strip is a recessed channel behind the flat keys. */
 /* The 600XL/800XL's silver bar runs down the bezel, its sheen across its
    width. The console keys are cut from it: each spans the bar's width and
    carries the same gradient, so at rest only the cuts show; pressed, a key
@@ -4565,7 +4622,7 @@ input[type="range"]::-moz-range-thumb {
 .atarixl-keyboard--xl {
   --ax-bar:
     repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 3px),
-    linear-gradient(90deg, #a5a6a4 0%, #e3e4e2 35%, #c4c5c3 70%, #a5a6a4 100%);
+    linear-gradient(90deg, #c3c6c7 0%, #eef0f0 40%, #dcdedf 75%, #c3c6c7 100%);
 }
 .atarixl-strip {
   background: var(--ax-bar);
@@ -4579,37 +4636,40 @@ input[type="range"]::-moz-range-thumb {
    bar: each spans its full height and carries the same gradient, so at rest
    only the cuts show; pressed, a key sinks in place under a shadow from the
    bar's top edge. */
-.atarixl-keyboard--full-width {
+.atarixl-keyboard--1200xl {
   --ax-bar:
     repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 3px),
     linear-gradient(180deg, #e3e4e2 0%, #c4c5c3 50%, #a5a6a4 100%);
 }
-.atarixl-keyboard--full-width .atarixl-bezel,
-.atarixl-keyboard--full-width .atarixl-strip {
+/* The panel runs out to both edges of the case on every XL. */
+.atarixl-bezel,
+.atarixl-keyboard--1200xl .atarixl-smoke,
+.atarixl-keyboard--1200xl .atarixl-strip {
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
-.atarixl-keyboard--full-width .atarixl-bezel::before,
-.atarixl-keyboard--full-width .atarixl-strip::before {
+.atarixl-bezel::before,
+.atarixl-keyboard--1200xl .atarixl-smoke::before,
+.atarixl-keyboard--1200xl .atarixl-strip::before {
   content: '';
   position: absolute;
   inset: 0 calc(50% - 50cqw);
 }
-.atarixl-keyboard--full-width .atarixl-bezel::before {
+.atarixl-bezel::before {
   background: linear-gradient(180deg, #2f2b28 0%, #24211f 100%);
   box-shadow:
     inset 0 calc(var(--ax-u) * 1) 0 rgba(255,255,255,0.1),
     0 calc(var(--ax-u) * 1) 0 rgba(255,255,255,0.45);
 }
-.atarixl-keyboard--full-width .atarixl-strip::before {
+.atarixl-keyboard--1200xl .atarixl-strip::before {
   background: var(--ax-bar);
   box-shadow:
     0 calc(var(--ax-u) * -1) 0 rgba(0,0,0,0.6),
     0 calc(var(--ax-u) * 1) 0 rgba(0,0,0,0.6);
 }
-.atarixl-keyboard--full-width .atarixl-key--silver,
-.atarixl-keyboard--full-width .atarixl-badge {
+.atarixl-keyboard--1200xl .atarixl-key--silver,
+.atarixl-keyboard--1200xl .atarixl-badge {
   border: 0;
   border-radius: 0;
   background: var(--ax-bar);
@@ -4619,16 +4679,31 @@ input[type="range"]::-moz-range-thumb {
     inset calc(var(--ax-u) * -1) 0 0 rgba(30,30,30,0.7),
     inset calc(var(--ax-u) * 2) 0 0 rgba(255,255,255,0.35);
 }
-.atarixl-keyboard--full-width .atarixl-key--silver:hover {
+.atarixl-keyboard--1200xl .atarixl-key--silver:hover {
   filter: brightness(1.05);
 }
-.atarixl-keyboard--full-width .atarixl-key--silver.pressed {
+.atarixl-keyboard--1200xl .atarixl-key--silver.pressed {
   filter: brightness(0.88);
   transform: none;
   box-shadow:
     inset calc(var(--ax-u) * 1) 0 0 rgba(30,30,30,0.7),
     inset calc(var(--ax-u) * -1) 0 0 rgba(30,30,30,0.7),
     inset 0 calc(var(--ax-u) * 3) calc(var(--ax-u) * 3) rgba(0,0,0,0.35);
+}
+
+/* Smoked plastic over the flat keys' names, with the light along its edges. */
+.atarixl-smoke {
+  --smoke:
+    linear-gradient(100deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.05) 38%, transparent 39%),
+    linear-gradient(180deg, #57524e 0%, #423d3a 55%, #4d4844 100%);
+  background: var(--smoke);
+  box-shadow:
+    inset 0 0 0 calc(var(--ax-u) * 0.8) rgba(255,255,255,0.16),
+    0 0 0 calc(var(--ax-u) * 1) rgba(0,0,0,0.65);
+}
+.atarixl-keyboard--1200xl .atarixl-smoke::before {
+  background: linear-gradient(180deg, #45413e 0%, #211e1c 45%, #2c2826 100%);
+  box-shadow: inset 0 calc(var(--ax-u) * 0.8) 0 rgba(255,255,255,0.22);
 }
 
 .atarixl-badge {
@@ -4640,26 +4715,18 @@ input[type="range"]::-moz-range-thumb {
   font-size: calc(var(--ax-u) * 13);
   line-height: 1;
 }
-.atarixl-badge__atari {
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-.atarixl-badge__model {
-  font-weight: 400;
-}
+.atarixl-badge > svg { height: calc(var(--ax-u) * 14); }
 
 .atarixl-case-legend {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  color: #cfc9bc;
-  font-size: calc(var(--ax-u) * 7.5);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-.atarixl-keyboard--1200xl .atarixl-case-legend {
   justify-content: center;
+  color: #dedad0;
+  font-size: calc(var(--ax-u) * 7.6);
+  font-weight: 400;
+  -webkit-text-stroke: calc(var(--ax-u) * 0.2) currentColor;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
 .atarixl-lamp-box {
@@ -4700,7 +4767,7 @@ input[type="range"]::-moz-range-thumb {
   touch-action: none;
   transition: filter 0.06s ease;
 }
-.atarixl-key--cap { --cap: #413833; }
+.atarixl-key--cap { --cap: #3f3935; --side: #282421; }
 .atarixl-key--silver {
   border: 0;
   border-radius: 0;
@@ -4743,11 +4810,11 @@ input[type="range"]::-moz-range-thumb {
 }
 .atarixl-key--shifted .atarixl-key__main {
   top: auto;
-  bottom: calc(var(--ax-u) * 5);
-  font-size: calc(var(--ax-u) * 12);
+  bottom: calc(var(--ax-u) * 2.5);
+  font-size: calc(var(--ax-u) * 11);
 }
 .atarixl-key__top {
-  top: calc(var(--ax-u) * 5);
+  top: calc(var(--ax-u) * 2.5);
   gap: calc(var(--ax-u) * 3);
   font-size: calc(var(--ax-u) * 10);
 }
@@ -4781,10 +4848,10 @@ input[type="range"]::-moz-range-thumb {
   letter-spacing: 0.04em;
 }
 .atarixl-key--word.atarixl-key--shifted .atarixl-key__main {
-  bottom: calc(var(--ax-u) * 7);
+  bottom: calc(var(--ax-u) * 5);
 }
 .atarixl-key--word .atarixl-key__top {
-  top: calc(var(--ax-u) * 7);
+  top: calc(var(--ax-u) * 5);
   font-size: calc(var(--ax-u) * 7.5);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -4793,16 +4860,16 @@ input[type="range"]::-moz-range-thumb {
 .atarixl-key--tab .atarixl-key__top {
   justify-content: flex-start;
   padding-left: calc(var(--ax-u) * 6);
-  top: calc(var(--ax-u) * 5);
+  top: calc(var(--ax-u) * 3.5);
 }
 .atarixl-key--tab .atarixl-key__main {
   justify-content: flex-start;
   padding-left: calc(var(--ax-u) * 9);
-  bottom: calc(var(--ax-u) * 5);
+  bottom: calc(var(--ax-u) * 3.5);
 }
 /* The 800XL's 1U BACK SPACE cap wraps, as the real one does. */
 .atarixl-keyboard--xl .atarixl-key--backspace .atarixl-key__main {
-  bottom: calc(var(--ax-u) * 4);
+  bottom: calc(var(--ax-u) * 2);
   white-space: normal;
   text-align: center;
   line-height: 1.05;
@@ -4810,7 +4877,7 @@ input[type="range"]::-moz-range-thumb {
   font-size: calc(var(--ax-u) * 6.5);
 }
 .atarixl-keyboard--xl .atarixl-key--backspace .atarixl-key__top {
-  top: calc(var(--ax-u) * 5);
+  top: calc(var(--ax-u) * 2);
   font-size: calc(var(--ax-u) * 6.5);
 }
 .atarixl-key--less .atarixl-key__top,
@@ -4859,15 +4926,18 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .tc01-key {
-  --cap: #c9c9c9;
+  --cap: #d0cfcb;
+  --side: #a9a8a3;
   color: #232323;
 }
 .tc01-key--dark {
   --cap: #5f5f5f;
+  --side: var(--cap);
   color: #eeeeee;
 }
 .tc01-key--red {
   --cap: #cb2e24;
+  --side: var(--cap);
   color: #fffdfd;
 }
 
@@ -5122,7 +5192,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .mtx-key {
-  --cap: #4a4a48;
+  --cap: #393a3a;
+  --side: #222323;
   color: #f2f2f0;
 }
 
@@ -5139,8 +5210,8 @@ input[type="range"]::-moz-range-thumb {
   align-items: center;
   justify-content: center;
   line-height: 1.05;
-  font-size: calc(var(--mtx-u) * 15);
-  font-weight: 700;
+  font-size: calc(var(--mtx-u) * 13.5);
+  -webkit-text-stroke: calc(var(--mtx-u) * 0.25) currentColor;
 }
 .mtx-key--shifted .mtx-key__main,
 .mtx-key--0 .mtx-key__main,
@@ -5157,7 +5228,7 @@ input[type="range"]::-moz-range-thumb {
   text-align: center;
   font-size: calc(var(--mtx-u) * 10);
   line-height: 1;
-  font-weight: 700;
+  -webkit-text-stroke: calc(var(--mtx-u) * 0.25) currentColor;
 }
 /* Word legends (ESC, CTRL, ALPHA LOCK, LINE FEED, RET, SHIFT, BS, F1-F8). */
 .mtx-key--word .mtx-key__main {
@@ -5239,7 +5310,8 @@ input[type="range"]::-moz-range-thumb {
 .lynx-badge > svg { display: block; width: 100%; height: 100%; }
 
 .lynx-key {
-  --cap: #b5b5af;
+  --cap: #a5a29f;
+  --side: #5b5b57;
   color: #ffffff;
   text-shadow: 0 1px 1px rgba(0,0,0,0.45);
 }
@@ -5260,13 +5332,14 @@ input[type="range"]::-moz-range-thumb {
   align-items: center;
   justify-content: center;
   line-height: 1.1;
-  font-size: calc(var(--lx-u) * 17);
-  font-weight: 500;
+  font-size: calc(var(--lx-u) * 16);
+  font-weight: 400;
 }
 .lynx-key--shifted .lynx-key__main {
   justify-content: flex-end;
   padding-bottom: calc(var(--lx-u) * 2);
-  font-size: calc(var(--lx-u) * 13);
+  font-size: calc(var(--lx-u) * 11.5);
+  line-height: 1;
 }
 /* Shifted glyph, printed directly above the main one. */
 .lynx-key__shift {
@@ -5275,8 +5348,8 @@ input[type="range"]::-moz-range-thumb {
   right: 0;
   text-align: center;
   line-height: 1;
-  font-size: calc(var(--lx-u) * 12.5);
-  font-weight: 500;
+  font-size: calc(var(--lx-u) * 10.5);
+  font-weight: 400;
 }
 /* Word legends (ESC, BREAK, CONTROL, DELETE, SHIFT, SHIFT LOCK, RETURN). */
 .lynx-key--word .lynx-key__main {
@@ -5566,25 +5639,20 @@ input[type="range"]::-moz-range-thumb {
 }
 /* Caps sit edge to edge. */
 .bbc-key {
-  --cap: #1b1a18;
+  --cap: #282826;
+  --side: #171716;
   color: #f4f4f2;
-}
-/* Matt black: the face catches much less light than other caps'. */
-.bbc-key:not(.bbc-key--function) .sculpted-cap__face {
-  background: linear-gradient(105deg, color-mix(in srgb, var(--cap), white 9%), var(--cap) 50%, color-mix(in srgb, var(--cap), white 5%));
-  box-shadow: inset var(--bbc-u) calc(var(--bbc-u) * 0.6) var(--bbc-u) color-mix(in srgb, var(--cap), white 24%);
-}
-.bbc-key.pressed:not(.bbc-key--function) .sculpted-cap__face {
-  background: color-mix(in srgb, var(--cap), #6fb4ff 58%);
 }
 /* The red function keys f0-f9. */
 .bbc-key--function {
   --cap: #cd4422;
+  --side: #b93c1d;
   color: #fff;
 }
 /* COPY and the cursor keys are a very dark olive. */
 .bbc-key--cursor {
-  --cap: #2c2e18;
+  --cap: #33351f;
+  --side: #1f210f;
 }
 
 .bbc-key__main,
@@ -5596,30 +5664,31 @@ input[type="range"]::-moz-range-thumb {
   align-items: center;
   justify-content: center;
   line-height: 1.02;
-  font-size: calc(var(--bbc-u) * 15);
-  font-weight: 700;
+  font-size: calc(var(--bbc-u) * 12.5);
+  -webkit-text-stroke: calc(var(--bbc-u) * 0.3) currentColor;
 }
-/* A cap with one legend (the letters, 0, @, the arrows) prints it large. */
-.bbc-key--single .bbc-key__main { font-size: calc(var(--bbc-u) * 20); }
+/* A cap with one legend (the letters, 0, @, the arrows) prints it larger. */
+.bbc-key--single .bbc-key__main { font-size: calc(var(--bbc-u) * 15.5); }
 .bbc-key--shifted .bbc-key__main {
   justify-content: flex-end;
-  padding-bottom: calc(var(--bbc-u) * 3);
-  font-size: calc(var(--bbc-u) * 14);
+  padding-bottom: calc(var(--bbc-u) * 2);
+  font-size: calc(var(--bbc-u) * 12);
 }
 .bbc-key__shift {
-  top: calc(var(--bbc-u) * 3);
+  top: calc(var(--bbc-u) * 2);
   left: 0;
   right: 0;
   text-align: center;
-  font-size: calc(var(--bbc-u) * 13);
-  font-weight: 700;
+  line-height: 1.05;
+  font-size: calc(var(--bbc-u) * 11.5);
+  -webkit-text-stroke: calc(var(--bbc-u) * 0.3) currentColor;
 }
 .bbc-key--word .bbc-key__main {
-  font-size: calc(var(--bbc-u) * 7.5);
-  letter-spacing: calc(var(--bbc-u) * 0.3);
+  font-size: calc(var(--bbc-u) * 6.6);
+  letter-spacing: calc(var(--bbc-u) * 0.05);
 }
 .bbc-key--word .bbc-key__shift { font-size: calc(var(--bbc-u) * 9); }
-.bbc-key--function .bbc-key__main { font-size: calc(var(--bbc-u) * 13); }
+.bbc-key--function .bbc-key__main { font-size: calc(var(--bbc-u) * 11.5); }
 /* Cassette motor, CAPS LOCK and SHIFT LOCK lamps beside the space bar. */
 .bbc-leds {
   display: flex;
@@ -5771,59 +5840,53 @@ input[type="range"]::-moz-range-thumb {
   pointer-events: none;
   line-height: 1;
 }
-.c128-key__main { font-size: calc(var(--c128-u) * 17); font-weight: 600; }
-.c128-key__shift { font-size: calc(var(--c128-u) * 11); font-weight: 600; }
-/* A key with its shifted legend over it sets the pair at the left of the cap. */
-.c128-key--shifted .c128-key__legend {
-  align-items: flex-start;
-  padding-left: calc(var(--c128-u) * 11);
-  gap: calc(var(--c128-u) * 1);
-}
-.c128-key--shifted .c128-key__main { font-size: calc(var(--c128-u) * 14); }
-/* Word caps: small bold lettering, a stack of lines when it has two. */
+.c128-key__main { font-size: calc(var(--c128-u) * 15.5); }
+.c128-key__shift { font-size: calc(var(--c128-u) * 10.5); }
+/* A key with its shifted legend over it. */
+.c128-key--shifted .c128-key__legend { gap: 0; }
+.c128-key--shifted .c128-key__main { font-size: calc(var(--c128-u) * 12); }
+/* Word caps: small lettering, a stack of lines when it has two. */
 .c128-key--word .c128-key__main,
-.c128-key__line {
-  font-size: calc(var(--c128-u) * 8);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-.c128-key--stack .c128-key__legend {
+.c128-key--stack .c128-key__shift,
+.c128-key__line { font-size: calc(var(--c128-u) * 7.4); letter-spacing: 0.01em; }
+.c128-key--stack .c128-key__legend { gap: calc(var(--c128-u) * 0.8); }
+.c128-key--word:not(.c128-key--crsr, .c128-key--enter) .c128-key__legend {
   align-items: flex-start;
-  padding-left: calc(var(--c128-u) * 3);
-  gap: calc(var(--c128-u) * 1.5);
+  justify-content: flex-start;
+  padding: calc(var(--c128-u) * 4.5) 0 0 calc(var(--c128-u) * 3.5);
 }
-.c128-key--stack .c128-key__shift { font-size: calc(var(--c128-u) * 8); font-weight: 700; }
 /* The cursor keys: an arrow, CRSR and an arrow, centred. */
-.c128-key--crsr .c128-key__legend { align-items: center; padding-left: 0; gap: calc(var(--c128-u) * 0.5); }
-.c128-key--crsr .c128-key__line { font-size: calc(var(--c128-u) * 8); }
+.c128-key--crsr .c128-key__legend { gap: 0; }
+.c128-key--crsr .c128-key__line { font-size: calc(var(--c128-u) * 7); }
 .c128-key--crsr .c128-key__line:first-child,
-.c128-key--crsr .c128-key__line:last-child { font-size: calc(var(--c128-u) * 12); }
-/* The C= key's logo fills most of its cap. */
-.c128-key__logo { display: block; height: calc(var(--c128-u) * 22); width: auto; }
+.c128-key--crsr .c128-key__line:last-child { font-size: calc(var(--c128-u) * 10); line-height: 0.85; }
+.c128-key .c128-key__logo { display: block; height: calc(var(--c128-u) * 16); width: auto; margin-left: calc(var(--c128-u) * 3); }
 /* The keypad's ENTER reads downwards on its tall cap. */
 .c128-key--enter .c128-key__main {
   writing-mode: vertical-rl;
   letter-spacing: 0.12em;
   font-size: calc(var(--c128-u) * 8);
 }
-/* The function keys: the key's name at the top, what SHIFT gives small on the front. */
-.c128-key--front .c128-key__legend { align-items: flex-start; padding: 0 0 calc(var(--c128-u) * 8) calc(var(--c128-u) * 8); }
-.c128-key--front .c128-key__main { font-size: calc(var(--c128-u) * 10); }
+/* What the front says is grey: the colours, the key SHIFT gives, the graphics. */
 .c128-key__front {
   position: absolute;
-  left: calc(var(--c128-u) * 8);
-  bottom: calc(var(--c128-u) * 3);
-  font-size: calc(var(--c128-u) * 6);
-  font-weight: 700;
-  opacity: 0.6;
+  top: 100%;
+  left: 0;
+  display: grid;
+  align-items: center;
+  height: calc(var(--c128-u) * 11.5);
+  padding-left: calc(var(--c128-u) * 4);
+  font-size: calc(var(--c128-u) * 8);
+  color: #6f7477;
+  white-space: pre-line;
   pointer-events: none;
   line-height: 1;
 }
-/* The grey caps' legends sit at the top left too. */
-.c128-key--grey.c128-key--word .c128-key__legend { align-items: flex-start; padding-left: calc(var(--c128-u) * 3); }
-.c128-key--grey .c128-key__line { font-size: calc(var(--c128-u) * 6.2); letter-spacing: 0; }
-.c128-key--grey.c128-key--stack .c128-key__legend { padding-left: calc(var(--c128-u) * 1.5); }
-.c128-key--grey:not(.c128-key--word) .c128-key__main { font-size: calc(var(--c128-u) * 20); font-weight: 500; }
+.c128-key--front-stack .c128-key__front { font-size: calc(var(--c128-u) * 5.6); font-weight: 600; }
+.c128-key--grey .c128-key__front { color: #4c4a47; }
+.c128-key__graphics { color: #7d8284; }
+.c128-key--grey .c128-key__line { font-size: calc(var(--c128-u) * 5.8); letter-spacing: 0; }
+.c128-key--grey.c128-key--stack .c128-key__legend { padding-left: calc(var(--c128-u) * 2); }
 
 /* ── Commodore 64 keyboard ───────────────────────────────────────────── */
 .c64-keyboard {
@@ -5911,11 +5974,10 @@ input[type="range"]::-moz-range-thumb {
   pointer-events: none;
   line-height: 1;
 }
-.c64-key__main { font-size: calc(var(--c64-u) * 17); font-weight: 600; }
-.c64-key__shift { font-size: calc(var(--c64-u) * 11.5); font-weight: 600; }
+.c64-key__main { font-size: calc(var(--c64-u) * 17); font-weight: 400; -webkit-text-stroke: calc(var(--c64-u) * 0.25) currentColor; }
+.c64-key__shift { font-size: calc(var(--c64-u) * 11.5); font-weight: 400; -webkit-text-stroke: calc(var(--c64-u) * 0.25) currentColor; }
 .c64-key--word .c64-key__main {
   font-size: calc(var(--c64-u) * 9.5);
-  font-weight: 700;
   letter-spacing: 0.04em;
 }
 .c64-key--shifted .c64-key__main { font-size: calc(var(--c64-u) * 14); }
@@ -5965,7 +6027,7 @@ input[type="range"]::-moz-range-thumb {
 .c64-key--fronted.c64-key--shifted .c64-key__main { font-size: calc(var(--c64-u) * 12.5); }
 .c64-key--fronted .c64-key__shift { font-size: calc(var(--c64-u) * 11); }
 .c64-key--fronted.c64-key--word .c64-key__main,
-.c64-key--fronted.c64-key--word .c64-key__shift { font-size: calc(var(--c64-u) * 8.6); line-height: 1.12; }
+.c64-key--fronted.c64-key--word .c64-key__shift { letter-spacing: 0.04em; font-size: calc(var(--c64-u) * 8.6); line-height: 1.12; }
 .c64-key--fronted .c64-key__logo { height: calc(var(--c64-u) * 17); }
 .c64-key--fronted .c64-key__front {
   top: 100%;
@@ -5980,9 +6042,31 @@ input[type="range"]::-moz-range-thumb {
   white-space: pre-line;
 }
 .c64-key--fronted.c64-key--front-line .c64-key__front { font-size: calc(var(--c64-u) * 8.5); }
+/* The two graphics characters on the front of a letter. */
+.c64-key__graphics,
+.c128-key__graphics {
+  position: absolute;
+  top: calc(100% + var(--keyboard-scene-px) * 1.6);
+  left: 50%;
+  width: calc(var(--keyboard-scene-px) * 19);
+  height: calc(var(--keyboard-scene-px) * 8.7);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.c64-key--fronted .c64-key__crsr { font-size: calc(var(--c64-u) * 6.6); letter-spacing: 0.02em; }
+.c64-key--fronted.c64-key--crsr .c64-key__legend { gap: 0; }
+.c64-key--fronted.c64-key--crsr :is(.c64-key__shift, .c64-key__main) { font-size: calc(var(--c64-u) * 9.5); line-height: 0.85; }
+.c64-key.c64-key--fronted.c64-key--front-line .c64-key__front--pi,
+.c128-key .c128-key__front.c128-key__front--pi { font-size: calc(var(--keyboard-scene-px) * 13); }
+/* The breadbins' fronts are printed as brightly as their tops. */
+:is(.c64-keyboard--c64, .c64-keyboard--vic20) .c64-key__front { opacity: 1; font-size: calc(var(--c64-u) * 5.8); letter-spacing: 0.06em; line-height: 0.95; }
+:is(.c64-keyboard--c64, .c64-keyboard--vic20) .c64-key--front-line .c64-key__front:not(.c64-key__front--pi) { font-size: calc(var(--c64-u) * 8.6); font-weight: 400; }
+.c64-keyboard--c16 .c64-key__graphics { opacity: 0.75; }
+.c64-keyboard--plus4 .c64-key__graphics { color: #8b8c90; }
+.c64-keyboard--plus4 .petscii-front__shape-frame { display: none; }
 /* The 16's legends are thin strokes, and its function keys say what SHIFT gives
    in italics. */
-.c64-keyboard--c16 :is(.c64-key__main, .c64-key__shift) { font-weight: 400; }
+.c64-keyboard--c16 :is(.c64-key__main, .c64-key__shift) { -webkit-text-stroke: 0; }
 .c64-keyboard--c16 .c64-key--word .c64-key__front { font-style: italic; }
 /* The Plus/4 prints at the top left of its caps, words in lower case. */
 .c64-keyboard--plus4 .c64-key__legend {
@@ -5990,6 +6074,7 @@ input[type="range"]::-moz-range-thumb {
   justify-content: flex-start;
   padding: calc(var(--c64-u) * 2) 0 0 calc(var(--c64-u) * 4);
 }
+.c64-keyboard--plus4 :is(.c64-key__main, .c64-key__shift) { font-weight: 600; -webkit-text-stroke: 0; }
 .c64-keyboard--plus4 .c64-key--word .c64-key__main { letter-spacing: 0; }
 .c64-keyboard--plus4 .c64-key--word .c64-key__legend { padding-left: calc(var(--c64-u) * 2.5); }
 .c64-keyboard--plus4 .c64-key--low .c64-key__main { font-size: calc(var(--c64-u) * 7.5); font-weight: 600; }
@@ -6042,6 +6127,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .oric-key {
   --cap: var(--oric-cap);
+  --side: color-mix(in srgb, var(--cap), black 34%);
   color: var(--oric-legend);
 }
 .oric-key__legend {
@@ -6074,6 +6160,15 @@ input[type="range"]::-moz-range-thumb {
   color: var(--oric-ctrl-legend);
 }
 .oric-key--control .oric-key__main { font-size: calc(var(--oric-u) * 7.5); font-weight: 700; }
+/* Blue over orange is mauve, so a held one changes its plastic as well. */
+.oric-keyboard:not(.oric-keyboard--oric1) .oric-key--control.pressed { --cap: #4f8fd6; }
+
+/* The Atmos prints on its caps, in larger and lighter letters. */
+.oric-keyboard:not(.oric-keyboard--oric1) .oric-key:not(.oric-key--word, .oric-key--control) {
+  & .oric-key__main { font-size: calc(var(--oric-u) * 14.5); font-weight: 400; -webkit-text-stroke: calc(var(--oric-u) * 0.35) currentColor; }
+  & .oric-key__shift { font-size: calc(var(--oric-u) * 11); -webkit-text-stroke: calc(var(--oric-u) * 0.35) currentColor; }
+  &.oric-key--shifted .oric-key__main { font-size: calc(var(--oric-u) * 12); }
+}
 .oric-key--control .oric-key__shift { color: inherit; }
 .oric-key--cursor .oric-key__main { font-size: calc(var(--oric-u) * 13); }
 

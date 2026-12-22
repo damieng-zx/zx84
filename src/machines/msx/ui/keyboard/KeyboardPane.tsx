@@ -15,6 +15,7 @@ import {
   HX10_SCENE,
   placeHx10Keys,
   type PlacedHx10Key,
+  hx10Openings,
 } from './scene-geometry.ts';
 
 function Hx10Key(props: {
@@ -27,7 +28,7 @@ function Hx10Key(props: {
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted="tall"
+      sculpted="deep"
       hitClip={props.placed.hitClip}
       class={[
         'hx10-key',
@@ -124,7 +125,7 @@ export function KeyboardPane() {
           class="hx10-lamp hx10-lamp--caps"
         />
 
-        <CaseOpening boxes={openingsFor(keys().map((item) => item.placed.box))} />
+        <CaseOpening boxes={openingsFor(hx10Openings(keys().map((item) => ({ id: item.key.id, box: item.placed.box }))))} />
         <For each={keys()}>
           {(item) => <Hx10Key placed={item.placed} key={item.key} keyboard={keyboard} />}
         </For>

@@ -1,6 +1,6 @@
 import './keyboard.css';
 import { For, Show } from 'solid-js';
-import { DragonPlate } from './DragonPlate.tsx';
+import { DRAGON_PLATE, DragonPlate } from './DragonPlate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey, type SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import { openingsFor } from '@/ui/components/cap-shape.ts';
@@ -41,9 +41,9 @@ export function KeyboardPane() {
     <Pane id="keyboard-panel" label="Keyboard" floatable>
       <KeyboardScene width={width} height={height} class={is64() ? 'dragon-keyboard dragon-keyboard--64' : 'dragon-keyboard'}
         surround={{
-          top: 42,
+          top: 44,
           trim: (
-            <SceneElement box={{ x: 14, y: 9, width: 230, height: is64() ? 30 : 34 }} class="case-plate">
+            <SceneElement box={{ x: MARGIN, y: 12, ...DRAGON_PLATE }} class="case-plate">
               <DragonPlate is64={is64()} />
             </SceneElement>
           ),
@@ -54,7 +54,7 @@ export function KeyboardPane() {
           {(key) => (
             <SceneKey
               box={capBox(key)}
-              sculpted="tall"
+              sculpted="deep"
               class={`dragon-key dragon-key--${key.region}${key.shift ? ' dragon-key--shifted' : ''}`}
               pressed={isDown(key)}
               label={key.main || 'SPACE'}

@@ -32,5 +32,5 @@
 .dragon-key__main { font-size: calc(16 * var(--u)); }
 .dragon-key__shift { font-size: calc(12 * var(--u)); }
 .dragon-key--shifted .dragon-key__main { font-size: calc(13 * var(--u)); }
-.dragon-key--word .dragon-key__main { font-size: calc(8 * var(--u)); font-weight: bold; }
+.dragon-key--word .dragon-key__main { font-size: calc(7.2 * var(--u)); font-weight: bold; }
 .dragon-key--arrow .dragon-key__main { font-size: calc(19 * var(--u)); }

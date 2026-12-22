@@ -49,13 +49,14 @@ function AppleLogo(props: { solid: boolean }) {
   );
 }
 
-function Apple2Key(props: { placed: PlacedApple2Key; keyboard: Apple2KeyboardController }) {
+/** `deep` for the long-sided caps of the ][ and ][+; the later ones are lower. */
+function Apple2Key(props: { placed: PlacedApple2Key; keyboard: Apple2KeyboardController; deep: boolean }) {
   const key = props.placed.key;
   const lines = key.main.split('\n');
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted="tall"
+      sculpted={props.deep ? 'deep' : 'tall'}
       class={[
         'a2-key',
         `a2-key--${key.region}`,
@@ -151,7 +152,7 @@ export function KeyboardPane() {
 
         <CaseOpening boxes={openingsFor(placeApple2Keys(variant()).map((placed) => placed.box))} />
         <For each={placeApple2Keys(variant())}>
-          {(placed) => <Apple2Key placed={placed} keyboard={keyboard} />}
+          {(placed) => <Apple2Key placed={placed} keyboard={keyboard} deep={variant() === 'apple2'} />}
         </For>
       </KeyboardScene>
     </Pane>

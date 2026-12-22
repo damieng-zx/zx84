@@ -18,9 +18,11 @@ export interface CapProfile {
 }
 
 /** `tall` is a full-travel typewriter cap, `low` a flush calculator-style one,
- *  and `fronted` a tall one tipped back to show a front that carries a word. */
+ *  `deep` a tall one on long sloping sides, as the caps of around 1980 were, and
+ *  `fronted` one tipped back further to show a front that carries a word. */
 export const CAP_PROFILES = {
   tall: { top: 1.5, right: 4.5, bottom: 5.5, left: 3 },
+  deep: { top: 1.25, right: 5.5, bottom: 9.5, left: 5 },
   fronted: { top: 1, right: 5, bottom: 12.5, left: 4 },
   low: { top: 1.25, right: 2.5, bottom: 3, left: 2 },
 } as const satisfies Record<string, CapProfile>;

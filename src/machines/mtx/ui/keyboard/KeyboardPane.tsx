@@ -32,7 +32,7 @@ function MtxKey(props: { placed: PlacedMtxKey; keyboard: MtxKeyboardController }
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted="tall"
+      sculpted="deep"
       class={[
         'mtx-key',
         `mtx-key--${key.region}`,
@@ -84,9 +84,9 @@ export function KeyboardPane() {
         label={`Memotech ${badge()} keyboard`}
       >
         <SceneElement box={MTX_BADGE} class="mtx-badge">
-          <svg viewBox="0 0 834 24" role="img" aria-label={`MEMOTECH ${badge()}`}>
+          <svg viewBox="0 0 838 24" role="img" aria-label={`MEMOTECH ${badge()}`}>
             <StrokeText text="MEMOTECH" alphabet={LETTERS} x={2} y={7} scale={0.74} weight={1.9} tracking={4} round />
-            <StrokeText text={badge()} alphabet={LETTERS} x={832 - layoutStrokes(badge(), LETTERS, 4).width * 1.2} y={1} scale={1.2} weight={1.6} tracking={4} round />
+            <StrokeText text={badge()} alphabet={LETTERS} x={836 - layoutStrokes(badge(), LETTERS, 4).width * 1.2} y={1} scale={1.2} weight={1.6} tracking={4} round />
           </svg>
           <i class="mtx-badge__rule" />
         </SceneElement>

@@ -14,6 +14,7 @@ import { openingsFor } from '@/ui/components/cap-shape.ts';
 import {
   CbmBadge, CbmPower, CBM_BADGE_SIZE, CommodoreLogo,
 } from '@/machines/shared/ui/cbm-keyboard/CbmBadge.tsx';
+import { PetsciiFront } from '@/machines/shared/ui/cbm-keyboard/petscii-fronts.tsx';
 import { CbmOnScreenKeys } from '@/machines/shared/ui/cbm-keyboard/pad.ts';
 import { activeC128 } from '@/machines/c128/ui/active.ts';
 import {
@@ -47,12 +48,12 @@ function C128Key(props: {
   return (
     <SceneKey
       box={key.box}
-      sculpted="tall"
+      sculpted="fronted"
       class={[
         'c128-key',
         key.word ? 'c128-key--word' : '',
         key.grey ? 'c128-key--grey' : '',
-        front ? 'c128-key--front' : '',
+        front?.includes('\n') ? 'c128-key--front-stack' : '',
         lines || (shift && key.word) ? 'c128-key--stack' : '',
         shift && !key.word ? 'c128-key--shifted' : '',
         key.id.startsWith('crsr') ? 'c128-key--crsr' : '',
@@ -78,8 +79,9 @@ function C128Key(props: {
         </Show>
       </span>
       <Show when={front}>
-        <span class="c128-key__front">{front}</span>
+        <span class="c128-key__front" classList={{ 'c128-key__front--pi': front === 'π' }}>{front}</span>
       </Show>
+      <Show when={!key.grey}><PetsciiFront id={key.id} class="c128-key__graphics" /></Show>
     </SceneKey>
   );
 }

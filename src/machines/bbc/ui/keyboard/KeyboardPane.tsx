@@ -42,7 +42,7 @@ function BbcKey(props: { placed: PlacedBbcKey; keyboard: BbcKeyboardController }
   return (
     <SceneKey
       box={props.placed.box}
-      sculpted="tall"
+      sculpted="deep"
       class={[
         'bbc-key',
         key.region ? `bbc-key--${key.region}` : '',
