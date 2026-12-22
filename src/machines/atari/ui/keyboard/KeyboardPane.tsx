@@ -1,8 +1,8 @@
 /**
  * The Atari keyboard pane, showing the running model's face: the 400's flat
- * membrane deck with its raised key ridges and the console column (SYSTEM
- * RESET, OPTION, SELECT, START) beside it, which also stands in for the 800,
- * or one of the XL faces in XlKeyboard.tsx.
+ * membrane sheet with the console keys (SYSTEM RESET, OPTION, SELECT, START)
+ * beside it, the 800's moulded caps in Atari800Keyboard.tsx, or one of the XL
+ * faces in XlKeyboard.tsx.
  */
 
 import { For, Match, Show, Switch } from 'solid-js';
@@ -14,32 +14,23 @@ import {
 } from '@/ui/components/KeyboardScene.tsx';
 import { currentModel } from '@/state/machine-state.ts';
 import { atariModelName, isAtariModel } from '@/machines/atari/models.ts';
+import { Atari800Keyboard } from './Atari800Keyboard.tsx';
+import { AtariPlate, FujiLogo } from './AtariPlate.tsx';
 import { useAtariKeyboard } from './keyboard-common.tsx';
 import { XlKeyboard } from './XlKeyboard.tsx';
 import {
   ATARI400_CONSOLE,
   ATARI400_DECK,
   ATARI400_POWER_LAMP,
-  ATARI400_POWER_LEGEND,
   ATARI400_SCENE,
   placeAtari400Keys,
   type PlacedAtari400Key,
 } from './scene-geometry.ts';
 
-/** The Atari "Fuji" logo printed on the inverse-video key. */
-function FujiLogo() {
-  return (
-    <svg class="atari400-key__logo" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M10.4 2h3.2v20h-3.2z" />
-      <path d="M8.6 2h-2.8c0 9-1 15-5.8 20h3.6c4-3.6 5-10 5-20z" />
-      <path d="M15.4 2h2.8c0 9 1 15 5.8 20h-3.6c-4-3.6-5-10-5-20z" />
-    </svg>
-  );
-}
-
 const LABELS: Readonly<Record<string, string>> = {
   space: 'SPACE',
   inverse: 'Inverse video',
+  caps: 'CAPS LOWR',
 };
 
 function Atari400Key(props: {
@@ -63,14 +54,15 @@ function Atari400Key(props: {
       onDown={() => props.keyboard.onDown(key.action)}
       onUp={() => props.keyboard.onUp(key.action)}
     >
+      {/* Two-legend keys are printed in two halves, the upper one orange. */}
       <Show when={key.shift}>
-        <span class="atari400-key__shift">{key.shift}</span>
-      </Show>
-      <Show when={key.aux}>
-        <span class="atari400-key__aux">{key.aux}</span>
+        <span class="atari400-key__upper">
+          <Show when={key.aux}><span class="atari400-key__aux">{key.aux}</span></Show>
+          <span>{key.shift}</span>
+        </span>
       </Show>
       <Show when={key.id === 'inverse'} fallback={<span class="atari400-key__main">{key.main}</span>}>
-        <span class="atari400-key__main"><FujiLogo /></span>
+        <span class="atari400-key__main"><FujiLogo class="atari400-key__logo" /></span>
       </Show>
     </SceneKey>
   );
@@ -84,14 +76,19 @@ function Atari400Keyboard() {
       height={ATARI400_SCENE.height}
       unit={ATARI400_SCENE.unit}
       class="atari400-keyboard"
+      surround={{
+        top: 48,
+        trim: (
+          <SceneElement box={{ x: 240, y: 10, width: 204.7, height: 40 }} class="case-plate">
+            <AtariPlate model="400" />
+          </SceneElement>
+        ),
+      }}
       label="Atari 400 keyboard"
     >
       <SceneElement box={ATARI400_DECK} class="atari400-deck" />
       <SceneElement box={ATARI400_CONSOLE} class="atari400-deck atari400-deck--console" />
       <SceneElement box={ATARI400_POWER_LAMP} class="atari400-lamp" />
-      <SceneElement box={ATARI400_POWER_LEGEND} class="atari400-case-legend">
-        POWER
-      </SceneElement>
 
       <For each={placeAtari400Keys()}>
         {(placed) => <Atari400Key placed={placed} keyboard={keyboard} />}
@@ -107,9 +104,12 @@ export function KeyboardPane() {
   };
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
-      <Switch fallback={<Atari400Keyboard />}>
-        <Match when={model() !== 'atari400' && model() !== 'atari800' && model() !== 'atari1200xl'}>
-          <XlKeyboard variant="xl" name={atariModelName(model())} />
+      <Switch fallback={<XlKeyboard variant="xl" name={atariModelName(model())} />}>
+        <Match when={model() === 'atari400'}>
+          <Atari400Keyboard />
+        </Match>
+        <Match when={model() === 'atari800'}>
+          <Atari800Keyboard />
         </Match>
         <Match when={model() === 'atari1200xl'}>
           <XlKeyboard variant="1200xl" name="1200XL" />

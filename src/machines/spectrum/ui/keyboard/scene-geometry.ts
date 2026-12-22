@@ -116,12 +116,12 @@ const HARD_METRICS: Record<HardFace, HardMetrics> = {
   },
   sparse: {
     width: 673.5,
-    height: 258,
+    height: 250,
     pitch: 49,
-    rowGap: 4,
-    capGap: 3,
-    enterWidth: 82.75,
-    enterHeight: 96,
+    rowGap: 2,
+    capGap: 2,
+    enterWidth: 83.75,
+    enterHeight: 94,
   },
 };
 

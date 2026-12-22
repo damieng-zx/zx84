@@ -4,8 +4,10 @@
  */
 
 import { For, Show } from 'solid-js';
+import { BbcName } from './BbcName.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { resetMachine } from '@/shell/lifecycle.ts';
 import { useBbcKeyboard } from './keyboard-common.tsx';
 import type { BbcKeyboardController, BbcLed } from './keyboard-common.tsx';
@@ -40,6 +42,7 @@ function BbcKey(props: { placed: PlacedBbcKey; keyboard: BbcKeyboardController }
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted="deep"
       class={[
         'bbc-key',
         key.region ? `bbc-key--${key.region}` : '',
@@ -75,8 +78,17 @@ export function KeyboardPane() {
         unit={1}
         fill
         class="bbc-keyboard"
+        surround={{
+          top: 46,
+          trim: (
+            <SceneElement box={{ x: BBC_SCENE.width - 178, y: 9, width: 164, height: 38 }} class="case-plate">
+              <BbcName />
+            </SceneElement>
+          ),
+        }}
         label="BBC Micro Model B keyboard"
       >
+        <CaseOpening boxes={openingsFor(placeBbcKeys().map((placed) => placed.box))} />
         <For each={placeBbcKeys()}>
           {(placed) => <BbcKey placed={placed} keyboard={keyboard} />}
         </For>

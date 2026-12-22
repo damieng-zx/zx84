@@ -1,5 +1,5 @@
 /**
- * The Color Computer 2 on-screen keyboard's caps (ui/keyboard/layout.ts)
+ * The Color Computer 2 and 3 on-screen keyboards' caps (ui/keyboard/layout.ts)
  * against the matrix.
  *
  * Every legend must press the cell that keyboard.ts's COCO_CHAR_KEYS (read
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COCO_CHAR_KEYS, COCO_BREAK, COCO_CLEAR, COCO_ENTER, COCO_SHIFT } from '@/machines/coco/keyboard.ts';
 import { CocoMachine } from '@/machines/coco/coco-machine.ts';
-import { COCO_KEYS, COCO_KEYS_COLS } from '@/machines/coco/ui/keyboard/layout.ts';
+import { COCO3_KEYS, COCO3_KEYS_COLS, COCO_KEYS, COCO_KEYS_COLS, type CocoKeyDef } from '@/machines/coco/ui/keyboard/layout.ts';
 
 const NAMED: Record<string, readonly [number, number]> = {
   ENTER: COCO_ENTER, CLEAR: COCO_CLEAR, BREAK: COCO_BREAK, SHIFT: COCO_SHIFT,
@@ -44,17 +44,57 @@ describe('the Color Computer 2 keyboard', () => {
   });
 
   it('lays no cap over another, and all of them inside the face', () => {
-    for (let i = 0; i < COCO_KEYS.length; i++) {
-      const a = COCO_KEYS[i];
-      expect(a.x).toBeGreaterThanOrEqual(0);
-      expect(a.x + a.span).toBeLessThanOrEqual(COCO_KEYS_COLS + 1e-9);
-      for (let j = i + 1; j < COCO_KEYS.length; j++) {
-        const b = COCO_KEYS[j];
-        const overlapX = a.x < b.x + b.span - 0.01 && b.x < a.x + a.span - 0.01;
-        const overlapY = a.row < b.row + 0.99 && b.row < a.row + 0.99;
-        expect(overlapX && overlapY, `${a.id} overlaps ${b.id}`).toBe(false);
-      }
+    expectClear(COCO_KEYS, COCO_KEYS_COLS);
+  });
+});
+
+function expectClear(keys: readonly CocoKeyDef[], cols: number): void {
+  for (let i = 0; i < keys.length; i++) {
+    const a = keys[i];
+    expect(a.x).toBeGreaterThanOrEqual(0);
+    expect(a.x + a.span).toBeLessThanOrEqual(cols + 1e-9);
+    for (let j = i + 1; j < keys.length; j++) {
+      const b = keys[j];
+      const overlapX = a.x < b.x + b.span - 0.01 && b.x < a.x + a.span - 0.01;
+      const overlapY = a.row < b.row + 0.99 && b.row < a.row + 0.99;
+      expect(overlapX && overlapY, `${a.id} overlaps ${b.id}`).toBe(false);
     }
+  }
+}
+
+// The legends and places are from a photograph, the cells from the matrix
+// table in keyboard.ts's header (Lomont's for the four added keys).
+describe('the Color Computer 3 keyboard', () => {
+  const find = (main: string) => COCO3_KEYS.find((k) => k.main === main)!;
+  const NAMED3: Record<string, readonly [number, number]> = {
+    ALT: [6, 3], CTRL: [6, 4], F1: [6, 5], F2: [6, 6], ENTER: [6, 0], CLEAR: [6, 1], BREAK: [6, 2], SHIFT: [6, 7],
+    '\u2191': [3, 3], '\u2193': [3, 4], '\u2190': [3, 5], '\u2192': [3, 6], '': [3, 7],
+  };
+
+  it('has 57 keys that between them press all 56 cells', () => {
+    expect(COCO3_KEYS.length).toBe(57);
+    expect(new Set(COCO3_KEYS.map((k) => k.cell.join(','))).size).toBe(56);
+  });
+
+  it('presses the matrix cell of every legend, and SHIFT with it types the shifted one', () => {
+    for (const key of COCO3_KEYS) {
+      const expected = NAMED3[key.main] ?? COCO_CHAR_KEYS[key.main]?.cell;
+      expect(expected, `no matrix cell for ${key.main}`).toBeDefined();
+      expect(key.cell, key.main).toEqual(expected);
+      if (key.shift) expect(COCO_CHAR_KEYS[key.shift], key.shift).toEqual({ cell: expected, shift: true });
+    }
+  });
+
+  it('sets the arrows in a diamond, and stands BREAK apart from the digits', () => {
+    const middle = (main: string) => find(main).x + find(main).span / 2;
+    expect(middle('\u2191')).toBe(middle('\u2193'));
+    expect(middle('\u2190') + middle('\u2192')).toBe(2 * middle('\u2191'));
+    expect(['\u2191', '\u2190', '\u2192', '\u2193'].map((k) => find(k).row)).toEqual([1, 2, 2, 3]);
+    expect(find('BREAK').x - (find('-').x + 1)).toBe(1);
+  });
+
+  it('lays no cap over another, and all of them inside the face', () => {
+    expectClear(COCO3_KEYS, COCO3_KEYS_COLS);
   });
 });
 

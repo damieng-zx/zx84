@@ -176,8 +176,8 @@ describe('PCW keyboard: pressing a cap the host cannot reach', () => {
 
 describe('PCW keyboard geometry', () => {
   const placed = placePcwKeys();
-  /** 1u on this face: a 40-unit pitch with a 3-unit gap between caps. */
-  const CAP_1U = 37;
+  /** 1u on this face: a 40-unit pitch with a 2-unit gap between caps. */
+  const CAP_1U = 38;
 
   it('places one box per cap, all inside the scene', () => {
     expect(placed).toHaveLength(PCW_KEYS.length);
@@ -192,7 +192,7 @@ describe('PCW keyboard geometry', () => {
   it('has no cap under 1u, and only RETURN taller than one', () => {
     for (const { key, box } of placed) {
       expect(box.width, key.id).toBeGreaterThanOrEqual(CAP_1U);
-      expect(box.height, key.id).toBe(key.id === 'return' ? 77 : CAP_1U);
+      expect(box.height, key.id).toBe(key.id === 'return' ? 78 : CAP_1U);
     }
   });
 
@@ -271,7 +271,7 @@ describe('PCW keyboard geometry', () => {
  */
 describe('PCW 9000-series keyboard geometry', () => {
   const placed = placePcw9Keys();
-  const CAP_1U = 37;
+  const CAP_1U = 38;
   /** A cap is one column left of the next: the blocks are further apart. */
   const BLOCK_GAP = 40;
 
@@ -289,7 +289,7 @@ describe('PCW 9000-series keyboard geometry', () => {
   it('has no cap under 1u, and only RETURN taller than one', () => {
     for (const { key, box } of placed) {
       expect(box.width, key.id).toBeGreaterThanOrEqual(CAP_1U);
-      expect(box.height, key.id).toBe(key.id === 'return' ? 77 : CAP_1U);
+      expect(box.height, key.id).toBe(key.id === 'return' ? 78 : CAP_1U);
     }
   });
 

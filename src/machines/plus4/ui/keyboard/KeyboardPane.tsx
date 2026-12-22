@@ -1,14 +1,22 @@
 /**
- * The Plus/4's keyboard: the shared breadbin-cap keyboard
- * (`shared/ui/cbm-keyboard`) on the running machine. The caps are the same 66
- * the 64 has, minus RESTORE (which is hardware on this board) and with the
- * function keys' shifted halves on the front face; the matrix they press is
- * `PLUS4_MATRIX`.
+ * The Plus/4's and the 16's keyboards: the shared Commodore keyboard
+ * (`shared/ui/cbm-keyboard`) with each machine's own keys, on the running machine.
  */
 
 import { CbmKeyboardPane } from '@/machines/shared/ui/cbm-keyboard/CbmKeyboardPane.tsx';
 import { activePlus4 } from '@/machines/plus4/ui/active.ts';
+import { isC16Model } from '@/machines/plus4/models.ts';
+import { currentModel } from '@/state/machine-state.ts';
+import { C16_FACE, PLUS4_FACE } from './layout.ts';
 
 export function KeyboardPane() {
-  return <CbmKeyboardPane active={activePlus4} label="Commodore Plus/4 keyboard" />;
+  const c16 = () => isC16Model(currentModel());
+  return (
+    <CbmKeyboardPane
+      active={activePlus4}
+      model={c16() ? 'c16' : 'plus4'}
+      face={c16() ? C16_FACE : PLUS4_FACE}
+      label={c16() ? 'Commodore 16 keyboard' : 'Commodore Plus/4 keyboard'}
+    />
+  );
 }

@@ -15,19 +15,21 @@
  */
 
 import { For, Show } from 'solid-js';
+import { OricPlate } from './OricPlate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { useOricKeyboard } from './keyboard-common.tsx';
 import type { OricKeyboardController } from './keyboard-common.tsx';
 import { isFunctCap, modelHasFunctKey } from './layout.ts';
 import { atmosDeck, oric1Deck, type PlacedOricKey } from './scene-geometry.ts';
 
-function OricKey(props: { placed: PlacedOricKey; keyboard: OricKeyboardController }) {
+function OricKey(props: { placed: PlacedOricKey; keyboard: OricKeyboardController; blank: boolean }) {
   const key = props.placed.key;
   const lines = (): string[] => key.main.split('\n');
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted={props.blank ? undefined : 'deep'}
       class={[
         'oric-key',
         `oric-key--${key.region}`,
@@ -58,19 +60,40 @@ export function KeyboardPane() {
   const keyboard = useOricKeyboard();
   const showFunct = modelHasFunctKey();
   const deck = showFunct ? atmosDeck() : oric1Deck();
+  // The Oric-1's top row of legends is printed above its caps, so its plate runs
+  // a little further up to hold them.
+  const plate = showFunct
+    ? deck.plate
+    : { ...deck.plate, y: deck.plate.y - 10, height: deck.plate.height + 10 };
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
       <KeyboardScene
         width={deck.scene.width}
         height={deck.scene.height}
         class={showFunct ? 'oric-keyboard oric-keyboard--atmos' : 'oric-keyboard oric-keyboard--oric1'}
+        surround={{
+          top: showFunct ? 46 : 58,
+          trim: (<>
+            <SceneElement
+              box={showFunct
+                ? { x: deck.scene.width - 112, y: 9, width: 92, height: 40 }
+                : { x: deck.scene.width - 122, y: 9, width: 92, height: 23 }}
+              class="case-plate"
+            >
+              <OricPlate atmos={showFunct} />
+            </SceneElement>
+            <Show when={!showFunct}>
+              <SceneElement box={{ x: 0, y: 40, width: deck.scene.width, height: 9 }} class="case-band oric1-lines" />
+            </Show>
+          </>),
+        }}
         label={showFunct ? 'Oric Atmos keyboard' : 'Oric-1 keyboard'}
       >
-        <SceneElement box={deck.plate} class="oric-plate" />
+        <CaseOpening boxes={[plate]} />
         <For each={deck.keys}>
           {(placed) => (
             <Show when={showFunct || !isFunctCap(placed.key)}>
-              <OricKey placed={placed} keyboard={keyboard} />
+              <OricKey placed={placed} keyboard={keyboard} blank={!showFunct} />
             </Show>
           )}
         </For>

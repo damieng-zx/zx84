@@ -6,7 +6,7 @@
 
 import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { useLynxKeyboard } from './keyboard-common.tsx';
 import type { LynxKeyboardController } from './keyboard-common.tsx';
 import {
@@ -17,16 +17,28 @@ import {
   type PlacedLynxKey,
 } from './scene-geometry.ts';
 
-/** The five squares scattered down the right of the badge, measured off the
- *  plate as `[tone, left%, top%, width%]`. Each is square — the CSS holds the
- *  aspect — so only the width is given. */
+/** The five squares on the badge, as `[colour, x, y, size]`. */
 const BADGE_TILES: readonly (readonly [string, number, number, number])[] = [
-  ['amber', 71.0, 38.2, 4.4],
-  ['salmon', 76.7, 35.3, 4.4],
-  ['green', 82.4, 45.4, 4.7],
-  ['red', 66.6, 54.0, 4.7],
-  ['blue', 72.0, 59.1, 9.1],
+  ['#e2213c', 131, 43, 16], ['#f3c42c', 145, 22, 16], ['#f08a2c', 168, 19, 16],
+  ['#21a583', 188, 34, 16], ['#1c62c8', 151, 53, 33],
 ];
+
+/** CAMPUTERS over LYNX, with the rule between them jumping to make the A. */
+function LynxBadge() {
+  return (
+    <svg viewBox="0 0 214 96" preserveAspectRatio="none" role="img" aria-label="CAMPUTERS LYNX">
+      <g fill="#f3f1ec">
+        <text x="16" y="40" font-family="'Arial Narrow', 'Roboto Condensed', Helvetica, Arial, sans-serif" font-size="21" font-weight="700" textLength="9.5" lengthAdjust="spacingAndGlyphs">C</text>
+        <text x="40" y="40" font-family="'Arial Narrow', 'Roboto Condensed', Helvetica, Arial, sans-serif" font-size="21" font-weight="700" textLength="75" lengthAdjust="spacingAndGlyphs">MPUTERS</text>
+        <text x="4" y="82" font-family="Rockwell, 'Roboto Slab', Georgia, serif" font-size="44" font-weight="700" textLength="113" lengthAdjust="spacingAndGlyphs">LYNX</text>
+      </g>
+      <path d="M0 45H22L30.5 23L40.5 52L45 45H129M205 45H214" fill="none" stroke="#f3f1ec" stroke-width="2.4" />
+      <For each={BADGE_TILES}>
+        {([colour, x, y, size]) => <rect x={x} y={y} width={size} height={size} rx="1.5" fill={colour} stroke="#f3f1ec" stroke-width="2" />}
+      </For>
+    </svg>
+  );
+}
 
 function LynxKey(props: { placed: PlacedLynxKey; keyboard: LynxKeyboardController }) {
   const key = props.placed.key;
@@ -34,6 +46,7 @@ function LynxKey(props: { placed: PlacedLynxKey; keyboard: LynxKeyboardControlle
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted="deep"
       class={[
         'lynx-key',
         `lynx-key--${key.region}`,
@@ -67,21 +80,9 @@ export function KeyboardPane() {
         label="Camputers Lynx keyboard"
       >
         <SceneElement box={LYNX_BADGE} class="lynx-badge">
-          <span class="lynx-badge__brand">CAMPUTERS</span>
-          <i class="lynx-badge__rule" />
-          <span class="lynx-badge__model">LYNX</span>
-          <For each={BADGE_TILES}>
-            {([tone, left, top, width]) => (
-              <i
-                class={`lynx-badge__tile lynx-badge__tile--${tone}`}
-                style={{ left: `${left}%`, top: `${top}%`, width: `${width}%` }}
-              />
-            )}
-          </For>
+          <LynxBadge />
         </SceneElement>
-        <For each={LYNX_WELLS}>
-          {(box) => <SceneElement box={box} class="lynx-well" />}
-        </For>
+        <CaseOpening boxes={LYNX_WELLS} />
         <For each={placeLynxKeys()}>
           {(placed) => <LynxKey placed={placed} keyboard={keyboard} />}
         </For>

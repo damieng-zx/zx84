@@ -1,5 +1,5 @@
 /**
- * The Color Computer 2's keyboard, cap by cap: legends, matrix cells and
+ * The Color Computer 2's and 3's keyboards, cap by cap: legends, matrix cells and
  * where each cap sits.
  *
  * Read off a photograph of a Colour Computer 2 (Wikimedia Commons, "TRS-80
@@ -24,7 +24,10 @@
  * SHIFTs are the one cell.
  */
 
-import { COCO_BREAK, COCO_CLEAR, COCO_ENTER, COCO_SHIFT, type CocoCell } from '@/machines/coco/keyboard.ts';
+import {
+  COCO3_ALT, COCO3_CTRL, COCO3_F1, COCO3_F2,
+  COCO_BREAK, COCO_CLEAR, COCO_ENTER, COCO_SHIFT, type CocoCell,
+} from '@/machines/coco/keyboard.ts';
 
 export type CocoKeyRegion = 'char' | 'arrow' | 'word' | 'break' | 'space';
 
@@ -35,6 +38,8 @@ export interface CocoKeyDef {
   readonly main: string;
   /** The shifted legend printed above it. */
   readonly shift?: string;
+  /** A second name printed above the main one, for the same key. */
+  readonly over?: string;
   readonly region: CocoKeyRegion;
   /** Left edge and row, in cap pitches (0 is the left edge of the 1 cap's
    *  pitch, so its centre is at 0.5); width in cap pitches. */
@@ -90,4 +95,56 @@ export const COCO_KEYS: readonly CocoKeyDef[] = [
 
 /** Width and height in cap pitches, keys only. */
 export const COCO_KEYS_COLS = LEFT + 13.5;
+/** The Color Computer 3's keys span more, from ALT to F2. */
+export const COCO3_KEYS_COLS = 14.5;
 export const COCO_KEYS_ROWS = 5;
+
+/**
+ * The Color Computer 3's 57 keys. It gains ALT, CTRL, F1 and F2, moves CLEAR
+ * beside @ and the arrows into a diamond, and names BREAK ESC as well.
+ *
+ * Read off a photograph taken from nearly overhead (Wikimedia Commons, "TRS-80
+ * Color Computer 3"). With each row scaled about the photo's vanishing line,
+ * every cap falls within 0.06 pitch of a quarter-pitch grid, so that is what
+ * these are. Here 0 is ALT's left edge; the 1 cap starts half a pitch in.
+ */
+const matrixCell = (main: string): CocoCell => {
+  const found = COCO_KEYS.find((key) => key.main === main);
+  if (!found) throw new Error(`No Color Computer 2 key: ${main}`);
+  return found.cell;
+};
+
+function row3(r: number, x: number, caps: readonly (readonly [string, string?])[]): CocoKeyDef[] {
+  return caps.map(([main, shift], i) => ({
+    id: `c3-${r}-${i}`, cell: matrixCell(main === '0' ? '\u00d8' : main), main, shift, region: 'char', x: x + i, row: r, span: 1,
+  }));
+}
+
+const special3 = (id: string, cell: CocoCell, main: string, region: CocoKeyRegion, x: number, r: number, span = 1, over?: string): CocoKeyDef =>
+  ({ id: `c3-${id}`, cell, main, region, x, row: r, span, over });
+
+const letters = (text: string) => [...text].map((ch) => [ch] as const);
+
+export const COCO3_KEYS: readonly CocoKeyDef[] = [
+  ...row3(0, 0.5, [
+    ['1', '!'], ['2', '"'], ['3', '#'], ['4', '$'], ['5', '%'], ['6', '&'], ['7', "'"], ['8', '('], ['9', ')'],
+    ['0'], [':', '*'], ['-', '='],
+  ]),
+  special3('break', COCO_BREAK, 'BREAK', 'break', 13.5, 0, 1, 'ESC'),
+  special3('alt', COCO3_ALT, 'ALT', 'word', 0, 1),
+  ...row3(1, 1, letters('QWERTYUIOP@')),
+  special3('clear', COCO_CLEAR, 'CLEAR', 'word', 12, 1),
+  special3('up', matrixCell('\u21e7'), '\u2191', 'arrow', 13, 1),
+  special3('ctrl', COCO3_CTRL, 'CTRL', 'word', 0.25, 2),
+  ...row3(2, 1.25, [...letters('ASDFGHJKL'), [';', '+']]),
+  special3('enter', COCO_ENTER, 'ENTER', 'word', 11.25, 2, 1.25),
+  special3('left', matrixCell('\u21e6'), '\u2190', 'arrow', 12.5, 2),
+  special3('right', matrixCell('\u21e8'), '\u2192', 'arrow', 13.5, 2),
+  special3('lshift', COCO_SHIFT, 'SHIFT', 'word', 0.5, 3, 1.25),
+  ...row3(3, 1.75, [...letters('ZXCVBNM'), [',', '<'], ['.', '>'], ['/', '?']]),
+  special3('rshift', COCO_SHIFT, 'SHIFT', 'word', 11.75, 3, 1.25),
+  special3('down', matrixCell('\u21e9'), '\u2193', 'arrow', 13, 3),
+  special3('space', matrixCell(''), '', 'space', 2.75, 4, 8),
+  special3('f1', COCO3_F1, 'F1', 'word', 12.5, 4),
+  special3('f2', COCO3_F2, 'F2', 'word', 13.5, 4),
+];

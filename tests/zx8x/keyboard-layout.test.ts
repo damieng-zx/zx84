@@ -157,3 +157,18 @@ describe('legends module', () => {
     expect(rowsForModel('ts1000')).toBe(ZX81_ROWS);
   });
 });
+
+// Read off a close photograph of a ZX80's membrane.
+describe('ZX80 legends', () => {
+  const legend = (main: string) => ZX80_ROWS.flat().find((k) => k.main === main);
+
+  it('prints the shift functions of the number row', () => {
+    expect(ZX80_ROWS[0].map((k) => k.capFn)).toEqual(
+      ['NOT', 'AND', 'THEN', 'TO', '←', '↓', '↑', '→', 'HOME', 'RUBOUT'],
+    );
+  });
+
+  it('prints CONT on T, and the short forms GOTO, GOSUB and RET', () => {
+    expect(['T', 'G', 'V', 'B'].map((k) => legend(k)?.keyword)).toEqual(['CONT', 'GOTO', 'GOSUB', 'RET']);
+  });
+});

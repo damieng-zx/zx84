@@ -166,7 +166,8 @@ const ZX81_LEGENDS: Record<string, Legend> = {
   SPACE: { keyword: 'BREAK', shift: '£' }, // BREAK white above; £ on the cap
 };
 
-// ── ZX80 — best-effort. Integer 4K BASIC, reshuffled keywords, no FUNCTION
+// ── ZX80 — read off a close photograph of the membrane (Wikimedia Commons,
+// "Sinclair ZX80 (RetroMadrid 2017)"). Integer 4K BASIC, reshuffled keywords, no FUNCTION
 // mode; shifted letter keys carry block graphics (shown as a grey swatch). ─────
 const ZX80_LEGENDS: Record<string, Legend> = {
   '1': { capFn: 'NOT' },
@@ -177,13 +178,13 @@ const ZX80_LEGENDS: Record<string, Legend> = {
   '6': { capFn: '↓' },
   '7': { capFn: '↑' },
   '8': { capFn: '→' },
-  '9': {}, // UNCERTAIN: source unclear; the ZX80 has no GRAPHICS mode
+  '9': { capFn: 'HOME' },
   '0': { capFn: 'RUBOUT' },
   Q: { keyword: 'NEW', graphic: LEFT },
   W: { keyword: 'LOAD', graphic: BOT },
   E: { keyword: 'SAVE', graphic: TL },
   R: { keyword: 'RUN', graphic: TR },
-  T: { graphic: CHK_BOT }, // UNCERTAIN keyword: source shows none on T
+  T: { keyword: 'CONT', graphic: CHK_BOT },
   Y: { keyword: 'REM', shift: '"' },
   U: { keyword: 'IF', shift: '$' },
   I: { keyword: 'INPUT', shift: '(' },
@@ -193,7 +194,7 @@ const ZX80_LEGENDS: Record<string, Legend> = {
   S: { keyword: 'STOP', graphic: DIAG_TRBL },
   D: { keyword: 'DIM', graphic: BL },
   F: { keyword: 'FOR', graphic: BR },
-  G: { keyword: 'GO TO', graphic: CHK_TOP },
+  G: { keyword: 'GOTO', graphic: CHK_TOP },
   H: { keyword: 'POKE', shift: '**' },
   J: { keyword: 'RAND', shift: '−' },
   K: { keyword: 'LET', shift: '+' },
@@ -201,8 +202,8 @@ const ZX80_LEGENDS: Record<string, Legend> = {
   Z: { shift: ':' },
   X: { keyword: 'CLEAR', shift: ';' },
   C: { keyword: 'CLS', shift: '?' },
-  V: { keyword: 'GO SUB', shift: '/' },
-  B: { keyword: 'RETURN', shift: 'OR' },
+  V: { keyword: 'GOSUB', shift: '/' },
+  B: { keyword: 'RET', shift: 'OR' },
   N: { keyword: 'NEXT', shift: '<' },
   M: { shift: '>' },
   '.': { shift: ',' },

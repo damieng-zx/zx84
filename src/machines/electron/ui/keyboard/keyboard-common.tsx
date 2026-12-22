@@ -8,20 +8,17 @@ import { ELECTRON_KEYS, type ElectronKeyDef } from './layout.ts';
 
 const cellId = (column: number, row: number): number => (column << 2) | row;
 
-export type ElectronLed = 'motor' | 'caps';
-
 export interface ElectronKeyboardController {
   isDown(key: ElectronKeyDef): boolean;
   onDown(key: ElectronKeyDef): void;
   onUp(key: ElectronKeyDef): void;
-  /** Whether an indicator lamp (cassette motor / caps lock) is lit. */
-  ledOn(led: ElectronLed): boolean;
+  /** Whether the CAPS LOCK lamp, the machine's only one, is lit. */
+  capsLockOn(): boolean;
 }
 
 export function useElectronKeyboard(): ElectronKeyboardController {
   const [pressed, setPressed] = createSignal<ReadonlySet<number>>(new Set());
   const [capsLed, setCapsLed] = createSignal(false);
-  const [motorLed, setMotorLed] = createSignal(false);
   const held = new Set<number>();
   const keyboard = () => activeElectron()?.keyboard ?? null;
 
@@ -51,7 +48,6 @@ export function useElectronKeyboard(): ElectronKeyboardController {
       const m = activeElectron();
       const kb = keyboard();
       setCapsLed(m?.ula.capsLock ?? false);
-      setMotorLed(m?.ula.cassMotor ?? false);
       const next = new Set<number>();
       if (kb) {
         for (const key of ELECTRON_KEYS) {
@@ -75,7 +71,5 @@ export function useElectronKeyboard(): ElectronKeyboardController {
     });
   });
 
-  const ledOn = (led: ElectronLed): boolean => led === 'caps' ? capsLed() : motorLed();
-
-  return { isDown, onDown, onUp, ledOn };
+  return { isDown, onDown, onUp, capsLockOn: capsLed };
 }

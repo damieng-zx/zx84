@@ -11,12 +11,16 @@
 import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { TimexPlate } from '@/machines/shared/ui/sinclair-lettering.tsx';
 import { Block, useKeyboard, type KeyboardController } from './keyboard-common.tsx';
 import {
   TC2048_ROWS,
   TS2068_ROWS,
   TC2048_SCENE,
+  TIMEX_BAND,
+  TIMEX_DECK,
   placeTc2048Rows,
+  timexRules,
   type PlacedTc2048Key,
   type TimexKeyboardFace,
 } from './tc2048-keyboard.ts';
@@ -35,8 +39,6 @@ function Tc2048Key(props: { placed: PlacedTc2048Key; kbd: KeyboardController }) 
   const kind = () => d().kind;
   return (
     <>
-      <SceneElement box={props.placed.cell} class="tck-cell" ariaHidden>{' '}</SceneElement>
-
       <SceneElement box={props.placed.above} class="tck-above">
         {/* Every number key keeps its colour line, blank on 8 and 9, so the commands line up. */}
         <Show when={kind() === 'num'}>
@@ -92,6 +94,40 @@ function Tc2048Key(props: { placed: PlacedTc2048Key; kbd: KeyboardController }) 
   );
 }
 
+/** The plate behind the keys and the lines ruled on it. */
+function Plate(props: { placed: readonly PlacedTc2048Key[] }) {
+  const { x, y, width, height } = TIMEX_DECK;
+  const rules = timexRules(props.placed);
+  const path = [
+    ...rules.across.map((line) => `M${x} ${line}H${x + width}`),
+    ...rules.down.map((line) => `M${line.x} ${line.top}V${line.bottom}`),
+  ].join('');
+  return (
+    <SceneElement box={TIMEX_DECK} class="tck-plate" ariaHidden>
+      <svg viewBox={`${x} ${y} ${width} ${height}`}>
+        <rect class="tck-plate__deck" x={x} y={y} width={width} height={height} rx="3" />
+        <path class="tck-plate__band" d={`M${x} ${TIMEX_BAND}V${y + 3}Q${x} ${y} ${x + 3} ${y}H${x + width - 3}Q${x + width} ${y} ${x + width} ${y + 3}V${TIMEX_BAND}Z`} />
+        <path class="tck-plate__rules" d={path} />
+        <path class="tck-plate__ticks" d={rules.down.filter((line) => line.bottom === TIMEX_BAND).map((line) => `M${line.x} ${line.top}V${line.bottom}`).join('')} />
+        <rect class="tck-plate__edge" x={x} y={y} width={width} height={height} rx="3" />
+      </svg>
+    </SceneElement>
+  );
+}
+
+/** "PERSONAL COLOR COMPUTER" under red, green and blue bars; the 2048 says PAL. */
+function ColourSwatch(props: { pal: boolean }) {
+  return (
+    <SceneElement box={{ x: 14, y: 228, width: 124, height: 18 }} class="tck-swatch">
+      <Show when={props.pal}><b>PAL</b></Show>
+      <span>
+        <i /><i /><i />
+        <small>PERSONAL COLOR COMPUTER</small>
+      </span>
+    </SceneElement>
+  );
+}
+
 function KeyboardTimex(props: { face: TimexKeyboardFace }) {
   const kbd = useKeyboard();
   const is2068 = props.face === 'ts2068';
@@ -103,8 +139,20 @@ function KeyboardTimex(props: { face: TimexKeyboardFace }) {
         height={TC2048_SCENE.height}
         unit={TC2048_SCENE.unit}
         class={is2068 ? 'tck-bezel tck-bezel--2068' : 'tck-bezel'}
+        surround={{
+          top: 26,
+          trim: (
+            <SceneElement
+              box={{ x: 12, y: 6, width: is2068 ? 172 : 187, height: 14.4 }}
+            >
+              <TimexPlate model={is2068 ? '2068' : '2048'} />
+            </SceneElement>
+          ),
+        }}
         label={is2068 ? 'Timex 2068 keyboard' : 'Timex Computer 2048 keyboard'}
       >
+        <Plate placed={keys} />
+        <ColourSwatch pal={!is2068} />
         <For each={keys}>{(placed) => <Tc2048Key placed={placed} kbd={kbd} />}</For>
       </KeyboardScene>
     </Pane>

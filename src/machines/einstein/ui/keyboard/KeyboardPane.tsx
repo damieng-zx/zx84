@@ -5,7 +5,8 @@
 
 import { For, Match, Show, Switch } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { currentModel } from '@/state/machine-state.ts';
 import { useEinsteinKeyboard } from './keyboard-common.tsx';
 import type { EinsteinKeyboardController } from './keyboard-common.tsx';
@@ -33,6 +34,7 @@ function EinsteinKey(props: {
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted="deep"
       hitClip={props.placed.hitClip}
       class={[
         `${props.prefix}-key`,
@@ -60,6 +62,17 @@ function EinsteinKey(props: {
   );
 }
 
+/** The white label at the bottom left of the TC-01's case. */
+function EinsteinLabel() {
+  return (
+    <svg viewBox="0 0 104 20" role="img" aria-label="TATUNG Einstein">
+      <rect x=".3" y=".3" width="103.4" height="19.4" fill="#fbfaf7" stroke="#8b8b88" stroke-width=".6" />
+      <text x="52" y="16.4" text-anchor="middle" fill="#17171a" font-family="'Bodoni MT', Didot, 'Century Schoolbook', Georgia, serif" font-size="19" font-weight="700" textLength="70" lengthAdjust="spacingAndGlyphs">Einstein</text>
+      <text x="37" y="4.8" fill="#17171a" font-family="Helvetica, Arial, sans-serif" font-size="3.6" font-weight="700" textLength="17">TATUNG</text>
+    </svg>
+  );
+}
+
 function Tc01Keyboard() {
   const keyboard = useEinsteinKeyboard();
   return (
@@ -70,6 +83,10 @@ function Tc01Keyboard() {
       class="tc01-keyboard"
       label="Tatung Einstein TC-01 keyboard"
     >
+      <SceneElement box={{ x: 14, y: 214, width: 104, height: 20 }} class="case-plate">
+        <EinsteinLabel />
+      </SceneElement>
+      <CaseOpening boxes={openingsFor(placeTc01Keys().map((placed) => placed.box))} />
       <For each={placeTc01Keys()}>
         {(placed) => (
           <EinsteinKey placed={placed} keyboard={keyboard} prefix="tc01" />
@@ -100,8 +117,14 @@ function E256Keyboard() {
           )}
         </For>
       </SceneElement>
-      <SceneElement box={E256_CURSOR_WELL} class="e256-cursor-well" />
-
+      <CaseOpening
+        boxes={[
+          ...openingsFor(placeE256Keys()
+            .filter((placed) => placed.key.region !== 'cursor')
+            .map((placed) => placed.box)),
+          E256_CURSOR_WELL,
+        ]}
+      />
       <For each={placeE256Keys()}>
         {(placed) => (
           <EinsteinKey
