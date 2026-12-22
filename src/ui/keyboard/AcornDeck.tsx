@@ -11,7 +11,7 @@
 
 import { For, Index, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import type { DeckKeyDef } from './deck-layout.ts';
 import {
   DECK_BADGE_BOX, DECK_PLATE_BOX, DECK_SCENE, placeDeckKeys, type PlacedDeckKey,
@@ -30,6 +30,7 @@ function DeckKey(props: { placed: PlacedDeckKey; driver: DeckDriver }) {
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted="tall"
       class={`atom-key atom-key--${key.region}${key.shift ? ' atom-key--shifted' : ''}`}
       pressed={props.driver.isDown(key)}
       label={key.main.replace('\n', ' ') || 'SPACE'}
@@ -50,8 +51,8 @@ function DeckKey(props: { placed: PlacedDeckKey; driver: DeckDriver }) {
 
 export function AcornDeck(props: {
   driver: DeckDriver;
-  /** Printed on the badge beside the space bar. */
-  badge: string;
+  /** Printed on the plate beside the space bar, the first word bold. */
+  badge?: string;
   /** Accessible name of the deck. */
   label: string;
 }) {
@@ -65,12 +66,14 @@ export function AcornDeck(props: {
         class="atom-keyboard"
         label={props.label}
       >
-        <SceneElement box={DECK_PLATE_BOX} class="atom-plate" />
+        <CaseOpening boxes={[DECK_PLATE_BOX]} />
         <For each={placeDeckKeys()}>
           {(placed) => <DeckKey placed={placed} driver={props.driver} />}
         </For>
         <SceneElement box={DECK_BADGE_BOX} class="atom-badge">
-          {props.badge}
+          <Show when={props.badge} fallback={<><i /><i /><i class="lit" /></>}>
+            {(badge) => <><b>{badge().split(' ')[0]}</b>{badge().split(' ').slice(1).join(' ')}</>}
+          </Show>
         </SceneElement>
       </KeyboardScene>
     </Pane>

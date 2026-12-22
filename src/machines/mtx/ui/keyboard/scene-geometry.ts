@@ -21,7 +21,7 @@ export interface PlacedMtxKey {
 }
 
 const PITCH = 40;
-const GAP = 6;
+const GAP = 2;
 const CAP = PITCH - GAP;
 
 const NUMBER_Y = 46;

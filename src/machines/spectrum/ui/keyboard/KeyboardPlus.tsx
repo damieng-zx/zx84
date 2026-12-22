@@ -16,18 +16,23 @@
  * CAPS/SYMBOL-SHIFT combos on the real matrix (DELETE = CAPS+0, ← = CAPS+5,
  * ; = SYM+O, …). The mode keys latch: CAPS/SYMBOL SHIFT are one-shots; EXTEND
  * MODE, GRAPH and CAPS LOCK hold until clicked again. ENTER is the L-shaped
- * Sinclair return key, drawn as a single SVG "boot" outline (see bootPath).
+ * Sinclair return key, one cap clipped to a "boot" outline.
  */
 
-import { For, Show, createUniqueId } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { currentModel } from '@/state/machine-state.ts';
 import { machineDescriptor } from '@/state/machine-caps.ts';
+import type { MachineModel } from '@/models.ts';
 import {
   POS, CS, SS, Block, useKeyboard,
   type KeyboardController, type LatchMode,
 } from './keyboard-common.tsx';
 import { lettersFor, numbersFor } from './keyboard-common.tsx';
+import { SinclairWordmark } from '@/machines/shared/ui/sinclair-lettering.tsx';
+import { DishDefs, DishedCap } from './DishedCap.tsx';
+import { PlusModelName } from './plus-model-name.tsx';
 import { plus2KeepsRed, plus2KeyWidth, PLUS2_KEYWORDS, PLUS2_DEDICATED_SYMBOLS } from './plus2-legends.ts';
 import {
   hardScene,
@@ -74,54 +79,26 @@ const arrow = (g: string, positions: [number, number][]): PKey => ({ variant: 'a
 // +2 cursor-key glyph → chevron direction (the sparse face draws a CSS chevron).
 const CHEV: Record<string, string> = { '←': 'left', '→': 'right', '↑': 'up', '↓': 'down' };
 
-// Toastrack cursor caps print a big open (outline) arrow glyph.
-const OUTLINE_ARROW: Record<string, string> = { '←': '⇦', '→': '⇨', '↑': '⇧', '↓': '⇩' };
+// The toastrack's cursor caps print a big open arrow, drawn pointing right.
+const ARROW_ANGLE: Record<string, number> = { '←': 180, '→': 0, '↑': -90, '↓': 90 };
 
-// The L-shaped ("boot") Sinclair ENTER is one scene key and one SVG outline.
+/** Words the toastrack shortens to fit its caps, as printed on a real one. */
+const TOASTRACK_PRINT: Record<string, string> = {
+  MAGENTA: 'MGNTA', RESTORE: 'RESTR', 'SCREEN $': 'SCRN$', INVERSE: 'INVERS',
+  'STR $': 'STR$', 'CHR $': 'CHR$', 'VAL $': 'VAL$', 'INKEY $': 'INKEY$',
+  'L PRINT': 'LPRINT', 'L LIST': 'LLIST',
+};
+const printed = (word: string | undefined) => (word ? TOASTRACK_PRINT[word] ?? word : undefined);
+
+// The L-shaped ("boot") Sinclair ENTER is one scene key.
 // Its measured hit region spans the stem in row 2 and the wider foot in row 3.
 const ENTER: PKey = { variant: 'enter', label: 'ENTER', positions: [POS.ENTER], w: 1 };
 
-// Boot geometry in "design pixels" (each ×--pu1 in CSS, so it scales with the
-// display scale). The two faces differ only in unit pitch (48 vs 49) and row gap
-// (2 vs 4); see the metrics table in the keyboard CSS.
-interface BootMetrics { Wf: number; H: number; footTop: number; N: number; r: number }
-const BOOT_TOASTRACK: BootMetrics = { Wf: 82, H: 94, footTop: 48, N: 36, r: 3 };
-const BOOT_SPARSE: BootMetrics = { Wf: 82.75, H: 96, footTop: 50, N: 36.75, r: 3 };
-
-// One continuous outline of the boot, clockwise from the top of the stem. Five
-// rounded outer corners (arc sweep 1) and the single rounded inner corner at the
-// notch (sweep 0). Coordinates are viewBox units = design pixels.
-function bootPath(m: BootMetrics): string {
-  const { Wf, H, footTop, N, r } = m;
-  return [
-    `M ${N + r} 0`,
-    `L ${Wf - r} 0`, `A ${r} ${r} 0 0 1 ${Wf} ${r}`,        // stem/foot top-right
-    `L ${Wf} ${H - r}`, `A ${r} ${r} 0 0 1 ${Wf - r} ${H}`, // bottom-right
-    `L ${r} ${H}`, `A ${r} ${r} 0 0 1 0 ${H - r}`,          // bottom-left
-    `L 0 ${footTop + r}`, `A ${r} ${r} 0 0 1 ${r} ${footTop}`, // foot top-left
-    `L ${N - r} ${footTop}`, `A ${r} ${r} 0 0 0 ${N} ${footTop - r}`, // inner notch corner
-    `L ${N} ${r}`, `A ${r} ${r} 0 0 1 ${N + r} 0`,          // stem top-left
-    'Z',
-  ].join(' ');
-}
-
-// The boot's up-facing edges (stem top + the foot overhang's top ledge). A light
-// hairline here 1px inside the outline is the ENTER's version of every cap's
-// `inset 0 1px 0` top highlight, so the L reads as a raised keycap.
-function bootHighlight(m: BootMetrics): string {
-  const { Wf, footTop, N, r } = m;
-  return [
-    `M ${N + r} 1`, `L ${Wf - r} 1`,                        // stem top ledge
-    `M ${r} ${footTop + 1}`, `L ${N - r} ${footTop + 1}`,   // foot overhang top ledge
-  ].join(' ');
-}
-
-// The boot's down-facing bottom edge — a softer dark line matching the caps'
-// `inset 0 -2px 3px` bottom shadow.
-function bootShadow(m: BootMetrics): string {
-  const { Wf, H, r } = m;
-  return [`M ${r} ${H - 1}`, `L ${Wf - r} ${H - 1}`].join(' ');
-}
+// The ENTER outline in design units: the foot's width, the overall height, where
+// the foot starts and how far in the stem is. The two faces differ only in pitch.
+interface BootMetrics { Wf: number; H: number; footTop: number; N: number }
+const BOOT_TOASTRACK: BootMetrics = { Wf: 82, H: 94, footTop: 48, N: 36 };
+const BOOT_SPARSE: BootMetrics = { Wf: 83.75, H: 94, footTop: 48, N: 36.75 };
 
 /** Build all five keyboard rows for a given locale. */
 function buildRows(locale: import('@/machines/machine.ts').MachineLocale) {
@@ -182,43 +159,35 @@ function KeyBody(props: { k: PKey; sparse?: boolean }) {
   // is abbreviated to SYM SHIFT.
   const labelText = () => {
     const l = k.label ?? '';
-    if (!props.sparse) return l;
+    // The toastrack does the same with CAPS SHIFT alone.
+    if (!props.sparse) return l === 'CAPS\nSHIFT' ? 'CAPS SHIFT' : l;
     if (k.variant === 'mod' && l.startsWith('SYMBOL')) return 'SYMB\nSHIFT';
     if ((k.variant === 'mod' && l.startsWith('CAPS')) || l === 'EXTEND\nMODE') return l.replace('\n', ' ');
     return l;
   };
   return (
     <>
-      {/* Full 128K/+ legends — all printed white on the toastrack. */}
-      {/* Number caps stack like the letters: colour name, extended keyword, the
-          block-graphic swatch and symbol-shift token together on one row, then
-          the digit (e.g. 1 → BLUE / DEF FN / ▘! / 1). Keys with no colour (8, 9)
-          keep a blank top line so every digit lines up. */}
-      <Show when={k.variant === 'num' && !props.sparse}>
-        <span class="pk-stack">
-          <span class="pk-leg">{k.color ?? ' '}</span>
-          <span class="pk-leg">{k.ext}</span>
-          <span class="pk-leg pk-numrow">
-            <Show when={k.block}>{(n) => <Block n={n()} class="pk-block-inline" />}</Show>
-            <span>{k.red}</span>
-          </span>
-          <span class="pk-leg pk-leg--main">{k.main}</span>
-        </span>
-      </Show>
-
-      {/* Each legend on its own line, top to bottom: extended keyword,
-          extended+symbol-shift keyword, K-mode keyword, symbol-shift token,
-          then the main glyph (e.g. Q → SIN / ASN / PLOT / <= / Q). O/P/N/M
-          leave the symbol-shift line blank (their token — ; " , . — has its own
-          dedicated key) so every cap keeps five rows and the glyphs line up. */}
-      <Show when={k.variant === 'letter' && !props.sparse}>
-        <span class="pk-stack">
-          <span class="pk-leg">{k.green}</span>
-          <span class="pk-leg">{k.ess}</span>
-          <span class="pk-leg">{k.word}</span>
-          <span class="pk-leg">{PLUS2_DEDICATED_SYMBOLS.has(k.red ?? '') ? ' ' : k.red}</span>
-          <span class="pk-leg pk-leg--main">{k.main}</span>
-        </span>
+      {/* The toastrack prints everything white. The two extended keywords are
+          on the flat of the cap, above the dish; in it are the keyword and the
+          symbol-shift token, or on a digit the block graphic and the token,
+          over the main glyph. O/P/N/M have no token: theirs (; " , .) have
+          their own keys. */}
+      <Show when={(k.variant === 'num' || k.variant === 'letter') && !props.sparse}>
+        <span class="pk-leg pk-leg--1">{printed(k.color ?? k.green)}</span>
+        <span class="pk-leg pk-leg--2">{printed(k.ext ?? k.ess)}</span>
+        <Show
+          when={k.variant === 'num'}
+          fallback={<>
+            <span class="pk-leg pk-leg--3">{printed(k.word)}</span>
+            <Show when={k.red && !PLUS2_DEDICATED_SYMBOLS.has(k.red)}>
+              <span class="pk-leg pk-leg--4" classList={{ 'pk-leg--symbol': !/[A-Z]/.test(k.red!) }}>{k.red}</span>
+            </Show>
+          </>}
+        >
+          <Show when={k.block}>{(n) => <Block n={n()} class="pk-block-inline" />}</Show>
+          <span class="pk-leg pk-leg--token">{k.red}</span>
+        </Show>
+        <span class="pk-leg pk-leg--main">{k.main === '0' ? '\u00d8' : k.main}</span>
       </Show>
 
       {/* Sparse grey +2 legends: the symbol-shift token (and any surviving
@@ -238,12 +207,14 @@ function KeyBody(props: { k: PKey; sparse?: boolean }) {
       </Show>
 
       <Show when={k.variant === 'sym'}>
-        <span class="pk-glyph">{k.main}</span>
+        <span class="pk-glyph" classList={{ 'pk-glyph--quote': k.main === '"' }}>{k.main}</span>
       </Show>
 
       {/* Toastrack cursor keys: big white outline arrows. */}
       <Show when={k.variant === 'arrow' && !props.sparse}>
-        <span class="pk-glyph pk-arrow">{OUTLINE_ARROW[k.main ?? '']}</span>
+        <svg class="pk-arrow" viewBox="-10 -10 20 20" aria-hidden="true">
+          <path d="M-9 -3.2H1V-7L9 0L1 7V3.2H-9Z" transform={`rotate(${ARROW_ANGLE[k.main ?? ''] ?? 0})`} />
+        </svg>
       </Show>
 
       {/* +2 cursor keys are chevrons, not full arrows. */}
@@ -260,39 +231,10 @@ function KeyBody(props: { k: PKey; sparse?: boolean }) {
   );
 }
 
-// A rounded-rect keycap drawn with the same recipe as the ENTER boot (gradient
-// fill + top-highlight + bottom-shadow + drop shadow), so every cap — rectangles
-// and the boot — shares one rendering path. The viewBox matches the key's own
-// unit size, so preserveAspectRatio="none" scales it uniformly and the corner
-// radius stays circular at any key width.
-function RectCap(props: { w: number; sparse?: boolean }) {
-  const gradId = createUniqueId();
-  const W = () => (props.sparse ? props.w * 49 - 3 : props.w * 48 - 2); // design-px width
-  const H = 46, r = 3;
-  return (
-    <svg class="pk-cap-svg" viewBox={`0 0 ${W()} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop class="pk-cap-g0" offset="0" />
-          <stop class="pk-cap-g1" offset="0.45" />
-          <stop class="pk-cap-g2" offset="1" />
-        </linearGradient>
-      </defs>
-      <rect class="pk-cap-rect" x="0.5" y="0.5" width={W() - 1} height={H - 1} rx={r} ry={r} fill={`url(#${gradId})`} vector-effect="non-scaling-stroke" />
-      <line class="pk-cap-hi" x1={r} y1="1.5" x2={W() - r} y2="1.5" vector-effect="non-scaling-stroke" />
-      <line class="pk-cap-lo" x1={r} y1={H - 1.5} x2={W() - r} y2={H - 1.5} vector-effect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 function PCell(props: { placed: PlacedHardKey<PKey>; kbd: KeyboardController; sparse?: boolean }) {
   const k = props.placed.key;
   const pressed = () => props.kbd.isDown(k.positions);
   const boot = () => (props.sparse ? BOOT_SPARSE : BOOT_TOASTRACK);
-  const gradId = createUniqueId();
-  const wUnits = () => (props.sparse ? plus2KeyWidth(k.variant, k.label, k.w ?? 1) : (k.w ?? 1));
-  // Every cap draws an SVG except the boot ENTER, which owns its own path.
-  const svgCap = () => k.variant !== 'enter';
   const hitClip = () => {
     if (k.variant !== 'enter') return undefined;
     const m = boot();
@@ -303,38 +245,37 @@ function PCell(props: { placed: PlacedHardKey<PKey>; kbd: KeyboardController; sp
   return (
     <SceneKey
       box={props.placed.cap}
-      class={`pk-key pk-key--${k.variant}${k.redLabel ? ' pk-key--red' : ''}`}
+      sculpted={props.sparse ? 'low' : undefined}
+      class={`pk-key pk-key--${k.variant}${k.redLabel ? ' pk-key--red' : ''}${props.sparse ? '' : ' pk-key--dished'}`}
       pressed={pressed()}
       label={(k.label ?? k.main ?? (k.variant === 'space' ? 'SPACE' : '')).replace('\n', ' ')}
       hitClip={hitClip()}
       onDown={() => props.kbd.onDown(k.positions, k.latch)}
       onUp={() => props.kbd.onUp(k.positions, k.latch)}
     >
-      {/* An SVG rounded-rect cap behind the (unchanged HTML) label. */}
-      <Show when={svgCap()}><RectCap w={wUnits()} sparse={props.sparse} /></Show>
-      {/* The L-shaped ENTER renders as one SVG boot (overflowing the 1u stem cell
-          down and left into row 3); every other key renders its normal cap. */}
+      <Show when={!props.sparse}>
+        <DishedCap
+          width={props.placed.cap.width}
+          height={props.placed.cap.height}
+          boot={k.variant === 'enter' ? {
+            width: boot().Wf, height: boot().H, footTop: boot().footTop, stem: boot().N,
+          } : undefined}
+        />
+      </Show>
       <Show when={k.variant === 'enter'} fallback={<KeyBody k={k} sparse={props.sparse} />}>
-        <svg class="pk-enter-svg" viewBox={`0 0 ${boot().Wf} ${boot().H}`} preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            {/* The boot is double-height, so its mid stop sits lower than a normal
-                cap's 0.45 — otherwise the mid-tone lands up at the stem and the
-                foot reads darker than the single-height caps beside it. */}
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop class="pk-enter-g0" offset="0" />
-              <stop class="pk-enter-g1" offset="0.75" />
-              <stop class="pk-enter-g2" offset="1" />
-            </linearGradient>
-          </defs>
-          <path class="pk-enter-shape" fill={`url(#${gradId})`} vector-effect="non-scaling-stroke" d={bootPath(boot())} />
-          <path class="pk-enter-hi" vector-effect="non-scaling-stroke" d={bootHighlight(boot())} />
-          <path class="pk-enter-lo" vector-effect="non-scaling-stroke" d={bootShadow(boot())} />
-        </svg>
         <span class="pk-enter-label">{k.label}</span>
       </Show>
     </SceneKey>
   );
 }
+
+/** The name on Sinclair's and Amstrad's cases. The clones share the face, not the name. */
+const BADGES: Partial<Record<MachineModel, 'toastrack' | { plus: string }>> = {
+  zx128k: 'toastrack',
+  zx128kplus2: { plus: '2' },
+  zx128kplus2a: { plus: '2A' },
+  zx128kplus3: { plus: '3' },
+};
 
 /**
  * The hard-key + / 128K keyboard. With `sparse` it renders the stripped-down
@@ -350,6 +291,49 @@ export function KeyboardPlus(props: { sparse?: boolean; amstrad?: boolean }) {
   const widthOf = (key: PKey) =>
     props.sparse ? plus2KeyWidth(key.variant, key.label, key.w ?? 1) : (key.w ?? 1);
   const keys = () => placeHardRows(rows(), face(), widthOf);
+  const surround = () => {
+    const badge = BADGES[currentModel()];
+    if (!badge) return undefined;
+    if (badge !== 'toastrack') {
+      return {
+        top: 32,
+        trim: (
+          <>
+            <SceneElement box={{ x: 14, y: 7, width: 130, height: 18 }} class="case-badge">
+              <SinclairWordmark />
+            </SceneElement>
+            <SceneElement
+              box={{ x: metrics().width - 214, y: 7, width: 200, height: 18 }}
+              class="case-badge sinclair-badge--end"
+            >
+              <PlusModelName figure={badge.plus} />
+            </SceneElement>
+          </>
+        ),
+      };
+    }
+    // The 128's "128K" and stripes are beside the keys on its case, at the lower
+    // right; there is no case drawn there, so they end the line of the name.
+    return {
+      top: 44,
+      trim: (
+        <>
+          <SceneElement box={{ x: 14, y: 6, width: 160, height: 22 }} class="case-badge toastrack-badge">
+            <SinclairWordmark />
+          </SceneElement>
+          <SceneElement box={{ x: 13, y: 30, width: 160, height: 11 }} class="case-badge toastrack-badge">
+            <span>ZX Spectrum+</span>
+          </SceneElement>
+          <SceneElement
+            box={{ x: metrics().width - 134, y: 19, width: 120, height: 20 }}
+            class="case-badge toastrack-badge toastrack-badge--end"
+          >
+            <b>128K</b><i />
+          </SceneElement>
+        </>
+      ),
+    };
+  };
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
       <KeyboardScene
@@ -358,8 +342,11 @@ export function KeyboardPlus(props: { sparse?: boolean; amstrad?: boolean }) {
         unit={metrics().unit}
         class="kbd-plus"
         classList={{ 'kbd-plus--grey2': props.sparse, 'kbd-plus--amstrad': props.amstrad }}
+        surround={surround()}
         label="ZX Spectrum hard-key keyboard"
       >
+        <Show when={!props.sparse}><DishDefs /></Show>
+        <CaseOpening boxes={[{ x: 3, y: 2, width: metrics().width - 6, height: metrics().height - 4 }]} />
         <For each={keys()}>
           {(placed) => <PCell placed={placed} kbd={kbd} sparse={props.sparse} />}
         </For>

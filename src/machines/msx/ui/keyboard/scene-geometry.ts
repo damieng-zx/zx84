@@ -10,7 +10,7 @@ import {
 
 export const HX10_SCENE = {
   width: 738,
-  height: 280,
+  height: 270,
   unit: 1,
 } as const;
 
@@ -27,7 +27,7 @@ function put(
   x: number,
   y: number,
   width: number,
-  height = 36,
+  height = 38,
   hitClip?: string,
 ): void {
   const definition = HX10_KEY_INDEX.get(id);
@@ -41,70 +41,70 @@ function put(
 
 const PITCH = 40;
 const ROW_TOP = 58;
-const ROW_PITCH = 42;
+const ROW_PITCH = 40;
 
 // Five physical function caps, each with an MSX SHIFT function above it.
 for (let index = 0; index < 5; index++) {
-  put(`f${index + 1}`, 54 + index * 80, 14, 76);
+  put(`f${index + 1}`, 54 + index * 80, 14, 78);
 }
-put('stop', 528, 14, 82);
+put('stop', 528, 14, 84);
 
 // Editing block.
-put('ins', 624, 14, 38);
-put('del', 666, 14, 38);
-put('select', 624, 58, 38);
-put('home', 666, 58, 38);
+put('ins', 624, 14, 40);
+put('del', 666, 14, 40);
+put('select', 624, 54, 40);
+put('home', 666, 54, 40);
 
 // Number row.
-put('esc', 13, ROW_TOP, 36);
+put('esc', 14, ROW_TOP, 38);
 [
   '1', '2', '3', '4', '5', '6', '7',
   '8', '9', '0', 'minus', 'equal', 'backslash',
-].forEach((id, index) => put(id, 54 + index * PITCH, ROW_TOP, 36));
-put('bs', 574, ROW_TOP, 36);
+].forEach((id, index) => put(id, 54 + index * PITCH, ROW_TOP, 38));
+put('bs', 574, ROW_TOP, 38);
 
 // Q row and the upper bar of RETURN, whose narrow lower stem is inset on both
 // sides so it sits directly over the pound cap two rows below.
-put('tab', 23, ROW_TOP + ROW_PITCH, 46);
+put('tab', 23, ROW_TOP + ROW_PITCH, 49);
 [
   'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p',
   'open-bracket', 'close-bracket',
-].forEach((id, index) => put(id, 74 + index * PITCH, ROW_TOP + ROW_PITCH, 36));
+].forEach((id, index) => put(id, 74 + index * PITCH, ROW_TOP + ROW_PITCH, 38));
 put(
   'return',
   554,
   ROW_TOP + ROW_PITCH,
-  57,
+  58,
   78,
-  'polygon(0 0, 100% 0, 100% 48%, 80.7% 48%, 80.7% 100%, 17.5% 100%, 17.5% 48%, 0 48%)',
+  'polygon(0 0, 100% 0, 100% 48.7%, 82.8% 48.7%, 82.8% 100%, 17.2% 100%, 17.2% 48.7%, 0 48.7%)',
 );
 
 // A row.
-put('ctrl', 31, ROW_TOP + ROW_PITCH * 2, 49);
+put('ctrl', 31, ROW_TOP + ROW_PITCH * 2, 51);
 [
   'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l',
   'semicolon', 'quote', 'backquote',
-].forEach((id, index) => put(id, 84 + index * PITCH, ROW_TOP + ROW_PITCH * 2, 36));
+].forEach((id, index) => put(id, 84 + index * PITCH, ROW_TOP + ROW_PITCH * 2, 38));
 
 // Z row.
-put('shift-left', 41, ROW_TOP + ROW_PITCH * 3, 59);
+put('shift-left', 41, ROW_TOP + ROW_PITCH * 3, 61);
 [
   'z', 'x', 'c', 'v', 'b', 'n', 'm', 'comma', 'dot', 'slash',
-].forEach((id, index) => put(id, 104 + index * PITCH, ROW_TOP + ROW_PITCH * 3, 36));
-put('shift-right', 504, ROW_TOP + ROW_PITCH * 3, 56);
-put('pound', 564, ROW_TOP + ROW_PITCH * 3, 36);
+].forEach((id, index) => put(id, 104 + index * PITCH, ROW_TOP + ROW_PITCH * 3, 38));
+put('shift-right', 504, ROW_TOP + ROW_PITCH * 3, 58);
+put('pound', 564, ROW_TOP + ROW_PITCH * 3, 38);
 
 // Bottom modifier row.
-put('caps', 104, 226, 36);
-put('graph', 144, 226, 36);
-put('space', 184, 226, 275);
-put('code', 464, 226, 36);
+put('caps', 104, 218, 38);
+put('graph', 144, 218, 38);
+put('space', 184, 218, 278);
+put('code', 464, 218, 38);
 
 // Detached blue cursor cross.
-put('cursor-up', 651, 140, 47, 40);
-put('cursor-left', 625, 184, 48, 36);
-put('cursor-right', 676, 184, 47, 36);
-put('cursor-down', 651, 224, 48, 40);
+put('cursor-up', 651, 132, 48, 40);
+put('cursor-left', 625, 174, 49, 38);
+put('cursor-right', 676, 174, 48, 38);
+put('cursor-down', 651, 214, 48, 40);
 
 export function placeHx10Keys(): readonly PlacedHx10Key[] {
   return placed;

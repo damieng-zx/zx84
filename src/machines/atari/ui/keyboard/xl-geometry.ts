@@ -19,8 +19,8 @@ import { ATARI_XL_KEY_INDEX, type AtariKeyDef } from './layout.ts';
 export type AtariXlVariant = 'xl' | '1200xl';
 
 const PITCH = 40;
-const GAP = 4;
-const ROW_PITCH = 42;
+const GAP = 2;
+const ROW_PITCH = 40;
 const KEY_HEIGHT = ROW_PITCH - GAP;
 /** Case showing around the bezel; the case backdrop bleeds on past it. */
 const MARGIN = 10;
@@ -149,7 +149,7 @@ function xlFace(): AtariXlFace {
   return {
     scene: { width: XL_RIGHT + BEZEL + MARGIN, height: MARGIN + XL_BEZEL_HEIGHT + MARGIN, unit: 1 },
     bezel: { x: MARGIN, y: MARGIN, width: XL_RIGHT + BEZEL - MARGIN, height: XL_BEZEL_HEIGHT },
-    well: { x: XL_DECK_X - 6, y: XL_DECK_Y - 6, width: DECK_WIDTH + 12, height: DECK_HEIGHT + 12 },
+    well: { x: XL_DECK_X - GAP, y: XL_DECK_Y - GAP, width: DECK_WIDTH + GAP * 2, height: DECK_HEIGHT + GAP * 2 },
     // The silver bar, the bezel's full height.
     strip: { x: XL_BAR_X, y: MARGIN, width: XL_BAR_WIDTH, height: XL_BEZEL_HEIGHT },
     marks,
@@ -215,10 +215,10 @@ function xl1200Face(): AtariXlFace {
     bezel: { x: 0, y: MARGIN, width, height: XL1200_DECK_Y + DECK_HEIGHT + BEZEL - MARGIN },
     fullWidth: true,
     well: {
-      x: XL1200_DECK_X - 6,
-      y: XL1200_DECK_Y - 6,
-      width: DECK_WIDTH + 12,
-      height: DECK_HEIGHT + 12,
+      x: XL1200_DECK_X - GAP,
+      y: XL1200_DECK_Y - GAP,
+      width: DECK_WIDTH + GAP * 2,
+      height: DECK_HEIGHT + GAP * 2,
     },
     strip: { x: 0, y: STRIP_Y, width, height: STRIP_KEY_HEIGHT },
     badge,

@@ -1,5 +1,6 @@
 import type { KeyboardLabDocument } from '@/ui/keyboard-lab/types.ts';
 import type { AtariKeyDef } from './layout.ts';
+import { ATARI800_SCENE, placeAtari800Keys } from './a800-geometry.ts';
 import { ATARI400_SCENE, placeAtari400Keys } from './scene-geometry.ts';
 import { ATARI_XL_FACES, type AtariXlVariant } from './xl-geometry.ts';
 import type { SceneBox } from '@/ui/components/KeyboardScene.tsx';
@@ -39,6 +40,14 @@ export function atariKeyboardLabPresets(): readonly KeyboardLabDocument[] {
       theme: 'atari400',
       scene: ATARI400_SCENE,
       keys: labKeys(placeAtari400Keys()),
+    },
+    {
+      version: 1,
+      id: 'atari-800',
+      name: 'Atari 800',
+      theme: 'atarixl',
+      scene: ATARI800_SCENE,
+      keys: labKeys(placeAtari800Keys()),
     },
     xlPreset('xl', 'atari-800xl', 'Atari 600XL / 800XL / XE'),
     xlPreset('1200xl', 'atari-1200xl', 'Atari 1200XL'),

@@ -9,8 +9,9 @@
  */
 
 import { For, Show, createSignal } from 'solid-js';
+import { TandyPlate } from '@/machines/shared/ui/tandy-plate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey, type SceneBox } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey, type SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import { createMatrixKeyboard } from '@/ui/components/matrix-keyboard.ts';
 import { currentModel } from '@/state/machine-state.ts';
 import { activeTrs80 } from '../active.ts';
@@ -19,7 +20,7 @@ import { trs80Deck, type Trs80KeyDef } from './layout.ts';
 
 /** Design units: one cap pitch, the cap inside it, and the case margin. */
 const PITCH = 40;
-const CAP = 34;
+const CAP = 38;
 const MARGIN = 22;
 
 const capBox = (key: Trs80KeyDef): SceneBox => ({
@@ -56,7 +57,7 @@ export function KeyboardPane() {
 
   const width = () => MARGIN * 2 + deck().cols * PITCH - (PITCH - CAP);
   const height = MARGIN * 2 + 5 * PITCH - (PITCH - CAP);
-  const plate = (): SceneBox => ({ x: MARGIN / 2, y: MARGIN / 2, width: width() - MARGIN, height: height - MARGIN });
+  const plate = (): SceneBox => ({ x: MARGIN - 5, y: MARGIN - 5, width: width() - 2 * MARGIN + 10, height: height - 2 * MARGIN + 10 });
 
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
@@ -64,13 +65,22 @@ export function KeyboardPane() {
         width={width()}
         height={height}
         class="trs80-keyboard"
+        surround={{
+          top: 34,
+          trim: (
+            <SceneElement box={{ x: (width() - 250) / 2, y: 10, width: 250, height: 30 }} class="case-plate">
+              <TandyPlate model={model() === 'trs80m3' ? 'model3' : 'model1'} />
+            </SceneElement>
+          ),
+        }}
         label={model() === 'trs80m3' ? 'TRS-80 Model III keyboard' : 'TRS-80 Model I keyboard'}
       >
-        <SceneElement box={plate()} class="trs80-plate" />
+        <CaseOpening boxes={[plate()]} />
         <For each={deck().keys}>
           {(key) => (
             <SceneKey
               box={capBox(key)}
+              sculpted="tall"
               class={`trs80-key trs80-key--${key.region}${key.shift ? ' trs80-key--shifted' : ''}`}
               pressed={isDown(key)}
               label={key.main || 'SPACE'}

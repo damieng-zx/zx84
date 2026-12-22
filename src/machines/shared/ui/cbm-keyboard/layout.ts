@@ -20,6 +20,7 @@
  */
 
 import type { SceneBox } from '@/ui/components/KeyboardScene.tsx';
+import type { CapProfileName } from '@/ui/components/cap-shape.ts';
 
 export type CbmKeyAction = 'key' | 'modifier' | 'shift-lock' | 'restore';
 
@@ -39,11 +40,28 @@ export interface CbmKeyDef {
   readonly grey?: boolean;
   /** A word or symbol cap rather than a character. */
   readonly word?: boolean;
+  /** The moulding, `tall` unless given. A `fronted` cap prints `front` on its
+   *  front face; any other shares its top face with it. */
+  readonly cap?: CapProfileName;
+  /** The outline of a cap that is not a rectangle, as a CSS `polygon()`. */
+  readonly clip?: string;
   readonly box: SceneBox;
 }
 
+/** One machine's keyboard: its caps and what the case has round them. */
+export interface CbmFace {
+  readonly scene: { readonly width: number; readonly height: number; readonly unit: number };
+  readonly keys: readonly CbmKeyDef[];
+  /** How far in the badge starts. */
+  readonly badgeX: number;
+  /** Where the power lamp is, on a machine that sets it in the case by the keys;
+   *  the others have it on a POWER plate at the top right. */
+  readonly lamp?: SceneBox;
+}
+
 /** One key's pitch in scene units. */
-const U = 40;
+export const CBM_PITCH = 40;
+const U = CBM_PITCH;
 /** Caps fill their slots: neighbours touch, and the dark edge of each is the line between. */
 const GAP = 0;
 const CAP_HEIGHT = U;
@@ -60,43 +78,52 @@ const FKEY_X = 17.25;
 
 export const CBM_KEYBOARD_SCENE = { width: (FKEY_X + 2 - X0) * U + 2 * PAD_X, height: 5 * U + 2 * PAD_Y, unit: 1 } as const;
 
-const keys: CbmKeyDef[] = [];
-
-interface Opts {
+export interface CbmCapOptions {
   name?: string;
   shift?: string;
   front?: string;
   action?: CbmKeyAction;
   word?: boolean;
+  cap?: CapProfileName;
 }
 
-/** A cap `w` keys wide whose slot starts at `x` keys, on row `row` (in keys). */
-function put(x: number, row: number, w: number, id: string, main: string, o: Opts = {}): number {
-  const action = o.action ?? 'key';
-  keys.push({
-    id,
-    name: action === 'key' || action === 'modifier' ? (o.name ?? id) : undefined,
-    main,
-    shift: o.shift,
-    front: o.front,
-    action,
-    word: o.word,
-    box: { x: Math.round((x - X0) * U) + PAD_X, y: Math.round(row * U) + PAD_Y, width: Math.round(w * U) - GAP, height: CAP_HEIGHT },
-  });
-  return x + w;
+export type CbmCap = readonly [id: string, main: string, shift?: string, front?: string];
+
+/**
+ * Lays caps out in rows on the key pitch. `left` and `top` are where column 0 and
+ * row 0 fall in the scene, and `cap` is the moulding the caps have.
+ */
+export function cbmDeck(left: number, top: number, cap?: CapProfileName) {
+  const keys: CbmKeyDef[] = [];
+  /** A cap `w` keys wide whose slot starts at `x` keys, on row `row`; returns where it ends. */
+  function put(x: number, row: number, w: number, id: string, main: string, o: CbmCapOptions = {}): number {
+    const action = o.action ?? 'key';
+    keys.push({
+      id,
+      name: action === 'key' || action === 'modifier' ? (o.name ?? id) : undefined,
+      main,
+      shift: o.shift,
+      front: o.front,
+      action,
+      word: o.word,
+      cap: o.cap ?? cap,
+      box: { x: Math.round(x * U + left), y: Math.round(row * U + top), width: Math.round(w * U) - GAP, height: CAP_HEIGHT },
+    });
+    return x + w;
+  }
+  /** A run of one-key caps from `x`; returns where it ends. */
+  function run(x: number, row: number, caps: readonly CbmCap[]): number {
+    let at = x;
+    for (const [id, main, shift, front] of caps) at = put(at, row, 1, id, main, { shift, front });
+    return at;
+  }
+  return { keys, put, run };
 }
 
 /** A blank above-legend: the 0 key prints nothing there but is set like the other digits. */
-const NO_SHIFT = ' ';
+const NO_SHIFT = '\u00a0';
 
-type Cap = readonly [id: string, main: string, shift?: string, front?: string];
-
-/** A run of one-key caps from `x`; returns where it ends. */
-function run(x: number, row: number, caps: readonly Cap[]): number {
-  let at = x;
-  for (const [id, main, shift, front] of caps) at = put(at, row, 1, id, main, { shift, front });
-  return at;
-}
+const { keys, put, run } = cbmDeck(PAD_X - X0 * U, PAD_Y);
 
 // Row 0: ← 1 2 3 4 5 6 7 8 9 0 + - £ CLR/HOME INST/DEL
 let x = put(0.5, 0, 1, 'arrow-left', '←');
@@ -149,3 +176,5 @@ put(3, 4, slashX - 3, 'space', '', { word: true });
 });
 
 export const CBM_KEYS: readonly CbmKeyDef[] = keys;
+
+export const CBM_FACE: CbmFace = { scene: CBM_KEYBOARD_SCENE, keys: CBM_KEYS, badgeX: 24 };

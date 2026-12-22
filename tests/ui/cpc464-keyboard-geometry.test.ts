@@ -35,7 +35,7 @@ describe('CPC 464 keyboard scene geometry', () => {
     const leftShift = placed.find((item) => item.key.id === 'shift-left')!;
     const space = placed.find((item) => item.key.id === 'space')!;
 
-    expect(enter.box.height).toBe(letter.box.height * 2 + 4);
+    expect(enter.box.height).toBe(letter.box.height * 2 + 2);
     expect(leftShift.box.width).toBeGreaterThan(letter.box.width * 2);
     expect(space.box.width).toBeGreaterThan(letter.box.width * 8);
   });

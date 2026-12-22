@@ -6,10 +6,12 @@
 
 import { For, Match, Show, Switch } from 'solid-js';
 import {
+  CaseOpening,
   KeyboardScene,
   SceneElement,
   SceneKey,
 } from '@/ui/components/KeyboardScene.tsx';
+import { FujiLogo } from './AtariPlate.tsx';
 import { useAtariKeyboard, type AtariKeyboardController } from './keyboard-common.tsx';
 import {
   ATARI_XL_FACES,
@@ -34,12 +36,15 @@ const LABELS: Readonly<Record<string, string>> = {
   'strip-inverse': 'Inverse video',
 };
 
-function XlKey(props: { placed: PlacedAtariXlKey; keyboard: AtariKeyboardController }) {
+/** One cap. The 800 shares these; its inverse key carries the Fuji (`fuji`). */
+export function XlKey(props: { placed: PlacedAtariXlKey; keyboard: AtariKeyboardController; fuji?: boolean }) {
   const key = props.placed.key;
   const inverse = key.id === 'inverse' || key.id === 'strip-inverse';
+  const flat = key.tone === 'silver';
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted={flat ? undefined : 'tall'}
       class={[
         'atarixl-key',
         `atarixl-key--${key.tone}`,
@@ -54,7 +59,7 @@ function XlKey(props: { placed: PlacedAtariXlKey; keyboard: AtariKeyboardControl
       onUp={() => props.keyboard.onUp(key.action)}
     >
       {/* The flat keys are named on the case, not on the key. */}
-      <Show when={key.tone === 'cap'}>
+      <Show when={!flat}>
         <Show when={key.aux || key.shift}>
           <span class="atarixl-key__top">
             <Show when={key.aux}><span class="atarixl-key__aux">{key.aux}</span></Show>
@@ -63,7 +68,9 @@ function XlKey(props: { placed: PlacedAtariXlKey; keyboard: AtariKeyboardControl
         </Show>
         <span class="atarixl-key__main">
           <Show when={inverse} fallback={key.main}>
-            <InverseGlyph />
+            <Show when={props.fuji} fallback={<InverseGlyph />}>
+              <FujiLogo class="atarixl-key__fuji" />
+            </Show>
           </Show>
         </span>
       </Show>
@@ -113,12 +120,20 @@ export function XlKeyboard(props: { variant: AtariXlVariant; name: string }) {
       height={face().scene.height}
       unit={face().scene.unit}
       class={`atarixl-keyboard atarixl-keyboard--${props.variant}${face().fullWidth ? ' atarixl-keyboard--full-width' : ''}`}
+      surround={face().badge ? undefined : {
+        top: 24,
+        trim: (
+          <SceneElement box={{ x: 16, y: 9, width: 300, height: 18 }} class="case-badge atarixl-nameplate">
+            <b>ATARI</b><span>{props.name}</span>
+          </SceneElement>
+        ),
+      }}
       label={`Atari ${props.name} keyboard`}
       fill
     >
       <SceneElement box={face().bezel} class="atarixl-bezel" />
       <SceneElement box={face().strip} class="atarixl-strip" />
-      <SceneElement box={face().well} class="atarixl-well" />
+      <CaseOpening boxes={[face().well]} />
       <Show when={face().badge}>
         {(badge) => (
           <SceneElement box={badge()} class="atarixl-badge">

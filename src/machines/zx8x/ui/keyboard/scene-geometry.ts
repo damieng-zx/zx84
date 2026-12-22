@@ -18,6 +18,8 @@ export interface PlacedZx8xKey {
   readonly cap: SceneBox;
   readonly above: SceneBox;
   readonly below: SceneBox;
+  /** The key's share of the case, legends and all, meeting its neighbours'. */
+  readonly cell: SceneBox;
 }
 
 const UNIT = 15 / 14;
@@ -101,6 +103,12 @@ export function placeZx8xRows(
           y: cap.y + cap.height + KEY_MARGIN,
           width,
           height: CASE_LEGEND_HEIGHT,
+        },
+        cell: {
+          x: x - face.keyGap / 2,
+          y: rowTop - 1,
+          width: width + face.keyGap,
+          height: scene.rowHeight,
         },
       });
       x += width + face.keyGap;

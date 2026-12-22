@@ -7,5 +7,5 @@ import { CbmKeyboardPane } from '@/machines/shared/ui/cbm-keyboard/CbmKeyboardPa
 import { activeVic20 } from '@/machines/vic20/ui/active.ts';
 
 export function KeyboardPane() {
-  return <CbmKeyboardPane active={activeVic20} label="Commodore VIC-20 keyboard" />;
+  return <CbmKeyboardPane active={activeVic20} model="vic20" label="Commodore VIC-20 keyboard" />;
 }

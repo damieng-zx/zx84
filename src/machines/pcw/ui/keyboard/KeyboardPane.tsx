@@ -11,7 +11,7 @@
 
 import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { currentModel } from '@/state/machine-state.ts';
 import type { MachineModel } from '@/models.ts';
 import { isPcwModel, pcwHasNineSeriesDeck } from '@/machines/pcw/models.ts';
@@ -46,6 +46,7 @@ function PcwKey(props: { placed: PlacedPcwKey; keyboard: PcwKeyboardController }
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted="tall"
       hitClip={props.placed.hitClip}
       class={[
         'pcw-key',
@@ -97,9 +98,7 @@ export function KeyboardPane() {
             )}
           </Show>
         </SceneElement>
-        <For each={face().wells}>
-          {(well) => <SceneElement box={well} class="pcw-well" />}
-        </For>
+        <CaseOpening boxes={face().wells} />
         <For each={face().keys}>
           {(placed) => <PcwKey placed={placed} keyboard={keyboard} />}
         </For>

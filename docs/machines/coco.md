@@ -129,7 +129,10 @@ refused while it is fitted.
 
 The Keyboard pane draws the Color Computer 2's keyboard from a photograph of a
 real one: cream caps on a navy plate in a light grey case, the arrows, SHIFTs,
-ENTER and CLEAR a yellower cream, and BREAK red.
+ENTER and CLEAR a yellower cream, and BREAK red. On the Color Computer 3 it
+draws that machine's own 57 keys instead, from another photograph: grey-cream
+caps on a grey plate, ALT, CTRL, F1, F2 and the word keys white, the arrows in
+a diamond, and BREAK named ESC as well.
 
 ---
 
@@ -144,7 +147,7 @@ ENTER and CLEAR a yellower cream, and BREAK red.
 | Paks over 32 KB | `coco3` | low | Bank-switched paks (Robocop, 128 KB) are refused |
 | Protection that needs a bad sector | FD-500 | low | A JVC or VDK image cannot hold an unreadable sector, so a loader that checks for one (Space Intruders) refuses the copy, as a real CoCo would refuse the same image |
 | Disk access is too fast | FD-500 | low | The controller moves bytes and steps at once |
-| The keyboard face is from one photograph | all | low | Fitted to under 2 px; the arrow and SHIFT caps' edges to about a fifth of a cap |
+| Each keyboard face is from one photograph | all | low | The CoCo 2's is fitted to under 2 px, with the arrow and SHIFT caps' edges to about a fifth of a cap. The CoCo 3's caps are snapped to a quarter-cap grid |
 
 ## Not emulated
 

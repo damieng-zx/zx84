@@ -54,7 +54,7 @@ export interface PcwFace {
 }
 
 const PITCH = 40;
-const GAP = 3;
+const GAP = 2;
 const CAP = PITCH - GAP;
 /** Left edge of column 0. */
 const MARGIN = 16;
@@ -62,7 +62,7 @@ const MARGIN = 16;
 const DECK_TOP = 74;
 const ROW_PITCH = 40;
 /** How far a well is cut back past the caps it holds. */
-const WELL_PAD = 4;
+const WELL_PAD = 2;
 
 /** Left margin, then 1u = PITCH. */
 const u = (n: number) => MARGIN + n * PITCH;
@@ -275,10 +275,12 @@ const placedNine: readonly PlacedPcwKey[] = nine.keys.map((item) => {
 /** One well per block. The middle one is an L — its bottom row is inset at
  *  both ends — so it takes two rectangles, overlapping by more than their
  *  corner radius so that the join leaves no seam. */
+const BAR_WELL = wellFor(BAR_LEFT, BAR_WIDTH + 1, 4, 1);
+const BAR_LAP = 4;
 export const PCW9_WELLS: readonly SceneBox[] = [
   wellFor(0, 2, 0, 5),
   wellFor(MAIN_9, 15, 0, 4),
-  wellFor(BAR_LEFT, BAR_WIDTH + 1, 4, 1),
+  { ...BAR_WELL, y: BAR_WELL.y - BAR_LAP, height: BAR_WELL.height + BAR_LAP },
   wellFor(PAD_9, 3, 0, 5),
 ];
 

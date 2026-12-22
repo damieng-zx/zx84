@@ -15,7 +15,7 @@
  *   space starting at X's left edge (3.0)
  *
  * The two machines differ in one geometric respect that matters here: the
- * Atmos's caps carry their legends, so they can be tall (39 units against a
+ * Atmos's caps carry their legends, so they can be tall (42 units against a
  * 44-unit row pitch). The Oric-1's caps are **blank**, and its legends are
  * silkscreened on the plate *above* each cap — so its caps have to be short
  * enough to leave the plate room to write on. That is why the key height is a
@@ -36,7 +36,8 @@ const TOP = 22;
 const ROW_PITCH = 44;
 
 /** The Atmos's caps fill most of the row; their legends are on the caps. */
-const ATMOS_KEY_H = 39;
+const ATMOS_KEY_H = 42;
+const ATMOS_GAP = 2;
 /** The Oric-1's are shorter, leaving the plate above them for the legends. */
 const ORIC1_KEY_H = 28;
 
@@ -97,8 +98,9 @@ export interface OricDeck {
   readonly keys: readonly PlacedOricKey[];
 }
 
-function buildDeck(keyHeight: number): OricDeck {
-  const rowGap = PITCH - keyHeight;
+/** `rowGap` is the space between neighbours along a row: the Oric-1's little
+ *  caps stand as far apart as they are short, the Atmos's nearly touch. */
+function buildDeck(keyHeight: number, rowGap = PITCH - keyHeight): OricDeck {
   const blockRight = BLOCK_X + BLOCK_COLS * PITCH - rowGap;
 
   /** The pixel width of a cap spanning `span` cap units. */
@@ -148,7 +150,7 @@ function buildDeck(keyHeight: number): OricDeck {
   };
 }
 
-const ATMOS_DECK = buildDeck(ATMOS_KEY_H);
+const ATMOS_DECK = buildDeck(ATMOS_KEY_H, ATMOS_GAP);
 const ORIC1_DECK = buildDeck(ORIC1_KEY_H);
 
 /** The Atmos's deck, whose caps carry their own legends. */

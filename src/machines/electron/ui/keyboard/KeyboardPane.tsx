@@ -1,52 +1,43 @@
 /**
- * Skeuomorphic Acorn Electron keyboard: five rows of keys filling the pane's
- * width, with BREAK resetting the machine like the real key.
+ * The Acorn Electron's keyboard: cream caps in a cream case under a black
+ * gridded panel, each cap with its BASIC keyword or function key printed on its
+ * front. BREAK resets the machine like the real key.
  */
 
 import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { activeElectron } from '../active.ts';
 import { useElectronKeyboard } from './keyboard-common.tsx';
-import type { ElectronKeyboardController, ElectronLed } from './keyboard-common.tsx';
+import type { ElectronKeyboardController } from './keyboard-common.tsx';
 import {
-  ELECTRON_LED_BOX, ELECTRON_SCENE, placeElectronKeys, type PlacedElectronKey,
+  ELECTRON_LAMP_BOX, ELECTRON_SCENE, placeElectronKeys, type PlacedElectronKey,
 } from './scene-geometry.ts';
 
-const LEDS: readonly { id: ElectronLed; label: string }[] = [
-  { id: 'motor', label: 'CASSETTE MOTOR' },
-  { id: 'caps', label: 'CAPS LOCK' },
-];
+const OPENINGS = openingsFor(placeElectronKeys().map((placed) => placed.box));
 
-/** The two indicator lamps beside the space bar. */
-function ElectronLeds(props: { keyboard: ElectronKeyboardController }) {
+/** The green acorn between the two words of the badge. */
+function Acorn() {
   return (
-    <SceneElement box={ELECTRON_LED_BOX} class="bbc-leds">
-      <For each={LEDS}>
-        {(led) => (
-          <span class="bbc-led">
-            <For each={led.label.split(' ')}>{(line) => <span>{line}</span>}</For>
-            <i classList={{ 'bbc-led--on': props.keyboard.ledOn(led.id) }} />
-          </span>
-        )}
-      </For>
-    </SceneElement>
+    <svg viewBox="0 0 26 22" aria-hidden="true">
+      <path d="M1 10C1.4 4 6 .8 12.6 .8S24 4 24.4 10Z" />
+      <path d="M1 11.6H24.4C23.6 17 19.6 20.6 13.4 21L24 21.8 12.4 21.6C5.8 21 1.8 17 1 11.6Z" />
+    </svg>
   );
 }
 
 function ElectronKey(props: { placed: PlacedElectronKey; keyboard: ElectronKeyboardController }) {
   const key = props.placed.key;
-  const lines = () => key.main.split('\n');
-  const isWord = key.main.length > 1;
+  const isWord = /[A-Z]{2}/.test(key.main);
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted={key.id === 'space' ? 'tall' : 'fronted'}
       class={[
-        'bbc-key',
-        key.region ? `bbc-key--${key.region}` : '',
-        key.shift ? 'bbc-key--shifted' : '',
-        isWord ? 'bbc-key--word' : (key.shift ? '' : 'bbc-key--single'),
-        key.id === 'space' ? 'bbc-key--space' : '',
+        'elk-key',
+        key.shift ? 'elk-key--shifted' : '',
+        isWord ? 'elk-key--word' : '',
       ].filter(Boolean).join(' ')}
       pressed={props.keyboard.isDown(key)}
       label={key.id === 'space' ? 'SPACE' : key.main.replace('\n', ' ')}
@@ -56,12 +47,11 @@ function ElectronKey(props: { placed: PlacedElectronKey; keyboard: ElectronKeybo
       }}
       onUp={() => props.keyboard.onUp(key)}
     >
-      <Show when={key.shift}>
-        <span class="bbc-key__shift">{key.shift}</span>
-      </Show>
-      <span class="bbc-key__main">
-        <For each={lines()}>{(line) => <span>{line}</span>}</For>
+      <span class="elk-key__legend">
+        <Show when={key.shift}><span class="elk-key__shift">{key.shift}</span></Show>
+        <For each={key.main.split('\n')}>{(line) => <span class="elk-key__main">{line}</span>}</For>
       </span>
+      <Show when={key.front}><span class="elk-key__front">{key.front}</span></Show>
     </SceneKey>
   );
 }
@@ -75,13 +65,24 @@ export function KeyboardPane() {
         height={ELECTRON_SCENE.height}
         unit={1}
         fill
-        class="bbc-keyboard"
+        class="elk-keyboard"
+        surround={{
+          top: 44,
+          trim: (
+            <SceneElement box={{ x: 14, y: 0, width: ELECTRON_SCENE.width - 28, height: 44 }} class="elk-panel">
+              <span class="elk-panel__name">acorn<Acorn />electron</span>
+            </SceneElement>
+          ),
+        }}
         label="Acorn Electron keyboard"
       >
+        <CaseOpening boxes={OPENINGS} />
         <For each={placeElectronKeys()}>
           {(placed) => <ElectronKey placed={placed} keyboard={keyboard} />}
         </For>
-        <ElectronLeds keyboard={keyboard} />
+        <SceneElement box={ELECTRON_LAMP_BOX} class="elk-lamp">
+          <i classList={{ 'elk-lamp--on': keyboard.capsLockOn() }} />
+        </SceneElement>
       </KeyboardScene>
     </Pane>
   );

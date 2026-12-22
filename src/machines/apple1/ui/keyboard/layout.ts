@@ -83,9 +83,9 @@ export const APPLE1_KEYS: readonly Apple1KeyDef[] = [
 ];
 
 const PITCH = 40;
-const CAP = 36;
+const CAP = 38;
 
-export const APPLE1_SCENE = { width: 600, height: 240, unit: 1 } as const;
+export const APPLE1_SCENE = { width: 600, height: 234, unit: 1 } as const;
 
 /** Every cap placed exactly once on the 40-unit pitch. */
 export function placeApple1Keys(): readonly PlacedApple1Key[] {
@@ -100,19 +100,19 @@ export function placeApple1Keys(): readonly PlacedApple1Key[] {
     ids.forEach((id, i) => put(id, x + i * PITCH, y));
   const keyIds = (row: string): string[] => [...row].map((ch) => `Key${ch}`);
   const digits = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
-  const [r1, r2, r3, r4, r5] = [18, 60, 102, 144, 186];
+  const [r1, r2, r3, r4, r5] = [18, 58, 98, 138, 178];
 
   run([...digits, 'colon', 'Minus', 'clear', 'reset'], 20, r1);
   put('Escape', 20, r2);
   run(keyIds('QWERTYUIOP'), 60, r2);
-  put('Enter', 500, r2, 56);
-  put('ctrl', 10, r3, 56);
+  put('Enter', 500, r2, 58);
+  put('ctrl', 10, r3, 58);
   run([...keyIds('ASDFGHJKL'), 'Semicolon'], 70, r3);
-  put('Backspace', 470, r3, 56);
-  put('shift-left', 10, r4, 76);
+  put('Backspace', 470, r3, 58);
+  put('shift-left', 10, r4, 78);
   run([...keyIds('ZXCVBNM'), 'Comma', 'Period', 'Slash'], 90, r4);
-  put('shift-right', 490, r4, 66);
-  put('Space', 130, r5, 316);
+  put('shift-right', 490, r4, 68);
+  put('Space', 130, r5, 318);
 
   if (placed.length !== index.size) {
     const seen = new Set(placed.map((p) => p.key.id));

@@ -17,13 +17,13 @@ import {
 } from './deck-layout.ts';
 
 const PITCH = 46;
-const CAP = 41;
-const KEY_H = 39;
+const CAP = 44;
+const KEY_H = 42;
 const MARGIN = 12;
 const TOP = 18;
 const ROW_PITCH = 44;
-const SPACE_GAP = 2;
-const SPACE_H = 40;
+const SPACE_GAP = 0;
+const SPACE_H = 42;
 const BOTTOM = 14;
 
 const ROW_GAP = PITCH - CAP;
