@@ -12,7 +12,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACE_ROWS, SHIFT, SYMBOL_SHIFT } from '@/machines/jupiter-ace/ui/keyboard/legends.ts';
 import { ACE_SCENE, placeAceRows } from '@/machines/jupiter-ace/ui/keyboard/scene-geometry.ts';
-import { aceKeyboardLabPresets } from '@/machines/jupiter-ace/ui/keyboard/lab-preset.ts';
 import { AceKeyboard } from '@/machines/jupiter-ace/keyboard.ts';
 import type { SceneBox } from '@/ui/components/KeyboardScene.tsx';
 
@@ -169,14 +168,5 @@ describe('Jupiter Ace scene geometry', () => {
     const pitch = tops[1] - tops[0];
     expect(tops[2] - tops[1]).toBeCloseTo(pitch);
     expect(tops[3] - tops[2]).toBeCloseTo(pitch);
-  });
-});
-
-describe('Jupiter Ace keyboard lab preset', () => {
-  it('keeps all 40 keys with unique ids inside the scene', () => {
-    const [preset] = aceKeyboardLabPresets();
-    expect(preset.keys).toHaveLength(40);
-    expect(new Set(preset.keys.map((k) => k.id)).size).toBe(40);
-    for (const k of preset.keys) expectWithin(k.box);
   });
 });

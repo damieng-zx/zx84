@@ -13,7 +13,6 @@
 
 import { lazy, type Component } from 'solid-js';
 import type { MachineKind } from '@/machines/machine.ts';
-import type { KeyboardLabPresetLoader } from './keyboard-lab/types.ts';
 import type { PeripheralInfo } from '@/machines/machine.ts';
 import type { PeripheralApplier, PeripheralValue } from '@/shell/peripherals.ts';
 
@@ -216,66 +215,3 @@ export function machineUi(kind: string): MachineUiContribution {
   // empty contribution; the literal above is what `tsc` checks against the SPI.
   return (CONTRIBUTIONS as Readonly<Record<string, MachineUiContribution>>)[kind] ?? {};
 }
-
-/**
- * Development-only keyboard editor seeds. Keeping these adapters in this
- * manifest preserves the same concrete-machine import boundary as the runtime
- * UI contributions above.
- */
-export const keyboardLabPresetLoaders: readonly KeyboardLabPresetLoader[] = [
-  {
-    group: 'Sinclair ZX Spectrum',
-    load: () => import('@/machines/spectrum/ui/keyboard/lab-preset.ts')
-      .then((module) => module.spectrumKeyboardLabPresets()),
-  },
-  {
-    group: 'Sinclair ZX80/ZX81',
-    load: () => import('@/machines/zx8x/ui/keyboard/lab-preset.ts')
-      .then((module) => module.zx8xKeyboardLabPresets()),
-  },
-  {
-    group: 'Amstrad CPC',
-    load: () => import('@/machines/cpc/ui/keyboard/lab-preset.ts')
-      .then((module) => module.cpcKeyboardLabPresets()),
-  },
-  {
-    group: 'MSX',
-    load: () => import('@/machines/msx/ui/keyboard/lab-preset.ts')
-      .then((module) => module.hx10KeyboardLabPresets()),
-  },
-  {
-    group: 'Tatung Einstein',
-    load: () => import('@/machines/einstein/ui/keyboard/lab-preset.ts')
-      .then((module) => module.einsteinKeyboardLabPresets()),
-  },
-  {
-    group: 'Memotech MTX',
-    load: () => import('@/machines/mtx/ui/keyboard/lab-preset.ts')
-      .then((module) => module.mtxKeyboardLabPresets()),
-  },
-  {
-    group: 'Camputers Lynx',
-    load: () => import('@/machines/lynx/ui/keyboard/lab-preset.ts')
-      .then((module) => module.lynxKeyboardLabPresets()),
-  },
-  {
-    group: 'Jupiter Cantab',
-    load: () => import('@/machines/jupiter-ace/ui/keyboard/lab-preset.ts')
-      .then((module) => module.aceKeyboardLabPresets()),
-  },
-  {
-    group: 'Apple II',
-    load: () => import('@/machines/apple2/ui/keyboard/lab-preset.ts')
-      .then((module) => module.apple2KeyboardLabPresets()),
-  },
-  {
-    group: 'Atari 8-bit',
-    load: () => import('@/machines/atari/ui/keyboard/lab-preset.ts')
-      .then((module) => module.atariKeyboardLabPresets()),
-  },
-  {
-    group: 'Amstrad PCW',
-    load: () => import('@/machines/pcw/ui/keyboard/lab-preset.ts')
-      .then((module) => module.pcwKeyboardLabPresets()),
-  },
-];

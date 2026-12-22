@@ -340,12 +340,6 @@ off.
 Run `pnpm exec tsc --noEmit`, `pnpm test` and `pnpm run depcheck` before sending a
 change; all three must pass.
 
-### Keyboard Lab
-
-The dev server serves a layout editor for the on-screen keyboards at
-`/keyboard-lab`: add, align and distribute keys over a reference photo, with
-undo, JSON import and TypeScript export. It is not part of production builds.
-
 ### Further reading
 
 - [`AGENTS.md`](../AGENTS.md) — architecture, layer rules, performance rules

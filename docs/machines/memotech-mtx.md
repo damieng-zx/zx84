@@ -161,7 +161,7 @@ RAM `.bin` (all RAM blocks, named like `mtx512-ram-576k.bin`).
 | BASIC tools | ◐ | BASIC listing only (program at 0x4000). The system-variables, microdrive and mouse panes are hidden |
 | Software library | ✗ | Not offered for this machine |
 | Memory layout pane | ✅ | Shows IOBYTE, ROM page, RAM page, CP/M (all-RAM) mode and RAM size for each region |
-| On-screen keyboard | ✅ | MTX layout with keypad, function keys and the shifted legends; also a keyboard-lab preset |
+| On-screen keyboard | ✅ | MTX layout with keypad, function keys and the shifted legends |
 | Status LEDs | ✅ | Keyboard, load, disk, sound chip and TEXT |
 | MCP tools | ✅ | All generic tools (`load`, `eject`, `key`, `type`, `ocr`, `screenshot`, `model`, debugger and watchpoint tools), plus `mtx80column`, `mtx512kram` and `mtxcpm` (each `on` / `off` / `status`). `chip_state` dumps `vdp`, `psg` (with the port 6 latch), `ctc` (channel 0 on the VDP's /INT), `paging` (the IOBYTE's ROM page, RAM page and all-RAM mode, and what each 16 KiB reads), `ports` (keyboard drive and cassette output latches), `fdc` while the FDX is fitted (with its port 14h latch) and `crtc` while the 80-column board is. `mtx512kram` resets the machine; `mtxcpm on` fetches the system disk if needed, mounts it in Drive B: and resets, and refuses on an MTX500 |
 | Drive count | ✅ | One or two FDX drives (B: and C:), from **Drive count** in the first drive's options menu; saved, rebuilds the machine. The FDX status latch's fixed drive-configuration bit (port 14h bit 3) does not follow the count |

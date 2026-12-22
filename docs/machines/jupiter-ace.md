@@ -149,7 +149,7 @@ RAM, then the RAM pack when fitted).
 | Screen OCR / TEXT overlay | ✅ | Reads the 32×24 screen file straight from video RAM (no font matching, so redefined characters do not matter); inverse cells are marked; block graphics read as spaces |
 | Software library | ✗ | Not offered for this machine |
 | BASIC tools / system-variables pane | — | FORTH machine; the sysvar, banks, font, drive, microdrive, joystick and mouse panes are hidden |
-| On-screen keyboard | ✅ | 40 keys in the Spectrum 48K rubber-key arrangement with SYMBOL SHIFT characters, SHIFT functions and GRAPHICS blocks printed; SHIFT and SYMBOL SHIFT latch; keyboard lab preset under "Jupiter Cantab" |
+| On-screen keyboard | ✅ | 40 keys in the Spectrum 48K rubber-key arrangement with SYMBOL SHIFT characters, SHIFT functions and GRAPHICS blocks printed; SHIFT and SYMBOL SHIFT latch |
 | Host keyboard | ✅ | Left Shift = SHIFT; Right Shift and either Ctrl = SYMBOL SHIFT; Backspace/Delete = DELETE; arrows, Caps Lock and Escape (BREAK) map to SHIFT combinations; PC symbols are sent as SYMBOL SHIFT chords |
 | MCP tools | ✅ | Generic tools: `model`, `load`, `eject`, `key`, `type`, `run`, `step`, `registers`, memory/port/breakpoint/watchpoint tools, `screenshot`, `ocr`. No Ace-specific tools. `chip_state` dumps `ula`: the buzzer flip-flop, the tape output and input bits, the keyboard half-rows the last read selected and the keys down in them, the frame interrupt's window and whether it is waiting, and the video and character RAM layout with any RAM pack (the Ace has no sound chip, so there is no `psg`). `save` (SZX) and `library` do not apply |
 
