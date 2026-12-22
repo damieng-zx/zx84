@@ -1035,24 +1035,6 @@ canvas {
 .toastrack-badge > span { font-size: calc(var(--bu) * 11.5); }
 .toastrack-badge > b { font-size: calc(var(--bu) * 19); font-weight: 400; letter-spacing: -0.02em; }
 .toastrack-badge--end { justify-content: space-between; align-items: flex-end; }
-.toastrack-groove { background: #08090a; box-shadow: 0 calc(var(--keyboard-scene-px) * 0.8) 0 rgba(255,255,255,0.1); }
-/* The heatsink: a row of upright fins seen from over the front, the lit top edge
-   of each with the dark space behind the next. It is a separate piece, so a gap
-   shows between it and the case, and it runs out to the case's own edge. */
-.toastrack-heatsink { --bu: var(--keyboard-scene-px); pointer-events: none; }
-.toastrack-heatsink::before {
-  content: '';
-  position: absolute;
-  inset: 0 calc(50% - 50cqw) 0 calc(var(--bu) * 754);
-  border-left: calc(var(--bu) * 1.8) solid #040505;
-  background:
-    linear-gradient(90deg, rgba(0,0,0,0.55), transparent 9%, transparent 88%, rgba(0,0,0,0.4)),
-    repeating-linear-gradient(180deg,
-      #6b7075 0 calc(var(--bu) * 0.9),
-      #373b3f calc(var(--bu) * 0.9) calc(var(--bu) * 3),
-      #191b1e calc(var(--bu) * 3) calc(var(--bu) * 6),
-      #060708 calc(var(--bu) * 9) calc(var(--bu) * 11.76));
-}
 .toastrack-badge > i {
   width: calc(var(--bu) * 32);
   height: calc(var(--bu) * 22);
