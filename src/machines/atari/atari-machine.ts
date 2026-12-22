@@ -22,6 +22,7 @@ import { M6502 } from '@/cores/m6502.ts';
 import { M6820 } from '@/cores/m6820.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
+import { restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { BaseMachine } from '@/machines/base-machine.ts';
 import { soundDeviceGains } from '@/machines/machine.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
@@ -444,6 +445,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     const fit = this.memory.xl ? view.get<string>('atari-vbxe', 'none') : 'none';
     this.fitVbxe(fit === 'd640' ? 0xd640 : fit === 'd740' ? 0xd740 : 0);
     this.fitDrives(view);
+    restoreWriteProtect(this.services.disks, view, 4);
     return [];
   }
 

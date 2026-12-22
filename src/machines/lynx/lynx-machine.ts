@@ -17,7 +17,7 @@ import { Crtc6845 } from '@/cores/crtc-6845.ts';
 import { WD179x } from '@/cores/wd179x.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
+import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
@@ -26,7 +26,7 @@ import { TapeDeck } from '@/media/tape/tap.ts';
 import { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
-  BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind,
+  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind,
   SettingsView,
 } from '@/machines/machine.ts';
 import {
@@ -196,6 +196,10 @@ export class LynxMachine extends Z80MachineBase implements Machine {
     this.hasDisk = this.modelHasDisk && view.get('lynx-fdc', true);
     this.driveCount = resolveDriveCount(view, 'lynx', this.modelHasDisk ? LYNX_MAX_DRIVES : 2);
     for (let u = 0; u < this.fdc.connected.length; u++) this.fdc.connected[u] = u < this.driveCount;
+  }
+  prepare(view: SettingsView): AuxRomRequest[] {
+    restoreWriteProtect(this.services.disks, view, 4);
+    return [];
   }
   setBorderSize(_mode: BorderMode): void { /* the Lynx border is not croppable */ }
 

@@ -48,6 +48,7 @@ export class EinsteinDiskService implements DiskService {
         loaded: e.fdc.getDiskImage(u) !== null,
         mediaName: this.names.get(id) ?? '',
         writeProtected: e.fdc.writeProtect[u],
+        side: e.fdc.flipSide[u],
         motorOn: motorUnit === u,
       });
     }

@@ -71,6 +71,9 @@ const NOISE_SEED = 0x2545F491;
 export class Disk2 {
   private readonly disks: (Apple2Disk | null)[] = [null, null];
   readonly writeProtect = [false, false];
+  /** The Drives pane's write-protect switch per drive. It stays as set when a
+   *  disk is changed; a disk can add protection of its own. */
+  private readonly protectSwitch = [false, false];
   /** Track slots written since the last fold, per drive. */
   private readonly dirtyTracks: Set<number>[] = [new Set(), new Set()];
   private readonly wrote = [false, false];
@@ -121,7 +124,7 @@ export class Disk2 {
     if (unit === this.currentDrive) this.catchUp(this.cpuCycles());
     const disk = nibblizeApple2Disk(image);
     this.disks[unit] = disk;
-    this.writeProtect[unit] = disk.apple2.bits.writeProtected;
+    this.writeProtect[unit] = this.protectSwitch[unit] || disk.apple2.bits.writeProtected;
     this.dirtyTracks[unit].clear();
     this.wrote[unit] = false;
     this.bitPos[unit] = 0;
@@ -134,7 +137,7 @@ export class Disk2 {
     this.disks[unit] = null;
     this.dirtyTracks[unit].clear();
     this.wrote[unit] = false;
-    this.writeProtect[unit] = false;
+    this.writeProtect[unit] = this.protectSwitch[unit];
     if (this.currentDrive === unit) { this.motor = false; this.motorOffAt = -1; this.selectTrack(); }
   }
 
@@ -143,6 +146,7 @@ export class Disk2 {
   /** Set a drive's write-protect switch (and the disk's tab, for formats that
    *  record it). */
   setWriteProtect(unit: number, on: boolean): void {
+    this.protectSwitch[unit] = on;
     this.writeProtect[unit] = on;
     const disk = this.disks[unit];
     if (disk) disk.apple2.bits.writeProtected = on;

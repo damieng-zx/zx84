@@ -45,7 +45,7 @@ import { ElectronPlus1, PLUS1_ROM_PAGE, CART_PAGES } from './peripherals/plus1.t
 import { AnalogSticks, axisToRange } from '@/machines/shared/analog-stick.ts';
 import { ADFS_SECTORS_PER_TRACK } from '@/media/floppy/adfs.ts';
 import { SSD_SECTORS_PER_TRACK } from '@/media/floppy/ssd.ts';
-import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
+import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { DFS_ROM_PAGE, ElectronPlus3, PLUS3_ROM_PAGE } from './peripherals/plus3.ts';
 import { electronDescriptor } from './descriptor.ts';
 import { createElectronServices, type ElectronServices } from './services/index.ts';
@@ -193,6 +193,7 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
     this.setExpansions(
       view.get('electron-plus1', false), view.get('electron-plus3', false), view.get('electron-dfs', false),
     );
+    restoreWriteProtect(this.services.disks, view, 2);
     const requests: AuxRomRequest[] = [];
     if (this.plus1Fitted) {
       requests.push({

@@ -23,6 +23,7 @@ import {
 import { transcribeMode, setTranscribeMode } from '@/state/activity-state.ts';
 import {
   setCurrentDiskInfo, setCurrentDiskName, setCurrentDiskInfoB, setCurrentDiskNameB,
+  setDiskSideA, setDiskSideB,
 } from '@/state/disk-state.ts';
 import {
   onFrame, updateRegsOnce, resetSpeedTracking, resetLedActivity, forceSpeedUpdate,
@@ -205,6 +206,8 @@ export async function createMachine(): Promise<boolean> {
   setCurrentDiskName('');
   setCurrentDiskInfoB(null);
   setCurrentDiskNameB('');
+  setDiskSideA(0);
+  setDiskSideB(0);
   if (built.descriptor.ui.builtinDisk) {
     if (!floppySound) setFloppySound(new FloppySound());
     floppySound!.reset();

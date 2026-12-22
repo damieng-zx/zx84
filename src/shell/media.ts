@@ -245,6 +245,7 @@ async function reflectMount(
     if (unit === 0) bootDiskPhantom = false;
     u.setInfo(m.services.disks?.image?.(target) ?? null);
     u.setName(filename);
+    showSide(m, u);
     if (persistMedia) {
       if (unit === 0) persistLastFile(data, filename);
       persistDisk(unit, data, filename, m.kind);
@@ -284,6 +285,18 @@ function syncMediaFromMachine(m: Machine): void {
   if (disks) {
     DISK_UNITS.forEach((u, unit) => {
       const drive = disks.drives.find(d => d.id === u.id);
+      showSide(m, u);
+      if (unit === 0 && m.descriptor.ui.bootDisk) {
+        // The snapshot decides what is in drive 0 now. An unnamed disk there is
+        // the hidden boot disk it was saved with, which stays hidden.
+        bootDiskPhantom = drive !== undefined && drive.loaded && drive.mediaName === '';
+        if (bootDiskPhantom) {
+          u.setInfo(null);
+          u.setName('');
+          clearDisk(unit, m.kind);
+          return;
+        }
+      }
       const saved = drive?.loaded ? disks.save(u.id) : null;
       u.setInfo(drive?.loaded ? disks.image?.(u.id) ?? null : null);
       u.setName(drive?.loaded ? drive.mediaName : '');
@@ -294,9 +307,26 @@ function syncMediaFromMachine(m: Machine): void {
   }
   const tape = m.services.tape;
   if (!tape) return;
-  const cas = tape.loaded ? tape.stashState()?.casData : undefined;
-  if (cas) {
-    reflectInstantCassette(cas, tape.name);
+  const state = tape.loaded ? tape.stashState() : null;
+  if (state?.casData) {
+    reflectInstantCassette(state.casData, tape.name);
+  } else if (state?.blocks?.length) {
+    // A pulse deck holds the tape as blocks, not as the file it came from. One
+    // the snapshot left alone is still the persisted one; any other cannot be
+    // persisted, so at least the old one must not come back on a reload.
+    const fileOf = (name: string): string => name.replace(/^.*[\\/]/, '');
+    const same = fileOf(tape.name) === fileOf(tapeName());
+    batch(() => {
+      setTapeLoaded(true);
+      if (!same) setTapeName(tape.name);
+      setTapeBlocks([...tape.rawBlocks]);
+      setCasBlocks([]);
+      setCasPosition(-1);
+      setTapePosition(tape.position);
+      setTapePaused(tape.paused);
+      setTapePlaying(tape.playing);
+    });
+    if (!same) clearTape(m.kind);
   } else {
     batch(() => {
       setTapeLoaded(false);
@@ -545,6 +575,12 @@ const DISK_UNITS: readonly DiskUnitSignals[] = [
   { id: 'd', setInfo: setCurrentDiskInfoD, name: currentDiskNameD, setName: setCurrentDiskNameD },
 ];
 
+/** Show which side of its disk drive `u` is reading. A disk always goes in
+ *  side A up, so this follows every insert, not only a flip. */
+function showSide(m: Machine, u: DiskUnitSignals): void {
+  u.setSide?.(m.services.disks?.drives.find(d => d.id === u.id)?.side ?? 0);
+}
+
 /** One built-in drive's contents, carried across a machine rebuild. */
 export interface CarriedDisk {
   readonly id: string;
@@ -559,12 +595,15 @@ export interface CarriedDisk {
  * and a PCW8512 differ in RAM and drive count, not in what a disc is — and
  * ejecting them is never what was meant. Switching to another machine is a
  * different story, so the caller restores only when the kind is unchanged.
+ * The hidden boot disk is not the user's and may be the wrong one for the new
+ * model: the rebuilt machine fetches its own.
  */
 export function captureBuiltinDisks(): CarriedDisk[] {
   const disks = machine?.services.disks;
   if (!disks) return [];
   const out: CarriedDisk[] = [];
   for (const u of DISK_UNITS) {
+    if (u.id === 'a' && bootDiskPhantom) continue;
     if (!disks.drives.some(d => d.id === u.id)) continue;
     const image = disks.image?.(u.id) ?? null;
     if (!image) continue;
@@ -576,15 +615,18 @@ export function captureBuiltinDisks(): CarriedDisk[] {
 /** Put `carried` back into the rebuilt machine's drives, and back on the pane.
  *  Drives the new model has not got (the 8512's B: on an 8256) are dropped. */
 export function restoreBuiltinDisks(carried: readonly CarriedDisk[]): void {
-  const disks = machine?.services.disks;
-  if (!disks) return;
+  const m = machine;
+  const disks = m?.services.disks;
+  if (!m || !disks) return;
   for (const c of carried) {
     if (!disks.drives.some(d => d.id === c.id)) continue;
     const u = DISK_UNITS.find(x => x.id === c.id);
     if (!u) continue;
     disks.insert(c.id, c.image, c.name);
+    if (c.id === 'a') bootDiskPhantom = false;   // it takes the hidden boot disk's place
     u.setInfo(disks.image?.(c.id) ?? null);
     u.setName(c.name);
+    showSide(m, u);
   }
 }
 
@@ -684,8 +726,25 @@ export function insertBlankDisk(image: DskImage, name: string, unit: number): vo
   if (!machine || !disks || !u) return;
   disks.insert(u.id, image, name);
   if (unit === 0) bootDiskPhantom = false;   // a real disk now occupies drive 0
+  let file = name;
+  if (machine.descriptor.ui.persistMedia) {
+    // Persist it like any other disk, or a reload would bring back whatever was
+    // in the drive before. It is read back as a file, so it needs a file's name:
+    // the menu's label ("Blank 720K DS/80T") with the format's extension.
+    const saved = disks.save(u.id);
+    if (saved) {
+      const ext = saved.name.slice(saved.name.lastIndexOf('.'));
+      const stem = name.toLowerCase().endsWith(ext.toLowerCase()) ? name.slice(0, -ext.length) : name;
+      file = `${stem.replace(/[\\/]/g, ' ')}${ext}`;
+      if (file !== name) disks.insert(u.id, image, file);
+      persistDisk(unit, saved.data, file, machine.kind);
+    } else {
+      clearDisk(unit, machine.kind);
+    }
+  }
   u.setInfo(image);
-  u.setName(name);
+  u.setName(file);
+  showSide(machine, u);
 }
 
 // ── Hidden default boot disk ──────────────────────────────────────────────
@@ -817,6 +876,7 @@ export function loadDiskToUnit(data: Uint8Array, filename: string, unit: number)
     if (unit === 0) bootDiskPhantom = false;
     u.setInfo(image);
     u.setName(filename);
+    showSide(machine, u);
     if (machine.descriptor.ui.persistMedia) {
       if (unit === 0) persistLastFile(data, filename);
       persistDisk(unit, data, filename, machine.kind);
@@ -959,6 +1019,7 @@ export async function restoreMedia(): Promise<void> {
       if (machine !== m || !result?.ok || result.target !== id) continue;
       u.setInfo(disks.image?.(id) ?? null);
       u.setName(disk.name);
+      showSide(m, u);
     }
 
     await restorePeripheralDrives(disks);

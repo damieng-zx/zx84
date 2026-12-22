@@ -198,8 +198,11 @@ export class Plus4Memory implements IMachineMemory {
   // ── 256K RAM expansions ─────────────────────────────────────────────────
 
   /** Fit one of the 256K boards (or none): Hannes-style 64K banking, or the
-   *  CSORY's 16K window, both with their control registers at `$FD15`/`$FD16`. */
+   *  CSORY's 16K window, both with their control registers at `$FD15`/`$FD16`.
+   *  The settings are pushed on every change to any of them, so asking for the
+   *  board already fitted leaves its RAM and registers alone. */
   setExpansion(type: Plus4Expansion): void {
+    if (type === this.expansionType) return;
     this.expansionType = type;
     this.hannesReg = 0xFF;
     this.csoryReg = 0;

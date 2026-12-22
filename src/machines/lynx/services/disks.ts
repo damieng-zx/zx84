@@ -76,7 +76,9 @@ export class LynxDiskService implements DiskService {
     if (!img) return null;
     const unit = LynxDiskService.unitOf(id);
     const stem = baseName(this.names.get(unit) ?? '', `lynx-drive-${unit + 1}`);
-    return { data: serializeLdf(img), name: `${stem}.ldf` };
+    const data = serializeLdf(img);
+    this.m.fdc.clearDirty(unit);
+    return { data, name: `${stem}.ldf` };
   }
 
   setWriteProtect(id: string, on: boolean): void {
