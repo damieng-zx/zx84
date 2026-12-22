@@ -179,7 +179,7 @@ function RubberKey(props: { placed: PlacedRubberKey<KeyDef>; kbd: KeyboardContro
 }
 
 /** Case above and to the right of the keys. */
-const CASE_TOP = 48;
+const CASE_TOP = 56;
 const CASE_RIGHT = 22;
 /** Each stripe's width along a row of keys, and how far they lean for each unit down. */
 const STRIPE = 11;
@@ -225,10 +225,10 @@ function KeyboardRubber() {
           trim: (
             <>
               <Stripes />
-              <SceneElement box={{ x: 14, y: 7, width: 180, height: 24 }} class="case-badge rubber-badge">
-                <SinclairWordmark moulded />
+              <SceneElement box={{ x: 14, y: 6, width: 240, height: 31.5 }} class="case-badge rubber-badge">
+                <SinclairWordmark colour="#26292d" moulded />
               </SceneElement>
-              <SceneElement box={{ x: 14, y: 33, width: 180, height: 14 }} class="case-badge rubber-badge">
+              <SceneElement box={{ x: 14, y: 40, width: 180, height: 14 }} class="case-badge rubber-badge">
                 <b>ZX Spectrum</b>
               </SceneElement>
             </>

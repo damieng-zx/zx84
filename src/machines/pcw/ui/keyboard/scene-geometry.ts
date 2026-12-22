@@ -195,8 +195,9 @@ const CLUSTER = COLUMNS_8 - 4;
  *  narrower than another. */
 export const PCW_WELL: SceneBox = wellFor(0, COLUMNS_8, 0, 5);
 
-/** The AMSTRAD plate, at the top left of the case, flush with the well. */
-export const PCW_BADGE: SceneBox = { x: PCW_WELL.x, y: 16, width: 336, height: 34 };
+/** The AMSTRAD plate, at the top left of the case just inside the well's edge:
+ *  seven and a half key pitches long in the photographs. */
+export const PCW_BADGE: SceneBox = { x: PCW_WELL.x + 8, y: 19, width: 298, height: 26 };
 
 export function placePcwKeys(): readonly PlacedPcwKey[] {
   return eight.keys;

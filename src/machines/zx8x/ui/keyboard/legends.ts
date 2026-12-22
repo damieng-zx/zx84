@@ -233,8 +233,18 @@ export const TS1500_ROWS: Zx8xKey[][] = build(TS1500_LEGENDS).map((row) =>
   row.map((k) => (k.main === NEWLINE ? { ...k, main: TS1500_ENTER, capFn: undefined } : k)),
 );
 
-/** The key rows for a model's on-screen keyboard. The Timex Sinclair 1000 has the
- *  ZX81's membrane keyboard. */
+/** The Timex Sinclair 1000 has the ZX81's membrane keyboard with two words
+ *  changed for America: DELETE on the 0, and ENTER under FUNCTION. */
+export const TS1000_ROWS: Zx8xKey[][] = build(TS1500_LEGENDS).map((row) =>
+  row.map((k) => (k.main === NEWLINE ? { ...k, main: 'ENTER' } : k)),
+);
+
+/** The key rows for a model's on-screen keyboard. */
 export function rowsForModel(model: Zx8xModel): Zx8xKey[][] {
-  return model === 'zx80' ? ZX80_ROWS : model === 'ts1500' ? TS1500_ROWS : ZX81_ROWS;
+  switch (model) {
+    case 'zx80': return ZX80_ROWS;
+    case 'ts1000': return TS1000_ROWS;
+    case 'ts1500': return TS1500_ROWS;
+    default: return ZX81_ROWS;
+  }
 }

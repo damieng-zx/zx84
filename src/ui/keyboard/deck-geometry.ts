@@ -57,10 +57,10 @@ const SPACE_W = 8 * PITCH - ROW_GAP;
 
 /** Right of the space bar, level with its top edge. */
 export const DECK_BADGE_BOX: SceneBox = {
-  x: SPACE_X + SPACE_W + 8,
-  y: SPACE_Y,
-  width: TOP_RIGHT - (SPACE_X + SPACE_W + 8) + 2,
-  height: SPACE_H,
+  x: SPACE_X + SPACE_W + 27,
+  y: SPACE_Y + (SPACE_H - 13.6) / 2,
+  width: 108,
+  height: 13.6,
 };
 
 export interface PlacedDeckKey {

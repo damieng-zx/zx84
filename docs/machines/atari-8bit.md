@@ -158,7 +158,7 @@ screenshot, RAM dump.
 | Autostart | ✅ | reads the DOS directory or the first tape record and types what a person would — boot with or without BASIC, `RUN "D:NAME.BAS"`, `CLOAD` + `RUN`, or hold START for a boot tape; every wait has a limit, so a plan that misses its prompt is dropped quietly |
 | BASIC listing and variables | ✅ | read from Atari BASIC's tables when BASIC is resident |
 | Screen OCR / TEXT overlay | ✅ | the 40×24 GRAPHICS 0 grid, through the OS's own character set |
-| On-screen keyboard | ✅ | the 400's membrane deck and the XL/XE full-travel deck |
+| On-screen keyboard | ✅ | A face for each: the 400's membrane, the 800, the 600XL and 800XL, the 1200XL, and the XE's pale caps with their graphics on the fronts and the slanted console keys above. Each case's nameplate is traced from photographs at its real size |
 | Snapshots | ✅ | `.a8state` carries RAM, banked extended RAM, the custom chips and the media |
 
 ---

@@ -81,6 +81,9 @@ export function CbmKeyboardPane(props: {
   extra?: JSX.Element;
 }) {
   const face = () => props.face ?? CBM_FACE;
+  /** All but the Plus/4 have ridges along the back of the case, and the badge
+   *  and the lamp let into them. */
+  const ridged = () => props.model !== 'plus4';
   const keyboard = useCbmKeyboard(props.active, () => face().keys);
   const shaped = () => face().keys.filter((key) => key.clip);
   const openings = () => openingsFor(face().keys.filter((key) => !key.clip).map((key) => key.box));
@@ -92,15 +95,18 @@ export function CbmKeyboardPane(props: {
         unit={face().scene.unit}
         class={`c64-keyboard c64-keyboard--${props.model}`}
         surround={{
-          top: 28,
+          top: ridged() ? 38 : 32,
           trim: (
             <>
-              <SceneElement box={{ x: face().badgeX, y: 6, ...CBM_BADGE_SIZE[props.model] }}>
+              <Show when={ridged()}>
+                <SceneElement box={{ x: 0, y: 7, width: face().scene.width, height: 29 }} class="case-band cbm-ridges" />
+              </Show>
+              <SceneElement box={{ x: face().badgeX, y: ridged() ? 13 : 8, ...CBM_BADGE_SIZE[props.model] }}>
                 <CbmBadge model={props.model} />
               </SceneElement>
               <Show when={!face().lamp}>
                 <SceneElement
-                  box={{ x: face().scene.width - 82, y: 8, width: 62, height: 14 }}
+                  box={{ x: face().scene.width - 80, y: 13, width: 58, height: 18 }}
                   class="case-power"
                 >
                   <CbmPower />

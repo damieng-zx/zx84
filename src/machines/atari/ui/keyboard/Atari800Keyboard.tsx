@@ -25,9 +25,9 @@ export function Atari800Keyboard() {
       unit={ATARI800_SCENE.unit}
       class="atarixl-keyboard atarixl-keyboard--800"
       surround={{
-        top: 50,
+        top: 62,
         trim: (
-          <SceneElement box={{ x: 62, y: 11, width: ATARI_PLATE_WIDTH[800] * 1.06, height: ATARI_PLATE_HEIGHT * 1.06 }} class="case-plate">
+          <SceneElement box={{ x: 62, y: 11, width: 280, height: 280 * ATARI_PLATE_HEIGHT / ATARI_PLATE_WIDTH[800] }} class="case-plate">
             <AtariPlate model="800" />
           </SceneElement>
         ),

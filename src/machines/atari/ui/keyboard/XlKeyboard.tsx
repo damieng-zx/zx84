@@ -121,9 +121,9 @@ export function XlKeyboard(props: { variant: AtariXlVariant; name: string }) {
       unit={face().scene.unit}
       class={`atarixl-keyboard atarixl-keyboard--${props.variant}`}
       surround={face().badge ? undefined : {
-        top: 40,
+        top: 38,
         trim: (
-          <SceneElement box={{ x: 46, y: 12, width: 116, height: 20 }} class="atarixl-nameplate">
+          <SceneElement box={{ x: 47, y: 11, width: 101, height: 17.5 }} class="atarixl-nameplate">
             <XlLettering name={props.name} />
           </SceneElement>
         ),

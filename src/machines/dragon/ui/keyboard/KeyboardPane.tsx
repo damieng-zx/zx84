@@ -43,7 +43,7 @@ export function KeyboardPane() {
         surround={{
           top: 44,
           trim: (
-            <SceneElement box={{ x: MARGIN, y: 12, ...DRAGON_PLATE }} class="case-plate">
+            <SceneElement box={{ x: 5, y: 10, ...DRAGON_PLATE }} class="case-plate">
               <DragonPlate is64={is64()} />
             </SceneElement>
           ),

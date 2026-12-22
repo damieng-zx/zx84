@@ -12,7 +12,7 @@ import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { openingsFor } from '@/ui/components/cap-shape.ts';
 import {
-  CbmBadge, CbmPower, CBM_BADGE_SIZE, CommodoreLogo,
+  C128Power, CbmBadge, CBM_BADGE_SIZE, CommodoreLogo,
 } from '@/machines/shared/ui/cbm-keyboard/CbmBadge.tsx';
 import { PetsciiFront } from '@/machines/shared/ui/cbm-keyboard/petscii-fronts.tsx';
 import { CbmOnScreenKeys } from '@/machines/shared/ui/cbm-keyboard/pad.ts';
@@ -145,16 +145,16 @@ export function KeyboardPane() {
         unit={C128_KEYBOARD_SCENE.unit}
         class="c128-keyboard"
         surround={{
-          top: 28,
+          top: 32,
           trim: (
             <>
               <SceneElement
-                box={{ x: C128_KEYBOARD_SCENE.width - PAD - CBM_BADGE_SIZE.c128.width, y: 7, ...CBM_BADGE_SIZE.c128 }}
+                box={{ x: PAD + 17.1 * 40, y: 7, ...CBM_BADGE_SIZE.c128 }}
               >
                 <CbmBadge model="c128" />
               </SceneElement>
-              <SceneElement box={{ x: PAD, y: 10, width: 62, height: 14 }} class="case-power case-power--start">
-                <CbmPower />
+              <SceneElement box={{ x: PAD + 3, y: 10, width: 33, height: 18 }} class="case-power case-power--start">
+                <C128Power />
               </SceneElement>
             </>
           ),

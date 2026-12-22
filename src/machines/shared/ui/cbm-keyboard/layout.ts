@@ -181,4 +181,4 @@ put(3, 4, slashX - 3, 'space', '', { word: true });
 
 export const CBM_KEYS: readonly CbmKeyDef[] = keys;
 
-export const CBM_FACE: CbmFace = { scene: CBM_KEYBOARD_SCENE, keys: CBM_KEYS, badgeX: 24 };
+export const CBM_FACE: CbmFace = { scene: CBM_KEYBOARD_SCENE, keys: CBM_KEYS, badgeX: PAD_X + 1.72 * U };

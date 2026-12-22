@@ -10,7 +10,7 @@
  */
 
 import { For, Show } from 'solid-js';
-import { TandyPlate } from '@/machines/shared/ui/tandy-plate.tsx';
+import { TANDY_PLATE_SIZE, TandyPlate, type TandyPlateModel } from '@/machines/shared/ui/tandy-plate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey, type SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import { createMatrixKeyboard } from '@/ui/components/matrix-keyboard.ts';
@@ -52,6 +52,8 @@ export function KeyboardPane() {
 
   const isDown = (key: CocoKeyDef) => matrix.isDown(key.cell[1], key.cell[0]);
   const isCoco3 = () => currentModel() === 'coco3';
+  /** The 2B was sold as a Tandy, the 2 before it as a Radio Shack TRS-80. */
+  const plateModel = (): TandyPlateModel => isCoco3() ? 'coco3' : currentModel() === 'coco2b' ? 'coco2b' : 'coco2';
   const width = () => MARGIN * 2 + (isCoco3() ? COCO3_KEYS_COLS : COCO_KEYS_COLS) * PITCH - (PITCH - CAP);
   const height = MARGIN * 2 + COCO_KEYS_ROWS * PITCH - (PITCH - CAP);
   const plate = (): SceneBox => {
@@ -68,8 +70,8 @@ export function KeyboardPane() {
         surround={{
           top: 34,
           trim: (
-            <SceneElement box={{ x: (width() - 250) / 2, y: 10, width: 250, height: isCoco3() ? 22 : 30 }} class="case-plate">
-              <TandyPlate model={isCoco3() ? 'coco3' : 'coco2'} />
+            <SceneElement box={{ x: (width() - TANDY_PLATE_SIZE[plateModel()].width) / 2, y: 10, ...TANDY_PLATE_SIZE[plateModel()] }} class="case-plate">
+              <TandyPlate model={plateModel()} />
             </SceneElement>
           ),
         }}

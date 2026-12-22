@@ -15,7 +15,7 @@
  */
 
 import { For, Show } from 'solid-js';
-import { OricPlate } from './OricPlate.tsx';
+import { ORIC_PLATE_SIZE, OricPlate } from './OricPlate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { useOricKeyboard } from './keyboard-common.tsx';
@@ -65,6 +65,11 @@ export function KeyboardPane() {
   const plate = showFunct
     ? deck.plate
     : { ...deck.plate, y: deck.plate.y - 10, height: deck.plate.height + 10 };
+  /** Where a plate starts, counted in key pitches from the left of the 1 key. */
+  const plateX = (pitches: number): number => {
+    const [one, two] = deck.keys;
+    return one!.box.x + (pitches - 1) * (two!.box.x - one!.box.x);
+  };
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
       <KeyboardScene
@@ -72,18 +77,18 @@ export function KeyboardPane() {
         height={deck.scene.height}
         class={showFunct ? 'oric-keyboard oric-keyboard--atmos' : 'oric-keyboard oric-keyboard--oric1'}
         surround={{
-          top: showFunct ? 46 : 58,
+          top: showFunct ? 46 : 66,
           trim: (<>
             <SceneElement
               box={showFunct
-                ? { x: deck.scene.width - 112, y: 9, width: 92, height: 40 }
-                : { x: deck.scene.width - 122, y: 9, width: 92, height: 23 }}
+                ? { x: plateX(12.25), y: 8, ...ORIC_PLATE_SIZE.atmos }
+                : { x: plateX(12), y: 8, ...ORIC_PLATE_SIZE.oric1 }}
               class="case-plate"
             >
               <OricPlate atmos={showFunct} />
             </SceneElement>
             <Show when={!showFunct}>
-              <SceneElement box={{ x: 0, y: 40, width: deck.scene.width, height: 9 }} class="case-band oric1-lines" />
+              <SceneElement box={{ x: 0, y: 47, width: deck.scene.width, height: 12 }} class="case-band oric1-lines" />
             </Show>
           </>),
         }}

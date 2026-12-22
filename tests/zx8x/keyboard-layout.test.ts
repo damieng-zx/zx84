@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { ZX81_ROWS, ZX80_ROWS, TS1500_ROWS, SHIFT, rowsForModel } from '@/machines/zx8x/ui/keyboard/legends.ts';
+import { ZX81_ROWS, ZX80_ROWS, TS1000_ROWS, TS1500_ROWS, SHIFT, rowsForModel } from '@/machines/zx8x/ui/keyboard/legends.ts';
 
 const allCells = (): string[] => {
   const cells: string[] = [];
@@ -150,11 +150,26 @@ describe('legends module', () => {
     expect(SHIFT).toEqual([0, 0]);
   });
 
-  it('rowsForModel selects the per-model table: the TS1500 has its own, the TS1000 the ZX81\'s', () => {
+  it('rowsForModel selects the per-model table: one each for the ZX80, ZX81, TS1000 and TS1500', () => {
     expect(rowsForModel('zx81')).toBe(ZX81_ROWS);
     expect(rowsForModel('zx80')).toBe(ZX80_ROWS);
     expect(rowsForModel('ts1500')).toBe(TS1500_ROWS);
-    expect(rowsForModel('ts1000')).toBe(ZX81_ROWS);
+    expect(rowsForModel('ts1000')).toBe(TS1000_ROWS);
+  });
+});
+
+// Read off a photograph of the machine taken from directly above.
+describe('TS1000 legends', () => {
+  const at = (row: number, bit: number) => TS1000_ROWS.flat().find((k) => k.pos[0] === row && k.pos[1] === bit);
+
+  it('says DELETE on the 0 and ENTER under FUNCTION', () => {
+    expect(at(4, 0)).toMatchObject({ main: '0', capFn: 'DELETE' });
+    expect(at(6, 0)).toMatchObject({ main: 'ENTER', capFn: 'FUNCTION' });
+  });
+
+  it('is the ZX81\'s sheet everywhere else', () => {
+    const others = (rows: typeof ZX81_ROWS) => rows.flat().filter((k) => !(k.pos[1] === 0 && (k.pos[0] === 4 || k.pos[0] === 6)));
+    expect(others(TS1000_ROWS)).toEqual(others(ZX81_ROWS));
   });
 });
 
