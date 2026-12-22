@@ -29,6 +29,14 @@ Every machine in the registry can be started, and the model ids are the ones
 listed under [Known models in the main README](../README.md#media). The default
 is `zx48k`. The Spectrum's earlier ids (`48k`, `128k`, `+2`, `+2A`, `+3`) are still
 accepted by `--model`; the `model` tool takes the current ids only.
+
+Add `--fast` for automated tests that read memory rather than look at the
+picture. It mixes no audio and sets the scanline accuracy to low, which on the
+Spectrum draws each frame once at its end. A Spectrum +3 runs over twice as
+fast. Timing, memory and stops are unchanged, but a screenshot misses raster
+effects within a frame, such as border stripes and multicolour. It holds for
+the whole session, including after `model`.
+
 System ROM pages come from the machine registry, are fetched through the shared
 ROM source loader, and are cached under `mcp/.cache/` — each at its source's own
 path below the ROM root (`mcp/.cache/electron/basic.rom`), so providers that

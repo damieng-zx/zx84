@@ -22,7 +22,7 @@ import type { ElectronMachine } from '../src/machines/electron/electron-machine.
 import type { UPD765A } from '../src/cores/upd765a.ts';
 import type { Machine } from '../src/machines/machine.ts';
 import { isZx81Class, zx8xBuiltinRamKb } from '../src/machines/zx8x/models.ts';
-import { state, type InitMachineOptions } from './state.ts';
+import { session, state, type InitMachineOptions } from './state.ts';
 import { fetchRomSource } from './rom-fetch.ts';
 
 function narrow<T>(kind: Machine['kind']): T | null {
@@ -189,11 +189,15 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
       if (key === 'electron-plus1') return electronPlus1 as T;
       if (key === 'electron-plus3') return electronPlus3 as T;
       if (key === 'electron-dfs') return electronDfs as T;
+      if (key === 'scanline-accuracy' && session.fast) return 'low' as T;
       if (key === 'disk-real-timing') return diskRealTiming as T;
       return fallback;
     },
   };
   machine.applySettings(view);
+  // Uncapped speed is what makes a frame loop skip its audio work. Nothing
+  // paces frames headless, so it has no other effect here.
+  if (session.fast) machine.speedMultiplier = null;
   for (const request of machine.prepare?.(view) ?? []) {
     let rom: Uint8Array;
     try {
