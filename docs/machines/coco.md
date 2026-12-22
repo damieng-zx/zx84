@@ -15,6 +15,11 @@ emulates the Color Computer 2, 2B and 3:
 - on the CoCo 3, the GIME: MMU, timer, interrupts, palette, the HSCREEN and
   40/80-column modes, and the 512K upgrade.
 
+<p align="center">
+  <img src="../images/machines/coco.png" alt="The Color Computer 2 at its Extended Color BASIC prompt"><br>
+  <img src="../images/machines/coco-keyboard.png" alt="The Color Computer 2 keyboard">
+</p>
+
 | | |
 | --- | --- |
 | **Manufacturer** | Tandy Corporation, sold through Radio Shack. BASIC by Microsoft |
