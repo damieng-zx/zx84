@@ -48,7 +48,7 @@ const u = (n: number) => MARGIN + n * PITCH;
 const w = (n: number) => n * PITCH - GAP;
 
 /** The CAMPUTERS LYNX badge, at the top left of the case. */
-export const LYNX_BADGE: SceneBox = { x: 30, y: 12, width: 148, height: 46 };
+export const LYNX_BADGE: SceneBox = { x: 18, y: 18, width: 113, height: 36 };
 
 const placed: PlacedLynxKey[] = [];
 

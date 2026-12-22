@@ -17,12 +17,15 @@ import {
 
 const OPENINGS = openingsFor(placeElectronKeys().map((placed) => placed.box));
 
-/** The green acorn between the two words of the badge. */
+/** The green acorn between the two words of the badge, well over twice the
+ *  height of the lettering: the nut standing up, a dark cut, its cup below, and
+ *  the twig it sits on running down to the right. The cut is at y = 0 and the
+ *  words' baseline at y = 29. */
 function Acorn() {
   return (
-    <svg viewBox="0 0 26 22" aria-hidden="true">
-      <path d="M1 10C1.4 4 6 .8 12.6 .8S24 4 24.4 10Z" />
-      <path d="M1 11.6H24.4C23.6 17 19.6 20.6 13.4 21L24 21.8 12.4 21.6C5.8 21 1.8 17 1 11.6Z" />
+    <svg viewBox="-54 -88 110 172" aria-hidden="true">
+      <path d="M-48-3C-47-30-39-54-25-71C-17-81-8-86 2-86C13-86 23-80 31-69C42-53 48-29 49-3Z" />
+      <path d="M-52 7H52C50 22 41 35 28 42C21 46 13 48 5 48L5 58L54 72Q58 78 51 82L42 81L-6 63L-54 51V45L-6 56V48C-15 48-24 46-31 42C-43 35-50 22-52 7Z" />
     </svg>
   );
 }

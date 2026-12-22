@@ -93,14 +93,17 @@ const STRIP_H = 28;
 /** The //e POWER lamp, a lens in the bottom row between ` and Open-Apple. */
 export const APPLE2E_POWER_LAMP: SceneBox = { x: 110, y: IIE_ROWS[4], width: CAP, height: CAP };
 
-/** The //c's top strip: its two latching switches and the two lamps. */
+/** The //c's top strip, everything in it leaning like the slashes of its name:
+ *  two narrow latching switches with their names beside them, and two lamps. */
+const LEAN_Y = 17;
+const LEAN_H = 18;
 export const APPLE2C_SWITCHES: readonly { box: SceneBox; label: string }[] = [
-  { box: { x: 70, y: STRIP_Y, width: CAP, height: STRIP_H }, label: '80/40' },
-  { box: { x: 112, y: STRIP_Y, width: CAP + 20, height: STRIP_H }, label: 'keyboard' },
+  { box: { x: 100, y: LEAN_Y, width: 36, height: LEAN_H }, label: '80/40' },
+  { box: { x: 143, y: LEAN_Y, width: 46, height: LEAN_H }, label: 'keyboard' },
 ];
 export const APPLE2C_LAMPS: readonly { box: SceneBox; label: string; kind: 'power' | 'disk' }[] = [
-  { box: { x: 470, y: STRIP_Y, width: 50, height: STRIP_H }, label: 'power', kind: 'power' },
-  { box: { x: 530, y: STRIP_Y, width: 56, height: STRIP_H }, label: 'disk use', kind: 'disk' },
+  { box: { x: 503, y: LEAN_Y, width: 42, height: LEAN_H }, label: 'disk use', kind: 'disk' },
+  { box: { x: 547, y: LEAN_Y, width: 34, height: LEAN_H }, label: 'power', kind: 'power' },
 ];
 
 function placeIieBlock(p: Placer, iic: boolean): void {
@@ -134,7 +137,7 @@ function placeApple2e(): readonly PlacedApple2Key[] {
 
 function placeApple2c(): readonly PlacedApple2Key[] {
   const p = new Placer('apple2c');
-  p.put('reset', 10, STRIP_Y, 46, STRIP_H);
+  p.put('reset', 15, LEAN_Y, 45, LEAN_H);
   placeIieBlock(p, true);
   return p.done();
 }

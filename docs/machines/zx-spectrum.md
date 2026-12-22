@@ -158,7 +158,7 @@ ULAplus palette is on, the `.scr` carries its 64 palette bytes too (6976, 12352 
 | Screen OCR / TEXT overlay | ✅ | Reads the ROM character set or a custom font found in RAM |
 | BASIC tools | ✅ | BASIC listing, BASIC variables, system-variables pane |
 | Software library | ✅ | ZXDB-derived search with screenshots; picks the right model automatically |
-| On-screen keyboard | ✅ | 48K rubber-key and +2/+3 layouts |
+| On-screen keyboard | ✅ | 48K rubber-key, 128K (with its heatsink) and +2/+3 faces |
 | MCP tools | ✅ | All generic tools, plus `multiface`, `vtx5000`, `specdrum`, `uspeech`, `plusd`, `betadisk`, `disk_trace`, `fdc_log`, `sector_read`, `track_geometry`, `disk_geometry`, `weak`, `frame_trace`, `reset_trap` |
 | Drive count | ✅ | +3 internal drives, and the +D and Beta Disk pairs: one or two, from **Drive count** in the first drive's options menu; saved, rebuilds the machine. Unconnected units give a seek error (WD179x) or equipment check (uPD765A) |
 

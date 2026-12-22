@@ -140,7 +140,7 @@ function plus4Keys(): CbmKeyDef[] {
 export const C16_FACE: CbmFace = {
   scene: { width: 18.75 * U + 2 * PAD, height: 5 * U + 2 * PAD, unit: 1 },
   keys: c16Keys(),
-  badgeX: 24,
+  badgeX: PAD + 1.45 * U,
 };
 
 export const PLUS4_FACE: CbmFace = {

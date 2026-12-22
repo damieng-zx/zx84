@@ -9,8 +9,9 @@
 
 import { createMemo, For, Show, type JSX, type ParentProps } from 'solid-js';
 import {
-  CAP_PROFILES, clipPath, clipPoints, insetPoints, roundPoints, type CapProfileName,
+  CAP_PROFILES, clipPath, clipPoints, roundPoints, type CapProfileName,
 } from './cap-shape.ts';
+import { ShapedCap } from './ShapedCap.tsx';
 
 export interface SceneBox {
   readonly x: number;
@@ -163,19 +164,17 @@ export function SceneElement(props: SceneElementProps) {
 export function SceneKey(props: SceneKeyProps) {
   const outline = () =>
     props.hitClip && props.sculpted
-      ? clipPath(roundPoints(clipPoints(props.hitClip, props.box), 2.5), props.box)
+      ? clipPath(roundPoints(clipPoints(props.hitClip, props.box), 3.5), props.box)
       : props.hitClip;
   const style = () => {
     const clip = outline();
     return { ...boxStyle(props.box), ...(clip ? { 'clip-path': clip } : {}) };
   };
-  /** Where the dished face sits: an inset, or for a shaped cap its own outline. */
+  /** Where the dished face sits. A shaped cap's holds the legends alone, over a
+   *  moulding drawn by ShapedCap. */
   const faceStyle = (name: CapProfileName): JSX.CSSProperties => {
     const profile = CAP_PROFILES[name];
-    if (props.hitClip) {
-      const face = insetPoints(clipPoints(props.hitClip, props.box), profile);
-      return { inset: '0', 'clip-path': clipPath(roundPoints(face, 3), props.box) };
-    }
+    if (props.hitClip) return { inset: '0' };
     const px = (n: number) => `calc(var(--keyboard-scene-px) * ${n})`;
     return { inset: `${px(profile.top)} ${px(profile.right)} ${px(profile.bottom)} ${px(profile.left)}` };
   };
@@ -192,7 +191,7 @@ export function SceneKey(props: SceneKeyProps) {
   };
   return (
     <div
-      class={`keyboard-scene__key${props.sculpted ? ' sculpted-cap' : ''}${props.class ? ` ${props.class}` : ''}`}
+      class={`keyboard-scene__key${props.sculpted ? ' sculpted-cap' : ''}${props.sculpted && props.hitClip ? ' sculpted-cap--shaped' : ''}${props.class ? ` ${props.class}` : ''}`}
       classList={{ pressed: props.pressed }}
       style={style()}
       role="button"
@@ -209,6 +208,9 @@ export function SceneKey(props: SceneKeyProps) {
       <Show when={props.sculpted} fallback={props.children}>
         {(name) => (
           <>
+            <Show when={props.hitClip}>
+              {(clip) => <ShapedCap box={props.box} outline={clipPoints(clip(), props.box)} profile={name()} />}
+            </Show>
             <Show when={frontStyle(name())}>
               {(front) => <span class="sculpted-cap__front" style={front()} />}
             </Show>

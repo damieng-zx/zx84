@@ -143,7 +143,7 @@ function KeyboardTimex(props: { face: TimexKeyboardFace }) {
           top: 26,
           trim: (
             <SceneElement
-              box={{ x: 12, y: 6, width: is2068 ? 172 : 187, height: 14.4 }}
+              box={{ x: 12, y: 6, width: 187, height: is2068 ? 15.7 : 14.4 }}
             >
               <TimexPlate model={is2068 ? '2068' : '2048'} />
             </SceneElement>

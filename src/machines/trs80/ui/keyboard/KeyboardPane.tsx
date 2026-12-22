@@ -9,7 +9,7 @@
  */
 
 import { For, Show, createSignal } from 'solid-js';
-import { TandyPlate } from '@/machines/shared/ui/tandy-plate.tsx';
+import { TANDY_PLATE_SIZE, TandyPlate } from '@/machines/shared/ui/tandy-plate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey, type SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import { createMatrixKeyboard } from '@/ui/components/matrix-keyboard.ts';
@@ -57,6 +57,10 @@ export function KeyboardPane() {
 
   const width = () => MARGIN * 2 + deck().cols * PITCH - (PITCH - CAP);
   const height = MARGIN * 2 + 5 * PITCH - (PITCH - CAP);
+  const plateModel = () => model() === 'trs80m3' ? 'model3' : 'model1';
+  /** The Model I's plate starts over the 6 key and ends over the -; the Model
+   *  III's is up between its disk drives, so here it goes in the middle. */
+  const plateX = () => plateModel() === 'model1' ? MARGIN + 6.4 * PITCH : (width() - TANDY_PLATE_SIZE.model3.width) / 2;
   const plate = (): SceneBox => ({ x: MARGIN - 5, y: MARGIN - 5, width: width() - 2 * MARGIN + 10, height: height - 2 * MARGIN + 10 });
 
   return (
@@ -68,8 +72,8 @@ export function KeyboardPane() {
         surround={{
           top: 34,
           trim: (
-            <SceneElement box={{ x: (width() - 250) / 2, y: 10, width: 250, height: 30 }} class="case-plate">
-              <TandyPlate model={model() === 'trs80m3' ? 'model3' : 'model1'} />
+            <SceneElement box={{ x: plateX(), y: 10, ...TANDY_PLATE_SIZE[plateModel()] }} class="case-plate">
+              <TandyPlate model={plateModel()} />
             </SceneElement>
           ),
         }}

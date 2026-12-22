@@ -5,7 +5,7 @@
  */
 
 import { For, Match, Switch } from 'solid-js';
-import { StrokeText, type Alphabet } from '../stroke-lettering.tsx';
+import { layoutStrokes, StrokeText, type Alphabet } from '../stroke-lettering.tsx';
 
 /** The C= logo: a "C" of two arcs with the two-part flag. */
 const LOGO = 'M572 17A245 245 0 1 0 572 491L572 361.4A124 124 0 1 1 572 146.6Z'
@@ -38,42 +38,65 @@ const WIDE: Alphabet = {
     + 'M3 2.2H9Q12 2.2 12 5.1Q12 8 9 8H3Q0 8 0 5.1Q0 2.2 3 2.2Z', width: 12 },
 };
 
-/** The logo and maker's name, the same on every badge but for the colour. */
-function Maker(props: { colour: string }) {
+/** A line of the wide lettering, sized to fill `width`. */
+function Wide(props: { text: string; x: number; y: number; width: number; weight: number; tracking: number; colour: string }) {
+  const scale = () => props.width / (layoutStrokes(props.text, WIDE, props.tracking).width + props.weight);
+  return (
+    <StrokeText
+      text={props.text} alphabet={WIDE} x={props.x + props.weight / 2 * scale()} y={props.y}
+      scale={scale()} weight={props.weight} tracking={props.tracking} round colour={props.colour}
+    />
+  );
+}
+
+/** The logo and maker's name: the same lettering on every badge, but each has
+ *  its own size and place for it. `middle` is the centre line of both. */
+function Maker(props: { colour: string; logoX: number; logo: number; x: number; width: number; middle: number }) {
+  const scale = () => props.logo / 508;
+  // The x-height is 8 units of a line 148.9 long.
+  const lift = () => 4 * props.width / 148.9;
   return (
     <>
-      <path fill={props.colour} d={LOGO} transform="translate(8 3.4) scale(.0221) translate(-262 0)" />
-      <StrokeText text="commodore" alphabet={WIDE} x={27} y={6} scale={0.74} weight={2.9} tracking={4.6} round colour={props.colour} />
+      <path
+        fill={props.colour} d={LOGO}
+        transform={`translate(${props.logoX} ${props.middle - 254 * scale()}) scale(${scale()}) translate(-262 0)`}
+      />
+      <Wide text="commodore" x={props.x} y={props.middle - lift()} width={props.width} weight={2.9} tracking={4} colour={props.colour} />
     </>
   );
 }
 
+/** The 64's five stripes, red down to blue. */
 const STRIPES = ['#c8372d', '#e08a35', '#ecd04a', '#5aa155', '#4a8fc6'];
 
-/** The 16's and the Plus/4's row of coloured bars, blue round to red. */
-const BARS = [
-  '#2f7fd0', '#2f7fd0', '#2f86c8', '#2a9a8a', '#2f9d54', '#3fa348', '#6ab043',
-  '#b9c83c', '#e6d73a', '#f0d835', '#f1cd33', '#f0ba31', '#ec9a2f', '#e87b2d',
-  '#e35c2c', '#dd3f2b', '#d8322b', '#d02a2a',
+/** The rows of coloured bars, as [colour, how many of them]. */
+type BarRun = readonly [string, number];
+const C16_BARS: readonly BarRun[] = [['#2f8fdc', 4], ['#2aa368', 7], ['#efd638', 5], ['#e8892f', 4], ['#d8322b', 4]];
+const PLUS4_BARS: readonly BarRun[] = [
+  ['#2f8fcb', 6], ['#2f9f74', 7], ['#92bd55', 5], ['#cfd25c', 5], ['#d9a146', 6], ['#d4603a', 3], ['#cc2b30', 4],
 ];
 
-function Bars(props: { x: number }) {
+function Bars(props: { runs: readonly BarRun[]; x: number; y: number; width: number; height: number }) {
+  const colours = () => props.runs.flatMap(([colour, count]) => Array<string>(count).fill(colour));
+  // Each bar is two thirds of its pitch wide; the last has no gap after it.
+  const pitch = () => props.width / (colours().length - 1 / 3);
   return (
-    <For each={BARS}>
-      {(colour, i) => <rect x={props.x + i() * 3} y="4" width="2.2" height="10" fill={colour} />}
+    <For each={colours()}>
+      {(colour, i) => <rect x={props.x + i() * pitch()} y={props.y} width={pitch() * 2 / 3} height={props.height} fill={colour} />}
     </For>
   );
 }
 
 export type CbmBadgeModel = 'c64' | 'vic20' | 'c16' | 'plus4' | 'c128';
 
-/** Each badge's size in design units; its box on the case is the same. */
+/** Each badge's size in design units; its box on the case is the same. Measured
+ *  in key pitches (40 units) from photographs with the perspective taken out. */
 export const CBM_BADGE_SIZE: Readonly<Record<CbmBadgeModel, { width: number; height: number }>> = {
   c64: { width: 226, height: 18 },
-  vic20: { width: 236, height: 18 },
-  c16: { width: 236, height: 18 },
-  plus4: { width: 268, height: 18 },
-  c128: { width: 168, height: 20 },
+  vic20: { width: 239, height: 18 },
+  c16: { width: 206, height: 18 },
+  plus4: { width: 288, height: 21 },
+  c128: { width: 142, height: 22 },
 };
 
 const NAMES: Readonly<Record<CbmBadgeModel, string>> = {
@@ -93,49 +116,49 @@ export function CbmBadge(props: { model: CbmBadgeModel }) {
       <Switch>
         <Match when={props.model === 'c64'}>
           <rect x=".4" y=".4" width="225.2" height="17.2" rx="8.6" fill="#978f82" stroke="#7b7467" stroke-width=".8" />
-          <Maker colour="#f1efea" />
+          <Maker colour="#f1efea" logoX={8.5} logo={13} x={27} width={95} middle={9} />
           <For each={STRIPES}>
-            {(colour, i) => (
-              <path
-                fill={colour}
-                d={`M${154.6 - i() * 0.9} ${4 + i() * 2.1}h32l-.8 1.7h-32z`}
-              />
-            )}
+            {(colour, i) => <path fill={colour} d={`M${128.5 - i() * 1.1} ${3.2 + i() * 2.4}h56.5l-1 2h-56.5z`} />}
           </For>
-          <StrokeText text="64" alphabet={WIDE} x={192} y={7} scale={0.8} weight={3.4} tracking={4.4} round colour="#f1efea" />
+          <Wide text="64" x={187} y={6.8} width={30} weight={3.8} tracking={4.6} colour="#f1efea" />
         </Match>
         <Match when={props.model === 'vic20'}>
-          <rect x=".4" y=".4" width="235.2" height="17.2" rx="8.6" fill="#c79c50" />
-          <path d="M9 .4H156L148 17.6H9A8.6 8.6 0 0 1 9 .4Z" fill="#17130f" />
-          <Maker colour="#d9b066" />
-          <text x="159" y="11.4" class="cbm-badge__vic">VIC</text>
-          <text x="187" y="11.4" class="cbm-badge__twenty">20</text>
-          <text x="160" y="16.1" class="cbm-badge__small" textLength="46" lengthAdjust="spacing">COMPUTER</text>
-          <rect x=".4" y=".4" width="235.2" height="17.2" rx="8.6" fill="none" stroke="#6d5427" stroke-width=".8" />
+          <rect x=".4" y=".4" width="238.2" height="17.2" rx="8.6" fill="#c9b27a" />
+          <path d="M9 .4H160L152 17.6H9A8.6 8.6 0 0 1 9 .4Z" fill="#17130f" />
+          <Maker colour="#cdb57c" logoX={25} logo={14} x={43} width={106} middle={9} />
+          <text x="165" y="11" class="cbm-badge__vic" textLength="30" lengthAdjust="spacingAndGlyphs">VIC</text>
+          <text x="198" y="11" class="cbm-badge__twenty" textLength="28" lengthAdjust="spacingAndGlyphs">20</text>
+          <text x="173" y="15.8" class="cbm-badge__small" textLength="32" lengthAdjust="spacingAndGlyphs">COMPUTER</text>
+          <rect x=".4" y=".4" width="238.2" height="17.2" rx="8.6" fill="none" stroke="#7d6c44" stroke-width=".8" />
         </Match>
         <Match when={props.model === 'c16'}>
-          <rect x=".4" y=".4" width="235.2" height="17.2" rx="8.6" fill="#29292a" stroke="#77787a" stroke-width=".6" />
-          <Maker colour="#c9cbcd" />
-          <Bars x={148} />
-          <StrokeText text="16" alphabet={WIDE} x={208} y={7} scale={0.72} weight={3.2} tracking={4} round colour="#c9cbcd" />
+          <rect x=".4" y=".4" width="205.2" height="17.2" rx="8.6" fill="#29292a" stroke="#a9aaac" stroke-width=".7" />
+          <Maker colour="#c9cbcd" logoX={5} logo={12.5} x={21} width={86} middle={9} />
+          <Bars runs={C16_BARS} x={111} y={4} width={68} height={10} />
+          <Wide text="16" x={182} y={7} width={18.5} weight={3.8} tracking={4.8} colour="#c9cbcd" />
         </Match>
         <Match when={props.model === 'plus4'}>
-          <rect x=".4" y=".4" width="267.2" height="17.2" rx="1.6" fill="#1a1918" stroke="#6a6864" stroke-width=".6" />
-          <Maker colour="#c9cbcd" />
-          <Bars x={148} />
-          <text x="209" y="13" class="cbm-badge__plus4" textLength="50" lengthAdjust="spacingAndGlyphs">plus/4</text>
+          <rect x=".4" y=".4" width="287.2" height="20.2" rx="1.4" fill="#1a1918" stroke="#4d4b48" stroke-width=".6" />
+          <Maker colour="#d6d5d2" logoX={3} logo={15.5} x={21} width={92} middle={10.5} />
+          <Bars runs={PLUS4_BARS} x={117} y={6} width={117} height={9} />
+          <text x="238" y="14" class="cbm-badge__plus4" textLength="47" lengthAdjust="spacingAndGlyphs">plus/4</text>
         </Match>
         <Match when={props.model === 'c128'}>
-          <rect x=".4" y=".4" width="167.2" height="19.2" rx="1.6" fill="#a9a5a1" stroke="#8d8883" stroke-width=".6" />
-          <StrokeText text="commodore 128" alphabet={WIDE} x={11} y={5} scale={0.64} weight={3} tracking={4.6} round colour="#fbfaf8" />
-          <text x="10" y="16.9" class="cbm-badge__pc" textLength="146" lengthAdjust="spacingAndGlyphs">PERSONAL COMPUTER</text>
+          <rect x=".4" y=".4" width="141.2" height="21.2" rx="1.6" fill="#a19894" stroke="#8d8480" stroke-width=".6" />
+          <Wide text="commodore 128" x={14} y={5.6} width={113} weight={3} tracking={4} colour="#fbfaf8" />
+          <text x="15" y="18.4" class="cbm-badge__pc" textLength="112" lengthAdjust="spacingAndGlyphs">PERSONAL COMPUTER</text>
         </Match>
       </Switch>
     </svg>
   );
 }
 
-/** The word POWER on its own little plate, with the lamp beside it. */
+/** The word POWER on its own little pill, with the lamp's red dome beside it. */
 export function CbmPower() {
   return <span class="cbm-power">POWER<i /></span>;
+}
+
+/** The 128's lamp: a dark window with POWER moulded into the case beneath it. */
+export function C128Power() {
+  return <span class="cbm-power-window"><i />POWER</span>;
 }

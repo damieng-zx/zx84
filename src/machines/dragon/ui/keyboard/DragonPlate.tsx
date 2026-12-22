@@ -7,8 +7,10 @@
 
 import { createUniqueId, For, Show } from 'solid-js';
 
-/** The plate in design units, about half as long as the case is wide. */
-export const DRAGON_PLATE = { width: 340, height: 32 } as const;
+/** The units the plate is drawn in. */
+const DRAWN = { width: 340, height: 32 } as const;
+/** Its size on the case: nine key pitches long, measured square-on. */
+export const DRAGON_PLATE = { width: 361, height: 34 } as const;
 
 /** The ribbon's centre line: tongue and head, the bend of the neck, the back,
  *  and the hind leg. */
@@ -83,7 +85,7 @@ export function DragonPlate(props: { is64: boolean }) {
   const rainbow = createUniqueId();
   const paper = () => props.is64 ? '#3f4c66' : '#0e0e10';
   return (
-    <svg viewBox={`0 0 ${DRAGON_PLATE.width} ${DRAGON_PLATE.height}`} role="img" aria-label={props.is64 ? 'DRAGON 64' : 'DRAGON 32'}>
+    <svg viewBox={`0 0 ${DRAWN.width} ${DRAWN.height}`} role="img" aria-label={props.is64 ? 'DRAGON 64' : 'DRAGON 32'}>
       {/* The recess the plate is stuck down in. */}
       <rect x="-1" y="-1" width="342" height="34.2" rx="3" fill="rgba(255,255,255,.55)" />
       <rect x="-1" y="-1.2" width="342" height="33.7" rx="3" fill="rgba(60,48,24,.6)" />
