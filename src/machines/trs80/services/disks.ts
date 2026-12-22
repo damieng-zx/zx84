@@ -63,6 +63,10 @@ const LDOS_MODEL3: BootDiskRequest = {
 export class Trs80DiskService implements DiskService {
   private readonly names = new Map<number, string>();
 
+  /** The Drives pane's write-protect switch per drive. It stays as set when a
+   *  disk is changed; a disk can add protection of its own (protectDisk). */
+  private readonly protectSwitch = [false, false, false, false];
+
   constructor(private readonly m: Trs80Machine) {}
 
   get bootDisk(): BootDiskRequest | null {
@@ -102,6 +106,7 @@ export class Trs80DiskService implements DiskService {
   insert(id: string, media: DriveMedia, name: string): void {
     const unit = Trs80DiskService.unitOf(id);
     this.m.fdc.insertDisk(media as DskImage, unit);
+    this.m.fdc.writeProtect[unit] = this.protectSwitch[unit];
     this.names.set(unit, name);
     if (!this.m.disksFitted) {
       // Fit the drives (on a Model I, plug the Expansion Interface in), then
@@ -119,6 +124,7 @@ export class Trs80DiskService implements DiskService {
   eject(id: string): void {
     const unit = Trs80DiskService.unitOf(id);
     this.m.fdc.ejectDisk(unit);
+    this.m.fdc.writeProtect[unit] = this.protectSwitch[unit];
     this.names.delete(unit);
   }
 
@@ -134,11 +140,20 @@ export class Trs80DiskService implements DiskService {
     const unit = Trs80DiskService.unitOf(id);
     const stem = baseName(this.names.get(unit) ?? '', `trs80-drive-${unit}`);
     const data = fitsJv1(img) ? serializeJv1(img) : serializeJv3(img, this.m.fdc.writeProtect[unit]);
+    this.m.fdc.clearDirty(unit);
     return { data, name: `${stem}.dsk` };
   }
 
   setWriteProtect(id: string, on: boolean): void {
-    this.m.fdc.writeProtect[Trs80DiskService.unitOf(id)] = on;
+    const unit = Trs80DiskService.unitOf(id);
+    this.protectSwitch[unit] = on;
+    this.m.fdc.writeProtect[unit] = on;
+  }
+
+  /** The disk just put in drive `id` is itself write-protected (a JV3 or DMK
+   *  records it). Lasts until the disk comes out or the switch is moved. */
+  protectDisk(id: string): void {
+    this.m.fdc.writeProtect[Trs80DiskService.unitOf(id)] = true;
   }
 
   saveState(w: StateWriter): void {

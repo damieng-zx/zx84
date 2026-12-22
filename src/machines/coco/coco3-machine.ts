@@ -238,6 +238,9 @@ export class Coco3Machine extends CocoMachine {
     this.gime.loadState(s);
     this.timerAt = this.clock;
     this.updateInterrupts();
+    // The RAM the state was saved with is fitted now: record it, or the next
+    // settings push would change it back and power-cycle the machine.
+    this.host?.setFlagSetting?.('coco3-512k', this.memory.ramSize === 512);
   }
 
   // ── Debug, OCR, export ────────────────────────────────────────────────

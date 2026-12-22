@@ -24,6 +24,7 @@ import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
+import { restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   Machine, MachineHost, MachineKind, MachineDescriptor, BorderMode, SettingsView, AuxRomRequest,
@@ -231,6 +232,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     this.memory.ramFitted = ram.kb === null ? null : ram.kb * 1024;
     this.setDisksFitted(view.get('trs80-expansion', false) || trs80RamNeedsExpansion(model, ram.kb));
     this.memory.lowercase = !this.variant.model3 && view.get('trs80-lowercase', false);
+    restoreWriteProtect(this.services.disks, view, 4);
     return [];
   }
 

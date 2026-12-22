@@ -33,6 +33,7 @@ export class PcwDiskService implements DiskService {
         loaded: m.fdc.getDiskImage(u) !== null,
         mediaName: this.names.get(id) ?? '',
         writeProtected: m.fdc.writeProtect[u],
+        side: m.fdc.flipSide[u],
         motorOn: motorUnit === u,
       });
     }

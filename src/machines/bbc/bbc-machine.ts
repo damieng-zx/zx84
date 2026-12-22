@@ -43,7 +43,7 @@ import { BbcPrinterPort } from './peripherals/printer-port.ts';
 import { BbcRs423Port } from './peripherals/rs423-port.ts';
 import { hasDummyWrite, instructionCycle, instructionCycles, onSlowBus, stretchAt } from './bus-timing.ts';
 import { AnalogSticks, axisToRange } from '@/machines/shared/analog-stick.ts';
-import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
+import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import type { BbcDiscController } from './peripherals/disc-controller.ts';
 import { wireBbcIo } from './bbc-io.ts';
 import { bbcChips } from './chip-dump.ts';
@@ -226,6 +226,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
   prepare(view: SettingsView): AuxRomRequest[] {
     this.setDiskSystem(view.get<BbcDiskSystem>('bbc-disk-system', '1770'));
     this.setDriveCount(resolveDriveCount(view, 'bbc', 2));
+    restoreWriteProtect(this.services.disks, view, 2);
     this.memory.setRamBanks(Number(view.get<string>('bbc-swr', '0')) || 0);
     if (this.diskSystem === 'none') return [];
     const acorn = this.diskSystem === 'acorn';

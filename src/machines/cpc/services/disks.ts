@@ -32,6 +32,7 @@ export class CpcDiskService implements DiskService {
         loaded: c.fdc.getDiskImage(u) !== null,
         mediaName: this.names.get(id) ?? '',
         writeProtected: c.fdc.writeProtect[u],
+        side: c.fdc.flipSide[u],
         motorOn: motorUnit === u,
       });
     }

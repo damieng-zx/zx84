@@ -5,7 +5,7 @@
 import type { BeamInfo } from '@/debug/beam-log.ts';
 import { M6809Trace } from '@/debug/m6809/trace.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
-import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
+import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { DragonDos, DRAGON_DRIVES, dragonDosRom } from './dragondos.ts';
 import type { Machine, SettingsView, AuxRomRequest } from '@/machines/machine.ts';
 import { SAM_CLOCK_PER_LINE } from '@/machines/shared/sam/constants.ts';
@@ -46,8 +46,8 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
     this.driveCount = resolveDriveCount(view, this.kind, DRAGON_DRIVES);
     for (let u = 0; u < DRAGON_DRIVES; u++) {
       this.dos.fdc.connected[u] = u < this.driveCount;
-      this.dos.fdc.writeProtect[u] = view.get(`write-protect-${'abcd'[u]}`, false);
     }
+    restoreWriteProtect(this.services.disks, view, DRAGON_DRIVES);
     this.fdcFitted = view.get('dragon-fdc', false);
     this.syncPort();
     return this.fdcFitted && !this.dos.romLoaded ? [dragonDosRom(this)] : [];

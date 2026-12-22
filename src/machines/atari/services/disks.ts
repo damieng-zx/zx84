@@ -211,7 +211,6 @@ export class AtariDiskService implements DiskService {
     state.name = name;
     state.percom = null;
     state.lastOpFailed = false;
-    state.writeProtected = false;
     state.dirty = false;
     state.track = 0;
     state.sector = 0;
@@ -226,7 +225,6 @@ export class AtariDiskService implements DiskService {
     state.name = '';
     state.percom = null;
     state.lastOpFailed = false;
-    state.writeProtected = false;
     state.dirty = false;
     state.motorOn = false;
     state.activity = 0;

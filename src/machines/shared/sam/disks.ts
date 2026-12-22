@@ -43,6 +43,9 @@ export function parseCocoDisk(data: Uint8Array): ParsedCocoDisk | string {
 
 export class SamDiskService implements DiskService {
   private readonly names = new Map<number, string>();
+  /** The Drives pane's write-protect switch per drive. It stays as set when a
+   *  disk is changed; a disk can add protection of its own (protectDisk). */
+  private readonly protectSwitch = [false, false, false, false];
 
   constructor(
     private readonly m: Host,
@@ -81,12 +84,14 @@ export class SamDiskService implements DiskService {
     if (!this.m.fdcPresent) throw new Error('fit the disk controller in the Peripherals pane first');
     if (unit >= this.m.driveCount) throw new Error('that drive is not fitted');
     this.controller.fdc.insertDisk(media as DskImage, unit);
+    this.controller.fdc.writeProtect[unit] = this.protectSwitch[unit];
     this.names.set(unit, name);
   }
 
   eject(id: string): void {
     const unit = SamDiskService.unitOf(id);
     this.controller.fdc.ejectDisk(unit);
+    this.controller.fdc.writeProtect[unit] = this.protectSwitch[unit];
     this.names.delete(unit);
   }
 
@@ -115,7 +120,15 @@ export class SamDiskService implements DiskService {
   }
 
   setWriteProtect(id: string, on: boolean): void {
-    this.controller.fdc.writeProtect[SamDiskService.unitOf(id)] = on;
+    const unit = SamDiskService.unitOf(id);
+    this.protectSwitch[unit] = on;
+    this.controller.fdc.writeProtect[unit] = on;
+  }
+
+  /** The disk just put in drive `id` is itself write-protected (a VDK or DMK
+   *  records it). Lasts until the disk comes out or the switch is moved. */
+  protectDisk(id: string): void {
+    this.controller.fdc.writeProtect[SamDiskService.unitOf(id)] = true;
   }
 
   saveState(w: StateWriter): void {
