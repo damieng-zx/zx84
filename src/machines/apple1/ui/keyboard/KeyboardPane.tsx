@@ -5,9 +5,13 @@
 
 import { For, Index, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { useApple1Keyboard, type Apple1KeyboardController } from './keyboard-common.tsx';
 import { APPLE1_KEYS, APPLE1_SCENE, placeApple1Keys, type PlacedApple1Key } from './layout.ts';
+
+/** One well: the gap beside RETURN is inside it, not part of the case. */
+const WELL = openingsFor(placeApple1Keys().map((placed) => placed.box), 2, 60);
 
 function Apple1Key(props: { placed: PlacedApple1Key; keyboard: Apple1KeyboardController }) {
   const key = props.placed.key;
@@ -15,6 +19,7 @@ function Apple1Key(props: { placed: PlacedApple1Key; keyboard: Apple1KeyboardCon
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted="deep"
       class={`a2-key a2-key--${key.region} a2-key--${key.id}${key.shift ? ' a2-key--shifted' : ''}`}
       pressed={props.keyboard.isDown(key)}
       label={key.main.replace('\n', ' ') || 'SPACE'}
@@ -44,6 +49,7 @@ export function KeyboardPane() {
         class="a2-keyboard a2-keyboard--apple2"
         label="Apple I keyboard"
       >
+        <CaseOpening boxes={WELL} />
         <For each={placeApple1Keys()}>
           {(placed) => <Apple1Key placed={placed} keyboard={keyboard} />}
         </For>

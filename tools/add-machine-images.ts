@@ -44,13 +44,17 @@ export const PAIRS: readonly ImagePair[] = [
   { sheet: 'dragon', screen: 'Dragon 32 BASIC at the OK prompt', keyboard: 'The Dragon 32 keyboard' },
   { sheet: 'acorn-atom', screen: 'The Acorn Atom at its ACORN ATOM banner', keyboard: 'The Atom keyboard, with its matrix legends' },
   { sheet: 'bbc-micro', screen: 'The BBC Micro Model B at its BASIC prompt', keyboard: 'The Model B keyboard, with its red function keys' },
-  { sheet: 'acorn-electron', screen: 'The Acorn Electron at its BASIC prompt', keyboard: 'The Electron keyboard, with its function keys' },
+  { sheet: 'acorn-electron', screen: 'The Acorn Electron at its BASIC prompt', keyboard: 'The Electron keyboard, with BASIC keywords on its key fronts' },
   { sheet: 'apple-i', screen: 'The Apple I at its monitor prompt', keyboard: 'The Apple I keyboard' },
   { sheet: 'apple-ii', screen: 'The Apple //e at its Apple II banner', keyboard: 'The Apple //e keyboard, with its open and solid Apple keys' },
   { sheet: 'atari-8bit', screen: 'The Atari 800XL at the Altirra BASIC prompt', keyboard: 'The Atari 800XL keyboard, with its console keys' },
   { sheet: 'commodore-64', screen: 'The Commodore 64 at its BASIC banner', keyboard: 'The Commodore 64 breadbin keyboard, with its function keys' },
   { sheet: 'commodore-128', screen: 'The Commodore 128 at its BASIC 7.0 banner', keyboard: 'The Commodore 128 keyboard, with its numeric keypad' },
   { sheet: 'commodore-vic-20', screen: 'The VIC-20 at its BASIC banner', keyboard: 'The VIC-20 breadbin keyboard' },
+  { sheet: 'trs-80', screen: 'The TRS-80 Model I asking MEMORY SIZE? at power-up', keyboard: 'The TRS-80 Model I keyboard' },
+  { sheet: 'coco', screen: 'The Color Computer 2 at its Extended Color BASIC prompt', keyboard: 'The Color Computer 2 keyboard' },
+  { sheet: 'commodore-plus-4', screen: 'The Plus/4 at its BASIC 3.5 banner', keyboard: 'The Plus/4 keyboard, with its arrow-shaped cursor keys' },
+  { sheet: 'oric-atmos', screen: 'The Oric Atmos at its Extended BASIC banner', keyboard: 'The Oric Atmos keyboard, with its red FUNCT key' },
 ];
 
 /**

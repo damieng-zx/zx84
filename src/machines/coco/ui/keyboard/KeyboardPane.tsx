@@ -1,7 +1,8 @@
 /**
- * The Color Computer 2 keyboard, on screen: cream caps on a navy plate in a
- * grey case, the editing keys a yellower cream and BREAK red (layout.ts has
- * the caps and where they came from).
+ * The Color Computer 2 and 3 keyboards, on screen: the 2's cream caps on a navy
+ * plate in a grey case, the editing keys a yellower cream and BREAK red; the
+ * 3's paler caps on grey, with its word keys white (layout.ts has the caps and
+ * where they came from).
  *
  * The matrix is read a column at a time (PIA 0 PB strobes, PA reads rows):
  * the mirror's lines are the eight columns and its bits the rows, pressed
@@ -9,15 +10,19 @@
  */
 
 import { For, Show } from 'solid-js';
+import { TandyPlate } from '@/machines/shared/ui/tandy-plate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey, type SceneBox } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey, type SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import { createMatrixKeyboard } from '@/ui/components/matrix-keyboard.ts';
+import { currentModel } from '@/state/machine-state.ts';
 import { activeCoco } from '../active.ts';
-import { COCO_KEYS, COCO_KEYS_COLS, COCO_KEYS_ROWS, type CocoKeyDef } from './layout.ts';
+import {
+  COCO3_KEYS, COCO3_KEYS_COLS, COCO_KEYS, COCO_KEYS_COLS, COCO_KEYS_ROWS, type CocoKeyDef,
+} from './layout.ts';
 
 /** Design units: one cap pitch, the cap inside it, and the case margin. */
 const PITCH = 40;
-const CAP = 34;
+const CAP = 38;
 const MARGIN = 22;
 
 const capBox = (key: CocoKeyDef): SceneBox => ({
@@ -26,6 +31,13 @@ const capBox = (key: CocoKeyDef): SceneBox => ({
   width: key.span * PITCH - (PITCH - CAP),
   height: CAP,
 });
+
+/** The CoCo 3's solid arrows, by the quarter turns from pointing up. */
+const ARROW_TURNS: Record<string, number> = { '\u2191': 0, '\u2192': 90, '\u2193': 180, '\u2190': 270 };
+
+const LABELS: Record<string, string> = {
+  '': 'SPACE', '\u2191': 'Up', '\u2192': 'Right', '\u2193': 'Down', '\u2190': 'Left',
+};
 
 export function KeyboardPane() {
   const matrix = createMatrixKeyboard({
@@ -39,28 +51,55 @@ export function KeyboardPane() {
   });
 
   const isDown = (key: CocoKeyDef) => matrix.isDown(key.cell[1], key.cell[0]);
-  const width = MARGIN * 2 + COCO_KEYS_COLS * PITCH - (PITCH - CAP);
+  const isCoco3 = () => currentModel() === 'coco3';
+  const width = () => MARGIN * 2 + (isCoco3() ? COCO3_KEYS_COLS : COCO_KEYS_COLS) * PITCH - (PITCH - CAP);
   const height = MARGIN * 2 + COCO_KEYS_ROWS * PITCH - (PITCH - CAP);
-  const plate: SceneBox = { x: MARGIN / 2, y: MARGIN / 2, width: width - MARGIN, height: height - MARGIN };
+  const plate = (): SceneBox => {
+    const rim = isCoco3() ? 9 : 5;
+    return { x: MARGIN - rim, y: MARGIN - rim, width: width() - 2 * (MARGIN - rim), height: height - 2 * (MARGIN - rim) };
+  };
 
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
-      <KeyboardScene width={width} height={height} class="coco-keyboard" label="Color Computer 2 keyboard">
-        <SceneElement box={plate} class="coco-plate" />
-        <For each={COCO_KEYS}>
+      <KeyboardScene
+        width={width()}
+        height={height}
+        class={`coco-keyboard${isCoco3() ? ' coco-keyboard--coco3' : ''}`}
+        surround={{
+          top: 34,
+          trim: (
+            <SceneElement box={{ x: (width() - 250) / 2, y: 10, width: 250, height: isCoco3() ? 22 : 30 }} class="case-plate">
+              <TandyPlate model={isCoco3() ? 'coco3' : 'coco2'} />
+            </SceneElement>
+          ),
+        }}
+        label={isCoco3() ? 'Color Computer 3 keyboard' : 'Color Computer 2 keyboard'}
+      >
+        <CaseOpening boxes={[plate()]} />
+        <For each={isCoco3() ? COCO3_KEYS : COCO_KEYS}>
           {(key) => (
             <SceneKey
               box={capBox(key)}
-              class={`coco-key coco-key--${key.region}${key.shift ? ' coco-key--shifted' : ''}`}
+              sculpted="tall"
+              class={`coco-key coco-key--${key.region}${key.shift ? ' coco-key--shifted' : ''}${key.main === '0' ? ' coco-key--digit' : ''}`}
               pressed={isDown(key)}
-              label={key.main || 'SPACE'}
+              label={LABELS[key.main] ?? key.main}
               onDown={() => matrix.press(key.cell[1], key.cell[0])}
               onUp={() => matrix.release(key.cell[1], key.cell[0])}
             >
               <Show when={key.region !== 'space'}>
                 <span class="coco-key__legend">
-                  <Show when={key.shift}><span class="coco-key__shift">{key.shift}</span></Show>
-                  <span class="coco-key__main">{key.main}</span>
+                  <Show when={key.shift ?? key.over}>
+                    <span class="coco-key__shift">{key.shift ?? key.over}</span>
+                  </Show>
+                  <Show
+                    when={ARROW_TURNS[key.main] !== undefined}
+                    fallback={<span class="coco-key__main">{key.main}</span>}
+                  >
+                    <svg class="coco-key__arrow" viewBox="0 0 12 12" aria-hidden="true">
+                      <path d="M6 0L10 5H7.6V12H4.4V5H2Z" transform={`rotate(${ARROW_TURNS[key.main]} 6 6)`} />
+                    </svg>
+                  </Show>
                 </span>
               </Show>
             </SceneKey>

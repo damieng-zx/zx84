@@ -6,6 +6,11 @@ cassette, and a passive keyboard with no encoder. zx84 emulates the Oric-1 and
 the Atmos, including the Atmos's full attribute set, hires and mixed screens,
 and the Microdisc floppy interface with its boot EPROM.
 
+<p align="center">
+  <img src="../images/machines/oric-atmos.png" alt="The Oric Atmos at its Extended BASIC banner"><br>
+  <img src="../images/machines/oric-atmos-keyboard.png" alt="The Oric Atmos keyboard, with its red FUNCT key">
+</p>
+
 | | |
 | --- | --- |
 | **Manufacturer** | Tangerine Computer Systems |

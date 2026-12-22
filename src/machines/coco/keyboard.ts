@@ -38,11 +38,17 @@ export const COCO_ENTER: CocoCell = [6, 0];
 export const COCO_CLEAR: CocoCell = [6, 1];
 export const COCO_BREAK: CocoCell = [6, 2];
 
-/** The CoCo 3's four extra keys, from the host's Alt, Ctrl, F1 and F2. */
+/** The CoCo 3's four extra keys. */
+export const COCO3_ALT: CocoCell = [6, 3];
+export const COCO3_CTRL: CocoCell = [6, 4];
+export const COCO3_F1: CocoCell = [6, 5];
+export const COCO3_F2: CocoCell = [6, 6];
+
+/** Those keys, from the host's Alt, Ctrl, F1 and F2. */
 export const COCO3_KEY_MATRIX: Record<string, CocoCell> = {
-  AltLeft: [6, 3], AltRight: [6, 3],
-  ControlLeft: [6, 4], ControlRight: [6, 4],
-  F1: [6, 5], F2: [6, 6],
+  AltLeft: COCO3_ALT, AltRight: COCO3_ALT,
+  ControlLeft: COCO3_CTRL, ControlRight: COCO3_CTRL,
+  F1: COCO3_F1, F2: COCO3_F2,
 };
 
 /** Physical host keys (`event.code`) onto the matrix. */

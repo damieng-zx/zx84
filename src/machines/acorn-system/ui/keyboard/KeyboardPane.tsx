@@ -77,6 +77,6 @@ function useAcornSystemDeck(): DeckDriver {
 export function KeyboardPane() {
   const driver = useAcornSystemDeck();
   return (
-    <AcornDeck driver={driver} badge="ACORN SYSTEM" label="Acorn System keyboard" />
+    <AcornDeck driver={driver} label="Acorn System keyboard" />
   );
 }

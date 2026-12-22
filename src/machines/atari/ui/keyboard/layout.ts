@@ -95,7 +95,7 @@ export const ATARI400_KEYS: readonly AtariKeyDef[] = [
   scan('semicolon', 0x02, ';', ':'),
   scan('plus', 0x06, '+', '\\', '←'),
   scan('asterisk', 0x07, '*', '^', '→'),
-  scan('caps', 0x3C, 'CAPS', 'LOWR', undefined, 'function'),
+  scan('caps', 0x3C, 'LOWR', 'CAPS', undefined, 'function'),
 
   special('shift-left', { kind: 'shift' }, 'SHIFT', 'orange'),
   scan('z', 0x17, 'Z'),
@@ -122,6 +122,16 @@ export const ATARI400_KEYS: readonly AtariKeyDef[] = [
 
 export const ATARI400_KEY_INDEX = new Map(
   ATARI400_KEYS.map((definition) => [definition.id, definition] as const),
+);
+
+/** The 800 has the 400's keys, moulded: dark caps, and coloured console keys. */
+export const ATARI800_KEYS: readonly AtariKeyDef[] = ATARI400_KEYS.map((definition) => ({
+  ...definition,
+  tone: definition.tone === 'console' ? 'console' : 'cap',
+}));
+
+export const ATARI800_KEY_INDEX = new Map(
+  ATARI800_KEYS.map((definition) => [definition.id, definition] as const),
 );
 
 /**

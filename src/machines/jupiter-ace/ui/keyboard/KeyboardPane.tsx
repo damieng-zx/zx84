@@ -74,6 +74,26 @@ function AceKeyCap(props: { placed: PlacedAceKey; kbd: KeyboardController }) {
   );
 }
 
+/** The red rules beside the name as `[y, left, right]`: each starts further
+ *  left than the one above, and the second runs far across the case. */
+const RULES = [
+  [4, 112, 145], [11, 110, 256], [18, 107, 145], [25, 104, 128], [32, 101, 127],
+  [39, 98, 123], [46, 95, 118], [53, 91, 114], [60, 88, 111],
+] as const;
+
+/** The name printed on the Ace's case, traced from a photograph. */
+function AceName() {
+  return (
+    <svg viewBox="0 0 260 62" role="img" aria-label="Jupiter ACE">
+      <text x="0" y="29" fill="#1b1a19" font-family="Helvetica, Arial, sans-serif" font-size="33" font-style="italic" font-weight="700" textLength="103" lengthAdjust="spacingAndGlyphs">Jupiter</text>
+      <text x="40" y="57" fill="#1b1a19" font-family="'Helvetica Neue', 'Segoe UI Light', Helvetica, Arial, sans-serif" font-size="27" font-style="italic" font-weight="300" textLength="42" lengthAdjust="spacingAndGlyphs">ACE</text>
+      <For each={RULES}>
+        {([y, from, to]) => <path d={`M${from} ${y}H${to}`} stroke="#c93a2e" stroke-width="1.7" />}
+      </For>
+    </svg>
+  );
+}
+
 export function KeyboardPane() {
   const kbd = useKeyboard();
   const keys = placeAceRows(ACE_ROWS);
@@ -85,6 +105,14 @@ export function KeyboardPane() {
         unit={ACE_SCENE.unit}
         fill
         class="acek-bezel"
+        surround={{
+          top: 58,
+          trim: (
+            <SceneElement box={{ x: 16, y: 8, width: 228, height: 54 }} class="case-plate">
+              <AceName />
+            </SceneElement>
+          ),
+        }}
         label="Jupiter Ace keyboard"
       >
         <For each={keys}>{(placed) => <AceKeyCap placed={placed} kbd={kbd} />}</For>

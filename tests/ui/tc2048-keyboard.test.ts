@@ -3,7 +3,10 @@ import {
   TC2048_ROWS,
   TS2068_ROWS,
   TC2048_SCENE,
+  TIMEX_BAND,
+  TIMEX_DECK,
   placeTc2048Rows,
+  timexRules,
 } from '@/machines/spectrum/ui/keyboard/tc2048-keyboard.ts';
 
 const keys = TC2048_ROWS.flat();
@@ -241,5 +244,39 @@ describe('TS2068 keyboard', () => {
     expect(ts1('B').keyword).toBe('BORDR');
     expect(ts1('Q').above).toBe('SIN');
     expect(ts1('N').above).toBe('INKEY $');
+  });
+});
+
+// The plate as photographs of the 2048 and the 2068 show it.
+describe('the lines ruled round the Timex keys', () => {
+  const placed = placeTc2048Rows(TC2048_ROWS);
+  const rules = timexRules(placed);
+
+  it('rules one line under the colour names and one between each two rows', () => {
+    expect(rules.across).toEqual([13, 64, 113, 162, 211]);
+  });
+
+  it('never runs a line through a key', () => {
+    for (const p of placed) {
+      const { x, y, width, height } = p.cap;
+      for (const line of rules.across) expect(line <= y || line >= y + height, p.key.main).toBe(true);
+      for (const line of rules.down) {
+        const beside = line.x <= x || line.x >= x + width;
+        const clear = line.bottom <= y || line.top >= y + height;
+        expect(beside || clear, p.key.main).toBe(true);
+      }
+    }
+  });
+
+  it('carries the colour strip on to the right-hand edge, past the 0', () => {
+    const ticks = rules.down.filter((line) => line.bottom === TIMEX_BAND).map((line) => line.x);
+    const zero = placed.find((p) => p.key.main === '0');
+    expect(ticks.filter((x) => x > zero!.cell.x + zero!.cell.width).length).toBeGreaterThan(0);
+    expect(TIMEX_DECK.x + TIMEX_DECK.width - Math.max(...ticks)).toBeLessThan(49);
+  });
+
+  it('runs the lines beside the space bar to the foot of the plate', () => {
+    const foot = TIMEX_DECK.y + TIMEX_DECK.height;
+    expect(rules.down.filter((line) => line.bottom === foot)).toHaveLength(2);
   });
 });

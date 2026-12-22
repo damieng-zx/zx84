@@ -1,16 +1,16 @@
 /**
- * Acorn Electron keyboard keys — matrix cells and legends.
+ * Acorn Electron keyboard keys — matrix cells and legends, read off
+ * photographs of the machine.
  *
- * The 56-key keyboard has two SHIFT keys sharing one matrix cell, a CAPS LOCK
- * key that is also CTRL (tapped alone it toggles caps lock), a FUNC key that
- * turns the number keys into f0-f9, and cursor keys that carry symbols
- * (SHIFT: `^ _ £ |`, CTRL: `~ } { \`). BREAK has no matrix cell: it resets the CPU.
+ * The 56 keys are all one cream plastic with brown print: the key's own
+ * character (and what SHIFT types) on top, and on the front the BASIC keyword or
+ * function key that FUNC gives. The two SHIFT keys share a matrix cell; CAPS LK
+ * and FUNC are one key, with CTRL below it. The cursor keys carry symbols: the
+ * left of each pair is typed with SHIFT, the right with CTRL. BREAK has no
+ * matrix cell: it resets the CPU.
  */
 
 import { ELK_KEYS, type ElectronKeyName } from '@/machines/electron/electron-keyboard-matrix.ts';
-
-/** Cap colour: dark by default, cursor/COPY keys grey. */
-export type ElectronKeyRegion = 'cursor';
 
 export interface ElectronKeyDef {
   readonly id: string;
@@ -18,57 +18,60 @@ export interface ElectronKeyDef {
   readonly cell: readonly [number, number] | null;
   /** Primary legend; may contain '\n'. */
   readonly main: string;
-  /** Shifted legend printed above the primary one. */
+  /** Printed above the primary legend: one symbol, or a cursor key's two. */
   readonly shift?: string;
-  readonly region?: ElectronKeyRegion;
+  /** Printed on the front of the cap: what FUNC gives. */
+  readonly front?: string;
 }
 
 function key(
-  id: string, name: ElectronKeyName | null, main: string, shift?: string,
-  region?: ElectronKeyRegion,
+  id: string, name: ElectronKeyName | null, main: string, shift?: string, front?: string,
 ): ElectronKeyDef {
-  return { id, cell: name ? ELK_KEYS[name] : null, main, shift, region };
+  return { id, cell: name ? ELK_KEYS[name] : null, main, shift, front };
 }
+
+const letter = (name: ElectronKeyName, front: string) =>
+  key(name, name, name.toUpperCase(), undefined, front);
 
 export const ELECTRON_KEYS: readonly ElectronKeyDef[] = [
   // Number row.
   key('escape', 'escape', 'ESCAPE'),
-  key('1', '1', '1', '!'), key('2', '2', '2', '"'), key('3', '3', '3', '#'),
-  key('4', '4', '4', '$'), key('5', '5', '5', '%'), key('6', '6', '6', '&'),
-  key('7', '7', '7', "'"), key('8', '8', '8', '('), key('9', '9', '9', ')'),
-  key('0', '0', '0', '@'),
+  key('1', '1', '1', '!', 'f1'), key('2', '2', '2', '"', 'f2'), key('3', '3', '3', '#', 'f3'),
+  key('4', '4', '4', '$', 'f4'), key('5', '5', '5', '%', 'f5'), key('6', '6', '6', '&', 'f6'),
+  key('7', '7', '7', "'", 'f7'), key('8', '8', '8', '(', 'f8'), key('9', '9', '9', ')', 'f9'),
+  key('0', '0', 'Ø', '@', 'f0'),
   key('minus', 'minus', '-', '='),
-  key('left', 'left', '←', '^', 'cursor'),
-  key('right', 'right', '→', '|', 'cursor'),
+  key('left', 'left', '←', '^ ~'),
+  key('right', 'right', '→', '¦ \\'),
   key('break', null, 'BREAK'),
 
   // Q row.
-  key('func', 'func', 'FUNC'),
-  key('q', 'q', 'Q'), key('w', 'w', 'W'), key('e', 'e', 'E'), key('r', 'r', 'R'),
-  key('t', 't', 'T'), key('y', 'y', 'Y'), key('u', 'u', 'U'), key('i', 'i', 'I'),
-  key('o', 'o', 'O'), key('p', 'p', 'P'),
-  key('up', 'up', '↑', '£', 'cursor'),
-  key('down', 'down', '↓', '_', 'cursor'),
-  key('delete', 'delete', 'DELETE'),
+  key('func', 'func', 'CAPS LK\nFUNC'),
+  letter('q', 'LOCAL'), letter('w', 'RESTOR'), letter('e', 'ELSE'), letter('r', 'RUN↵'),
+  letter('t', 'THEN'), letter('y', 'REPEAT'), letter('u', 'UNTIL'), letter('i', 'INPUT'),
+  letter('o', 'OLD↵'), letter('p', 'PLOT'),
+  key('up', 'up', '↑', '£ {'),
+  key('down', 'down', '↓', '_ }'),
+  key('copy', 'copy', 'COPY', '[ ]'),
 
   // A row.
-  key('ctrl', 'ctrl', 'CAPS\nLOCK', 'CTRL'),
-  key('a', 'a', 'A'), key('s', 's', 'S'), key('d', 'd', 'D'), key('f', 'f', 'F'),
-  key('g', 'g', 'G'), key('h', 'h', 'H'), key('j', 'j', 'J'), key('k', 'k', 'K'),
-  key('l', 'l', 'L'),
+  key('ctrl', 'ctrl', 'CTRL'),
+  letter('a', 'AUTO'), letter('s', 'STEP'), letter('d', 'DRAW'), letter('f', 'FOR'),
+  letter('g', 'GOTO'), letter('h', 'DEG'), letter('j', 'RAD'), letter('k', 'CHAIN'),
+  letter('l', 'LIST'),
   key('semicolon', 'semicolon', ';', '+'),
   key('colon', 'colon', ':', '*'),
   key('return', 'return', 'RETURN'),
 
   // Z row.
   key('shift-left', 'shift', 'SHIFT'),
-  key('z', 'z', 'Z'), key('x', 'x', 'X'), key('c', 'c', 'C'), key('v', 'v', 'V'),
-  key('b', 'b', 'B'), key('n', 'n', 'N'), key('m', 'm', 'M'),
-  key('comma', 'comma', ',', '<'),
-  key('period', 'period', '.', '>'),
-  key('slash', 'slash', '/', '?'),
+  letter('z', 'END'), letter('x', 'PROC'), letter('c', 'COLOUR'), letter('v', 'VDU'),
+  letter('b', 'RENUM'), letter('n', 'NEXT'), letter('m', 'MODE'),
+  key('comma', 'comma', ',', '<', 'LOAD'),
+  key('period', 'period', '.', '>', 'SAVE'),
+  key('slash', 'slash', '/', '?', 'PRINT'),
   key('shift-right', 'shift', 'SHIFT'),
-  key('copy', 'copy', 'COPY', '[', 'cursor'),
+  key('delete', 'delete', 'DELETE'),
 
   // Space bar.
   key('space', 'space', ''),

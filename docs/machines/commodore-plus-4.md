@@ -9,6 +9,11 @@ the TED's four display modes, its two square-wave voices, the 6529B user port,
 the 6551A ACIA, the ROM banking that gives BASIC 60K of RAM, the Datasette and
 the 1541/1571/1581 on the serial bus.
 
+<p align="center">
+  <img src="../images/machines/commodore-plus-4.png" alt="The Plus/4 at its BASIC 3.5 banner"><br>
+  <img src="../images/machines/commodore-plus-4-keyboard.png" alt="The Plus/4 keyboard, with its arrow-shaped cursor keys">
+</p>
+
 | | |
 | --- | --- |
 | **Manufacturer** | Commodore Business Machines |

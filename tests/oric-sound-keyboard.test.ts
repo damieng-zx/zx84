@@ -182,7 +182,8 @@ describe('oric on-screen keyboard', () => {
   it('lays out the control column as measured from the machine', () => {
     // Widths and insets come from a photograph of a real Atmos, normalised to
     // the cap pitch: CTRL is 1.04 caps at 0.17 in, the left SHIFT 1.46 at 0.21.
-    // `capWidth` subtracts the fixed row gap, so a 1.04-cap key is 40.84px.
+    // The caps keep 2 units of a 46-unit pitch between them, so a 1.04-cap key
+    // is 1.04 * 46 - 2 = 45.84.
     const placed = placeOricKeys();
     const box = (main: string) => placed.find(({ key }) => key.main === main)!.box;
     const esc = box('ESC');
@@ -192,12 +193,12 @@ describe('oric on-screen keyboard', () => {
 
     // CTRL sits just inboard of ESC and is one cap wide.
     expect(ctrl.x - esc.x).toBeCloseTo(7.82, 0);
-    expect(ctrl.width).toBeCloseTo(40.84, 0);
+    expect(ctrl.width).toBeCloseTo(45.84, 0);
     // The left SHIFT's left edge lines up with CTRL's, as asked.
     expect(shift.x).toBeCloseTo(ctrl.x, 0);
     // SHIFT is narrower than it was, and RETURN is narrower too.
-    expect(shift.width).toBeCloseTo(60.16, 0);
-    expect(returnKey.width).toBeCloseTo(65.68, 0);
+    expect(shift.width).toBeCloseTo(65.16, 0);
+    expect(returnKey.width).toBeCloseTo(70.68, 0);
   });
 
   it('aligns the bottom row with the caps above it', () => {
@@ -217,7 +218,7 @@ describe('oric on-screen keyboard', () => {
     // The space bar starts at X's left edge.
     expect(space.x).toBeCloseTo(x.x, 5);
     // FUNCT is a single cap.
-    expect(box('FUNCT').width).toBeCloseTo(39, 0);
+    expect(box('FUNCT').width).toBeCloseTo(44, 0);
   });
 
   it('gives every control cap a matrix cell', () => {

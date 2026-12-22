@@ -104,12 +104,12 @@ function latch(x: number, y: number, id: string, action: C128LatchDef['action'],
   return x + 1;
 }
 
-type Cap = readonly [id: string, main: string, shift?: string];
+type Cap = readonly [id: string, main: string, shift?: string, front?: string];
 
 /** A run of one-key caps from `x`; returns where it ends. */
 function run(x: number, y: number, caps: readonly Cap[]): number {
   let at = x;
-  for (const [id, main, shift] of caps) at = put(at, y, 1, id, main, { shift });
+  for (const [id, main, shift, front] of caps) at = put(at, y, 1, id, main, { shift, front });
   return at;
 }
 
@@ -118,8 +118,9 @@ function run(x: number, y: number, caps: readonly Cap[]): number {
 // Row 1: ← 1 2 3 4 5 6 7 8 9 0 + - £ CLR/HOME INST/DEL
 let x = put(0, ROW0, 1, 'arrow-left', '←');
 x = run(x, ROW0, [
-  ['1', '1', '!'], ['2', '2', '"'], ['3', '3', '#'], ['4', '4', '$'], ['5', '5', '%'],
-  ['6', '6', '&'], ['7', '7', '\''], ['8', '8', '('], ['9', '9', ')'], ['0', 'Ø'],
+  ['1', '1', '!', 'Blk\nOrng'], ['2', '2', '"', 'Wht\nBrn'], ['3', '3', '#', 'Red\nL Red'], ['4', '4', '$', 'Cyn\nD Gry'],
+  ['5', '5', '%', 'Pur\nM Gry'], ['6', '6', '&', 'Grn\nL Grn'], ['7', '7', '\'', 'Blu\nL Blu'], ['8', '8', '(', 'Yel\nL Gry'],
+  ['9', '9', ')', 'Rvs\nOn'], ['0', 'Ø', undefined, 'Rvs\nOff'],
   ['+', '+'], ['-', '-'], ['pound', '£'],
 ]);
 x = put(x, ROW0, 1, 'home', 'HOME', { shift: 'CLR', word: true });
@@ -129,7 +130,7 @@ put(x, ROW0, 1, 'del', 'DEL', { shift: 'INST', word: true });
 x = put(0, ROW0 + 1, 1.5, 'ctrl', 'CONTROL', { action: 'modifier', word: true });
 x = run(x, ROW0 + 1, [
   ['q', 'Q'], ['w', 'W'], ['e', 'E'], ['r', 'R'], ['t', 'T'], ['y', 'Y'], ['u', 'U'], ['i', 'I'],
-  ['o', 'O'], ['p', 'P'], ['@', '@'], ['*', '*'], ['arrow-up', '↑'],
+  ['o', 'O'], ['p', 'P'], ['@', '@'], ['*', '*'], ['arrow-up', '↑', undefined, 'π'],
 ]);
 put(x, ROW0 + 1, 16 - x, 'restore', 'RESTORE', { action: 'restore', word: true });
 

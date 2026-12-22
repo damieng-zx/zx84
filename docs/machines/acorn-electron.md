@@ -4,7 +4,7 @@ Acorn's low-cost 6502 home computer, in which one custom chip (the ULA) does the
 
 <p align="center">
   <img src="../images/machines/acorn-electron.png" alt="The Acorn Electron at its BASIC prompt"><br>
-  <img src="../images/machines/acorn-electron-keyboard.png" alt="The Electron keyboard, with its function keys">
+  <img src="../images/machines/acorn-electron-keyboard.png" alt="The Electron keyboard, with BASIC keywords on its key fronts">
 </p>
 
 | | |
