@@ -359,7 +359,8 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
    resizing it — so the display scale stops being a ceiling. */
 .pane--floating .keyboard-scene {
   --keyboard-scene-px: var(--keyboard-scene-fit);
-  --case-bleed: calc(50% - 50cqh) calc(50% - 50cqw);
+  --case-bleed-y: calc(50% - 50cqh);
+  --case-bleed: var(--case-bleed-y) calc(50% - 50cqw);
 }
 .pane--floating .keyboard-scene-frame {
   container-type: size;
@@ -810,7 +811,8 @@ canvas {
   --keyboard-scene-px: min(var(--keyboard-scene-natural), var(--keyboard-scene-fit));
   /* How far each face's case backdrop bleeds past the scene box. `cqh` needs a
      size container, which only a floating frame is, so docked it stays out. */
-  --case-bleed: 0 calc(50% - 50cqw);
+  --case-bleed-y: 0px;
+  --case-bleed: var(--case-bleed-y) calc(50% - 50cqw);
   position: relative;
   width: calc(var(--keyboard-scene-px) * var(--keyboard-scene-width));
   height: calc(var(--keyboard-scene-px) * var(--keyboard-scene-height));
@@ -1051,6 +1053,27 @@ canvas {
     drop-shadow(calc(var(--bu) * -0.5) calc(var(--bu) * -0.6) 0 rgba(255, 255, 255, 0.26))
     drop-shadow(calc(var(--bu) * 0.7) calc(var(--bu) * 0.9) calc(var(--bu) * 0.4) rgba(0, 0, 0, 0.95));
 }
+/* The top of the case ends in a lip, and the keyboard panel sits below it. The
+   first layer is the gap in the lip's shadow, the second the panel itself. */
+.rubber-panel::before,
+.rubber-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw) var(--case-bleed-y);
+}
+.rubber-panel::before {
+  border-radius: 0 0 calc(var(--u1) * 5) calc(var(--u1) * 5);
+  border-top: calc(var(--u1) * 0.8) solid #55595e;
+  background: linear-gradient(180deg, #020203, #08090a calc(var(--u1) * 9), #0b0c0d);
+}
+.rubber-panel::after {
+  margin: calc(var(--u1) * 9) calc(var(--u1) * 3) calc(var(--u1) * 3);
+  border-radius: calc(var(--u1) * 6) calc(var(--u1) * 6) calc(var(--u1) * 4) calc(var(--u1) * 4);
+  background: linear-gradient(180deg, #25282b, #1a1c1f 45%, #131417);
+  box-shadow:
+    inset 0 calc(var(--u1) * 0.9) 0 #64696e,
+    inset 0 calc(var(--u1) * 1.9) 0 #0e0f11;
+}
 .kbd-rainbow svg { display: block; width: 100%; height: 100%; }
 /* The ZX80's name and label are printed; the ZX81's are raised in the case, the
    small one with red paint on its face. */
@@ -1210,33 +1233,30 @@ canvas {
 
 /* ── The keys ──────────────────────────────────────────────────────────── */
 .kbd-key {
-  --rubber: #30525a;
-  border-radius: calc(var(--u1) * 5);
+  --rubber: #415f6b;
+  border-radius: calc(var(--u1) * 3.6);
   color: #f4f4f4;
   cursor: pointer;
   user-select: none;
   touch-action: none;
   font-family: var(--font-ui);
-  /* Soft moulded rubber, domed rather than dished, each key through its own hole
-  in the faceplate: a dark ring, with light catching the lower rim. */
-  background:
-  radial-gradient(ellipse at 38% 18%, rgba(255,255,255,0.17), transparent 62%),
-  linear-gradient(172deg, color-mix(in srgb, var(--rubber), white 16%), var(--rubber) 45%, color-mix(in srgb, var(--rubber), black 38%));
+  /* Matt rubber with a flat top, one even colour. Only the edge has any shape: it
+     rolls off into shade at the right and the foot. Each key comes up through
+     its own hole in the panel, which shows as a dark ring. */
+  background: var(--rubber);
   box-shadow:
-  inset 0 calc(var(--u1) * 1) calc(var(--u1) * 1.4) rgba(255,255,255,0.22),
-  inset calc(var(--u1) * -1) calc(var(--u1) * -2.6) calc(var(--u1) * 3) rgba(0,0,0,0.5),
-  0 0 0 calc(var(--u1) * 1.6) #08090b,
-  0 calc(var(--u1) * 1) 0 calc(var(--u1) * 1.9) rgba(255,255,255,0.17);
+    inset calc(var(--u1) * 0.5) calc(var(--u1) * 0.5) calc(var(--u1) * 0.5) rgba(255,255,255,0.16),
+    inset calc(var(--u1) * -1.5) calc(var(--u1) * -2) calc(var(--u1) * 1.6) rgba(0,0,0,0.5),
+    0 0 0 calc(var(--u1) * 1.4) #050607;
   transition: background 0.08s ease, box-shadow 0.05s ease, transform 0.05s ease;
 }
-.kbd-key:hover { --rubber: #3a5f68; }
+.kbd-key:hover { --rubber: #4b6c79; }
 .kbd-key:active,
 .kbd-key.pressed {
-  --rubber: color-mix(in srgb, #30525a, #6fb4ff 45%);
+  --rubber: color-mix(in srgb, #415f6b, #6fb4ff 45%);
   box-shadow:
     inset 0 calc(var(--u1) * 2) calc(var(--u1) * 4) rgba(0,0,0,0.55),
-    0 0 0 calc(var(--u1) * 1.6) #08090b,
-    0 calc(var(--u1) * 1) 0 calc(var(--u1) * 1.9) rgba(255,255,255,0.17);
+    0 0 0 calc(var(--u1) * 1.4) #050607;
 }
 .kbd-key.pressed .k-redtok,
 .kbd-key.pressed .k-numsym,

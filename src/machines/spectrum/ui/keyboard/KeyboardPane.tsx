@@ -108,7 +108,7 @@ function buildKeyRows(locale: MachineLocale): KeyDef[][] {
       { kind: 'letter', pos: [7, 3], main: 'N', red: ltrs.N.red, word: ltrs.N.word, green: ltrs.N.green, below: ltrs.N.ess },
       { kind: 'letter', pos: [7, 2], main: 'M', red: ltrs.M.red, word: ltrs.M.word, green: ltrs.M.green, below: ltrs.M.ess },
       { kind: 'special', pos: [7, 1], main: 'SYMBOL\nSHIFT', redLabel: true, latch: 'oneshot' },
-      { kind: 'special', pos: [7, 0], main: 'BREAK\nSPACE', bigLast: true, w: 1.75 },
+      { kind: 'special', pos: [7, 0], main: 'BREAK\nSPACE', bigLast: true, w: 1.5 },
     ],
   ];
 }
@@ -178,20 +178,23 @@ function RubberKey(props: { placed: PlacedRubberKey<KeyDef>; kbd: KeyboardContro
   );
 }
 
-/** Case above and to the right of the keys. */
-const CASE_TOP = 56;
-const CASE_RIGHT = 22;
+/** Case above the keys, and where in it the step down to the keyboard panel is. */
+const CASE_TOP = 58;
+const LEDGE_TOP = 56;
+/** Case showing round the sides and foot of the panel. */
+const PANEL_INSET = 3;
 /** Each stripe's width along a row of keys, and how far they lean for each unit down. */
-const STRIPE = 11;
-const LEAN = 0.4;
+const STRIPE = 8.5;
+const LEAN = 0.38;
 
-/** The four stripes, from the right-hand edge down behind ENTER and SPACE. */
+/** The four stripes, from the panel's edge beside the number keys down behind
+ *  the corner of ENTER and the middle of SPACE. */
 function Stripes() {
-  const width = RUBBER_SCENE.width + CASE_RIGHT;
+  const width = RUBBER_SCENE.width;
   const height = CASE_TOP + RUBBER_SCENE.height;
-  const foot = width - 106;
+  const foot = width - 78.5;
   const top = height - (width - foot) / LEAN;
-  const clip = `M0 0H${width}V${height}H0Z`;
+  const clip = `M0 0H${width - PANEL_INSET}V${height - PANEL_INSET}H0Z`;
   return (
     <SceneElement box={{ x: 0, y: 0, width, height }} class="kbd-rainbow">
       <svg viewBox={`0 0 ${width} ${height}`}>
@@ -221,14 +224,18 @@ function KeyboardRubber() {
         unit={RUBBER_SCENE.unit}
         class="kbd-bezel"
         surround={{
-          top: CASE_TOP, right: CASE_RIGHT,
+          top: CASE_TOP,
           trim: (
             <>
+              <SceneElement
+                box={{ x: 0, y: LEDGE_TOP, width: RUBBER_SCENE.width, height: CASE_TOP + RUBBER_SCENE.height - LEDGE_TOP }}
+                class="rubber-panel"
+              />
               <Stripes />
-              <SceneElement box={{ x: 14, y: 6, width: 240, height: 31.5 }} class="case-badge rubber-badge">
+              <SceneElement box={{ x: 15, y: 5, width: 240, height: 31.5 }} class="case-badge rubber-badge">
                 <SinclairWordmark colour="#26292d" moulded />
               </SceneElement>
-              <SceneElement box={{ x: 14, y: 40, width: 180, height: 14 }} class="case-badge rubber-badge">
+              <SceneElement box={{ x: 15, y: 38.5, width: 180, height: 14 }} class="case-badge rubber-badge">
                 <b>ZX Spectrum</b>
               </SceneElement>
             </>

@@ -20,7 +20,7 @@ export interface PlacedRubberKey<T> {
 }
 
 export const RUBBER_SCENE = {
-  width: 586,
+  width: 589,
   height: 268 + 1 / 3,
   unit: 1,
 } as const;
@@ -29,11 +29,12 @@ const RUBBER_KEY_WIDTH = 42;
 const RUBBER_KEY_HEIGHT = RUBBER_KEY_WIDTH * 52 / 72;
 const RUBBER_GAP = 10;
 const RUBBER_ROW_GAP = 4;
-const RUBBER_LEFT = 12;
+const RUBBER_LEFT = 20;
 const RUBBER_TOP = 10;
 const RUBBER_BOTTOM_LEGEND_HEIGHT = 12;
 const RUBBER_BOTTOM_LEGEND_GAP = 2;
-const RUBBER_ROW_OFFSETS = [0, 26, 36, 0] as const;
+/** Half and three quarters of a pitch, so ENTER and SPACE end level. */
+const RUBBER_ROW_OFFSETS = [0, 26, 39, 0] as const;
 
 const rubberWidth = (units = 1) =>
   units * (RUBBER_KEY_WIDTH + RUBBER_GAP) - RUBBER_GAP;
