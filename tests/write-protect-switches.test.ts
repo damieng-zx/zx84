@@ -63,6 +63,46 @@ describe('TRS-80 write protect', () => {
   });
 });
 
+describe.each<[MachineModel, Record<string, unknown>]>([
+  ['dragon32', { 'dragon-fdc': true }],
+  ['coco2', { 'coco-fdc': true }],
+])('%s write protect', (model, fitted) => {
+  /** The controller is only there once its 8K ROM is in; a blank one will do. */
+  const withDrives = (settings: Record<string, unknown>): Machine => {
+    const m = entryForModel(model).create(model, null);
+    for (const rom of m.prepare?.(viewOf(settings)) ?? []) rom.apply(new Uint8Array(8192));
+    return m;
+  };
+  /** A 180K VDK; bit 0 of header byte 10 is the image's own protection. */
+  const vdk = (locked: boolean): Uint8Array => {
+    const data = new Uint8Array(12 + 40 * 18 * 256);
+    data.set([0x64, 0x6B, 12, 0, 0x10, 0x10, 0, 0, 40, 1, locked ? 1 : 0, 0]);
+    return data;
+  };
+  const mount = async (m: Machine, locked: boolean): Promise<boolean> => {
+    expect((await m.services.media.mount(vdk(locked), 'disk.vdk', 'b')).ok).toBe(true);
+    return m.services.disks!.drives[1].writeProtected;
+  };
+
+  it('comes with a protected disk and goes with it', async () => {
+    const m = withDrives(fitted);
+    expect(await mount(m, true)).toBe(true);
+    expect(await mount(m, false)).toBe(false);
+  });
+
+  it('goes when a protected disk is ejected', async () => {
+    const m = withDrives(fitted);
+    await mount(m, true);
+    m.services.disks!.eject('b');
+    expect(m.services.disks!.drives[1].writeProtected).toBe(false);
+  });
+
+  it('stays on for every disk while the switch is on', async () => {
+    const m = withDrives({ ...fitted, 'write-protect-b': true });
+    expect([await mount(m, true), await mount(m, false)]).toEqual([true, true]);
+  });
+});
+
 describe('Atari write protect', () => {
   it('stays on when the disk is ejected', () => {
     const m = build('atari800xl', { 'write-protect-a': true }) as AtariMachine;

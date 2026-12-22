@@ -70,7 +70,7 @@ export class CocoMediaService implements MediaService {
       } catch (e) {
         return { ok: false, message: `Disk error: ${(e as Error).message}` };
       }
-      if (parsed.writeProtected) this.disks.setWriteProtect(id, true);
+      if (parsed.writeProtected) this.disks.protectDisk(id);
       return { ok: true, target: id, message: `Drive ${'abcd'.indexOf(id)}: ${name} — type DIR${id === 'a' ? '' : ` ${'abcd'.indexOf(id)}`}` };
     }
     if (ext === 'cas' || ext === 'wav') {

@@ -54,7 +54,7 @@ import { CocoKeyboard } from './keyboard.ts';
 import { cocoChips } from './chip-dump.ts';
 import { COCO_CLOCK_PER_LINE, COCO_FS_HIGH_LINE, COCO_LINES_PER_FRAME } from './constants.ts';
 import { CocoMemory } from './memory.ts';
-import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
+import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { cocoModelInfo, type CocoModel } from './models.ts';
 import { cocoBlkinAddress, cocoFastBlkin } from './fast-load.ts';
 import { COCO_DRIVES, CocoFd500 } from './fd500.ts';
@@ -142,8 +142,8 @@ export class CocoMachine extends SamMachine<CocoMemory> implements Machine {
     const fdc = this.fd500.fdc;
     for (let u = 0; u < COCO_DRIVES; u++) {
       fdc.connected[u] = u < this.driveCount;
-      fdc.writeProtect[u] = view.get(`write-protect-${'abcd'[u]}`, false);
     }
+    restoreWriteProtect(this.services.disks, view, COCO_DRIVES);
     this.fdcFitted = view.get('coco-fdc', false);
     if (this.fdcFitted) { this.cartridgeName = ''; this.cartAutostart = false; }
     this.syncCartridgePort();

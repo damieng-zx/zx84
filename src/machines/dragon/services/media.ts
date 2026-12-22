@@ -49,7 +49,7 @@ export class DragonMedia implements MediaService {
       const disks = this.machine.services.disks;
       try {
         disks.insert(id, parsed.image, name);
-        if (parsed.writeProtected) disks.setWriteProtect(id, true);
+        if (parsed.writeProtected) disks.protectDisk(id);
       } catch (e) {
         return { ok: false, message: (e as Error).message };
       }
