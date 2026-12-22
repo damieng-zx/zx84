@@ -2,9 +2,9 @@
  * build-catalog.ts — generate the ZX84 game-library catalog from the local
  * SQLite copy of ZXDB. This is the second of two commands:
  *
- *   npm run catalog:db      # fetch-zxdb.ts: GitHub → tools/zxdb.sqlite
- *   npm run catalog:json    # this script:   tools/zxdb.sqlite → catalog.json(.gz)
- *   npm run deploy:catalog  # upload catalog.json.gz to R2 (zx84/library/)
+ *   pnpm run catalog:db      # fetch-zxdb.ts: GitHub → tools/zxdb.sqlite
+ *   pnpm run catalog:json    # this script:   tools/zxdb.sqlite → catalog.json(.gz)
+ *   pnpm run deploy:catalog  # upload catalog.json.gz to R2 (zx84/library/)
  *
  * Reads the SQLite via Node's built-in `node:sqlite` (Node ≥ 22.5) — no runtime
  * or build dependencies. Point at a different DB with `--file`.
@@ -54,7 +54,7 @@ function arg(name: string, fallback: string): string {
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// Default: the SQLite that `npm run catalog:db` writes next to this script.
+// Default: the SQLite that `pnpm run catalog:db` writes next to this script.
 const DB_FILE = resolve(HERE, arg('file', 'zxdb.sqlite'));
 // Which machine family to include (matched with SQL LIKE against machinetypes.text).
 const MACHINE_LIKE = arg('machine', 'ZX-Spectrum%');
@@ -414,7 +414,7 @@ function main(): void {
   console.log(`gzipped:    ${mb(gz.length)} MB`);
   console.log(`version:    ${version}`);
   console.log(`written to: ${OUT_DIR}`);
-  console.log('next: npm run deploy:catalog  (uploads catalog.json.gz + catalog-version.json to R2)');
+  console.log('next: pnpm run deploy:catalog  (uploads catalog.json.gz + catalog-version.json to R2)');
   // Decision gate (see plan): if gzip is much over ~3 MB, prefer the Worker+D1
   // search endpoint (Option B) over shipping this as a static file.
 }

@@ -111,7 +111,7 @@ Drives and Keyboard rows above describe `c64/` as it was; those files now live i
 
 ## 4. Phases
 
-Each phase ends with `npx tsc --noEmit`, `npx vitest run` and `npm run depcheck`
+Each phase ends with `pnpm exec tsc --noEmit`, `pnpm exec vitest run` and `pnpm run depcheck`
 green. Nothing is committed until you ask.
 
 ### Phase 0: groundwork *(no emulation yet)*

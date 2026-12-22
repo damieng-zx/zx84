@@ -82,6 +82,7 @@ rather than being installed as firmware.
 
 | Peripheral | Type | Models | Status | Notes |
 | --- | --- | --- | --- | --- |
+| VideoBoard XE | video | XL/XE | ◐ | FX 1.26a, 512 KB VRAM, selectable $D640 or $D740 register base |
 | Cartridge slot | ROM | all | ✅ | 4K (mirrored), 8K, 16K, OSS banked, XEGS 32/64/128K, Williams 32/64K, DB 32K, Express/Diamond 64K, SpartaDOS X 64/128K, Atarimax 128K, MegaCart 16K–1MB and Bounty Bob 40K images |
 | 810, 1050, XF551, SIO2PC drives | disk | all | ✅ | D1:–D4:, each with its own model; SIO2PC (any image) is the default |
 | CX40 joysticks | input | all | ✅ | two ports, one fire button each; keys and gamepads drive the same lines |
@@ -92,6 +93,41 @@ Altirra BASIC when the slot is empty, so the machine still comes up with BASIC,
 and a mounted cartridge replaces it.
 
 ---
+
+## VideoBoard XE
+
+Choose **Peripherals → VBXE → FX 1.26a ($D640)** before loading a VBXE
+program. The board defaults to Off. Changing this setting restarts the
+machine. Choose $D740 for software that expects the alternate address.
+With MCP, use the `model` tool with `target: "atari800xl"` and `vbxe: "d640"`.
+The other values are `d740` and `none`.
+
+The board provides two MEMAC windows, four programmable palettes, XDL graphics
+and 80-column text, attribute maps, overlay priority and collisions, and
+blitter modes 0–6 with chained commands and completion IRQs. Output is 672×240
+with two samples per pixel in 320-wide games. **Display → Aspect** defaults
+to **Square pixels** for VBXE, so at 2× each game pixel covers exactly 2×2
+screen pixels. Select **TV (4:3)** to match the stock Atari proportions
+without restarting the game. The Memory pane splits VRAM into eight 64 KB regions.
+Native snapshots carry the board, its base address, VRAM and any pending
+blit. Loading a stock state removes the board for that session.
+
+Blitter timing uses a cycle budget. It does not yet model individual VRAM bus
+conflicts with display fetches or MEMAC. RAMBO and FX 1.27 extensions are
+outside this implementation. See the [FX 1.26 Programmer's Manual](https://device.report/m/2b44d7b41aed61421d774e1ac7641f99a5c3c33d3e7e568cb84f827906f70435.pdf)
+and [Altirra Hardware Reference Manual, chapter 12](https://www.atari800xl.eu/docs/reference/altirra-hardware-reference-manual.pdf#page=360).
+
+### Dungeon Walker 1.1
+
+Load the XEX on an 800XL with VBXE fitted. Press E for English or P for Polish,
+advance the notes with Space, then use joystick fire at the title. On a stock
+machine, the program aborts its loading sequence after the language screen
+when neither board address responds. It needs no disk image.
+
+For the optional boot test, point `ATARI_DUNGEON_WALKER` at the XEX and put
+`altirraos-xl.rom` and `altirra-basic.rom` in `ATARI_ROM_DIR` or `mcp/.cache`.
+Run `pnpm exec vitest run tests/atari/vbxe` to include it alongside the synthetic
+memory, video, blitter and snapshot tests.
 
 ## Media formats
 
@@ -122,7 +158,7 @@ screenshot, RAM dump.
 | Autostart | ✅ | reads the DOS directory or the first tape record and types what a person would — boot with or without BASIC, `RUN "D:NAME.BAS"`, `CLOAD` + `RUN`, or hold START for a boot tape; every wait has a limit, so a plan that misses its prompt is dropped quietly |
 | BASIC listing and variables | ✅ | read from Atari BASIC's tables when BASIC is resident |
 | Screen OCR / TEXT overlay | ✅ | the 40×24 GRAPHICS 0 grid, through the OS's own character set |
-| On-screen keyboard | ✅ | the 400's membrane deck and the XL/XE full-travel deck |
+| On-screen keyboard | ✅ | A face for each: the 400's membrane, the 800, the 600XL and 800XL, the 1200XL, and the XE's pale caps with their graphics on the fronts and the slanted console keys above. Each case's nameplate is traced from photographs at its real size |
 | Snapshots | ✅ | `.a8state` carries RAM, banked extended RAM, the custom chips and the media |
 
 ---

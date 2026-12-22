@@ -138,18 +138,27 @@ export class TapeDeck {
   /** CPU clock speed in Hz (affects pause/timing calculations) */
   cpuClock: number;
 
-  /** Scale applied to every (3.5MHz-referenced) pulse length to convert it to
-   *  this machine's CPU T-states. Defaults to 1 — correct for the Spectrum,
-   *  whose CPU clock IS the 3.5MHz reference, so playback there is byte-identical
-   *  to before. The CPC sets this to 4MHz/3.5MHz so CDT pulses play at the right
-   *  speed. Pauses are NOT scaled by this (they are real-time ms converted via
-   *  cpuClock); only pulse lengths carry the 3.5MHz reference unit. */
-  pulseScale = 1;
+  /**
+   * Scale applied to every (3.5MHz-referenced) pulse length to convert it to
+   * this machine's CPU T-states — `cpuClock / TAPE_REF_HZ`.
+   *
+   * Derived, not assigned: every machine with a tape deck (Spectrum, CPC,
+   * Einstein, MSX, Atom, Ace, Lynx, the ZX8x and the Commodore datasettes)
+   * wants exactly this ratio of its own clock, so it is a property of the deck,
+   * not a setting. It is precisely 1 for the Spectrum, whose CPU clock *is* the
+   * 3.5MHz reference, so playback there stays byte-identical. Pauses are NOT
+   * scaled by this (they are real-time ms converted via `cpuClock`); only pulse
+   * lengths carry the 3.5MHz reference unit.
+   */
+  get pulseScale(): number {
+    return this.cpuClock === TAPE_REF_HZ ? 1 : this.cpuClock / TAPE_REF_HZ;
+  }
 
   /** Scale a 3.5MHz-referenced pulse length to CPU T-states. Exact pass-through
    *  when pulseScale is 1 (Spectrum), so existing timings are unchanged. */
   private scale(t: number): number {
-    return this.pulseScale === 1 ? t : Math.round(t * this.pulseScale);
+    const scale = this.pulseScale;
+    return scale === 1 ? t : Math.round(t * scale);
   }
 
   constructor(cpuClock: number) {
@@ -372,6 +381,40 @@ export class TapeDeck {
       // cosmetic/pause blocks: continue scanning
     }
     return false;
+  }
+
+  /**
+   * The CSW block under the head and the index of the pulse being played, or
+   * null when the deck is not inside one (in a pause, stopped, or on another
+   * kind of block). For a ROM trap that reads its bytes out of a long recorded
+   * run: the CoCo's `.cas` plays each file's blocks as one CSW block.
+   */
+  cswPosition(): { block: number; pulse: number } | null {
+    if (!this.playing || this.phase !== TapePhase.PULSES) return null;
+    if (this.blocks[this.playbackIdx]?.kind !== 'csw') return null;
+    return { block: this.playbackIdx, pulse: this.pulsesIdx };
+  }
+
+  /**
+   * Play on from pulse `pulse` of CSW block `block`, at the level that pulse
+   * has (the block's start level, flipped once a pulse); from the next block
+   * when `pulse` is past its end. A ROM trap's way of moving the tape past
+   * what it consumed.
+   */
+  seekCsw(block: number, pulse: number): void {
+    const b = this.blocks[block];
+    if (b?.kind !== 'csw') return;
+    this.playing = true;
+    if (pulse >= b.pulses.length) {
+      this.position = block + 1;
+      this.beginBlock(block + 1);
+      return;
+    }
+    this.position = block;
+    this.beginBlock(block);
+    this.pulsesIdx = pulse;
+    this.pulseLen = this.scale(b.pulses[pulse]);
+    if (b.startLevel !== undefined) this.earBit = b.startLevel ^ (pulse & 1);
   }
 
   /** Reset playback to the beginning */

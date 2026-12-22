@@ -1,14 +1,14 @@
 /**
  * machine-images.ts — capture every machine's boot screen for its docs sheet.
  *
- *   npx tsx tools/machine-images.ts screen [model|sheet...]
- *   npx tsx tools/machine-images.ts keyboard [model|sheet...]
+ *   pnpm exec tsx tools/machine-images.ts screen [model|sheet...]
+ *   pnpm exec tsx tools/machine-images.ts keyboard [model|sheet...]
  *
  * Screens come from the machine's own frame buffer, exactly as the video
  * hardware drew it — the same picture the MCP `screenshot` tool writes, so no
  * browser is needed. Keyboards are the on-screen faces the browser renders and
  * are captured headless through tools/cdp.ts, which needs the dev server
- * (`npx vite --port 5199`) and a Chromium-family browser.
+ * (`pnpm exec vite --port 5199`) and a Chromium-family browser.
  *
  * Pictures land in docs/images/machines/; tools/add-machine-images.ts then
  * puts them into the sheets.
@@ -44,6 +44,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'memotech-mtx', model: 'mtx512', label: 'Memotech MTX512' },
   { sheet: 'camputers-lynx', model: 'lynx48', label: 'Camputers Lynx 48K' },
   { sheet: 'jupiter-ace', model: 'jupiter-ace', label: 'Jupiter Ace' },
+  { sheet: 'dragon', model: 'dragon32', label: 'Dragon 32' },
   { sheet: 'enterprise', model: 'ep128', label: 'Enterprise 128', frames: 800 },
   { sheet: 'acorn-system', model: 'acorn-system5', label: 'Acorn System 5' },
   { sheet: 'acorn-atom', model: 'atom', label: 'Acorn Atom' },
@@ -55,6 +56,10 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'commodore-64', model: 'c64', label: 'Commodore 64' },
   { sheet: 'commodore-128', model: 'c128', label: 'Commodore 128' },
   { sheet: 'commodore-vic-20', model: 'vic20', label: 'Commodore VIC-20' },
+  { sheet: 'trs-80', model: 'trs80m1', label: 'TRS-80 Model I' },
+  { sheet: 'coco', model: 'coco2', label: 'Tandy Color Computer 2' },
+  { sheet: 'commodore-plus-4', model: 'plus4', label: 'Commodore Plus/4' },
+  { sheet: 'oric-atmos', model: 'atmos', label: 'Oric Atmos' },
 ];
 
 function shotsFor(args: readonly string[]): readonly Shot[] {

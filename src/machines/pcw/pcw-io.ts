@@ -38,11 +38,11 @@ import {
  * boot after the CP/M banner. Nothing is printed; what is sent is logged — see
  * `PcwMachine.printerWrite`.
  */
-const PRINTER_STATUS_READY = 0xC4;
+export const PRINTER_STATUS_READY = 0xC4;
 
 /** Daisywheel machines (the 9512) additionally show b5 once booted, which is
  *  how software tells a daisywheel PCW from a dot-matrix one. */
-const PRINTER_STATUS_DAISYWHEEL = PRINTER_STATUS_READY | 0x20;
+export const PRINTER_STATUS_DAISYWHEEL = PRINTER_STATUS_READY | 0x20;
 
 /**
  * Printer-controller error code read back from &FC: &F8 is "normal operation,
@@ -50,7 +50,7 @@ const PRINTER_STATUS_DAISYWHEEL = PRINTER_STATUS_READY | 0x20;
  * this must not be left to read as open bus — the other documented codes are
  * 0 underrun, 1 printer RAM fault, 3 bad command, 5 print error.
  */
-const PRINTER_NO_ERROR = 0xF8;
+export const PRINTER_NO_ERROR = 0xF8;
 
 /** Install the PCW's memory access hooks on the Z80. */
 export function installPcwMemoryHooks(m: PcwMachine): void {

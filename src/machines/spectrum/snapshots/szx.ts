@@ -15,6 +15,7 @@
 import { Z80 } from '@/cores/z80.ts';
 import { SpectrumMemory } from '@/machines/spectrum/memory.ts';
 import type { SpectrumModel } from '@/machines/spectrum/spectrum.ts';
+import { deflate, inflate } from '@/utils/compress.ts';
 
 export interface SZXResult {
   /** The header's machine id (see MODEL_TO_MACHINE_ID); set by the loader. */
@@ -41,7 +42,28 @@ export interface SZXResult {
   /** SCLD chF4: the last byte written to the Timex 2068's port 0xF4 (which 8K chunks
    *  come from the dock or EXROM), or undefined when the file has no SCLD block. */
   timexF4?: number;
+  /** PLTT: the ULAplus state, or undefined when the file has no PLTT block. */
+  ulaPlus?: SZXUlaPlus;
 }
+
+/**
+ * The PLTT block (ZX-State 1.4+; chFf from ULAplus 1.1a): chFlags (1 = the
+ * palette is on), chCurrentRegister (the last byte written to port 0xBF3B),
+ * chPaletteRegs[64], chFf (the last byte written to port 0xFF).
+ */
+export interface SZXUlaPlus {
+  register: number;
+  paletteOn: boolean;
+  /** The 64 palette entries (G3R3B2). */
+  entries: Uint8Array;
+  /** chFf, when the block has it. */
+  portFF?: number;
+}
+
+/** PLTT payload: chFlags, chCurrentRegister, 64 palette bytes, chFf. */
+const PLTT_SIZE = 67;
+/** A PLTT written before chFf was added. */
+const PLTT_SIZE_V1 = 66;
 
 /** Board state beyond the CPU and memory that an SZX records. */
 export interface SZXBoard {
@@ -57,6 +79,8 @@ export interface SZXBoard {
   ntsc?: boolean;
   /** Issue 2 keyboard emulation (16K/48K only). */
   issue2: boolean;
+  /** ULAplus state; present only when one is fitted, which adds a PLTT block. */
+  ulaPlus?: SZXUlaPlus;
 }
 
 /** KEYB dwFlags bit: Issue 2 keyboard emulation. */
@@ -76,62 +100,6 @@ function r32(d: Uint8Array, o: number): number {
 
 function blockId(d: Uint8Array, o: number): string {
   return String.fromCharCode(d[o], d[o + 1], d[o + 2], d[o + 3]);
-}
-
-/** Deflate data using browser CompressionStream. */
-async function deflate(raw: Uint8Array): Promise<Uint8Array> {
-  const cs = new CompressionStream('deflate');
-  const writer = cs.writable.getWriter();
-  const reader = cs.readable.getReader();
-
-  writer.write(raw as unknown as BufferSource);
-  writer.close();
-
-  const chunks: Uint8Array[] = [];
-  let totalLen = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    totalLen += value.byteLength;
-  }
-
-  const result = new Uint8Array(totalLen);
-  let off = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, off);
-    off += chunk.byteLength;
-  }
-  return result;
-}
-
-/** Inflate zlib (deflate) data using browser DecompressionStream. */
-async function inflate(compressed: Uint8Array): Promise<Uint8Array> {
-  const ds = new DecompressionStream('deflate');
-  const writer = ds.writable.getWriter();
-  const reader = ds.readable.getReader();
-
-  writer.write(compressed as unknown as BufferSource);
-  writer.close();
-
-  const chunks: Uint8Array[] = [];
-  let totalLen = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    totalLen += value.byteLength;
-  }
-
-  if (chunks.length === 1) return chunks[0];
-
-  const result = new Uint8Array(totalLen);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return result;
 }
 
 // ── Machine ID mapping ──────────────────────────────────────────────────
@@ -252,6 +220,17 @@ export async function loadSZX(
         if (dwSize >= 2) {
           result.timexF4 = data[blockStart];
           result.timexDec = data[blockStart + 1];
+        }
+        break;
+
+      case 'PLTT':
+        if (dwSize >= PLTT_SIZE_V1) {
+          result.ulaPlus = {
+            paletteOn: (data[blockStart] & 1) !== 0,
+            register: data[blockStart + 1],
+            entries: data.slice(blockStart + 2, blockStart + 2 + 64),
+            portFF: dwSize >= PLTT_SIZE ? data[blockStart + 66] : undefined,
+          };
         }
         break;
 
@@ -529,7 +508,8 @@ function assembleSZX(cpu: Z80, memory: SpectrumMemory, borderColor: number, mode
   const cloneSize = memory.scheme === 'scorpion' ? 8 + 1 : 0;
   const keybSize = 8 + 5;
   const scldSize = board?.timexDec !== undefined ? 8 + 8 : 0;
-  const totalSize = headerSize + z80rSize + spcrSize + rampSize + aySize + keybSize + cloneSize + scldSize;
+  const plttSize = board?.ulaPlus ? 8 + PLTT_SIZE : 0;
+  const totalSize = headerSize + z80rSize + spcrSize + rampSize + aySize + keybSize + cloneSize + scldSize + plttSize;
 
   const data = new Uint8Array(totalSize);
   let offset = 0;
@@ -605,6 +585,17 @@ function assembleSZX(cpu: Z80, memory: SpectrumMemory, borderColor: number, mode
     data[offset++] = (board.timexF4 ?? 0) & 0xFF; // chF4
     data[offset++] = board.timexDec & 0xFF;      // chFF
     offset += 6;                                 // chReserved (zeroed)
+  }
+
+  // ── PLTT block (ULAplus) ────────────────────────────────────────────
+  if (board?.ulaPlus) {
+    const plus = board.ulaPlus;
+    offset = writeBlockHeader(data, offset, 'PLTT', PLTT_SIZE);
+    data[offset++] = plus.paletteOn ? 1 : 0;        // chFlags
+    data[offset++] = plus.register & 0xFF;          // chCurrentRegister
+    data.set(plus.entries.subarray(0, 64), offset); // chPaletteRegs
+    offset += 64;
+    data[offset++] = (plus.portFF ?? 0) & 0xFF;     // chFf
   }
 
   // ── KEYB block (v1.1 layout) ────────────────────────────────────────

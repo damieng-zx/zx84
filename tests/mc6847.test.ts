@@ -151,3 +151,57 @@ describe('mc6847', () => {
     expect(Mc6847.atomDataPins(0x80)).toBe(MC6847_PIN_INV);
   });
 });
+
+describe('mc6847 per-line rendering', () => {
+  const lineAt = (vdg: Mc6847, row: Uint8Array, lineInRow: number): Uint32Array => {
+    const out = new Uint32Array(256);
+    vdg.renderLine(row, lineInRow, out, 0);
+    return out;
+  };
+
+  it('draws one glyph line from a caller-fetched row: the A crossbar is line 7', () => {
+    const vdg = new Mc6847();
+    vdg.palette[12] = 0xFF000000;
+    vdg.palette[13] = 0xFFFFFFFF;
+    const row = new Uint8Array(32);
+    row[0] = 0x01;                   // 'A'
+    const crossbar = lineAt(vdg, row, 7);
+    // Dot columns sit in bits 6-2: pixels 2-6 lit, 0-1 and 7 paper.
+    expect([...crossbar.subarray(0, 8)].map((p) => p === 0xFFFFFFFF ? 1 : 0)).toEqual([0, 0, 1, 1, 1, 1, 1, 0]);
+    const blank = lineAt(vdg, row, 0);
+    expect(blank[4]).toBe(0xFF000000);
+  });
+
+  it('reads the mode pins per line: a CSS change shows on the next line drawn', () => {
+    const vdg = new Mc6847();
+    vdg.ag = vdg.gm0 = vdg.gm1 = vdg.gm2 = true;   // RG6, 256x192 two-colour
+    const row = new Uint8Array(32).fill(0x80);       // leftmost dot of each byte
+    const before = lineAt(vdg, row, 0);
+    vdg.css = true;
+    const after = lineAt(vdg, row, 0);
+    expect(before[0]).toBe(vdg.palette[9]);           // CSS 0 foreground
+    expect(after[0]).toBe(vdg.palette[11]);           // CSS 1 foreground
+    expect(after[1]).toBe(vdg.palette[10]);           // CSS 1 background
+  });
+
+  it('draws only the 256 pixels from the offset it is given', () => {
+    const vdg = new Mc6847();
+    const out = new Uint32Array(300).fill(0x12345678);
+    vdg.renderLine(new Uint8Array(32), 0, out, 20);
+    expect(out[19]).toBe(0x12345678);
+    expect(out[20 + 256]).toBe(0x12345678);
+    expect(out[20]).not.toBe(0x12345678);
+  });
+
+  it('drives a black border around text and the colour set\'s first colour around graphics', () => {
+    const vdg = new Mc6847();
+    expect(vdg.borderColour).toBe(0xFF000000);
+    vdg.css = true;
+    expect(vdg.borderColour).toBe(0xFF000000);
+    vdg.ag = true;
+    vdg.css = false;
+    expect(vdg.borderColour).toBe(vdg.palette[0]);   // green
+    vdg.css = true;
+    expect(vdg.borderColour).toBe(vdg.palette[4]);   // buff
+  });
+});

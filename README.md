@@ -28,7 +28,9 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Commodore 128](docs/machines/commodore-128.md) | Commodore 128 (PAL and NTSC) | 8502 / Z80 |
 | [Commodore Plus/4 and Commodore 16](docs/machines/commodore-plus-4.md) | Plus/4, C16 (PAL and NTSC) | 7501 |
 | [Commodore VIC-20](docs/machines/commodore-vic-20.md) | VIC-20 (PAL and NTSC) | 6502 |
+| [Dragon Data](docs/machines/dragon.md) | Dragon 32 and Dragon 64 (PAL and NTSC) | 6809 |
 | [Enterprise](docs/machines/enterprise.md) | 64, 128 | Z80 |
+| [GCE Vectrex](docs/machines/gce-vectrex.md) | Vectrex | 6809 |
 | [Jupiter Ace](docs/machines/jupiter-ace.md) | Jupiter Ace | Z80 |
 | [Memotech MTX](docs/machines/memotech-mtx.md) | MTX500, MTX512, RS128 | Z80 |
 | [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P | Z80 |
@@ -36,6 +38,8 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Sinclair clones](docs/machines/sinclair-clones.md) | Pentagon 128, 512, 1024; Scorpion ZS-256 | Z80 |
 | [Sinclair ZX Spectrum](docs/machines/zx-spectrum.md) | 16K, 48K, 128K, +2, +2A, +3 | Z80 |
 | [Sinclair ZX80 / ZX81](docs/machines/zx80-zx81.md) | ZX80, ZX81, Timex Sinclair 1000, Timex Sinclair 1500 | Z80 |
+| [Tandy TRS-80 Color Computer](docs/machines/coco.md) | Color Computer 2, 2B, 3 | 6809 |
+| [Tandy TRS-80](docs/machines/trs-80.md) | Model I, Model III | Z80 |
 | [Tatung Einstein](docs/machines/tatung-einstein.md) | TC-01, 256 | Z80 |
 | [Timex Computer 2048](docs/machines/timex-computer-2048.md) | Timex Computer 2048 | Z80 |
 | [Timex Sinclair 2068](docs/machines/timex-sinclair-2068.md) | Timex Sinclair 2068, Timex Computer 2068 | Z80 |
@@ -45,7 +49,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 ### Hardware And Peripherals
 
 - Broad hardware support: shared CPU, video, sound and disk-controller cores, with each model's built-in hardware (memory paging, video chips, sound chips) emulated.
-- Peripherals and expansions: floppy and microdrive interfaces, cartridge ports, cassette decks, joystick and mouse interfaces, memory expansions and other add-ons, fitted from the Hardware pane where the machine supports them.
+- Peripherals and expansions: floppy and microdrive interfaces, cartridge ports, cassette decks, joystick and mouse interfaces, memory expansions and other add-ons, fitted from the Peripherals pane where the machine supports them.
 - Real firmware: machines boot their own ROMs, which you supply, with custom ROMs selectable.
 
 See the [machine sheets](#supported-machines) for each machine's models, hardware, peripherals and media.
@@ -91,12 +95,13 @@ Known models:
 `pentagon128` `pentagon512` `pentagon1024` `scorpion256` `zx80` `zx81` `ts1000` `ts1500`
 `cpc464` `cpc664` `cpc6128` `cpc6128plus` `gx4000` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
 `einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `mtx500` `mtx512` `rs128`
-`lynx48` `lynx96` `lynx128` `jupiter-ace` `ep64` `ep128`
+`lynx48` `lynx96` `lynx128` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
 `atmos` `oric1`
 `bbc-b` `bbc-a` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`
+`trs80m1` `trs80m3` `coco2` `coco2b` `coco3`
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari800xe` `atari130xe`
-`c64` `c128` `vic20` `plus4` `c16`.
+`c64` `c128` `vic20` `plus4` `c16` `vectrex`.
 
 ### Display And Audio
 

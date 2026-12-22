@@ -21,8 +21,7 @@ import { hex16 as h16 } from '../src/utils/hex.ts';
 
 interface State {
   model: MachineModel;
-  /** The locale the machine was built with ('us' is the NTSC machine on the
-   *  Atari and the Commodore 64); undefined for the default. */
+  /** Machine locale. TV-standard models use 'us' for NTSC. */
   locale?: MachineLocale;
   spec: Machine;
   romData: Uint8Array;
@@ -31,11 +30,23 @@ interface State {
 // Populated by initMachine(); consumers must await initMachine before access.
 export const state = {} as State;
 
+/** Session-wide choices made on the command line. They outlive the machine:
+ *  every machine `initMachine` builds, including through the `model` tool,
+ *  gets them. */
+export const session = {
+  /** `--fast`: draw each frame once at its end and mix no audio. Neither
+   *  reaches the program, so timing and memory are those of a normal run;
+   *  only mid-frame raster effects are missing from the picture. */
+  fast: false,
+};
+
 export const symbols = new SymbolTable();
 
 export interface InitMachineOptions {
-  /** Build the machine for this locale. The Atari and the Commodore 64 take
-   *  their TV standard from it: 'us' is NTSC, anything else PAL. */
+  /** Dragon 32 disk controller cartridge. */
+  dragonDos?: boolean;
+  atariVbxe?: 'none' | 'd640' | 'd740';
+  /** Build the machine for this locale. TV-standard models default to PAL. */
   locale?: MachineLocale;
   /** ZX80/ZX81 RAM pack. Ignored by other machine families. */
   zx8x16kRam?: boolean;

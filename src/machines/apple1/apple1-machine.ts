@@ -15,6 +15,8 @@ import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { apple1Chips } from './chip-dump.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
@@ -75,6 +77,9 @@ export class Apple1Machine extends M6502MachineBase implements Machine {
   /** Cycles run before the last RESET-key press: the key resets the 6502's
    *  cycle count but not the tape, so the recorder's clock carries on from here. */
   private tapeClockBase = 0;
+  /** The ACI's output flip-flop, which every `$C0xx` access toggles (kept for
+   *  the debugger's chip dump; it starts low at power-on). */
+  aciOutputLevel = 0;
   readonly charset = new Apple1Charset();
   readonly video = new Apple1Video();
   private cursorFrame = 0;
@@ -102,6 +107,15 @@ export class Apple1Machine extends M6502MachineBase implements Machine {
 
   /** The terminal is still working on the last character it was given. */
   get displayBusy(): boolean { return this.cpu.tStates < this.busyUntil; }
+
+  /** CPU cycles until the terminal takes its next character (0 when ready). */
+  get displayBusyCycles(): number { return Math.max(0, this.busyUntil - this.cpu.tStates); }
+
+  /** The cursor's blink phase: frames into its 16-on, 16-off cycle. */
+  get cursorShown(): boolean { return this.cursorFrame < CURSOR_FRAMES; }
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return apple1Chips(this); }
 
   constructor(model: Apple1Model, display?: IScreenRenderer | null) {
     super();
@@ -177,6 +191,7 @@ export class Apple1Machine extends M6502MachineBase implements Machine {
    *  menu, and counted for the activity readout. */
   pulseCassetteOutput(offset: number, write: boolean): void {
     this.activity.cassetteToggles++;
+    this.aciOutputLevel ^= 1;
     const t = this.insnActive
       ? accessTime(this.cpu.tStates, this.peekOpcode(this.insnPc), this.insnPc, 0xC000 | offset, write, false)
       : this.cpu.tStates;
@@ -302,6 +317,7 @@ export class Apple1Machine extends M6502MachineBase implements Machine {
     this.cpu.reset();
     this.tapeRecorder.reset();
     this.tapeClockBase = 0;
+    this.aciOutputLevel = 0;
     this.pia.reset();
     this.keyboard.reset();
     this.terminal.clear();

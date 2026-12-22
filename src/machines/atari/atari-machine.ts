@@ -19,9 +19,10 @@
  */
 
 import { M6502 } from '@/cores/m6502.ts';
-import { M6821 } from '@/cores/m6821.ts';
+import { M6820 } from '@/cores/m6820.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
+import { restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { BaseMachine } from '@/machines/base-machine.ts';
 import { soundDeviceGains } from '@/machines/machine.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
@@ -29,6 +30,7 @@ import type {
   AuxRomRequest, BorderMode, HostKeyEvent, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
+import { crc32 } from '@/utils/crc32.ts';
 import {
   BEAM_DL, BEAM_DMA, BEAM_EFF, BEAM_IO, DL_FETCH, DL_VISIBLE, IRQ_CRITIC, IRQ_I_SET, m6502ReturnAddress,
   type BeamInfo, type BeamPos,
@@ -41,6 +43,7 @@ import { M6502Trace } from '@/debug/m6502/trace.ts';
 import { Antic, ANTIC_FIRST_LINE, ANTIC_LAST_LINE, ANTIC_MODES } from './antic.ts';
 import { AtariCartridge, type AtariCartType } from './cartridge.ts';
 import { AtariMemory } from './memory.ts';
+import { Vbxe } from './vbxe/vbxe.ts';
 import { AtariVideo } from './atari-video.ts';
 import { ANTIC_VBI_LINE, type AnticLine } from './antic.ts';
 import {
@@ -182,7 +185,7 @@ export class AtariMachine extends BaseMachine implements Machine {
   readonly antic = new Antic();
   readonly gtia = new Gtia();
   readonly pokey: Pokey;
-  readonly pia = new M6821();
+  readonly pia = new M6820();
   readonly video: AtariVideo;
   /** The picture-affecting register writes of the line being run, with the
    *  cycle each landed on, so the line can be drawn with them mid-line. */
@@ -302,9 +305,14 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.cassette = new AtariCassette(this.timing.clockHz);
     this.sioBus = new SioBus(new SioDisks(this), this.timing.clockHz);
     // The bus's PROCEED and INTERRUPT lines are the PIA's CA1 and CB1; a device
-    // pulling one low is a high-to-low edge, the transition the OS selects.
-    this.sioBus.onProceed = asserted => this.pia.setC1(0, !asserted);
-    this.sioBus.onInterrupt = asserted => this.pia.setC1(1, !asserted);
+    // pulling one low is a high-to-low edge, the transition the OS selects. Both
+    // are pulled up on the board, so they idle high: prime the core's lines,
+    // which start low, so the first assertion is a genuine edge. This raises no
+    // flag — the control registers are still zero.
+    this.pia.setCA1(true);
+    this.pia.setCB1(true);
+    this.sioBus.onProceed = asserted => this.pia.setCA1(!asserted);
+    this.sioBus.onInterrupt = asserted => this.pia.setCB1(!asserted);
     // The SIO data-in line is a wired AND of whatever is driving it: the
     // recorder while its motor runs, and the disk drives answering a command
     // frame POKEY sent. Both idle at mark (1).
@@ -350,7 +358,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.memory.ioRead = (addr) => this.readHardware(addr);
     this.memory.ioPeek = (addr) => this.peekHardware(addr);
     this.memory.ioWrite = (addr, val) => this.writeHardware(addr, val);
-    this.pia.inputB = 0xFF;
+    this.pia.portBInput = 0xFF;
 
     this.services = createAtariServices(this);
     this.sio = new AtariSio(this);
@@ -359,11 +367,39 @@ export class AtariMachine extends BaseMachine implements Machine {
   protected override get audioChip(): Pokey { return this.pokey; }
   protected override get frameHz(): number { return this.timing.pal ? 50 : 60; }
 
-  get descriptor(): MachineDescriptor {
-    return atariDescriptor(this.model, this.region === 'ntsc' ? 'us' : 'uk');
+  private borderMode: BorderMode = 2;
+  private vbxeAspect: 'square' | 'tv' = 'square';
+  get vbxe(): Vbxe | null { return this.memory.vbxe; }
+
+  private fitVbxe(base: number): void {
+    if ((this.vbxe?.base ?? 0) === base) return;
+    const board = base ? new Vbxe(base, this.video.paletteTable) : null;
+    this.memory.vbxe = board;
+    this.video.vbxe = board?.video ?? null;
+    this.gtia.colorMask = board ? 255 : 254;
+    this.display?.resize(this.frameWidth, this.frameHeight);
+    this.setBorderSize(this.borderMode);
+    this.updateAspect();
   }
-  get pixels(): Uint8Array { return this.video.pixels; }
-  get frameWidth(): number { return ATARI_SCREEN_WIDTH; }
+
+  private applyVbxeAspect(view: SettingsView): void {
+    const aspect = view.get<string>('atari-vbxe-aspect', 'square') === 'tv' ? 'tv' : 'square';
+    if (this.vbxeAspect === aspect) return;
+    this.vbxeAspect = aspect;
+    if (this.vbxe) this.updateAspect();
+  }
+
+  private updateAspect(): void {
+    this.display?.setPixelAspectX(this.descriptor.screen.pixelAspectX);
+    this.onScreenChange?.();
+    this.needsDisplay = true;
+  }
+
+  get descriptor(): MachineDescriptor {
+    return atariDescriptor(this.model, this.region === 'ntsc' ? 'us' : 'uk', this.vbxe ? this.vbxeAspect : null);
+  }
+  get pixels(): Uint8Array { return this.vbxe?.video.pixels ?? this.video.pixels; }
+  get frameWidth(): number { return this.vbxe ? ATARI_SCREEN_WIDTH * 2 : ATARI_SCREEN_WIDTH; }
   get frameHeight(): number { return ATARI_SCREEN_HEIGHT; }
   get tStatesPerFrame(): number { return this.timing.tStatesPerFrame; }
   get cpuClockHz(): number { return this.timing.clockHz; }
@@ -372,10 +408,12 @@ export class AtariMachine extends BaseMachine implements Machine {
   attachHost(host: MachineHost): void { this.host = host; }
 
   applySettings(view: SettingsView): void {
+    this.applyVbxeAspect(view);
     const paletteId = resolveAtariPalette(this.timing.pal, view.get<string>('atari-color-map', 'tv'));
     if (paletteId !== this.paletteId) {
       this.paletteId = paletteId;
       this.video.setPalette(buildAtariPalette(this.timing.pal, paletteId, this.videoBoard));
+      this.vbxe?.video.setDefaultPalette(this.video.paletteTable);
     }
     this.audio.setVolume(view.get('volume', 70) / 100);
     this.tapeTurbo = view.get('tape-turbo-load', true);
@@ -401,10 +439,13 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.services.disks.configure(normalizeDriveModels(view.get<unknown>('drive-models:atari', null)));
   }
 
-  /** The drives are fitted before the machine boots, so the shell can put
-   *  carried and restored disks into the right ones. */
+  /** Fit video and drives before boot, including on a peripheral rebuild. */
   prepare(view: SettingsView): AuxRomRequest[] {
+    this.applyVbxeAspect(view);
+    const fit = this.memory.xl ? view.get<string>('atari-vbxe', 'none') : 'none';
+    this.fitVbxe(fit === 'd640' ? 0xd640 : fit === 'd740' ? 0xd740 : 0);
     this.fitDrives(view);
+    restoreWriteProtect(this.services.disks, view, 4);
     return [];
   }
 
@@ -416,17 +457,17 @@ export class AtariMachine extends BaseMachine implements Machine {
 
   /**
    * Crop the border for display (None / Small / Normal), as the other
-   * machines do. The renderer always draws the full 336x240 frame with the
-   * GRAPHICS 0 area at (8, 24); cropping is a viewport change only, and it
-   * is what the TEXT overlay's placement assumes.
+   * machines do. The VBXE has two horizontal samples per GTIA pixel.
+   * Cropping changes only the viewport, preserving TEXT overlay placement.
    */
   setBorderSize(mode: BorderMode): void {
+    this.borderMode = mode;
     const frac = mode === 2 ? 1 : mode === 1 ? 0.5 : 0;
-    const cropX = Math.round(ATARI_BORDER_LEFT * (1 - frac));
+    const cropX = Math.round(ATARI_BORDER_LEFT * (1 - frac)) * (this.vbxe ? 2 : 1);
     const cropY = Math.round(ATARI_BORDER_TOP * (1 - frac));
     this.display?.setViewport(
       cropX, cropY,
-      ATARI_SCREEN_WIDTH - cropX * 2,
+      this.frameWidth - cropX * 2,
       ATARI_SCREEN_HEIGHT - cropY * 2,
     );
   }
@@ -438,6 +479,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.antic.reset(warm);
     this.rnmiPending = false;
     this.gtia.reset();
+    this.vbxe?.reset();
     this.senseCartridge();
     if (this.xex) {
       // Reboot the executable, as a reset reboots DOS. With built-in BASIC
@@ -451,6 +493,10 @@ export class AtariMachine extends BaseMachine implements Machine {
     }
     this.pokey.reset();
     this.pia.reset();
+    // Reset clears the PIA's line levels, so prime the pulled-up handshake
+    // lines again (see the constructor).
+    this.pia.setCA1(true);
+    this.pia.setCB1(true);
     this.memory.reset();
     this.cassette.reset();
     this.joyDir.fill(0);
@@ -501,6 +547,7 @@ export class AtariMachine extends BaseMachine implements Machine {
    *  watchpoint. */
   chips(): readonly ChipSection[] {
     return [
+      ...(this.vbxe ? [{ name: 'vbxe', description: 'VBXE FX video and blitter', dump: () => this.vbxe!.dump() }] : []),
       { name: 'antic', description: 'ANTIC: display-list processor (DMACTL, display list, scroll, NMI)', dump: () => this.dumpAntic() },
       { name: 'gtia', description: 'GTIA: colours, players/missiles, priority, console', dump: () => this.dumpGtia() },
       { name: 'pokey', description: 'POKEY: audio, timers, keyboard, serial, IRQ', dump: () => this.dumpPokey() },
@@ -601,13 +648,12 @@ export class AtariMachine extends BaseMachine implements Machine {
   private dumpPia(): string {
     const p = this.pia;
     const h = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
-    const s = p.exportState();
     const rows: string[] = [];
     for (let i = 0; i < 2; i++) {
       const port = i === 0 ? 'PORTA' : 'PORTB';
       rows.push(
         `${port}  D30${i} = ${h(p.portValue(i))}  (pins, with the direction register applied)   DDR ${h(p.ddr[i])}  output latch ${h(p.out[i])}`,
-        `PACTL/PBCTL D30${i + 2} = ${h(p.cr[i])}  data register ${p.cr[i] & 4 ? 'selected' : 'DDR selected'}, C1 flag ${s[6 + i * 2] ? 'set' : 'clear'}, C2 flag ${s[7 + i * 2] ? 'set' : 'clear'}`,
+        `PACTL/PBCTL D30${i + 2} = ${h(p.cr[i])}  data register ${p.cr[i] & 4 ? 'selected' : 'DDR selected'}, C1 flag ${p.cr[i] & 0x80 ? 'set' : 'clear'}, C2 flag ${p.cr[i] & 0x40 ? 'set' : 'clear'}`,
       );
     }
     rows.push(`IRQ line: ${p.irq ? 'asserted' : 'clear'}`);
@@ -827,6 +873,12 @@ export class AtariMachine extends BaseMachine implements Machine {
 
   // ── Snapshots (see snapshots/atari-state.ts for the file container) ───────
 
+  /** CRC-32s of the OS ROM and of the internal BASIC ROM (0 when there is
+   *  none), in the order the snapshot's HEAD records them. */
+  stateRomCrcs(): number[] {
+    return [crc32(this.memory.osRom), this.memory.basicRom ? crc32(this.memory.basicRom) : 0];
+  }
+
   /**
    * Write the machine's state. Taken between frames (the frame loop is not
    * running), when ANTIC's per-line state, the line-write log and the queued
@@ -870,7 +922,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     w.section('ANTC', () => this.antic.saveState(w));
     w.section('GTIA', () => this.gtia.saveState(w));
     w.section('POKY', () => this.pokey.saveState(w));
-    w.section('PIA ', () => w.raw(this.pia.exportState()));
+    w.section('PIA ', () => w.raw(this.pia.exportLegacyState()));
     w.section('SIO ', () => this.sioBus.saveState(w));
     w.section('XEX ', () => {
       const xex = this.xex;
@@ -882,6 +934,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       w.u32(xex.segments.length);
       for (const seg of xex.segments) { w.u16(seg.start); w.u16(seg.end); w.bytes(seg.data); }
     });
+    if (this.vbxe) w.section('VBXE', () => this.vbxe!.saveState(w));
     w.section('MEDA', () => {
       w.bool(withMedia);
       if (!withMedia) return;
@@ -944,7 +997,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       const s = r.section('PIA ');
       const regs = new Uint8Array(14);
       s.rawInto(regs);
-      this.pia.importState(regs);
+      this.pia.importLegacyState(regs);
     }
     this.sioBus.loadState(r.section('SIO '));
     {
@@ -963,6 +1016,15 @@ export class AtariMachine extends BaseMachine implements Machine {
       }
     }
     {
+      if (r.peekSection('VBXE')) {
+        const state = r.section('VBXE');
+        const base = state.u16();
+        if (!mem.xl || (base !== 0xd640 && base !== 0xd740)) throw new Error('Invalid VBXE board');
+        this.fitVbxe(base);
+        this.vbxe!.loadState(state);
+      } else {
+        this.fitVbxe(0);
+      }
       const s = r.section('MEDA');
       if (s.bool()) {
         this.services.disks.loadState(s);
@@ -989,7 +1051,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.activity.psgWrites = 0;
     this.activity.casReads = 0;
     this.activity.speakerToggles = 0;
-    this.pia.inputB = 0xFF;
+    this.pia.portBInput = 0xFF;
     if (mem.xl) this.pokey.setExternal(this.xlSpeakerLevel());
     this.lastAudioT = cpu.tStates;
     this.audio.reset();
@@ -1008,13 +1070,13 @@ export class AtariMachine extends BaseMachine implements Machine {
       return v;
     }
     if (addr < 0xD400) {
-      this.pia.inputA = this.joystickPortA();
-      this.pia.inputB = 0xFF;
+      this.pia.portAInput = this.joystickPortA();
+      this.pia.portBInput = 0xFF;
       switch (addr & 0x03) {
-        case 0: return this.pia.readData(0);
-        case 1: return this.pia.readData(1);
-        case 2: return this.pia.readControl(0);
-        default: return this.pia.readControl(1);
+        case 0: return this.pia.read(0);
+        case 1: return this.pia.read(2);
+        case 2: return this.pia.read(1);
+        default: return this.pia.read(3);
       }
     }
     if (addr < 0xD500) {
@@ -1026,7 +1088,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       }
       return this.antic.readReg(addr);
     }
-    return 0xFF;
+    return this.vbxe?.read(addr) ?? 0xFF;
   }
 
   /** The hardware window as a debugger sees it: the registers a read would
@@ -1043,21 +1105,22 @@ export class AtariMachine extends BaseMachine implements Machine {
       switch (addr & 0x03) {
         case 0: case 1: {
           if ((this.pia.cr[port] & 0x04) === 0) return this.pia.ddr[port];
-          this.pia.inputA = this.joystickPortA();
-          this.pia.inputB = 0xFF;
+          this.pia.portAInput = this.joystickPortA();
+          this.pia.portBInput = 0xFF;
           return this.pia.portValue(port);
         }
-        default: return this.pia.readControl(port);
+        default: return this.pia.read(port === 0 ? 1 : 3);
       }
     }
     if (addr < 0xD500) return this.antic.readReg(addr);
-    return 0xFF;
+    return this.vbxe?.read(addr) ?? 0xFF;
   }
 
   private writeHardware(addr: number, value: number): void {
     if (addr < 0xD100) {
+      if (addr >= 0xd080) this.vbxe?.reset();
       const a = addr & 0x1F;
-      if (a <= 0x1E) this.lineWrites.addGtia(a, value & 0xFF, this.gtia.regValue(a));
+      if (a <= 0x1E) this.lineWrites.addGtia(a, value & 0xFF, this.gtia.regValue(a), this.gtia.colorMask);
       this.gtia.writeReg(addr, value);
       // The XL has no internal speaker: CONSOL's goes to the TV sound,
       // joining POKEY's between the amplifier stages.
@@ -1080,10 +1143,10 @@ export class AtariMachine extends BaseMachine implements Machine {
     }
     if (addr < 0xD400) {
       switch (addr & 0x03) {
-        case 0: this.pia.writeData(0, value); break;
-        case 1: this.pia.writeData(1, value); break;
-        case 2: this.pia.writeControl(0, value); break;
-        default: this.pia.writeControl(1, value); break;
+        case 0: this.pia.write(0, value); break;
+        case 1: this.pia.write(2, value); break;
+        case 2: this.pia.write(1, value); break;
+        default: this.pia.write(3, value); break;
       }
       this.cassetteMotor = c2DrivenLow(this.pia.cr[0]);
       const command = c2DrivenLow(this.pia.cr[1]);
@@ -1106,7 +1169,9 @@ export class AtariMachine extends BaseMachine implements Machine {
         this.accessLog.push(addr, value & 0xFF, ACCESS_DL | 1, this.insnPc);
       }
       this.antic.writeReg(addr, value);
+      return;
     }
+    this.vbxe?.write(addr, value, this.inStep && this.ls.visible);
   }
 
   /**
@@ -1320,7 +1385,10 @@ export class AtariMachine extends BaseMachine implements Machine {
     const visible = line >= ANTIC_FIRST_LINE && line < ANTIC_LAST_LINE;
     // Player/missile DMA reads its bytes in the first cycles of the line,
     // before the CPU gets to run.
-    if (visible) this.video.capturePm(line, al, this.antic, this.memory);
+    if (visible) {
+      this.vbxe?.video.beginLine(line - ANTIC_FIRST_LINE);
+      this.video.capturePm(line, al, this.antic, this.memory);
+    }
 
     // ANTIC posts NMIST and raises the NMI a few cycles into the line, and
     // the 6502 only takes it at the end of the instruction in progress. A
@@ -1410,6 +1478,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     let stolen = ls.stolen;
     let sampled = ls.sampled;
     const writes = this.lineWrites;
+    const board = this.vbxe;
     // The pc a stop at the last pause must step over, taken once per call: it
     // applies to the first instruction run, and is gone after that whether or
     // not the pc matched.
@@ -1455,7 +1524,7 @@ export class AtariMachine extends BaseMachine implements Machine {
           }
         }
       }
-      cpu.setIRQ(this.pokey.irq || this.pia.irq);
+      cpu.setIRQ(this.pokey.irq || this.pia.irqA || this.pia.irqB || !!board?.blitter.irq);
       // The first instruction after a breakpoint or trap stopped the run at
       // this pc must not stop there again, or a resume makes no progress.
       let skipBreakpoint = false;
@@ -1504,6 +1573,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       // A store's bus write is its last cycle (the core counts the
       // instruction's cycles after its access).
       if (writes.pending) writes.stamp(cpu.tStates - 1 - lineStart);
+      board?.video.stamp(cpu.tStates - 1 - lineStart);
       if (this.accessLog.length > 0) this.stampAccesses();
       if (!ignore) {
         if (this.memWatchHit !== null) stopAfter = 'watch';
@@ -1557,6 +1627,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     if (writes.pending) writes.stamp(now - lineStart);
     if (visible) {
       this.video.renderLine(ls.line - ANTIC_FIRST_LINE, al, this.antic, this.gtia, this.memory, writes);
+      board?.video.finishLine();
     }
     if (this.dmaLogging) this.logDma(ls.line, steal);
     if (this.effOn && visible) this.logDmactl(ls.line);
@@ -1605,6 +1676,8 @@ export class AtariMachine extends BaseMachine implements Machine {
   /** Run POKEY, the tape and the drives for `cycles` CPU cycles. They move
    *  first, so POKEY samples the data-in line where they now are. */
   private clockChips(cycles: number): void {
+    const blitter = this.vbxe?.blitter;
+    if (blitter?.busy) blitter.advance(cycles);
     const bus = this.sioBus;
     // POKEY reads the data-in line once a step, so a long step (a DMA steal,
     // a WSYNC wait) would let it see a stretch of a drive's reply or of the
@@ -1624,7 +1697,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.pokey.advance(cycles);
   }
 
-  protected framePixels(): Uint8Array { return this.video.pixels; }
+  protected framePixels(): Uint8Array { return this.pixels; }
   /** A program has just read a record from the tape (the SIO fast path). */
   noteTapeRead(): void {
     this.tapeIdleFrames = Math.round(TAPE_IDLE_SECONDS * this.frameHz);
@@ -1790,15 +1863,18 @@ export class AtariMachine extends BaseMachine implements Machine {
       chactl: this.antic.chactl,
       colpf: this.gtia.colpf,
       colbk: this.gtia.colbk,
-      palette: this.video.paletteTable,
+      palette: this.vbxe?.video.palette ?? this.video.paletteTable,
       read: (addr) => this.memory.readRam(addr),
     };
   }
 
   resolveMemoryRegion(value: string): { data: Uint8Array; baseAddr: number } | null {
     const mem = this.memory;
-    // Offsets of $D800 and $E000 inside the OS image, whose own base is
-    // $D800 (400/800) or $C000 (XL).
+    if (this.vbxe && /^vbxe-[0-7]$/.test(value)) {
+      const start = Number(value[5]) << 16;
+      return { data: this.vbxe.ram.subarray(start, start + 65536), baseAddr: 0 };
+    }
+    // OS image base is $D800 (400/800) or $C000 (XL).
     const fp = 0xD800 - mem.osBase;
     switch (value) {
       case 'rom-os': return { data: mem.osRom.subarray(fp + 0x800), baseAddr: 0xE000 };

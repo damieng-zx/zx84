@@ -161,6 +161,45 @@ export interface PlacedTc2048Key {
   readonly below: SceneBox;
 }
 
+/** The ruled plate the keys sit in, which reaches the edges of the case. */
+export const TIMEX_DECK: SceneBox = { x: 4, y: 0, width: TC2048_SCENE.width - 8, height: 273 };
+/** The strip along its top that names the colours. */
+export const TIMEX_BAND = 13;
+
+export interface TimexRules {
+  /** The y of each line that crosses the plate from edge to edge. */
+  readonly across: readonly number[];
+  /** The upright lines between keys. */
+  readonly down: readonly { readonly x: number; readonly top: number; readonly bottom: number }[];
+}
+
+/**
+ * The lines printed on the plate: one under the colour names and one between
+ * every two rows, all running the plate's full width, and uprights between the
+ * keys. The colour strip is ruled at the number keys' pitch on past the 0, and
+ * the space bar's two uprights run to the plate's foot.
+ */
+export function timexRules(placed: readonly PlacedTc2048Key[]): TimexRules {
+  const last = ROWS[ROWS.length - 1];
+  const foot = TIMEX_DECK.y + TIMEX_DECK.height;
+  const down: { x: number; top: number; bottom: number }[] = [];
+  for (let x = LEFT; x < TIMEX_DECK.x + TIMEX_DECK.width; x += PITCH) {
+    down.push({ x, top: TIMEX_DECK.y, bottom: TIMEX_BAND });
+  }
+  for (const { top, height } of ROWS) {
+    const xs = new Set<number>();
+    for (const { cell } of placed) {
+      if (cell.y !== top) continue;
+      xs.add(cell.x);
+      xs.add(cell.x + cell.width);
+    }
+    for (const x of xs) {
+      down.push({ x, top: Math.max(top, TIMEX_BAND), bottom: top === last.top ? foot : top + height });
+    }
+  }
+  return { across: [TIMEX_BAND, ...ROWS.slice(1).map((row) => row.top)], down };
+}
+
 export function placeTc2048Rows(rows: readonly (readonly Tc2048Key[])[]): PlacedTc2048Key[] {
   const placed: PlacedTc2048Key[] = [];
   rows.forEach((row, r) => {

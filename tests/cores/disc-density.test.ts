@@ -54,6 +54,44 @@ describe('WD1770 /DDEN', () => {
     expect(readSector1(wd) & ST_DRQ).toBe(ST_DRQ);
   });
 
+  // /DDEN is an input the data separator follows while the command searches
+  // the passing ID fields; nothing is decided when the command is written.
+  // OS-9's CoCo boot module writes READ SECTOR with the board still in single
+  // density, then sets double density (DSKREG $39) before looking at the chip.
+  it('takes a density set after the command but before the search ends', () => {
+    const wd = new WD179x({ statusBit7: 'motor-on', formatSectorsPerTrack: 10 });
+    wd.insertDisk(image('mfm', [sec(1, 0x42)]), 0);
+    wd.setDensity(true);
+    wd.sectorReg = 1;
+    wd.writeCommand(0x80);
+    wd.setDensity(false);
+    expect(wd.readStatus() & (ST_RNF | ST_DRQ)).toBe(ST_DRQ);
+    expect(wd.readData()).toBe(0x42);
+  });
+
+  it('is BUSY, not failed, while the search in the wrong density runs', () => {
+    const wd = new WD179x({ statusBit7: 'motor-on', formatSectorsPerTrack: 10 });
+    wd.insertDisk(image('mfm', [sec(1, 0x42)]), 0);
+    wd.setDensity(true);
+    wd.sectorReg = 1;
+    wd.writeCommand(0x80);
+    expect(wd.intrq).toBe(false);
+    expect(wd.drq).toBe(false);
+  });
+
+  it('ends a search in the wrong density with RECORD NOT FOUND for a host that only watches the lines', () => {
+    const wd = new WD179x({ statusBit7: 'motor-on', formatSectorsPerTrack: 10 });
+    wd.insertDisk(image('mfm', [sec(1, 0x42)]), 0);
+    wd.setDensity(true);
+    wd.sectorReg = 1;
+    wd.writeCommand(0x80);
+    let looks = 0;
+    while (!wd.intrq && looks < 100) looks++;
+    expect(looks).toBeLessThan(100);
+    expect(wd.drq).toBe(false);
+    expect(wd.readStatus() & ST_RNF).toBe(ST_RNF);
+  });
+
   it('reads a track of unrecorded density in either', () => {
     const wd = new WD179x({ statusBit7: 'motor-on', formatSectorsPerTrack: 10 });
     wd.insertDisk(image(undefined, [sec(1, 0x42)]), 0);

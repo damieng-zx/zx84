@@ -34,6 +34,9 @@ const CW_TC_FOLLOWS = 0x04;     // next byte is the time constant
 const CW_RESET = 0x02;          // software reset (stop) this channel
 const CW_CONTROL = 0x01;        // 1 = control word, 0 = vector/time-constant
 
+/** One channel's state, as {@link Z80Ctc.debugState} reports it. */
+export type Z80CtcChannelState = Channel;
+
 interface Channel {
   control: number;
   timeConstant: number;   // 0 means 256
@@ -197,6 +200,11 @@ export class Z80Ctc {
       if (ch.intPending) return c;
     }
     return -1;
+  }
+
+  /** The channels and vector base for the debugger: copies, read without side effects. */
+  debugState(): { vectorBase: number; channels: Readonly<Z80CtcChannelState>[] } {
+    return { vectorBase: this.vectorBase, channels: this.ch.map(c => ({ ...c })) };
   }
 
   /** True if the CTC is asserting /INT — a pending channel not inhibited by

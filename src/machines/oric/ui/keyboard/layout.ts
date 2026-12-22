@@ -68,7 +68,7 @@ function control(
  */
 export const ORIC_TOP_ROW: readonly OricKeyDef[] = [
   key(0, 5, '1', '!', 'number'),
-  key(2, 6, '2', '"', 'number'),
+  key(2, 6, '2', '@', 'number'),
   key(0, 7, '3', '#', 'number'),
   key(2, 3, '4', '$', 'number'),
   key(0, 2, '5', '%', 'number'),

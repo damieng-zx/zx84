@@ -16,6 +16,7 @@
 import { Z80 } from '@/cores/z80.ts';
 import { disasmOne, disassembleAroundPC, formatDisasmHtml, stripMarkers } from '@/debug/z80/disasm.ts';
 import { hex8, hex16 } from '@/utils/hex.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
 import type {
   CpuPorts, DebugPanelDescriptor, DebugService, DisasmRow, Machine, MachineTraceMode, RegisterDesc, RegisterSnapshot,
 } from '@/machines/machine.ts';
@@ -37,6 +38,8 @@ export interface Z80DebugHost {
   resolveMemoryRegion?(value: string): { data: Uint8Array; baseAddr: number } | null;
   screenExportBytes?(format?: 'scr' | 'mlt'): Uint8Array | null;
   ramExportBytes?(): { data: Uint8Array; filename: string } | null;
+  /** The machine's custom chips for the debugger's `chip_state`, if it offers them. */
+  chips?(): readonly ChipSection[];
   printerExportBytes?(): { data: Uint8Array; filename: string } | null;
 }
 
@@ -78,6 +81,9 @@ export class Z80DebugService implements DebugService {
   }
 
   get pc(): number { return this.m.cpu.pc; }
+
+  /** The machine's custom chips (none for a machine that offers no dump). */
+  chips(): readonly ChipSection[] { return this.m.chips?.() ?? []; }
   get tStates(): number { return this.m.cpu.tStates; }
 
   regs(): RegisterSnapshot {

@@ -10,8 +10,9 @@
  */
 
 import { For, Show } from 'solid-js';
+import { AmstradName } from '@/machines/shared/ui/amstrad-lettering.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { currentModel } from '@/state/machine-state.ts';
 import type { MachineModel } from '@/models.ts';
 import { isPcwModel, pcwHasNineSeriesDeck } from '@/machines/pcw/models.ts';
@@ -24,6 +25,24 @@ import {
 /** What the plate says before "Personal Computer Word Processor". */
 function badgeSize(model: MachineModel): string {
   return model === 'pcw8512' || model === 'pcw9512' ? '512k' : '256k';
+}
+
+/** The 8000s' plate, from photographs of both: grey-blue on the 8256, which
+ *  stops at "Personal Computer", and slate on the 8512, which fills its length. */
+function Pcw8Plate(props: { size: string }) {
+  const is512 = () => props.size === '512k';
+  return (
+    <svg viewBox="0 0 298 26" role="img" aria-label={`Amstrad ${props.size} Personal Computer${is512() ? ' Word Processor' : ''}`}>
+      <rect width="298" height="26" rx="1" fill={is512() ? '#454c59' : '#8d95a3'} />
+      <g transform="translate(9 21.6) scale(1 1.32)"><AmstradName x={0} baseline={0} width={is512() ? 55 : 51} colour="#f6f6f4" /></g>
+      <text
+        x="68" y="21" fill="#e9ebee" font-family="Helvetica, Arial, sans-serif" font-size="12" font-style="italic"
+        font-weight="500" textLength={is512() ? 215 : 126} lengthAdjust="spacingAndGlyphs"
+      >
+        {props.size} Personal Computer{is512() ? ' Word Processor' : ''}
+      </text>
+    </svg>
+  );
 }
 
 /** The 9000s' plate carries the bare model number, in red, at its far end. */
@@ -46,6 +65,7 @@ function PcwKey(props: { placed: PlacedPcwKey; keyboard: PcwKeyboardController }
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted="tall"
       hitClip={props.placed.hitClip}
       class={[
         'pcw-key',
@@ -87,19 +107,17 @@ export function KeyboardPane() {
         label="Amstrad PCW keyboard"
       >
         <SceneElement box={face().badge} class={`pcw-badge pcw-badge--${face().deck}`}>
-          <span class="pcw-badge__brand">AMSTRAD</span>
-          <span class="pcw-badge__model">
-            <b>{badgeSize(currentModel())}</b> Personal Computer Word Processor
-          </span>
-          <Show when={face().plateModel}>
-            {(number) => (
+          <Show when={face().plateModel} fallback={<Pcw8Plate size={badgeSize(currentModel())} />}>
+            {(number) => (<>
+              <span class="pcw-badge__brand">AMSTRAD</span>
+              <span class="pcw-badge__model">
+                <b>{badgeSize(currentModel())}</b> Personal Computer Word Processor
+              </span>
               <span class="pcw-badge__plate"><b>PCW</b>{number()}</span>
-            )}
+            </>)}
           </Show>
         </SceneElement>
-        <For each={face().wells}>
-          {(well) => <SceneElement box={well} class="pcw-well" />}
-        </For>
+        <CaseOpening boxes={face().wells} />
         <For each={face().keys}>
           {(placed) => <PcwKey placed={placed} keyboard={keyboard} />}
         </For>

@@ -6,6 +6,7 @@
  * - Border color (port 0xFE bits 0-2)
  * - Beeper output (port 0xFE bit 4)
  * - Keyboard reading (port 0xFE, address lines select half-rows)
+ * - The ULAplus 64-colour palette, when one is fitted and on (see ulaplus.ts)
  */
 
 /** The key-matrix source the ULA reads on a port-0xFE `IN`. A real ULA drives
@@ -168,6 +169,11 @@ export class ULA {
   /** Active color palette */
   palette: Uint32Array = PALETTE_BASIC;
 
+  /** The ULAplus palette (64 ABGR words) while its palette mode is on, else
+   *  null. The array is the chip's own, so an entry written mid-frame shows
+   *  from the beam position on (the port handler flushes the beam first). */
+  plus: Uint32Array | null = null;
+
   /** Hardware multicolour (Pentagon 1024, EFF7 bit 5): every bitmap byte has
    *  its own attribute, 0x2000 above it in the displayed bank (0x6000-0x77FF
    *  for a bitmap at 0x4000-0x57FF), instead of one per 8x8 cell. */
@@ -222,6 +228,17 @@ export class ULA {
    *  (bright) in hi-res mode, else the port 0xFE border colour. */
   get effectiveBorder(): number {
     return this.isHiRes ? (7 - this.hiResInk) + 8 : this.borderColor;
+  }
+
+  /**
+   * The colour a border or hi-res index (0-7 the port 0xFE colours, 8-15 the
+   * bright hi-res ones) is drawn in. Under the ULAplus palette the border is CLUT
+   * 0's paper, entry 8 + n, and the hi-res colours are entries 24-31.
+   */
+  borderRGBA(index: number): number {
+    const plus = this.plus;
+    if (plus === null) return this.palette[index];
+    return plus[index < 8 ? 8 + index : 16 + index];
   }
 
   /** Follow a write to port 0xFF (the caller has flushed the beam). */
@@ -341,6 +358,12 @@ export class ULA {
    * Returns [inkRGBA, paperRGBA] as a two-element tuple.
    */
   private decodeAttr(attr: number): [number, number] {
+    const plus = this.plus;
+    if (plus !== null) {
+      // FLASH and BRIGHT pick the CLUT; FLASH no longer flashes.
+      const clut = (attr >> 6) << 4;
+      return [plus[clut + (attr & 7)], plus[clut + 8 + ((attr >> 3) & 7)]];
+    }
     const bright = (attr & 0x40) ? 8 : 0;
     let ink = (attr & 0x07) + bright;
     let paper = ((attr >> 3) & 0x07) + bright;
@@ -367,10 +390,8 @@ export class ULA {
       return;
     }
 
-    const borderRGBA = this.palette[this.borderColor];
-
     // Fill entire buffer with border
-    this.pixels32.fill(borderRGBA);
+    this.pixels32.fill(this.borderRGBA(this.borderColor));
 
     // Render display area
     for (let y = 0; y < DISPLAY_HEIGHT; y++) {
@@ -415,7 +436,7 @@ export class ULA {
         const attrCol = Math.min(31, startPx >> 3);
         // Hi-res has no attributes: its paper is the complement of the hi-res ink, bright.
         const paperRGBA = this.isHiRes
-          ? this.palette[(7 - this.hiResInk) + 8]
+          ? this.borderRGBA((7 - this.hiResInk) + 8)
           : this.decodeAttr(memory[vramAttrAddr(attrRow << 3, attrCol) - vramOffset])[1];
 
         for (let py = 0; py < cellHeight; py++) {
@@ -467,9 +488,10 @@ export class ULA {
     }
   }
 
-  /** Fill a horizontal segment of a border row with the given color. */
+  /** Fill a horizontal segment of a border row with the given colour index
+   *  (see borderRGBA). */
   fillBorder(screenY: number, x1: number, x2: number, borderColor: number): void {
-    const rgba = this.palette[borderColor];
+    const rgba = this.borderRGBA(borderColor);
     const rowStart = screenY * this.screenWidth;
     const scale = this.xScale;
     for (let x = x1 * scale; x < x2 * scale; x++) {
@@ -482,7 +504,7 @@ export class ULA {
   private renderFrameTimex(memory: Uint8Array, vramOffset: number): void {
     this.setXScale(this.isHiRes ? 2 : 1, false);
     this.hiResUsed = this.isHiRes;
-    this.pixels32.fill(this.palette[this.effectiveBorder]);
+    this.pixels32.fill(this.borderRGBA(this.effectiveBorder));
     for (let y = 0; y < DISPLAY_HEIGHT; y++) {
       for (let col = 0; col < DISPLAY_COLS; col++) this.drawTimexCell(y, col, memory, vramOffset);
     }
@@ -526,8 +548,8 @@ export class ULA {
       case 6: right = memory[bitmap + 0x2000]; break;          // screen 1's bitmap byte
       default: right = left; break;                            // 7: the same byte twice
     }
-    const inkRGBA = this.palette[this.hiResInk + 8];
-    const paperRGBA = this.palette[(7 - this.hiResInk) + 8];
+    const inkRGBA = this.borderRGBA(this.hiResInk + 8);
+    const paperRGBA = this.borderRGBA((7 - this.hiResInk) + 8);
     let idx = (y + this.borderTop) * this.screenWidth + (this.borderLeft + (col << 3)) * 2;
     for (let bit = 7; bit >= 0; bit--) this.pixels32[idx++] = (left & (1 << bit)) ? inkRGBA : paperRGBA;
     for (let bit = 7; bit >= 0; bit--) this.pixels32[idx++] = (right & (1 << bit)) ? inkRGBA : paperRGBA;

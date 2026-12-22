@@ -7,7 +7,11 @@
  * code places arbitrary visual elements and interactive key regions on it.
  */
 
-import type { JSX, ParentProps } from 'solid-js';
+import { createMemo, For, Show, type JSX, type ParentProps } from 'solid-js';
+import {
+  CAP_PROFILES, clipPath, clipPoints, roundPoints, type CapProfileName,
+} from './cap-shape.ts';
+import { ShapedCap } from './ShapedCap.tsx';
 
 export interface SceneBox {
   readonly x: number;
@@ -39,6 +43,14 @@ interface KeyboardSceneProps extends ParentProps {
    * size (still bounded by the viewport height). Floating always fills.
    */
   fill?: boolean;
+  /**
+   * Extra case around the keys, in design units, for the badge and trim the
+   * machine carries there. The keys keep their own coordinates; `trim` is drawn
+   * on the case with its origin at the case's own top-left corner.
+   */
+  surround?: {
+    readonly top?: number; readonly right?: number; readonly bottom?: number; readonly trim: JSX.Element;
+  };
   label: string;
 }
 
@@ -59,6 +71,11 @@ interface SceneKeyProps extends ParentProps {
    * pointer events from the neighbouring cap inside its bounding box.
    */
   hitClip?: string;
+  /**
+   * Draw the cap as a moulding: a shaded skirt with a dished face on top, which
+   * holds the legends. The face's stylesheet gives the plastic as `--cap`.
+   */
+  sculpted?: CapProfileName;
   onDown(): void;
   onUp(): void;
 }
@@ -75,6 +92,9 @@ function boxStyle(box: SceneBox): JSX.CSSProperties {
 }
 
 export function KeyboardScene(props: KeyboardSceneProps) {
+  // Read once: a face writes its trim inline, so every read would build it again.
+  const surround = createMemo(() => props.surround);
+  const top = () => surround()?.top ?? 0;
   // The scale the display-scale setting asks for, and the largest the frame
   // can actually take. Docked, the scene takes the smaller of the two (or the
   // fit alone with `fill`); floating it takes the fit alone, so dragging the
@@ -82,9 +102,11 @@ export function KeyboardScene(props: KeyboardSceneProps) {
   // down (see `.pane--floating .keyboard-scene` in styles.css). `cqh` only
   // means anything inside a size container, which is what a floating frame is;
   // anywhere else it falls back to the viewport and never binds first.
+  const width = () => props.width + (surround()?.right ?? 0);
+  const height = () => props.height + top() + (surround()?.bottom ?? 0);
   const naturalPx = () => `calc(1px * var(--display-scale, 3) / 3 * ${props.unit ?? 1})`;
   const fitPx = () =>
-    `min(calc(100cqw / ${props.width}), calc(100cqh / ${props.height}))`;
+    `min(calc(100cqw / ${width()}), calc(100cqh / ${height()}))`;
   return (
     <div class={`keyboard-scene-frame${props.frameClass ? ` ${props.frameClass}` : ''}`}>
       <div
@@ -93,14 +115,34 @@ export function KeyboardScene(props: KeyboardSceneProps) {
         style={{
           '--keyboard-scene-natural': naturalPx(),
           '--keyboard-scene-fit': fitPx(),
-          '--keyboard-scene-width': `${props.width}`,
-          '--keyboard-scene-height': `${props.height}`,
+          '--keyboard-scene-width': `${width()}`,
+          '--keyboard-scene-height': `${height()}`,
         }}
         role="group"
         aria-label={props.label}
       >
-        {props.children}
+        <Show when={surround()} fallback={props.children}>
+          {surround()?.trim}
+          <div
+            class="keyboard-scene__deck"
+            style={boxStyle({ x: 0, y: top(), width: props.width, height: props.height })}
+          >
+            {props.children}
+          </div>
+        </Show>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The hole in the case that caps stick up through, with a bevelled lip. Boxes
+ * may overlap: they are drawn as one opening.
+ */
+export function CaseOpening(props: { boxes: readonly SceneBox[] }) {
+  return (
+    <div class="case-opening" aria-hidden="true">
+      <For each={props.boxes}>{(box) => <div style={boxStyle(box)} />}</For>
     </div>
   );
 }
@@ -120,13 +162,36 @@ export function SceneElement(props: SceneElementProps) {
 
 /** A freely positioned interactive key. Visual content is supplied by the face. */
 export function SceneKey(props: SceneKeyProps) {
-  const style = () => ({
-    ...boxStyle(props.box),
-    ...(props.hitClip ? { 'clip-path': props.hitClip } : {}),
-  });
+  const outline = () =>
+    props.hitClip && props.sculpted
+      ? clipPath(roundPoints(clipPoints(props.hitClip, props.box), 3.5), props.box)
+      : props.hitClip;
+  const style = () => {
+    const clip = outline();
+    return { ...boxStyle(props.box), ...(clip ? { 'clip-path': clip } : {}) };
+  };
+  /** Where the dished face sits. A shaped cap's holds the legends alone, over a
+   *  moulding drawn by ShapedCap. */
+  const faceStyle = (name: CapProfileName): JSX.CSSProperties => {
+    const profile = CAP_PROFILES[name];
+    if (props.hitClip) return { inset: '0' };
+    const px = (n: number) => `calc(var(--keyboard-scene-px) * ${n})`;
+    return { inset: `${px(profile.top)} ${px(profile.right)} ${px(profile.bottom)} ${px(profile.left)}` };
+  };
+  /** The front of a cap that shows it, mitred to the corners of the face. */
+  const frontStyle = (name: CapProfileName): JSX.CSSProperties | undefined => {
+    if (props.hitClip || (name !== 'deep' && name !== 'fronted')) return undefined;
+    const { left, right, bottom } = CAP_PROFILES[name];
+    const px = (n: number) => `calc(var(--keyboard-scene-px) * ${n})`;
+    const inner = (n: number) => `calc(100% - var(--keyboard-scene-px) * ${n})`;
+    return {
+      height: px(bottom + 2),
+      'clip-path': `polygon(0 100%, ${px(left + 1.2)} 0, ${inner(right + 1.2)} 0, 100% 100%)`,
+    };
+  };
   return (
     <div
-      class={`keyboard-scene__key${props.class ? ` ${props.class}` : ''}`}
+      class={`keyboard-scene__key${props.sculpted ? ' sculpted-cap' : ''}${props.sculpted && props.hitClip ? ' sculpted-cap--shaped' : ''}${props.class ? ` ${props.class}` : ''}`}
       classList={{ pressed: props.pressed }}
       style={style()}
       role="button"
@@ -140,7 +205,19 @@ export function SceneKey(props: SceneKeyProps) {
       onPointerUp={props.onUp}
       onPointerCancel={props.onUp}
     >
-      {props.children}
+      <Show when={props.sculpted} fallback={props.children}>
+        {(name) => (
+          <>
+            <Show when={props.hitClip}>
+              {(clip) => <ShapedCap box={props.box} outline={clipPoints(clip(), props.box)} profile={name()} />}
+            </Show>
+            <Show when={frontStyle(name())}>
+              {(front) => <span class="sculpted-cap__front" style={front()} />}
+            </Show>
+            <span class="sculpted-cap__face" style={faceStyle(name())}>{props.children}</span>
+          </>
+        )}
+      </Show>
     </div>
   );
 }

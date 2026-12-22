@@ -16,7 +16,7 @@
 import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { UPD765A } from '@/cores/upd765a.ts';
-import { TapeDeck, TAPE_REF_HZ } from '@/media/tape/tap.ts';
+import { TapeDeck } from '@/media/tape/tap.ts';
 import { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { isCpr, parseCpr } from '@/media/cartridge/cpr.ts';
@@ -40,6 +40,8 @@ import {
 } from '@/cores/crtc-6845.ts';
 import { GateArray } from '@/machines/cpc/gate-array.ts';
 import { Asic } from '@/machines/cpc/asic.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { cpcChips } from '@/machines/cpc/chip-dump.ts';
 import { Ppi8255, installCpcMemoryHooks, wireCpcPortIO } from '@/machines/cpc/cpc-io.ts';
 import { CpcMultiface } from '@/machines/cpc/peripherals/cpc-multiface.ts';
 import { KempstonMouse } from '@/machines/shared/kempston-mouse.ts';
@@ -177,7 +179,6 @@ export class CpcMachine extends Z80MachineBase implements Machine {
     this.hasFdc = this.config.hasFDC;
     // CDT timings are 3.5MHz-referenced; scale them to the CPC's 4MHz Z80.
     this.tape = new TapeDeck(CPC_CPU_CLOCK);
-    this.tape.pulseScale = CPC_CPU_CLOCK / TAPE_REF_HZ;
     this.keyboard = new CpcKeyboard();
     this.crtc = new Crtc6845(this.config.crtcType);
     this.gateArray = this.config.isPlus ? new Asic() : new GateArray();
@@ -792,6 +793,9 @@ export class CpcMachine extends Z80MachineBase implements Machine {
     if (value === 'cpcCartAmsdos') { const d = this.memory.getUpperRom(3); return d ? { data: d, baseAddr: 0xC000 } : null; }
     return null;
   }
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return cpcChips(this); }
 
   disasmAt(pc: number): DisasmLine {
     const buf = new Uint8Array(8);

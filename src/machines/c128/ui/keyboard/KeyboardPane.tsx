@@ -9,24 +9,22 @@
 
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { openingsFor } from '@/ui/components/cap-shape.ts';
+import {
+  C128Power, CbmBadge, CBM_BADGE_SIZE, CommodoreLogo,
+} from '@/machines/shared/ui/cbm-keyboard/CbmBadge.tsx';
+import { PetsciiFront } from '@/machines/shared/ui/cbm-keyboard/petscii-fronts.tsx';
 import { CbmOnScreenKeys } from '@/machines/shared/ui/cbm-keyboard/pad.ts';
 import { activeC128 } from '@/machines/c128/ui/active.ts';
 import {
   C128_KEYBOARD_SCENE, C128_KEYS, isLatch, type C128KeyDef,
 } from './layout.ts';
 
-/** The Commodore logo on the C= key: a "C" of two arcs with the two-part flag. */
-function CommodoreLogo() {
-  return (
-    <svg class="c128-key__logo" viewBox="262 0 508 510" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M572 17A245 245 0 1 0 572 491L572 361.4A124 124 0 1 1 572 146.6ZM572 151H766L675 242H572ZM572 264H675L766 355H572Z"
-      />
-    </svg>
-  );
-}
+/** Case either side of the keys. */
+const PAD = 16;
+
+const OPENINGS = openingsFor(C128_KEYS.map((key) => key.box));
 
 /** What a cap says, for the screen reader. */
 function labelOf(key: C128KeyDef): string {
@@ -50,11 +48,12 @@ function C128Key(props: {
   return (
     <SceneKey
       box={key.box}
+      sculpted="fronted"
       class={[
         'c128-key',
         key.word ? 'c128-key--word' : '',
         key.grey ? 'c128-key--grey' : '',
-        front ? 'c128-key--front' : '',
+        front?.includes('\n') ? 'c128-key--front-stack' : '',
         lines || (shift && key.word) ? 'c128-key--stack' : '',
         shift && !key.word ? 'c128-key--shifted' : '',
         key.id.startsWith('crsr') ? 'c128-key--crsr' : '',
@@ -72,7 +71,7 @@ function C128Key(props: {
           <>
             <Show when={shift}><span class="c128-key__shift">{shift}</span></Show>
             <Show when={key.id === 'cbm'} fallback={<span class="c128-key__main">{key.main}</span>}>
-              <CommodoreLogo />
+              <CommodoreLogo class="c128-key__logo" />
             </Show>
           </>
         }>
@@ -80,8 +79,9 @@ function C128Key(props: {
         </Show>
       </span>
       <Show when={front}>
-        <span class="c128-key__front">{front}</span>
+        <span class="c128-key__front" classList={{ 'c128-key__front--pi': front === 'π' }}>{front}</span>
       </Show>
+      <Show when={!key.grey}><PetsciiFront id={key.id} class="c128-key__graphics" /></Show>
     </SceneKey>
   );
 }
@@ -144,8 +144,24 @@ export function KeyboardPane() {
         height={C128_KEYBOARD_SCENE.height}
         unit={C128_KEYBOARD_SCENE.unit}
         class="c128-keyboard"
+        surround={{
+          top: 32,
+          trim: (
+            <>
+              <SceneElement
+                box={{ x: PAD + 17.1 * 40, y: 7, ...CBM_BADGE_SIZE.c128 }}
+              >
+                <CbmBadge model="c128" />
+              </SceneElement>
+              <SceneElement box={{ x: PAD + 3, y: 10, width: 33, height: 18 }} class="case-power case-power--start">
+                <C128Power />
+              </SceneElement>
+            </>
+          ),
+        }}
         label="Commodore 128 keyboard"
       >
+        <CaseOpening boxes={OPENINGS} />
         <For each={C128_KEYS}>
           {(def) => <C128Key def={def} lit={(k) => lit().has(k.id)} onDown={onDown} onUp={onUp} />}
         </For>

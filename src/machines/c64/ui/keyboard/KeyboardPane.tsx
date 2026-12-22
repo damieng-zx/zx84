@@ -7,5 +7,5 @@ import { CbmKeyboardPane } from '@/machines/shared/ui/cbm-keyboard/CbmKeyboardPa
 import { activeC64 } from '@/machines/c64/ui/active.ts';
 
 export function KeyboardPane() {
-  return <CbmKeyboardPane active={activeC64} label="Commodore 64 keyboard" />;
+  return <CbmKeyboardPane active={activeC64} model="c64" label="Commodore 64 keyboard" />;
 }

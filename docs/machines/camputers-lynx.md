@@ -154,7 +154,7 @@ RAM chip back to back, without the ROM: user RAM then video RAM, 96 KB on the
 | On-screen keyboard | ✅ | Skeuomorphic Lynx deck, same on all models; the BREAK cap holds /INT low while pressed |
 | Hardware pane | ✅ | "Floppy disks" checkbox (96K, 128K) |
 | Status bar | ✅ | Keyboard, load and TEXT indicators, plus a disk indicator on 96K/128K |
-| MCP tools | ✅ | All generic tools (`run`, `step`, `registers`, `read_memory`, breakpoints, watchpoints, traps, `key`, `type`, `load`, `eject`, `screenshot`, `ocr`, …). `trace` works. No machine-specific tools; `frame_trace`, `save` (SZX) and the +3/CPC disk-inspection tools do not apply |
+| MCP tools | ✅ | All generic tools (`run`, `step`, `registers`, `read_memory`, breakpoints, watchpoints, traps, `key`, `type`, `load`, `eject`, `screenshot`, `ocr`, …). `trace` works. `chip_state` dumps `crtc`, `video` (the bank latch and port 0x80: what each 8 KB slot reads, where stores land, the colour planes and the screen the 6845 makes), `sound` (the DAC latch and the cassette relay) and `fdc` with its 0x58 latch where the interface is fitted. No machine-specific tools; `frame_trace`, `save` (SZX) and the +3/CPC disk-inspection tools do not apply |
 | Drive count | ✅ | One to four drives on the FD1793, from **Drive count** in drive A's options menu; saved, rebuilds the machine. Unconnected units give a seek error and stay not-ready |
 
 Host keyboard: mapped by physical key position; the Lynx has no function keys.
@@ -201,6 +201,7 @@ Shift or Control key works.
 | `tests/lynx/lynx-io.test.ts` — keyboard line in A8–A11, DAC (6-bit latch) vs tape on port 0x84, 48K/128K bank and cassette ports, FDC ports | Pass | 2026-10-26 |
 | `tests/lynx/lynx-sound-break.test.ts` — DAC levels worked by hand from the ladder's resistor values (full scale, D5 alone, a mixed code, D6/D7 ignored, every code above the last, cleared by reset); BREAK as a held /INT level (re-entered while down, stops when let go, masked by DI, host Pause key); port 0x86 undriven, R14 read back | Pass | 2026-10-26 |
 | `tests/lynx/lynx-video.test.ts` — screen sizes, row stride, alternate green plane, black border | Pass | 2026-10-18 |
+| `tests/lynx/lynx-chips.test.ts` — `chip_state`: sections per model and with the interface removed; the 6845's R1 and the screen size and plane offset it makes; the 48K and 128K bank ports and port 0x80's write vetoes, video pair and alternate green; the DAC's six bits and the motor bit per board; the 0x58 latch paging RAM over the DOS ROM; a second dump matching the first with no port read | Pass | 2026-12-19 |
 | `tests/lynx/lynx-tap.test.ts`, `lynx-tape-deck.test.ts` — `.tap` parse (sizes checked against the "Lynx Invaders" image length), motor-gated deck, Spectrum `.tap` refusal, tape turbo | Pass | 2026-10-18 |
 | `tests/lynx/lynx-tape-save.test.ts` — SAVE recording: spec-built pulse trains through port 0x84 at the 48K and 128K rates decode to the exact `.tap` and mount back; motor-off and reset; sync byte, partial byte, header-sized cut; a `.tap` played through the deck and captured decodes to itself | Pass | 2026-10-26 |
 | `tests/lynx/lynx-disk.test.ts`, `tests/floppy/ldf-image.test.ts` — `.ldf` mount, four drives, round-trip save, 48K refusal | Pass | 2026-10-18 |

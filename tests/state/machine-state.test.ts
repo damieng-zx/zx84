@@ -165,7 +165,7 @@ describe('machine-state — initial signal values', () => {
     expect(m.emulationPaused()).toBe(false);
     expect(m.turboMode()).toBe(false);
     expect(m.romStatusText()).toBe('');
-    expect(m.multifaceRomFailed()).toBe('');
-    expect(m.vtx5000RomFailed()).toBe('');
+    expect(m.auxRomFailure('multiface')).toBe('');
+    expect(m.auxRomFailure('vtx5000')).toBe('');
   });
 });

@@ -11,7 +11,9 @@
  * Each machine supplies only the parts that genuinely differ, via these hooks:
  *   - runFrame()       — execute + render one video frame (ULA per-pixel vs the
  *                        CPC's per-scanline CRTC engine)
- *   - framePixels()    — the RGBA buffer to upload to the display
+ *   - framePixels()    — the RGBA buffer the frame was drawn into. The base
+ *                        uploads it, or with frame blend on (see
+ *                        setFrameBlend) its blend with the frame before.
  *   - inTurbo()        — whether the turbo / fast-load batch path is engaged
  *   - runTurboBurst()  — execute one turbo batch within a wall-clock budget.
  *                        The default runs frames for the budget; the Spectrum
@@ -35,6 +37,7 @@ import { BEAM_IO, BEAM_IRQ, type BeamInfo, type BeamLog, type BeamPos } from '@/
 import type { StopKind, StopReason } from '@/debug/stop-reason.ts';
 import { IDLE_TRACER, type MachineTracer } from '@/debug/trace.ts';
 import type { MachineTraceMode } from '@/machines/machine.ts';
+import { FrameBlender } from '@/machines/shared/frame-blend.ts';
 
 /** Interrupts the interrupt log keeps open at once (see `noteInterrupt`). */
 const MAX_OPEN_INTERRUPTS = 16;
@@ -326,6 +329,7 @@ export abstract class BaseMachine {
     this.frameEndT = -1;
     this.clearInterrupts();
     if (this.inFrame) this.frameCountReset = true;
+    this.frameBlender.reset();
   }
   /** Where the beam is: the frame in progress and the cycles since it started.
    *  Valid inside `runFrame` and between frames; between frames it is the next
@@ -492,6 +496,7 @@ export abstract class BaseMachine {
     }
     if (this.frameCountReset) this.frameCountReset = false;
     else if (!this.midFrame) this.frameNumber++;
+    if (this.frameBlendOn && !this.midFrame && !this.blendDeferred) this.frameBlender.push(this.framePixels());
     // A watchpoint the loop stopped on (see afterInsn), where it stopped.
     if (this.stopReason === null && (this.memWatchHit !== null || this.portWatchHit !== null)) {
       this.markStop(this.portWatchHit !== null ? 'port' : 'watch', this.cpuPc());
@@ -554,6 +559,36 @@ export abstract class BaseMachine {
   protected frameTimeAccum = 0;
   /** Whether a fresh frame is waiting to be uploaded to the display. */
   protected needsDisplay = true;
+
+  // ── Frame blend ──────────────────────────────────────────────────────────
+  /** Each finished frame blended with the one before (the Display pane's
+   *  frame-blend setting); see machines/shared/frame-blend.ts. The machine's
+   *  own buffer stays the true frame: only what is shown changes. */
+  private readonly frameBlender = new FrameBlender();
+  private frameBlendOn = false;
+  /** Inside a turbo burst, whose frames may not all be drawn (the Spectrum
+   *  skips the work): none is folded in one by one, and the pump blends the
+   *  burst's last two frames when it ends. */
+  private blendDeferred = false;
+
+  /** Turn frame blend on or off. The change shows at once, paused or not:
+   *  the frame on screen is the first of the blend. */
+  setFrameBlend(on: boolean): void {
+    if (on === this.frameBlendOn) return;
+    this.frameBlendOn = on;
+    this.frameBlender.reset();
+    if (on && !this.midFrame) this.frameBlender.push(this.framePixels());
+    this.needsDisplay = true;
+  }
+
+  /** The RGBA picture shown: the frame as drawn, or with frame blend on, the
+   *  last two frames blended. Stopped part-way through a frame it is the frame
+   *  as drawn, so stepping shows the beam's progress. */
+  displayPixels(): Uint8Array {
+    const frame = this.framePixels();
+    if (!this.frameBlendOn || this.midFrame) return frame;
+    return this.frameBlender.outputFor(frame) ?? frame;
+  }
 
   // ── Hooks each machine implements ────────────────────────────────────────
   /** Execute + render exactly one video frame. */
@@ -677,14 +712,14 @@ export abstract class BaseMachine {
 
       // Push the rendered frame to the display.
       if (this.needsDisplay) {
-        if (this.display) this.display.updateTexture(this.framePixels());
+        if (this.display) this.display.updateTexture(this.displayPixels());
         this.needsDisplay = false;
       }
 
       if (this.onFrame) this.onFrame();
     } else if (this.display) {
       // Paused: keep uploading so the display stays alive.
-      this.display.updateTexture(this.framePixels());
+      this.display.updateTexture(this.displayPixels());
     }
 
     this.rafId = requestAnimationFrame(this.frameLoop);
@@ -781,8 +816,23 @@ export abstract class BaseMachine {
     this.turboPumpQueued = false;
     if (!this.running || !this.inTurbo()) return;
     this.breakpointHit = -1;
-    this.runTurboBurst(TURBO_PUMP_BUDGET_MS);
+    this.blendDeferred = true;
+    try {
+      this.runTurboBurst(TURBO_PUMP_BUDGET_MS);
+    } finally {
+      this.blendDeferred = false;
+    }
     if (this.breakpointHit >= 0) return;
+    if (this.frameBlendOn && !this.midFrame) {
+      // A blend pairs a frame with the one before it, and the burst's frames
+      // went unblended (some never drawn): fold its last frame in and run one
+      // more, so the pair shown is two consecutive frames and a picture that
+      // flips every frame holds steady instead of beating at the burst rate.
+      this.frameBlender.push(this.framePixels());
+      this.stepFrame();
+      this.needsDisplay = true;
+      if (this.breakpointHit >= 0) return;
+    }
     this.ensureTurboPump();
   };
 

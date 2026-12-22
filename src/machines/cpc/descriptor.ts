@@ -9,6 +9,7 @@ import type { MachineModel } from '@/models.ts';
 import type { CpcModel } from './models.ts';
 import { cpcHasDisk, cpcHasTape, cpcIsPlusClass } from './models.ts';
 import { CpcMachine } from './cpc-machine.ts';
+import { cpcAddOns } from './add-ons.ts';
 import { CPC_SCREEN_WIDTH, CPC_SCREEN_HEIGHT, CPC_BORDER_LEFT, CPC_BORDER_TOP } from './constants.ts';
 
 function cpcStatusLeds(model: MachineModel): StatusLedId[] {
@@ -24,7 +25,14 @@ function cpcUi(model: MachineModel): MachineUiCapabilities {
     hiddenPanes: ['sysvar-panel', 'font-panel'],
     memoryLayout: true,
     trace: true,
-    colorMap: 'cpc',
+    colorMapChoice: {
+      setting: 'cpc-color-map',
+      options: [
+        { value: 'basic', label: 'Basic' },
+        { value: 'gate-array', label: 'Gate Array' },
+        { value: 'asic', label: 'ASIC' },
+      ],
+    },
     accuracy: false,
     // The 464's drives come with the DDI-1 interface (a Hardware-pane option):
     // the Drives pane shows them only while it is fitted.
@@ -45,6 +53,7 @@ function cpcUi(model: MachineModel): MachineUiCapabilities {
     soundChip: 'AY-3-8912',
     psgControls: ['stereo', 'filter'],
     statusLeds: cpcStatusLeds(model),
+    peripherals: cpcAddOns(model),
     keyboardBus: 'ppi',
     // The GX4000 console has no cassette — drop the tape pane. Other CPC
     // models drive the deck through PPI Port B.
@@ -54,9 +63,10 @@ function cpcUi(model: MachineModel): MachineUiCapabilities {
     tapeSound: false,
     tapeExtensions: cpcHasTape(model) ? ['.cdt', '.tzx', '.tap', '.csw', '.wav', '.zip'] : [],
     // 'tape-tap' downloads what the firmware has written to cassette (.cdt).
+    // The two .sna versions are added by the pane from the snapshot service.
     saveMenu: cpcHasTape(model)
-      ? ['snapshot-sna-v2', 'snapshot-sna-v3', 'tape-tap', 'screenshot-png', 'screen-scr', 'ram-bin']
-      : ['snapshot-sna-v2', 'snapshot-sna-v3', 'screenshot-png', 'screen-scr', 'ram-bin'],
+      ? ['tape-tap', 'screenshot-png', 'screen-scr', 'ram-bin']
+      : ['screenshot-png', 'screen-scr', 'ram-bin'],
     zipPolicy: 'none',
     persistMedia: false,
     bootDisk: false,
@@ -142,9 +152,9 @@ export function cpcDescriptor(model: MachineModel, locale: MachineLocale = 'uk')
   };
 }
 
-export const cpcEntry: MachineEntry = {
+export const cpcEntry = {
   kind: 'cpc',
-  models: ['cpc464', 'cpc664', 'cpc6128', 'cpc6128plus', 'gx4000'],
+  models: ['cpc464', 'cpc664', 'cpc6128', 'cpc6128plus', 'gx4000'] as const,
   descriptor: cpcDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new CpcMachine(model as CpcModel, display);
@@ -157,4 +167,4 @@ export const cpcEntry: MachineEntry = {
   bootCartridgeSource(model: MachineModel) {
     return cpcIsPlusClass(model) ? PLUS_SYSTEM_CARTRIDGE : undefined;
   },
-};
+} satisfies MachineEntry;

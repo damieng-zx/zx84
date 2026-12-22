@@ -5,7 +5,8 @@
 
 import { For, Match, Show, Switch } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { currentModel } from '@/state/machine-state.ts';
 import { useEinsteinKeyboard } from './keyboard-common.tsx';
 import type { EinsteinKeyboardController } from './keyboard-common.tsx';
@@ -33,6 +34,7 @@ function EinsteinKey(props: {
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted="deep"
       hitClip={props.placed.hitClip}
       class={[
         `${props.prefix}-key`,
@@ -60,6 +62,26 @@ function EinsteinKey(props: {
   );
 }
 
+/** The white label at the bottom left of the TC-01's case. */
+function EinsteinLabel() {
+  return (
+    <svg viewBox="0 0 118 22.5" role="img" aria-label="TATUNG Einstein">
+      <defs>
+        <linearGradient id="einstein-metal" x2="1" y2=".25">
+          <stop offset="0" stop-color="#c9c9c7" /><stop offset=".35" stop-color="#e9e9e7" />
+          <stop offset=".6" stop-color="#cfcfcd" /><stop offset="1" stop-color="#dededc" />
+        </linearGradient>
+      </defs>
+      <rect x=".4" y=".4" width="117.2" height="21.7" rx="1.8" fill="url(#einstein-metal)" stroke="#77777a" stroke-width=".7" />
+      {/* Neither i has a dot: the second carries a leaf instead. */}
+      <text x="20" y="20" fill="#17171a" font-family="'Bodoni MT', Didot, 'Century Schoolbook', Georgia, serif" font-size="25" font-weight="700" textLength="78" lengthAdjust="spacingAndGlyphs">Eınsteın</text>
+      <text x="42.5" y="5.6" fill="#17171a" font-family="Helvetica, Arial, sans-serif" font-size="4.6" font-weight="700" textLength="18.5" lengthAdjust="spacingAndGlyphs">TATUNG</text>
+      <path d="M82.4 6.8C82.4 4.6 84.4 3.6 86.8 2.4C88 4.8 86.6 7.2 82.4 6.8Z" fill="#3f9c86" />
+      <path d="M82.4 6.8C83.6 5 85.4 4.8 87.2 4.6C86.6 6.8 84.8 7.4 82.4 6.8Z" fill="#274c80" />
+    </svg>
+  );
+}
+
 function Tc01Keyboard() {
   const keyboard = useEinsteinKeyboard();
   return (
@@ -70,6 +92,10 @@ function Tc01Keyboard() {
       class="tc01-keyboard"
       label="Tatung Einstein TC-01 keyboard"
     >
+      <SceneElement box={{ x: 14, y: 212, width: 118, height: 22.5 }} class="case-plate">
+        <EinsteinLabel />
+      </SceneElement>
+      <CaseOpening boxes={openingsFor(placeTc01Keys().map((placed) => placed.box))} />
       <For each={placeTc01Keys()}>
         {(placed) => (
           <EinsteinKey placed={placed} keyboard={keyboard} prefix="tc01" />
@@ -100,8 +126,14 @@ function E256Keyboard() {
           )}
         </For>
       </SceneElement>
-      <SceneElement box={E256_CURSOR_WELL} class="e256-cursor-well" />
-
+      <CaseOpening
+        boxes={[
+          ...openingsFor(placeE256Keys()
+            .filter((placed) => placed.key.region !== 'cursor')
+            .map((placed) => placed.box)),
+          E256_CURSOR_WELL,
+        ]}
+      />
       <For each={placeE256Keys()}>
         {(placed) => (
           <EinsteinKey

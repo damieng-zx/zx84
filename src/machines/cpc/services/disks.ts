@@ -22,7 +22,7 @@ export class CpcDiskService implements DiskService {
   get drives(): readonly DriveDescriptor[] {
     const c = this.c;
     if (!c.hasFdc) return [];
-    const motorUnit = c.fdc.motorOn ? c.fdc.currentUnit & 1 : -1;
+    const motorUnit = c.fdc.motorOn ? c.fdc.currentDrive & 1 : -1;
     const out: DriveDescriptor[] = [];
     for (let u = 0; u < c.driveCount; u++) {
       const id = u === 0 ? 'a' : 'b';
@@ -32,6 +32,7 @@ export class CpcDiskService implements DiskService {
         loaded: c.fdc.getDiskImage(u) !== null,
         mediaName: this.names.get(id) ?? '',
         writeProtected: c.fdc.writeProtect[u],
+        side: c.fdc.flipSide[u],
         motorOn: motorUnit === u,
       });
     }

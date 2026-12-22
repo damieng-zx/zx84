@@ -8,6 +8,7 @@ import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilit
 import type { MachineModel } from '@/models.ts';
 import type { JupiterAceModel } from './models.ts';
 import { JupiterAceMachine } from './ace-machine.ts';
+import { ACE_ADD_ONS } from './add-ons.ts';
 import {
   ACE_SCREEN_WIDTH, ACE_SCREEN_HEIGHT, ACE_BORDER_LEFT, ACE_BORDER_TOP,
 } from './constants.ts';
@@ -22,7 +23,6 @@ const ACE_UI: MachineUiCapabilities = {
   ],
   memoryLayout: false,
   trace: true,
-  colorMap: 'mono',
   accuracy: false,
   builtinDisk: false,
   joystick: false,
@@ -37,13 +37,14 @@ const ACE_UI: MachineUiCapabilities = {
   // Buzzer, keyboard and the cassette port have activity to show; 'text'
   // toggles the screen-file transcription overlay.
   statusLeds: ['kbd', 'ear', 'load', 'beep', 'text'],
+  peripherals: ACE_ADD_ONS,
   keyboardBus: 'ula',
   tape: 'deck',
   // EAR input is not wired to the buzzer — the tape is silent while loading.
   tapeSound: false,
   tapeExtensions: ['.tap', '.tzx', '.csw', '.wav', '.zip'],
   // 'tape-tap' downloads whatever the machine has SAVEd to the cassette port.
-  saveMenu: ['snapshot-acestate', 'tape-tap', 'screenshot-png', 'ram-bin'],
+  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
   zipPolicy: 'media',
   persistMedia: true,
   bootDisk: false,
@@ -77,9 +78,9 @@ export function aceDescriptor(model: MachineModel, locale: MachineLocale = 'uk')
 
 const ACE_ROM = 'jupiter/ace.rom';
 
-export const aceEntry: MachineEntry = {
+export const aceEntry = {
   kind: 'jupiter-ace',
-  models: ['jupiter-ace'],
+  models: ['jupiter-ace'] as const,
   descriptor: aceDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new JupiterAceMachine(model as JupiterAceModel, display);
@@ -95,4 +96,4 @@ export const aceEntry: MachineEntry = {
     if (data.length === 0x2000 || data.length === 0x1000) return current;
     return null;
   },
-};
+} satisfies MachineEntry;

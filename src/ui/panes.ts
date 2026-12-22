@@ -55,6 +55,7 @@ export const DEV_PANES = new Set<string>([
  */
 export const PANE_LABELS: Record<string, string> = {
   'hardware-panel': 'Hardware',
+  'peripherals-panel': 'Peripherals',
   'snapshot-panel': 'Load / Save',
   'rom-panel': 'ROM / Carts',
   'drive-panel': 'Drives',
@@ -104,6 +105,7 @@ export const PANE_GROUPS: Record<string, string> = {
   'monitor-pane': 'Audio-Visual',
   'sound-panel': 'Audio-Visual',
   'hardware-panel': 'System',
+  'peripherals-panel': 'System',
   'snapshot-panel': 'System',
   'rom-panel': 'System',
   'font-panel': 'Developer',
@@ -121,6 +123,7 @@ export const PANE_GROUPS: Record<string, string> = {
 const DEFAULT_ORDER: PanePosition[] = [
   // Left: core machine controls.
   { id: 'hardware-panel', sidebar: 'left' },
+  { id: 'peripherals-panel', sidebar: 'left' },
   { id: 'snapshot-panel', sidebar: 'left' },
   { id: 'rom-panel', sidebar: 'left' },
   { id: 'drive-panel', sidebar: 'left' },
@@ -161,9 +164,14 @@ function loadPaneOrder(): PanePosition[] {
       const defaultIds = new Set(DEFAULT_ORDER.map(p => p.id));
       const savedIds = new Set(saved.map(p => p.id));
       const merged = saved.filter(p => defaultIds.has(p.id));
-      for (const def of DEFAULT_ORDER) {
-        if (!savedIds.has(def.id)) merged.push(def);
-      }
+      // A pane added since the layout was saved goes in after the pane it
+      // follows by default (on that pane's side), not at the very end.
+      DEFAULT_ORDER.forEach((def, i) => {
+        if (savedIds.has(def.id)) return;
+        const before = i > 0 ? merged.findIndex(p => p.id === DEFAULT_ORDER[i - 1].id) : -1;
+        if (before < 0) { merged.push(def); return; }
+        merged.splice(before + 1, 0, { ...def, sidebar: merged[before].sidebar });
+      });
       return merged;
     }
   } catch { /* */ }

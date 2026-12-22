@@ -12,13 +12,18 @@
  *    crashing at its first interrupt (the 128K editor ROM's 0x0038 vector jumps
  *    through a RAM stub the snapshot never fills).
  *
- * These check the loader answers from the canonical table and leaves the
- * machine able to take an interrupt.
+ * A third was that its .z80/.sna branches never switched model, so a 128K
+ * snapshot loaded into whatever the bench was running. Snapshots now restore
+ * through the machine's own SnapshotService, as the app's do.
+ *
+ * These check the loader answers from the canonical table, leaves the machine
+ * able to take an interrupt, and gives a 128K snapshot a 128K machine.
  */
 
 import { describe, expect, it, afterEach } from 'vitest';
 import { machineIdOf } from '@/machines/spectrum/snapshots/szx.ts';
-import { Spectrum } from '@/machines/spectrum/spectrum.ts';
+import { Spectrum, type SpectrumModel } from '@/machines/spectrum/spectrum.ts';
+import type { MachineHost } from '@/machines/machine.ts';
 import { state } from '../../mcp/state.ts';
 import { loadFileInto } from '../../mcp/spectrum-loader.ts';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -76,13 +81,62 @@ describe('MCP snapshot loading', () => {
       state.spec = m;
       try {
         const msg = await loadFileInto(m, file);
-        expect(msg).toContain('SNA loaded');
+        expect(msg).toContain('Loaded 48K SNA');
         const mem = m.memory;
         // The 48K BASIC ROM page is selected and paging is locked, which is
         // what selectSnapshot48KRom() does (and what stops the crash).
         expect(mem.currentROM, 'the 48K BASIC ROM is paged in').toBe(mem.basicRomPage);
         expect(mem.pagingLocked, 'and paging is locked as the snapshot left it').toBe(true);
       } finally { m.destroy(); }
+    });
+  });
+});
+
+describe('MCP model switching for snapshots', () => {
+  /** A host that grants a rebuild the way the MCP's does: a fresh machine of
+   *  the asked-for model becomes the bench's active one. */
+  function benchHost(built: Spectrum[]): MachineHost {
+    return {
+      setStatus: () => {},
+      persistMedia: () => {},
+      requestModel: async (model) => {
+        const next = new Spectrum(model as SpectrumModel, null);
+        next.attachHost(benchHost(built));
+        state.spec?.destroy();
+        state.model = model;
+        state.spec = next;
+        built.push(next);
+        return true;
+      },
+    };
+  }
+
+  it('rebuilds a 48K bench as a 128K for a 128K .z80, with its paging', async () => {
+    // A .z80 v2/v3 header naming a 128K (hardware mode 3/4) holds eight RAM
+    // banks and the last value written to port $7FFD. Saved here from a 128K
+    // with bank 3 paged in at $C000 and a marker in it.
+    const src = new Spectrum('zx128k', null);
+    src.memory.bankSwitch(0x03);
+    src.memory.writeByte(0xC000, 0xA5);
+    const z80 = await src.services.snapshots.save('z80');
+    src.destroy();
+
+    await withTempDir(async (dir) => {
+      const file = join(dir, 'game.z80');
+      writeFileSync(file, z80);
+      const built: Spectrum[] = [];
+      const m = new Spectrum('zx48k', null);
+      m.attachHost(benchHost(built));
+      state.model = 'zx48k';
+      state.spec = m;
+      try {
+        const msg = await loadFileInto(m, file);
+        expect(msg).toContain('128K');
+        expect(state.model, 'the bench was rebuilt as a 128K').toBe('zx128k');
+        const now = state.spec as unknown as Spectrum;
+        expect(now.memory.port7FFD & 0x07, 'bank 3 is paged at $C000').toBe(3);
+        expect(now.memory.readByte(0xC000), 'with its contents').toBe(0xA5);
+      } finally { for (const b of built) b.destroy(); m.destroy(); }
     });
   });
 });

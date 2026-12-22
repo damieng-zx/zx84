@@ -19,6 +19,7 @@ import { installTrapHook } from '../../mcp/traps.ts';
 import { AtariMachine } from '@/machines/atari/atari-machine.ts';
 import { ATARI_OS_SIZE } from '@/machines/atari/models.ts';
 import { CpcMachine } from '@/machines/cpc/cpc-machine.ts';
+import { JupiterAceMachine } from '@/machines/jupiter-ace/ace-machine.ts';
 import { Spectrum } from '@/machines/spectrum/spectrum.ts';
 
 type Result = { content: { type: 'text'; text: string }[] };
@@ -333,9 +334,13 @@ describe('MCP chip_state', () => {
   });
 
   it('says so on a machine without chips', async () => {
-    state.model = 'cpc6128';
-    state.spec = new CpcMachine('cpc6128', null);
-    expect(await call('chip_state', {})).toMatch(/not supported on this machine yet \(CPC6128\)/);
+    // Every machine is gaining dumps, so take one and hide its own: the tool
+    // must then say so rather than print nothing.
+    state.model = 'jupiter-ace';
+    const bare = new JupiterAceMachine('jupiter-ace', null);
+    Object.defineProperty(bare, 'chips', { value: undefined });
+    state.spec = bare;
+    expect(await call('chip_state', {})).toMatch(/not supported on this machine yet \(JUPITER-ACE\)/);
   });
 });
 

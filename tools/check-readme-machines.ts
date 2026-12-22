@@ -3,7 +3,7 @@
  * model-id list) against the machine registry.
  *
  * The registry is the parts catalog; anything registered must be documented.
- *   npx tsx tools/check-readme-machines.ts
+ *   pnpm exec tsx tools/check-readme-machines.ts
  */
 
 import * as fs from 'node:fs';

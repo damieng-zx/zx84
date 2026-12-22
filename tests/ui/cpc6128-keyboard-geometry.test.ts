@@ -67,7 +67,7 @@ describe('CPC 6128 keyboard scene geometry', () => {
     expect(box('a').x).toBeGreaterThan(box('q').x);
     const returnStemLeft = enter.box.x + enter.box.width * (notch / 100);
     expect(rightEdge('close-bracket')).toBeLessThan(returnStemLeft);
-    expect(returnStemLeft - rightEdge('close-bracket')).toBeCloseTo(4, 1);
+    expect(returnStemLeft - rightEdge('close-bracket')).toBeCloseTo(2, 1);
   });
 
   it('uses a seven-shaped RETURN and aligns the main right edge', () => {

@@ -13,6 +13,7 @@ import type { MachineModel } from '@/models.ts';
 import { C64_ROM_SOURCES, type C64Model } from './models.ts';
 import { C64Machine } from './c64-machine.ts';
 import { C64_JOY_PORT1, C64_JOY_PORT2, C64_MOUSE_PORT1, C64_MOUSE_PORT2 } from './services/input.ts';
+import { C64_ADD_ONS } from './add-ons.ts';
 import {
   C64_ACTIVE_HEIGHT, C64_ACTIVE_WIDTH, C64_BORDER_LEFT, C64_KERNAL_SIZE,
   C64_ROM_SIZE, C64_SCREEN_WIDTH, c64Timing,
@@ -24,8 +25,8 @@ const C64_UI: MachineUiCapabilities = {
   trace: true,
   traceModes: ['full', 'portio'],
   // The VIC-II's sixteen colours are fixed (palette.ts).
-  colorMap: 'mono',
   accuracy: false,
+  frameBlendHint: 'interlace pictures and demos',
   // The drive is on the serial bus; the Hardware pane plugs it in or out.
   builtinDisk: true,
   requires: { builtinDisk: 'c64-drive' },
@@ -63,6 +64,7 @@ const C64_UI: MachineUiCapabilities = {
   // The Sound pane's SID menu: the original 6581 or the C64C's 8580.
   psgControls: ['sid-model'],
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  peripherals: C64_ADD_ONS,
   keyboardBus: 'matrix',
   // A Commodore's `"` is SHIFT+2 and its `+ - * /` are single caps of their
   // own: the character decides the key, not the PC's physical position.
@@ -71,7 +73,7 @@ const C64_UI: MachineUiCapabilities = {
   tapeSound: true,
   tapeExtensions: ['.tap', '.t64', '.prg', '.zip'],
   // 'tape-tap' downloads what the KERNAL has SAVEd to tape (as a C64 .tap).
-  saveMenu: ['snapshot-c64state', 'tape-tap', 'screenshot-png', 'ram-bin'],
+  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
   zipPolicy: 'media',
   persistMedia: true,
   bootDisk: false,
@@ -115,9 +117,9 @@ export function c64Descriptor(model: MachineModel, locale: MachineLocale = 'uk')
   };
 }
 
-export const c64Entry: MachineEntry = {
+export const c64Entry = {
   kind: 'c64',
-  models: ['c64'],
+  models: ['c64'] as const,
   descriptor: c64Descriptor,
   create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
     return new C64Machine(model as C64Model, display, c64IsNtsc(locale));
@@ -132,4 +134,4 @@ export const c64Entry: MachineEntry = {
     if (data.length === C64_KERNAL_SIZE && current === 'c64') return 'c64';
     return null;
   },
-};
+} satisfies MachineEntry;

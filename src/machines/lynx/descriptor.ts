@@ -6,6 +6,7 @@ import type { MachineModel } from '@/models.ts';
 import type { LynxModel } from './models.ts';
 import { isLynxModel, lynxHasDisk } from './models.ts';
 import { LynxMachine } from './lynx-machine.ts';
+import { LYNX_ADD_ONS } from './add-ons.ts';
 import {
   LYNX_ACTIVE_HEIGHT, LYNX_BORDER_TOP, LYNX_GEOMETRY_128, LYNX_GEOMETRY_48, LYNX_MAX_DRIVES,
 } from './constants.ts';
@@ -23,13 +24,22 @@ function lynxUi(model: LynxModel): MachineUiCapabilities {
     trace: true,
     // Eight fixed colours from three one-bit planes: nearest the ZX palette's
     // bright half, which is what 'spectrum' names.
-    colorMap: 'spectrum',
+    colorMapChoice: {
+      setting: 'color-map',
+      options: [
+        { value: 'basic', label: 'Basic' },
+        { value: 'measured', label: 'Measured' },
+        { value: 'vivid', label: 'Vivid' },
+      ],
+    },
     // The display is composed a whole scanline at a time under the 6845, with
     // no per-t-state effects to model.
     accuracy: false,
     // The 96K and 128K carry the FD1793 and its DOS ROM, so they show the
-    // Drive pane; the 48K has neither.
+    // Drive pane; the 48K has neither. The interface is also a Hardware-pane
+    // switch, so the pane hides while it is unplugged.
     builtinDisk: disk,
+    requires: { builtinDisk: 'lynx-fdc' },
     builtinDrives: disk ? LYNX_MAX_DRIVES : 2,
     joystick: false,
     fixedJoystick: false,
@@ -42,13 +52,14 @@ function lynxUi(model: LynxModel): MachineUiCapabilities {
     beeper: true,
     psgControls: [],
     statusLeds: disk ? ['kbd', 'load', 'dsk', 'text'] : ['kbd', 'load', 'text'],
+    peripherals: disk ? LYNX_ADD_ONS : [],
     keyboardBus: 'matrix',
     tape: 'deck',
     tapeSound: false,
     tapeExtensions: ['.tap', '.zip'],
     // zx84's own snapshot; no screen-dump service, but a raw RAM dump is universal.
     // 'tape-tap' downloads what the ROM has SAVEd to cassette (as a Lynx .tap).
-    saveMenu: ['snapshot-lynxstate', 'tape-tap', 'screenshot-png', 'ram-bin'],
+    saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
     zipPolicy: 'media',
     persistMedia: disk,
     bootDisk: false,
@@ -84,9 +95,9 @@ export function lynxDescriptor(
   };
 }
 
-export const lynxEntry: MachineEntry = {
+export const lynxEntry = {
   kind: 'lynx',
-  models: ['lynx48', 'lynx96', 'lynx128'],
+  models: ['lynx48', 'lynx96', 'lynx128'] as const,
   descriptor: lynxDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new LynxMachine(model as LynxModel, display);
@@ -119,4 +130,4 @@ export const lynxEntry: MachineEntry = {
     if (data.length !== 0x6000 && data.length !== 0x8000) return null;
     return current === 'lynx128' ? 'lynx128' : 'lynx96';
   },
-};
+} satisfies MachineEntry;

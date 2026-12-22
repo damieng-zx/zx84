@@ -13,7 +13,7 @@
 import type { SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import { MTX_KEY_INDEX, type MtxKeyDef } from './layout.ts';
 
-export const MTX_SCENE = { width: 854, height: 250, unit: 1 } as const;
+export const MTX_SCENE = { width: 864, height: 262, unit: 1 } as const;
 
 export interface PlacedMtxKey {
   readonly key: MtxKeyDef;
@@ -21,22 +21,23 @@ export interface PlacedMtxKey {
 }
 
 const PITCH = 40;
-const GAP = 6;
+const GAP = 2;
 const CAP = PITCH - GAP;
 
-const NUMBER_Y = 46;
-const Q_Y = 86;
-const A_Y = 126;
-const Z_Y = 166;
-const SPACE_Y = 206;
+const NUMBER_Y = 58;
+const Q_Y = 98;
+const A_Y = 138;
+const Z_Y = 178;
+const SPACE_Y = 218;
 
 /** Left margin, then 1u = PITCH. */
-const u = (n: number) => 10 + n * PITCH;
+const u = (n: number) => 13 + n * PITCH;
 /** Cap width for a cell `n` units wide. */
 const w = (n: number) => n * PITCH - GAP;
 
-/** The badge strip above the deck: MEMOTECH, a rule, and the model name. */
-export const MTX_BADGE: SceneBox = { x: 10, y: 8, width: 834, height: 24 };
+/** The strip above the deck, between two grooves in the case: MEMOTECH, a rule,
+ *  and the model name. */
+export const MTX_BADGE: SceneBox = { x: 13, y: 3, width: 838, height: 44 };
 
 const placed: PlacedMtxKey[] = [];
 

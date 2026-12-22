@@ -14,6 +14,7 @@ import { vic20IsNtsc, vic20RomSources, type Vic20Model } from './models.ts';
 import { Vic20Machine } from './vic20-machine.ts';
 import { VIC20_JOY_PORT, VIC20_MOUSE_PADDLES } from './services/input.ts';
 import { VIC20_ROM_SIZE, vic20PixelAspect, vic20Screen, vic20Timing } from './constants.ts';
+import { VIC20_ADD_ONS } from './add-ons.ts';
 
 const VIC20_UI: MachineUiCapabilities = {
   hiddenPanes: ['microdrive-panel', 'sysvar-panel', 'font-panel'],
@@ -21,7 +22,6 @@ const VIC20_UI: MachineUiCapabilities = {
   trace: true,
   traceModes: ['full', 'portio'],
   // The VIC's sixteen colours are fixed (palette.ts).
-  colorMap: 'mono',
   accuracy: false,
   // The drives are on the serial bus, as on the C64; the Hardware pane plugs
   // them in or out and the Drives pane's "..." menu adds, removes and picks
@@ -54,6 +54,7 @@ const VIC20_UI: MachineUiCapabilities = {
   soundChip: 'VIC',
   psgControls: [],
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  peripherals: VIC20_ADD_ONS,
   keyboardBus: 'matrix',
   // VIC-20 characters follow the Commodore legend (its `"` is SHIFT+2, and the
   // arithmetic caps are their own keys): the character decides.
@@ -62,7 +63,7 @@ const VIC20_UI: MachineUiCapabilities = {
   tapeSound: true,
   tapeExtensions: ['.tap', '.t64', '.prg', '.zip'],
   // 'tape-tap' downloads what the KERNAL has SAVEd to tape (as a VIC-20 .tap).
-  saveMenu: ['snapshot-vic20state', 'tape-tap', 'screenshot-png', 'ram-bin'],
+  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
   zipPolicy: 'media',
   persistMedia: false,
   bootDisk: false,
@@ -98,9 +99,9 @@ export function vic20Descriptor(model: MachineModel, locale: MachineLocale = 'uk
   };
 }
 
-export const vic20Entry: MachineEntry = {
+export const vic20Entry = {
   kind: 'vic20',
-  models: ['vic20'],
+  models: ['vic20'] as const,
   descriptor: vic20Descriptor,
   create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
     return new Vic20Machine(model as Vic20Model, display, vic20IsNtsc(locale));
@@ -113,4 +114,4 @@ export const vic20Entry: MachineEntry = {
   detectModelForRom(data: Uint8Array, current: MachineModel): MachineModel | null {
     return data.length === VIC20_ROM_SIZE && current === 'vic20' ? 'vic20' : null;
   },
-};
+} satisfies MachineEntry;

@@ -59,7 +59,8 @@ describe('C128 registry entry and descriptor', () => {
     const ui = entryForModel('c128').descriptor('c128').ui;
     expect(ui.defaultDriveModels).toEqual(['1571']);
     expect(ui.driveModels?.map(m => m.value)).toEqual(['1541', '1571', '1581']);
-    expect(ui.saveMenu).toContain('snapshot-c128state');
+    // The snapshot moves with the service, not the descriptor.
+    expect(ui.saveMenu).not.toContain('snapshot-c128state');
   });
 });
 
@@ -136,7 +137,7 @@ describe('C128 settings', () => {
     const m = new C128Machine(null);
     m.applySettings(view({ 'c64-sid': '8580', 'tape-turbo-load': false, 'c128-display': '80' }));
     expect(m.sid.model).toBe('8580');
-    expect(m.tapeTurbo).toBe(false);
+    expect(m.datasette.tapeTurbo).toBe(false);
     expect(m.showing80).toBe(true);
     m.applySettings(view({}));
     expect(m.showing80).toBe(false);

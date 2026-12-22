@@ -116,7 +116,7 @@ backs browser-refresh resume.
 | Screen OCR / TEXT overlay | ✅ | Read straight from the terminal buffer, so exact |
 | Software library | ✗ | |
 | Machine-specific panes | ◐ | Keyboard (teletype layout with RESET and CLEAR SCREEN; reuses the Apple ][ skin) and a Hardware section |
-| MCP tools | ✅ | The generic tools. `ocr` returns the terminal text exactly; `type` goes through the keyboard. Until the ROM is hosted, put it at `mcp/.cache/apple1.rom` (the cache is keyed by file name) |
+| MCP tools | ✅ | The generic tools. `chip_state` dumps `pia` (the 6820's KBD/KBDCR and DSP/DSPCR, the last key and whether it is waiting, PB7 busy), `terminal` (the cursor and how long until it takes the next character) and `aci` when fitted (its ROM, the output flip-flop, the tape input). `ocr` returns the terminal text exactly; `type` goes through the keyboard. Until the ROM is hosted, put it at `mcp/.cache/apple1.rom` (the cache is keyed by file name) |
 
 ---
 
@@ -149,6 +149,7 @@ backs browser-refresh resume.
 | [`tests/apple1.test.ts`](../../tests/apple1.test.ts) — Woz Monitor examine, store and run, terminal pacing, keyboard, listings, display against a synthetic font | Pass | 2026-10-20 |
 | ACI with the real ROM: `300.31FW` writes memory to tape and `400.41FR` reads the recording back into other memory, byte for byte, both from the raw toggle times and from the Save menu's `.wav` mounted back through the tape service; plus a recording played into a 6502 read loop, deck transport, ROM mapping, absent when not fitted (`tests/apple1.test.ts`) | Pass | 2026-10-21 |
 | [`tests/m6820.test.ts`](../../tests/m6820.test.ts) — PIA registers, flags and handshake | Pass | 2026-10-20 |
+| [`tests/apple1-chips.test.ts`](../../tests/apple1-chips.test.ts) — `chip_state`: the sections with and without the ACI, the Monitor's PIA set-up, a key waiting in KBDCR left set by a dump until KBD is read, the terminal busy for 1/60 s after a character, the ACI flip-flop toggled by each `$C0xx` access | Pass | 2026-12-19 |
 | Screenshot against the real 2513 ROM (Monitor dump and punctuation row) | Glyphs correct by eye | 2026-10-20 |
 | Hosted `apple1/apple1.rom` against an independently supplied Woz Monitor hex dump (`FF00`–`FFFF`, 256 bytes): identical, md5 `bdbf2e88ac2183050ac7f7b9a6a363c1` | Pass | 2026-10-21 |
 | Apple I BASIC from a digitised tape (`Apple 1 BASIC … [load at E000.EFFF, enter at E000].wav`, 44.1 kHz stereo, noisy): `C100R`, `E000.EFFFR`, play, `E000R` — BASIC loads in 36.7 s of emulated time, prints its `>` prompt, and runs a short program (the recording is not in the repository, so this is a manual check) | Pass | 2026-10-21 |

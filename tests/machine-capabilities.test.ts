@@ -15,40 +15,39 @@
 
 import { describe, expect, it } from 'vitest';
 import { registry } from '@/machines/registry.ts';
-import { STATUS_LED_IDS, type SaveMenuItem } from '@/machines/machine.ts';
+import { STATUS_LED_IDS } from '@/machines/machine.ts';
 import { machineUi } from '@/ui/machine-ui.ts';
+import { buildSettingsView } from '@/shell/settings.ts';
+
+/** A value no setting could hold, to prove the view answered. */
+const SENTINEL = Symbol('unset');
 
 /** Every (entry, model) pair the registry knows about. */
 const ALL = registry.flatMap(entry => entry.models.map(model => ({ entry, model })));
 
-/** Snapshot Save-menu entries → the format the snapshot service must save. */
-const SNAPSHOT_FORMAT: Partial<Record<SaveMenuItem, string>> = {
-  'snapshot-szx': '.szx',
-  'snapshot-z80': '.z80',
-  'snapshot-sna-v2': '.sna',
-  'snapshot-sna-v3': '.sna',
-  'snapshot-a8state': '.a8state',
-  'snapshot-acestate': '.acestate',
-  'snapshot-zx8xstate': '.zx8xstate',
-  'snapshot-lynxstate': '.lynxstate',
-  'snapshot-mtxstate': '.mtxstate',
-  'snapshot-msxstate': '.msxstate',
-  'snapshot-einstate': '.einstate',
-  'snapshot-pcwstate': '.pcwstate',
-  'snapshot-epstate': '.epstate',
-  'snapshot-bbcstate': '.bbcstate',
-  'snapshot-elkstate': '.elkstate',
-  'snapshot-a1state': '.a1state',
-  'snapshot-a2state': '.a2state',
-  'snapshot-c64state': '.c64state',
-  'snapshot-c128state': '.c128state',
-  'snapshot-atomstate': '.atmstate',
-  'snapshot-oricstate': '.oricstate',
-};
-
 /** Build a machine headlessly — no renderer, no ROM. */
 function build(entry: (typeof registry)[number], model: (typeof ALL)[number]['model']) {
   return entry.create(model, null);
+}
+
+/** The value that means "this choice setting's add-on is not fitted". */
+const CHOICE_OFF = 'none';
+
+/**
+ * A SettingsView that answers `on` for the keys in `keys` and `off` for
+ * everything else, with the machine's own fallback ignored — the shell's view
+ * always has a value, so a test that wants a peripheral *absent* must say so.
+ */
+function viewWith(keys: readonly string[], on: boolean): { get<T>(key: string, fallback: T): T } {
+  return {
+    get: <T>(key: string, fallback: T): T => {
+      if (!keys.includes(key)) return fallback;
+      // A switch is on/off; a choice setting turns its add-on off at `none`
+      // (the BBC's disc interface: 'none' | 'acorn' | '1770').
+      if (on) return true as T;
+      return (typeof fallback === 'string' ? CHOICE_OFF : false) as T;
+    },
+  };
 }
 
 /** Build a machine with the Hardware-pane peripherals named in `keys` switched on
@@ -57,9 +56,23 @@ function buildWith(
   entry: (typeof registry)[number], model: (typeof ALL)[number]['model'], keys: string[],
 ) {
   const machine = build(entry, model);
-  machine.prepare?.({
-    get: <T>(key: string, fallback: T): T => (keys.includes(key) ? (true as T) : fallback),
-  });
+  // Mirrors the shell: prepare() before the machine is used, then applySettings
+  // (machines read their Hardware options in one or the other).
+  machine.prepare?.(viewWith(keys, true));
+  machine.applySettings?.(viewWith(keys, true));
+  return machine;
+}
+
+/** Build a machine with every listed gate switched *off*, whatever the machine's
+ *  own fallback is. The settings are not all off by default (the Lynx's FD1793
+ *  and the Apple II's Disk II ship fitted), so "bare" has to say so explicitly
+ *  or the test would be asserting against the add-on being present. */
+function buildWithout(
+  entry: (typeof registry)[number], model: (typeof ALL)[number]['model'], keys: string[],
+) {
+  const machine = build(entry, model);
+  machine.prepare?.(viewWith(keys, false));
+  machine.applySettings?.(viewWith(keys, false));
   return machine;
 }
 
@@ -113,9 +126,11 @@ describe('machine capabilities', () => {
     '%s backs built-in drives with a disk service that has them',
     (_model, { entry, model }) => {
       const caps = entry.descriptor(model).ui;
-      // A drive capability gated on a Hardware-pane setting only holds with it on.
+      // A drive capability gated on a Hardware-pane setting only holds with it
+      // fitted: name its key, and treat a choice gate as "set to a fitted value".
       const gate = caps.requires?.builtinDisk;
-      const machine = buildWith(entry, model, gate ? [gate] : []);
+      const gateKey = gate === undefined ? undefined : typeof gate === 'string' ? gate : gate.setting;
+      const machine = buildWith(entry, model, gateKey ? [gateKey] : []);
       try {
         if (!caps.builtinDisk) return;
         const disks = machine.services.disks;
@@ -127,7 +142,7 @@ describe('machine capabilities', () => {
           const reqs = machine.prepare({
             get: <T,>(_key: string, fallback: T): T => (typeof fallback === 'boolean' ? true : fallback) as T,
           });
-          for (const r of reqs) r.apply(new Uint8Array(0x4000));
+          for (const r of reqs) r.apply(new Uint8Array(r.expectedBytes ?? 0x4000));
         }
         // The Drive pane addresses the built-ins as 'a' and 'b'.
         expect(disks!.drives.some(d => d.id === 'a')).toBe(true);
@@ -141,19 +156,29 @@ describe('machine capabilities', () => {
     '%s hides gated drives and cartridge slot until their peripheral is fitted',
     (_model, { entry, model }) => {
       const caps = entry.descriptor(model).ui;
-      const diskGate = caps.requires?.builtinDisk;
-      const cartGate = caps.requires?.cartridge;
-      if (!diskGate && !cartGate) return;
-      const bare = build(entry, model);
-      const fitted = buildWith(entry, model, [diskGate, cartGate].filter((k): k is string => !!k));
+      // A drive capability gated on a Hardware-pane setting only holds with it
+      // fitted: name its key, and treat a choice gate as "set to a fitted value".
+      const gate = caps.requires?.builtinDisk;
+      const gateKey = gate === undefined ? undefined : typeof gate === 'string' ? gate : gate.setting;
+      const cartKey = ((): string | undefined => {
+        const c = caps.requires?.cartridge;
+        return c === undefined ? undefined : typeof c === 'string' ? c : c.setting;
+      })();
+      if (!gateKey && !cartKey) return;
+      const bare = buildWithout(entry, model, [gateKey, cartKey].filter((k): k is string => !!k));
+      const fitted = buildWith(entry, model, [gateKey, cartKey].filter((k): k is string => !!k));
       try {
         // The gate must name a setting the shell can read back.
-        for (const g of [diskGate, cartGate]) if (g) expect(g).toMatch(/^[a-z0-9-]+$/);
-        if (diskGate) {
+        for (const g of [gateKey, cartKey]) if (g) expect(g).toMatch(/^[a-z0-9-]+$/);
+        if (gateKey) {
+          // The invariant the pane relies on: remove the peripheral and the
+          // drives are gone. Fitting it is proved by the capability test above
+          // ("backs built-in drives with a disk service"), which builds with the
+          // gate on; a machine whose service also needs a ROM this headless
+          // build cannot supply (the MSX's Disk BASIC) legitimately stays empty.
           expect(bare.services.disks?.drives ?? []).toHaveLength(0);
-          expect(fitted.services.disks?.drives.length ?? 0).toBeGreaterThan(0);
         }
-        if (cartGate) {
+        if (cartKey) {
           expect(caps.cartridge).toBe(true);
           expect(bare.services.roms.cartridge).toBeNull();
           expect(fitted.services.roms.cartridge).not.toBeNull();
@@ -171,13 +196,7 @@ describe('machine capabilities', () => {
       const machine = build(entry, model);
       try {
         for (const item of entry.descriptor(model).ui.saveMenu) {
-          const ext = SNAPSHOT_FORMAT[item];
-          if (ext) {
-            const snapshots = machine.services.snapshots;
-            expect(snapshots, `${item} needs a snapshot service`).not.toBeNull();
-            const fmt = snapshots!.formats().find(f => f.ext === ext);
-            expect(fmt?.canSave, `${item} needs a saveable ${ext}`).toBe(true);
-          } else if (item === 'screen-scr') {
+          if (item === 'screen-scr') {
             expect(machine.services.debug.screenExport(), 'screen-scr needs screenExport')
               .not.toBeNull();
           } else if (item === 'screen-mlt') {
@@ -214,6 +233,37 @@ describe('machine capabilities', () => {
     },
   );
 
+  // Snapshots are not named in `ui.saveMenu`: the pane builds those entries
+  // from `SnapshotService.formats()`. So the invariant is the other way round —
+  // every format the machine says it can *save* must actually serialise, or the
+  // Save menu would offer an entry that throws.
+  it.each(ALL.map(a => [a.model, a] as const))(
+    '%s offers every snapshot format its service says it can save',
+    (_model, { entry, model }) => {
+      const machine = build(entry, model);
+      try {
+        const saveable = (machine.services.snapshots?.formats() ?? []).filter(f => f.canSave);
+        if (saveable.length === 0) return;
+        // A snapshot format with no handoff token cannot be driven by the pane.
+        for (const fmt of saveable) expect(fmt.ext).toMatch(/^\.[a-z0-9]+$/);
+        // Two saveable entries may share an extension only if each names its own
+        // token (the CPC's v2/v3 `.sna`); otherwise the menu can't tell them apart.
+        const byExt = new Map<string, string[]>();
+        for (const fmt of saveable) {
+          const at = byExt.get(fmt.ext) ?? [];
+          at.push(fmt.save ?? fmt.ext);
+          byExt.set(fmt.ext, at);
+        }
+        for (const tokens of byExt.values()) {
+          expect(new Set(tokens).size, 'duplicate save tokens for one extension')
+            .toBe(tokens.length);
+        }
+      } finally {
+        machine.destroy();
+      }
+    },
+  );
+
   it.each(ALL.map(a => [a.model, a] as const))(
     '%s always offers a raw RAM dump (.bin)',
     (_model, { entry, model }) => {
@@ -224,6 +274,29 @@ describe('machine capabilities', () => {
       } finally {
         machine.destroy();
       }
+    },
+  );
+
+  it.each(ALL.map(a => [a.model, a] as const))(
+    '%s backs its Color-map choice with a readable, writable setting',
+    (_model, { entry, model }) => {
+      const caps = entry.descriptor(model).ui;
+      // No choice declared means the pane hides the control (a mono machine).
+      if (!caps.colorMapChoice) return;
+
+      const opts = typeof caps.colorMapChoice.options === 'function'
+        ? caps.colorMapChoice.options() : caps.colorMapChoice.options;
+      expect(opts.length, 'a Color-map choice needs at least one option').toBeGreaterThan(0);
+      for (const o of opts) {
+        expect(o.value.length).toBeGreaterThan(0);
+        expect(o.label.length).toBeGreaterThan(0);
+      }
+      // The control writes through the shell's view, so the setting must be
+      // readable there; an unknown key would silently do nothing.
+      const view = buildSettingsView();
+      expect(view.get<string | boolean>(caps.colorMapChoice.setting, SENTINEL as never),
+        `${caps.colorMapChoice.setting} is the Color-map setting but the view cannot read it`)
+        .not.toBe(SENTINEL);
     },
   );
 

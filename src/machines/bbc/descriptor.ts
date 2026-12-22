@@ -13,6 +13,7 @@ import type { MachineModel } from '@/models.ts';
 import type { BbcModel } from './models.ts';
 import { ACORN_TAPE_EXTENSIONS } from '@/machines/shared/acorn-tape-service.ts';
 import { BbcMachine } from './bbc-machine.ts';
+import { BBC_ADD_ONS } from './add-ons.ts';
 import {
   BBC_ACTIVE_WIDTH, BBC_BORDER_LEFT, BBC_LAYOUT_1X, BBC_SCREEN_WIDTH, type BbcLayout,
 } from './constants.ts';
@@ -26,9 +27,18 @@ const BBC_B_UI: MachineUiCapabilities = {
   trace: true,
   traceModes: ['full', 'portio'],
   // Mode 7 / ULA palette control; 'bbc' selects the BBC palette family.
-  colorMap: 'bbc',
+  colorMapChoice: {
+    setting: 'bbc-color-map',
+    options: [
+      { value: 'pal', label: 'PAL' },
+      { value: 'measured', label: 'Measured' },
+    ],
+  },
   accuracy: 'raster',
   builtinDisk: true,
+  // The disc interface was an upgrade: either 8271 DFS, the later 1770, or
+  // nothing at all. Only 'none' means the drives are not there.
+  requires: { builtinDisk: { setting: 'bbc-disk-system', when: ['acorn', '1770'] } },
   builtinDrives: 2,
   // The analogue port: two proportional sticks on the uPD7002, one fire
   // button each on the System VIA.
@@ -43,12 +53,13 @@ const BBC_B_UI: MachineUiCapabilities = {
   psgControls: ['sn-stereo', 'filter'],
   soundChip: 'SN76489',
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  peripherals: BBC_ADD_ONS,
   keyboardBus: 'matrix',
   tape: 'deck',
   tapeSound: false,
   tapeExtensions: ACORN_TAPE_EXTENSIONS,
   // 'tape-tap' downloads whatever the OS has SAVEd to the cassette port (.uef).
-  saveMenu: ['snapshot-bbcstate', 'tape-tap', 'screenshot-png', 'ram-bin', 'printer-txt'],
+  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin', 'printer-txt'],
   zipPolicy: 'media',
   persistMedia: true,
   bootDisk: false,
@@ -94,9 +105,9 @@ export function bbcDescriptor(
   };
 }
 
-export const bbcEntry: MachineEntry = {
+export const bbcEntry = {
   kind: 'bbc',
-  models: ['bbc-b', 'bbc-a'],
+  models: ['bbc-b', 'bbc-a'] as const,
   descriptor: bbcDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new BbcMachine(model as BbcModel, display);
@@ -105,4 +116,4 @@ export const bbcEntry: MachineEntry = {
   romSources() {
     return ['bbc/os12.rom', 'bbc/basic2.rom'];
   },
-};
+} satisfies MachineEntry;

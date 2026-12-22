@@ -51,6 +51,26 @@ const VL_TABLES = [POLY17, POLY15, POLY11, POLY9];
 /** Tone distortion source (port 0xA1/A3/A5 bits 5-4). */
 const SRC_SQUARE = 0, SRC_POLY4 = 1, SRC_POLY5 = 2, SRC_POLY7 = 3;
 
+/** One interrupt source: its input level, enable and latch. */
+export interface DaveIntSource { state: boolean; enable: boolean; latch: boolean }
+
+/** What {@link Dave.debugState} reports. */
+export interface DaveDebugState {
+  /** Tone channels 0-2: the 12-bit divider, the distortion (0 square, 1-3
+   *  the 4/5/7-bit counter), filters, and whether port 0xA7 holds it. */
+  tone: { divider: number; source: number; highPass: boolean; ringMod: boolean; held: boolean }[];
+  /** Port 0xA6: clock (0 = 31.25 kHz, 1-3 = tone 0-2), the variable-length
+   *  counter's length, and bit 4 (`swapped`: the noise takes the 7-bit
+   *  counter and the tones' 7-bit distortion the variable one). */
+  noise: { clock: number; vlBits: number; swapped: boolean; lowPass: boolean; highPass: boolean; ringMod: boolean };
+  left: number[]; right: number[]; dacLeft: boolean; dacRight: boolean;
+  /** Port 0xA7 bits 6-5: 0 1 kHz, 1 50 Hz, 2 tone 0, 3 tone 1. */
+  soundSource: number;
+  sound: DaveIntSource; second: DaveIntSource; int1: DaveIntSource; int2: DaveIntSource;
+  /** T-states per Dave tick: 16 (8 MHz input) or 24 (port 0xBF says 12 MHz). */
+  tPerTick: number;
+}
+
 /** Peak level of one Dave output: four channels of 63 plus tape feedback. */
 const FULL_SCALE = 4 * 63;
 
@@ -223,6 +243,30 @@ export class Dave implements StereoAudioSource {
       | ((this.secState | (this.secLatch ? 2 : 0)) << 2)
       | ((this.int1State | (this.int1Latch ? 2 : 0)) << 4)
       | ((this.int2State | (this.int2Latch ? 2 : 0)) << 6);
+  }
+
+  /** Dave's settings and interrupt sources as written, for the debugger's
+   *  `chip_state`. Reads nothing that a port read would change. */
+  debugState(): DaveDebugState {
+    const tone = [0, 1, 2].map(ch => ({
+      divider: this.freq[ch], source: this.src[ch], highPass: this.highPass[ch] !== 0,
+      ringMod: this.ringMod[ch] !== 0, held: this.run[ch] === 0,
+    }));
+    const src = (state: number, enable: boolean, latch: boolean) => ({ state: state !== 0, enable, latch });
+    return {
+      tone,
+      noise: {
+        clock: this.noiseClock, vlBits: [17, 15, 11, 9][VL_TABLES.indexOf(this.vlTable)],
+        swapped: this.noiseIs7bit, lowPass: this.noiseLowPass, highPass: this.noiseHighPass, ringMod: this.noiseRingMod,
+      },
+      left: [...this.left], right: [...this.right], dacLeft: this.dacLeft, dacRight: this.dacRight,
+      soundSource: this.sndSource,
+      sound: src(this.sndState, this.sndEnable, this.sndLatch),
+      second: src(this.secState, this.secEnable, this.secLatch),
+      int1: src(this.int1State, this.int1Enable, this.int1Latch),
+      int2: src(this.int2State, this.int2Enable, this.int2Latch),
+      tPerTick: this.tPerTick,
+    };
   }
 
   /** INT1 (Nick's VINT). Dave latches the falling edge of its input — the

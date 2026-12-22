@@ -56,6 +56,16 @@ export class ZxPrinter {
 
   get rowCount(): number { return this.rows; }
 
+  /** The mechanism as the debugger shows it, without running it on (a read
+   *  of the port would). `dot` is the stylus's position round the belt. */
+  debugState(): { motorOn: boolean; slow: boolean; stylus: boolean; encoderLatch: boolean; lineLatch: boolean; dot: number; dotsPerSweep: number } {
+    return {
+      motorOn: this.motorOn, slow: this.slow, stylus: this.stylus,
+      encoderLatch: this.encoderLatch, lineLatch: this.lineLatch,
+      dot: Math.floor(this.phase / SLOT_T) % SLOTS_PER_SWEEP, dotsPerSweep: SLOTS_PER_SWEEP,
+    };
+  }
+
   /** The printout as ROW_BYTES bytes per row (a copy). */
   paperRows(): Uint8Array { return this.paper.slice(0, this.rows * ROW_BYTES); }
 

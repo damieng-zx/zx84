@@ -32,6 +32,7 @@ import {
   setClockSpeedText,
   setTapePosition, setCasPosition, tapePaused, setTapePaused, tapePlaying, setTapePlaying, transcribeMode, setTranscribeText, setTranscribeHtml, setTranscribeGrid, setTranscribeField,
   setLedKbd, setLedKemp, setLedEar, setLedLoad, setLedText, setDisplayColumns,
+  setReplayFrame, setReplayTotal,
   setLedBeep, setLedAy, setLedDsk, setLedRainbow, setLedMouse, setLedTapeTurbo,
   setStatus, setEmulationPaused, setTracing,
   getPendingRunTo, clearPendingRunTo,
@@ -467,6 +468,8 @@ export function onFrame(): void {
       // tapeTurbo is sustained engine state, not a burst — reflect immediately.
       setLedTapeTurbo(ind.tapeTurbo);
       setDisplayColumns(ind.columns ?? 0);
+      setReplayFrame(ind.replayFrame ?? 0);
+      setReplayTotal(ind.replayTotal ?? 0);
       // The transcribe-mode half is sustained user state (immediate); the EAR
       // half shares the latched 500ms hold used by the EAR LED.
       setLedText(transcribeMode() === 'text' || earOn);

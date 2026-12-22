@@ -1,12 +1,32 @@
 # Adding a machine
 
 This is the definition-of-done checklist for the "machines as hardware" layout.
-Adding a machine — including a 6502-based one —
-touches **only** a new `src/machines/<name>/` folder, one line each in
-`registry.ts` and `models.ts`, optional `ui/` contributions, and an optional new
-`debug-<family>/` module. **Nothing else in the tree changes.** If you find
-yourself editing a shell file, a generic component, or a core to add a machine,
-stop — the seam you need already exists (or belongs in your machine folder).
+Adding a machine — including a 6502-based one — touches a new
+`src/machines/<name>/` folder, the three catalogue declarations (`MachineKind`
+in `machines/machine.ts`, the model type/union member in `models.ts`, the
+`registry.ts` entry), optional `ui/` contributions, an optional new
+`debug/<family>/` module, and the lists that *present* the machine (the model
+picker, the UI manifest when it contributes UI, the README table, its sheet under
+`docs/machines/`, and the image tools). It never changes a shell file, a generic
+component, or a core to add a machine: those bind to services, descriptor
+capabilities and the catalogue. If you find yourself editing one of those, stop —
+the seam you need already exists (or belongs in your machine folder).
+
+The catalogue is genuinely all there is to *define*, and drift is a **compile
+error, not a runtime surprise**. `registry.ts` derives the union of its entries'
+`kind`s and `models` and asserts each is *exactly* `MachineKind` / `MachineModel`
+(an `AssertEqual` that only accepts both directions); it also asserts no two
+entries claim the same model or kind. Add a model to `models.ts` without a
+registry entry, register one the union does not name, or list one twice, and
+`tsc` fails — there is no machine that 404s only when a user selects it.
+
+The presentation lists cannot define a machine either. The UI manifest's keys
+are typed by `MachineKind`, the model picker's `MODEL_LABELS` is exhaustive over
+`MachineModel`, and `tests/ui/model-menu.test.ts` proves the picker reaches every
+registered model exactly once.
+
+`pnpm run depcheck` enforces a different boundary (a machine folder may not import
+UI/state/shell); it does **not** check the catalogue. `tsc` owns the catalogue.
 
 ## The mental model
 
@@ -48,7 +68,7 @@ A machine folder is an **island**: it may import its own folder, the SPI
 (`machine.ts`), `base-machine.ts`, `registry.ts`, `shared/`, a `debug-<family>/`
 module, `src/cores/`, `src/media/`, and `src/utils/` — and **nothing** from
 another machine folder, UI, state, the store, the shell, or solid-js. (`ui/` is
-the sole exception — see step 4.) `npm run depcheck` enforces this.
+the sole exception — see step 4.) `pnpm run depcheck` enforces this.
 
 ### 2. `descriptor.ts` — pure metadata + factory
 
@@ -63,8 +83,21 @@ reactive state — the MCP/Node/test builds import it). Provide:
 
 Fill in `descriptor.ui` (`MachineUiCapabilities`) honestly — those flags are how
 the generic panes adapt (`builtinDisk`, `cartridge`, `tape: 'deck' | 'instant'`,
-`colorMap`, `romPages`, `memoryRegions`, `hiddenPanes`, `mouseTypes`,
-`statusLeds`, …). No pane should ever need to learn your `kind`.
+`colorMapChoice`, `romPages`, `memoryRegions`, `hiddenPanes`,
+`mouseTypes`, `statusLeds`, …). No pane should ever need to learn your `kind`.
+
+Two of those flags are worth calling out because they are the pattern for
+everything that used to be a per-machine branch in a generic pane:
+
+- **A colour choice** is `colorMapChoice: { setting, options }` — the persisted
+  setting key and the drop-down's options, in display order. The Display pane
+  draws it generically; a mono machine omits it and the control is hidden. Never
+  add a `Switch` on a machine family back to the pane.
+- **Snapshot save formats** are not listed in `ui.saveMenu` at all. A machine
+  reports them through `SnapshotService.formats()` (each `canSave` entry becomes
+  a Save-menu item), so supporting a new snapshot format is a change to your
+  service, not to a shared menu or a UI table. `ui.saveMenu` names only the
+  non-snapshot exports (screens, RAM, recorded tape, printer).
 
 A capability is a promise the machine has to keep, and
 `tests/machine-capabilities.test.ts` holds you to the ones that can be checked
@@ -110,6 +143,21 @@ components) — that manifest is the single sanctioned exception to
 "components never import a machine folder". A `ui/` file that needs its concrete
 machine narrows the shell's handle itself (see `spectrum/ui/active.ts`).
 
+**Add-ons go in the Peripherals pane, not a Hardware-pane section.** Anything
+that was sold separately — a disk or microdrive interface, an expansion card, a
+RAM pack, a sound or speech board, a printer, a freeze cartridge — is declared
+as data: list it in `descriptor.ui.peripherals` (a `PeripheralInfo` each; keep
+the list in the machine's `add-ons.ts`) and give its setting
+`pane: 'peripherals'` in `src/store/settings.ts`. The pane draws a switch or a
+list for it and fits it by its `fit` (`live` re-pumps `applySettings`, `rebuild`
+rebuilds the machine), removing whatever its `excludes` names. Only if it needs
+more — a ROM load then a reset, a freeze button, a printout, several rows on one
+setting — add a `ui/add-ons.tsx` exporting a `PeripheralUi` (appliers, controls,
+accessories, details by peripheral id) and register it as the manifest's
+`Peripherals` loader. `tests/shell/peripherals.test.ts` checks every model's
+list against the settings catalogue. The Hardware pane keeps only facts of the
+board itself (a board issue, a CRTC type, the RAM on the board).
+
 ### 5. Optional new `debug/<family>/` (new CPU family)
 
 If your machine's CPU isn't already supported (i.e. not `z80`):
@@ -147,20 +195,46 @@ The one deliberate exception is the MCP `frame_trace` tool, which is Spectrum
 hardware forensics (per-instruction contention attribution) behind the
 `activeSpectrum()` narrowing, not a generic debug tool.
 
-### 6. Register it (the only two manifests)
+### 6. Register it (the catalogue)
 
-- `src/machines/registry.ts` — one `import` + one array entry.
-- `src/models.ts` — add your models to the `MachineModel` union (and any leaf
-  helper like an `isBbcModel` guard if the union needs one).
+Three declarations, in this order — `tsc` checks each against the others:
 
-### 7. ROM sources
+- `src/machines/machine.ts` — add your family's `kind` to the `MachineKind`
+  union. A new kind is a new hardware family, not just another model.
+- `src/models.ts` — add your model type and its union member to `MachineModel`
+  (plus any leaf helper like an `isBbcModel` guard). The union is half of the
+  proof: extend it and forget the registry and `RegistryCoversModels` fails.
+- `src/machines/registry.ts` — one `import` + one array entry. Export the entry
+  as `export const <name>Entry = { … } satisfies MachineEntry` with a literal
+  `models: [...] as const`: the registry compares that list against the
+  `MachineModel` union at compile time (and the `kind` against `MachineKind`),
+  rejects a model that is registered but absent from the union, in the union but
+  in no entry, or owned by two entries, and rejects a kind no entry claims.
+  `pnpm run depcheck` does not check this; `tsc` does.
+
+### 7. Present it (the lists that make it reachable)
+
+None of these is a definition; each is held to the catalogue.
+
+- `src/ui/panes/model-menu.ts` — add a `MODEL_LABELS` entry and a
+  `modelEntry(...)` under the right maker group. A model missing here exists but
+  cannot be selected: `MODEL_LABELS` is a `Record<MachineModel, string>` (so a
+  missing or extra label is a `tsc` error) and `tests/ui/model-menu.test.ts`
+  proves the menu reaches every registered model exactly once.
+- `src/ui/machine-ui.ts` — only if you contribute `ui/` components (step 4). Its
+  keys are typed against `MachineKind`, so a renamed kind fails `tsc`.
+- `README.md` and `docs/machines/<name>.md` — the table entry and the sheet
+  (step 9). `tools/check-readme-machines.ts` fails when a registered model or a
+  sheet on disk is undocumented.
+
+### 8. ROM sources
 
 List each model's system-ROM image URLs in `descriptor.romSources(model)`. The
 shared `rom-manager` fetches, caches (IndexedDB), concatenates, and persists them
 generically; peripheral ROMs go through `AuxRomRequest` from your `prepare()`/
 `bootRoms()` hooks.
 
-### 8. The machine sheet and its pictures
+### 9. The machine sheet and its pictures
 
 Every machine has a sheet under `docs/machines/` — start from `TEMPLATE.md` — and
 links from the README's table. It opens with two pictures: the machine at its
@@ -170,10 +244,10 @@ the machine has no keyboard contribution).
 Generate both rather than pasting screenshots:
 
 ```
-npx tsx tools/machine-images.ts screen            # every machine's boot screen
-npx tsx tools/machine-images.ts keyboard          # needs `npx vite --port 5199`
-npx tsx tools/add-machine-images.ts               # put them in the sheets
-npx tsx tools/verify-machine-images.ts            # every reference resolves
+pnpm exec tsx tools/machine-images.ts screen    # every machine's boot screen
+pnpm exec tsx tools/machine-images.ts keyboard  # needs `pnpm exec vite --port 5199`
+pnpm exec tsx tools/add-machine-images.ts       # put them in the sheets
+pnpm exec tsx tools/verify-machine-images.ts    # every reference resolves
 ```
 
 Add the new machine to `SHOTS` in `tools/machine-images.ts` and to `PAIRS` in
@@ -206,9 +280,9 @@ machine, add a `descriptor.ui` capability flag it can read — don't branch on
 Run all three green before considering it done:
 
 ```
-npx tsc --noEmit          # clean
-npx vitest run            # 0 failed
-npm run depcheck          # 0 violations, 0 exceptions
+pnpm exec tsc --noEmit    # clean
+pnpm exec vitest run      # 0 failed
+pnpm run depcheck         # 0 violations, 0 exceptions
 ```
 
 `depcheck` is the structural proof: if your machine folder leaked an import into

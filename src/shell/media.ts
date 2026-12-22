@@ -12,7 +12,7 @@
 
 import { batch } from 'solid-js';
 import type { Machine, MountResult, TapeStashState } from '@/machines/machine.ts';
-import type { MachineKind } from '@/machines/machine.ts';
+import type { MachineKind, SaveMenuItem } from '@/machines/machine.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { parseFloppyImage } from '@/media/floppy/hfe.ts';
 import { unzip } from '@/media/zip.ts';
@@ -39,6 +39,7 @@ import {
   setCurrentDiskInfoC, setCurrentDiskNameC, setCurrentDiskInfoD, setCurrentDiskNameD,
 } from '@/state/disk-state.ts';
 import { setTranscribeMode, transcribeMode } from '@/state/activity-state.ts';
+import { setViewedPicture } from '@/state/display-state.ts';
 import { machine, romData, setStatus, romManager } from '@/shell/context.ts';
 import { unpause } from '@/shell/lifecycle.ts';
 import { downloadFile } from '@/shell/download.ts';
@@ -51,7 +52,6 @@ export {
   loadMicrodrive, ejectMicrodrive, insertBlankMicrodrive, saveMicrodrive, setMicrodriveWriteProtect,
 } from '@/shell/peripheral-drives.ts';
 export type { PlusDBlankGeometry, BetaDiskBlankGeometry } from '@/shell/peripheral-drives.ts';
-import type { SpectrumModel } from '@/models.ts';
 
 // ── Cassette / cartridge ──────────────────────────────────────────────────
 
@@ -114,10 +114,56 @@ export async function applyTape(data: Uint8Array, filename: string): Promise<voi
  * when the machine's zip policy allows archives.
  */
 export function loadableExtensions(): string[] {
-  if (!machine) return ['.sna', '.z80', '.szx', '.sp', '.tap', '.tzx', '.csw', '.zip'];
+  if (!machine) return ['.sna', '.z80', '.szx', '.sp', '.rzx', '.tap', '.tzx', '.csw', '.zip'];
   const exts = machine.services.media.accepts().map(t => t.ext);
   if (machine.descriptor.ui.zipPolicy !== 'none') exts.push('.zip');
   return exts;
+}
+
+/** One row of the Load/Save pane's Save menu: a label and what it runs. */
+export interface SaveMenuItemView {
+  readonly id: string;
+  readonly label: string;
+  run(): void;
+}
+
+/**
+ * The Load/Save pane's Save menu for the running machine, in display order.
+ *
+ * Snapshot entries come straight from `SnapshotService.formats()` — one item per
+ * saveable format, so a machine gains a menu entry by teaching its service the
+ * format and nothing here changes. The descriptor's `ui.saveMenu` contributes
+ * the non-snapshot exports (screens, RAM, recorded tape, printer) in its declared
+ * order, appended after the snapshots.
+ */
+export function saveMenuItems(): SaveMenuItemView[] {
+  const m = machine;
+  if (!m) return [];
+  const items: SaveMenuItemView[] = [];
+
+  for (const fmt of m.services.snapshots?.formats() ?? []) {
+    if (!fmt.canSave) continue;
+    const token = fmt.save ?? fmt.ext;
+    items.push({
+      id: `snapshot:${fmt.ext}:${token}`,
+      label: fmt.label ?? `Snapshot (${fmt.ext})`,
+      run: () => { void saveSnapshot(token, fmt.ext); },
+    });
+  }
+
+  const actions: Partial<Record<SaveMenuItem, { label: string; run: () => void }>> = {
+    'screenshot-png': { label: 'Screenshot (.png)', run: () => saveScreenshot('png') },
+    'screen-scr': { label: 'Screen (.scr)', run: () => saveScreenshot('scr') },
+    'screen-mlt': { label: 'Multicolour screen (.mlt)', run: () => saveScreenshot('mlt') },
+    'ram-bin': { label: 'RAM (.bin)', run: () => saveRAM() },
+    'tape-tap': { label: 'Saved tape', run: () => saveRecordedTape() },
+    'printer-txt': { label: 'Printer output (.txt)', run: () => savePrinterOutput() },
+  };
+  for (const id of m.descriptor.ui.saveMenu) {
+    const action = actions[id];
+    if (action) items.push({ id, label: action.label, run: action.run });
+  }
+  return items;
 }
 
 export interface LoadOptions {
@@ -171,6 +217,12 @@ async function reflectMount(
     return;
   }
   if (!result.ok || !machine) { setStatus(result.message); return; }
+  if (result.picture) {
+    // A picture to look at: nothing was loaded, so nothing to reflect or persist.
+    setViewedPicture(result.picture);
+    setStatus(result.message);
+    return;
+  }
   const m = machine;
   const persistMedia = m.descriptor.ui.persistMedia;
   const target = result.target ?? '';
@@ -193,6 +245,7 @@ async function reflectMount(
     if (unit === 0) bootDiskPhantom = false;
     u.setInfo(m.services.disks?.image?.(target) ?? null);
     u.setName(filename);
+    showSide(m, u);
     if (persistMedia) {
       if (unit === 0) persistLastFile(data, filename);
       persistDisk(unit, data, filename, m.kind);
@@ -232,6 +285,18 @@ function syncMediaFromMachine(m: Machine): void {
   if (disks) {
     DISK_UNITS.forEach((u, unit) => {
       const drive = disks.drives.find(d => d.id === u.id);
+      showSide(m, u);
+      if (unit === 0 && m.descriptor.ui.bootDisk) {
+        // The snapshot decides what is in drive 0 now. An unnamed disk there is
+        // the hidden boot disk it was saved with, which stays hidden.
+        bootDiskPhantom = drive !== undefined && drive.loaded && drive.mediaName === '';
+        if (bootDiskPhantom) {
+          u.setInfo(null);
+          u.setName('');
+          clearDisk(unit, m.kind);
+          return;
+        }
+      }
       const saved = drive?.loaded ? disks.save(u.id) : null;
       u.setInfo(drive?.loaded ? disks.image?.(u.id) ?? null : null);
       u.setName(drive?.loaded ? drive.mediaName : '');
@@ -242,9 +307,26 @@ function syncMediaFromMachine(m: Machine): void {
   }
   const tape = m.services.tape;
   if (!tape) return;
-  const cas = tape.loaded ? tape.stashState()?.casData : undefined;
-  if (cas) {
-    reflectInstantCassette(cas, tape.name);
+  const state = tape.loaded ? tape.stashState() : null;
+  if (state?.casData) {
+    reflectInstantCassette(state.casData, tape.name);
+  } else if (state?.blocks?.length) {
+    // A pulse deck holds the tape as blocks, not as the file it came from. One
+    // the snapshot left alone is still the persisted one; any other cannot be
+    // persisted, so at least the old one must not come back on a reload.
+    const fileOf = (name: string): string => name.replace(/^.*[\\/]/, '');
+    const same = fileOf(tape.name) === fileOf(tapeName());
+    batch(() => {
+      setTapeLoaded(true);
+      if (!same) setTapeName(tape.name);
+      setTapeBlocks([...tape.rawBlocks]);
+      setCasBlocks([]);
+      setCasPosition(-1);
+      setTapePosition(tape.position);
+      setTapePaused(tape.paused);
+      setTapePlaying(tape.playing);
+    });
+    if (!same) clearTape(m.kind);
   } else {
     batch(() => {
       setTapeLoaded(false);
@@ -299,40 +381,28 @@ async function handleZip(data: Uint8Array, filename: string, unit: number | unde
 
 // ── Download / save ────────────────────────────────────────────────────────
 
-/** Save the running CPC as a `.SNA` (v2 = flat, v3 = RLE-compressed). The
- *  Load/Save pane offers this only when the descriptor names the entry. */
-export function saveCpcSnapshot(version: 2 | 3): void {
+/**
+ * Save the running machine's snapshot in one of its formats.
+ *
+ * `format` is a token from one of the machine's `SnapshotService.formats()`
+ * entries: `save` if the entry names one (the CPC's '2'/'3'), else its `ext`.
+ * `ext` is the file extension to name the download with (the same format entry's
+ * `ext`), so the CPC's version tokens still download as `.sna`. The service owns
+ * how to serialise the format, so the shell needs no per-machine knowledge of
+ * which formats exist or what to call them.
+ */
+export async function saveSnapshot(format: string, ext: string = format): Promise<void> {
   const m = machine;
-  const cpcSnapshots = m?.descriptor.ui.saveMenu.includes('snapshot-sna-v2')
-    ? m.services.snapshots
-    : null;
-  if (!m || !cpcSnapshots) { setStatus('No CPC running'); return; }
+  const snapshots = m?.services.snapshots;
+  if (!m || !snapshots) { setStatus('No machine running'); return; }
 
   const wasPaused = emulationPaused();
   if (!wasPaused) m.stop();
-  try {
-    const data = (cpcSnapshots as unknown as { saveSna(v: 2 | 3): Uint8Array }).saveSna(version);
-    downloadFile(data, `zx84-${m.model}.sna`);
-  } finally {
-    if (!wasPaused) m.start();
-  }
-  setStatus(`Saved zx84-${m.model}.sna (v${version})`);
-}
-
-/** Save the running machine's snapshot in `format` (an extension its
- *  snapshot service saves: 'szx', 'z80', 'a8state', 'acestate', …). */
-export async function saveSnapshot(format: string = 'szx'): Promise<void> {
-  const snapshots = machine?.services.snapshots;
-  if (!machine || !snapshots) { setStatus('No machine running'); return; }
-
-  const wasPaused = emulationPaused();
-  if (!wasPaused) machine.stop();
-  const model = currentModel() as SpectrumModel;
-  const filename = `zx84-${model}.${format}`;
+  const filename = `zx84-${currentModel()}.${ext.replace(/^\./, '')}`;
   try {
     downloadFile(await snapshots.save(format), filename);
   } finally {
-    if (!wasPaused) machine.start();
+    if (!wasPaused) m.start();
   }
   setStatus(`Saved ${filename}`);
 }
@@ -505,6 +575,12 @@ const DISK_UNITS: readonly DiskUnitSignals[] = [
   { id: 'd', setInfo: setCurrentDiskInfoD, name: currentDiskNameD, setName: setCurrentDiskNameD },
 ];
 
+/** Show which side of its disk drive `u` is reading. A disk always goes in
+ *  side A up, so this follows every insert, not only a flip. */
+function showSide(m: Machine, u: DiskUnitSignals): void {
+  u.setSide?.(m.services.disks?.drives.find(d => d.id === u.id)?.side ?? 0);
+}
+
 /** One built-in drive's contents, carried across a machine rebuild. */
 export interface CarriedDisk {
   readonly id: string;
@@ -519,12 +595,15 @@ export interface CarriedDisk {
  * and a PCW8512 differ in RAM and drive count, not in what a disc is — and
  * ejecting them is never what was meant. Switching to another machine is a
  * different story, so the caller restores only when the kind is unchanged.
+ * The hidden boot disk is not the user's and may be the wrong one for the new
+ * model: the rebuilt machine fetches its own.
  */
 export function captureBuiltinDisks(): CarriedDisk[] {
   const disks = machine?.services.disks;
   if (!disks) return [];
   const out: CarriedDisk[] = [];
   for (const u of DISK_UNITS) {
+    if (u.id === 'a' && bootDiskPhantom) continue;
     if (!disks.drives.some(d => d.id === u.id)) continue;
     const image = disks.image?.(u.id) ?? null;
     if (!image) continue;
@@ -536,15 +615,18 @@ export function captureBuiltinDisks(): CarriedDisk[] {
 /** Put `carried` back into the rebuilt machine's drives, and back on the pane.
  *  Drives the new model has not got (the 8512's B: on an 8256) are dropped. */
 export function restoreBuiltinDisks(carried: readonly CarriedDisk[]): void {
-  const disks = machine?.services.disks;
-  if (!disks) return;
+  const m = machine;
+  const disks = m?.services.disks;
+  if (!m || !disks) return;
   for (const c of carried) {
     if (!disks.drives.some(d => d.id === c.id)) continue;
     const u = DISK_UNITS.find(x => x.id === c.id);
     if (!u) continue;
     disks.insert(c.id, c.image, c.name);
+    if (c.id === 'a') bootDiskPhantom = false;   // it takes the hidden boot disk's place
     u.setInfo(disks.image?.(c.id) ?? null);
     u.setName(c.name);
+    showSide(m, u);
   }
 }
 
@@ -644,8 +726,25 @@ export function insertBlankDisk(image: DskImage, name: string, unit: number): vo
   if (!machine || !disks || !u) return;
   disks.insert(u.id, image, name);
   if (unit === 0) bootDiskPhantom = false;   // a real disk now occupies drive 0
+  let file = name;
+  if (machine.descriptor.ui.persistMedia) {
+    // Persist it like any other disk, or a reload would bring back whatever was
+    // in the drive before. It is read back as a file, so it needs a file's name:
+    // the menu's label ("Blank 720K DS/80T") with the format's extension.
+    const saved = disks.save(u.id);
+    if (saved) {
+      const ext = saved.name.slice(saved.name.lastIndexOf('.'));
+      const stem = name.toLowerCase().endsWith(ext.toLowerCase()) ? name.slice(0, -ext.length) : name;
+      file = `${stem.replace(/[\\/]/g, ' ')}${ext}`;
+      if (file !== name) disks.insert(u.id, image, file);
+      persistDisk(unit, saved.data, file, machine.kind);
+    } else {
+      clearDisk(unit, machine.kind);
+    }
+  }
   u.setInfo(image);
-  u.setName(name);
+  u.setName(file);
+  showSide(machine, u);
 }
 
 // ── Hidden default boot disk ──────────────────────────────────────────────
@@ -730,6 +829,15 @@ export function setEinsteinXtalDosEnabled(on: boolean): void {
   void applyBootDisk();
 }
 
+/** Toggle the TRS-80's "LDOS" hardware option and apply it immediately: the
+ *  system disk goes into an empty drive :0 (or comes out again). */
+export function setTrs80LdosEnabled(on: boolean): void {
+  settings.setTrs80Ldos(on);
+  settings.persistSetting('trs80-ldos', on ? 'on' : 'off');
+  machine?.services.disks?.setBootDiskEnabled?.(on);
+  void applyBootDisk();
+}
+
 /**
  * Flip a combined "flippy" disk in drive `unit` (0 = A:, 1 = B:) to its other side.
  */
@@ -768,6 +876,7 @@ export function loadDiskToUnit(data: Uint8Array, filename: string, unit: number)
     if (unit === 0) bootDiskPhantom = false;
     u.setInfo(image);
     u.setName(filename);
+    showSide(machine, u);
     if (machine.descriptor.ui.persistMedia) {
       if (unit === 0) persistLastFile(data, filename);
       persistDisk(unit, data, filename, machine.kind);
@@ -910,6 +1019,7 @@ export async function restoreMedia(): Promise<void> {
       if (machine !== m || !result?.ok || result.target !== id) continue;
       u.setInfo(disks.image?.(id) ?? null);
       u.setName(disk.name);
+      showSide(m, u);
     }
 
     await restorePeripheralDrives(disks);

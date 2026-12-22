@@ -17,13 +17,13 @@ import {
 } from './deck-layout.ts';
 
 const PITCH = 46;
-const CAP = 41;
-const KEY_H = 39;
+const CAP = 44;
+const KEY_H = 42;
 const MARGIN = 12;
 const TOP = 18;
 const ROW_PITCH = 44;
-const SPACE_GAP = 2;
-const SPACE_H = 40;
+const SPACE_GAP = 0;
+const SPACE_H = 42;
 const BOTTOM = 14;
 
 const ROW_GAP = PITCH - CAP;
@@ -57,10 +57,10 @@ const SPACE_W = 8 * PITCH - ROW_GAP;
 
 /** Right of the space bar, level with its top edge. */
 export const DECK_BADGE_BOX: SceneBox = {
-  x: SPACE_X + SPACE_W + 8,
-  y: SPACE_Y,
-  width: TOP_RIGHT - (SPACE_X + SPACE_W + 8) + 2,
-  height: SPACE_H,
+  x: SPACE_X + SPACE_W + 27,
+  y: SPACE_Y + (SPACE_H - 13.6) / 2,
+  width: 108,
+  height: 13.6,
 };
 
 export interface PlacedDeckKey {

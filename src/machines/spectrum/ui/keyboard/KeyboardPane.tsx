@@ -18,6 +18,7 @@ import { currentModel } from '@/state/machine-state.ts';
 import { machineDescriptor } from '@/state/machine-caps.ts';
 import { is128kClass, isTimex2068Class } from '@/machines/spectrum/models.ts';
 import { Block, useKeyboard, type KeyboardController, type LatchMode } from './keyboard-common.tsx';
+import { SinclairWordmark } from '@/machines/shared/ui/sinclair-lettering.tsx';
 import { KeyboardPlus } from './KeyboardPlus.tsx';
 import { KeyboardTc2048, KeyboardTs2068 } from './KeyboardTc2048.tsx';
 import { sparseKeyboardFace } from './plus2-legends.ts';
@@ -177,6 +178,37 @@ function RubberKey(props: { placed: PlacedRubberKey<KeyDef>; kbd: KeyboardContro
   );
 }
 
+/** Case above and to the right of the keys. */
+const CASE_TOP = 56;
+const CASE_RIGHT = 22;
+/** Each stripe's width along a row of keys, and how far they lean for each unit down. */
+const STRIPE = 11;
+const LEAN = 0.4;
+
+/** The four stripes, from the right-hand edge down behind ENTER and SPACE. */
+function Stripes() {
+  const width = RUBBER_SCENE.width + CASE_RIGHT;
+  const height = CASE_TOP + RUBBER_SCENE.height;
+  const foot = width - 106;
+  const top = height - (width - foot) / LEAN;
+  const clip = `M0 0H${width}V${height}H0Z`;
+  return (
+    <SceneElement box={{ x: 0, y: 0, width, height }} class="kbd-rainbow">
+      <svg viewBox={`0 0 ${width} ${height}`}>
+        <clipPath id="kbd-rainbow-case"><path d={clip} /></clipPath>
+        <g clip-path="url(#kbd-rainbow-case)">
+          <For each={['#d8322a', '#f2cb30', '#3fae49', '#35a9d6']}>
+            {(colour, i) => {
+              const x = foot + i() * STRIPE;
+              return <path fill={colour} d={`M${x} ${height}L${x + width - foot} ${top}h${STRIPE}L${x + STRIPE} ${height}Z`} />;
+            }}
+          </For>
+        </g>
+      </svg>
+    </SceneElement>
+  );
+}
+
 function KeyboardRubber() {
   const kbd = useKeyboard();
   const rows = () => buildKeyRows(machineDescriptor().locale);
@@ -188,6 +220,20 @@ function KeyboardRubber() {
         height={RUBBER_SCENE.height}
         unit={RUBBER_SCENE.unit}
         class="kbd-bezel"
+        surround={{
+          top: CASE_TOP, right: CASE_RIGHT,
+          trim: (
+            <>
+              <Stripes />
+              <SceneElement box={{ x: 14, y: 6, width: 240, height: 31.5 }} class="case-badge rubber-badge">
+                <SinclairWordmark colour="#26292d" moulded />
+              </SceneElement>
+              <SceneElement box={{ x: 14, y: 40, width: 180, height: 14 }} class="case-badge rubber-badge">
+                <b>ZX Spectrum</b>
+              </SceneElement>
+            </>
+          ),
+        }}
         label="ZX Spectrum rubber keyboard"
       >
         <For each={keys()}>{(placed) => <RubberKey placed={placed} kbd={kbd} />}</For>

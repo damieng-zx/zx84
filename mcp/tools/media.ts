@@ -7,12 +7,13 @@ import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { state, initMachine } from '../state.ts';
 import {
   activeSpectrum, activeCpc, activeFdc, zx8x16kRam, zx81MemotechHrg, zx81QuickSilvaHrg,
-  zx81Udg128Ram, zx81UdgRam, zx81WrxHires,
+  zx81Udg128Ram, zx81UdgRam, zx81WrxHires, mcpDiskRealTiming, setMcpDiskRealTiming,
 } from '../concrete.ts';
 import { text, formatHexDump } from '../format.ts';
 import { loadMediaInto, mountMediaBytes } from '../loader.ts';
 import { loadFileInto, mountAndArm, runLoadVerdict } from '../spectrum-loader.ts';
 import { fdcLog } from '../fdc-log.ts';
+import { formatDiskProfile } from '../disk-profile.ts';
 import { unzip } from '../../src/media/zip.ts';
 import { CACHE_DIR } from '../rom-fetch.ts';
 import { checkPathAllowed } from '../paths.ts';
@@ -237,7 +238,7 @@ export function register(server: McpServer): void {
       // 6. Mount + boot. Snapshots and peripheral media use the path-based
       // loader: it handles SZX banking and enables the +D/Interface 1 ROM before
       // mounting. Tapes/disks mount + arm the auto-boot trap like the UI.
-      if (plan.boot === 'snapshot' || plan.boot === 'peripheral' || plan.boot === 'trdos') {
+      if (plan.boot === 'snapshot' || plan.boot === 'peripheral' || plan.boot === 'trdos' || plan.boot === 'plusd') {
         fs.mkdirSync(CACHE_DIR, { recursive: true });
         const tmp = path.join(CACHE_DIR, `library-${path.basename(innerName)}`);
         fs.writeFileSync(tmp, data);
@@ -246,6 +247,11 @@ export function register(server: McpServer): void {
           // A Beta disk boots through TR-DOS: reset, then type RANDOMIZE USR 15616 / RUN.
           activeSpectrum()!.reset();
           activeSpectrum()!.armBootTrap('trdos');
+        } else if (plan.boot === 'plusd') {
+          // A +D disk boots by typing RUN: G+DOS from the disk (or the fallback
+          // system file), then its AUTO file.
+          activeSpectrum()!.reset();
+          activeSpectrum()!.armBootTrap('plusd');
         }
       } else {
         lines.push(mountAndArm(activeSpectrum()!, data, innerName, plan.boot));
@@ -256,7 +262,7 @@ export function register(server: McpServer): void {
       //    self-starting, no loader to poll) just runs the frames.
       if (frames > 0) {
         const spec = activeSpectrum()!;
-        if (plan.boot === 'snapshot' || plan.boot === 'rom' || plan.boot === 'peripheral' || plan.boot === 'trdos') {
+        if (plan.boot === 'snapshot' || plan.boot === 'rom' || plan.boot === 'peripheral' || plan.boot === 'trdos' || plan.boot === 'plusd') {
           const ran = spec.runUntil(frames);
           lines.push(`Ran ${ran}/${frames} frame(s). PC=${h16(spec.cpu.pc)} T=${spec.cpu.tStates}`);
         } else {
@@ -507,6 +513,37 @@ export function register(server: McpServer): void {
         }
       }
       return text(lines.join('\n'));
+    },
+  );
+
+  server.registerTool(
+    'disk_timing',
+    { description: 'Report or set realistic floppy timing for the built-in drives (+3). "instant" (the default) finishes every FDC command at once; "real" runs the uPD765A on mechanical time: Specify step rate, head settle and load, the disc turning to each sector at 300 rpm, 32 µs per byte, two index pulses for a missing sector, real overruns. Use disk_profile to see where the time went.', inputSchema: {
+      mode: z.enum(['instant', 'real']).optional().describe('Set the mode; omit to report it'),
+    } },
+    async ({ mode }) => {
+      const disks = state.spec.services.disks;
+      if (!disks?.setRealTiming) return text(`Realistic disk timing is not available on ${state.model.toUpperCase()} (needs a +3).`);
+      if (mode) {
+        setMcpDiskRealTiming(mode === 'real');
+        disks.setRealTiming(mode === 'real');
+        disks.timingProfile?.(true);
+      }
+      return text(`Disk timing: ${mcpDiskRealTiming() ? 'real' : 'instant'}`);
+    },
+  );
+
+  server.registerTool(
+    'disk_profile',
+    { description: 'Where the built-in drives spent their time under realistic timing (disk_timing real): seek, settle, head load, spin-up, rotational waits, transfer, missing-sector waits, CPU time between commands, and sectors missed by less than a quarter turn with how late each was. Times are emulated, in milliseconds.', inputSchema: {
+      reset: z.boolean().default(false).describe('Start a fresh measurement after this report'),
+    } },
+    async ({ reset }) => {
+      const disks = state.spec.services.disks;
+      if (!disks?.timingProfile) return text(`No realistic disk timing on ${state.model.toUpperCase()} (needs a +3).`);
+      const p = disks.timingProfile(reset);
+      if (!p) return text('Realistic disk timing is off: call disk_timing with mode "real" first.');
+      return text(formatDiskProfile(p));
     },
   );
 

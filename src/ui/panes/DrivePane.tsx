@@ -21,17 +21,19 @@ import { currentModel } from '@/state/machine-state.ts';
 import {
   diskSoundA, setDiskSoundA, diskSoundB, setDiskSoundB,
   writeProtectA, setWriteProtectA, writeProtectB, setWriteProtectB,
-  driveBForceReady, setDriveBForceReady,
+  driveBForceReady, setDriveBForceReady, diskRealTiming, setDiskRealTiming,
   diskSoundC, setDiskSoundC, diskSoundD, setDiskSoundD,
   writeProtectC, setWriteProtectC, writeProtectD, setWriteProtectD,
-  plusDEnabled, betaDiskEnabled, lynxFdc, bbcDiskSystem, msxFloppy, apple2Disk2, tapeTurbo, setTapeTurbo,
+  plusDEnabled, betaDiskEnabled, tapeTurbo, setTapeTurbo,
   persistSetting, resetSettingsGroup, driveCountFor, setDriveCountFor, driveModelsFor,
 } from '@/store/settings.ts';
-import { isPlusDCapable, isBetaDiskCapable, hasBuiltinBetaDisk, isLynxModel, isBbcModel, isMsxModel, isApple2Model } from '@/models.ts';
+import { isPlusDCapable, isBetaDiskCapable, hasBuiltinBetaDisk } from '@/models.ts';
 import { machineCaps, machineDescriptor } from '@/state/machine-caps.ts';
 import { DISK_FORMATS, formatLabel, createBlankDisk } from '@/media/floppy/dsk.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { createBlankHfe } from '@/media/floppy/hfe.ts';
+import { formattedDragonDisk } from '@/media/floppy/dragon-disk.ts';
+import { blankCocoDisk, formattedCocoDisk } from '@/media/floppy/coco-disk.ts';
 import { blankC64Disk, blankC64Disk71, c64DiskImage } from '@/media/floppy/c64-disk.ts';
 import { blankD81 } from '@/media/floppy/c64-d81.ts';
 import { blankLdfDisk } from '@/media/floppy/ldf-image.ts';
@@ -97,6 +99,9 @@ function DiskInfo(props: {
   /** Show the global "Turbo while loading" toggle in this drive's menu (+3 /
    *  CPC drives, whose FDC reads engage disk turbo). */
   showTurbo?: boolean;
+  /** Show the global "Realistic timing" toggle (machines with
+   *  `ui.diskTiming`: the drives can run on mechanical time). */
+  showRealTiming?: boolean;
   /** On a group's first drive: the "Drive count" sub-menu (1..max fitted). */
   driveCount?: { max: number; current: number; onChange: (count: number) => void };
   /** Machines whose drives are set up one at a time: this drive's Model
@@ -110,6 +115,7 @@ function DiskInfo(props: {
     onRemove?: () => void;
   };
 }) {
+  const unitLabel = () => props.label.replace(/^drive /i, '');
   return (
     <div class="disk-section">
       <div class="drive-header">
@@ -122,7 +128,7 @@ function DiskInfo(props: {
         </span>
         <DropDownMenuButton
           icon={<HiOutlineDocumentPlus />}
-          title={`New disk in drive ${props.label}`}
+          title={`New disk in drive ${unitLabel()}`}
           size="sm"
           items={props.newItems}
           onSelect={(value) => props.onNewDisk(value)}
@@ -130,7 +136,7 @@ function DiskInfo(props: {
         <button
           class="btn btn-sm ddmenu-btn"
           classList={{ 'btn-dirty': props.status.dirty }}
-          title={props.status.dirty ? `Save drive ${props.label} (unsaved changes)` : `Save drive ${props.label}`}
+          title={props.status.dirty ? `Save drive ${unitLabel()} (unsaved changes)` : `Save drive ${unitLabel()}`}
           disabled={!props.diskInfo}
           onClick={() => props.onSave()}
         >
@@ -138,7 +144,7 @@ function DiskInfo(props: {
         </button>
         <DropDownMenuButton
           icon={<HiOutlineEllipsisVertical />}
-          title={`Drive ${props.label} options`}
+          title={`Drive ${unitLabel()} options`}
           size="sm"
           items={[
             { value: 'sound', label: 'Drive sounds', checked: props.soundEnabled },
@@ -149,6 +155,9 @@ function DiskInfo(props: {
             ...(props.showTurbo
               ? [{ value: '__sep', label: '', separator: true },
                  { value: 'turbo', label: 'Turbo while loading', checked: tapeTurbo() }]
+              : []),
+            ...(props.showRealTiming
+              ? [{ value: 'real-timing', label: 'Realistic timing', checked: diskRealTiming() }]
               : []),
             ...(props.driveCount
               ? [{ value: '__sep-count', label: '', separator: true },
@@ -179,6 +188,11 @@ function DiskInfo(props: {
             else if (value === 'wp') props.onToggleWriteProtect();
             else if (value === 'force-ready') props.onToggleForceReady?.();
             else if (value.startsWith('count-')) props.driveCount?.onChange(parseInt(value.slice(6), 10));
+            else if (value === 'real-timing') {
+              setDiskRealTiming(!diskRealTiming());
+              persistSetting('disk-real-timing', diskRealTiming() ? 'on' : 'off');
+              machine?.services.disks?.setRealTiming?.(diskRealTiming());
+            }
             else if (value === 'turbo') {
               setTapeTurbo(!tapeTurbo());
               persistSetting('tape-turbo-load', tapeTurbo() ? 'on' : 'off');
@@ -261,7 +275,7 @@ const LYNX_NEW_ITEMS = [
   { value: 'ldf', label: 'LDF image', children: LYNX_GEOMETRIES.map((g, i) => ({ value: `ldf-${i}`, label: g.label })) },
 ];
 
-// The BBC saves raw Acorn DFS sector dumps (10 � 256-byte sectors), so its
+// The BBC saves raw Acorn DFS sector dumps (10 × 256-byte sectors), so its
 // drives offer blank DFS discs: .ssd single sided, .dsd double sided.
 const DFS_GEOMETRIES = [
   { label: 'Blank 100K SS/40T', tracks: 40, sides: 1 },
@@ -305,6 +319,23 @@ const C64_D81_NEW_ITEMS = [
   { value: 'd81-0', label: 'Blank 800K D81 (formatted)' },
 ];
 
+// CoCo disks are JVC sector dumps (.dsk); the FD-500's drives are 35-track
+// single-sided 5¼". A disk can come out of the box (DSKINI formats it) or
+// already formatted, as DSKINI0 leaves one.
+const VDK_NEW_ITEMS = [
+  { value: 'vdk', label: 'VDK image', children: [
+    { value: 'vdk-formatted', label: 'Blank 180K SS/40T (DragonDOS)' },
+    { value: 'vdk-unformatted', label: 'Blank disk (use DSKINIT)' },
+  ] },
+];
+
+const COCO_NEW_ITEMS = [
+  { value: 'coco', label: 'JVC image', children: [
+    { value: 'coco-formatted', label: 'Blank 156K SS/35T (formatted)' },
+    { value: 'coco-unformatted', label: 'Blank 156K SS/35T (unformatted)' },
+  ] },
+];
+
 // MSX-DOS disks are saved as raw .dsk sector dumps; the blank set is the
 // 3.5" pair a 1DD/2DD MSX1 drive formats, each with a valid FAT12 volume.
 const MSX_BLANKS = [
@@ -334,6 +365,10 @@ function blankForValue(value: string): { image: DskImage; label: string } | null
       label: `Blank ${ldf.tracks === 40 ? '200K' : '800K'}`,
     };
   }
+  if (value === 'vdk-formatted') return { image: formattedDragonDisk(), label: 'blank.vdk' };
+  if (value === 'vdk-unformatted') return { image: blankCocoDisk(), label: 'blank.vdk' };
+  if (value === 'coco-formatted') return { image: formattedCocoDisk(), label: 'blank.dsk' };
+  if (value === 'coco-unformatted') return { image: blankCocoDisk(), label: 'blank.dsk' };
   if (value.startsWith('msx-')) {
     const g = MSX_BLANKS[parseInt(value.slice(4))];
     return g ? { image: blankMsxDisk(g.id), label: g.label } : null;
@@ -436,17 +471,13 @@ export function DrivePane() {
   // The Beta Disk (drives A:/B:) is mutually exclusive with the +D and reuses
   // the same C/D drive-state signals; only the label and FDC differ.
   const betaDiskActive = () => (betaDiskEnabled() || hasBuiltinBetaDisk(currentModel())) && isBetaDiskCapable(currentModel());
-  // Machines with a built-in floppy controller (Spectrum +3, disk CPCs, Einstein).
-  // The Lynx's FD1793 is a Hardware-pane toggle, so its drives only count when
-  // the interface is actually fitted; likewise the BBC's disc interface can be
-  // set to "none"; the Apple II's Disk ][ controller card is a Hardware-pane option.
+  // Machines with a built-in floppy controller (Spectrum +3, disk CPCs, Einstein,
+  // Lynx FD1793, BBC disc interface, MSX interface, Apple II Disk ][). Which of
+  // them are only fitted as an add-on is the descriptor's `requires` gate, so the
+  // pane never has to know which machine it is showing.
   const builtinDisk = () =>
     machineCaps().builtinDisk
-    && settingEnabled(machineCaps().requires?.builtinDisk)
-    && !(isLynxModel(currentModel()) && !lynxFdc())
-    && !(isBbcModel(currentModel()) && bbcDiskSystem() === 'none')
-    && !(isMsxModel(currentModel()) && !msxFloppy())
-    && !(isApple2Model(currentModel()) && !apple2Disk2());
+    && settingEnabled(machineCaps().requires?.builtinDisk);
   // The Lynx's FD1793 addresses four drives; everything else here has two.
   const builtinFourDrives = () =>
     builtinDisk() && (machineCaps().builtinDrives ?? 2) > 2;
@@ -488,8 +519,7 @@ export function DrivePane() {
       void switchModel(currentModel());
     },
   };
-  // The built-in drives' blank-disk menu is the machine's own disk format: the
-  // Lynx accepts .ldf, the BBC .ssd, everything else here uses the +3 DSK/HFE set.
+  // Use each drive's preferred blank format when extensions overlap.
   const builtinDiskItems = (unit = 0) => {
     const accepts = machine?.services.media.accepts() ?? [];
     // The 64's drives are a 1541, 1571 or 1581 each, with a disk format of its own.
@@ -499,6 +529,9 @@ export function DrivePane() {
     if (model === '1541') return C64_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ldf')) return LYNX_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ssd')) return DFS_NEW_ITEMS;
+    const format = machine?.services.disks?.blankDiskFormat;
+    if (format === 'vdk') return VDK_NEW_ITEMS;
+    if (format === 'jvc') return COCO_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.dmk')) return MSX_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.adl')) return ADFS_NEW_ITEMS;
     // .img is a FAT sector dump, unless .mgt is taken too (then it is the +D's MGT).
@@ -525,6 +558,7 @@ export function DrivePane() {
       if (disks) {
         disks.setWriteProtect('a', false); disks.setWriteProtect('b', false);
         disks.setForceReady?.('b', false);
+        disks.setRealTiming?.(false);
         if (builtinFourDrives()) { disks.setWriteProtect('c', false); disks.setWriteProtect('d', false); }
         disks.setWriteProtect('plusd:0', false); disks.setWriteProtect('plusd:1', false);
         disks.setWriteProtect('beta:0', false); disks.setWriteProtect('beta:1', false);
@@ -541,6 +575,7 @@ export function DrivePane() {
           side={diskSideA()}
           onFlip={() => flipDisk(0)}
           showTurbo
+          showRealTiming={machineCaps().diskTiming}
           driveCount={driveSetupModels() ? undefined : countMenu(builtinMax(), builtinCount())}
           driveSetup={driveSetupFor(0)}
           newItems={builtinDiskItems(0)}
@@ -573,6 +608,7 @@ export function DrivePane() {
           side={diskSideB()}
           onFlip={() => flipDisk(1)}
           showTurbo
+          showRealTiming={machineCaps().diskTiming}
           driveSetup={driveSetupFor(1)}
           newItems={builtinDiskItems(1)}
           onNewDisk={(value) => {

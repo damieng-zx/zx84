@@ -11,6 +11,7 @@
  */
 
 import { createRoot, createSignal, onCleanup } from 'solid-js';
+import type { MountedPicture } from '@/machines/machine.ts';
 
 const current = () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
 
@@ -48,3 +49,9 @@ export const devicePixelRatio = _devicePixelRatio[0];
 export function cssDisplayScale(scale: number, dpr = devicePixelRatio()): number {
   return scale / dpr;
 }
+
+/** The picture in the viewer over the screen (a GigaScreen image a mount
+ *  decoded), or null when it is closed. */
+const _viewedPicture = createSignal<MountedPicture | null>(null);
+export const viewedPicture = _viewedPicture[0];
+export const setViewedPicture = _viewedPicture[1];

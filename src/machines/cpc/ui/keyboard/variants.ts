@@ -38,13 +38,16 @@ export function cpcKeyMain(key: CpcKeyDef, variant: CpcKeyboardVariant): string 
 const CLASSIC_BARE_CAPS = new Set(['open-bracket', 'close-bracket']);
 
 /**
- * The 464 and 664 printed their bracket caps bare; the 6128 added the braces.
+ * The 464 printed its bracket caps bare; photographs of the 664 and the 6128
+ * show the braces over them. The backslash's grave accent came later still: the
+ * 664 prints the slash alone, the 6128 and the Plus have both.
  */
 export function cpcKeyShift(
   key: CpcKeyDef,
   variant: CpcKeyboardVariant,
 ): string | undefined {
-  if (variant !== 'cpc6128' && CLASSIC_BARE_CAPS.has(key.id)) return undefined;
+  if (variant === 'cpc464' && CLASSIC_BARE_CAPS.has(key.id)) return undefined;
+  if (key.id === 'backslash' && variant === 'cpc6128') return '`';
   return key.shift;
 }
 

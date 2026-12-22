@@ -9,7 +9,7 @@
  */
 
 import { baseName, saveHfeOr } from '@/machines/shared/disk-save.ts';
-import type { DiskService, DriveDescriptor, DriveMedia } from '@/machines/machine.ts';
+import type { DiskService, DiskTimingProfile, DriveDescriptor, DriveMedia } from '@/machines/machine.ts';
 import type { Spectrum } from '@/machines/spectrum/spectrum.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { serializeDSK } from '@/media/floppy/dsk.ts';
@@ -30,7 +30,7 @@ export class SpectrumDiskService implements DiskService {
   get drives(): readonly DriveDescriptor[] {
     const s = this.s;
     const out: DriveDescriptor[] = [];
-    const motorUnit = s.fdc.motorOn ? s.fdc.currentUnit & 1 : -1;
+    const motorUnit = s.fdc.motorOn ? s.fdc.currentDrive & 1 : -1;
     if (s.variant.hasFDC) {
       for (let u = 0; u < s.driveCount; u++) {
         out.push({
@@ -39,6 +39,7 @@ export class SpectrumDiskService implements DiskService {
           loaded: s.fdc.getDiskImage(u) !== null,
           mediaName: this.names.get(u === 0 ? 'a' : 'b') ?? '',
           writeProtected: s.fdc.writeProtect[u],
+          side: s.fdc.flipSide[u],
           motorOn: motorUnit === u,
         });
       }
@@ -180,6 +181,19 @@ export class SpectrumDiskService implements DiskService {
     if (id.startsWith('plusd:')) return s.mgtPlusD.fdc.getDiskImage(Number(id.slice(6)));
     if (id.startsWith('beta:')) return s.betaDisk.fdc.getDiskImage(Number(id.slice(5)));
     return null;
+  }
+
+  /** Realistic uPD765A timing for A:/B: (the +D and Beta Disk stay instant). */
+  setRealTiming(on: boolean): void {
+    this.s.fdc.timing = on ? 'real' : 'instant';
+  }
+
+  timingProfile(reset = false): DiskTimingProfile | null {
+    const fdc = this.s.fdc;
+    if (fdc.timing !== 'real') return null;
+    const p = fdc.profile;
+    if (reset) fdc.resetProfile();
+    return p;
   }
 
   /** Force the uPD765A drive-ready line on regardless of media (drive B mod). */

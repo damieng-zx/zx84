@@ -19,7 +19,7 @@
 import { Z80 } from '@/cores/z80.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
+import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
@@ -55,6 +55,8 @@ import {
   buildHostFsRom, HostFileBundle, HostFsHandler, type HostFsRegs,
 } from './hostfs.ts';
 import { wireEnterprisePortIO } from './io.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { enterpriseChips } from './chip-dump.ts';
 import { enterpriseDescriptor } from './descriptor.ts';
 import { createEnterpriseServices, type EnterpriseServices } from './services/index.ts';
 
@@ -209,6 +211,7 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
     this.exdosWanted = view.get('enterprise-exdos', true);
     this.driveCount = resolveDriveCount(view, 'enterprise', EP_MAX_DRIVES);
     this.setExdosFitted(this.exdosWanted);
+    restoreWriteProtect(this.services.disks, view, 4);
     if (!this.exdosWanted) return [];
     return [{
       cacheKey: 'enterprise-exdos-13',
@@ -491,6 +494,9 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
   }
 
   // ── Debug SPI ──────────────────────────────────────────────────────────
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return enterpriseChips(this); }
 
   /** Execution trace: BaseMachine's startTrace/stopTrace drive it and
    *  beforeInsn/afterInsn feed it (debug/z80/trace.ts). */

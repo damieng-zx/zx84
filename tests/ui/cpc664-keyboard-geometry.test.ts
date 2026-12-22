@@ -49,7 +49,7 @@ describe('CPC 664 keyboard scene geometry', () => {
 
     expect(rightEdge('del')).toBe(rightEdge('shift-right'));
     expect(rightEdge('return')).toBe(rightEdge('shift-right'));
-    expect(byId('del').x - rightEdge('clr')).toBe(4);
+    expect(byId('del').x - rightEdge('clr')).toBe(2);
   });
 
   it('shapes ENTER as an inverted L beside the bracket caps', () => {
@@ -58,11 +58,11 @@ describe('CPC 664 keyboard scene geometry', () => {
     const rightEdge = (id: string) => byId(id).box.x + byId(id).box.width;
     const enter = byId('return');
 
-    expect(enter.box.x).toBe(rightEdge('open-bracket') + 4);
+    expect(enter.box.x).toBe(rightEdge('open-bracket') + 2);
     const notch = Number(
       /100% 100%, ([\d.]+)%/.exec(enter.hitClip ?? '')![1]);
     const lowerArmLeft = enter.box.x + (notch / 100) * enter.box.width;
-    expect(lowerArmLeft).toBeCloseTo(rightEdge('close-bracket') + 4, 0);
+    expect(lowerArmLeft).toBeCloseTo(rightEdge('close-bracket') + 2, 0);
   });
 
   it('spans the space bar from X to slash with a single-unit CTRL', () => {

@@ -16,7 +16,7 @@
 
 import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
-import { TapeDeck, TAPE_REF_HZ } from '@/media/tape/tap.ts';
+import { TapeDeck } from '@/media/tape/tap.ts';
 import { LoaderDetector } from '@/media/tape/loader-detector.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
@@ -40,6 +40,8 @@ import { crc32, type StateReader, type StateWriter } from '@/machines/shared/sta
 import type { AceSnapshot } from './snapshots/ace-snapshot.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { aceChips } from './chip-dump.ts';
 import {
   ACE_CPU_CLOCK, ACE_T_PER_FRAME, ACE_T_PER_LINE, ACE_LINES_PER_FRAME, ACE_ACTIVE_LINES,
   ACE_INT_LENGTH_T, ACE_SCREEN_WIDTH, ACE_SCREEN_HEIGHT,
@@ -122,9 +124,6 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
     this.keyboard = new AceKeyboard();
     this.ula = new AceUla(this.keyboard);
     this.tape = new TapeDeck(ACE_CPU_CLOCK);
-    // TAP/TZX pulse lengths are 3.5MHz-referenced; scale them to the Ace's
-    // 3.25 MHz clock (same treatment as the CPC/Einstein/Lynx decks).
-    this.tape.pulseScale = ACE_CPU_CLOCK / TAPE_REF_HZ;
     this.ay = new AY3891x(ACE_CPU_CLOCK, 48000, 'ABC');
     this.audio = new Audio();
     this.mixer = new AudioMixer(ACE_CPU_CLOCK);
@@ -282,6 +281,16 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
    *  pulse starts with line 192. Each line is drawn when the CPU reaches its
    *  end. */
   beam(): BeamPos { return this.gridBeam(); }
+
+  /** The frame interrupt as the debugger shows it: the line the frame loop is
+   *  on, and whether this frame's /INT pulse is still waiting for the CPU. */
+  get frameInterrupt(): { line: number; waiting: boolean } {
+    return { line: this.fLine, waiting: this.intPending && this.cpu.tStates < this.intWindowEnd };
+  }
+
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return aceChips(this); }
+
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: ACE_T_PER_LINE,

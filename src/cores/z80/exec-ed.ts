@@ -9,6 +9,7 @@ Z80.prototype.executeED = function (this: Z80): void {
   this.tStates += 3 + this.m1WaitStates;
   this.tStates += 1;             // +1T (M1 refresh — never contended)
   this.r = (this.r & 0x80) | ((this.r + 1) & 0x7F);
+  this.fetches++;
 
   const x = (op >> 6) & 3;
   const y = (op >> 3) & 7;

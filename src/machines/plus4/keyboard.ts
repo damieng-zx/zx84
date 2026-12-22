@@ -19,11 +19,11 @@
  *   line 6  left * ; right arrow-left = + /
  *   line 7  1 CLR/HOME CTRL 2 SPACE C= Q RUN/STOP
  *
- * There is no RESTORE key in the matrix (the Plus/4's RESET button is
- * hardware, outside it), and a two-way key carries both of its halves on one
- * cap: F1/F2 share F1's cap, F3/F4 F3's, F5/F6 F5's, F7/HELP F7's, and each
- * cursor key is one cap with the opposite direction shifted. Those second
- * halves are aliases onto the same cell.
+ * Line 6's arrow-left is the key marked ESC. There is no RESTORE key in the
+ * matrix (the RESET button is hardware, outside it), and each of the four function
+ * keys carries two: F1/F4, F2/F5, F3/F6 and HELP/F7, the second with SHIFT. Those
+ * second halves are aliases onto the same cell. The KERNAL's decode tables at
+ * $E026 (plain) and $E067 (shifted) say so: $85 $89 $86 $8C, then $8A $87 $8B $88.
  */
 
 import type { HostKeyEvent } from '@/machines/machine.ts';
@@ -56,40 +56,48 @@ export const PLUS4_MATRIX: readonly (readonly string[])[] = (() => {
  * (which the matrix above holds).
  */
 export const PLUS4_KEY_ALIASES: Readonly<Record<string, string>> = {
-  f2: 'f1', f4: 'f3', f6: 'f5',
+  f4: 'f1', f5: 'f2', f6: 'f3', f7: 'help',
   up: 'arrow-up', left: 'crsr-lr',
 };
 
 /**
- * Host keys that press a Plus/4 cap the shared Commodore mapping does not know:
- * the four arrows are their own caps here (on the 64 the cursor keys are a
- * separate two-way key), HELP has no 64 equivalent, and the shifted halves of
- * the two-way keys are pressed with SHIFT as on the 64.
+ * Host keys that press different Plus/4 caps than the shared Commodore mapping's:
+ * the four arrows are caps of their own here (on the 64 the cursor keys are a
+ * separate two-way key), and the function keys pair up differently and end with
+ * HELP. SHIFT is part of the chord for the second half of a function key.
  */
-const EXTRA_KEYS: Readonly<Record<string, string>> = {
-  ArrowUp: 'arrow-up', ArrowDown: 'crsr-ud', ArrowLeft: 'crsr-lr', ArrowRight: 'right',
-  F9: 'help',
+const EXTRA_KEYS: Readonly<Record<string, readonly string[]>> = {
+  ArrowUp: ['arrow-up'], ArrowDown: ['crsr-ud'], ArrowLeft: ['crsr-lr'], ArrowRight: ['right'],
+  F1: ['f1'], F2: ['f2'], F3: ['f3'],
+  F4: ['f1', 'lshift'], F5: ['f2', 'lshift'], F6: ['f3', 'lshift'], F7: ['help', 'lshift'],
+  F8: ['help'], F9: ['help'],
+};
+
+/** Characters the 64 has keys for that are shifted here: up-arrow on 0, left-arrow on =. */
+const EXTRA_CHARS: Readonly<Record<string, readonly string[]>> = {
+  '^': ['0', 'lshift'], '_': ['=', 'lshift'],
 };
 
 export class Plus4Keyboard extends CbmKeyboard {
-  /** The cap each held host key pressed through `EXTRA_KEYS`. */
-  private readonly extraHeld = new Map<string, string>();
+  /** The caps each held host key pressed through the tables above. */
+  private readonly extraHeld = new Map<string, readonly string[]>();
 
   constructor() { super(PLUS4_MATRIX, PLUS4_KEY_ALIASES); }
 
   override handleEvent(event: HostKeyEvent, down: boolean): boolean {
-    const extra = EXTRA_KEYS[event.code];
+    const id = event.code || event.key;
+    const held = this.extraHeld.get(id);
     if (!down) {
-      const held = this.extraHeld.get(event.code);
-      if (held !== undefined) {
-        this.extraHeld.delete(event.code);
-        this.setKey(held, false);
-        return true;
-      }
-      return super.handleEvent(event, down);
+      if (!held) return super.handleEvent(event, down);
+      this.extraHeld.delete(id);
+      for (const key of held) this.setKey(key, false);
+      return true;
     }
+    if (held) return true;   // auto-repeat
+    const extra = EXTRA_CHARS[event.key] ?? EXTRA_KEYS[event.code];
     if (extra) {
-      if (!this.extraHeld.has(event.code)) { this.extraHeld.set(event.code, extra); this.setKey(extra, true); }
+      this.extraHeld.set(id, extra);
+      for (const key of extra) this.setKey(key, true);
       return true;
     }
     return super.handleEvent(event, down);

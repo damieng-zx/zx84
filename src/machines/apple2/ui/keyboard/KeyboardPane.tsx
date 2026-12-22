@@ -5,8 +5,10 @@
 
 import { For, Index, Match, Show, Switch } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
-import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { currentModel } from '@/state/machine-state.ts';
+import { APPLE, Apple2Badge, Apple2cApple, Apple2cName, Apple2eBadge } from './AppleBadge.tsx';
 import { useApple2Keyboard, type Apple2KeyboardController } from './keyboard-common.tsx';
 import { apple2KeyboardVariant, apple2Keys, type Apple2KeyboardVariant } from './layout.ts';
 import {
@@ -28,31 +30,26 @@ const LABELS: Record<Apple2KeyboardVariant, string> = {
 /** The Apple keys' logo: outlined on Open-Apple, filled on Solid-Apple. */
 function AppleLogo(props: { solid: boolean }) {
   return (
-    <svg class="a2-key__logo" viewBox="0 0 20 24" aria-hidden="true">
+    <svg class="a2-key__logo" viewBox="-4 -4 98 113" aria-hidden="true">
       <path
-        d="M10 7.2C8.3 5.9 5.4 5.7 3.7 7.6 1.6 10 2 14.8 4.3 18.6c1.3 2.1 2.7 3.6 4.3 3.2.8-.2 1.1-.6 1.4-.6s.6.4 1.4.6c1.6.4 3-1.1 4.3-3.2.9-1.4 1.5-2.7 1.8-3.8-1.9-.9-3-2.6-3-4.6 0-1.6.8-3 2-3.8-1.6-1.9-4.6-1.6-6.5-.2z"
+        d={APPLE}
         fill={props.solid ? 'currentColor' : 'none'}
         stroke="currentColor"
-        stroke-width="1.4"
-        stroke-linejoin="round"
-      />
-      <path
-        d="M10 6.2c0-2.2 1.6-4.4 4-5 .2 2.4-1.6 4.6-4 5z"
-        fill={props.solid ? 'currentColor' : 'none'}
-        stroke="currentColor"
-        stroke-width="1.2"
+        stroke-width={props.solid ? 0 : 6}
         stroke-linejoin="round"
       />
     </svg>
   );
 }
 
-function Apple2Key(props: { placed: PlacedApple2Key; keyboard: Apple2KeyboardController }) {
+/** `deep` for the long-sided caps of the ][ and ][+; the later ones are lower. */
+function Apple2Key(props: { placed: PlacedApple2Key; keyboard: Apple2KeyboardController; deep: boolean }) {
   const key = props.placed.key;
   const lines = key.main.split('\n');
   return (
     <SceneKey
       box={props.placed.box}
+      sculpted={props.deep ? 'deep' : 'tall'}
       class={[
         'a2-key',
         `a2-key--${key.region}`,
@@ -89,6 +86,10 @@ export function KeyboardPane() {
   const variant = () => apple2KeyboardVariant(currentModel());
   const keyboard = useApple2Keyboard(variant, () => apple2Keys(variant()));
   const scene = () => apple2Scene(variant());
+  // The //c's RESET leans, so it draws its own opening.
+  const openings = () => openingsFor(placeApple2Keys(variant())
+    .filter((placed) => variant() !== 'apple2c' || placed.key.id !== 'reset')
+    .map((placed) => placed.box));
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
       <KeyboardScene
@@ -96,6 +97,27 @@ export function KeyboardPane() {
         height={scene().height}
         unit={scene().unit}
         class={`a2-keyboard a2-keyboard--${variant()}`}
+        surround={{
+          top: variant() === 'apple2c' ? 34 : variant() === 'apple2' ? 74 : 26,
+          trim: (
+            <Switch>
+              <Match when={variant() === 'apple2'}>
+                <SceneElement box={{ x: 154, y: 7, width: 220, height: 66 }} class="case-plate">
+                  <Apple2Badge plus={currentModel() === 'apple2-plus'} />
+                </SceneElement>
+              </Match>
+              <Match when={variant() === 'apple2e'}>
+                <SceneElement box={{ x: 12, y: 9, width: 188, height: 53 }} class="case-plate">
+                  <Apple2eBadge />
+                </SceneElement>
+              </Match>
+              <Match when={variant() === 'apple2c'}>
+                <SceneElement box={{ x: 24, y: 7, width: 25, height: 29 }} class="case-plate"><Apple2cApple /></SceneElement>
+                <SceneElement box={{ x: 541, y: 17, width: 18, height: 13.7 }} class="case-plate"><Apple2cName /></SceneElement>
+              </Match>
+            </Switch>
+          ),
+        }}
         label={LABELS[variant()]}
       >
         <Switch>
@@ -125,8 +147,9 @@ export function KeyboardPane() {
           </Match>
         </Switch>
 
+        <CaseOpening boxes={openings()} />
         <For each={placeApple2Keys(variant())}>
-          {(placed) => <Apple2Key placed={placed} keyboard={keyboard} />}
+          {(placed) => <Apple2Key placed={placed} keyboard={keyboard} deep={variant() === 'apple2'} />}
         </For>
       </KeyboardScene>
     </Pane>

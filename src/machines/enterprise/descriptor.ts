@@ -5,6 +5,7 @@ import type {
 import type { MachineModel } from '@/models.ts';
 import type { EnterpriseModel } from './models.ts';
 import { EnterpriseMachine } from './enterprise-machine.ts';
+import { ENTERPRISE_ADD_ONS } from './add-ons.ts';
 import {
   EP_ACTIVE_HEIGHT, EP_ACTIVE_LEFT, EP_ACTIVE_TOP, EP_ACTIVE_WIDTH,
   EP_FRAME_HEIGHT, EP_FRAME_WIDTH,
@@ -20,7 +21,6 @@ const ENTERPRISE_UI: MachineUiCapabilities = {
   memoryLayout: true,
   trace: true,
   // Nick's 256 colours are fixed by its DAC: there is no palette to choose.
-  colorMap: 'mono',
   accuracy: false,
   // The EXDOS card is optional (Hardware pane); the Drives pane shows while
   // it is fitted.
@@ -37,13 +37,14 @@ const ENTERPRISE_UI: MachineUiCapabilities = {
   psgControls: [],
   soundChip: 'DAVE',
   statusLeds: ['kbd', 'load', 'dsk', 'chip'],
+  peripherals: ENTERPRISE_ADD_ONS,
   keyboardBus: 'matrix',
   // The Enterprise's two layers carry two characters per cap, and a typed
   // character picks the layer as well as the key: the character decides.
   typedCharacters: true,
   tapeSound: false,
   tapeExtensions: [],
-  saveMenu: ['snapshot-epstate', 'screenshot-png', 'ram-bin'],
+  saveMenu: ['screenshot-png', 'ram-bin'],
   zipPolicy: 'media',
   persistMedia: true,
   bootDisk: false,
@@ -75,9 +76,9 @@ export function enterpriseDescriptor(
   };
 }
 
-export const enterpriseEntry: MachineEntry = {
+export const enterpriseEntry = {
   kind: 'enterprise',
-  models: ['ep64', 'ep128'],
+  models: ['ep64', 'ep128'] as const,
   descriptor: enterpriseDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new EnterpriseMachine(model as EnterpriseModel, display);
@@ -96,4 +97,4 @@ export const enterpriseEntry: MachineEntry = {
     if (current !== 'ep64' && current !== 'ep128') return null;
     return [0x8000, 0xC000, 0x10000, 0x14000].includes(data.length) ? current : null;
   },
-};
+} satisfies MachineEntry;

@@ -12,6 +12,7 @@ import type {
 import type { MachineModel } from '@/models.ts';
 import { apple1ModelInfo, type Apple1Model } from './models.ts';
 import { Apple1Machine } from './apple1-machine.ts';
+import { APPLE1_ADD_ONS } from './add-ons.ts';
 import {
   APPLE1_ACTIVE_HEIGHT, APPLE1_ACTIVE_WIDTH, APPLE1_BORDER_LEFT, APPLE1_BORDER_TOP,
   APPLE1_PIXEL_ASPECT_X, APPLE1_ROM_SIZE, APPLE1_SCREEN_HEIGHT, APPLE1_SCREEN_WIDTH,
@@ -25,7 +26,6 @@ const APPLE1_UI: MachineUiCapabilities = {
   memoryLayout: false,
   trace: true,
   traceModes: ['full', 'portio'],
-  colorMap: 'mono',
   accuracy: false,
   builtinDisk: false,
   joystick: false,
@@ -37,12 +37,13 @@ const APPLE1_UI: MachineUiCapabilities = {
   beeper: false,
   psgControls: [],
   statusLeds: ['kbd', 'text'],
+  peripherals: APPLE1_ADD_ONS,
   keyboardBus: 'matrix',
   tape: 'deck',
   tapeSound: false,
   tapeExtensions: ['.wav'],
   // 'tape-tap' downloads what the machine has written to its cassette output (.wav).
-  saveMenu: ['snapshot-a1state', 'tape-tap', 'screenshot-png', 'ram-bin'],
+  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
   zipPolicy: 'media',
   persistMedia: false,
   bootDisk: false,
@@ -74,9 +75,9 @@ export function apple1Descriptor(
   };
 }
 
-export const apple1Entry: MachineEntry = {
+export const apple1Entry = {
   kind: 'apple1',
-  models: ['apple1'],
+  models: ['apple1'] as const,
   descriptor: apple1Descriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new Apple1Machine(model as Apple1Model, display);
@@ -88,4 +89,4 @@ export const apple1Entry: MachineEntry = {
   detectModelForRom(data: Uint8Array): MachineModel | null {
     return data.length === APPLE1_ROM_SIZE ? 'apple1' : null;
   },
-};
+} satisfies MachineEntry;

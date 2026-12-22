@@ -5,7 +5,7 @@
  * with a headless machine without rebuilding the harness for every call.
  *
  * Usage:
- *   npx tsx mcp/server.ts [--model zx80|zx81|zx48k|zx128k|zx128kplus3|...]
+ *   pnpm exec tsx mcp/server.ts [--model zx80|zx81|zx48k|zx128k|zx128kplus3|...] [--fast]
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { MachineModel } from '../src/models.ts';
-import { initMachine } from './state.ts';
+import { initMachine, session } from './state.ts';
 import { resolveMcpModel } from './models.ts';
 
 import { register as registerMachine } from './tools/machine.ts';
@@ -66,6 +66,8 @@ async function main(): Promise<void> {
     if (args[i] === '--model' && i + 1 < args.length) {
       const m = args[++i];
       startModel = resolveMcpModel(m) ?? startModel;
+    } else if (args[i] === '--fast') {
+      session.fast = true;
     }
   }
 

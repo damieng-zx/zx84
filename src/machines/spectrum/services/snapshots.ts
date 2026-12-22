@@ -12,11 +12,13 @@
 import type { MachineHost, SnapshotApplyResult, SnapshotService } from '@/machines/machine.ts';
 import type { Spectrum } from '@/machines/spectrum/spectrum.ts';
 import { is128kClass, isPlus2AClass } from '@/models.ts';
-import { isTimex2068Class, timex2068IsNtsc } from '@/machines/spectrum/models.ts';
+import { isTimex2068Class, timex2068IsNtsc, ramBankCountFor } from '@/machines/spectrum/models.ts';
 import { loadSNA } from '@/machines/spectrum/snapshots/sna.ts';
 import { loadZ80, saveZ80 } from '@/machines/spectrum/snapshots/z80format.ts';
-import { loadSZX, saveSZX, saveSZXSync, applySZXPaging } from '@/machines/spectrum/snapshots/szx.ts';
+import { loadSZX, saveSZX, saveSZXSync, applySZXPaging, type SZXBoard, type SZXUlaPlus } from '@/machines/spectrum/snapshots/szx.ts';
 import { loadSP } from '@/machines/spectrum/snapshots/sp.ts';
+import { parseRzx } from '@/machines/spectrum/snapshots/rzx.ts';
+import { RzxPlayer } from '@/machines/spectrum/rzx-player.ts';
 import { hasBoardIssueOption, type SpectrumModel } from '@/machines/spectrum/models.ts';
 
 /** What a Timex snapshot's machine is called in the prompt that offers to switch to it. */
@@ -26,12 +28,26 @@ export class SpectrumSnapshotService implements SnapshotService {
   constructor(private readonly s: Spectrum, private readonly host: () => MachineHost | null) {}
 
   formats(): { ext: string; canSave: boolean }[] {
+    // .z80 holds at most 128K of RAM and has no Scorpion paging, so the larger
+    // machines (Pentagon 512/1024, Scorpion) and the 2068 (whose port 0xF4 has
+    // no place in the format) cannot *write* it — but every Spectrum can still
+    // load one, so the entry stays with `canSave` false. `savesFormat` is the
+    // one rule the descriptor's Save menu and this list both read.
+    // .szx leads because it is the format a Spectrum prefers to save.
     return [
-      { ext: '.sna', canSave: false },
-      { ext: '.z80', canSave: true },
       { ext: '.szx', canSave: true },
+      { ext: '.z80', canSave: this.savesFormat('.z80') },
+      { ext: '.sna', canSave: false },
       { ext: '.sp', canSave: false },
+      { ext: '.rzx', canSave: false },
     ];
+  }
+
+  /** Whether this machine can write a snapshot in `ext` (see `formats`). */
+  savesFormat(ext: string): boolean {
+    if (ext === '.szx') return true;
+    if (ext === '.z80') return ramBankCountFor(this.s.model) <= 8 && !isTimex2068Class(this.s.model);
+    return false;
   }
 
   /** Ask the host for a 128K-class rebuild. False (declined / no host) keeps
@@ -81,6 +97,39 @@ export class SpectrumSnapshotService implements SnapshotService {
     }
   }
 
+  /** The board state an .szx records beyond the CPU, memory and AY. */
+  private szxBoard(): SZXBoard {
+    const s = this.s;
+    const plus = s.ulaplus;
+    return {
+      portFE: s.ula.lastOut, issue2: s.boardIssue2, timexDec: s.timex?.dec, timexF4: s.memory.timexMmu?.f4,
+      ntsc: timex2068IsNtsc(s.locale),
+      ulaPlus: plus.fitted
+        ? { register: plus.register, paletteOn: plus.paletteOn, entries: plus.entries, portFF: s.timex?.dec ?? 0 }
+        : undefined,
+    };
+  }
+
+  /**
+   * Put back the ULAplus state an .szx recorded. A file whose PLTT block shows
+   * the palette in use (on, or any entry set) fits ULAplus if it is not fitted,
+   * and has the host record it as the Hardware-pane option, as for the board
+   * issue. A block with the palette off and all zero says nothing a program
+   * needs, so it fits nothing.
+   */
+  private applyUlaPlus(saved: SZXUlaPlus | undefined): void {
+    const s = this.s;
+    if (saved === undefined) return;
+    const used = saved.paletteOn || saved.entries.some(e => e !== 0);
+    if (!s.ulaplus.fitted) {
+      if (!used) return;
+      s.setUlaPlusFitted(true);
+      this.host()?.setFlagSetting?.('ulaplus', true);
+    }
+    s.ulaplus.restore(saved.register, saved.paletteOn, saved.entries);
+    s.syncUlaPlus();
+  }
+
   /**
    * Fit the board revision a 16K/48K snapshot records (SZX KEYB ZXSTKF_ISSUE2,
    * .z80 byte 29 bit 2), and have the host record it as the Hardware-pane
@@ -100,6 +149,8 @@ export class SpectrumSnapshotService implements SnapshotService {
     const ext = filename.toLowerCase().split('.').pop();
 
     try {
+      if (ext === 'rzx') return await this.applyRzx(data, filename);
+
       if (ext === 'sna') {
         if (data.length > 49179 && !is128kClass(model)) {
           if (await this.upgradeTo128k(`128K SNA: ${filename}`)) {
@@ -168,6 +219,7 @@ export class SpectrumSnapshotService implements SnapshotService {
         if (result.portFE !== undefined) s.ula.writePort(result.portFE);
         s.ula.borderColor = result.borderColor;
         this.applyTimexDec(result.timexDec, result.timexF4);
+        this.applyUlaPlus(result.ulaPlus);
         if (!result.is128K) this.applyBoardIssue(result.issue2);
         if (result.ayRegs) {
           s.ay.setRegisters(result.ayRegs);
@@ -212,6 +264,67 @@ export class SpectrumSnapshotService implements SnapshotService {
     }
   }
 
+  /**
+   * Play an RZX input recording: load the snapshot it starts from (through the
+   * branch above for its format, so a 128K or Timex recording gets the machine
+   * it needs the same way a plain snapshot does), then hand the Spectrum the
+   * recording. A model switch replays the whole .rzx on the new machine.
+   */
+  private async applyRzx(data: Uint8Array, filename: string): Promise<SnapshotApplyResult> {
+    const rzx = parseRzx(data);
+    const first = rzx.sessions[0].snapshot!;
+    const loaded = await this.apply(first.data, `${filename}.${first.ext}`);
+    if (!loaded.ok || loaded.needsReplay) return loaded;
+    const player = new RzxPlayer(rzx);
+    this.playRzx(player);
+    const by = rzx.creator ? `, recorded with ${rzx.creator.name} ${rzx.creator.major}.${rzx.creator.minor}` : '';
+    return { ok: true, message: `Playing RZX: ${filename} (${player.totalFrames} frames${by})` };
+  }
+
+  /** Start playing `player`'s recording from the state just loaded (its first
+   *  session's snapshot). */
+  private playRzx(player: RzxPlayer): void {
+    const s = this.s;
+    s.onRzxEvent = (p, event) => this.onRzxEvent(p, event);
+    s.startRzx(player);
+  }
+
+  /** The Spectrum's playback calls: load a later session's snapshot, or say
+   *  how playback ended. */
+  private onRzxEvent(player: RzxPlayer, event: 'snapshot' | 'end'): void {
+    if (event === 'end') {
+      const msg = player.endReason === 'desync'
+        ? `RZX playback lost sync (${player.detail}) — you have control`
+        : player.endReason === 'finished'
+          ? 'RZX recording finished — you have control'
+          : 'RZX playback stopped — you have control';
+      this.host()?.setStatus(msg);
+      return;
+    }
+    // A later session starts from its own snapshot. This call comes from inside
+    // the frame loop, so the load waits for it to finish; until then the
+    // player's awaitingSnapshot keeps the Spectrum from running anything.
+    setTimeout(() => { void this.loadRzxSession(player); }, 0);
+  }
+
+  private async loadRzxSession(player: RzxPlayer): Promise<void> {
+    const s = this.s;
+    if (s.rzx !== player) return; // stopped or replaced meanwhile
+    const snap = player.sessionSnapshot!;
+    s.rzx = null; // the load's reset must not end the playback it continues
+    const r = await this.apply(snap.data, `rzx-session.${snap.ext}`);
+    if (r.ok && !r.needsReplay) {
+      s.resumeRzx(player);
+    } else {
+      player.stop();
+      this.host()?.setStatus(`RZX playback stopped: the next part's snapshot did not load (${r.message})`);
+    }
+  }
+
+  stopReplay(): void {
+    this.s.stopRzx();
+  }
+
   /** T-state at which the current frame's INT fired. Saves normally happen
    *  between runFrame calls, when cpu.tStates has already passed the frame end
    *  and the next frame (INT) starts at frameStart + tpf. */
@@ -226,7 +339,7 @@ export class SpectrumSnapshotService implements SnapshotService {
     const s = this.s;
     if (ext === 'szx' || ext === '.szx') {
       return saveSZX(s.cpu, s.memory, s.ula.borderColor, s.model, this.currentFrameStart(), s.ay.getRegisters(), s.ay.selectedReg,
-        { portFE: s.ula.lastOut, issue2: s.boardIssue2, timexDec: s.timex?.dec, timexF4: s.memory.timexMmu?.f4, ntsc: timex2068IsNtsc(s.locale) });
+        this.szxBoard());
     }
     if (ext === 'z80' || ext === '.z80') {
       // The format has no place for the 2068's port 0xF4 or its dock: SZX is its snapshot.
@@ -243,7 +356,7 @@ export class SpectrumSnapshotService implements SnapshotService {
     return saveSZXSync(
       s.cpu, s.memory, s.ula.borderColor, s.model as SpectrumModel,
       this.currentFrameStart(), s.ay.getRegisters(), s.ay.selectedReg,
-      { portFE: s.ula.lastOut, issue2: s.boardIssue2, timexDec: s.timex?.dec, timexF4: s.memory.timexMmu?.f4, ntsc: timex2068IsNtsc(s.locale) },
+      this.szxBoard(),
     );
   }
 
@@ -259,6 +372,7 @@ export class SpectrumSnapshotService implements SnapshotService {
     if (result.portFE !== undefined) s.ula.writePort(result.portFE);
     s.ula.borderColor = result.borderColor;
     this.applyTimexDec(result.timexDec, result.timexF4);
+    this.applyUlaPlus(result.ulaPlus);
     if (!result.is128K) this.applyBoardIssue(result.issue2);
     if (result.ayRegs) {
       s.ay.setRegisters(result.ayRegs);

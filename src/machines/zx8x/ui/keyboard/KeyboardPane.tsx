@@ -19,6 +19,8 @@ import { Pane } from '@/ui/components/Pane.tsx';
 import { currentModel } from '@/state/machine-state.ts';
 import type { Zx8xModel } from '@/machines/zx8x/models.ts';
 import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
+import { TimexPlate, type TimexModel } from '@/machines/shared/ui/sinclair-lettering.tsx';
+import { Zx80Branding, Zx81Branding, ZX80_CASE_TOP, ZX81_CASE_TOP } from './case-branding.tsx';
 import { rowsForModel, type Graphic } from './legends.ts';
 import { useKeyboard, type KeyboardController } from './keyboard-common.tsx';
 import {
@@ -88,12 +90,18 @@ function KeyCell(props: { placed: PlacedZx8xKey; kbd: KeyboardController; zx80?:
   const above = () => (props.zx80 ? (k.keyword ?? k.capFn) : k.keyword);
   return (
     <>
+      {/* The TS1500's case is ruled into a panel round each key and its words. */}
+      <Show when={props.ts1500}>
+        <SceneElement box={props.placed.cell} class="zxk-cell" ariaHidden>{''}</SceneElement>
+      </Show>
       {/* On the case above: keyword (both) plus the shifted function on the ZX80. */}
       <SceneElement
         box={props.placed.above}
-        class={`zxk-above${above() === 'BREAK' ? ' zxk-above--break' : ''}`}
+        class={`zxk-above${above() === 'BREAK' ? ' zxk-above--break' : ''}${props.zx80 && k.capFn ? ' zxk-above--shifted' : ''}`}
       >
-        {above() ?? ' '}
+        <Show when={props.zx80 && arrow()} fallback={above() ?? ' '}>
+          <Arrow dir={k.capFn!} />
+        </Show>
       </SceneElement>
       <SceneKey
         box={props.placed.cap}
@@ -140,17 +148,28 @@ const FACE_LABEL: Record<Zx8xModel, string> = {
   ts1500: 'Timex Sinclair 1500 keyboard',
 };
 
+/** The Timex machines carry a plate, 5.4 and 4 keys wide; Sinclair's own are
+ *  marked on the case itself. */
+const PLATE: Partial<Record<string, {
+  model: TimexModel; width: number; height: number; caseTop: number;
+}>> = {
+  ts1000: { model: '1000', width: 258, height: 22.5, caseTop: 54 },
+  ts1500: { model: '1500', width: 190, height: 20, caseTop: 33 },
+};
+
 export function KeyboardPane() {
-  // The TS1000 is a ZX81 inside, with the ZX81's membrane keyboard; only the
-  // TS1500 has keys of its own.
+  // The TS1000 is a ZX81 inside, with the ZX81's membrane keyboard but for two
+  // words on it; only the TS1500 has keys of its own.
   const model = (): Zx8xModel => {
     const m = currentModel();
     return m === 'zx80' ? 'zx80' : m === 'ts1500' ? 'ts1500' : 'zx81';
   };
-  const rows = () => rowsForModel(model());
+  const rows = () => rowsForModel(currentModel() === 'ts1000' ? 'ts1000' : model());
   const scene = () => zx8xScene(model());
   const keys = () => placeZx8xRows(rows(), model());
   const kbd = useKeyboard();
+  const plate = () => PLATE[currentModel()];
+  const caseTop = () => (plate()?.caseTop ?? (model() === 'zx80' ? ZX80_CASE_TOP : ZX81_CASE_TOP));
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
       <KeyboardScene
@@ -159,6 +178,34 @@ export function KeyboardPane() {
         unit={scene().unit}
         class="zxk-bezel"
         classList={{ 'zxk--zx81': model() === 'zx81', 'zxk--zx80': model() === 'zx80', 'zxk--ts1500': model() === 'ts1500' }}
+        surround={{
+          top: caseTop(),
+          trim: (<>
+            {/* The ZX80's membrane is a black sheet let into the white case. */}
+            <Show when={model() === 'zx80'}>
+              <SceneElement
+                box={{ x: 7, y: caseTop() + 4, width: scene().width - 14, height: scene().height - 11 }}
+                class="zx80-sheet"
+              />
+            </Show>
+            {/* The ZX81's case, and the TS1000's, steps down to the keyboard,
+                which is a sheet let into it. */}
+            <Show when={model() === 'zx81'}>
+              <SceneElement box={{ x: 0, y: caseTop() - 13, width: scene().width, height: 11 }} class="zxk-step" />
+              <SceneElement box={{ x: 5, y: caseTop() + 1, width: scene().width - 10, height: 211 }} class="zx81-sheet" />
+            </Show>
+            <Show
+              when={plate()}
+              fallback={<Show when={model() === 'zx80'} fallback={<Zx81Branding />}><Zx80Branding /></Show>}
+            >
+              {(name) => (
+                <SceneElement box={{ x: 14, y: 7, width: name().width, height: name().height }}>
+                  <TimexPlate model={name().model} />
+                </SceneElement>
+              )}
+            </Show>
+          </>),
+        }}
         label={FACE_LABEL[currentModel() as Zx8xModel] ?? FACE_LABEL[model()]}
       >
         <For each={keys()}>

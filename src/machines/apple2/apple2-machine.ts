@@ -12,6 +12,7 @@ import { M6502 } from '@/cores/m6502.ts';
 import { M65C02 } from '@/cores/m65c02.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
+import { restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { accessTime } from '@/debug/m6502/bus-cycles.ts';
@@ -208,6 +209,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
    *  generator. */
   prepare(view: SettingsView): AuxRomRequest[] {
     this.options = readApple2Options(view, this.model);
+    restoreWriteProtect(this.services.disks, view, 2);
     this.memory.languageCard = this.options.languageCard;
     this.paddles.fitted = this.options.joystick;
     if (this.options.eightyColumn && !this.modelInfo.iie) {

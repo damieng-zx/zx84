@@ -148,6 +148,8 @@ export class EinsteinKeyboard {
 
   /** AY port A write — select the rows to scan. */
   selectRows(mask: number): void { this.selectMask = mask & 0xFF; }
+  /** The row-select mask as last written (a 0 bit selects that row), for the debugger. */
+  get selectedRows(): number { return this.selectMask; }
 
   /** AY port B read — AND of the columns of every selected (0-bit) row. */
   readColumns(): number {

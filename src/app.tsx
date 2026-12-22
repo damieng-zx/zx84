@@ -30,6 +30,7 @@ import { DisassemblyPane } from '@/ui/panes/DisassemblyPane.tsx';
 import { TextPane } from '@/ui/panes/TextPane.tsx';
 import { ChangelogOverlay, toggleChangelog } from '@/ui/panes/ChangelogPane.tsx';
 import { MemoryPane } from '@/ui/panes/MemoryPane.tsx';
+import { PeripheralsPane } from '@/ui/panes/PeripheralsPane.tsx';
 
 import { machineUi } from '@/ui/machine-ui.ts';
 import { machineCaps, machineKind } from '@/state/machine-caps.ts';
@@ -46,6 +47,7 @@ import { InputController } from '@/input-controller.ts';
 
 const PANE_COMPONENTS: Record<string, () => JSX.Element> = {
   'hardware-panel': HardwarePane,
+  'peripherals-panel': PeripheralsPane,
   'snapshot-panel': LoadSavePane,
   'rom-panel': RomPane,
   'joystick-panel': JoystickPane,

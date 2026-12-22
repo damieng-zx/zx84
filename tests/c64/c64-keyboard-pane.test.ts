@@ -48,7 +48,9 @@ describe('C64 keyboard layout', () => {
   it('prints what SHIFT types on the keys where it matters', () => {
     expect(cap('2').shift).toBe('"');
     expect(cap(':').shift).toBe('[');
-    expect(cap('arrow-up').shift).toBe('π');
+    // π, the colours and the graphics are on the fronts of the caps.
+    expect(cap('arrow-up').front).toBe('π');
+    expect(cap('4').front).toBe('CYN');
     expect(cap('f1').front).toBe('f2');
     // 0 is set like the other digits, with nothing printed above it.
     expect(cap('0').shift?.trim()).toBe('');

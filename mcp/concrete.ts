@@ -22,12 +22,16 @@ import type { ElectronMachine } from '../src/machines/electron/electron-machine.
 import type { UPD765A } from '../src/cores/upd765a.ts';
 import type { Machine } from '../src/machines/machine.ts';
 import { isZx81Class, zx8xBuiltinRamKb } from '../src/machines/zx8x/models.ts';
-import { state, type InitMachineOptions } from './state.ts';
+import { session, state, type InitMachineOptions } from './state.ts';
 import { fetchRomSource } from './rom-fetch.ts';
 
 function narrow<T>(kind: Machine['kind']): T | null {
   const m: Machine | undefined = state.spec;
   return m && m.kind === kind ? (m as unknown as T) : null;
+}
+
+export function dragonDosFitted(): boolean {
+  return state.spec?.descriptor.ui.requires?.builtinDisk === 'dragon-fdc' && !!state.spec.services.disks?.drives.length;
 }
 
 /** The active machine as a Spectrum, or null. Spectrum-only tools use this to
@@ -108,6 +112,16 @@ let zx81QuickSilva = false;
 let electronPlus1 = false;
 let electronPlus3 = false;
 let electronDfs = false;
+// Realistic floppy timing is a session setting the `disk_timing` tool sets, so
+// a machine rebuilt by a model switch keeps it.
+let diskRealTiming = false;
+export function mcpDiskRealTiming(): boolean { return diskRealTiming; }
+export function setMcpDiskRealTiming(on: boolean): void { diskRealTiming = on; }
+
+export function atariVbxe(): 'none' | 'd640' | 'd740' {
+  const base = activeAtari()?.vbxe?.base;
+  return base === 0xd640 ? 'd640' : base === 0xd740 ? 'd740' : 'none';
+}
 
 /** Whether the active ZX80/ZX81 session has the 16KB RAM pack fitted. */
 export function zx8x16kRam(): boolean { return zx8x16k; }
@@ -164,6 +178,8 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
   // defaults — the same ones the browser shell's settings view supplies.
   const view = {
     get<T>(key: string, fallback: T): T {
+      if (key === 'dragon-fdc') return (options.dragonDos ?? false) as T;
+      if (key === 'atari-vbxe') return (options.atariVbxe ?? fallback) as T;
       if (key === 'zx8x-16k-ram') return zx8x16k as T;
       if (key === 'zx81-udg-ram') return zx81Udg as T;
       if (key === 'zx81-udg128-ram') return zx81Udg128 as T;
@@ -173,10 +189,15 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
       if (key === 'electron-plus1') return electronPlus1 as T;
       if (key === 'electron-plus3') return electronPlus3 as T;
       if (key === 'electron-dfs') return electronDfs as T;
+      if (key === 'scanline-accuracy' && session.fast) return 'low' as T;
+      if (key === 'disk-real-timing') return diskRealTiming as T;
       return fallback;
     },
   };
   machine.applySettings(view);
+  // Uncapped speed is what makes a frame loop skip its audio work. Nothing
+  // paces frames headless, so it has no other effect here.
+  if (session.fast) machine.speedMultiplier = null;
   for (const request of machine.prepare?.(view) ?? []) {
     let rom: Uint8Array;
     try {

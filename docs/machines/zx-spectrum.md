@@ -87,6 +87,7 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | Beta Disk (TR-DOS) | Disk | 48K, 128K, +2 | ✅ | WD1793, auto-paging at 0x3D00–0x3DFF, drives A:/B: |
 | VTX-5000 | Viewdata modem | 48K | ◐ | 8 KB ROM and 8251 USART; no network connection behind it |
 | Cheetah SpecDrum | Sound (DAC) | all | ✅ | Write-only 8-bit ZN428E DAC on port 0xDF (high byte ignored); needs no ROM; own volume slider in the Sound pane |
+| ULAplus | Video (64-colour palette) | all | ✅ | Register port 0xBF3B, data port 0xFF3B (both fully decoded); 64 G3R3B2 entries in four CLUTs picked by FLASH/BRIGHT, border from entry 8 + n, Timex hi-res from 24-31. Needs no ROM; off by default. Reset turns the palette off and keeps the entries. The optional Timex modes on non-Timex models and the ZX-Uno Radastan mode are not implemented (see `docs/plans/ula-plus-graphics.md`) |
 | Currah µSpeech | Speech synthesiser | 16K, 48K, 128K, +2 | ✅ | SP0256-AL2 allophone chip (`src/cores/sp0256.ts`) behind a 2 KB ROM that pages in on any opcode fetch at 0x0038; `LET s$="…"` speaks. Memory-mapped at 0x1000 (status/allophone) and 0x3000/1 (pitch); needs `currah-uspeech.rom` and `sp0256-al2.rom` on the ROM host. Only opcode fetches at 0x0038 toggle the latch (the hardware also decodes data and port cycles there, which no software uses); reset drops the unit out |
 
 **Combination rules:** Interface 1, MGT +D and Beta Disk all overlay slot 0 and
@@ -102,10 +103,11 @@ ZIP archives are unpacked and their contents routed as below.
 
 | Extension | Kind | Device | Load | Save | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `.szx` | Snapshot | Machine | ✅ | ✅ | Preferred save format. The KEYB block's Issue 2 flag (16K/48K only) and SPCR's last write to port FE are read and written; a file with no KEYB block leaves the board alone |
+| `.szx` | Snapshot | Machine | ✅ | ✅ | Preferred save format. The KEYB block's Issue 2 flag (16K/48K only) and SPCR's last write to port FE are read and written; a file with no KEYB block leaves the board alone. The PLTT block (ULAplus) is written when ULAplus is fitted; loading one that shows the palette in use fits ULAplus |
 | `.z80` | Snapshot | Machine | ✅ | ✅ | v1–v3. Byte 29 bit 2 (Issue 2 emulation) is read and written for 48K-class snapshots |
 | `.sna` | Snapshot | Machine | ✅ | ✗ | 48K and 128K variants |
 | `.sp` | Snapshot | Machine | ✅ | ✗ | |
+| `.rzx` | Input recording | Machine | ✅ | ✗ | Playback only. Loads the embedded `.z80`/`.szx`/`.sna` snapshot, then replays the recorded port reads frame by frame, each frame ending on its opcode-fetch count. Later parts with their own snapshots are loaded as they come. A frame that reads a different number of ports than recorded ends playback as out of sync; at the end, or on clicking the RZX indicator, the machine carries on under your control. Encrypted (competition) recordings and external snapshot files are refused |
 | `.tap` | Tape | Tape deck | ✅ | ✗ | |
 | `.tzx` / `.cdt` | Tape | Tape deck | ✅ | ✅ | Turbo and custom loaders at pulse level. Save is a recording of what the machine wrote to MIC since the last reset, not a re-save of the mounted tape: ROM-speed blocks become standard blocks (0x10), or turbo blocks (0x11) with the measured timings when the leader length or a partial last byte differs from the ROM's; anything else that starts with a pilot tone (a turbo saver) is kept as exact pulse widths (CSW block 0x18); clicks and sound with no pilot are dropped. Named after the first header, else `spectrum-tape.tzx` |
 | `.csw` | Tape | Tape deck | ✅ | ✗ | Sampled tape |
@@ -124,7 +126,9 @@ Beta Disk.
 screenshot, `.scr` screen dump, RAM `.bin`. Models with an attribute per 8×1 line
 in hardware (the Timex Computer 2048, the Pentagon 1024's multicolour) also offer a
 multicolour `.mlt` and write the larger `.scr` sizes; see the
-[Timex Computer 2048](timex-computer-2048.md) page for the layouts.
+[Timex Computer 2048](timex-computer-2048.md) page for the layouts. While the
+ULAplus palette is on, the `.scr` carries its 64 palette bytes too (6976, 12352 or
+12353 bytes), and library thumbnails of those sizes are drawn in their palette.
 
 ---
 
@@ -154,7 +158,7 @@ multicolour `.mlt` and write the larger `.scr` sizes; see the
 | Screen OCR / TEXT overlay | ✅ | Reads the ROM character set or a custom font found in RAM |
 | BASIC tools | ✅ | BASIC listing, BASIC variables, system-variables pane |
 | Software library | ✅ | ZXDB-derived search with screenshots; picks the right model automatically |
-| On-screen keyboard | ✅ | 48K rubber-key and +2/+3 layouts |
+| On-screen keyboard | ✅ | 48K rubber-key, 128K (with its heatsink) and +2/+3 faces |
 | MCP tools | ✅ | All generic tools, plus `multiface`, `vtx5000`, `specdrum`, `uspeech`, `plusd`, `betadisk`, `disk_trace`, `fdc_log`, `sector_read`, `track_geometry`, `disk_geometry`, `weak`, `frame_trace`, `reset_trap` |
 | Drive count | ✅ | +3 internal drives, and the +D and Beta Disk pairs: one or two, from **Drive count** in the first drive's options menu; saved, rebuilds the machine. Unconnected units give a seek error (WD179x) or equipment check (uPD765A) |
 
@@ -189,5 +193,7 @@ None known.
 | +3 HFE and SCP boots vs DSK boot | Framebuffer bit-identical | 2026-07-14 |
 | Platoon, Barbarian II (+3 DDAM / CRC protections) | Load | 2026-06 |
 | `tests/cores/ula.test.ts`, `tests/machines/spectrum/board-issue.test.ts` | Port FE bit-6 truth table per issue (comp.sys.sinclair FAQ / WoS pin-28 voltages), the 8bitchip BASIC probe values (191/255), SZX KEYB/SPCR and .z80 byte 29 round trips, and the real 48K ROM's BEEPER leaving IN 254 at 255 on Issue 2 and 191 on Issue 3 (ROM run skipped without the ROM) | 2026-10-31 |
+| `tests/machines/spectrum/ulaplus.test.ts` | ULAplus against the 1.1 specification: G3R3B2 widening and blue multiplexing, CLUT/ink/paper/border/hi-res entries, no FLASH under the palette, port read-back, a palette write splitting a display line at the beam, the .scr palette sizes and the SZX PLTT block | 2026-12-04 |
+| Uwol: Quest for Money [ULAplus Support] (128K, TZX) | Detects ULAplus, loads its palette and draws the title and play screens in it | 2026-12-04 |
 | `tests/cores/upd765a-scan.test.ts` | SCAN EQUAL / LOW OR EQUAL / HIGH OR EQUAL against the NEC µPD765 datasheet and SMSC TN6.6: SH/SN per comparison, unsigned compare, 0xFF either side always matches, STP, the datasheet's STP 2 abnormal-termination example, deleted marks with SK 0/1, MT, TC, save state mid-scan | 2026-10-31 |
 | G+DOS (+D) and TR-DOS `CAT` | Working | 2026-07-14 |

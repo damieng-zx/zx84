@@ -23,6 +23,7 @@ import {
 import { transcribeMode, setTranscribeMode } from '@/state/activity-state.ts';
 import {
   setCurrentDiskInfo, setCurrentDiskName, setCurrentDiskInfoB, setCurrentDiskNameB,
+  setDiskSideA, setDiskSideB,
 } from '@/state/disk-state.ts';
 import {
   onFrame, updateRegsOnce, resetSpeedTracking, resetLedActivity, forceSpeedUpdate,
@@ -205,6 +206,8 @@ export async function createMachine(): Promise<boolean> {
   setCurrentDiskName('');
   setCurrentDiskInfoB(null);
   setCurrentDiskNameB('');
+  setDiskSideA(0);
+  setDiskSideB(0);
   if (built.descriptor.ui.builtinDisk) {
     if (!floppySound) setFloppySound(new FloppySound());
     floppySound!.reset();
@@ -362,7 +365,7 @@ export function resetMachine(): void {
  * address for its own ROM family (Machine.armBootTrap); machines without a
  * ROM-loader auto-boot leave the method unimplemented and this is a no-op.
  */
-export function autoBootLoad(method: 'menu' | 'rom48k' | 'disk' | 'trdos'): void {
+export function autoBootLoad(method: 'menu' | 'rom48k' | 'disk' | 'trdos' | 'plusd'): void {
   resetMachine();
   machine?.armBootTrap?.(method);
 }

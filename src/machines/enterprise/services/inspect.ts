@@ -7,7 +7,8 @@ import { hex8 } from '@/utils/hex.ts';
 import type { EnterpriseMachine } from '../enterprise-machine.ts';
 import { SEG_CARTRIDGE, SEG_EXDOS, SEG_HOSTFS } from '../constants.ts';
 
-function segmentName(m: EnterpriseMachine, seg: number): string {
+/** What a 16K segment holds, as the Memory pane and `chip_state` name it. */
+export function segmentName(m: EnterpriseMachine, seg: number): string {
   if (seg >= m.memory.firstRamSegment) return seg >= 0xFC ? `VRAM ${hex8(seg)}` : `RAM ${hex8(seg)}`;
   if (!m.memory.segment(seg)) return `empty ${hex8(seg)}`;
   if (seg < SEG_CARTRIDGE) return `EXOS ${seg}`;

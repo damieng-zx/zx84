@@ -99,10 +99,10 @@ describe('Spectrum hard-key scenes', () => {
     const placed = placeHardRows(rows, 'sparse', widthOf);
     const enter = placed.find((p) => p.key.variant === 'enter')!;
     expect(enter.cap).toEqual({
-      x: 583.25,
-      y: 56,
-      width: 82.75,
-      height: 96,
+      x: 582.75,
+      y: 54,
+      width: 83.75,
+      height: 94,
     });
     for (const key of placed) expectWithin(key.cap, scene.width, scene.height);
   });

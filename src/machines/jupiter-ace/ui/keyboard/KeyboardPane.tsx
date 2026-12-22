@@ -74,6 +74,33 @@ function AceKeyCap(props: { placed: PlacedAceKey; kbd: KeyboardController }) {
   );
 }
 
+/** The red rules beside the name as `[y, left, right]`: each starts a little
+ *  further left than the one above, and two run far across the case. */
+const RULES = [
+  [1, 198, 251], [10.6, 195, 420], [20.2, 192, 421], [29.8, 188.5, 242], [39.4, 185, 239],
+  [49, 181.6, 236], [58.6, 178.3, 233], [68.2, 175, 230], [77.8, 171.5, 227],
+] as const;
+/** Five more carry the slant on down the next step of the case. */
+const LOWER_RULES = [
+  [95, 164, 216], [104.6, 160.7, 213], [114.2, 157.4, 210], [123.8, 154, 206.5], [133.4, 150.7, 203],
+] as const;
+
+/** The name printed on the Ace's case, traced from a photograph and sized in
+ *  key pitches: "Jupiter" alone is nearly five keys long. */
+function AceName() {
+  return (
+    <svg viewBox="0 0 421 135" role="img" aria-label="Jupiter ACE">
+      <g fill="#1b1a19" font-family="Helvetica, Arial, sans-serif" font-style="italic">
+        <text x="0" y="41" font-size="49" font-weight="700" textLength="186" lengthAdjust="spacingAndGlyphs">Jupiter</text>
+        <text x="103" y="77" font-family="'Helvetica Neue', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="34.5" font-weight="300" textLength="74" lengthAdjust="spacingAndGlyphs">ACE</text>
+      </g>
+      <For each={[...RULES, ...LOWER_RULES]}>
+        {([y, from, to]) => <path d={`M${from} ${y}H${to}`} stroke="#c93a2e" stroke-width="1.9" />}
+      </For>
+    </svg>
+  );
+}
+
 export function KeyboardPane() {
   const kbd = useKeyboard();
   const keys = placeAceRows(ACE_ROWS);
@@ -85,6 +112,16 @@ export function KeyboardPane() {
         unit={ACE_SCENE.unit}
         fill
         class="acek-bezel"
+        surround={{
+          top: 142,
+          trim: (<>
+            {/* The case steps down between the name and the lower rules, and again above the keys. */}
+            <SceneElement box={{ x: 0, y: 92, width: ACE_SCENE.width, height: 7 }} class="case-band acek-step" />
+            <SceneElement box={{ x: 21, y: 8, width: 421, height: 135 }} class="case-plate">
+              <AceName />
+            </SceneElement>
+          </>),
+        }}
         label="Jupiter Ace keyboard"
       >
         <For each={keys}>{(placed) => <AceKeyCap placed={placed} kbd={kbd} />}</For>

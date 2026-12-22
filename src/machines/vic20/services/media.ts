@@ -128,8 +128,9 @@ export class Vic20MediaService implements MediaService {
     if (name.toLowerCase().endsWith(VIC20_STATE.ext)) {
       const r = await this.snapshots.apply(data, name);
       if (r.needsReplay) return { ok: true, replay: true, message: r.message };
+      // A state carries its own disks and cartridge: the panes re-read them.
       return r.ok
-        ? { ok: true, target: 'snapshot', message: r.message }
+        ? { ok: true, target: 'snapshot', mediaChanged: true, message: r.message }
         : { ok: false, message: r.message };
     }
     return { ok: false, message: 'The VIC-20 loads .tap tapes, .prg and .t64 programs, .d64, .g64, .d71 and .d81 disks, .crt/.a0/.20/.40/.60 cartridges and .vic20state snapshots' };

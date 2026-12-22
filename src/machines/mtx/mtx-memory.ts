@@ -45,6 +45,16 @@ export class MtxMemory implements IMachineMemory {
   get ramExpansion512kEnabled(): boolean { return this.ramExpansion512k; }
   get ramSizeBytes(): number { return this.ramBanks.length * BLOCK_SIZE; }
   get romPackSizeBytes(): number { return this.romPack?.length ?? 0; }
+  /** Whether the CP/M bootstrap (page 4) and FDX Disk BASIC (page 5) sockets are filled. */
+  get cpmBootstrapFitted(): boolean { return this.cpmBootstrapEnabled; }
+  get fdxRomFitted(): boolean { return this.fdxRomEnabled; }
+
+  /** The RAM block a read or write of `addr` reaches in RAM, or -1 when no
+   *  fitted block answers there; for the debugger (not the access path). */
+  ramBlockAt(addr: number): number {
+    const block = this.ramBlock(addr & 0xFFFF);
+    return block >= 0 && block < this.ramBanks.length ? block : -1;
+  }
 
   setCpmBootstrapEnabled(enabled: boolean): void {
     this.cpmBootstrapEnabled = enabled;

@@ -15,6 +15,7 @@ import { M6502 } from '@/cores/m6502.ts';
 import { M6522 } from '@/cores/m6522.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
+import { restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
@@ -239,12 +240,12 @@ export class OricMachine extends M6502MachineBase implements Machine {
   }
 
   prepare(view: SettingsView): AuxRomRequest[] {
-    this.fit(readOricOptions(view));
+    this.fit(readOricOptions(view), view);
     return [];
   }
 
   applySettings(view: SettingsView): void {
-    this.fit(readOricOptions(view));
+    this.fit(readOricOptions(view), view);
     applyAySettings(this.psg.ay, view);
     // Master volume, plus the per-device gain the descriptor declares. With a
     // single sound device `soundDeviceGains` returns unity and the PSG slider
@@ -254,12 +255,14 @@ export class OricMachine extends M6502MachineBase implements Machine {
     this.mixer.ayGain = gains.psg ?? 1;
   }
 
-  private fit(options: OricOptions): void {
+  private fit(options: OricOptions, view: SettingsView): void {
     this.options = options;
     // Fit or remove the card. Its latch is the memory map, so re-derive that
     // and the page-3 decode as soon as it changes.
-    if (options.microdisc && !this.microdisc) this.microdisc = new OricMicrodisc();
-    else if (!options.microdisc) this.microdisc = null;
+    if (options.microdisc && !this.microdisc) {
+      this.microdisc = new OricMicrodisc();
+      restoreWriteProtect(this.services.disks, view, 4);
+    } else if (!options.microdisc) this.microdisc = null;
     this.syncMemoryMap();
     this.needsDisplay = true;
   }

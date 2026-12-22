@@ -34,6 +34,10 @@ export class LynxDiskService implements DiskService {
   }
 
   get drives(): readonly DriveDescriptor[] {
+    // No FD1793 fitted (a Hardware-pane switch on the 96K/128K) means no drives
+    // at all — the pane hides itself, and the service agrees. Without this it
+    // listed drives for a controller that was not plugged in.
+    if (!this.m.hasDisk) return [];
     const fdc = this.m.fdc;
     const out: DriveDescriptor[] = [];
     for (let u = 0; u < this.m.driveCount; u++) {
@@ -72,7 +76,9 @@ export class LynxDiskService implements DiskService {
     if (!img) return null;
     const unit = LynxDiskService.unitOf(id);
     const stem = baseName(this.names.get(unit) ?? '', `lynx-drive-${unit + 1}`);
-    return { data: serializeLdf(img), name: `${stem}.ldf` };
+    const data = serializeLdf(img);
+    this.m.fdc.clearDirty(unit);
+    return { data, name: `${stem}.ldf` };
   }
 
   setWriteProtect(id: string, on: boolean): void {

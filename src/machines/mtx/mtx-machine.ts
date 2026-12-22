@@ -39,6 +39,8 @@ import {
 } from './peripherals/fdx-80-column.ts';
 import { installMtxMemoryHooks, wireMtxPortIO } from './mtx-io.ts';
 import { mtxDescriptor } from './descriptor.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { mtxChips } from './chip-dump.ts';
 import { createMtxServices, type MtxServices } from './services/index.ts';
 import {
   MtxCassette, MtxTapeRecorder, MTX_FIRST_HEADER_ADDRESS, MTX_FIRST_HEADER_LENGTH,
@@ -103,6 +105,8 @@ export class MtxMachine extends Z80MachineBase implements Machine {
 
   protected get audioChip(): Sn76489 { return this.psg; }
   get descriptor(): MachineDescriptor { return mtxDescriptor(this.model); }
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return mtxChips(this); }
   get frameWidth(): number {
     return this.column80.enabled ? MTX_80_COLUMN_WIDTH : MTX_SCREEN_WIDTH;
   }
@@ -213,12 +217,15 @@ export class MtxMachine extends Z80MachineBase implements Machine {
   }
 
   setCpmSystemEnabled(enabled: boolean): void {
+    // Pushed again on every settings change (the 80-column and floppy requests
+    // it combines may have moved), but only a real change is announced.
+    const was = this.cpmSystemEnabled;
     this.cpmSystemEnabled = enabled;
     this.memory.setCpmBootstrapEnabled(enabled);
     this.set80ColumnEnabled(enabled || this.column80Requested);
     // CP/M boots from a floppy, so it force-fits the FDX subsystem.
     this.setFloppyEnabled(enabled || this.floppyRequested);
-    this.setStatus(`CP/M system ${enabled ? 'enabled' : 'disabled'}`);
+    if (was !== enabled) this.setStatus(`CP/M system ${enabled ? 'enabled' : 'disabled'}`);
   }
 
   /** Fit or remove the FDX floppy subsystem — drives B:/C: and the FDX Disk

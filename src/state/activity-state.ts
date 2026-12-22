@@ -61,6 +61,14 @@ const _displayColumns = createSignal(0);
 export const displayColumns = _displayColumns[0];
 export const setDisplayColumns = _displayColumns[1];
 
+// Input-recording (.rzx) playback: frames played and the recording's length; total 0 = none
+const _replayFrame = createSignal(0);
+export const replayFrame = _replayFrame[0];
+export const setReplayFrame = _replayFrame[1];
+const _replayTotal = createSignal(0);
+export const replayTotal = _replayTotal[0];
+export const setReplayTotal = _replayTotal[1];
+
 // Transcription
 const _ledText = createSignal(false);
 export const ledText = _ledText[0];

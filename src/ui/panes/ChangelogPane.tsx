@@ -2,6 +2,28 @@ import { createSignal, Show } from 'solid-js';
 
 const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.13.0',
+    items: [
+      'Add the GCE Vectrex: a vector display with a cycle-by-cycle analogue board, analogue sticks and four fire buttons, AY and DAC sound, and a library browser',
+      'Add the Tandy TRS-80 Model I and Model III: cassette, disks (JV1, JV3 and DMK), an LDOS option, BASIC listing and variables, and the Model I video RAM snow at High accuracy',
+      'Add the Tandy Color Computer 2, 2B and 3: Program Paks, cassette, the FD-500 disk controller with Disk BASIC, NTSC artifact colours, and the CoCo 3 GIME with up to 512K',
+      'Add the Dragon 32 and Dragon 64 in PAL and NTSC, with cassette, cartridges, DragonDOS disks and PC-Dragon snapshots',
+      'The on-screen keyboards are redrawn from photographs with their case badges and lettering, and the Atari XE and CPC 6128 Plus have their own',
+      'A Peripherals pane gathers the interfaces and add-ons that were spread through the Hardware sections',
+      'Frame blend for every machine, for software that flips between two pictures',
+      'Spectrum: ULAplus 64-colour palette, with .szx and .scr support',
+      'Spectrum: play back .rzx input recordings',
+      'Spectrum: a viewer for GigaScreen .img and .gsc and MultiArtist .mg1 to .mg8 pictures',
+      'Spectrum: +D disks that have no G+DOS system file now boot',
+      'Spectrum +3: optional realistic disk timing for the built-in drives, off by default',
+      'Atari XL/XE: optional VBXE graphics board',
+      'MSX: the on-screen keyboard shows each model\'s own legends',
+      'A pause button beside reset in the Hardware pane',
+      'MCP: chip_state on every machine, disk_timing and disk_profile for the +3, snapshots load through the app\'s own path and switch model, and --fast for test runs that never look at the picture',
+      'Fixed: a snapshot that changes the RAM fitted keeps it, and the Drives pane follows the disks a snapshot brings',
+      'Fixed: write-protect switches survive a rebuild, blank disks survive a reload, and changing a setting no longer wipes the Plus/4 256K expansion',
+    ]
+  }, {
     version: '0.12.0',
     items: [
       'Add the Commodore VIC-20: PAL and NTSC, expansion RAM, cartridges, the Datasette with .tap files timed in its own cycles, 1541/1571/1581 drives, paddles, TEXT overlay and an on-screen keyboard',

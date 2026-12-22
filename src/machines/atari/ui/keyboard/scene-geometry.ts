@@ -38,19 +38,12 @@ export const ATARI400_CONSOLE: SceneBox = {
   width: CONSOLE_WIDTH + 16,
   height: 5 * ROW_PITCH - GAP + 16,
 };
-/** The power lamp, in the middle of the console column with its legend
- *  under it. */
+/** The power lamp, in the middle of the console column. */
 export const ATARI400_POWER_LAMP: SceneBox = {
   x: CONSOLE_X + (CONSOLE_WIDTH - 12) / 2,
-  y: DECK_Y + 2 * ROW_PITCH + 6,
+  y: DECK_Y + 2 * ROW_PITCH + (KEY_HEIGHT - 12) / 2,
   width: 12,
   height: 12,
-};
-export const ATARI400_POWER_LEGEND: SceneBox = {
-  x: CONSOLE_X - 4,
-  y: DECK_Y + 2 * ROW_PITCH + 22,
-  width: CONSOLE_WIDTH + 8,
-  height: 10,
 };
 
 export interface PlacedAtari400Key {

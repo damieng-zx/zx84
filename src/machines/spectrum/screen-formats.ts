@@ -13,11 +13,20 @@
  *   .mlt 12288   multicolour: the bitmap, then 6144 attribute bytes, one per
  *                8x1 pixels, in plain line order (32 a line, no interleave)
  *
+ * ULAplus adds its 64 palette bytes (G3R3B2, see ulaplus.ts) to the end of the
+ * .scr sizes that can carry colour (ULAplus specification 1.1, "SCR format"):
+ *   .scr  6976   6912 + palette
+ *   .scr 12352   Timex hi-colour (12288) + palette
+ *   .scr 12353   Timex hi-res (12289, the port 0xFF byte last) + palette
+ * Under the palette, FLASH and BRIGHT pick the CLUT (no flashing), and the
+ * hi-res ink and paper are entries 24-31.
+ *
  * Reading is a plain decode of the bytes to pixels (no emulation involved); the
  * tests hold it against what the emulator's ULA draws from the same screen memory.
  */
 
 import { PALETTES, vramBitmapAddr } from '@/machines/spectrum/ula.ts';
+import { ULAPLUS_ENTRIES, ulaPlusAbgr } from '@/machines/spectrum/ulaplus.ts';
 
 export type ScreenExtension = 'scr' | 'mlt';
 
@@ -25,6 +34,9 @@ export const SCR_BITMAP_SIZE = 6144;
 export const SCR_STANDARD_SIZE = 6912;
 export const SCR_TWO_SCREENS_SIZE = 12288;
 export const SCR_HIRES_SIZE = 12289;
+export const SCR_STANDARD_PLUS_SIZE = SCR_STANDARD_SIZE + ULAPLUS_ENTRIES;          // 6976
+export const SCR_TWO_SCREENS_PLUS_SIZE = SCR_TWO_SCREENS_SIZE + ULAPLUS_ENTRIES;    // 12352
+export const SCR_HIRES_PLUS_SIZE = SCR_HIRES_SIZE + ULAPLUS_ENTRIES;                // 12353
 
 /** Offset of screen 1 within the 16K display bank (0x6000 - 0x4000), which the
  *  export side reads from. */
@@ -43,21 +55,80 @@ export interface DecodedScreen {
 }
 
 /**
- * Pixels of a dump larger than a standard one (see the layouts above), or null
- * when it is not one (a standard dump is drawn the usual way). `palette` is one
- * of the ULA's 16-entry palettes. The result is 256x192, or 512x192 for hi-res.
- * FLASH is left in its normal state, as in a still picture.
+ * The colours a still picture is drawn in: the ULA's 16 (`palette`), or a
+ * ULAplus palette's 64 when the file carries one.
+ */
+interface StillColours {
+  /** Ink and paper of an attribute byte, FLASH in its normal state. */
+  attr(attr: number): [number, number];
+  /** The hi-res ink (`ink`) or paper (`7 - ink`), 0-7, as drawn. */
+  hiRes(index: number): number;
+}
+
+function ulaColours(palette: Uint32Array): StillColours {
+  return {
+    attr: (attr) => {
+      const bright = (attr & 0x40) !== 0 ? 8 : 0;
+      return [palette[(attr & 7) + bright], palette[((attr >> 3) & 7) + bright]];
+    },
+    hiRes: (index) => palette[index + 8],
+  };
+}
+
+/** The ULAplus palette whose 64 bytes start at `at`. */
+function plusColours(data: Uint8Array, at: number): StillColours {
+  const plus = new Uint32Array(ULAPLUS_ENTRIES);
+  for (let i = 0; i < ULAPLUS_ENTRIES; i++) plus[i] = ulaPlusAbgr(data[at + i]);
+  return {
+    attr: (attr) => {
+      const clut = (attr >> 6) << 4;
+      return [plus[clut + (attr & 7)], plus[clut + 8 + ((attr >> 3) & 7)]];
+    },
+    hiRes: (index) => plus[24 + index],
+  };
+}
+
+/**
+ * Pixels of a dump other than a plain 6912-byte one (see the layouts above), or
+ * null when it is not one (a standard dump is drawn the usual way). `palette` is
+ * one of the ULA's 16-entry palettes, used unless the file has a ULAplus one.
+ * The result is 256x192, or 512x192 for hi-res. FLASH is left in its normal
+ * state, as in a still picture.
  */
 export function decodeExtendedScreen(
   data: Uint8Array, ext: ScreenExtension, palette: Uint32Array = PALETTES.basic,
 ): DecodedScreen | null {
-  if (ext === 'scr' && data.length === SCR_HIRES_SIZE) return decodeHiRes(data, palette);
-  if (data.length === SCR_TWO_SCREENS_SIZE) return decodeLineAttributes(data, ext, palette);
+  const ula = ulaColours(palette);
+  if (ext === 'scr') {
+    switch (data.length) {
+      case SCR_STANDARD_PLUS_SIZE: return decodeStandard(data, plusColours(data, SCR_STANDARD_SIZE));
+      case SCR_TWO_SCREENS_PLUS_SIZE: return decodeLineAttributes(data, ext, plusColours(data, SCR_TWO_SCREENS_SIZE));
+      case SCR_HIRES_PLUS_SIZE: return decodeHiRes(data, plusColours(data, SCR_HIRES_SIZE));
+      case SCR_HIRES_SIZE: return decodeHiRes(data, ula);
+    }
+  }
+  if (data.length === SCR_TWO_SCREENS_SIZE) return decodeLineAttributes(data, ext, ula);
   return null;
 }
 
+/** 256x192: the bitmap and its 8x8 attributes. */
+function decodeStandard(data: Uint8Array, colours: StillColours): DecodedScreen {
+  const pixels = new Uint8Array(256 * 192 * 4);
+  const out = new Uint32Array(pixels.buffer);
+  for (let y = 0; y < 192; y++) {
+    const row = rowOffset(y);
+    for (let col = 0; col < 32; col++) {
+      const bits = data[row + col];
+      const [ink, paper] = colours.attr(data[ATTRS + (y >> 3) * 32 + col]);
+      let at = y * 256 + col * 8;
+      for (let bit = 7; bit >= 0; bit--) out[at++] = (bits >> bit) & 1 ? ink : paper;
+    }
+  }
+  return { width: 256, height: 192, pixels };
+}
+
 /** 256x192: the bitmap, and an attribute for each 8x1 run of pixels. */
-function decodeLineAttributes(data: Uint8Array, ext: ScreenExtension, palette: Uint32Array): DecodedScreen {
+function decodeLineAttributes(data: Uint8Array, ext: ScreenExtension, colours: StillColours): DecodedScreen {
   const pixels = new Uint8Array(256 * 192 * 4);
   const out = new Uint32Array(pixels.buffer);
   for (let y = 0; y < 192; y++) {
@@ -65,10 +136,7 @@ function decodeLineAttributes(data: Uint8Array, ext: ScreenExtension, palette: U
     for (let col = 0; col < 32; col++) {
       const bits = data[row + col];
       // A .scr holds the attributes laid out like the bitmap; an .mlt in plain line order.
-      const attr = data[SCR_BITMAP_SIZE + (ext === 'scr' ? row + col : y * 32 + col)];
-      const bright = (attr & 0x40) !== 0 ? 8 : 0;
-      const ink = palette[(attr & 7) + bright];
-      const paper = palette[((attr >> 3) & 7) + bright];
+      const [ink, paper] = colours.attr(data[SCR_BITMAP_SIZE + (ext === 'scr' ? row + col : y * 32 + col)]);
       let at = y * 256 + col * 8;
       for (let bit = 7; bit >= 0; bit--) out[at++] = (bits >> bit) & 1 ? ink : paper;
     }
@@ -77,13 +145,14 @@ function decodeLineAttributes(data: Uint8Array, ext: ScreenExtension, palette: U
 }
 
 /** 512x192: screen 0's and screen 1's bytes alternate along each line, in the
- *  hi-res colour (ink = bits 3-5 of the last byte, paper its complement, bright). */
-function decodeHiRes(data: Uint8Array, palette: Uint32Array): DecodedScreen {
+ *  hi-res colour (ink = bits 3-5 of the byte after the two screens, paper its
+ *  complement). */
+function decodeHiRes(data: Uint8Array, colours: StillColours): DecodedScreen {
   const pixels = new Uint8Array(512 * 192 * 4);
   const out = new Uint32Array(pixels.buffer);
   const colour = (data[SCR_TWO_SCREENS_SIZE] >> 3) & 7;
-  const ink = palette[colour + 8];
-  const paper = palette[(7 - colour) + 8];
+  const ink = colours.hiRes(colour);
+  const paper = colours.hiRes(7 - colour);
   for (let y = 0; y < 192; y++) {
     const row = rowOffset(y);
     for (let col = 0; col < 32; col++) {
@@ -106,6 +175,8 @@ export interface ScreenState {
   /** Hardware multicolour (the Pentagon 1024's EFF7 bit 5): an attribute per
    *  bitmap byte, 0x2000 above it. */
   perByteAttributes: boolean;
+  /** The ULAplus palette (64 G3R3B2 bytes) while it is on, appended to an .scr. */
+  ulaPlusPalette?: Uint8Array | null;
 }
 
 const isHiRes = (s: ScreenState): boolean => (s.timexMode & 4) !== 0;
@@ -145,9 +216,21 @@ export function hiResLinear(bank: Uint8Array, timexMode: number): Uint8Array {
  * bytes for an ordinary screen, 12288 for one with an attribute per 8x1 line
  * (Timex hi-colour, Pentagon 1024 multicolour), 12289 for Timex hi-res (written
  * as mode 6 whatever hi-res mode it was in, the two halves of each 16 pixels
- * placed in the two screens, with the hi-res colour in the last byte).
+ * placed in the two screens, with the hi-res colour in the last byte). With the
+ * ULAplus palette on, its 64 bytes follow: 6976, 12352 or 12353 bytes.
  */
 export function encodeScr(bank: Uint8Array, s: ScreenState): Uint8Array {
+  const screen = encodeScreen(bank, s);
+  const plus = s.ulaPlusPalette;
+  if (!plus) return screen;
+  const out = new Uint8Array(screen.length + ULAPLUS_ENTRIES);
+  out.set(screen, 0);
+  out.set(plus.subarray(0, ULAPLUS_ENTRIES), screen.length);
+  return out;
+}
+
+/** The screen part of an .scr, without a palette. */
+function encodeScreen(bank: Uint8Array, s: ScreenState): Uint8Array {
   const base = bitmapBase(s);
   if (isHiRes(s)) {
     const out = new Uint8Array(SCR_HIRES_SIZE);

@@ -2,10 +2,11 @@
  * Fixed design-coordinate geometry for the XL keyboards: a 15.5-unit, five-row
  * block (the 400's matrix with wider modifiers on both ends) in a dark bezel.
  *
- *   600XL / 800XL  a silver bar down the bezel's full height on the right,
- *                  cut into 1U flat keys on the block's rows (RESET, OPTION,
- *                  SELECT, START, HELP), named on the bezel beside them, with
- *                  the POWER lamp beside the bar's foot.
+ *   600XL / 800XL  a dark panel the whole width of the case, a silver bar down
+ *                  its full height on the right cut into 1U flat keys on the
+ *                  block's rows (RESET, OPTION, SELECT, START, HELP), and
+ *                  beside the bar a strip of smoked plastic carrying their
+ *                  names, with the POWER lamp at its foot.
  *   1200XL         a silver bar across the whole machine above the block,
  *                  cut into 1U flat keys on the block's grid (RESET, the
  *                  badge, START SELECT OPTION, F1-F4, HELP, inverse, BREAK
@@ -14,13 +15,14 @@
  */
 
 import type { SceneBox } from '@/ui/components/KeyboardScene.tsx';
+import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { ATARI_XL_KEY_INDEX, type AtariKeyDef } from './layout.ts';
 
 export type AtariXlVariant = 'xl' | '1200xl';
 
 const PITCH = 40;
-const GAP = 4;
-const ROW_PITCH = 42;
+const GAP = 2;
+const ROW_PITCH = 40;
 const KEY_HEIGHT = ROW_PITCH - GAP;
 /** Case showing around the bezel; the case backdrop bleeds on past it. */
 const MARGIN = 10;
@@ -48,10 +50,10 @@ export interface AtariXlFace {
   readonly scene: { readonly width: number; readonly height: number; readonly unit: number };
   /** The dark panel the keys sit in. */
   readonly bezel: SceneBox;
-  /** The bezel and strip run on past the scene to the case's edges. */
-  readonly fullWidth?: boolean;
-  /** The well under the main block. */
-  readonly well: SceneBox;
+  /** The holes the main block comes up through. */
+  readonly openings: readonly SceneBox[];
+  /** The strip of smoked plastic behind the flat keys' names. */
+  readonly smoke: SceneBox;
   /** The console column behind the flat keys, or the 1200XL's bar the flat
    *  keys are cut from (each key spanning the bar's full height, so the bar
    *  and its keys share one gradient). */
@@ -112,21 +114,24 @@ function mainBlock(variant: AtariXlVariant, x: number, y: number): PlacedAtariXl
 
 // ── 600XL / 800XL ──────────────────────────────────────────────────────────
 
-const XL_DECK_X = MARGIN + BEZEL;
-const XL_DECK_Y = MARGIN + BEZEL;
-/** The bezel runs on below the block, beside the bar's foot, where the POWER
+const XL_DECK_X = 24;
+const XL_DECK_Y = 20;
+/** The panel runs on below the block, beside the bar's foot, where the POWER
  *  lamp sits above its legend. */
-const XL_BEZEL_FOOT = 34;
-const XL_BEZEL_HEIGHT = BEZEL + DECK_HEIGHT + XL_BEZEL_FOOT;
-const XL_BAR_X = XL_DECK_X + DECK_WIDTH + 22;
+const XL_BEZEL_FOOT = 38;
+const XL_BEZEL_HEIGHT = XL_DECK_Y + DECK_HEIGHT + XL_BEZEL_FOOT;
+/** The case's front lip, below the panel. */
+const XL_LIP = 8;
+const XL_BAR_X = XL_DECK_X + DECK_WIDTH + 26;
 const XL_BAR_WIDTH = PITCH - GAP;
-const XL_LEGEND_X = XL_BAR_X + XL_BAR_WIDTH + 6;
-/** Just wide enough for OPTION and SELECT. */
-const XL_LEGEND_WIDTH = 34;
-const XL_RIGHT = XL_LEGEND_X + XL_LEGEND_WIDTH;
+const XL_LEGEND_X = XL_BAR_X + XL_BAR_WIDTH + 3;
+/** Room for OPTION and SELECT. */
+const XL_LEGEND_WIDTH = 42;
+const XL_WIDTH = XL_LEGEND_X + XL_LEGEND_WIDTH + 14;
 
 function xlFace(): AtariXlFace {
   const keys = mainBlock('xl', XL_DECK_X, XL_DECK_Y);
+  const openings = openingsFor(keys.map((placed) => placed.box));
   const marks: AtariXlCaseMark[] = [];
   // The console keys are cut from the bar, one per row of the block: each
   // spans the bar's width and a whole row pitch, so the cuts fall where the
@@ -147,11 +152,12 @@ function xlFace(): AtariXlFace {
   });
 
   return {
-    scene: { width: XL_RIGHT + BEZEL + MARGIN, height: MARGIN + XL_BEZEL_HEIGHT + MARGIN, unit: 1 },
-    bezel: { x: MARGIN, y: MARGIN, width: XL_RIGHT + BEZEL - MARGIN, height: XL_BEZEL_HEIGHT },
-    well: { x: XL_DECK_X - 6, y: XL_DECK_Y - 6, width: DECK_WIDTH + 12, height: DECK_HEIGHT + 12 },
-    // The silver bar, the bezel's full height.
-    strip: { x: XL_BAR_X, y: MARGIN, width: XL_BAR_WIDTH, height: XL_BEZEL_HEIGHT },
+    scene: { width: XL_WIDTH, height: XL_BEZEL_HEIGHT + XL_LIP, unit: 1 },
+    bezel: { x: 0, y: 0, width: XL_WIDTH, height: XL_BEZEL_HEIGHT },
+    openings,
+    // The silver bar and the smoked strip, the panel's full height.
+    strip: { x: XL_BAR_X, y: 0, width: XL_BAR_WIDTH, height: XL_BEZEL_HEIGHT },
+    smoke: { x: XL_LEGEND_X, y: 0, width: XL_LEGEND_WIDTH, height: XL_BEZEL_HEIGHT },
     marks,
     keys,
   };
@@ -172,6 +178,7 @@ const BADGE_UNITS = DECK_UNITS - 1 - STRIP_RIGHT_KEYS;
 
 function xl1200Face(): AtariXlFace {
   const keys = mainBlock('1200xl', XL1200_DECK_X, XL1200_DECK_Y);
+  const openings = openingsFor(keys.map((placed) => placed.box));
   const marks: AtariXlCaseMark[] = [];
   const at = (units: number) => XL1200_DECK_X + units * PITCH;
   // A bar key is a whole pitch wide, centred on its grid gap, so the cuts
@@ -213,13 +220,8 @@ function xl1200Face(): AtariXlFace {
   return {
     scene: { width, height: XL1200_DECK_Y + DECK_HEIGHT + BEZEL + MARGIN, unit: 1 },
     bezel: { x: 0, y: MARGIN, width, height: XL1200_DECK_Y + DECK_HEIGHT + BEZEL - MARGIN },
-    fullWidth: true,
-    well: {
-      x: XL1200_DECK_X - 6,
-      y: XL1200_DECK_Y - 6,
-      width: DECK_WIDTH + 12,
-      height: DECK_HEIGHT + 12,
-    },
+    openings,
+    smoke: { x: 0, y: MARGIN, width, height: STRIP_Y - MARGIN },
     strip: { x: 0, y: STRIP_Y, width, height: STRIP_KEY_HEIGHT },
     badge,
     marks,

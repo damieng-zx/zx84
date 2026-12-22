@@ -37,7 +37,7 @@ export interface PlacedEinsteinKey {
 
 /** 1u: the cap pitch. Caps are GAP narrower, leaving a channel between them. */
 const PITCH = 40;
-const GAP = 4;
+const GAP = 2;
 const CAP = PITCH - GAP;
 
 function builder(index: Map<string, EinsteinKeyDef>) {
@@ -93,7 +93,7 @@ const tc01 = builder(TC01_KEY_INDEX);
     'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l',
     'semicolon', 'colon', 'right-arrow',
   ], 44, A_Y);
-  put('enter', 564, A_Y, 58);
+  put('enter', 564, A_Y, 60);
 
   // Z row, GRAPH flush with ENTER.
   row([
@@ -104,7 +104,7 @@ const tc01 = builder(TC01_KEY_INDEX);
   ], 66, Z_Y);
 
   // The space bar spans X to the full stop.
-  put('space', 146, SPACE_Y, 316);
+  put('space', 146, SPACE_Y, 318);
 }
 
 export function placeTc01Keys(): readonly PlacedEinsteinKey[] {

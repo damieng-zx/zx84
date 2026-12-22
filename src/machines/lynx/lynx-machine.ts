@@ -17,16 +17,16 @@ import { Crtc6845 } from '@/cores/crtc-6845.ts';
 import { WD179x } from '@/cores/wd179x.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
+import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
-import { TapeDeck, TAPE_REF_HZ } from '@/media/tape/tap.ts';
+import { TapeDeck } from '@/media/tape/tap.ts';
 import { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
-  BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind,
+  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind,
   SettingsView,
 } from '@/machines/machine.ts';
 import {
@@ -46,6 +46,8 @@ import { LynxKeyboard } from './lynx-keyboard.ts';
 import { LynxVideo } from './lynx-video.ts';
 import { wireLynxPortIO } from './lynx-io.ts';
 import { lynxDescriptor } from './descriptor.ts';
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { lynxChips } from './chip-dump.ts';
 import { createLynxServices, type LynxServices } from './services/index.ts';
 
 /** Said when the character set is not where the stock ROM keeps it — a
@@ -162,7 +164,6 @@ export class LynxMachine extends Z80MachineBase implements Machine {
     this._pixels32 = this.video.pixels;
     this._pixels = new Uint8Array(this._pixels32.buffer);
 
-    this.tape.pulseScale = this.clock / TAPE_REF_HZ;
     this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
     this.cpu.read8 = (addr: number): number => {
       const value = this.memory.readByte(addr);
@@ -181,6 +182,8 @@ export class LynxMachine extends Z80MachineBase implements Machine {
   // ── Machine SPI ────────────────────────────────────────────────────────
 
   get descriptor(): MachineDescriptor { return lynxDescriptor(this.model); }
+  /** The chips, for the debugger's `chip_state`. */
+  chips(): readonly ChipSection[] { return lynxChips(this); }
   get pixels(): Uint8Array { return this._pixels; }
   get frameWidth(): number { return this.video.geometry.width; }
   get frameHeight(): number { return this.video.geometry.height; }
@@ -193,6 +196,10 @@ export class LynxMachine extends Z80MachineBase implements Machine {
     this.hasDisk = this.modelHasDisk && view.get('lynx-fdc', true);
     this.driveCount = resolveDriveCount(view, 'lynx', this.modelHasDisk ? LYNX_MAX_DRIVES : 2);
     for (let u = 0; u < this.fdc.connected.length; u++) this.fdc.connected[u] = u < this.driveCount;
+  }
+  prepare(view: SettingsView): AuxRomRequest[] {
+    restoreWriteProtect(this.services.disks, view, 4);
+    return [];
   }
   setBorderSize(_mode: BorderMode): void { /* the Lynx border is not croppable */ }
 

@@ -1,7 +1,9 @@
 /**
  * WD179x Floppy Disk Controller — shared base for the Western Digital FD179x
  * family. The MGT +D uses a WD1772; the Beta Disk interface uses a WD1793.
- * Both are register-compatible: four
+ * The TRS-80 Model I's FD1771, their single-density predecessor, is the
+ * `variant: '1771'` option (see WD179xOptions.variant).
+ * All are register-compatible: four
  * directly-addressed registers and a synchronous command model with no
  * command/result phases.
  *
@@ -28,13 +30,25 @@
  * geometry. The controller itself does not prescribe a disk format.
  */
 
-import type { DskImage, DskTrack, DskSector } from '@/media/floppy/disk-image.ts';
+import {
+  DAM_DATA, DAM_DELETED, sectorDam, setSectorDam,
+  type DskImage, type DskTrack, type DskSector,
+} from '@/media/floppy/disk-image.ts';
+import type { FloppyController } from '@/cores/floppy-controller.ts';
 import {
   locateTrack, readDskSector, trackAt, writeDskSector,
 } from '@/media/floppy/disk-state.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
 export interface WD179xOptions {
+  /**
+   * '1771' is the FD1771 (TRS-80 Model I): single density only, no side
+   * compare, and four data address marks. Write Sector's bits 1-0 pick the
+   * mark (00 FB, 01 FA, 10 F9, 11 F8) and Read Sector reports it in status
+   * bits 6-5 the same way. That is the real chip's behaviour; the data sheet
+   * transposes the two status columns (Tim Mann, JV3 notes). Default '179x'.
+   */
+  readonly variant?: '1771' | '179x';
   /** WD1770/1772: MOTOR ON; WD1793: NOT READY. 'head-load' is a 1793 whose
    *  READY input is wired to its own HLD (head load) output rather than to the
    *  drive, as on the Beta 128 interface: the chip reports READY whenever it
@@ -58,6 +72,11 @@ export interface WD179xOptions {
    * the status register and leave this unset.
    */
   readonly onInterrupt?: (asserted: boolean) => void;
+  /** Per-byte delay in the host's tick units for interrupt transfers. */
+  readonly byteCycles?: number;
+  /** Delay the first DRQ status bit until the byte-ready interrupt edge.
+   * The Acorn interface exposes the first byte immediately to polling. */
+  readonly deferFirstDrq?: boolean;
   /**
    * Lost-data timeout for the polled hosts, in status/line polls. A Write
    * Sector or Write Track command raises DRQ for its first byte; on real silicon
@@ -131,13 +150,37 @@ const BUSY_PULSE_READS = 4;
  */
 const BYTE_CYCLES = 80;
 
-export class WD179x {
+/** What {@link WD179x.debugState} reports. */
+export interface Wd179xDebugState {
+  status: number; track: number; sector: number; data: number;
+  /** The last command accepted, or -1 before any. */
+  command: number;
+  /** Type I status (bit 1 = index, 2 = track 0) rather than Type II/III. */
+  typeI: boolean;
+  drive: number; side: number; motorOn: boolean; singleDensity: boolean;
+  /** What status bit 7 reports on this board. */
+  bit7: 'motor on' | 'not ready';
+  intrq: boolean; drq: boolean;
+  transfer: { position: number; length: number; writing: boolean } | null;
+  heads: number[];
+  disks: ({ tracks: number; sides: number } | null)[];
+  writeProtect: boolean[];
+}
+
+/** Looks at the DRQ/INTRQ lines a running ID search lasts (see startSearch). */
+const SEARCH_LOOKS = 4;
+
+export class WD179x implements FloppyController {
   private readonly statusBit7Mode: WD179xOptions['statusBit7'];
   private formatSectorsPerTrack: number;
   private readonly hasSideCompare: boolean;
+  private readonly byteCycles: number;
+  private readonly deferFirstDrq: boolean;
   private readonly onInterrupt?: (asserted: boolean) => void;
   private readonly lostDataPolls: number;
   private readonly addressCrc: boolean;
+  /** An FD1771 (see WD179xOptions.variant). */
+  readonly is1771: boolean;
   /** A write command has raised DRQ and the first byte has not arrived yet. */
   private awaitingFirstByte = false;
   /** Polls seen since the write command's DRQ went up (see lostDataPolls). */
@@ -149,8 +192,13 @@ export class WD179x {
   constructor(options: WD179xOptions) {
     this.statusBit7Mode = options.statusBit7;
     this.formatSectorsPerTrack = options.formatSectorsPerTrack;
-    this.hasSideCompare = options.sideCompare ?? options.statusBit7 !== 'motor-on';
+    this.is1771 = options.variant === '1771';
+    this.hasSideCompare = !this.is1771 && (options.sideCompare ?? options.statusBit7 !== 'motor-on');
+    // The 1771 has no MFM: it reads and writes single density only.
+    if (this.is1771) this.singleDensity = true;
     this.onInterrupt = options.onInterrupt;
+    this.byteCycles = options.byteCycles ?? BYTE_CYCLES;
+    this.deferFirstDrq = options.deferFirstDrq ?? false;
     this.lostDataPolls = options.lostDataPolls ?? 0;
     this.addressCrc = options.addressCrc ?? false;
   }
@@ -234,9 +282,9 @@ export class WD179x {
    *  for the sector currently (or most recently) in the transfer buffer —
    *  reported both during and at the end of the transfer. */
   private recFlags = 0;
-  /** Address mark the current/multi-sector WRITE SECTOR command lays down —
-   *  a0 (bit 0 of the command byte): false = FB (normal), true = F8 (deleted). */
-  private writeDeleted = false;
+  /** Address mark the current/multi-sector WRITE SECTOR command lays down
+   *  (0xF8-0xFB) — see writeCommand. */
+  private writeMark = DAM_DATA;
   /** Type II side-compare (command bits C/S): when enabled, the ID field's
    *  side byte must also match `sideExpected`, in addition to the standard
    *  cylinder/sector match — see findSector. Held for multi-sector
@@ -258,7 +306,12 @@ export class WD179x {
   private byteDelay = 0;
   /** What to do when that delay expires — offer the next byte, or signal a
    *  completion (including one for a command that failed immediately). */
-  private afterByte: 'none' | 'next' | 'readDone' | 'writeDone' | 'formatDone' | 'complete' = 'none';
+  private afterByte: 'none' | 'next' | 'readDone' | 'writeDone' | 'formatDone' | 'complete' | 'search' = 'none';
+  /** The Type II/III command whose ID search is still running (see
+   *  `startSearch`), or -1. */
+  private searchCmd = -1;
+  /** Looks at the DRQ/INTRQ lines during that search. */
+  private searchLooks = 0;
 
   // ── Write-track (format) parser state ─────────────────────────────────
   private formatting = false;
@@ -276,6 +329,7 @@ export class WD179x {
   private motorFrames = 0;
 
   reset(): void {
+    this.lastCommand = -1;
     this.statusReg = 0;
     this.trackReg = 0;
     this.sectorReg = 0;
@@ -293,7 +347,7 @@ export class WD179x {
     this.multi = false;
     this.curTrack = null;
     this.recFlags = 0;
-    this.writeDeleted = false;
+    this.writeMark = DAM_DATA;
     this.sideCompare = false;
     this.sideExpected = 0;
     this.addressRotation = 0;
@@ -308,6 +362,7 @@ export class WD179x {
     this.irqLevel = false;
     this.byteDelay = 0;
     this.afterByte = 'none';
+    this.searchCmd = -1;
     // The lost-data window belongs to the command that was in flight; leaving
     // it armed past a reset would let pollForLostData() raise LOST DATA for a
     // command that no longer exists.
@@ -356,8 +411,16 @@ export class WD179x {
    * density has no ID field the controller can read (see locateTrack), and a
    * WRITE TRACK lays its sectors down in this density.
    */
-  singleDensity = false;
-  setDensity(single: boolean): void { this.singleDensity = single; }
+  private _singleDensity = false;
+  /** The density the data separator is set to. Setting it while a command's
+   *  ID search is running lets the search find a track in that density (see
+   *  startSearch). */
+  get singleDensity(): boolean { return this._singleDensity; }
+  set singleDensity(single: boolean) {
+    this._singleDensity = single;
+    if (this.searchCmd >= 0 && this.densityMatches()) this.endSearch();
+  }
+  setDensity(single: boolean): void { if (!this.is1771) this.singleDensity = single; }
 
   // ── State getters (for the UI / floppy sound) ─────────────────────────
   get currentUnit(): number { return this.currentDrive; }
@@ -376,9 +439,17 @@ export class WD179x {
   // ── Interrupt / data-request lines (read by the Beta system port) ─────
   /** INTRQ — asserted when a command has completed (BUSY clear). Our transfers
    *  finish synchronously, so "not BUSY" is the completion signal TR-DOS polls. */
-  get intrq(): boolean { this.pollForLostData(); return (this.statusReg & ST_BUSY) === 0; }
+  get intrq(): boolean { this.lookDuringSearch(); this.pollForLostData(); return (this.statusReg & ST_BUSY) === 0; }
   /** DRQ — the data register needs servicing during a Type II/III transfer. */
-  get drq(): boolean { this.pollForLostData(); return !this.typeICmd && (this.statusReg & ST_DRQ) !== 0; }
+  get drq(): boolean { this.lookDuringSearch(); this.pollForLostData(); return !this.typeICmd && (this.statusReg & ST_DRQ) !== 0; }
+  /**
+   * The INTRQ pin as the datasheet has it: set when a command completes (or
+   * a Force Interrupt asks for one), cleared by reading the status register or
+   * writing a new command. A host that wires INTRQ to a CPU interrupt, like the
+   * TRS-80 Model I's interrupt latch, reads this; `intrq` above is the polled
+   * hosts' "not BUSY" stand-in.
+   */
+  get interruptRequest(): boolean { this.lookDuringSearch(); return this.completionIrq; }
 
   /** Decay the display latches and spin the motor down when idle. */
   tickFrame(): void {
@@ -416,7 +487,8 @@ export class WD179x {
    *  handler for the previous byte has returned before the next edge. */
   private scheduleByte(after: 'next' | 'readDone' | 'writeDone' | 'formatDone'): void {
     this.setDataRequest(false);
-    this.byteDelay = BYTE_CYCLES;
+    if (this.deferFirstDrq) this.statusReg &= ~ST_DRQ;
+    this.byteDelay = this.byteCycles;
     this.afterByte = after;
   }
 
@@ -425,11 +497,11 @@ export class WD179x {
    *  where even an immediately-failing command takes some time to complete. */
   private scheduleCompletion(): void {
     this.setDataRequest(false);
-    this.byteDelay = BYTE_CYCLES;
+    this.byteDelay = this.byteCycles;
     this.afterByte = 'complete';
   }
 
-  /** Advance the per-byte transfer cadence (called at the 1 MHz disc clock). */
+  /** Advance the per-byte transfer cadence in host tick units. */
   tick(cycles: number): void {
     if (this.byteDelay <= 0) return;
     this.byteDelay -= cycles;
@@ -446,7 +518,52 @@ export class WD179x {
       case 'writeDone': this.completeWrite(); break;
       case 'formatDone': this.applyFormat(); break;
       case 'complete': this.setCompletion(true); break;
+      case 'search': this.endSearch(); break;
     }
+  }
+
+  /**
+   * A Type II/III command does not decide anything when it is written: the
+   * controller looks at ID fields as they pass under the head, in the density
+   * the data separator is set to at that moment. So a host may issue the
+   * command and set the density a few cycles later, before the first address
+   * mark comes round. OS-9's boot module does exactly this on the CoCo: it
+   * writes READ SECTOR with DSKREG still at single density, then $39 for
+   * double. When a command's track is recorded in the other density, stay
+   * BUSY with the search running instead of failing at once. The search ends,
+   * and the command goes on in whatever density is set then, when the density
+   * comes to match the track, when the host reads the status register, after
+   * a few looks at the DRQ or INTRQ line (so a host that waits on the lines
+   * alone still gets its RECORD NOT FOUND), or, on an interrupt-driven host,
+   * after a byte time.
+   */
+  private startSearch(cmd: number): boolean {
+    if (this.densityMatches()) return false;
+    this.searchCmd = cmd;
+    this.searchLooks = 0;
+    this.statusReg = this.base() | ST_BUSY;
+    this.byteDelay = this.byteCycles;
+    this.afterByte = 'search';
+    return true;
+  }
+
+  /** The current track is untagged, or recorded in the density that is set. */
+  private densityMatches(): boolean {
+    const track = this.disks[this.currentDrive]?.tracks[this.headTrack[this.currentDrive]]?.[this.side];
+    return !track?.encoding || (track.encoding === 'fm') === this._singleDensity;
+  }
+
+  private endSearch(): void {
+    const cmd = this.searchCmd;
+    if (cmd < 0) return;
+    this.searchCmd = -1;
+    if (this.afterByte === 'search') { this.afterByte = 'none'; this.byteDelay = 0; }
+    this.dispatch(cmd);
+  }
+
+  /** A look at the DRQ/INTRQ line while a search runs. */
+  private lookDuringSearch(): void {
+    if (this.searchCmd >= 0 && ++this.searchLooks >= SEARCH_LOOKS) this.endSearch();
   }
 
   // ── Register reads (status/track/sector/data ports) ───────────────────
@@ -455,6 +572,7 @@ export class WD179x {
    *  when a disk is present and spinning so the ROM's index-edge detector sees
    *  the 0→1 transition it needs. */
   readStatus(): number {
+    this.endSearch();
     this.pollForLostData();
     // Reading the status acknowledges a completed command (the host's NMI
     // handler clears the completion edge here).
@@ -477,6 +595,29 @@ export class WD179x {
     }
     return this.statusReg;
   }
+  /** The last command the chip accepted, for the debugger; -1 before any. */
+  private lastCommand = -1;
+
+  /**
+   * The registers and lines as the debugger shows them, read without the side
+   * effects of {@link readStatus} (no completion acknowledge, no lost-data
+   * poll, no index-pulse advance). Bit 7 is worked out as a read would.
+   */
+  debugState(): Wd179xDebugState {
+    const status = this.statusBit7Mode === 'motor-on' ? this.statusReg : (this.statusReg & ~ST_BIT7) | this.statusBit7();
+    return {
+      status, track: this.trackReg, sector: this.sectorReg, data: this.dataReg,
+      command: this.lastCommand, typeI: this.typeICmd, drive: this.currentDrive, side: this.side,
+      motorOn: this.motorOn, singleDensity: this.is1771 || this.singleDensity,
+      bit7: this.statusBit7Mode === 'motor-on' ? 'motor on' : 'not ready',
+      intrq: this.completionIrq, drq: this.dataRequest || (!this.typeICmd && (this.statusReg & ST_DRQ) !== 0),
+      transfer: this.buffer === null ? null : { position: this.bufPos, length: this.buffer.length, writing: this.writing },
+      heads: [...this.headTrack],
+      disks: this.disks.map((d, i) => d === null || !this.connected[i] ? null : { tracks: d.numTracks, sides: d.numSides }),
+      writeProtect: [...this.writeProtect],
+    };
+  }
+
   readTrack(): number { return this.trackReg; }
   readSectorReg(): number { return this.sectorReg; }
 
@@ -520,6 +661,7 @@ export class WD179x {
   writeCommand(cmd: number): void {
     cmd &= 0xFF;
     const hi = cmd >> 4;
+    if ((this.statusReg & ST_BUSY) === 0 || hi === 0xD) this.lastCommand = cmd;
     // Real hardware ignores a new command register write while a command is
     // still BUSY — except Force Interrupt (0xD_), which always aborts
     // whatever is running. Without this, a command issued mid-transfer
@@ -537,6 +679,15 @@ export class WD179x {
     // Type I (0x0-0x7) and Force Interrupt (0xD) leave the controller in Type I
     // status, where bit 1 = INDEX. Everything else is Type II/III (bit 1 = DRQ).
     this.typeICmd = hi <= 0x7 || hi === 0xD;
+    this.searchCmd = -1;
+    if ((hi >= 0x8 && hi <= 0xC) || hi === 0xE) {
+      if (this.startSearch(cmd)) return;
+    }
+    this.dispatch(cmd);
+  }
+
+  private dispatch(cmd: number): void {
+    const hi = cmd >> 4;
     switch (hi) {
       case 0x0: this.restore(cmd); break;
       case 0x1: this.seek(cmd); break;
@@ -549,13 +700,15 @@ export class WD179x {
       case 0x8: case 0x9:
         this.readSectorCmd(hi === 0x9, this.hasSideCompare && (cmd & 0x02) !== 0, (cmd >> 3) & 1);
         break;
-      // bit 0 (a0) selects the address mark the sector is written with:
-      // 0 = FB (normal data), 1 = F8 (deleted data).
-      case 0xA: case 0xB:
-        this.writeSectorCmd(hi === 0xB, (cmd & 0x01) !== 0, this.hasSideCompare && (cmd & 0x02) !== 0, (cmd >> 3) & 1);
+      // The address mark the sector is written with: on the 179x bit 0 (a0)
+      // picks FB (0) or F8 (1); on the 1771 bits 1-0 pick FB, FA, F9 or F8.
+      case 0xA: case 0xB: {
+        const mark = this.is1771 ? 0xFB - (cmd & 0x03) : ((cmd & 0x01) !== 0 ? DAM_DELETED : DAM_DATA);
+        this.writeSectorCmd(hi === 0xB, mark, this.hasSideCompare && (cmd & 0x02) !== 0, (cmd >> 3) & 1);
         break;
+      }
       case 0xC: this.readAddress(); break;
-      case 0xD: this.forceInterrupt(); break;
+      case 0xD: this.forceInterrupt(cmd); break;
       case 0xE: this.readTrackCmd(); break;
       case 0xF: this.writeTrackCmd(); break;
     }
@@ -636,6 +789,7 @@ export class WD179x {
       // The host's NMI handler clears its busy flag when it sees the command
       // complete, so signal a completion edge here too.
       if (this.interruptDriven) this.scheduleCompletion();
+      else this.setCompletion(true);
     }
   }
 
@@ -686,13 +840,17 @@ export class WD179x {
       this.statusReg = done;
     }
     if (this.interruptDriven) this.scheduleCompletion();
+    else this.setCompletion(true);
   }
 
-  /** Record-type (deleted-data mark, bit 5) and CRC-error (bit 3) status
-   *  bits for a Type II READ of `sec` — see ST_RECTYPE/ST_CRCERR. */
+  /** Record-type and CRC-error (bit 3) status bits for a Type II READ of
+   *  `sec`. The 179x has one record-type bit (5), set for F8 and F9 and clear
+   *  for FB and FA; the 1771 reports all four marks in bits 6-5 (FB 00, FA 01,
+   *  F9 10, F8 11). */
   private recordFlags(sec: DskSector): number {
     let f = 0;
-    if (sec.st2 & 0x40) f |= ST_RECTYPE; // deleted-data address mark
+    if (this.is1771) f |= (0xFB - sectorDam(sec)) << 5;
+    else if (sec.st2 & 0x40) f |= ST_RECTYPE; // F8/F9 address mark
     if ((sec.st1 & 0x20) || (sec.st2 & 0x20)) f |= ST_CRCERR; // ID or data CRC error
     return f;
   }
@@ -735,7 +893,7 @@ export class WD179x {
     if (this.interruptDriven) this.scheduleByte('next');
   }
 
-  private writeSectorCmd(multi: boolean, deleted: boolean, sideCompare: boolean, sideExpected: number): void {
+  private writeSectorCmd(multi: boolean, mark: number, sideCompare: boolean, sideExpected: number): void {
     if (this.writeProtect[this.currentDrive]) { this.failCommand(ST_WRITEPROT); return; }
     const track = this.locateTrack();
     if (!track) { this.failCommand(ST_RNF); return; }
@@ -743,11 +901,11 @@ export class WD179x {
     this.sideExpected = sideExpected;
     const sec = this.findSector(track, sideCompare, sideExpected);
     if (!sec) { this.failCommand(ST_RNF); return; }
-    // a0 selects the address mark laid down with the sector (FB/F8) — see
-    // writeDeleted. Applied up front: the mark precedes the data field on
-    // the physical track, and multi-sector writes reuse the same mark.
-    this.writeDeleted = deleted;
-    sec.st2 = deleted ? (sec.st2 | 0x40) : (sec.st2 & ~0x40);
+    // The command picks the address mark laid down with the sector — see
+    // writeMark. Applied up front: the mark precedes the data field on the
+    // physical track, and multi-sector writes reuse the same mark.
+    this.writeMark = mark;
+    setSectorDam(sec, mark);
     // A real write lays down one deterministic bit pattern, destroying any
     // weak-bit variation the sector had — drop stale `copies` so a later
     // read doesn't still randomly return pre-write data (see readCopy).
@@ -817,7 +975,7 @@ export class WD179x {
     const sec = this.curTrack ? this.findSector(this.curTrack, this.sideCompare, this.sideExpected) : null;
     if (this.curTrack && sec) {
       if (writing) {
-        sec.st2 = this.writeDeleted ? (sec.st2 | 0x40) : (sec.st2 & ~0x40);
+        setSectorDam(sec, this.writeMark);
         sec.copies = undefined; // see writeSectorCmd — a write kills weak-bit variation
         this.buffer = sec.data;
         this.recFlags = 0;
@@ -918,8 +1076,11 @@ export class WD179x {
     switch (this.fmtState) {
       case 'idle':
         if (b === 0xFE) { this.fmtState = 'id'; this.fmtId = []; }
-        else if (b === 0xFB || b === 0xF8) {
-          if (this.fmtPending) {
+        else if (b >= 0xF8 && b <= 0xFB) {
+          // In single density F8-FB are all data address marks; MFM has
+          // only FB and F8.
+          if (this.fmtPending && (this.singleDensity || b === 0xFB || b === 0xF8)) {
+            setSectorDam(this.fmtPending, b);
             this.fmtDataLeft = this.fmtPending.data.length;
             this.fmtState = 'data';
           }
@@ -984,7 +1145,9 @@ export class WD179x {
   }
 
   // ── Type IV: Force interrupt ──────────────────────────────────────────
-  private forceInterrupt(): void {
+  /** Force Interrupt. Bit 3 (I3) asks for an interrupt at once; with no
+   *  condition bits it ends the command without one. */
+  private forceInterrupt(cmd: number): void {
     this.buffer = null;
     this.formatting = false;
     this.byteDelay = 0;
@@ -995,7 +1158,11 @@ export class WD179x {
     if (this.headTrack[this.currentDrive] === 0) s |= ST_TRACK0;
     if (this.writeProtect[this.currentDrive]) s |= ST_WRITEPROT;
     this.statusReg = s; // BUSY cleared
-    if (this.interruptDriven) this.scheduleCompletion();
+    // D0 cancels the transfer silently. Only I3 requests an immediate edge.
+    if (cmd & 0x08) {
+      if (this.interruptDriven) this.scheduleCompletion();
+      else this.setCompletion(true);
+    }
   }
 
   private latch(writing: boolean): void {
@@ -1040,11 +1207,12 @@ export class WD179x {
     const cur = locateTrack(this.disks[this.currentDrive], this.curTrack);
     w.bool(cur !== null);
     if (cur) { w.u8(cur[0]); w.u8(cur[1]); }
-    w.u8(this.recFlags); w.bool(this.writeDeleted);
+    w.u8(this.recFlags); w.bool(this.writeMark === DAM_DELETED || this.writeMark === 0xF9);
     w.bool(this.sideCompare); w.u8(this.sideExpected);
     w.u16(this.addressRotation);
     w.bool(this.completionIrq); w.bool(this.dataRequest); w.bool(this.irqLevel);
-    w.i32(this.byteDelay); w.str(this.afterByte);
+    // A running ID search keeps its command in the phase string.
+    w.i32(this.byteDelay); w.str(this.afterByte === 'search' ? `search ${this.searchCmd}` : this.afterByte);
 
     w.bool(this.formatting); w.str(this.fmtState);
     w.u8(this.fmtId.length); for (const b of this.fmtId) w.u8(b);
@@ -1087,13 +1255,23 @@ export class WD179x {
     this.buffer = buf;
     this.bufPos = r.u32(); this.writing = r.bool(); this.multi = r.bool();
     this.curTrack = r.bool() ? trackAt(this.disks[this.currentDrive], r.u8(), r.u8()) : null;
-    this.recFlags = r.u8(); this.writeDeleted = r.bool();
+    this.recFlags = r.u8();
+    this.writeMark = r.bool() ? DAM_DELETED : DAM_DATA;
+    // The stream keeps only deleted-or-not; a write in flight laid its mark
+    // on the sector up front, so the 1771's FA/F9 come back from there.
+    if (kind === 1 && this.writing && buf !== null) {
+      const sec = this.curTrack?.sectors.find(x => x.data === buf);
+      if (sec) this.writeMark = sectorDam(sec);
+    }
     this.sideCompare = r.bool(); this.sideExpected = r.u8();
     this.addressRotation = r.u16();
     this.completionIrq = r.bool(); this.dataRequest = r.bool(); this.irqLevel = r.bool();
     this.byteDelay = r.i32();
-    const after = r.str();
-    if (!['none', 'next', 'readDone', 'writeDone', 'formatDone', 'complete'].includes(after)) {
+    let after = r.str();
+    this.searchCmd = -1;
+    const search = /^search (\d+)$/.exec(after);
+    if (search) { after = 'search'; this.searchCmd = Number(search[1]) & 0xFF; }
+    if (!['none', 'next', 'readDone', 'writeDone', 'formatDone', 'complete', 'search'].includes(after)) {
       throw new Error('Snapshot is corrupt (WD179x phase)');
     }
     this.afterByte = after as WD179x['afterByte'];
@@ -1112,7 +1290,8 @@ export class WD179x {
 
     this.latchFrames = r.u8(); this.latchWriting = r.bool(); this.latchSector = r.u8();
     this.motorFrames = r.u8();
-    this.singleDensity = r.bool();
+    // Restored as it was: a search in flight goes on as saved.
+    this._singleDensity = r.bool();
   }
 
   /** [cylinder, side, sector index] of the current drive's sector whose data

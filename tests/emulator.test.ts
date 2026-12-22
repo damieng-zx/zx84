@@ -84,6 +84,7 @@ function makeSpectrumStub(model: unknown = 'zx128k') {
                     loadMDR: vi.fn(), toMDR: vi.fn(() => new Uint8Array(0)),
                     format: vi.fn(), eject: vi.fn(), inserted: false, writeProtected: false })) },
     currah: { enabled: false, loadROM: vi.fn(), loadSpeechROM: vi.fn(), romLoaded: false, speechRomLoaded: false },
+    ulaplus: { fitted: false },
     mixer: { beeperGain: 1, ayGain: 0 },
     contention: { frameStartTStates: 0, timing: { tStatesPerFrame: 70908 } },
     breakpoints: new Set<number>(),
@@ -99,7 +100,7 @@ function makeSpectrumStub(model: unknown = 'zx128k') {
     initAudio() { if (!s.audio.running) s.audio.init(); },
     tick: vi.fn(), startTrace: vi.fn(), stopTrace: vi.fn(() => ''),
     onStatus: null as any, onFrame: null as any,
-    setBorderSize: vi.fn(), scanlineAccuracy: 'high' as any,
+    setBorderSize: vi.fn(), setFrameBlend: vi.fn(), scanlineAccuracy: 'high' as any,
     loaderDetector: { accelerateLoader: false, userOverride: false },
     tapeSoundEnabled: true,
     turbo: false, loadDisk: vi.fn(), loadPlusDDisk: vi.fn(), loadBetaDiskDisk: vi.fn(),
@@ -169,7 +170,7 @@ function makeCpcStub() {
     multiface: { enabled: false },
     config: { hasFDC: false },
     keyboard: { handleKeyEvent: vi.fn(() => true), reset: vi.fn() },
-    fdc: { motorOn: false, currentUnit: 0, getDiskImage: vi.fn(() => null),
+    fdc: { motorOn: false, currentDrive: 0, getDiskImage: vi.fn(() => null),
            writeProtect: [false, false], ejectDisk: vi.fn(), insertDisk: vi.fn(),
            clearDirty: vi.fn() },
     amxMouse: { enabled: false, active: false },
@@ -178,7 +179,7 @@ function makeCpcStub() {
     model: 'cpc6128' as any,
     tapeFastRom: false, tapeTurbo: false, turbo: false,
     loadROM: vi.fn(), reset: vi.fn(), start: vi.fn(), stop: vi.fn(), destroy: vi.fn(),
-    initAudio: vi.fn(), tick: vi.fn(), loadDisk: vi.fn(), setBorderSize: vi.fn(),
+    initAudio: vi.fn(), tick: vi.fn(), loadDisk: vi.fn(), setBorderSize: vi.fn(), setFrameBlend: vi.fn(),
     onStatus: null as any, onFrame: null as any,
     display: null as any,
     host: null as any,
@@ -306,14 +307,31 @@ vi.mock('@/managers/debug-manager.ts', () => ({
   },
 }));
 
-vi.mock('@/store/settings.ts', () => ({
+// The signal mocks, by the settings key each answers. `vi.mock` is hoisted
+// above this, so the factory reads it lazily (it is initialised by the time a
+// test calls into the shell).
+const SIGNAL_MOCK_BY_KEY: Record<string, string> = {
+  'vtx5000': 'vtx5000Enabled',
+  'multiface': 'multifaceEnabled',
+  'write-protect-a': 'writeProtectA',
+  'write-protect-b': 'writeProtectB',
+  'drive-b-force-ready': 'driveBForceReady',
+};
+
+vi.mock('@/store/settings.ts', () => {
+  const mock: Record<string, unknown> = {
   renderer:           vi.fn(() => 'canvas'),
   webglAvailable:     vi.fn(() => false),
   setWebglAvailable:  vi.fn(),
   setRenderer:        vi.fn(),
   persistSetting:     vi.fn(),
+  // The shell reads settings through the catalogue (defOf/hasSignal/
+  // settingValue) rather than a hand-kept getter table. Delegate to this mock's
+  // own signal functions, so both paths see one value.
+  defOf:              vi.fn(() => undefined),
   savedDriveCount:    vi.fn(() => undefined),
   borderSize:         vi.fn(() => 2),
+  frameBlend:         vi.fn(() => false),
   colorMap:           vi.fn(() => 'measured'),
   scale:              vi.fn(() => 2),
   brightness:         vi.fn(() => 0),
@@ -362,7 +380,19 @@ vi.mock('@/store/settings.ts', () => ({
   einsteinColorMap:   vi.fn(() => 'accurate'),
   pcw60Hz:            vi.fn(() => false),
   pcwPhosphor:        vi.fn(() => 'auto'),
-}));
+  };
+  // The catalogue introspection the shell calls, bound to this mock's signals.
+  mock.hasSignal = vi.fn((key: string) => {
+    const name = SIGNAL_MOCK_BY_KEY[key];
+    return name ? true : typeof mock[key] === 'function';
+  });
+  mock.settingValue = vi.fn((key: string) => {
+    const name = SIGNAL_MOCK_BY_KEY[key] ?? key;
+    const getter = mock[name] as (() => unknown) | undefined;
+    return getter?.();
+  });
+  return mock;
+});
 
 vi.mock('@/store/persistence.ts', () => ({
   migrateDiskStorage: vi.fn(async () => {}),
@@ -1117,7 +1147,7 @@ describe('null guards — spectrum-dependent functions do not throw when null', 
     ['setMouseMode',        () => emulator.setMouseMode('kempston')],
     ['updateMousePosition', () => emulator.updateMousePosition(5, 5, 'kempston')],
     ['setMouseButton',      () => emulator.setMouseButton(0, true, 'kempston')],
-    ['saveSnapshot',        () => emulator.saveSnapshot()],
+    ['saveSnapshot',        () => emulator.saveSnapshot('szx')],
     ['saveScreenshot',      () => emulator.saveScreenshot('scr')],
     ['saveRAM',             () => emulator.saveRAM()],
     ['saveDisk',            () => emulator.saveDisk(0)],
@@ -1869,7 +1899,7 @@ describe('saveSnapshot', () => {
     await setupSpectrum();
     emulator.setEmulationPaused(false);
     const anchor = setupDOM();
-    await emulator.saveSnapshot();
+    await emulator.saveSnapshot('szx');
     expect(vi.mocked(szx.saveSZX)).toHaveBeenCalled();
     expect(anchor.download).toMatch(/\.szx$/);
   });
@@ -1895,7 +1925,7 @@ describe('saveSnapshot', () => {
 
   it('returns early with status when no spectrum', async () => {
     emulator.destroy();
-    await emulator.saveSnapshot();
+    await emulator.saveSnapshot('szx');
     expect(emulator.statusText()).toMatch(/No machine running/);
   });
 
@@ -1904,7 +1934,7 @@ describe('saveSnapshot', () => {
     emulator.setEmulationPaused(false);
     s.start.mockClear();
     vi.mocked(szx.saveSZX).mockImplementationOnce(() => { throw new Error('serialize'); });
-    await expect(emulator.saveSnapshot()).rejects.toThrow('serialize');
+    await expect(emulator.saveSnapshot('szx')).rejects.toThrow('serialize');
     expect(s.start).toHaveBeenCalledOnce();
   });
 
@@ -2025,7 +2055,7 @@ describe('loadMultifaceROM', () => {
     (globalThis as any).fetch = vi.fn(async () => ({ ok: false, status: 500 }));
     const ok = await loadMultifaceROM(s as any);
     expect(ok).toBe(false);
-    expect(emulator.multifaceRomFailed()).toMatch(/Failed to load/);
+    expect(emulator.auxRomFailure('multiface')).toMatch(/Failed to load/);
   });
 
   it('cache miss + fetch throws: returns false and sets failure', async () => {
@@ -2064,7 +2094,7 @@ describe('loadVTX5000ROM', () => {
     (globalThis as any).fetch = vi.fn(async () => ({ ok: false, status: 404 }));
     const ok = await loadVTX5000ROM(s as any);
     expect(ok).toBe(false);
-    expect(emulator.vtx5000RomFailed()).toMatch(/Failed to load/);
+    expect(emulator.auxRomFailure('vtx5000')).toMatch(/Failed to load/);
   });
 
   it('cache miss + fetch throws: sets failure', async () => {

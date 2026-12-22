@@ -25,11 +25,25 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
 export type MachineLocale = 'uk' | 'es' | 'fr' | 'us';
+
+/**
+ * A Hardware-pane gate on a capability: the SettingsView key whose value says
+ * whether the add-on is fitted, and (for a control that is a choice rather than
+ * a switch) which of its values mean fitted. See
+ * {@link MachineUiCapabilities.requires}.
+ */
+export type CapabilityGate =
+  | string
+  | {
+      readonly setting: string;
+      /** Values that count as fitted. Omit for a plain on/off setting. */
+      readonly when?: readonly string[];
+    };
 
 /** Border-size selector shared by both machines: 0=none, 1=small, 2=normal. */
 export type BorderMode = 0 | 1 | 2;
@@ -107,6 +121,10 @@ export interface Machine {
    *  gesture unlocks the AudioContext). No-op once audio is running. */
   initAudio(): void;
   setBorderSize(mode: BorderMode): void;
+  /** Show each frame blended with the one before it, as a CRT and the eye do
+   *  for pictures that flip between two frames (the Display pane's Frame
+   *  blend). What the machine draws, and the debug tools see, is unchanged. */
+  setFrameBlend(on: boolean): void;
   /** Run one frame (headless / test harness). */
   tick(): void;
   /** Run up to maxFrames, stopping early on a breakpoint/watchpoint hit. */
@@ -187,7 +205,7 @@ export interface Machine {
    *  owns the trap address(es) for its own ROM family — or, for 'disk', its own
    *  equivalent of holding the boot key down. Machines without a ROM-loader
    *  auto-boot omit this (the shell keys off its presence). */
-  armBootTrap?(kind: 'menu' | 'rom48k' | 'disk' | 'trdos'): void;
+  armBootTrap?(kind: 'menu' | 'rom48k' | 'disk' | 'trdos' | 'plusd'): void;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -205,7 +223,7 @@ export interface Machine {
 
 /** CPU families the debug layer can host. Extended when a new family arrives
  *  (the first 6502 machine adds 'm6502' panels/disassembler — §3.7). */
-export type CpuFamily = 'z80' | 'm6502';
+export type CpuFamily = 'z80' | 'm6502' | 'm6809';
 
 /**
  * Static, construction-free metadata for one model of one machine. Everything
@@ -227,6 +245,8 @@ export interface MachineDescriptor {
     readonly width: number;
     readonly height: number;
     readonly pixelAspectX: number;
+    /** Optional Display control for the current video hardware. */
+    readonly aspectChoice?: DisplayChoice;
     /** Buffer lines per displayed line at scale 1 (default 1); see
      *  `IScreenRenderer.setOversample`. */
     readonly oversample?: number;
@@ -244,6 +264,9 @@ export interface MachineDescriptor {
 
 /** A ROM/region entry offered by the Memory pane's region picker. */
 export interface MemoryRegionInfo {
+  /** Extra RAM on a fitted peripheral is editable without the ROM override. */
+  readonly ram?: boolean;
+  readonly needs?: CapabilityGate;
   /** Opaque region id passed back to `Machine.resolveMemoryRegion`. */
   readonly value: string;
   /** Human label shown in the picker. */
@@ -291,7 +314,7 @@ export type MemoryMapFlag = 'screen' | 'active';
  *  declared here so machine descriptors stay headless-safe. A machine lists the
  *  ids it exposes via `MachineUiCapabilities.statusLeds`. */
 export const STATUS_LED_IDS = [
-  'kbd', 'kemp', 'mouse', 'ear', 'load', 'dsk', 'columns', 'text', 'rainbow', 'beep', 'chip',
+  'kbd', 'kemp', 'mouse', 'ear', 'load', 'dsk', 'rzx', 'columns', 'text', 'rainbow', 'beep', 'chip',
 ] as const;
 
 export type StatusLedId = typeof STATUS_LED_IDS[number];
@@ -305,12 +328,26 @@ export type StatusLedId = typeof STATUS_LED_IDS[number];
  * Everything here is presentation-facing but *machine-owned*: the machine knows
  * which of its features the UI should surface. Pure data (headless-safe).
  */
-/** One Color map choice — see `MachineUiCapabilities.colorMapOptions`. */
-export interface ColorMapOption {
+/** One option in a machine-defined Display control. */
+export interface DisplayOption {
   readonly value: string;
   readonly label: string;
   /** Tooltip saying what the choice models. */
   readonly title?: string;
+}
+
+/**
+ * A Display drop-down, such as the colour map or pixel aspect. The machine
+ * declares the persisted setting and the choices available on this hardware.
+ *
+ * `options` may be a function where a machine computes its choices (the Atari's
+ * region-dependent set); a machine with a fixed set lists it directly.
+ */
+export interface DisplayChoice {
+  /** The persisted setting key holding the chosen `value` (e.g. `color-map`). */
+  readonly setting: string;
+  /** The choices, in display order; the first is the default. */
+  readonly options: readonly DisplayOption[] | (() => readonly DisplayOption[]);
 }
 
 /** A Sound-pane PSG-shaping control — see `MachineUiCapabilities.psgControls`. */
@@ -333,6 +370,65 @@ export interface SoundDeviceInfo {
 
 export type PsgControl = 'stereo' | 'sn-stereo' | 'filter' | 'sid-model';
 
+/** The heading a Peripherals-pane entry is listed under. */
+export type PeripheralCategory =
+  | 'storage' | 'memory' | 'video' | 'sound' | 'input' | 'printer' | 'comms' | 'expansion' | 'utility';
+
+/**
+ * How fitting or removing a peripheral takes effect:
+ *
+ * - `live`    — the machine picks the setting up from the settings pump
+ *               (`applySettings`) and fits or removes the device at once.
+ * - `rebuild` — the machine is built again with the new fit, as if powered off
+ *               to plug it in (`prepare()` loads any ROM it needs). Mounted
+ *               disks carry across.
+ *
+ * Anything else (a live ROM load then a reset, say) is the machine's own
+ * applier, contributed through its `ui/` peripherals module.
+ */
+export type PeripheralFit = 'live' | 'rebuild';
+
+/** One choice of a peripheral that is chosen from a list rather than switched. */
+export interface PeripheralChoice {
+  readonly value: string;
+  readonly label: string;
+  readonly title?: string;
+}
+
+/**
+ * One add-on a machine can be fitted with — an interface, expansion card, RAM
+ * pack or other device that was sold separately — as
+ * `MachineUiCapabilities.peripherals` lists it. The Peripherals pane draws one
+ * row per entry and fits it through `setting`; the machine reads the same
+ * setting when it is built or in `applySettings`. Board facts that were never
+ * an add-on (a board issue, a CRTC type, on-board RAM) stay in the Hardware pane.
+ */
+export interface PeripheralInfo {
+  /** Stable id, unique within the machine (`multiface`, `plusd`, `disk2`, …). */
+  readonly id: string;
+  /** The device's name, as the pane shows it. */
+  readonly label: string;
+  /** What the device is and does (the row's tooltip). */
+  readonly title: string;
+  readonly category: PeripheralCategory;
+  /** The setting that fits it: a boolean (on = fitted) for a switch, or a
+   *  string holding one of `choices`. */
+  readonly setting: string;
+  /** For a device chosen from a list (a RAM pack size, a disc system). Omit
+   *  for an on/off device. */
+  readonly choices?: readonly PeripheralChoice[];
+  readonly fit: PeripheralFit;
+  /** Ids of peripherals that cannot be fitted alongside this one (they claim
+   *  the same ports or memory); fitting this one removes them. */
+  readonly excludes?: readonly string[];
+  /** A peripheral this one plugs into or works through: the row is shown only
+   *  while that is fitted (the Electron's DFS ROM on the Plus 3). */
+  readonly needs?: CapabilityGate;
+  /** `AuxRomRequest.failId` of the ROM it needs; while that ROM has failed to
+   *  load the row is disabled and shows the reason. */
+  readonly romFailId?: string;
+}
+
 /** One mouse interface a machine offers — see `MachineUiCapabilities.mouseTypes`.
  *  `id` is the mode string passed back through `InputService.mice`. */
 export interface MouseTypeInfo {
@@ -350,8 +446,13 @@ export interface JoystickTypeInfo {
 /**
  * One entry in the Load/Save pane's Save menu. A machine lists exactly the
  * artifacts it can write and the pane renders the list verbatim, so a machine
- * that cannot produce a `.z80`/`.scr`/`.bin` simply does not name one. The
- * capability test holds each entry against the service that has to honour it.
+ * that cannot produce a `.z80`/`.scr`/`.bin` simply does not name one.
+ *
+ * Snapshot entries are the exception: they are not named here. A machine's
+ * SnapshotService reports them through `formats()`, and the pane lists every
+ * saveable format itself — so adding a snapshot format is a change to the
+ * machine's service, not to a shared menu or a UI table. This union covers only
+ * the exports that are not snapshots.
  */
 export type SaveMenuItem =
   /** Whatever the machine has written to its cassette port, in the format its
@@ -360,30 +461,6 @@ export type SaveMenuItem =
    *  CPC, .wav on the Apple I/II, .mtx on the MTX, .p/.o on the ZX81/ZX80).
    *  The menu labels it "Saved tape"; the id predates the other formats. */
   | 'tape-tap'
-  | 'snapshot-szx'
-  | 'snapshot-z80'
-  | 'snapshot-sna-v2'
-  | 'snapshot-sna-v3'
-  | 'snapshot-a8state'
-  /** zx84's native save states of the Z80 machines (see shared/native-state.ts). */
-  | 'snapshot-acestate'
-  | 'snapshot-zx8xstate'
-  | 'snapshot-lynxstate'
-  | 'snapshot-mtxstate'
-  | 'snapshot-msxstate'
-  | 'snapshot-einstate'
-  | 'snapshot-pcwstate'
-  | 'snapshot-epstate'
-  | 'snapshot-bbcstate'
-  | 'snapshot-elkstate'
-  | 'snapshot-a1state'
-  | 'snapshot-a2state'
-  | 'snapshot-c64state'
-  | 'snapshot-vic20state'
-  | 'snapshot-c128state'
-  | 'snapshot-atomstate'
-  | 'snapshot-oricstate'
-  | 'snapshot-plus4state'
   | 'screenshot-png'
   | 'screen-scr'
   /** The multicolour screen (`.mlt`): offered where the hardware can show an attribute per 8x1 line. */
@@ -402,12 +479,17 @@ export interface MachineUiCapabilities {
   /** The trace modes offered, when not all three ('zxtl' is a Z80 register
    *  layout, so a 6502 machine lists 'full' and 'portio'). */
   readonly traceModes?: readonly MachineTraceMode[];
-  /** Palette / colour-map family shown in the Display pane. */
-  readonly colorMap: 'spectrum' | 'cpc' | 'msx' | 'einstein' | 'bbc' | 'apple2' | 'atari' | 'mono';
-  /** The Color map drop-down's choices, where the machine computes them
-   *  rather than the pane listing a fixed set (the Atari's depend on its
-   *  region). The first is the default. */
-  readonly colorMapOptions?: readonly ColorMapOption[];
+  /**
+   * The Color-map drop-down, where the machine offers a colour choice: the
+   * persisted setting key and the options, in display order (the first is the
+   * default). The pane draws it generically — no machine-kind branch — reading
+   * the current value through the shell's SettingsView and writing with
+   * `persistSetting`, so a new palette family is this declaration alone.
+   *
+   * Absent (the mono machines omit it) the pane hides the control; declared,
+   * the capability test holds it to a setting the view can actually read.
+   */
+  readonly colorMapChoice?: DisplayChoice;
   /**
    * Which Accuracy drop-down the Display pane offers, or false for none.
    *
@@ -417,23 +499,43 @@ export interface MachineUiCapabilities {
    * a program changes mid-frame (split modes, palette changes) and the last is
    * the fastest; 'contention' is for a machine that always draws a whole line
    * at a time and whose only accuracy step is whether memory slots are
-   * charged. All write the same `scanline-accuracy` setting, so the control
-   * is one control.
+   * charged; 'snow' is for a machine whose CPU wins video RAM outright, so
+   * an access while the beam draws blanks a cell (the TRS-80 Model I), and
+   * whose only step is whether that shows. All write the same
+   * `scanline-accuracy` setting, so the control is one control.
    */
-  readonly accuracy: false | 'scanline' | 'raster' | 'contention';
+  readonly accuracy: false | 'scanline' | 'raster' | 'contention' | 'snow';
+  /** What this machine's software uses the Display pane's Frame blend for,
+   *  added to its tooltip ("GigaScreen pictures and demos"). Every machine
+   *  offers the option; this only names the trick. */
+  readonly frameBlendHint?: string;
   /** Built-in floppy drives (A:/B:) are fitted. */
   readonly builtinDisk: boolean;
-  /** Boolean Hardware-pane settings (SettingsView keys) a capability depends
-   *  on, for peripherals fitted by the user: the capability only applies while
-   *  its setting is on. The machine still declares the capability statically
-   *  (descriptors are pure functions of the model); the generic panes consult
-   *  the setting so they show nothing for hardware that isn't fitted. */
+  /**
+   * Hardware-pane settings (SettingsView keys) a capability depends on, for
+   * peripherals fitted by the user: the capability only applies while its
+   * setting says the hardware is fitted. The machine still declares the
+   * capability statically (descriptors are pure functions of the model); the
+   * generic panes consult the setting so they show nothing for hardware that
+   * isn't fitted, and never need to know which machine they are showing.
+   *
+   * A key is a boolean setting (on = fitted), or an object naming the values
+   * that mean "fitted" where the control is a choice rather than a switch: the
+   * BBC's disc interface is `'none' | 'acorn' | '1770'`, so `'acorn'` and
+   * `'1770'` both count. A key the view does not know, or a value outside the
+   * list, means fitted — a gate that cannot be read must not hide hardware.
+   */
   readonly requires?: {
-    readonly builtinDisk?: string;
-    readonly cartridge?: string;
+    readonly builtinDisk?: CapabilityGate;
+    readonly cartridge?: CapabilityGate;
     /** The joystick ports belong to an add-on (the Electron's Plus 1). */
-    readonly joystick?: string;
+    readonly joystick?: CapabilityGate;
   };
+  /** The built-in drives can run on realistic mechanical timing (seek, settle,
+   *  rotation, 32 µs bytes) instead of finishing every command at once. Off by
+   *  default; the Drives pane offers the switch, and `DiskService.setRealTiming`
+   *  applies it. */
+  readonly diskTiming?: boolean;
   /** Built-in drives fitted, A: onward — defaults to 2 when `builtinDisk`.
    *  The Lynx's FD1793 addresses four. Peripheral drives are not counted. */
   readonly builtinDrives?: number;
@@ -453,8 +555,13 @@ export interface MachineUiCapabilities {
   readonly fixedJoystick: boolean;
   /** Fire buttons on the machine's joystick. Defaults to 2 for a fixed
    *  interface (the CPC, MSX and MTX sticks) and 1 otherwise; the Atari's
-   *  fixed ports take one-button CX40s. */
-  readonly joystickFireButtons?: 1 | 2;
+   *  fixed ports take one-button CX40s and the Vectrex's controllers have 4.
+   *  They arrive as the joystick directions `fire`, `fire2`, `fire3` and
+   *  `fire4`; read it through `joystickFireButtonCount`. */
+  readonly joystickFireButtons?: 1 | 2 | 4;
+  /** What the Joysticks pane writes on the fire buttons, in the order
+   *  `fire`, `fire2`, …; omitted, they read F1, F2, … */
+  readonly joystickButtonLabels?: readonly string[];
   /** The joystick interfaces the type selector offers when the joystick is
    *  not fixed, in order; the ids are the `joy-p1`/`joy-p2` setting values the
    *  machine reads and the `mode` its `JoystickInput` receives. Omitted, the
@@ -499,6 +606,12 @@ export interface MachineUiCapabilities {
    * Declare a device here and it gets its slider and persistence for free.
    */
   readonly soundDevices?: readonly SoundDeviceInfo[];
+  /**
+   * The add-ons this model can be fitted with, in the order the Peripherals
+   * pane lists them (it groups them by category). The pane is hidden for a
+   * model that lists none. See {@link PeripheralInfo}.
+   */
+  readonly peripherals?: readonly PeripheralInfo[];
   /**
    * Which of the Sound pane's PSG-shaping controls apply to this machine.
    *
@@ -545,7 +658,9 @@ export interface MachineUiCapabilities {
   readonly tapeSound: boolean;
   /** Extensions the tape loader accepts (Load picker). */
   readonly tapeExtensions: readonly string[];
-  /** Save-menu entries in the Load/Save pane, in display order. */
+  /** Save-menu entries in the Load/Save pane, in display order. Snapshot
+   *  entries are not listed here: the pane adds one per saveable format its
+   *  SnapshotService reports (see `SnapshotService.formats`). */
   readonly saveMenu: readonly SaveMenuItem[];
   /** How .zip archives are handled by the Load path: offer every entry
    *  ('all'), only entries matching accepts() ('media'), or reject ('none'). */
@@ -629,6 +744,8 @@ export interface SettingsView {
  * `bootRoms()` hooks return these, and the shell fulfils them uniformly.
  */
 export interface AuxRomRequest {
+  /** Exact chip image size for peripherals that require a fixed-size ROM. */
+  readonly expectedBytes?: number;
   /** IndexedDB cache key. */
   readonly cacheKey: string;
   /** Bare filename or explicit path/URL fetched on a cache miss. */
@@ -684,6 +801,21 @@ export interface MountResult {
    *  to `model` (rebuilding the machine if that needs a ROM it has not fetched),
    *  then re-dispatches the file once. `message` is what to show if that fails. */
   readonly needsDriveModel?: { readonly index: number; readonly model: string };
+  /** Set with `ok: true` when the file was a picture to look at, not media to
+   *  load (a Spectrum GigaScreen image): nothing was mounted, and the shell
+   *  shows it in the picture viewer. */
+  readonly picture?: MountedPicture;
+}
+
+/** A still picture a mount decoded for the viewer: RGBA, one byte a channel. */
+export interface MountedPicture {
+  readonly rgba: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+  /** Width of a pixel relative to its height (1 = square). */
+  readonly pixelAspect?: number;
+  /** Caption: the file name, and what it was read as. */
+  readonly title: string;
 }
 
 /**
@@ -798,6 +930,9 @@ export interface DriveDescriptor {
   readonly mediaName: string;
   readonly writeProtected: boolean;
   readonly motorOn: boolean;
+  /** Which side of a turned-over ("flippy") disk faces the head: 0 = A, 1 = B.
+   *  Only machines with `DiskService.flipSide` report it. */
+  readonly side?: number;
 }
 
 /** Media a drive accepts: a parsed floppy image, or raw cartridge bytes for
@@ -812,10 +947,44 @@ export interface BootDiskRequest {
   parse(data: Uint8Array): DriveMedia;
 }
 
+/**
+ * Where the built-in drives' time went under realistic timing. Every duration
+ * is in CPU cycles (`clockHz` per second). A transfer command splits into
+ * waiting for the disc to reach speed (`spinUp`), for the head to settle after
+ * a seek (`settle`), for it to load (`headLoad`), for the sector to come round
+ * (`rotation`), moving the data (`transfer`), and the two index pulses a
+ * missing sector costs (`errorWait`); `seek` is stepping time and `cpuGap`
+ * the CPU's own time between one result and the next command. `misses` are
+ * sectors reached less than a quarter turn late, `missedBy` how late each was.
+ */
+export interface DiskTimingProfile {
+  readonly clockHz: number;
+  readonly commands: number;
+  readonly sectors: number;
+  readonly bytes: number;
+  readonly steps: number;
+  readonly fastSteps: number;
+  readonly seek: number;
+  readonly spinUp: number;
+  readonly settle: number;
+  readonly headLoad: number;
+  readonly rotation: number;
+  readonly transfer: number;
+  readonly errorWait: number;
+  readonly misses: number;
+  readonly missedBy: readonly number[];
+  readonly cpuGap: number;
+  readonly gaps: number;
+  readonly overruns: number;
+  readonly notReady: number;
+}
+
 /** Every drive-bearing device the machine currently has fitted, flattened:
  *  the +3's internal uPD765A units and any enabled +D/Beta/IF1 drives appear
  *  side by side, distinguished only by their descriptors. */
 export interface DiskService {
+  /** Preferred blank image when a drive accepts several sector formats. */
+  readonly blankDiskFormat?: 'vdk' | 'jvc';
   readonly drives: readonly DriveDescriptor[];
   /** Optional hidden disk mounted in the first drive when the profile is
    * enabled and no explicit user disk occupies it. */
@@ -832,6 +1001,12 @@ export interface DiskService {
   image?(id: string): DskImage | null;
   /** Force the drive-ready line on regardless of media (uPD765A drives). */
   setForceReady?(id: string, on: boolean): void;
+  /** Run the built-in drives on realistic mechanical timing (see
+   *  `MachineUiCapabilities.diskTiming`), or instantly. */
+  setRealTiming?(on: boolean): void;
+  /** What realistic timing has measured since the last reset, or null when it
+   *  is off. `reset` starts a fresh measurement after reading this one. */
+  timingProfile?(reset?: boolean): DiskTimingProfile | null;
   /** Flip a "flippy" double-sided image to its other side; returns the new
    *  side (0/1), or null when the drive's media isn't flippy. */
   flipSide?(id: string): number | null;
@@ -919,7 +1094,16 @@ export interface SnapshotApplyResult {
 }
 
 export interface SnapshotService {
-  formats(): { ext: string; canSave: boolean }[];
+  /**
+   * The formats this machine can load and which of them it can write. The
+   * Load/Save pane builds its snapshot Save entries straight from this list (a
+   * format with `canSave` gets a "Snapshot (<ext>)" item), so a machine's save
+   * capabilities live here and nowhere else. `label` overrides the default
+   * `Snapshot (<ext>)` wording where a machine has two versions of one
+   * extension (the CPC's `.sna` v2/v3); `save` says what to pass to `save()`
+   * for such an entry, defaulting to `ext`.
+   */
+  formats(): { ext: string; canSave: boolean; label?: string; save?: string }[];
   apply(data: Uint8Array, filename: string): Promise<SnapshotApplyResult>;
   /** Serialize current state (async: some formats compress). */
   save(ext: string): Promise<Uint8Array>;
@@ -931,6 +1115,9 @@ export interface SnapshotService {
   /** Restore a saveSync() snapshot on the SAME model (refresh resume): no model
    *  upgrade, no persistence, no reflection. Returns true on success. */
   restoreSync?(data: Uint8Array): Promise<boolean>;
+  /** End the input recording being played back (an .rzx) and hand the running
+   *  machine to the user. Absent on a machine that plays no recordings. */
+  stopReplay?(): void;
 }
 
 // ── Debug service ───────────────────────────────────────────────────────────
@@ -1172,6 +1359,10 @@ export interface FrameIndicators {
   tapeTurbo: boolean;
   /** Columns of the display on screen for a machine with two (the 128's 40 or 80), 0 otherwise. */
   columns?: number;
+  /** Input-recording playback (an .rzx): frames played and the recording's
+   *  length; replayTotal 0 = nothing playing. */
+  replayFrame?: number;
+  replayTotal?: number;
 
   /* Cassette transport (deck machines; tapeLoaded=false ⇒ bridge leaves the
    * tape signals alone). */
@@ -1217,6 +1408,7 @@ export function createFrameIndicators(): FrameIndicators {
   return {
     keyboard: 0, joystick: 0, mouse: 0, tapeIn: 0, tapeLoad: 0,
     beeper: 0, psg: 0, videoFx: 0, disk: 0, tapeTurbo: false, columns: 0,
+    replayFrame: 0, replayTotal: 0,
     tapeLoaded: false, tapePlaying: false, tapePaused: true, tapeFinished: false,
     tapePosition: 0, casBlock: -1, fastRomLoading: false,
     tracingActive: false,
@@ -1326,7 +1518,9 @@ export interface MachineServices {
 
 /**
  * One machine family's registry entry: the parts catalog line. `registry.ts`
- * and `src/models.ts` are the ONLY files that may name every machine (§3.5).
+ * holds exactly one entry per `MachineKind`, and its compile-time assertions
+ * hold those entries to the `MachineKind` union declared above and the
+ * `MachineModel` union in `src/models.ts`.
  */
 export interface MachineEntry {
   readonly kind: MachineKind;
@@ -1370,6 +1564,11 @@ export function soundDeviceMaxVolume(device: SoundDeviceInfo): number {
  * than two devices present every gain is 1: a lone device has no slider, so a
  * volume left over from another configuration must not silently quieten it.
  */
+/** The fire buttons a machine's joystick has (see `joystickFireButtons`). */
+export function joystickFireButtonCount(ui: Pick<MachineUiCapabilities, 'joystickFireButtons' | 'fixedJoystick'>): number {
+  return ui.joystickFireButtons ?? (ui.fixedJoystick ? 2 : 1);
+}
+
 export function soundDeviceGains(
   devices: readonly SoundDeviceInfo[] | undefined,
   view: SettingsView,

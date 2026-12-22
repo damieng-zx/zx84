@@ -36,6 +36,10 @@ export class AceUla {
   /** Buzzer flip-flop: set by any write to the port, cleared by any read. */
   buzzerBit = 0;
 
+  /** The high byte of the last read: a 0 bit selects that keyboard half-row
+   *  (kept for the debugger's chip dump; no hardware latches it). */
+  lastRowSelect = 0xFF;
+
   constructor(private readonly keyboard: AceKeyboard) {}
 
   readPort(highByte: number): number {
@@ -44,6 +48,7 @@ export class AceUla {
     // check at 0x1879 only reads while MIC is already low).
     this.buzzerBit = 0;
     this.micBit = 0;
+    this.lastRowSelect = highByte & 0xFF;
     // Idle: bit 5 reads high (no tape signal). Playing: bit 5 is the inverted
     // EAR level — the ULA pulls it low while the cassette waveform is high.
     const ear = this.tapeActive ? (this.tapeEarBit ^ 1) : 1;

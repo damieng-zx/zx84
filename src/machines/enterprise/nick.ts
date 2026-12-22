@@ -209,6 +209,9 @@ export class Nick {
 
   // ── Line sequencing ──────────────────────────────────────────────────────
 
+  /** Lines of the current block still to run (the debugger). */
+  get blockLinesLeft(): number { return this.linesRemaining; }
+
   /** True while the current block is a VSYNC block. */
   get inVsync(): boolean { return this.videoMode === MODE_VSYNC; }
 

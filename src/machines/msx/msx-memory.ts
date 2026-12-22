@@ -286,6 +286,27 @@ export class MsxMemory implements IMachineMemory {
     }
   }
 
+  /** What 16KB page `page` (0-3) shows, for the chip dump: its primary slot,
+   *  the sub-slot when that slot is expanded, and what lives there. Follows
+   *  the same decode as {@link mapSegment}. */
+  pageSource(page: number): { slot: number; subSlot: number | null; contents: string } {
+    const slot = (this.primarySlot >> (page * 2)) & 3;
+    const sub = this.layout.expansions?.[slot];
+    const subSlot = sub ? (this.subSlot[slot] >> (page * 2)) & 3 : null;
+    const src = sub && subSlot !== null ? sub[subSlot] : slot;
+    let contents = 'empty';
+    if (src === this.layout.ramSlot && page >= this.layout.ramFirstPage) contents = 'RAM';
+    else if (src === 0) {
+      if (page < 2) contents = 'BIOS and MSX BASIC ROM';
+      else if (this.firmware !== null && page === this.layout.firmwarePage) contents = 'firmware ROM';
+    } else if (src === 1) {
+      if (this.cart.rom !== null && this.cartCoversPage(page)) contents = `cartridge (${this.cart.mapper})`;
+    } else if (src === 3 && this.disk !== null && (page === 1 || page === 2)) {
+      contents = 'Disk BASIC ROM and the WD2793 registers';
+    }
+    return { slot, subSlot, contents };
+  }
+
   /** Whether primary slot `slot` is expanded into four sub-slots on this model. */
   isExpanded(slot: number): boolean {
     return this.layout.expansions?.[slot] !== undefined;

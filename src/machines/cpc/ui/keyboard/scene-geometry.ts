@@ -26,8 +26,8 @@ export const CPC6128_SCENE = {
 } as const;
 
 const PITCH = 42;
-const GAP = 4;
-const CAP_HEIGHT = 34;
+const GAP = 2;
+const CAP_HEIGHT = 36;
 const ROW_PITCH = 38;
 const MAIN_LEFT = 8;
 // The main block sits one row lower than the keypad so the space-bar row and
@@ -164,22 +164,22 @@ export function placeCpc664Keys(): PlacedCpcKey[] {
 
   const cursorFace: Readonly<Record<string, Pick<PlacedCpcKey, 'box' | 'hitClip'>>> = {
     'cursor-up': {
-      box: { x: CLUSTER_LEFT + 3, y: 4, width: PITCH * 3 - GAP - 6, height: 35 },
+      box: { x: CLUSTER_LEFT + 3, y: 4, width: PITCH * 3 - GAP - 6, height: 36 },
       hitClip: 'polygon(0 0, 100% 0, 65% 100%, 35% 100%)',
     },
     'cursor-left': {
-      box: { x: CLUSTER_LEFT, y: 7, width: 40, height: 104 },
+      box: { x: CLUSTER_LEFT, y: 8, width: 40, height: 104 },
       hitClip: 'polygon(0 0, 100% 35%, 100% 65%, 0 100%)',
     },
     copy: {
       box: { x: CLUSTER_LEFT + PITCH, y: 42, width: widthOf(), height: CAP_HEIGHT },
     },
     'cursor-right': {
-      box: { x: CLUSTER_LEFT + 82, y: 7, width: 40, height: 104 },
+      box: { x: CLUSTER_LEFT + 84, y: 8, width: 40, height: 104 },
       hitClip: 'polygon(0 35%, 100% 0, 100% 100%, 0 65%)',
     },
     'cursor-down': {
-      box: { x: CLUSTER_LEFT + 3, y: 78, width: PITCH * 3 - GAP - 6, height: 36 },
+      box: { x: CLUSTER_LEFT + 3, y: 80, width: PITCH * 3 - GAP - 6, height: 36 },
       hitClip: 'polygon(35% 0, 65% 0, 100% 100%, 0 100%)',
     },
   };
@@ -253,8 +253,8 @@ const CPC6128_RIGHT_ROWS: readonly Cpc6128Row[] = [
 export function placeCpc6128Keys(): PlacedCpcKey[] {
   const placed: PlacedCpcKey[] = [];
   const pitch = 40;
-  const gap = 4;
-  const capHeight = 36;
+  const gap = 2;
+  const capHeight = 38;
   const rowPitch = 40;
   const left = 8;
   const top = 42;

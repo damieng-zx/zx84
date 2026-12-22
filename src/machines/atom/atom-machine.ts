@@ -492,6 +492,9 @@ export class AtomMachine extends M6502MachineBase implements Machine {
     this.mixer.reset();
     this.audio.reset();
     this.drawFrame();
+    // The RAM the state was saved with is fitted now: record it, or the next
+    // settings push would change it back.
+    this.host?.setTextSetting?.('atom-ram', this.options.ramKb === 12 ? '12k' : '2k');
   }
 
   // â”€â”€ Trace â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

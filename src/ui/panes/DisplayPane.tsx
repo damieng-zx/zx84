@@ -3,17 +3,15 @@ import { Pane } from '@/ui/components/Pane.tsx';
 import {
   scale, setScale, scalingMode, setScalingMode,
   borderSize, setBorderSize,
-  renderer, webglAvailable, colorMap, setColorMap, scanlineAccuracy, setScanlineAccuracy,
-  cpcColorMap, setCpcColorMap, msxColorMap, setMsxColorMap,
-  einsteinColorMap, setEinsteinColorMap, bbcColorMap, setBbcColorMap,
-  apple2Video, setApple2Video,
-  atariColorMap, setAtariColorMap,
-  persistSetting, resetSettingsGroup,
+  renderer, webglAvailable, scanlineAccuracy, setScanlineAccuracy,
+  frameBlend, setFrameBlend,
+  persistSetting, resetSettingsGroup, setTextSetting,
 } from '@/store/settings.ts';
 import { machine } from '@/shell/context.ts';
 import { switchRenderer } from '@/shell/media.ts';
-import { applyDisplaySettings } from '@/shell/settings.ts';
-import { machineCaps } from '@/state/machine-caps.ts';
+import { applyDisplaySettings, buildSettingsView } from '@/shell/settings.ts';
+import type { DisplayChoice } from '@/machines/machine.ts';
+import { machineCaps, machineScreen } from '@/state/machine-caps.ts';
 import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
 
 // Scaling algorithms and their native scale factors.
@@ -29,6 +27,36 @@ const SCALING_ALGOS: { mode: number; label: string; nativeScale: number }[] = [
   { mode: 5,  label: 'xBR-lv3',         nativeScale: 0 },  // any scale
   { mode: SCALING_MODE_SAA5050, label: 'SAA5050 rounding', nativeScale: 0 },  // any scale
 ];
+
+function DisplaySelect(props: { choice: DisplayChoice }) {
+  const options = () => {
+    const opts = props.choice.options;
+    return typeof opts === 'function' ? opts() : opts;
+  };
+  // The stored value, falling back to the first option when it names a choice
+  // this model does not offer (the Atari's stored tint on a PAL machine).
+  const stored = () => {
+    const view = buildSettingsView();
+    const key = props.choice.setting;
+    const current = view.get<string>(key, options()[0]?.value ?? '');
+    return options().some(o => o.value === current) ? current : options()[0]?.value ?? '';
+  };
+  return (
+    <select
+      value={stored()}
+      title={options().find(o => o.value === stored())?.title}
+      onChange={(e) => {
+        const v = (e.target as HTMLSelectElement).value;
+        setTextSetting(props.choice.setting, v);
+        applyDisplaySettings();
+      }}
+    >
+      <For each={options()}>
+        {(o) => <option value={o.value} title={o.title}>{o.label}</option>}
+      </For>
+    </select>
+  );
+}
 
 export function DisplayPane() {
   // Filter algorithms to those compatible with the current display scale
@@ -76,103 +104,21 @@ export function DisplayPane() {
           </select>
         </label>
       </div>
-      <Show when={machineCaps().colorMap !== 'mono'}>
-      <div class="slider-row">
-        <span class="slider-label">Color map</span>
-        <Switch
-          fallback={
-            <select value={colorMap()} onChange={(e) => {
-              const v = (e.target as HTMLSelectElement).value as 'basic' | 'measured' | 'vivid';
-              setColorMap(v);
-              persistSetting('color-map', v);
-              applyDisplaySettings();
-            }}>
-              <option value="basic">Basic</option>
-              <option value="measured">Measured</option>
-              <option value="vivid">Vivid</option>
-            </select>
-          }
-        >
-          <Match when={machineCaps().colorMap === 'cpc'}>
-            <select value={cpcColorMap()} onChange={(e) => {
-              const v = (e.target as HTMLSelectElement).value as 'basic' | 'gate-array' | 'asic';
-              setCpcColorMap(v);
-              persistSetting('cpc-color-map', v);
-              applyDisplaySettings();
-            }}>
-              <option value="basic">Basic</option>
-              <option value="gate-array">Gate Array</option>
-              <option value="asic">ASIC</option>
-            </select>
-          </Match>
-          <Match when={machineCaps().colorMap === 'msx'}>
-            <select value={msxColorMap()} onChange={(e) => {
-              const v = (e.target as HTMLSelectElement).value as 'pal' | 'ntsc';
-              setMsxColorMap(v);
-              persistSetting('msx-color-map', v);
-              applyDisplaySettings();
-            }}>
-              <option value="pal">PAL</option>
-              <option value="ntsc">NTSC</option>
-            </select>
-          </Match>
-          <Match when={machineCaps().colorMap === 'einstein'}>
-            <select value={einsteinColorMap()} onChange={(e) => {
-              const v = (e.target as HTMLSelectElement).value as 'mame' | 'accurate' | 'naive';
-              setEinsteinColorMap(v);
-              persistSetting('einstein-color-map', v);
-              applyDisplaySettings();
-            }}>
-              <option value="mame">MAME</option>
-              <option value="accurate">Accurate</option>
-              <option value="naive">Naive</option>
-            </select>
-          </Match>
-          <Match when={machineCaps().colorMap === 'bbc'}>
-            <select value={bbcColorMap()} onChange={(e) => {
-              const v = (e.target as HTMLSelectElement).value as 'pal' | 'measured';
-              setBbcColorMap(v);
-              persistSetting('bbc-color-map', v);
-              applyDisplaySettings();
-            }}>
-              <option value="pal">PAL</option>
-              <option value="measured">Measured</option>
-            </select>
-          </Match>
-          <Match when={machineCaps().colorMap === 'apple2'}>
-            <select value={apple2Video()} onChange={(e) => {
-              const v = (e.target as HTMLSelectElement).value as 'mono' | 'ntsc' | 'pal';
-              setApple2Video(v);
-              persistSetting('apple2-video', v);
-              applyDisplaySettings();
-            }}>
-              <option value="mono">Mono</option>
-              <option value="ntsc">Composite NTSC</option>
-              <option value="pal">Composite PAL</option>
-            </select>
-          </Match>
-          <Match when={machineCaps().colorMap === 'atari'}>
-            {/* The machine lists its region's palettes; a stored choice the
-                region lacks (PAL has no 1702 tint) shows as the default. */}
-            <select
-              value={machineCaps().colorMapOptions?.some(o => o.value === atariColorMap())
-                ? atariColorMap()
-                : machineCaps().colorMapOptions?.[0]?.value}
-              title={machineCaps().colorMapOptions?.find(o => o.value === atariColorMap())?.title}
-              onChange={(e) => {
-                const v = (e.target as HTMLSelectElement).value;
-                setAtariColorMap(v);
-                persistSetting('atari-color-map', v);
-                applyDisplaySettings();
-              }}
-            >
-              <For each={machineCaps().colorMapOptions ?? []}>
-                {(o) => <option value={o.value} title={o.title}>{o.label}</option>}
-              </For>
-            </select>
-          </Match>
-        </Switch>
-      </div>
+      <Show when={machineCaps().colorMapChoice}>
+        {choice => (
+          <label class="slider-row">
+            <span class="slider-label">Color map</span>
+            <DisplaySelect choice={choice()} />
+          </label>
+        )}
+      </Show>
+      <Show when={machineScreen().aspectChoice}>
+        {choice => (
+          <label class="slider-row">
+            <span class="slider-label">Aspect</span>
+            <DisplaySelect choice={choice()} />
+          </label>
+        )}
       </Show>
       <Show when={machineCaps().accuracy}>
       <div class="slider-row">
@@ -197,10 +143,32 @@ export function DisplayPane() {
               <option value="high">High (ASIC memory slots)</option>
               <option value="low">Low (uncontended)</option>
             </Match>
+            <Match when={machineCaps().accuracy === 'snow'}>
+              <option value="high">High (video RAM snow)</option>
+              <option value="low">Low (no snow)</option>
+            </Match>
           </Switch>
         </select>
       </div>
       </Show>
+      <div class="slider-row">
+        <span class="slider-label">Frame blend</span>
+        <select
+          id="frame-blend-select"
+          value={frameBlend() ? 'on' : 'off'}
+          title={'Blend each frame with the one before, as a CRT and the eye do for pictures that flip between two frames'
+            + (machineCaps().frameBlendHint ? ` (${machineCaps().frameBlendHint})` : '')}
+          onChange={(e) => {
+            const on = (e.target as HTMLSelectElement).value === 'on';
+            setFrameBlend(on);
+            persistSetting('frame-blend', on ? 'on' : 'off');
+            applyDisplaySettings();
+          }}
+        >
+          <option value="off">Off</option>
+          <option value="on">On</option>
+        </select>
+      </div>
       <div class="slider-row">
         <span class="slider-label">Renderer</span>
         <select id="renderer-select" value={renderer()} onChange={(e) => {

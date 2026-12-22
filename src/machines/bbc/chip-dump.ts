@@ -1,0 +1,163 @@
+/**
+ * The BBC Micro's chips for the debugger's `chip_state`: the 6845 CRTC, the
+ * video ULA (with its palette and the screen it makes), the System and User
+ * VIAs (the System VIA with the IC32 latch it drives), the SN76489 and the
+ * uPD7002 ADC.
+ *
+ * Everything is read from the chips' own state, never through the bus, so a
+ * dump clears no VIA flag and starts no conversion. Register meanings follow
+ * the Advanced User Guide (sheila map, video ULA, IC32) and the chips' data
+ * sheets (HD6845S, R6522, SN76489, uPD7002).
+ */
+
+import type { ChipSection } from '@/debug/chip-state.ts';
+import { crtcLines } from '@/debug/chips/crtc-6845.ts';
+import { ampersandHex } from '@/debug/chips/format.ts';
+import { viaLines } from '@/debug/chips/m6522.ts';
+import { sn76489Lines } from '@/debug/chips/sn76489.ts';
+import { bitmapMode, teletextAddr, wrapSubtract } from './bbc-video.ts';
+import type { BbcMachine } from './bbc-machine.ts';
+
+/** Acorn's own notation: & for hex. */
+const hx = ampersandHex;
+/** A 10- or 12-bit value as three hex digits. */
+const hx3 = (v: number): string => ampersandHex(v, 3);
+const bits = (v: number, n: number): string => `%${(v & ((1 << n) - 1)).toString(2).padStart(n, '0')}`;
+const pad = (s: string, n: number): string => s.padEnd(n);
+
+/** Physical colours 0-7 (the ULA's RGB lines). */
+export const BBC_COLOUR_NAMES = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'] as const;
+
+/** A physical colour 0-15: 8-15 flash between colour (n & 7) and its
+ *  complement as the ULA's flash bit toggles. */
+export function physicalColourName(p: number): string {
+  const c = p & 7;
+  return p & 8 ? `flashing ${BBC_COLOUR_NAMES[c]}/${BBC_COLOUR_NAMES[c ^ 7]}` : BBC_COLOUR_NAMES[c];
+}
+
+/** How many logical colours the ULA's control register gives (2, 4 or 16):
+ *  the clock and characters-per-line bits, as the palette write decodes them. */
+function logicalColours(ctrl: number): number {
+  const cpl = (ctrl >> 2) & 3;
+  const highClock = (ctrl & 0x10) !== 0;
+  return highClock ? (cpl === 3 ? 2 : cpl === 2 ? 4 : 16) : (cpl === 1 ? 4 : 2);
+}
+
+// ── 6845 CRTC ──────────────────────────────────────────────────────────────
+
+const dumpCrtc = (m: BbcMachine): string => crtcLines(m.crtc, hx).join('\n');
+
+// ── Video ULA ──────────────────────────────────────────────────────────────
+
+/** The screen the CRTC and ULA make between them: mode, where it sits in RAM
+ *  and how big it is. */
+function screenLines(m: BbcMachine): string[] {
+  const r = m.crtc.regs;
+  const mode = m.video.screenMode(m);
+  const start = m.crtc.displayStart;
+  if (mode === 7) {
+    const from = teletextAddr(start);
+    return [
+      'screen: mode 7 (teletext)',
+      `        starts at ${hx(from, 4)}, ${r[1]} columns × ${r[6]} rows`,
+    ];
+  }
+  const info = bitmapMode(mode);
+  const pixelsPerByte = 8 / info.bpp;
+  const wrap = wrapSubtract(m.ic32.c0, m.ic32.c1);
+  // Each MA unit is an 8-byte column of one character row.
+  let from = (start & 0x1FFF) << 3;
+  if (start & 0x1000) from = (from - wrap) & 0x7FFF;
+  const lines = r[6] * ((r[9] & 0x1F) + 1);
+  const bytes = r[1] * r[6] * 8;
+  return [
+    `screen: mode ${mode}, ${r[1] * pixelsPerByte}×${lines} pixels, ${1 << info.bpp} colours`,
+    `        starts at ${hx(from, 4)}, ${bytes} bytes (${hx(bytes, 4)}); ` +
+      `hardware scroll wraps ${hx(0x8000 - wrap, 4)}-&7FFF`,
+  ];
+}
+
+function dumpUla(m: BbcMachine): string {
+  const ctrl = m.videoUlaControl;
+  const cpl = [10, 20, 40, 80][(ctrl >> 2) & 3];
+  const n = logicalColours(ctrl);
+  const palette: string[] = [];
+  for (let i = 0; i < n; i++) palette.push(`${pad(String(i), 2)} ${physicalColourName(m.palette[i])}`);
+  const columns = n === 16 ? 4 : n;
+  const width = Math.max(...palette.map(s => s.length)) + 2;
+  const rows: string[] = [];
+  for (let i = 0; i < palette.length; i += columns) rows.push('  ' + palette.slice(i, i + columns).map(s => pad(s, width)).join('').trimEnd());
+  return [
+    `&FE20 control ${hx(ctrl)}  CRTC clock ${ctrl & 0x10 ? '2 MHz' : '1 MHz'}, ${cpl} characters a line` +
+      `${ctrl & 0x02 ? ', teletext' : ''}, flash ${ctrl & 0x01 ? 'second' : 'first'} colour, cursor bits ${bits(ctrl >> 5, 3)}`,
+    `&FE21 palette last written ${hx(m.videoPaletteRegister)}`,
+    ...screenLines(m),
+    `palette (${n} logical colours${ctrl & 0x02 ? ', unused by teletext' : ''}):`,
+    ...rows,
+  ].join('\n');
+}
+
+// ── 6522 VIAs ──────────────────────────────────────────────────────────────
+
+function dumpSysVia(m: BbcMachine): string {
+  const l = m.ic32;
+  const wrap = wrapSubtract(l.c0, l.c1);
+  const fire = (bit: number): string => (m.sysVia.portBInput & bit ? 'up' : 'down');
+  return viaLines(m.sysVia, {
+    hex: hx, base: 0xFE40, clockHz: 1e6,
+    ports: ['slow data bus: keyboard, sound, speech', 'IC32 latch (PB0-3), fire buttons (PB4-5), speech (PB6-7)'],
+    pins: ['keyboard', 'vsync', 'light pen', 'ADC end of conversion'],
+    notes: [
+      `IC32: sound ${l.soundEnabled ? 'writing' : 'idle'}, keyboard ${l.keyboardScan ? 'auto-scan' : 'read by software'}, ` +
+        `screen wrap ${wrap / 1024}K (C0 ${l.c0}, C1 ${l.c1}), caps lock ${l.capsLock ? 'on' : 'off'}, shift lock ${l.shiftLock ? 'on' : 'off'}`,
+      `fire buttons: 1 ${fire(0x10)}, 2 ${fire(0x20)}`,
+    ],
+  }).join('\n');
+}
+
+function dumpUserVia(m: BbcMachine): string {
+  return viaLines(m.userVia, {
+    hex: hx, base: 0xFE60, clockHz: 1e6,
+    ports: ['printer port', 'user port'],
+    pins: ['printer strobe', 'printer acknowledge', 'user port', 'user port'],
+  }).join('\n');
+}
+
+// ── SN76489 ────────────────────────────────────────────────────────────────
+
+const dumpPsg = (m: BbcMachine): string => sn76489Lines(m.psg, hx).join('\n');
+
+// ── uPD7002 ADC ────────────────────────────────────────────────────────────
+
+function dumpAdc(m: BbcMachine): string {
+  const a = m.adc;
+  // The ADC's registers have no read side effects.
+  const status = a.read(0);
+  const result = ((a.read(1) << 4) | (a.read(2) >> 4)) & 0xFFF;
+  const converting = (status & 0x80) !== 0;
+  return [
+    `&FEC0 status ${hx(status)}  channel ${status & 3}, ${status & 0x08 ? '12-bit' : '8-bit'}, ${converting ? 'converting' : 'done'}`,
+    `&FEC1-2 result ${hx3(result)}`,
+    `inputs: ${Array.from(a.inputs, (v, i) => `${i} ${hx3(v)}`).join('  ')}`,
+  ].join('\n');
+}
+
+export function bbcChips(m: BbcMachine): ChipSection[] {
+  const chips: ChipSection[] = [
+    { name: 'crtc', description: 'The 6845 CRTC (&FE00): timing, display start, cursor and the beam', dump: () => dumpCrtc(m) },
+    { name: 'ula', description: 'The video ULA (&FE20): clock, characters a line, flash, palette and the screen it makes', dump: () => dumpUla(m) },
+    {
+      name: 'sysvia',
+      description: 'The System VIA (&FE40): keyboard, sound and speech bus, the IC32 latch, vsync, ADC and fire buttons',
+      dump: () => dumpSysVia(m),
+    },
+  ];
+  if (m.hasUserPort) {
+    chips.push({ name: 'uservia', description: 'The User VIA (&FE60): printer and user ports', dump: () => dumpUserVia(m) });
+  }
+  chips.push({ name: 'psg', description: 'The SN76489 sound chip (written through the System VIA): three tones and noise', dump: () => dumpPsg(m) });
+  if (m.hasUserPort) {
+    chips.push({ name: 'adc', description: 'The uPD7002 ADC (&FEC0): joystick channels and conversion', dump: () => dumpAdc(m) });
+  }
+  return chips;
+}

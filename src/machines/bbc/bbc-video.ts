@@ -69,7 +69,7 @@ export function wrapSubtract(c0: number, c1: number): number {
 
 /** Teletext address translation from the 6845 MA (bit 11 selects the 0x7C00
  *  block; bit 10 is ignored). */
-function teletextAddr(ma: number): number {
+export function teletextAddr(ma: number): number {
   return (0x3C00 | ((ma & 0x0800) << 3) | (ma & 0x03FF)) & 0x7FFF;
 }
 

@@ -61,6 +61,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   'bbc-b': 'BBC Micro Model B',
   electron: 'Electron',
   apple1: 'Apple I',
+  vectrex: 'GCE Vectrex',
   apple2: 'Apple ][',
   'apple2-plus': 'Apple ][+',
   apple2e: 'Apple //e',
@@ -84,6 +85,13 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   oric1: 'Oric-1',
   plus4: 'Commodore Plus/4',
   c16: 'Commodore 16',
+  trs80m1: 'TRS-80 Model I',
+  trs80m3: 'TRS-80 Model III',
+  dragon32: 'Dragon 32',
+  dragon64: 'Dragon 64',
+  coco2: 'TRS-80 Color Computer 2',
+  coco2b: 'TRS-80 Color Computer 2B',
+  coco3: 'Tandy Color Computer 3',
 };
 
 /**
@@ -133,6 +141,8 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   atari800xe: ['uk', 'us'],
   atari130xe: ['uk', 'us'],
   c64: ['uk', 'us'],
+  dragon32: ['uk', 'us'],
+  dragon64: ['uk', 'us'],
   vic20: ['uk', 'us'],
   c128: ['uk', 'us'],
   ts2068: ['uk', 'us'],
@@ -144,6 +154,7 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
 const TV_STANDARD_MODELS: ReadonlySet<MachineModel> = new Set<MachineModel>([
   'atari400', 'atari800', 'atari600xl', 'atari800xl', 'atari1200xl',
   'atari65xe', 'atari800xe', 'atari130xe', 'c64', 'vic20', 'c128', 'ts2068', 'plus4', 'c16',
+  'dragon32', 'dragon64',
 ]);
 const TV_STANDARD_LABELS: Partial<Record<MachineLocale, string>> = { uk: 'PAL', us: 'NTSC' };
 
@@ -262,6 +273,13 @@ export const MODEL_MENU: MenuItem[] = [
     ],
   },
   {
+    value: 'gce',
+    label: 'GCE',
+    children: [
+      modelEntry('vectrex'),
+    ],
+  },
+  {
     value: 'msx',
     label: 'MSX',
     children: [
@@ -306,9 +324,22 @@ export const MODEL_MENU: MenuItem[] = [
     ],
   },
   {
+    value: 'tandy',
+    label: 'Tandy',
+    children: [
+      modelEntry('trs80m1'),
+      modelEntry('trs80m3'),
+      modelEntry('coco2'),
+      modelEntry('coco2b'),
+      modelEntry('coco3'),
+    ],
+  },
+  {
     value: 'british-obscure',
     label: 'British Obscure',
     children: [
+      modelEntry('dragon32', true),
+      modelEntry('dragon64', true),
       // Einstein — Tatung's UK division.
       modelEntry('einstein-tc01', true),
       modelEntry('einstein-256', true),
