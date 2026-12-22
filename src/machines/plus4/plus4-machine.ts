@@ -162,16 +162,10 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
   /** Whether the instruction in progress runs on the halted clock ($FF13 bit 1). */
   private slowNow = false;
 
-  /** The 256K expansion fitted, from the Hardware pane. */
-  private expansion: Plus4Expansion = 'none';
-
   /** Fit (or remove) the 256K expansion; the pane rebuilds the machine. */
-  setMemoryExpansion(type: Plus4Expansion): void {
-    this.expansion = type;
-    this.memory.setExpansion(type);
-  }
+  setMemoryExpansion(type: Plus4Expansion): void { this.memory.setExpansion(type); }
 
-  get memoryExpansion(): Plus4Expansion { return this.expansion; }
+  get memoryExpansion(): Plus4Expansion { return this.memory.expansion; }
 
   get tapeTurboActive(): boolean { return this.datasette.turboActive; }
 
@@ -895,6 +889,9 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     this.mixer.reset();
     this.refreshResumed = !withMedia;
     this.needsDisplay = true;
+    // The board the state was saved with is fitted now: record it, or the next
+    // settings push would take it out again.
+    this.host?.setTextSetting?.('plus4-expansion', this.memory.expansion);
   }
 }
 

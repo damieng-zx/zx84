@@ -113,8 +113,9 @@ export class C64MediaService implements MediaService {
     if (name.toLowerCase().endsWith(C64_STATE.ext)) {
       const r = await this.snapshots.apply(data, name);
       if (r.needsReplay) return { ok: true, replay: true, message: r.message };
+      // A state carries its own disks and cartridge: the panes re-read them.
       return r.ok
-        ? { ok: true, target: 'snapshot', message: r.message }
+        ? { ok: true, target: 'snapshot', mediaChanged: true, message: r.message }
         : { ok: false, message: r.message };
     }
 

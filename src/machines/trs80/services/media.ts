@@ -87,7 +87,7 @@ export class Trs80MediaService implements MediaService {
       const id = this.driveFor(target);
       const wasFitted = this.m.disksFitted;
       this.disks.insert(id, parsed.image, name);
-      this.disks.setWriteProtect(id, parsed.writeProtected);
+      if (parsed.writeProtected) this.disks.protectDisk(id);
       const drive = TRS80_DRIVE_LABELS['abcd'.indexOf(id)];
       const fitted = wasFitted ? ''
         : this.m.variant.model3 ? ' (disk drives fitted)' : ' (Expansion Interface plugged in)';
@@ -146,7 +146,8 @@ export class Trs80MediaService implements MediaService {
     if (name.toLowerCase().endsWith(TRS80_STATE.ext)) {
       const r = await this.snapshots.apply(data, name);
       if (r.needsReplay) return { ok: true, replay: true, message: r.message };
-      return r.ok ? { ok: true, target: 'snapshot', message: r.message } : fail(r.message);
+      // A state carries its own disks: the panes re-read them.
+      return r.ok ? { ok: true, target: 'snapshot', mediaChanged: true, message: r.message } : fail(r.message);
     }
 
     return fail('The TRS-80 loads .cas and .wav tapes, /CMD and tokenised .bas programs, and .trs80state snapshots (or a .zip of one)');

@@ -49,7 +49,7 @@ export class DragonMedia implements MediaService {
       const disks = this.machine.services.disks;
       try {
         disks.insert(id, parsed.image, name);
-        if (parsed.writeProtected) disks.setWriteProtect(id, true);
+        if (parsed.writeProtected) disks.protectDisk(id);
       } catch (e) {
         return { ok: false, message: (e as Error).message };
       }
@@ -84,7 +84,11 @@ export class DragonMedia implements MediaService {
     }
     if (this.snapshots.formats().some(f => f.ext === '.' + ext)) {
       const r = await this.snapshots.apply(data, name);
-      return r.ok ? { ok: true, target: 'snapshot', message: r.message } : { ok: false, message: r.message };
+      if (r.needsReplay) return { ok: true, replay: true, message: r.message };
+      // A state carries its own disks and tape: the panes re-read them.
+      return r.ok
+        ? { ok: true, target: 'snapshot', mediaChanged: true, message: r.message }
+        : { ok: false, message: r.message };
     }
     if (ext === 'dgn' || ext === 'rom') {
       if (target === 'rom' || (target !== 'cartridge' && dragonRomModel(data))) {

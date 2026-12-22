@@ -945,6 +945,9 @@ export interface DriveDescriptor {
   readonly dirty?: boolean;
   readonly writeProtected: boolean;
   readonly motorOn: boolean;
+  /** Which side of a turned-over ("flippy") disk faces the head: 0 = A, 1 = B.
+   *  Only machines with `DiskService.flipSide` report it. */
+  readonly side?: number;
 }
 
 /** Media a drive accepts: a parsed floppy image, or raw cartridge bytes for

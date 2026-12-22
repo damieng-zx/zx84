@@ -142,12 +142,14 @@ export class EnterpriseDiskService implements DiskService {
     // An HFE keeps its bitstream (only written sectors re-encoded); a plain
     // 512-byte-sector layout saves as a raw .img; anything else (an odd layout
     // from a DSK, SCP or HFE) as a fresh .hfe, which loses nothing.
-    if (img.bitstream) return { data: serializeHFE(img), name: `${stem}.hfe` };
     const spt = img.tracks[0]?.[0]?.sectors.length ?? 0;
-    if (spt > 0 && hasRegularLayout(img, { sectors: spt, firstId: 1, size: 512, encoding: 'mfm' })) {
-      return { data: serializeFatImage(img), name: `${stem}.img` };
-    }
-    return { data: encodeHFE(img), name: `${stem}.hfe` };
+    let out: { data: Uint8Array; name: string };
+    if (img.bitstream) out = { data: serializeHFE(img), name: `${stem}.hfe` };
+    else if (spt > 0 && hasRegularLayout(img, { sectors: spt, firstId: 1, size: 512, encoding: 'mfm' })) {
+      out = { data: serializeFatImage(img), name: `${stem}.img` };
+    } else out = { data: encodeHFE(img), name: `${stem}.hfe` };
+    this.m.exdos?.fdc.clearDirty(unit);
+    return out;
   }
 
   setWriteProtect(id: string, on: boolean): void {

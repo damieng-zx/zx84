@@ -39,6 +39,7 @@ export class SpectrumDiskService implements DiskService {
           loaded: s.fdc.getDiskImage(u) !== null,
           mediaName: this.names.get(u === 0 ? 'a' : 'b') ?? '',
           writeProtected: s.fdc.writeProtect[u],
+          side: s.fdc.flipSide[u],
           motorOn: motorUnit === u,
         });
       }

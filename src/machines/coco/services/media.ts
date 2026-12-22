@@ -70,7 +70,7 @@ export class CocoMediaService implements MediaService {
       } catch (e) {
         return { ok: false, message: `Disk error: ${(e as Error).message}` };
       }
-      if (parsed.writeProtected) this.disks.setWriteProtect(id, true);
+      if (parsed.writeProtected) this.disks.protectDisk(id);
       return { ok: true, target: id, message: `Drive ${'abcd'.indexOf(id)}: ${name} — type DIR${id === 'a' ? '' : ` ${'abcd'.indexOf(id)}`}` };
     }
     if (ext === 'cas' || ext === 'wav') {
@@ -88,7 +88,11 @@ export class CocoMediaService implements MediaService {
     }
     if (`.${ext}` === COCO_STATE.ext) {
       const r = await this.snapshots.apply(data, name);
-      return r.ok ? { ok: true, target: 'snapshot', message: r.message } : { ok: false, message: r.message };
+      if (r.needsReplay) return { ok: true, replay: true, message: r.message };
+      // A state carries its own disks: the panes re-read them.
+      return r.ok
+        ? { ok: true, target: 'snapshot', mediaChanged: true, message: r.message }
+        : { ok: false, message: r.message };
     }
     if (ext === 'ccc' || ext === 'rom') {
       if (this.machine.fdcPresent) {

@@ -217,12 +217,15 @@ export class MtxMachine extends Z80MachineBase implements Machine {
   }
 
   setCpmSystemEnabled(enabled: boolean): void {
+    // Pushed again on every settings change (the 80-column and floppy requests
+    // it combines may have moved), but only a real change is announced.
+    const was = this.cpmSystemEnabled;
     this.cpmSystemEnabled = enabled;
     this.memory.setCpmBootstrapEnabled(enabled);
     this.set80ColumnEnabled(enabled || this.column80Requested);
     // CP/M boots from a floppy, so it force-fits the FDX subsystem.
     this.setFloppyEnabled(enabled || this.floppyRequested);
-    this.setStatus(`CP/M system ${enabled ? 'enabled' : 'disabled'}`);
+    if (was !== enabled) this.setStatus(`CP/M system ${enabled ? 'enabled' : 'disabled'}`);
   }
 
   /** Fit or remove the FDX floppy subsystem — drives B:/C: and the FDX Disk
