@@ -129,6 +129,8 @@ export interface Machine {
   readonly tStatesPerFrame: number;
   /** Nominal CPU clock in Hz (drives the speed readout). */
   readonly cpuClockHz: number;
+  /** Video frames per second (tells a 50 Hz PAL picture from a 60 Hz NTSC one). */
+  readonly refreshHz: number;
 
   // ── Lifecycle / driver ───────────────────────────────────────────────
   start(): Promise<void>;

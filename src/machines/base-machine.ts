@@ -87,6 +87,7 @@ export abstract class BaseMachine {
   /** Nominal field rate (Hz) the wall-clock pacing and audio back-pressure run
    *  at. 50 Hz unless a machine (e.g. an NTSC MSX) says otherwise. */
   protected get frameHz(): number { return DEFAULT_FRAME_HZ; }
+  get refreshHz(): number { return this.frameHz; }
   /** Machine's primary sample-generating chip (AY, SN76489, etc.). */
   protected abstract get audioChip(): SampleRateAwareAudioChip;
   abstract mixer: AudioMixer;

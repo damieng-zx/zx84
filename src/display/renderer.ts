@@ -2,7 +2,7 @@
  * Screen renderer interface — implemented by WebGLRenderer and CanvasRenderer.
  */
 
-import type { PhosphorTint } from '@/display/phosphor.ts';
+import type { ScreenLook } from '@/display/look.ts';
 
 export interface IScreenRenderer {
   canvas: HTMLCanvasElement;
@@ -21,21 +21,9 @@ export interface IScreenRenderer {
    *  means "N× the normal picture"; the scale must then be a multiple of it
    *  to stay pixel-exact. */
   setOversample(n: number): void;
-  setSmoothing(v: number): void;
-  setCurvature(v: number): void;
-  setScanlines(v: number): void;
-  setMaskType(v: number): void;
-  setDotPitch(v: number): void;
-  setCurvatureMode(v: number): void;
-  setBrightness(v: number): void;
-  setContrast(v: number): void;
-  setSaturation(v: number): void;
-  setGamma(v: number): void;
-  setNoise(v: number): void;
-  /** Reduce the picture to its luminance in this colour (a monochrome tube's
-   *  phosphor); null shows it in colour. */
-  setPhosphor(rgb: PhosphorTint): void;
-  setScalingMode(v: number): void;
+  /** Set everything about the picture beyond its pixels and size. The Canvas
+   *  renderer can show only a monochrome phosphor. */
+  setLook(look: ScreenLook): void;
   /** Release GPU/context resources owned by this renderer. Optional — the
    *  Canvas2D renderer needs no explicit teardown. Pass `{ loseContext: true }`
    *  only when the canvas itself is being discarded: forcing the context lost

@@ -66,6 +66,8 @@ export function DisplayPane() {
             <option value="2">2x</option>
             <option value="3">3x</option>
             <option value="4">4x</option>
+            <option value="5">5x</option>
+            <option value="6">6x</option>
           </select>
         </label>
         <label>
@@ -166,8 +168,8 @@ export function DisplayPane() {
         <select id="scaling-mode-select" value={scalingMode()} onChange={(e) => {
           const v = Number((e.target as HTMLSelectElement).value);
           setScalingMode(v);
-          if (machine) machine.display!.setScalingMode(v);
           persistSetting('scaling-mode', v);
+          applyDisplaySettings();
         }}>
           <For each={SCALING_ALGOS}>
             {(a) => <option value={a.mode}>{a.label}</option>}
