@@ -3,7 +3,7 @@
  *
  * The picture is worked out in the order a real set does it, in linear light:
  *
- *   1. Upscale (optional)  an HQx / xBR / SAA5050 upscaler redraws the
+ *   1. Upscale (optional)  an HQx or xBR upscaler redraws the
  *                          emulator's pixels at the display scale.
  *   2. Signal              each row is resampled to the output width through
  *                          the chosen cable, and the picture controls applied.
@@ -28,7 +28,6 @@ import hq3xLutUrl from '@/display/shaders/hq3x-lut.png';  // 256×144 RGBA LUT f
 import hq4xLutUrl from '@/display/shaders/hq4x-lut.png';  // 256×256 RGBA LUT for HQ4x blend weights
 import { FRAG_HQ2X, FRAG_HQ3X, FRAG_HQ4X } from '@/display/shaders/hqx.ts';
 import { FRAG_XBR_LV2, FRAG_XBR_LV3 } from '@/display/shaders/xbr.ts';
-import { FRAG_SAA5050 } from '@/display/shaders/saa5050.ts';
 import { FULLSCREEN_VERT } from '@/display/shaders/common.ts';
 import {
   FRAG_SIGNAL, NTSC_CARRIER, PAL_CARRIER, SIGNAL_CODES,
@@ -64,7 +63,6 @@ const UPSCALERS: readonly ({ frag: string; lut?: string } | null)[] = [
   { frag: FRAG_HQ4X, lut: hq4xLutUrl },
   { frag: FRAG_XBR_LV2 },
   { frag: FRAG_XBR_LV3 },
-  { frag: FRAG_SAA5050 },   // SCALING_MODE_SAA5050
 ];
 
 /** The glow is blurred at a quarter of the output size. */
@@ -402,7 +400,6 @@ export class WebGLRenderer implements IScreenRenderer {
     this.bind(0, this.source);
     prog.int('u_tex', 0);
     prog.vec2('u_texSize', this.width, this.height);
-    prog.float('u_rowsPerPx', this.viewH / this.upscaled.height);
     const lut = this.luts.get(this.look.scalingMode);
     if (lut) {
       this.bind(1, lut);

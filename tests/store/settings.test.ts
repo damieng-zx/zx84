@@ -247,6 +247,14 @@ describe('settings — a monitor saved by an earlier version', () => {
     expect((await load()).scanlines()).toBe(20);
   });
 
+  it('a saved upscaler that is no longer offered becomes none; the others are kept', async () => {
+    storage.store.set('zx84-scaling-mode', '6');   // SAA5050 rounding
+    expect((await load()).scalingMode()).toBe(0);
+    storage.store.set('zx84-scaling-mode', '5');   // xBR-lv3
+    vi.resetModules();
+    expect((await load()).scalingMode()).toBe(5);
+  });
+
   it('leaves the sliders of someone with no monitor chosen as they were', async () => {
     storage.store.set('zx84-monitor', 'raw');
     storage.store.set('zx84-scanlines', '35');

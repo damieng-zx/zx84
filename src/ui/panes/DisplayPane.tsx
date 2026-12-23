@@ -17,7 +17,6 @@ import {
 } from '@/store/palettes.ts';
 import type { DisplayChoice, DisplayOption } from '@/machines/machine.ts';
 import { machineCaps, machineDescriptor, machineScreen } from '@/state/machine-caps.ts';
-import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
 
 // Scaling algorithms and their native scale factors.
 // The algorithm IS the scaler — it takes 1x source pixels and produces
@@ -30,7 +29,6 @@ const SCALING_ALGOS: { mode: number; label: string; nativeScale: number }[] = [
   { mode: 3,  label: 'HQ4x',            nativeScale: 4 },
   { mode: 4,  label: 'xBR-lv2',         nativeScale: 0 },  // any scale
   { mode: 5,  label: 'xBR-lv3',         nativeScale: 0 },  // any scale
-  { mode: SCALING_MODE_SAA5050, label: 'SAA5050 rounding', nativeScale: 0 },  // any scale
 ];
 
 const optionsOf = (choice: DisplayChoice): readonly DisplayOption[] =>
@@ -269,7 +267,6 @@ export function DisplayPane() {
           const v = Number((e.target as HTMLSelectElement).value);
           setScalingMode(v);
           persistSetting('scaling-mode', v);
-          // Machines that supply the raw source for this upscaler need to know.
           applyDisplaySettings();
         }}>
           <For each={availableAlgos()}>

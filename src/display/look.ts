@@ -50,7 +50,7 @@ export interface ColourCarrier {
 }
 
 export interface ScreenLook {
-  /** Upscaler number; see `scaling-modes.ts`. */
+  /** Upscaler: 0 none, 1-3 HQ2x to HQ4x, 4 xBR-lv2, 5 xBR-lv3. */
   scalingMode: number;
 
   // ── The picture controls on the front of the set

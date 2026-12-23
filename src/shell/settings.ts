@@ -7,7 +7,6 @@
 
 import type { CapabilityGate, SettingsView } from '@/machines/machine.ts';
 import * as settings from '@/store/settings.ts';
-import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
 import { TUBE_FLAT, type ScreenLook } from '@/display/look.ts';
 import { phosphorTint } from '@/display/phosphor.ts';
 import { packColors, Recolor } from '@/display/recolor.ts';
@@ -25,16 +24,6 @@ import { machine } from '@/shell/context.ts';
  * which shipped four dead Hardware-pane options before a test caught it.
  */
 
-/** Derived facts a machine reads that are not persisted settings. */
-function derivedSetting(key: string): unknown {
-  // True while the SAA5050 upscaler is selected, so machines that draw teletext
-  // can supply the raw, unrounded dots for it to round.
-  if (key === 'saa-scaler') return settings.scalingMode() === SCALING_MODE_SAA5050;
-  return undefined;
-}
-
-const DERIVED_KEYS = ['saa-scaler'] as const;
-
 /** Prefix families the view answers in addition to the literal settings: the
  *  per-machine-kind saved drive setup. */
 const KEY_PREFIXES = ['drive-count:', 'drive-models:'] as const;
@@ -46,13 +35,12 @@ const KEY_PREFIXES = ['drive-count:', 'drive-models:'] as const;
  */
 export function settingsViewKnows(key: string): boolean {
   return settings.hasSignal(key)
-    || (DERIVED_KEYS as readonly string[]).includes(key)
     || KEY_PREFIXES.some(prefix => key.startsWith(prefix));
 }
 
 /** The value of a setting, read reactively (call inside a tracking scope). */
 function readSetting(key: string): unknown {
-  return settings.hasSignal(key) ? settings.settingValue(key) : derivedSetting(key);
+  return settings.hasSignal(key) ? settings.settingValue(key) : undefined;
 }
 
 /** Whether a setting says its peripheral is fitted, reactively (call inside a

@@ -308,7 +308,9 @@ export const [crossTalk, setCrossTalk] = setting('cross-talk', savedNumber('cros
 export const [chromaNoise, setChromaNoise] = setting('chroma-noise', savedNumber('chroma-noise'));
 export const [ghosting, setGhosting] = setting('ghosting', savedNumber('ghosting'));
 export const [detune, setDetune] = setting('detune', savedNumber('detune'));
-export const [scalingMode, setScalingMode] = setting('scaling-mode', savedNumber('scaling-mode'));
+// Upscaler 6 was the SAA5050 rounding, since removed; a browser that saved it gets none.
+const savedScalingMode = savedNumber('scaling-mode');
+export const [scalingMode, setScalingMode] = setting('scaling-mode', savedScalingMode === 6 ? 0 : savedScalingMode);
 
 // The Apple II's old 'green' video mode is now the generic green phosphor over its
 // mono picture: migrate the saved choice once.

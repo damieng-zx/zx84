@@ -391,13 +391,6 @@ describe('WebGLRenderer upscalers', () => {
     expect(value(draws[1], 'u_rowsPerLine')).toBe(4);
   });
 
-  it('tells the SAA5050 rounding how many source rows an output pixel covers', () => {
-    const { r, frame, look } = makeRenderer();
-    r.setScale(3);
-    look({ scalingMode: 6 });
-    expect(value(frame()[0], 'u_rowsPerPx')).toBeCloseTo(1 / 3, 6);
-  });
-
   it('binds the HQ table on unit 1, a placeholder until its image arrives', () => {
     const { mock, frame, look } = makeRenderer();
     look({ scalingMode: 1 });
