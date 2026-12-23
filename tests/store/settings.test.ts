@@ -247,12 +247,20 @@ describe('settings — a monitor saved by an earlier version', () => {
     expect((await load()).scanlines()).toBe(20);
   });
 
+  it.each(['1', '2', '3'])('HQ2x, HQ3x and HQ4x (%s) are all HQx now', async saved => {
+    storage.store.set('zx84-scaling-mode', saved);
+    expect((await load()).scalingMode()).toBe(1);
+  });
+
   it('a saved upscaler that is no longer offered becomes none; the others are kept', async () => {
     storage.store.set('zx84-scaling-mode', '6');   // SAA5050 rounding
     expect((await load()).scalingMode()).toBe(0);
     storage.store.set('zx84-scaling-mode', '5');   // xBR-lv3
     vi.resetModules();
     expect((await load()).scalingMode()).toBe(5);
+    storage.store.set('zx84-scaling-mode', '7');   // Depixelize
+    vi.resetModules();
+    expect((await load()).scalingMode()).toBe(7);
   });
 
   it('leaves the sliders of someone with no monitor chosen as they were', async () => {

@@ -310,9 +310,11 @@ export const [crossTalk, setCrossTalk] = setting('cross-talk', savedNumber('cros
 export const [chromaNoise, setChromaNoise] = setting('chroma-noise', savedNumber('chroma-noise'));
 export const [ghosting, setGhosting] = setting('ghosting', savedNumber('ghosting'));
 export const [detune, setDetune] = setting('detune', savedNumber('detune'));
-// Upscaler 6 was the SAA5050 rounding, since removed; a browser that saved it gets none.
+// What browsers may have saved that has since changed: HQ3x and HQ4x are now
+// part of HQx, and the SAA5050 rounding is gone.
+const MOVED_UPSCALERS: Readonly<Record<number, number>> = { 2: 1, 3: 1, 6: 0 };
 const savedScalingMode = savedNumber('scaling-mode');
-export const [scalingMode, setScalingMode] = setting('scaling-mode', savedScalingMode === 6 ? 0 : savedScalingMode);
+export const [scalingMode, setScalingMode] = setting('scaling-mode', MOVED_UPSCALERS[savedScalingMode] ?? savedScalingMode);
 
 // The Apple II's old 'green' video mode is now the generic green phosphor over its
 // mono picture: migrate the saved choice once.

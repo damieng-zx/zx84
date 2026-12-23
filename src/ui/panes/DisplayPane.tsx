@@ -18,18 +18,18 @@ import {
 import type { DisplayChoice, DisplayOption } from '@/machines/machine.ts';
 import { machineCaps, machineDescriptor, machineScreen } from '@/state/machine-caps.ts';
 
-// Scaling algorithms and their native scale factors.
-// The algorithm IS the scaler — it takes 1x source pixels and produces
-// NxN output blocks directly.  Only algorithms matching the current
-// display scale are shown in the dropdown.
-const SCALING_ALGOS: { mode: number; label: string; nativeScale: number }[] = [
-  { mode: 0,  label: 'None',            nativeScale: 0 },  // 0 = any scale
-  { mode: 1,  label: 'HQ2x',            nativeScale: 2 },
-  { mode: 2,  label: 'HQ3x',            nativeScale: 3 },
-  { mode: 3,  label: 'HQ4x',            nativeScale: 4 },
-  { mode: 4,  label: 'xBR-lv2',         nativeScale: 0 },  // any scale
-  { mode: 5,  label: 'xBR-lv3',         nativeScale: 0 },  // any scale
+// Scaling algorithms, and the display scales they draw at (any, if not given).
+// One that cannot draw at the current scale stays chosen but is left out of the
+// picture, so that it comes back with a scale it can.
+const SCALING_ALGOS: { mode: number; label: string; scales?: readonly number[]; at?: string }[] = [
+  { mode: 0, label: 'None' },
+  { mode: 1, label: 'HQx',          scales: [2, 3, 4], at: '2x to 4x' },
+  { mode: 4, label: 'xBR-lv2' },
+  { mode: 5, label: 'xBR-lv3' },
+  { mode: 8, label: 'ScaleFX/MMPX', scales: [2, 3, 4, 6], at: '2x to 4x, 6x' },
+  { mode: 7, label: 'Depixelize' },
 ];
+const drawsAt = (algo: { scales?: readonly number[] }, scale: number) => algo.scales?.includes(scale) ?? true;
 
 const optionsOf = (choice: DisplayChoice): readonly DisplayOption[] =>
   typeof choice.options === 'function' ? choice.options() : choice.options;
@@ -140,11 +140,6 @@ function ColorMapSelect() {
 }
 
 export function DisplayPane() {
-  // Filter algorithms to those compatible with the current display scale
-  const availableAlgos = () => SCALING_ALGOS.filter(
-    a => a.nativeScale === 0 || a.nativeScale === scale()
-  );
-
   return (
     <Pane id="display-pane" label="Display" onResetSettings={() => { resetSettingsGroup('display'); clearPickedPalettes(); applyDisplaySettings(); }}>
       <div id="display-controls">
@@ -155,14 +150,6 @@ export function DisplayPane() {
             setScale(v);
             if (machine) machine.display!.setScale(v);
             persistSetting('scale', v);
-            // Reset scaling algorithm if it doesn't match the new scale
-            const cur = scalingMode();
-            const algo = SCALING_ALGOS.find(a => a.mode === cur);
-            if (algo && algo.nativeScale !== 0 && algo.nativeScale !== v) {
-              setScalingMode(0);
-              persistSetting('scaling-mode', 0);
-              applyDisplaySettings();
-            }
           }}>
             <option value="1">1x</option>
             <option value="2">2x</option>
@@ -269,8 +256,12 @@ export function DisplayPane() {
           persistSetting('scaling-mode', v);
           applyDisplaySettings();
         }}>
-          <For each={availableAlgos()}>
-            {(a) => <option value={a.mode}>{a.label}</option>}
+          <For each={SCALING_ALGOS}>
+            {(a) => (
+              <option value={a.mode} disabled={!drawsAt(a, scale())}>
+                {drawsAt(a, scale()) ? a.label : `${a.label} (${a.at})`}
+              </option>
+            )}
           </For>
         </select>
       </div>

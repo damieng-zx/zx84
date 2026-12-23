@@ -50,7 +50,7 @@ export interface ColourCarrier {
 }
 
 export interface ScreenLook {
-  /** Upscaler: 0 none, 1-3 HQ2x to HQ4x, 4 xBR-lv2, 5 xBR-lv3. */
+  /** Upscaler: 0 none, 1 HQx, 4 xBR-lv2, 5 xBR-lv3, 7 Depixelize, 8 ScaleFX/MMPX. */
   scalingMode: number;
 
   // ── The picture controls on the front of the set
