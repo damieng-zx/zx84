@@ -40,6 +40,10 @@ export interface MonitorSettings {
   readonly 'curvature-mode': number;
   readonly 'curvature': number;
   readonly 'noise': number;
+  readonly 'cross-talk': number;
+  readonly 'chroma-noise': number;
+  readonly 'ghosting': number;
+  readonly 'detune': number;
   readonly 'light-output': number;
   readonly 'white-point': number;
   readonly 'black-level': number;
@@ -56,6 +60,7 @@ export const MONITOR_RANGES: { readonly [K in NumericMonitorKey]: readonly [min:
   'light-output': [50, 150], 'white-point': [50, 120], 'black-level': [0, 100],
   'scanlines': [0, 100], 'smoothing': [0, 100], 'glow': [0, 100], 'persistence': [0, 100],
   'convergence': [0, 100], 'roll': [0, 100], 'noise': [0, 100],
+  'cross-talk': [0, 100], 'chroma-noise': [0, 100], 'ghosting': [0, 100], 'detune': [-50, 50],
   'mask-type': [MASK_NONE, MASK_ATTR], 'mask-strength': [0, 100], 'mask-pitch': [25, 150],
   'wires': [0, 100], 'wire-count': [1, 2],
   'curvature-mode': [TUBE_FLAT, TUBE_CYLINDRICAL], 'curvature': [0, 100],
@@ -73,7 +78,8 @@ export const FLAT: MonitorSettings = {
   'scanlines': 0, 'smoothing': 0,
   'mask-type': MASK_NONE, 'mask-strength': 60, 'mask-pitch': 42, 'wires': 12, 'wire-count': 1,
   'glow': 0, 'persistence': 0, 'convergence': 0, 'roll': 0,
-  'curvature-mode': TUBE_FLAT, 'curvature': 0, 'noise': 0,
+  'curvature-mode': TUBE_FLAT, 'curvature': 0,
+  'noise': 0, 'cross-talk': 50, 'chroma-noise': 0, 'ghosting': 20, 'detune': 0,
   'light-output': 100, 'white-point': 65, 'black-level': 0,
 };
 
@@ -153,7 +159,7 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
       ...FLAT, 'scanlines': 30,
       'mask-type': MASK_APERTURE, 'mask-strength': 40, 'mask-pitch': 25,
       'glow': 1,
-      'curvature-mode': TUBE_CYLINDRICAL, 'curvature': 20,
+      'curvature-mode': TUBE_CYLINDRICAL, 'curvature': 35,
       'light-output': 135,
     },
   },
@@ -184,7 +190,7 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
     id: 'portable-tv', label: 'Portable colour TV', group: TELEVISIONS,
     settings: { // est. 0.65 mm
       ...FLAT, 'signal': 'composite', 'scanlines': 40, 'smoothing': 20,
-      'mask-type': MASK_SLOT, 'mask-strength': 60, 'mask-pitch': 65,
+      'mask-type': MASK_SLOT, 'mask-strength': 15, 'mask-pitch': 65,
       'glow': 10, 'persistence': 10, 'roll': 12, 'convergence': 28,
       'curvature-mode': TUBE_SPHERICAL, 'curvature': 65, 'noise': 6,
       'light-output': 120, 'white-point': 80, 'black-level': 25,
@@ -198,7 +204,7 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
       ...FLAT, 'signal': 'rf', 'scanlines': 25, 'smoothing': 38,
       'mask-type': MASK_SHADOW, 'mask-strength': 75, 'mask-pitch': 85,
       'glow': 18, 'persistence': 15, 'roll': 22, 'convergence': 80,
-      'curvature-mode': TUBE_SPHERICAL, 'curvature': 100, 'noise': 20,
+      'curvature-mode': TUBE_SPHERICAL, 'curvature': 100, 'noise': 20, 'chroma-noise': 15,
       'light-output': 120, 'white-point': 54, 'black-level': 45,
     },
   },

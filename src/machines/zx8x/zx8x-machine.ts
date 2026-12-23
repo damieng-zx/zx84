@@ -1,3 +1,4 @@
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { Audio } from '@/audio.ts';
@@ -617,6 +618,7 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
     this.display?.setViewport(cropX, cropY, ZX8X_SCREEN_WIDTH - cropX * 2, ZX8X_SCREEN_HEIGHT - cropY * 2);
   }
 
+  get hardwareColors(): HardwareColors | undefined { return [BLACK, WHITE]; }
   protected framePixels(): Uint8Array { return this.frame; }
   /** Manual turbo, or the automatic turbo while the deck feeds a loader. */
   protected inTurbo(): boolean { return this.turbo || this.tapeTurboActive; }

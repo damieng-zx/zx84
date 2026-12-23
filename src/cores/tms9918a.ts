@@ -198,6 +198,9 @@ export class Tms9918a {
   /** Active colour map (ABGR, indexed 0–15). Swappable by display settings. */
   palette: Uint32Array = TMS9918_PALETTE;
 
+  /** The palette with 0 for colour 0, which is see-through and never drawn. */
+  get visiblePalette(): number[] { return Array.from(this.palette, (c, i) => (i === 0 ? 0 : c)); }
+
   /** Per-scanline sprite scratch buffer, reused across renderSprites() calls
    *  to avoid a per-line allocation. Bit 0 = an earlier (lower-numbered,
    *  higher-priority) sprite already drew this pixel; bit 1 = some sprite

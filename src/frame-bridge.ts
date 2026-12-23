@@ -39,6 +39,7 @@ import {
 } from '@/emulator.ts';
 
 import { createFrameIndicators, type FrameProbe } from '@/machines/machine.ts';
+import { recolorHtml } from '@/shell/settings.ts';
 import { hex16 } from '@/utils/hex.ts';
 import { microdriveMotors, setMicrodriveMotors, microdriveCurrentSectors, setMicrodriveCurrentSectors } from '@/state/microdrive-state.ts';
 import type { DriveStatus, DriveLed } from '@/state/disk-state.ts';
@@ -541,7 +542,7 @@ export function onFrame(): void {
         if (!transcribe.active) transcribe.activate(buildExtraFonts());
         const result = transcribe.run();
         setTranscribeText(result.text);
-        setTranscribeHtml(result.html);
+        setTranscribeHtml(recolorHtml(result.html));
         setTranscribeGrid(result.grid);
         setTranscribeField(result.field ?? null);
       } else if (transcribe?.active) {

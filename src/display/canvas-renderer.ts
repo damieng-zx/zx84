@@ -7,6 +7,7 @@
 
 import { backingWidth, resampleRows } from './horizontal-filter.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
+import type { Recolor } from '@/display/recolor.ts';
 import type { ScreenLook } from '@/display/look.ts';
 import type { PhosphorTint } from '@/display/phosphor.ts';
 
@@ -87,11 +88,12 @@ export class CanvasRenderer implements IScreenRenderer {
     this.ctx.imageSmoothingEnabled = false;
   }
 
-  updateTexture(pixels: Uint8Array): void {
+  updateTexture(pixels: Uint8Array, recolored = false): void {
     const expected = this.width * this.height * 4;
     if (pixels.length !== expected) {
       throw new Error(`CanvasRenderer.updateTexture: expected ${expected} bytes (${this.width}×${this.height} RGBA), got ${pixels.length}`);
     }
+    if (this.recolor && !recolored) pixels = this.recolor.apply(pixels);
     const tint = this.phosphor;
     if (tint) {
       // Luminance only (Rec. 601, the weights the WebGL pass uses), in the phosphor colour.
@@ -161,5 +163,11 @@ export class CanvasRenderer implements IScreenRenderer {
   /** Only the phosphor: the tube and signal effects need the GPU. */
   setLook(look: ScreenLook): void {
     this.phosphor = look.phosphor;
+  }
+
+  private recolor: Recolor | null = null;
+
+  setRecolor(recolor: Recolor | null): void {
+    this.recolor = recolor;
   }
 }

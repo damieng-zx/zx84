@@ -25,6 +25,7 @@
  * 60K of RAM.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { M6529B } from '@/cores/m6529b.ts';
 import { Mc6551 } from '@/cores/mc6551.ts';
@@ -670,6 +671,7 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
 
   // ── Frame ────────────────────────────────────────────────────────────────
 
+  get hardwareColors(): HardwareColors | undefined { return PLUS4_PALETTE; }
   protected framePixels(): Uint8Array { return this._pixels; }
   protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
 

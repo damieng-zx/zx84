@@ -8,6 +8,7 @@
  * which the Monitor polls before every character it prints.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { M6820 } from '@/cores/m6820.ts';
 import { Audio } from '@/audio.ts';
@@ -37,7 +38,7 @@ import { Apple1Cassette } from './apple1-cassette.ts';
 import { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import { accessTime } from '@/debug/m6502/bus-cycles.ts';
 import { Apple1Charset } from './apple1-charset.ts';
-import { Apple1Video } from './apple1-video.ts';
+import { Apple1Video, APPLE1_BLACK, APPLE1_WHITE } from './apple1-video.ts';
 import { apple1Descriptor } from './descriptor.ts';
 import { createApple1Services, type Apple1Services } from './services/index.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
@@ -331,6 +332,7 @@ export class Apple1Machine extends M6502MachineBase implements Machine {
     this.needsDisplay = true;
   }
 
+  get hardwareColors(): HardwareColors | undefined { return [APPLE1_BLACK, APPLE1_WHITE]; }
   protected framePixels(): Uint8Array { return this.video.pixels; }
   protected inTurbo(): boolean { return this.turbo; }
 

@@ -17,6 +17,7 @@
  * Snapshots are zx84's own `.msxstate` (see snapshots/msx-state.ts).
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { WD179x } from '@/cores/wd179x.ts';
@@ -408,6 +409,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
 
   // start / stop / destroy / tick / runUntil live on BaseMachine.
 
+  get hardwareColors(): HardwareColors | undefined { return this.vdp.visiblePalette; }
   protected framePixels(): Uint8Array { return this._pixels; }
 
   protected inTurbo(): boolean { return this.turbo || (this.tapeTurbo && this.tapeMoving); }

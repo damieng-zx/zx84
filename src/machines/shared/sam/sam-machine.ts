@@ -1,6 +1,7 @@
 /** Dragon and Color Computer reference circuit. The two boards supply
  * their address decode, field timing, RAM sensing and expansion hardware.
  * Raster, audio and tape run on the same 8-master-tick clock. */
+import type { HardwareColors } from '@/display/recolor.ts';
 import { MC6809 } from '@/cores/mc6809.ts';
 import { M6820 } from '@/cores/m6820.ts';
 import {
@@ -339,6 +340,7 @@ export abstract class SamMachine<M extends SamMemory> extends M6809MachineBase {
    *  half-cycle clock, not in CPU cycles. */
   protected override cpuCycles(): number { return this.clock; }
 
+  get hardwareColors(): HardwareColors | undefined { return [...new Set(SAM_PALETTE)]; }
   protected framePixels(): Uint8Array { return this.video.pixels; }
   protected inTurbo(): boolean { return this.turbo || this.cassette.turboActive; }
   protected override exitTurbo(): void { this.mixer.reset(); }

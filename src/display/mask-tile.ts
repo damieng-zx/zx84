@@ -19,15 +19,13 @@ export interface MaskTile {
   readonly mean: number;
 }
 
-/** Picture height of a 14-inch 4:3 tube (13 inches of it visible). */
-const TUBE_HEIGHT_MM = 198;
 /**
- * How much larger than life the mask is drawn. At its true size every mask from
- * a studio monitor's to a cheap portable's is finer than three pixels at the
- * scales people use, and they would all come out the same. This keeps the
- * tubes' proportions to one another where they can be seen.
+ * Output pixels to a millimetre of pitch, whatever the scale: a bigger picture
+ * gets more of the mask, not bigger dots. This is about 2.5 times life size for
+ * a 14-inch tube shown at 2x, which was picked by eye. At its true size nearly
+ * every mask would be finer than three pixels, and all would look the same.
  */
-export const MASK_MAGNIFIED = 2.5;
+const PX_PER_MM = 6;
 /** Red, green and blue need a pixel each. */
 const MIN_TRIAD_PX = 3;
 const MAX_TRIAD_PX = 24;
@@ -37,10 +35,31 @@ const SUB = 8;
 /** Output pixels across one phosphor triad. Whole, so the pattern repeats
  *  exactly; a pitch finer than the display can show stops at one pixel per
  *  colour. */
-export function triadPixels(pitchMm: number, outputHeight: number): number {
-  const px = Math.round(pitchMm * MASK_MAGNIFIED * outputHeight / TUBE_HEIGHT_MM);
-  return Math.max(MIN_TRIAD_PX, Math.min(MAX_TRIAD_PX, px));
+export function triadPixels(pitchMm: number): number {
+  return Math.max(MIN_TRIAD_PX, Math.min(MAX_TRIAD_PX, Math.round(pitchMm * PX_PER_MM)));
 }
+
+/** A finest-pitch grille with red and blue sharing a pixel, green the next. */
+export const PAIRED_TRIAD_PX = 2;
+
+/**
+ * The triad to draw at `linePx` output pixels to a picture line, which is also
+ * how wide one of the machine's square pixels is. At two, a three-pixel grille
+ * would give each letter stroke two of the three colours, a different two each
+ * time, and text would fade in and out along the line. In pairs, every stroke
+ * has all three. Only a grille has nothing but vertical stripes to pair up.
+ */
+export function fittedTriad(mask: number, pitchMm: number, linePx: number): number {
+  const triad = triadPixels(pitchMm);
+  return mask === MASK_APERTURE && triad === MIN_TRIAD_PX && Math.round(linePx) === 2 ? PAIRED_TRIAD_PX : triad;
+}
+
+/**
+ * The strength that gives paired stripes the light-to-dark contrast `strength`
+ * gives three separate ones. Each colour has half the pixels, not a third, so
+ * its lit ones gain less for the same strength.
+ */
+export const pairedStrength = (strength: number): number => 3 * strength / (2 + strength);
 
 /** Whether the point (x, y), in pixels, is on phosphor `ch` (0 red .. 2 blue). */
 type Pattern = (x: number, y: number, ch: number) => boolean;
@@ -61,6 +80,9 @@ function pattern(mask: number, triad: number): { width: number; height: number; 
   const fill = triad >= 6 ? 0.84 : 1;
   switch (mask) {
     case MASK_APERTURE:
+      if (triad === PAIRED_TRIAD_PX) {
+        return { width: 2, height: 1, lit: (x, _y, ch) => (x < 1) === (ch !== 1) };
+      }
       return {
         width: triad, height: 1,
         lit: (x, _y, ch) => wrapped(x, (ch + 0.5) * dot, triad) <= dot * fill / 2,

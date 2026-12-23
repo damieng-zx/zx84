@@ -33,6 +33,7 @@
 import type { Audio } from '@/audio.ts';
 import type { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
+import type { Recolor } from '@/display/recolor.ts';
 import { BEAM_IO, BEAM_IRQ, type BeamInfo, type BeamLog, type BeamPos } from '@/debug/beam-log.ts';
 import type { StopKind, StopReason } from '@/debug/stop-reason.ts';
 import { IDLE_TRACER, type MachineTracer } from '@/debug/trace.ts';
@@ -499,7 +500,7 @@ export abstract class BaseMachine {
     }
     if (this.frameCountReset) this.frameCountReset = false;
     else if (!this.midFrame) this.frameNumber++;
-    if (this.frameBlendOn && !this.midFrame && !this.blendDeferred) this.frameBlender.push(this.framePixels());
+    if (this.frameBlendOn && !this.midFrame && !this.blendDeferred) this.pushBlend();
     // A watchpoint the loop stopped on (see afterInsn), where it stopped.
     if (this.stopReason === null && (this.memWatchHit !== null || this.portWatchHit !== null)) {
       this.markStop(this.portWatchHit !== null ? 'port' : 'watch', this.cpuPc());
@@ -580,8 +581,32 @@ export abstract class BaseMachine {
     if (on === this.frameBlendOn) return;
     this.frameBlendOn = on;
     this.frameBlender.reset();
-    if (on && !this.midFrame) this.frameBlender.push(this.framePixels());
+    if (on && !this.midFrame) this.pushBlend();
     this.needsDisplay = true;
+  }
+
+  private recolor: Recolor | null = null;
+
+  setRecolor(recolor: Recolor | null): void {
+    if (recolor === this.recolor) return;
+    this.recolor = recolor;
+    this.frameBlender.reset();
+    if (this.frameBlendOn && !this.midFrame) this.pushBlend();
+    this.needsDisplay = true;
+  }
+
+  /** Fold the finished frame into the blend. A loaded palette goes on first:
+   *  mixing two colours makes one that is in neither palette. */
+  private pushBlend(): void {
+    const frame = this.framePixels();
+    this.frameBlender.push(this.recolor?.apply(frame) ?? frame);
+  }
+
+  /** Upload the picture shown. The display puts a loaded palette on anything
+   *  but a blend, which has it already. */
+  private uploadPicture(display: IScreenRenderer): void {
+    const picture = this.displayPixels();
+    display.updateTexture(picture, picture !== this.framePixels());
   }
 
   /** The RGBA picture shown: the frame as drawn, or with frame blend on, the
@@ -738,14 +763,14 @@ export abstract class BaseMachine {
 
       // Push the rendered frame to the display.
       if (this.needsDisplay) {
-        if (this.display) this.display.updateTexture(this.displayPixels());
+        if (this.display) this.uploadPicture(this.display);
         this.needsDisplay = false;
       }
 
       if (this.onFrame) this.onFrame();
     } else if (this.display) {
       // Paused: keep uploading so the display stays alive.
-      this.display.updateTexture(this.displayPixels());
+      this.uploadPicture(this.display);
     }
 
     this.rafId = requestAnimationFrame(this.frameLoop);
@@ -854,7 +879,7 @@ export abstract class BaseMachine {
       // went unblended (some never drawn): fold its last frame in and run one
       // more, so the pair shown is two consecutive frames and a picture that
       // flips every frame holds steady instead of beating at the burst rate.
-      this.frameBlender.push(this.framePixels());
+      this.pushBlend();
       this.stepFrame();
       this.needsDisplay = true;
       if (this.breakpointHit >= 0) return;

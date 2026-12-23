@@ -10,6 +10,7 @@
  * Snapshots are zx84's own `.mtxstate` (snapshots/mtx-state.ts).
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { Sn76489, type Sn76489AntialiasMode, type Sn76489StereoMode } from '@/cores/sn76489.ts';
 import { Tms9918a, MSX_PALETTES } from '@/cores/tms9918a.ts';
@@ -375,6 +376,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
     return true;
   }
 
+  get hardwareColors(): HardwareColors | undefined { return this.vdp.visiblePalette; }
   protected framePixels(): Uint8Array { return this.pixels; }
   protected inTurbo(): boolean { return this.turbo; }
 

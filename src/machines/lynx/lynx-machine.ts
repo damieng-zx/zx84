@@ -12,6 +12,7 @@
  * Snapshots are zx84's own `.lynxstate` (`snapshots/lynx-state.ts`).
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { Crtc6845 } from '@/cores/crtc-6845.ts';
 import { WD179x } from '@/cores/wd179x.ts';
@@ -521,6 +522,7 @@ ${text}`;
   // ── Frame ──────────────────────────────────────────────────────────────
 
   protected get audioChip() { return NO_PSG; }
+  get hardwareColors(): HardwareColors | undefined { return LYNX_PALETTE; }
   protected framePixels(): Uint8Array { return this._pixels; }
   protected inTurbo(): boolean { return this.turbo || this._tapeTurboActive; }
 
