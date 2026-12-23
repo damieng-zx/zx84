@@ -40,6 +40,31 @@ THE SOFTWARE.
 Incorporates some of the ideas from SABR shader. Thanks to Joshua Street.
 ```
 
+## HQx shaders and tables — LGPL-2.1-or-later
+
+`src/display/shaders/hqx.ts` (HQ2x, HQ3x and HQ4x scaling) is ported from
+https://github.com/CrossVR/hqx-shader, and the blend tables next to it,
+`hq2x-lut.png`, `hq3x-lut.png` and `hq4x-lut.png`, come from the same work by
+way of libretro/common-shaders. These four files stay under the licence below,
+not zx84's MIT licence. The full text is in
+[docs/licenses/LGPL-2.1.txt](./docs/licenses/LGPL-2.1.txt).
+
+```
+Copyright (C) 2003 Maxim Stepin ( maxst@hiend3d.com )
+Copyright (C) 2010 Cameron Zemek ( grom@zeminvaders.net )
+Copyright (C) 2014 Jules Blok ( jules.blok@gmail.com )
+
+This program is free software; you can redistribute it and/or
+modify it under the terms of the GNU Lesser General Public
+License as published by the Free Software Foundation; either
+version 2.1 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+Lesser General Public License for more details.
+```
+
 ## MAME (BSD-3-Clause files) — adapted code and data
 
 zx84 adapts the following from MAME source files that carry

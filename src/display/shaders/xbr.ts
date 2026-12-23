@@ -28,8 +28,11 @@
 //
 //   Incorporates some of the ideas from SABR shader. Thanks to Joshua Street.
 //
-// Adapted for this renderer: taps are computed in the fragment shader, the
-// scale is fixed, and the corner modes are fixed (lv2 CORNER_A, lv3 CORNER_C).
+// Adapted for this renderer: taps are computed in the fragment shader, and the
+// corner modes are fixed (lv2 CORNER_A, lv3 CORNER_C). Every other setting is
+// the original's default, except that lv2's XBR_SCALE, which sets how soft its
+// edges are, follows the display scale. The two levels do not share their
+// brightness weights or thresholds.
 //
 // Uses a 5×5 (21-pixel) neighborhood.  All 4 corners are processed
 // simultaneously via vec4 swizzle rotations.
@@ -49,14 +52,13 @@ import { UPSCALE_HEAD } from '@/display/shaders/upscale-head.ts';
 
 const XBR_COMMON = `
   const float XBR_Y_WEIGHT = 48.0;
-  const float XBR_EQ_THRESHOLD = 25.0;
   const float XBR_LV2_COEFFICIENT = 2.0;
-  const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
 
   vec4 T(vec2 p) { return texture2D(u_tex, (floor(p) + 0.5) / u_texSize); }
 
   float xdf(float a, float b) { return abs(a - b); }
   vec4 xdf4(vec4 A, vec4 B) { return abs(A - B); }
+  // XBR_EQ_THRESHOLD and Y come from the level's own shader.
   bvec4 xeq(vec4 A, vec4 B) { return lessThan(xdf4(A, B), vec4(XBR_EQ_THRESHOLD)); }
 
   float c_df(vec3 c1, vec3 c2) {
@@ -72,7 +74,11 @@ const XBR_COMMON = `
 
 // xBR-lv2 — Hyllian's xBR level 2 (4-direction edge detection).
 // Works at any integer scale.  Detects edges at 45°/30°/60° angles.
-export const FRAG_XBR_LV2 = UPSCALE_HEAD + XBR_COMMON + `
+export const FRAG_XBR_LV2 = UPSCALE_HEAD + `
+  const float XBR_EQ_THRESHOLD = 25.0;
+  const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
+  uniform float u_scale;    // output pixels to a source pixel
+` + XBR_COMMON + `
   void main() {
     vec2 pos = v_uv * u_texSize;
     vec2 fp = fract(pos);
@@ -136,8 +142,9 @@ export const FRAG_XBR_LV2 = UPSCALE_HEAD + XBR_COMMON + `
       e.z != c.z && b.z != c.z,
       e.w != c.w && b.w != c.w);
 
-    vec4 delta  = vec4(0.25);
-    vec4 deltaL = vec4(0.125, 0.25, 0.125, 0.25);
+    float soft = 1.0 / max(u_scale, 1.0);
+    vec4 delta  = vec4(soft);
+    vec4 deltaL = vec4(0.5, 1.0, 0.5, 1.0) * soft;
     vec4 deltaU = deltaL.yxwz;
 
     vec4 fx45i = clamp((fx      + delta  - Co - Ci) / (2.0*delta ), 0.0, 1.0);
@@ -203,8 +210,12 @@ export const FRAG_XBR_LV2 = UPSCALE_HEAD + XBR_COMMON + `
 
 // xBR-lv3 — Hyllian's xBR level 3 (6-direction edge detection).
 // Works at any integer scale.  Adds 15° and 75° angles for smoother curves.
-export const FRAG_XBR_LV3 = UPSCALE_HEAD + XBR_COMMON + `
-  bvec4 xeq2(vec4 A, vec4 B) { return lessThan(xdf4(A, B), vec4(2.0*XBR_EQ_THRESHOLD)); }
+export const FRAG_XBR_LV3 = UPSCALE_HEAD + `
+  const float XBR_EQ_THRESHOLD = 10.0;
+  const float XBR_EQ_THRESHOLD2 = 2.0;
+  const vec3 Y = vec3(0.299, 0.587, 0.114);
+` + XBR_COMMON + `
+  bvec4 xeq2(vec4 A, vec4 B) { return lessThan(xdf4(A, B), vec4(XBR_EQ_THRESHOLD2)); }
 
   void main() {
     vec2 pos = v_uv * u_texSize;
@@ -255,7 +266,7 @@ export const FRAG_XBR_LV3 = UPSCALE_HEAD + XBR_COMMON + `
     vec4 Bw = vec4( 6.0,  2.0, -6.0,-2.0);
     vec4 Cw = vec4( 5.0, -1.0, -3.0, 3.0);
 
-    vec4 delta  = vec4(0.25);
+    vec4 delta  = vec4(0.4);
 
     vec4 fx      = Ao*fp.y + Bo*fp.x;
     vec4 fx_left = Ax*fp.y + Bx*fp.x;

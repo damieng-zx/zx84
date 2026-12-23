@@ -1,4 +1,11 @@
-// ── HQx LUT-based shaders (Maxim Stepin / Cameron Zemek / Jules Blok) ──
+// ── HQx LUT-based shaders ──
+//
+// Ported from Jules Blok's hqx-shader (https://github.com/CrossVR/hqx-shader),
+// as are the tables, hq2x-lut.png to hq4x-lut.png. LGPL-2.1-or-later:
+//   Copyright (C) 2003 Maxim Stepin (maxst@hiend3d.com)
+//   Copyright (C) 2010 Cameron Zemek (grom@zeminvaders.net)
+//   Copyright (C) 2014 Jules Blok (jules.blok@gmail.com)
+// See THIRD_PARTY.md.
 //
 // All HQx shaders share the same structure:
 //   1. Determine quadrant → select 4 candidate pixels (center, diagonal, horiz, vert)

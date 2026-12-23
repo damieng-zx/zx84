@@ -3,8 +3,8 @@
  *
  * The picture is worked out in the order a real set does it, in linear light:
  *
- *   1. Upscale (optional)  an HQx or xBR upscaler redraws the
- *                          emulator's pixels at the display scale.
+ *   1. Upscale (optional)  an HQx or xBR upscaler redraws the machine's
+ *                          pixels at the display scale.
  *   2. Signal              each row is resampled to the output width through
  *                          the chosen cable, and the picture controls applied.
  *   3. Persistence         what the phosphor still holds of earlier frames.
@@ -23,6 +23,7 @@ import type { Recolor } from '@/display/recolor.ts';
 import { clampLook, isTubeMask, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
 import { buildMaskTile, fittedTriad, PAIRED_TRIAD_PX, pairedStrength } from '@/display/mask-tile.ts';
 import { whitePointGain } from '@/display/white-point.ts';
+import { pixelFold } from '@/display/pixel-fold.ts';
 import hq2xLutUrl from '@/display/shaders/hq2x-lut.png';  // 256×64 RGBA LUT for HQ2x blend weights
 import hq3xLutUrl from '@/display/shaders/hq3x-lut.png';  // 256×144 RGBA LUT for HQ3x blend weights
 import hq4xLutUrl from '@/display/shaders/hq4x-lut.png';  // 256×256 RGBA LUT for HQ4x blend weights
@@ -55,12 +56,13 @@ const UPSCALE_VERT = `
   }
 `;
 
-/** Upscalers by scaling mode; 0 is none. */
-const UPSCALERS: readonly ({ frag: string; lut?: string } | null)[] = [
+/** Upscalers by scaling mode; 0 is none. HQx has a table of the pixels to put
+ *  in each block, so it draws at that one scale. */
+const UPSCALERS: readonly ({ frag: string; lut?: string; scale?: number } | null)[] = [
   null,
-  { frag: FRAG_HQ2X, lut: hq2xLutUrl },
-  { frag: FRAG_HQ3X, lut: hq3xLutUrl },
-  { frag: FRAG_HQ4X, lut: hq4xLutUrl },
+  { frag: FRAG_HQ2X, lut: hq2xLutUrl, scale: 2 },
+  { frag: FRAG_HQ3X, lut: hq3xLutUrl, scale: 3 },
+  { frag: FRAG_HQ4X, lut: hq4xLutUrl, scale: 4 },
   { frag: FRAG_XBR_LV2 },
   { frag: FRAG_XBR_LV3 },
 ];
@@ -270,7 +272,10 @@ export class WebGLRenderer implements IScreenRenderer {
     img.onload = () => {
       if (this.disposed) return;
       gl.bindTexture(gl.TEXTURE_2D, lut.tex);
+      // They are weights, not colours: HQ2x's has a colour profile in it.
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
     };
     img.src = url;
   }
@@ -375,7 +380,7 @@ export class WebGLRenderer implements IScreenRenderer {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     this.frameCount = (this.frameCount + 1) & 0xFFFFF;
 
-    const upscaled = this.drawUpscale();
+    const upscaled = this.drawUpscale(pixels);
     const rows = this.drawSignal(upscaled);
     const image = this.look.persistence > 0 ? this.drawPersistence(rows) : this.signal;
     if (this.look.glow > 0) this.drawGlow(image);
@@ -383,12 +388,22 @@ export class WebGLRenderer implements IScreenRenderer {
   }
 
   /** Redraw the source with the chosen upscaler; false when there is none. */
-  private drawUpscale(): boolean {
-    const prog = this.upscaler(this.look.scalingMode);
+  private drawUpscale(pixels: Uint8Array): boolean {
+    const mode = this.look.scalingMode;
+    if (mode === 0) return false;
+    const fold = pixelFold(pixels, {
+      width: this.width, x: this.viewX, y: this.viewY, w: this.viewW, h: this.viewH,
+    }, this.pixelAspectX, this.oversample);
+    const prog = this.upscaler(mode);
     if (!prog) return false;
     const gl = this.gl;
-    const s = this.scale / this.oversample;
-    this.sizeTarget(this.upscaled, Math.round(this.viewW * s), Math.round(this.viewH * s), false);
+    const [cols, rows] = [this.viewW / fold.x, this.viewH / fold.y];
+    const scale = this.canvas.height / rows;
+    const native = UPSCALERS[mode]?.scale;
+    // Pixels already drawn finer than that, such as mode 7's rounded text.
+    if (native && Math.round(scale) !== native) return false;
+    if (native) this.sizeTarget(this.upscaled, cols * native, rows * native, false);
+    else this.sizeTarget(this.upscaled, this.canvas.width, this.canvas.height, false);
     this.begin(prog, this.upscaled);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     const pos = gl.getAttribLocation(prog.handle, 'a_pos');
@@ -399,8 +414,9 @@ export class WebGLRenderer implements IScreenRenderer {
     gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 16, 8);
     this.bind(0, this.source);
     prog.int('u_tex', 0);
-    prog.vec2('u_texSize', this.width, this.height);
-    const lut = this.luts.get(this.look.scalingMode);
+    prog.vec2('u_texSize', this.width / fold.x, this.height / fold.y);
+    if (mode === 4) prog.float('u_scale', scale);
+    const lut = this.luts.get(mode);
     if (lut) {
       this.bind(1, lut);
       prog.int('u_lut', 1);
