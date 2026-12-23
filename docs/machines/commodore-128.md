@@ -110,7 +110,7 @@ ZIP archives are unpacked; the first loadable entry is mounted, with a picker wh
 | VDC RAM 16K / 64K | ✅ | The 128 has 16K; the 128D and later boards 64K. Chosen in the Hardware pane, which rebuilds the machine |
 | VDC chip | ✅ | The early 8563 R7A, the 8563 R8/R9 (default, the flat 128 and 128D) or the 8568 (128DCR). The KERNAL editor reads the version from the status register and sets the smooth-scroll register to match |
 | Border size | ✅ | Normal, small, none (the 80-column frame is shown whole) |
-| Colour map | — | The VIC-IIe's sixteen colours and the VDC's RGBI ones are fixed |
+| Colour map | ✅ | Display pane, for the 40-column screen: Colodore (default), Lemon64, C64HQ, Frodo, Magazine, shared with the C64 setting. The VDC's RGBI colours are fixed |
 | Programs in the Library | ✗ | No library for the 128 |
 
 ---

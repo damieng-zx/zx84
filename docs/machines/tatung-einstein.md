@@ -54,7 +54,7 @@ same CDN and cached; see Peripherals.
 | --- | --- | --- | --- |
 | Z80A CPU | all | ✅ | Shared core [`src/cores/`](../../src/cores/); 4 MHz; boots in interrupt mode 2 |
 | Memory map | all | ✅ | 64 KB RAM. Reads of 0x0000–0x7FFF come from the MOS while the overlay is on, writes always land in RAM. 0x4000–0x7FFF reads 0xFF while the overlay is on. TC-01 mirrors the 8 KB MOS across 0x0000–0x3FFF; the 256 maps its 16 KB linearly. Port 0x24 toggles the overlay (any read or write) |
-| TMS9929A VDP | TC-01 | ◐ | [`src/cores/tms9918a.ts`](../../src/cores/tms9918a.ts). Text, Graphics I, Graphics II and sprites; Multicolor mode and exact fifth-sprite and coincidence reporting are approximations. Frame flag is polled by the MOS (not wired to the CPU). Three colour maps (see Emulation features) |
+| TMS9929A VDP | TC-01 | ◐ | [`src/cores/tms9918a.ts`](../../src/cores/tms9918a.ts). Text, Graphics I, Graphics II and sprites; Multicolor mode and exact fifth-sprite and coincidence reporting are approximations. Frame flag is polled by the MOS (not wired to the CPU). Five colour maps (see Emulation features) |
 | V9938 VDP | 256 | ✅ | [`src/cores/v9938.ts`](../../src/cores/v9938.ts). All text, character and bitmap modes (GRAPHIC 2 to 7), both sprite engines, line and frame interrupts, 512-colour palette, display adjust (R18), blitter command processor, 128 KB main + 64 KB expansion VRAM. R25–R27 are absent (V9958-only). Interrupt on the daisy chain, vector 0xFE, maskable through port 0x80 |
 | AY-3-8910 | all | ✅ | 2 MHz clock, ABC stereo by default. Beeper gain is zero (no beeper). Its I/O ports carry the keyboard scan |
 | Keyboard | all | ✅ | 8×8 matrix scanned through AY port A (row select) and port B (columns). SHIFT, CONTROL and GRAPH are read from status port 0x20. A 50 Hz scan raises the keyboard interrupt (vector 0xF7), masked at reset |
@@ -139,7 +139,7 @@ full 64 KB of underlying RAM, ignoring the ROM overlay).
 | --- | --- | --- |
 | Timing | ✅ | 4 MHz Z80, 50 Hz PAL field (80,000 T-states, 313 lines); the CTC advances with the CPU, the VDP renders per scanline, the FDC is ticked once per frame; no contention |
 | Interrupts | ✅ | IM 2 with the keyboard → CTC → ADC → (256: V9938) → fire daisy chain |
-| TMS9929A colour maps | ✅ | Display pane choice of MAME, Accurate (default) or Naive, TC-01 only; the 256's palette is set by V9938 registers |
+| TMS9929A colour maps | ✅ | Display pane choice of MAME, Accurate (default), Naive, or DamienG and Magazine (both ZX84's own, as on the MSX), TC-01 only; the 256's palette is set by V9938 registers |
 | Border size | ✅ | None / half / full, cropped from the output buffer |
 | 256 display adjust | ✅ | The V9938's R18 shift is applied to the picture and to the OCR and TEXT-overlay positions |
 | Disk sounds | ✅ | Shared floppy sound model; Drive A: and B: LED, track and sector readout |

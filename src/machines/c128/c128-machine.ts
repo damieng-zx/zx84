@@ -41,7 +41,7 @@ import type { TapeDeck } from '@/media/tape/tap.ts';
 import type { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import type { C64Program } from '@/media/tape/t64.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
-import { VIC_PALETTE } from '@/machines/shared/cbm/vic-ii-board.ts';
+import { VIC_PALETTE, vicPalette } from '@/machines/shared/cbm/vic-ii-board.ts';
 import { CbmSerialBus, IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
 import {
   normalizeDriveModels, type CbmDriveModel, type CbmDriveUnit,
@@ -759,7 +759,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
   protected override get frameHz(): number { return this.timing.clockHz / this.timing.cyclesPerFrame; }
 
   protected get audioChip(): Mos6581 { return this.sid; }
-  get hardwareColors(): HardwareColors | undefined { return VIC_PALETTE; }
+  get hardwareColors(): HardwareColors | undefined { return this.vic.palette; }
   protected override get drawnInMappedColors(): boolean { return !this.showing80; }
   protected framePixels(): Uint8Array { return this.pixels; }
   protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
@@ -1114,6 +1114,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
 
   applySettings(view: SettingsView): void {
     this.audio.setVolume(view.get('volume', 70) / 100);
+    this.vic.palette = vicPalette(view);
     this.datasette.tapeTurbo = view.get('tape-turbo-load', true);
     this.datasette.tapeSoundEnabled = view.get('tape-sound', true);
     this.sid.setModel(view.get<string>('c64-sid', '6581') === '8580' ? '8580' : '6581');
@@ -1232,7 +1233,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     return c64OcrGrid({
       regs: this.vic.regs,
       chargen: mem.chargen.subarray(from, from + 0x1000),
-      palette: VIC_PALETTE,
+      palette: this.vic.palette,
       vicRead: a => mem.vicRead(a),
       colour: i => mem.colorRam[i],
     });
@@ -1312,7 +1313,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
         if (!mask[row * 40 + col]) continue;
         const left = field.x + col * 8;
         if (left + 8 > w) continue;
-        const colour = VIC_PALETTE[paper[row * 40 + col] & 0x0F];
+        const colour = this.vic.palette[paper[row * 40 + col] & 0x0F];
         for (let y = 0; y < 8; y++) {
           const base = (top + y) * w + left;
           px.fill(colour, base, base + 8);

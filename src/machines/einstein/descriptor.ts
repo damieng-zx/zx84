@@ -28,6 +28,8 @@ const EINSTEIN_UI: MachineUiCapabilities = {
       { value: 'mame', label: 'MAME' },
       { value: 'accurate', label: 'Accurate' },
       { value: 'naive', label: 'Naive' },
+      { value: 'damieng', label: 'DamienG', title: 'Bold colours and warm yellows, on true black' },
+      { value: 'magazine', label: 'Magazine', title: 'Muted and dusky, softened towards purple' },
     ],
   },
   accuracy: false,

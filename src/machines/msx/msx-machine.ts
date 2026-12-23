@@ -171,7 +171,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     return { data: this.memory.ramBytes(), filename: `ram-${this.config.ramKB}k.bin` };
   }
 
-  /** Apply the MSX-specific settings: the TMS9918A PAL/NTSC colour map and the
+  /** Apply the MSX-specific settings: the TMS9918A colour map and the
    *  master volume (AY/PSG-only). */
   applySettings(view: SettingsView): void {
     this.vdp.palette = MSX_PALETTES[view.get('msx-color-map', 'pal') as keyof typeof MSX_PALETTES];
