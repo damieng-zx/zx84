@@ -36,11 +36,15 @@
  * moves it from the EBU primaries to sRGB through XYZ and re-encodes it.
  * The uncorrected one reads the RGB straight as sRGB.
  *
+ * XFormer's palette is a fixed table, the same in both regions.
+ *
  * Colour values are GTIA bytes: bits 7-4 hue, bits 3-0 luma (bit 0 is reached
  * only by GTIA mode 9).
  */
 
-export type AtariPaletteId = 'tv' | 'monitor' | 'uncorrected';
+import { XFORMER_PALETTE } from './xformer-palette.ts';
+
+export type AtariPaletteId = 'tv' | 'monitor' | 'uncorrected' | 'xformer';
 
 /** Which machine's video circuit the measured PAL levels come from. */
 export type AtariVideoBoard = '400' | '800' | 'xl';
@@ -50,6 +54,12 @@ export interface AtariPaletteOption {
   readonly label: string;
   readonly title: string;
 }
+
+const XFORMER: AtariPaletteOption = {
+  value: 'xformer',
+  label: 'XFormer',
+  title: 'Soft, light colours, from the XFormer emulator.',
+};
 
 const NTSC_OPTIONS: readonly AtariPaletteOption[] = [
   {
@@ -64,6 +74,7 @@ const NTSC_OPTIONS: readonly AtariPaletteOption[] = [
     title: 'The same palette with every hue about 24° redder, where a 1702 monitor\'s tint control '
       + 'centres: the look many NTSC games were developed on.',
   },
+  XFORMER,
 ];
 
 const PAL_OPTIONS: readonly AtariPaletteOption[] = [
@@ -78,6 +89,7 @@ const PAL_OPTIONS: readonly AtariPaletteOption[] = [
     label: 'Uncorrected YUV',
     title: 'The same hues with YUV read straight as sRGB.',
   },
+  XFORMER,
 ];
 
 /** The palettes that apply to a region, default first. */
@@ -295,7 +307,7 @@ function buildPal(id: AtariPaletteId, board: AtariVideoBoard): Uint32Array {
 /**
  * The 256-entry GTIA palette as ABGR words (the renderer's byte order).
  * `board` picks the measured PAL luma and saturation (default the XL's); the
- * NTSC palette does not depend on it.
+ * NTSC palette and XFormer's do not depend on it.
  */
 export function buildAtariPalette(
   pal: boolean,
@@ -303,5 +315,6 @@ export function buildAtariPalette(
   board: AtariVideoBoard = 'xl',
 ): Uint32Array {
   const resolved = resolveAtariPalette(pal, id);
+  if (resolved === 'xformer') return XFORMER_PALETTE.slice();
   return pal ? buildPal(resolved, board) : buildNtsc(resolved);
 }

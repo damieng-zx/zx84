@@ -142,7 +142,7 @@ RAM `.bin` (all RAM blocks, named like `mtx512-ram-576k.bin`).
 | Fast cassette loading | ✅ | The ROM load routine at 0x0AAE is intercepted whenever an `.mtx` image is mounted (ROM mode only). It returns through 0x0AB0 (`RET Z`) with the registers the real routine leaves (HL past the block, DE 0, Z set). There is no setting to turn it off |
 | Tape recording | ✅ | `SAVE` requests to the same routine (FD68 = 0) are completed instantly and copied into a logical `.mtx` stream, then leave through the routine's own epilogue at 0x0B06. The real routine cannot run here: it times its bits with CTC channel 1 counting an external clock, which is not modelled, so it waited forever. SAVE writes a 20-byte header block (0x0BA1) where LOAD asks for 18 (0x0B4F), so the stream keeps the first 18; the body requests are shared code and line up one for one. A new SAVE header starts a new recording. Offered as **Saved tape** in the Save menu; cleared by a reset |
 | Border size | ✅ | None, half or full border around the 256 × 192 area |
-| Palettes | ✅ | MSX colour-map options in the Display pane |
+| Colour map | ✅ | Display pane: PAL (default), NTSC, DamienG and Magazine (both ZX84's own), shared with the MSX setting |
 | Sound | ✅ | Mono by default, optional stereo placement of the three tone channels, anti-aliasing modes (band-limited, box, mute, low-pass, none); no beeper, no tape sound |
 | Drive sounds | ✅ | Shared floppy sound model, fixed 5.25-inch profile |
 | Character-based typing | ✅ | Host and MCP text input is mapped to the MTX key positions and shift state, so PC punctuation lands on the right keys |

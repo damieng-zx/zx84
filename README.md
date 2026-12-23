@@ -155,6 +155,9 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 - **Ben Harris**, for the Bedstead font, which carries the SAA5050 teletext glyphs.
 - **Einar Saukas** and the contributors to [ZXDB](https://github.com/zxdb/ZXDB), the open database that powers the software library. The catalogs zx84 builds from it are derived from ZXDB and are meant to stay open.
 - **Hyllian**, for the xBR scaling shaders.
+- **r-lyeh**, for the [4bit-palettes](https://github.com/r-lyeh/4bit-palettes) collection, from the Spectral emulator, which the extra Spectrum colour palettes come from.
+- **Philip Timmermann**, for the Colodore palette, **Kim Lemon** for Lemon64's, **Christian Bauer** for Frodo's, the makers of C64HQ's, and **the VICE team**, whose collection the Commodore 64 colours come from.
+- **Darek Mihocka**, for XFormer, and **César Nicolás-González**, for CPCEC, whose colours are among the Atari and CPC palettes.
 - **The MAME team**, **the openMSX team** and the authors of Arnold, Caprice32, BeebEm, beebjit, HxC and the other open-source emulators and tools whose published behaviour and documentation taught us how the hardware works.
 - **Sean Young**, **Cliff Lawson**, **Jacob Nevins**, the **Grimware** and **CPCWiki** contributors, and the many people who wrote hardware references, ROM disassemblies and technical notes.
 - **István Varga** for ep128emu and **Thomas Harte** for Clock Signal, whose Enterprise emulation showed how Nick, Dave and EXOS behave.

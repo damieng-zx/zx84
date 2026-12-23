@@ -41,7 +41,9 @@ export const SETTINGS = {
   'border-size': { def: '1', pane: 'display', kind: 'number' },
   'color-map': { def: 'measured', pane: 'display', kind: 'string' },
   'cpc-color-map': { def: 'gate-array', pane: 'display', kind: 'string' },
+  'c64-color-map': { def: 'colodore', pane: 'display', kind: 'string' },
   'msx-color-map': { def: 'pal', pane: 'display', kind: 'string' },
+  'vic20-color-map': { def: 'mike', pane: 'display', kind: 'string' },
   'einstein-color-map': { def: 'accurate', pane: 'display', kind: 'string' },
   'bbc-color-map': { def: 'pal', pane: 'display', kind: 'string' },
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
@@ -331,10 +333,13 @@ export const [renderer, setRenderer] = setting('renderer', savedText('renderer')
 // hide the option and emulator.ts can avoid retrying.
 export const [webglAvailable, setWebglAvailable] = signal(true);
 export const [colorMap, setColorMap] = setting('color-map', savedText('color-map'));
-export const [cpcColorMap, setCpcColorMap] = setting('cpc-color-map', savedText('cpc-color-map') as 'basic' | 'gate-array' | 'asic');
-export const [msxColorMap, setMsxColorMap] = setting('msx-color-map', savedText('msx-color-map') as 'pal' | 'ntsc');
+export const [cpcColorMap, setCpcColorMap] = setting('cpc-color-map', savedText('cpc-color-map') as 'basic' | 'gate-array' | 'asic' | 'cpcec' | 'magazine');
+/** The VIC-II's colours, on the C64 and the C128's 40-column screen. */
+export const [c64ColorMap, setC64ColorMap] = setting('c64-color-map', savedText('c64-color-map'));
+export const [msxColorMap, setMsxColorMap] = setting('msx-color-map', savedText('msx-color-map') as 'pal' | 'ntsc' | 'damieng' | 'magazine');
+export const [vic20ColorMap, setVic20ColorMap] = setting('vic20-color-map', savedText('vic20-color-map'));
 
-export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-map', savedText('einstein-color-map') as 'mame' | 'accurate' | 'naive');
+export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-map', savedText('einstein-color-map') as 'mame' | 'accurate' | 'naive' | 'damieng' | 'magazine');
 
 /** Atari palette id (see machines/atari/palette.ts); the machine falls back
  *  to its region's default for an id that region does not offer. */

@@ -519,13 +519,18 @@ describe('Palette selection', () => {
   });
 
   it('artist palettes hold sixteen opaque colours in ABGR order', () => {
-    for (const name of ['su', 'endesga', 'quirkafleeg', 'skin', 'tic80', 'dream'] as const) {
+    for (const name of ['magazine', 'endesga', 'quirkafleeg', 'skin', 'tic80', 'kid15', 'remixskin', 'damieng'] as const) {
       expect(PALETTES[name].length).toBe(16);
       for (const c of PALETTES[name]) expect(c >>> 24).toBe(0xFF);
     }
-    // SU's normal red is 146,52,23 and its bright yellow 226,191,118.
-    expect(PALETTES.su[2]).toBe(0xFF173492);
-    expect(PALETTES.su[14]).toBe(0xFF76BFE2);
+    // Magazine's normal red is 146,52,23 and its bright yellow 226,191,118.
+    expect(PALETTES.magazine[2]).toBe(0xFF173492);
+    expect(PALETTES.magazine[14]).toBe(0xFF76BFE2);
+    // DamienG's normal blue is 0,39,209 and its bright yellow 248,192,118.
+    expect(PALETTES.damieng[1]).toBe(0xFFD12700);
+    expect(PALETTES.damieng[14]).toBe(0xFF76C0F8);
+    // Remix Skin takes its two yellows, and only those, from Skin.
+    expect([6, 14].map(i => PALETTES.remixskin[i])).toEqual([6, 14].map(i => PALETTES.skin[i]));
   });
 
   it('non-bright black equals bright black in the ULA palettes (index 0 vs 8)', () => {

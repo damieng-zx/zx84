@@ -58,6 +58,7 @@ import {
 } from '@/machines/shared/cbm/drive/drive-unit.ts';
 import { CbmSerialBus, IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
 import { C64_PALETTE } from './palette.ts';
+import { vicPalette } from '@/machines/shared/cbm/vic-ii-board.ts';
 import {
   C64_ACTIVE_HEIGHT, C64_ACTIVE_WIDTH, C64_BASIC_SIZE, C64_BORDER_LEFT, C64_CHARGEN_SIZE,
   C64_KERNAL_SIZE, C64_SCREEN_WIDTH, c64Timing, type C64Timing,
@@ -379,6 +380,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
 
   applySettings(view: SettingsView): void {
     this.audio.setVolume(view.get('volume', 70) / 100);
+    this.vic.palette = vicPalette(view);
     this.datasette.tapeTurbo = view.get('tape-turbo-load', true);
     this.datasette.tapeSoundEnabled = view.get('tape-sound', true);
     this.sid.setModel(view.get<string>('c64-sid', '6581') === '8580' ? '8580' : '6581');
@@ -639,7 +641,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
   // ── Frame ────────────────────────────────────────────────────────────────
 
   protected get audioChip(): Mos6581 { return this.sid; }
-  get hardwareColors(): HardwareColors | undefined { return C64_PALETTE; }
+  get hardwareColors(): HardwareColors | undefined { return this.vic.palette; }
   protected framePixels(): Uint8Array { return this._pixels; }
   protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
 
@@ -820,7 +822,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
     return c64OcrGrid({
       regs: this.vic.regs,
       chargen: mem.chargen,
-      palette: C64_PALETTE,
+      palette: this.vic.palette,
       vicRead: a => mem.vicRead(a),
       colour: i => mem.colorRam[i],
     });
@@ -852,7 +854,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
         if (!mask[row * 40 + col]) continue;
         const left = field.x + col * 8;
         if (left + 8 > C64_SCREEN_WIDTH) continue;
-        const colour = C64_PALETTE[paper[row * 40 + col] & 0x0F];
+        const colour = this.vic.palette[paper[row * 40 + col] & 0x0F];
         for (let y = 0; y < 8; y++) {
           const base = (top + y) * C64_SCREEN_WIDTH + left;
           px.fill(colour, base, base + 8);

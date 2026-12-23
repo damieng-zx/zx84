@@ -167,12 +167,12 @@ export class VicII {
   /**
    * @param palette the sixteen colours as 32-bit pixels (`palette[0]` also
    *   fills a reset frame buffer); the chip makes luminance and chroma, so the
-   *   RGB set is the machine's choice.
+   *   RGB set is the machine's choice, and may be changed at any time.
    */
   constructor(
     private readonly mem: VicBus,
     readonly timing: VicTiming,
-    private readonly palette: Uint32Array,
+    public palette: Uint32Array,
   ) {
     this.pixels = new Uint32Array(VIC_SCREEN_WIDTH * timing.screenHeight);
     this.reset();

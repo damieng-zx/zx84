@@ -65,7 +65,7 @@ import { createVic20Services, type Vic20Services } from './services/index.ts';
 import { vic20ScreenText } from './screen-text.ts';
 import { vic20OcrGrid } from '@/ocr/vic20.ts';
 import type { C64OcrResult } from '@/ocr/c64.ts';
-import { VIC20_PALETTE } from './palette.ts';
+import { vic20Palette } from './palette.ts';
 import { loadCartridge, saveCartridge, type Vic20Cartridge } from './cartridge.ts';
 import {
   VIC20_BASIC_SIZE, VIC20_CHARGEN_SIZE, VIC20_KERNAL_SIZE, VIC20_PIXEL_DOUBLE, vic20Screen,
@@ -382,6 +382,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
   attachHost(host: MachineHost): void { this.host = host; }
 
   applySettings(view: SettingsView): void {
+    this.vic.palette = vic20Palette(view);
     this.audio.setVolume(view.get('volume', 70) / 100);
     this.datasette.tapeTurbo = view.get('tape-turbo-load', true);
     this.datasette.tapeSoundEnabled = view.get('tape-sound', true);
@@ -601,7 +602,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
 
   // ── Frame ────────────────────────────────────────────────────────────────
 
-  get hardwareColors(): HardwareColors | undefined { return VIC20_PALETTE; }
+  get hardwareColors(): HardwareColors | undefined { return this.vic.palette; }
   protected framePixels(): Uint8Array { return this._pixels; }
   protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
 
@@ -707,7 +708,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     return vic20OcrGrid({
       regs: this.vic.regs,
       chargen: mem.chargen,
-      palette: VIC20_PALETTE,
+      palette: this.vic.palette,
       vicRead: a => mem.vicRead(a),
       colour: a => mem.vicColour(a),
     });
@@ -736,7 +737,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
       if (!mask[i]) continue;
       const left = field.x + (i % cols) * 8 * VIC20_PIXEL_DOUBLE;
       const top = field.y + Math.floor(i / cols) * 8;
-      const colour = VIC20_PALETTE[paper[i] & 0x0F];
+      const colour = this.vic.palette[paper[i] & 0x0F];
       for (let y = Math.max(0, top); y < Math.min(h, top + 8); y++) {
         const x0 = Math.max(0, left), x1 = Math.min(w, left + 8 * VIC20_PIXEL_DOUBLE);
         if (x1 > x0) px.fill(colour, y * w + x0, y * w + x1);

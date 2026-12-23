@@ -5,8 +5,9 @@
  * the palette is indexed `(luminance << 4) | chroma`. The sixteen chromas are
  * the same hues at eight luminances, the top one nearly white and the bottom
  * nearly black. There are three more tables in the literature; these are
- * VICE's "Colodore" TED set (Philip Timmermann's measurements), which match the
- * C64's Colodore palette hue for hue and are what most Plus/4 people use now.
+ * VICE's "Colodore" TED set (Philip Timmermann's measurements), which are
+ * what most Plus/4 people use now. They are less saturated than VICE's Colodore
+ * set for the C64, though both are from the same work.
  */
 
 /** 128 RGB values, 8 luminance groups of 16 chromas. */

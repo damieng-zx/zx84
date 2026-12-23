@@ -570,7 +570,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
    * here reads keys the Spectrum alone cares about.
    */
   applySettings(view: SettingsView): void {
-    this.ula.palette = PALETTES[view.get('color-map', 'measured') as keyof typeof PALETTES];
+    // A saved name that is no longer offered shows as the first in the list.
+    this.ula.palette = PALETTES[view.get('color-map', 'measured') as keyof typeof PALETTES] ?? PALETTES.basic;
     this.audio.setVolume(view.get('volume', 70) / 100);
     // One volume per sound device, from the descriptor's soundDevices.
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);

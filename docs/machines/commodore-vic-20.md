@@ -92,6 +92,7 @@ ZIP archives are unpacked; the first loadable entry is mounted, with a picker wh
 
 | Feature | Status | Notes |
 | --- | --- | --- |
+| Colour map | ✅ | Display pane: Mike PAL (default), DamienG and Magazine (both ZX84's own) |
 | Raster effects | ◐ | Register writes take effect from the beam's cycle; fetch-to-pixel delay not modelled |
 | Fast tape loading | ✅ | Turbo while the KERNAL reads or writes the tape, or a drive works |
 | Program autostart | ✅ | `.prg`/`.t64` waits for READY., then loads and types RUN |

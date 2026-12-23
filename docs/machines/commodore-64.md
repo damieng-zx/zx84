@@ -103,7 +103,7 @@ ZIP archives are unpacked; the first loadable entry is mounted, with a picker wh
 | Disk turbo | ✅ | Runs flat out while a drive's motor is on and its controller is moving bytes or the serial bus is carrying a file (a 1581 reads a sector in a blink and then spends most of a second sending it), as the tape does |
 | Drive LED and sounds | ◐ | LED, motor and head track in the status bar and Drives pane; the shared floppy sound (5.25-inch motor and head steps, when floppy sounds are on) follows the motor and track. Not listened to |
 | Border size | ✅ | Normal, small, none |
-| Colour map | — | The sixteen VIC-II colours are fixed |
+| Colour map | ✅ | Display pane: Colodore (default), Lemon64, C64HQ, Frodo, Magazine |
 | Programs in the Library | ✗ | No library for the 64 |
 | Cartridge persistence | ✅ | A cartridge mounted from a file is kept across a reload and across a machine rebuild (PAL/NTSC, a drive change), through the same slot the CPC Plus and Atari use (`ui.bootCartridge`, no hidden default cartridge); ejecting forgets it. A cartridge that arrived inside a snapshot is not stored on its own, and loading a snapshot with an empty slot forgets the stored one |
 

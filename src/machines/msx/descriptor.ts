@@ -5,6 +5,7 @@
 
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
+import { MSX_COLOR_MAP_CHOICE } from '@/machines/shared/msx-color-map.ts';
 import type { MachineModel } from '@/models.ts';
 import { isMsxModel, type MsxModel } from './models.ts';
 import { createMsxConfig } from './config.ts';
@@ -19,13 +20,7 @@ const MSX_UI: MachineUiCapabilities = {
   hiddenPanes: ['sysvar-panel'],
   memoryLayout: true,
   trace: true,
-  colorMapChoice: {
-    setting: 'msx-color-map',
-    options: [
-      { value: 'pal', label: 'PAL' },
-      { value: 'ntsc', label: 'NTSC' },
-    ],
-  },
+  colorMapChoice: MSX_COLOR_MAP_CHOICE,
   accuracy: false,
   frameBlendHint: 'sprites flickered to show more than four on a line',
   // The floppy interface is a Hardware-pane option: the Drives pane shows only

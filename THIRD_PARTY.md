@@ -136,6 +136,28 @@ databases, to keep them open (it points to the Open Database License, ODbL 1.0).
 `tools/fetch-zxdb.ts` ports the MySQL-to-SQLite line transforms from ZXDB's
 `scripts/ZXDB_to_SQLite.py`; that script carries no licence file.
 
+## 4bit-palettes — public domain (Unlicense)
+
+`src/machines/spectrum/artist-palettes.ts` holds six palettes from r-lyeh's
+collection for the Spectrum (https://github.com/r-lyeh/4bit-palettes): Magazine
+(`SU` there), Endesga, Quirkafleeg, Skin, TIC-80 and Kid15.
+Magazine has its yellows warmed a little from the published version, and
+Remix Skin is Remix from there with Skin's two yellows. DamienG, in the same file, is
+ZX84's own, and so are the C64's and CPC's Magazine: only the name and the mood
+are shared.
+
+## Emulator palettes — RGB values only
+
+No code from these projects is used, only their lists of colours:
+
+- `src/machines/shared/cbm/vic-ii-board.ts`: Colodore, Lemon64, C64HQ and Frodo,
+  with the values in VICE's `data/C64` palette files (VICE is GPL-2.0+).
+- `src/machines/cpc/constants.ts`: the half level of CPCEC's normal palette
+  (CPCEC is GPL-3.0+).
+- `src/machines/atari/xformer-palette.ts`: XFormer's palette, from the Atari800
+  emulator's `act/XFormer.act` (Atari800 is GPL-2.0+; XFormer 10 itself is MIT,
+  copyright Darek Mihocka and others).
+
 ## dskmanager-rust — Apache-2.0 / MIT (same author)
 
 `src/media/floppy/disk-detect.ts` (`detectProtection`) is ported from

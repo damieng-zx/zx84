@@ -2,8 +2,9 @@
  * Sixteen-colour palettes drawn by artists, as alternatives to the ones that
  * follow the real ULA.
  *
- * From https://github.com/r-lyeh/4bit-palettes (public domain). SU has its
- * yellows warmed a little from the version published there.
+ * From https://github.com/r-lyeh/4bit-palettes (public domain). Magazine
+ * ("SU" there) has its yellows warmed a little from the published version.
+ * DamienG is ZX84's own.
  */
 
 /** 0xRRGGBB rows, normal then bright: black, blue, red, magenta, green, cyan,
@@ -15,7 +16,7 @@ function pack(...rgb: number[]): Uint32Array {
 
 export const ARTIST_PALETTES = {
   /** Muted and dusky, softened towards purple. */
-  su: pack(
+  magazine: pack(
     0x1D141C, 0x2F4A7B, 0x923417, 0x682444, 0x1F733F, 0x447894, 0xC2A645, 0x9A8F7D,
     0x1D141C, 0x415684, 0xB85042, 0x9E3A59, 0x4B7E57, 0x759DC4, 0xE2BF76, 0xCCCFD3,
   ),
@@ -39,9 +40,19 @@ export const ARTIST_PALETTES = {
     0x11131E, 0x29376F, 0x5D265C, 0x6C5687, 0x257078, 0x40A6F7, 0xEF7D56, 0x94B0C2,
     0x11131E, 0x3A5DC8, 0xB13E53, 0xF170A7, 0x38B764, 0x73EEF6, 0xFECD74, 0xF4F4F4,
   ),
-  /** Bright, with azure blues and orange yellows. */
-  dream: pack(
-    0x000000, 0x00409F, 0xCC0000, 0xC404D9, 0x009000, 0x3982F9, 0xFF8811, 0xD8C4A9,
-    0x000000, 0x0050FF, 0xFF2803, 0xFE0A7D, 0x40C000, 0x03DABF, 0xFABC3A, 0xFFFF96,
+  /** Rich and warm, with cream whites. */
+  kid15: pack(
+    0x170F07, 0x142849, 0x6F241D, 0x632C53, 0x207949, 0x00ABC4, 0xEE8300, 0xD2C4AC,
+    0x170F07, 0x042B6A, 0xC0460E, 0xB7466C, 0x66B632, 0x6FDDD5, 0xFFC42D, 0xFCF5E8,
+  ),
+  /** Remix from the same collection, with Skin's two yellows. */
+  remixskin: pack(
+    0x000000, 0x002185, 0xBF2200, 0xA200A6, 0x00A000, 0x0A8FF7, 0xCF7A25, 0xC8BEB4,
+    0x000000, 0x001EDD, 0xFA1000, 0xDC0054, 0x00E300, 0x00F2AF, 0xFFAE78, 0xF0F0FF,
+  ),
+  /** Bold colours and sandy yellows, on true black. */
+  damieng: pack(
+    0x000000, 0x0027D1, 0x992D00, 0x8D22E4, 0x00A600, 0x00A6CC, 0xC79C4B, 0xCBBDAB,
+    0x000000, 0x1950EB, 0xFF5342, 0xED5DFF, 0x00FC7D, 0x8EF2FF, 0xF8C076, 0xFFFFFF,
   ),
 };
