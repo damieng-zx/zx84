@@ -47,11 +47,13 @@ export const PAIRED_TRIAD_PX = 2;
  * how wide one of the machine's square pixels is. At two, a three-pixel grille
  * would give each letter stroke two of the three colours, a different two each
  * time, and text would fade in and out along the line. In pairs, every stroke
- * has all three. Only a grille has nothing but vertical stripes to pair up.
+ * has all three. At one, three would span three whole pixels of the picture and
+ * look coarse, so it has the same pairs, half as many across. Only a grille has
+ * nothing but vertical stripes to pair up.
  */
 export function fittedTriad(mask: number, pitchMm: number, linePx: number): number {
   const triad = triadPixels(pitchMm);
-  return mask === MASK_APERTURE && triad === MIN_TRIAD_PX && Math.round(linePx) === 2 ? PAIRED_TRIAD_PX : triad;
+  return mask === MASK_APERTURE && triad === MIN_TRIAD_PX && Math.round(linePx) <= 2 ? PAIRED_TRIAD_PX : triad;
 }
 
 /**

@@ -75,9 +75,9 @@ describe('triadPixels', () => {
 });
 
 describe('fittedTriad', () => {
-  it('pairs up the finest grille at two pixels to a line, and nothing else', () => {
-    expect(fittedTriad(MASK_APERTURE, 0.25, 2)).toBe(2);
-    for (const px of [1, 3, 4]) expect(fittedTriad(MASK_APERTURE, 0.25, px), `${px}x`).toBe(3);
+  it('pairs up the finest grille at one or two pixels to a line, and nothing else', () => {
+    for (const px of [1, 2]) expect(fittedTriad(MASK_APERTURE, 0.25, px), `${px}x`).toBe(2);
+    for (const px of [3, 4]) expect(fittedTriad(MASK_APERTURE, 0.25, px), `${px}x`).toBe(3);
     expect(fittedTriad(MASK_APERTURE, 0.82, 2)).toBe(5);
     expect(fittedTriad(MASK_SLOT, 0.25, 2)).toBe(3);
     expect(fittedTriad(MASK_SHADOW, 0.25, 2)).toBe(3);
