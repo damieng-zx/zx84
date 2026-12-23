@@ -4,7 +4,7 @@ import { Recolor } from '@/display/recolor.ts';
 
 const display = { setLook: vi.fn(), setRecolor: vi.fn(), setScale: vi.fn(), scale: 2 };
 const machine = {
-  kind: 'zx8x', refreshHz: 50, display, setRecolor: vi.fn(), setFrameBlend: vi.fn(), setBorderSize: vi.fn(),
+  kind: 'zx8x', refreshHz: 50, display, setRecolor: vi.fn(), refreshColors: vi.fn(() => false), setFrameBlend: vi.fn(), setBorderSize: vi.fn(),
   applySettings: vi.fn(), hardwareColors: [0xFF000000, 0xFFFFFFFF],
 };
 vi.mock('@/shell/context.ts', async (importOriginal) => ({

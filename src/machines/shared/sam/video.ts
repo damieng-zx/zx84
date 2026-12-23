@@ -47,10 +47,31 @@ export class SamVideo {
   readonly pixels32 = new Uint32Array(this.pixels.buffer);
   private readonly row = new Uint8Array(32);
   /** NTSC artifact colours in PMODE 4 (see the file comment). */
-  artifact: SamArtifact = 'red-blue';
+  private artifact: SamArtifact = 'red-blue';
+  /** The bytes of each line that artifacts can show on, and which lines are. */
+  private readonly artifactRows = new Uint8Array(32 * SAM_ACTIVE_LINES);
+  private readonly canArtifact = new Uint8Array(SAM_ACTIVE_LINES);
 
   constructor() {
     this.pixels32.fill(BLACK);
+  }
+
+  /** Choose the artifact colours, and change the lines already drawn to them,
+   *  as a paused machine draws no more. Returns whether anything changed. */
+  setArtifact(artifact: SamArtifact, vdg: Mc6847): boolean {
+    if (artifact === this.artifact) return false;
+    this.artifact = artifact;
+    const [dark, lit] = vdg.palette.subarray(10, 12);
+    for (let line = 0; line < SAM_ACTIVE_LINES; line++) {
+      if (!this.canArtifact[line]) continue;
+      const row = this.artifactRows.subarray(line * 32, line * 32 + 32);
+      const at = (SAM_BORDER_TOP + line) * SAM_SCREEN_WIDTH + SAM_BORDER_LEFT;
+      for (let x = 0; x < SAM_ACTIVE_WIDTH; x++) {
+        this.pixels32[at + x] = row[x >> 3] & (0x80 >> (x & 7)) ? lit : dark;
+      }
+      if (artifact !== 'off') this.artifactLine(row, this.pixels32, at);
+    }
+    return true;
   }
 
   /** Draw active line `line` (0-191) from the SAM's current fetch address,
@@ -70,8 +91,12 @@ export class SamVideo {
     const base = y * SAM_SCREEN_WIDTH;
     px.fill(border, base, base + SAM_BORDER_LEFT);
     vdg.renderLine(row, line % 12, px, base + SAM_BORDER_LEFT);
-    if (this.artifact !== 'off' && vdg.ag && vdg.gm === 7 && vdg.css) {
-      this.artifactLine(row, px, base + SAM_BORDER_LEFT);
+    if (vdg.ag && vdg.gm === 7 && vdg.css) {
+      this.canArtifact[line] = 1;
+      this.artifactRows.set(row, line * 32);
+      if (this.artifact !== 'off') this.artifactLine(row, px, base + SAM_BORDER_LEFT);
+    } else {
+      this.canArtifact[line] = 0;
     }
     px.fill(border, base + SAM_BORDER_LEFT + SAM_ACTIVE_WIDTH, base + SAM_SCREEN_WIDTH);
     sam.endLine();

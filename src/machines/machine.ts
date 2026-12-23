@@ -161,6 +161,10 @@ export interface Machine {
   /** Show the picture in the colours of a loaded palette, or null for the
    *  machine's own. As with frame blend, what the machine draws is unchanged. */
   setRecolor(recolor: Recolor | null): void;
+  /** Show the picture held on screen in the colours the Color map setting now
+   *  gives. Call it after `applySettings`: pixels are only made as a frame
+   *  runs, and a paused machine runs none. Returns whether they changed. */
+  refreshColors(): boolean;
   /** Run one frame (headless / test harness). */
   tick(): void;
   /** Run up to maxFrames, stopping early on a breakpoint/watchpoint hit. */

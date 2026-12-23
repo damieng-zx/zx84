@@ -124,18 +124,27 @@ export function applyScreenLook(): void {
 let recolorFor = '';
 let recolor: Recolor | null = null;
 
-/** Show the picture in the palette loaded for this machine, if there is one. */
+/** Told when the colours on show change, as text drawn over the picture has
+ *  to be redrawn in them. */
+let onColorsChanged = (): void => {};
+export function whenColorsChange(fn: () => void): void { onColorsChanged = fn; }
+
+/** Show the picture in the palette loaded for this machine, if there is one,
+ *  else in the machine's own colours as its settings now have them. */
 function applyPalette(): void {
   if (!machine) return;
+  let changed = machine.refreshColors();
   const palette = pickedPalette(machine.kind);
   const hardware = palette ? machine.hardwareColors : undefined;
   const wanted = palette ? `${palette.colors.join()}/${hardware ? Array.from(hardware).join() : ''}` : '';
   if (wanted !== recolorFor) {
     recolorFor = wanted;
+    changed = true;
     recolor = palette ? new Recolor(packColors(palette.colors), hardware) : null;
   }
   machine.setRecolor(recolor);
   machine.display?.setRecolor(recolor);
+  if (changed) onColorsChanged();
 }
 
 /** Whether the palette loaded replaces this machine's colours one for one,

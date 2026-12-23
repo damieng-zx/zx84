@@ -162,7 +162,7 @@ export class CocoMachine extends SamMachine<CocoMemory> implements Machine {
   override applySettings(view: SettingsView): void {
     super.applySettings(view);
     const artifact = view.get<string>('coco-artifact', 'red-blue');
-    this.video.artifact = artifact === 'off' || artifact === 'blue-red' ? artifact : 'red-blue';
+    this.setArtifact(artifact === 'off' || artifact === 'blue-red' ? artifact : 'red-blue');
     this.tapeFastRom = view.get('tape-instant-rom', true);
     // The pane's reset turns the switch off under a fitted controller: take it
     // out (fitting is prepare()'s job, as it needs the ROM).

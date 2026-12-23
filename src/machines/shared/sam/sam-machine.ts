@@ -20,7 +20,7 @@ import type {
 import type { MachineModel } from '@/models.ts';
 import type { SamMemory } from './memory.ts';
 import { ENTER, type SamKeyboard } from './keyboard.ts';
-import { SamVideo } from './video.ts';
+import { SamVideo, type SamArtifact } from './video.ts';
 import { SamAnalog, samMuxLevel } from './analog.ts';
 import { SamCassette } from './cassette.ts';
 import {
@@ -229,6 +229,11 @@ export abstract class SamMachine<M extends SamMemory> extends M6809MachineBase {
     vdg.gm1 = (pb & 0x20) !== 0;
     vdg.gm2 = (pb & 0x40) !== 0;
     vdg.ag = (pb & 0x80) !== 0;
+  }
+
+  /** Choose the television's artifact colours, on the picture shown too. */
+  protected setArtifact(artifact: SamArtifact): void {
+    if (this.video.setArtifact(artifact, this.vdg)) this.pictureChanged();
   }
 
   protected updateInterrupts(): void {

@@ -304,7 +304,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
       this.videoState.mode = mode;
       // A frame may be paused; repaint so the change shows immediately.
       this.video.render(this.videoState);
-      this.needsDisplay = true;
+      this.pictureChanged();
     }
   }
 

@@ -377,6 +377,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
   }
 
   get hardwareColors(): HardwareColors | undefined { return this.vdp.visiblePalette; }
+  protected override get drawnInMappedColors(): boolean { return !this.column80.enabled; }
   protected framePixels(): Uint8Array { return this.pixels; }
   protected inTurbo(): boolean { return this.turbo; }
 
