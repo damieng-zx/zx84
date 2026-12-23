@@ -495,6 +495,17 @@ describe('WebGLRenderer look', () => {
       expect(value(tube, 'u_maskSize')[0]).toBe(4);    // 0.64 mm at 6 pixels to the millimetre: 3.84
     }
   });
+
+  it('draws the finest grille at 1x exactly as at 2x', () => {
+    const { r, frame, look } = makeRenderer(352, 288);
+    look({ mask: MASK_APERTURE, maskStrength: 0.4, maskPitch: 0.25 });
+    for (const scale of [1, 2]) {
+      r.setScale(scale);
+      const tube = tubeOf(frame());
+      expect(value(tube, 'u_maskSize')[0], `${scale}x`).toBe(2);
+      expect(value(tube, 'u_maskStrength'), `${scale}x`).toBeCloseTo(0.5, 6);
+    }
+  });
 });
 
 describe('WebGLRenderer signal controls', () => {

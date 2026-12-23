@@ -39,8 +39,9 @@ import { FRAG_TUBE } from '@/display/shaders/tube.ts';
 /** The aerial's reflection at its strongest, as a share of the picture. */
 const GHOST_MAX = 0.35;
 
-/** How much of a tube mask is drawn at 1x. No mask fits within one pixel, so at
- *  full strength it tints and dims every letter stroke differently. */
+/** How much of a tube mask is drawn at 1x, unless it is fine enough to pair up.
+ *  Three or more pixels wide, it covers several of the picture's, and at full
+ *  strength tints and dims every letter stroke differently. */
 const MASK_AT_1X = 1 / 3;
 
 /** The upscalers are GLSL ES 1.00 and draw a quad covering the shown part of
@@ -519,7 +520,7 @@ export class WebGLRenderer implements IScreenRenderer {
     if (isTubeMask(l.mask)) {
       const linePx = this.canvas.height / this.lines;
       if (this.updateMask(linePx) === PAIRED_TRIAD_PX) maskStrength = pairedStrength(maskStrength);
-      if (linePx < 1.5) maskStrength *= MASK_AT_1X;
+      else if (linePx < 1.5) maskStrength *= MASK_AT_1X;
     }
     this.begin(p, null);
     this.bind(0, image);
