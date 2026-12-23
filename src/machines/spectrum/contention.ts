@@ -8,6 +8,7 @@
  * falls on.
  */
 
+import type { ColourCarrier } from '@/display/look.ts';
 import type { MachineVariant } from '@/machines/spectrum/variants/machine-variant.ts';
 import type { SpectrumMemory } from '@/machines/spectrum/memory.ts';
 import { vramBitmapAddr, vramAttrAddr, DISPLAY_HEIGHT } from '@/machines/spectrum/ula.ts';
@@ -23,6 +24,14 @@ export const Z80_CLOCK_128K = 3_546_900;
 export const TSTATES_PER_FRAME_48K = 69_888;
 /** 128K/+2/+2A/+3: 228 T-states/line Ã— 311 lines. */
 export const TSTATES_PER_FRAME_128K = 70_908;
+
+/**
+ * The 128K machines' subcarrier is the 17.7345 MHz crystal over 4 and the pixel
+ * clock is it over 2.5: 5 cycles to 8 pixels, so 285 to a line of 456. Every line
+ * and frame starts at the same phase, which is why they have no dot crawl; the
+ * 48K, with a crystal for each, does.
+ */
+export const COLOUR_CARRIER_128K: ColourCarrier = { perPixel: 5 / 8, perLine: 285, perFrame: 285 * 311 };
 
 /** Pentagon: 224 T-states/line × 320 lines. */
 export const TSTATES_PER_FRAME_PENTAGON = 71_680;

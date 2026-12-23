@@ -20,6 +20,7 @@
  * Snapshots are zx84's own `.einstate` (`snapshots/einstein-state.ts`).
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { WD179x } from '@/cores/wd179x.ts';
@@ -300,6 +301,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
 
   // start / stop / destroy / tick / runUntil live on BaseMachine.
 
+  get hardwareColors(): HardwareColors | undefined { return this.vdp instanceof Tms9918a ? this.vdp.visiblePalette : undefined; }
   protected framePixels(): Uint8Array { return this._pixels; }
 
   protected inTurbo(): boolean { return this.turbo; }

@@ -27,7 +27,7 @@ describe('screen look', () => {
     s.setCurvatureMode(0);
     const controls: [string, (v: number) => unknown, number][] = [
       ['brightness', s.setBrightness, 10], ['contrast', s.setContrast, 60], ['saturation', s.setSaturation, 60],
-      ['gamma', s.setGamma, 10], ['noise', s.setNoise, 10], ['scanlines', s.setScanlines, 10],
+      ['gamma', s.setGamma, 10], ['noise', s.setNoise, 10], ['crossTalk', s.setCrossTalk, 10], ['chromaNoise', s.setChromaNoise, 10], ['ghost', s.setGhosting, 10], ['detune', s.setDetune, -10], ['scanlines', s.setScanlines, 10],
       ['drive', s.setLightOutput, 120], ['whitePoint', s.setWhitePoint, 93], ['blackLevel', s.setBlackLevel, 10],
       ['softness', s.setSmoothing, 10], ['glow', s.setGlow, 10], ['persistence', s.setPersistence, 10],
       ['convergence', s.setConvergence, 10], ['roll', s.setRoll, 10], ['mask', s.setMaskType, 2], ['maskStrength', s.setMaskStrength, 10],

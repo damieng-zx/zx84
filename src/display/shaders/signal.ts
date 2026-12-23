@@ -12,18 +12,22 @@
  * on fine detail and smeared colour come out of the arithmetic instead of
  * being painted on. S-Video keeps brightness on its own wire.
  *
- * Times are in subcarrier cycles. The pixel clock is taken from the picture's
- * geometry: with square pixels a 625-line picture is sampled at 7.375 MHz and
- * a 525-line one at 6.136 MHz, against subcarriers of 4.434 and 3.580 MHz.
+ * Times are in subcarrier cycles. How the pixels fall against the subcarrier
+ * decides whether false colours stand still or crawl, and a machine that makes
+ * both from one crystal says how (`ColourCarrier`). For the rest the pixel clock
+ * is taken from the picture's geometry: with square pixels a 625-line picture is
+ * sampled at 7.375 MHz and a 525-line one at 6.136 MHz, against subcarriers of
+ * 4.434 and 3.580 MHz.
  */
 
 import { FRAG_HEAD } from '@/display/shaders/common.ts';
+import type { ColourCarrier } from '@/display/look.ts';
 
 export const SIGNAL_CODES = { rgb: 0, svideo: 1, composite: 2, rf: 3 } as const;
 
-/** Subcarrier cycles in the width of one square pixel. */
-export const PAL_CYCLES_PER_PIXEL = 4.43361875 / 7.375;
-export const NTSC_CYCLES_PER_PIXEL = 3.579545 / 6.136;
+/** Broadcast timing: the phase steps on each line, and here crawls slowly. */
+export const PAL_CARRIER: ColourCarrier = { perPixel: 4.43361875 / 7.375, perLine: 0.75, perFrame: 0.013 };
+export const NTSC_CARRIER: ColourCarrier = { perPixel: 3.579545 / 6.136, perLine: 0.5, perFrame: 0.013 };
 
 export const FRAG_SIGNAL = FRAG_HEAD + `
   uniform sampler2D u_src;
@@ -35,8 +39,14 @@ export const FRAG_SIGNAL = FRAG_HEAD + `
   uniform int u_signal;
   uniform bool u_ntsc;
   uniform float u_cycles;        // subcarrier cycles in a square pixel
+  uniform float u_lineStep;      // cycles its phase moves on from line to line
+  uniform float u_phase;         // cycles into its phase at the top of the frame
   uniform float u_softness;
   uniform float u_noise;
+  uniform float u_crossTalk;     // 1 is what comes of sharing a wire
+  uniform float u_chromaNoise;
+  uniform float u_ghost;         // strength of the aerial's reflection
+  uniform float u_detune;        // -1 to 1: away from the sound carrier, or onto it
   uniform float u_frame;
   uniform float u_brightness;
   uniform float u_contrast;
@@ -99,15 +109,18 @@ export const FRAG_SIGNAL = FRAG_HEAD + `
     float cpp = u_cycles / u_squareWidth;
     float at = pos * cpp;
     float line = floor(float(y) / u_rowsPerLine);
-    float offset = line * (u_ntsc ? 0.5 : 0.75) + u_frame * 0.013;
-    offset = fract(offset);
+    float offset = fract(line * u_lineStep + u_phase);
     float flip = !u_ntsc && mod(line, 2.0) > 0.5 ? -1.0 : 1.0;
     bool together = u_signal != ${SIGNAL_CODES.svideo};
+    // Off tune one way, the top of the band goes: colour first, then detail.
+    float lost = max(-u_detune, 0.0);
+    float colour = (1.0 - smoothstep(0.15, 0.9, lost)) * (1.0 + 0.4 * max(u_detune, 0.0));
     // Widths of the two filters. The tuner narrows the brightness further.
-    float sy = (together ? (u_signal == ${SIGNAL_CODES.rf} ? 0.24 : 0.17) : 0.11) + u_softness * 0.3;
+    float sy = (together ? (u_signal == ${SIGNAL_CODES.rf} ? 0.24 + 0.35 * lost : 0.17) : 0.11) + u_softness * 0.3;
     float sc = 0.42;                   // about 1.4 MHz of colour
     float luma = 0.0, wl = 0.0, wc = 0.0;
-    vec2 chroma = vec2(0.0);
+    vec2 chroma = vec2(0.0), bias = vec2(0.0);
+    float level = 0.0;
     for (int k = -12; k <= 12; k++) {
       float d = float(k) / STEPS;
       float t = at + d;
@@ -120,22 +133,26 @@ export const FRAG_SIGNAL = FRAG_HEAD + `
       if (together) {
         float phase = TAU * (t + offset);
         vec2 carrier = vec2(sin(phase), flip * cos(phase));
-        float wire = c.x + dot(c.yz, carrier);
-        luma += gl * wire;
-        chroma += gc * wire * 2.0 * carrier;
+        float sub = dot(c.yz, carrier);
+        luma += gl * (c.x + u_crossTalk * colour * sub);
+        chroma += gc * (u_crossTalk * c.x + sub) * 2.0 * carrier;
+        level += gc * c.x;
+        bias += gc * 2.0 * carrier;
       } else {
         luma += gl * c.x;
         chroma += gc * c.yz;
       }
     }
-    chroma /= wc;
+    // A set's colour filter passes no steady level: plain grey has no colour.
+    chroma -= u_crossTalk * level / wc * bias;
+    chroma *= (together ? colour : 1.0) / wc;
     if (!wantLuma) return vec3(0.0, chroma);
     luma /= wl;
     if (together) {
       // Take the decoded colour back out of the brightness: the notch.
       float phase = TAU * (at + offset);
       float left = exp(-0.5 * TAU * TAU * sy * sy);
-      luma -= left * dot(chroma, vec2(sin(phase), flip * cos(phase)));
+      luma -= u_crossTalk * left * dot(chroma, vec2(sin(phase), flip * cos(phase)));
     }
     if (u_signal == ${SIGNAL_CODES.rf}) {
       // A reflection in the aerial lead arrives a little late.
@@ -143,9 +160,27 @@ export const FRAG_SIGNAL = FRAG_HEAD + `
       for (int k = -2; k <= 2; k++) {
         ghost += toYuv(texel(int(floor((at - 5.0 + float(k) * 0.25) / cpp)), y)).x;
       }
-      luma = luma * 0.93 + ghost / 5.0 * 0.07;
+      luma = mix(luma, ghost / 5.0, u_ghost);
+      if (u_detune > 0.0) {
+        // The other way, edges ring and the sound carrier gets in, beating
+        // against the colour one as a fine slanting pattern.
+        float around = 0.0;
+        for (int k = -2; k <= 2; k++) around += toYuv(texel(int(floor((at + float(k) * 0.35) / cpp)), y)).x;
+        float beat = u_ntsc ? 0.257 : 0.353;     // 0.92 of 3.58 MHz, 1.57 of 4.43
+        luma += u_detune * 0.6 * (luma - around / 5.0)
+              + u_detune * u_detune * 0.1 * sin(TAU * (at * beat + line * 0.31 + u_frame * 0.07));
+      }
     }
     return vec3(luma, chroma);
+  }
+
+  // Noise in the colour comes out of the narrow filter as long smears.
+  vec2 chromaGrain(float pos, float line) {
+    float x = pos * u_cycles / u_squareWidth * 0.6 + hash(vec3(line, 7.0, 0.0));
+    float when = mod(u_frame, 1021.0);
+    vec2 a = vec2(hash(vec3(floor(x), line, when)), hash(vec3(floor(x), line, when + 1033.0)));
+    vec2 b = vec2(hash(vec3(floor(x) + 1.0, line, when)), hash(vec3(floor(x) + 1.0, line, when + 1033.0)));
+    return mix(a, b, smoothstep(0.0, 1.0, fract(x))) - 0.5;
   }
 
   vec3 carrierColour(float pos, int y) {
@@ -154,6 +189,12 @@ export const FRAG_SIGNAL = FRAG_HEAD + `
       // PAL sets average the colour of each line with the one before.
       int above = int(u_rowsPerLine + 0.5);
       yuv.yz = 0.5 * (yuv.yz + carrierRow(pos, y >= above ? y - above : y + above, false).yz);
+    }
+    if (u_chromaNoise > 0.0) {
+      float line = floor(float(y) / u_rowsPerLine);
+      vec2 grain = chromaGrain(pos, line);
+      if (!u_ntsc) grain = 0.5 * (grain + chromaGrain(pos, line - 1.0));
+      yuv.yz += grain * u_chromaNoise * 0.5;
     }
     float r = yuv.x + yuv.z / 0.877;
     float b = yuv.x + yuv.y / 0.492;

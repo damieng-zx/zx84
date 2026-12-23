@@ -10,6 +10,8 @@ import * as settings from '@/store/settings.ts';
 import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
 import { TUBE_FLAT, type ScreenLook } from '@/display/look.ts';
 import { phosphorTint } from '@/display/phosphor.ts';
+import { packColors, Recolor } from '@/display/recolor.ts';
+import { pickedPalette } from '@/store/palettes.ts';
 import { machine } from '@/shell/context.ts';
 
 /**
@@ -97,7 +99,12 @@ function screenLook(ntsc: boolean): ScreenLook {
     phosphor: phosphorTint(settings.phosphor()),
     signal: settings.signalType(),
     ntsc,
+    carrier: machine?.colourCarrier ?? null,
     noise: settings.noise() / 100,
+    crossTalk: settings.crossTalk() / 50,
+    chromaNoise: settings.chromaNoise() / 100,
+    ghost: settings.ghosting() / 100,
+    detune: settings.detune() / 50,
     drive: settings.lightOutput() / 100,
     whitePoint: settings.whitePoint() * 100,
     blackLevel: settings.blackLevel() / 100,
@@ -125,6 +132,31 @@ export function applyScreenLook(): void {
   machine?.display?.setLook(screenLook(isNtsc()));
 }
 
+/** Kept while the colours stay the same, as this runs for every setting. */
+let recolorFor = '';
+let recolor: Recolor | null = null;
+
+/** Show the picture in the palette loaded for this machine, if there is one. */
+function applyPalette(): void {
+  if (!machine) return;
+  const palette = pickedPalette(machine.kind);
+  const hardware = palette ? machine.hardwareColors : undefined;
+  const wanted = palette ? `${palette.colors.join()}/${hardware ? Array.from(hardware).join() : ''}` : '';
+  if (wanted !== recolorFor) {
+    recolorFor = wanted;
+    recolor = palette ? new Recolor(packColors(palette.colors), hardware) : null;
+  }
+  machine.setRecolor(recolor);
+  machine.display?.setRecolor(recolor);
+}
+
+/** Whether the palette loaded replaces this machine's colours one for one,
+ *  rather than each with the closest it has. */
+export const paletteInOrder = (): boolean => recolor?.inOrder ?? true;
+
+/** The TEXT overlay's HTML in the colours the picture is shown in. */
+export const recolorHtml = (html: string): string => recolor?.html(html) ?? html;
+
 /**
  * Apply the shell-owned display/renderer settings to the active machine's
  * display, then push a SettingsView so the machine applies its own
@@ -142,4 +174,6 @@ export function applyDisplaySettings(): void {
   // Machine-specific settings (palettes, volume, AY mix, tape flags, scanline
   // accuracy, …) are the machine's own business — it reads them from the view.
   machine.applySettings?.(buildSettingsView());
+  // Last, as which colours it replaces can depend on those.
+  applyPalette();
 }

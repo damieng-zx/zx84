@@ -2307,6 +2307,9 @@ canvas {
   gap: 4px;
 }
 
+/* Line up with the rows that are not labels. */
+#display-pane label.slider-row { gap: 8px; }
+
 #display-pane select {
   width: auto;
   padding: 3px 6px;

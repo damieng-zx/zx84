@@ -16,6 +16,7 @@
  * also 1 MHz.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
@@ -379,6 +380,7 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
     this.needsDisplay = true;
   }
 
+  get hardwareColors(): HardwareColors | undefined { return this.ula.hardwareColors; }
   protected framePixels(): Uint8Array { return this.pixels; }
   protected inTurbo(): boolean { return this.turbo || this.cassette.turboActive; }
 

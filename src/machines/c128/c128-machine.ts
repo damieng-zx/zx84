@@ -18,6 +18,7 @@
  * while the Z80 runs, its T-states (two to a phi2 cycle) advance it.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { Mos6526 } from '@/cores/mos6526.ts';
@@ -758,6 +759,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
   protected override get frameHz(): number { return this.timing.clockHz / this.timing.cyclesPerFrame; }
 
   protected get audioChip(): Mos6581 { return this.sid; }
+  get hardwareColors(): HardwareColors | undefined { return VIC_PALETTE; }
   protected framePixels(): Uint8Array { return this.pixels; }
   protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
   protected override interruptEntryPending(): boolean {

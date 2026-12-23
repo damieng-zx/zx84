@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildMaskTile, triadPixels, type MaskTile } from '@/display/mask-tile.ts';
+import { buildMaskTile, fittedTriad, pairedStrength, triadPixels, type MaskTile } from '@/display/mask-tile.ts';
 import { MASK_APERTURE, MASK_LCD, MASK_NONE, MASK_SHADOW, MASK_SLOT } from '@/display/look.ts';
 
 const TUBE_MASKS = [MASK_SHADOW, MASK_APERTURE, MASK_SLOT];
@@ -64,18 +64,34 @@ describe('buildMaskTile', () => {
 });
 
 describe('triadPixels', () => {
-  it('converts the pitch at 2.5 times the scale of a 14-inch tube (198 mm of picture height)', () => {
-    expect(triadPixels(0.4, 1980)).toBe(10);
-    expect(triadPixels(1.0, 1188)).toBe(15);
-  });
-
-  it('shows a studio, a computer and a television tube as three different masks at 3x', () => {
-    const [studio, computer, television] = [0.25, 0.42, 0.65].map(mm => triadPixels(mm, 720));
-    expect(studio).toBeLessThan(computer);
-    expect(computer).toBeLessThan(television);
+  // The sizes these tubes had at 2x on a Spectrum when they were judged by eye.
+  it('draws a studio, a home computer and an arcade tube at 3, 4 and 5 pixels', () => {
+    expect([0.25, 0.64, 0.82].map(triadPixels)).toEqual([3, 4, 5]);
   });
 
   it('never goes below a pixel per colour', () => {
-    expect(triadPixels(0.25, 480)).toBe(3);
+    expect(triadPixels(0.2)).toBe(3);
+  });
+});
+
+describe('fittedTriad', () => {
+  it('pairs up the finest grille at two pixels to a line, and nothing else', () => {
+    expect(fittedTriad(MASK_APERTURE, 0.25, 2)).toBe(2);
+    for (const px of [1, 3, 4]) expect(fittedTriad(MASK_APERTURE, 0.25, px), `${px}x`).toBe(3);
+    expect(fittedTriad(MASK_APERTURE, 0.82, 2)).toBe(5);
+    expect(fittedTriad(MASK_SLOT, 0.25, 2)).toBe(3);
+    expect(fittedTriad(MASK_SHADOW, 0.25, 2)).toBe(3);
+  });
+
+  it('a pair is magenta then green, so any two pixels side by side have all three colours', () => {
+    const t = buildMaskTile(MASK_APERTURE, 2)!;
+    expect([t.width, t.height, t.mean]).toEqual([2, 1, 0.5]);
+    expect([at(t, 0, 0), at(t, 1, 0)]).toEqual([[255, 0, 255], [0, 255, 0]]);
+  });
+
+  it('a pair keeps the contrast of three: lit over unlit is 1 + s(1/mean - 1) over 1 - s', () => {
+    // At 0.4, three stripes (mean 1/3) give 1.8 / 0.6 = 3; a pair (mean 1/2) needs 1.5 / 0.5.
+    expect(pairedStrength(0.4)).toBeCloseTo(0.5, 10);
+    expect([pairedStrength(0), pairedStrength(1)]).toEqual([0, 1]);
   });
 });

@@ -21,6 +21,7 @@
  * Snapshots are zx84's own `.pcwstate` (`snapshots/pcw-state.ts`).
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { UPD765A } from '@/cores/upd765a.ts';
 import { Audio } from '@/audio.ts';
@@ -365,6 +366,7 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     if (!this.boot()) this.setStatus('Reset');
   }
 
+  get hardwareColors(): HardwareColors | undefined { return [this.asic.paper, this.asic.ink]; }
   protected framePixels(): Uint8Array { return this._pixels; }
   protected inTurbo(): boolean { return this.turbo; }
 

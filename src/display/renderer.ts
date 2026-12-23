@@ -3,11 +3,14 @@
  */
 
 import type { ScreenLook } from '@/display/look.ts';
+import type { Recolor } from '@/display/recolor.ts';
 
 export interface IScreenRenderer {
   canvas: HTMLCanvasElement;
   scale: number;
-  updateTexture(pixels: Uint8Array): void;
+  /** Show a frame. `recolored` says it has been through the `setRecolor`
+   *  palette already (a frame blend, which must be mixed after it). */
+  updateTexture(pixels: Uint8Array, recolored?: boolean): void;
   resize(width: number, height: number): void;
   /** Display only a sub-rectangle (in source pixels) of the frame buffer,
    *  scaled to fill the canvas — used for CPC border cropping. */
@@ -24,6 +27,8 @@ export interface IScreenRenderer {
   /** Set everything about the picture beyond its pixels and size. The Canvas
    *  renderer can show only a monochrome phosphor. */
   setLook(look: ScreenLook): void;
+  /** Show frames in the colours of a loaded palette, or null for their own. */
+  setRecolor(recolor: Recolor | null): void;
   /** Release GPU/context resources owned by this renderer. Optional — the
    *  Canvas2D renderer needs no explicit teardown. Pass `{ loseContext: true }`
    *  only when the canvas itself is being discarded: forcing the context lost

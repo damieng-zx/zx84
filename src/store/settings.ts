@@ -82,6 +82,10 @@ export const SETTINGS = {
   'roll': { def: '0', pane: 'monitor', kind: 'number' },
   'signal': { def: 'rgb', pane: 'monitor', kind: 'string' },
   'noise': { def: '0', pane: 'monitor', kind: 'number' },
+  'cross-talk': { def: '50', pane: 'monitor', kind: 'number' },
+  'chroma-noise': { def: '0', pane: 'monitor', kind: 'number' },
+  'ghosting': { def: '20', pane: 'monitor', kind: 'number' },
+  'detune': { def: '0', pane: 'monitor', kind: 'number' },
   'phosphor': { def: 'color', pane: 'monitor', kind: 'string' },
   // The monitor last picked (store/monitors.ts); the settings above decide.
   'monitor-choice': { def: '', pane: 'monitor', kind: 'string' },
@@ -300,6 +304,10 @@ export const [roll, setRoll] = setting('roll', savedNumber('roll'));
 export const [signalType, setSignalType] = setting('signal', parseSignal(savedText('signal')));
 export const [curvatureMode, setCurvatureMode] = setting('curvature-mode', savedNumber('curvature-mode'));
 export const [noise, setNoise] = setting('noise', savedNumber('noise'));
+export const [crossTalk, setCrossTalk] = setting('cross-talk', savedNumber('cross-talk'));
+export const [chromaNoise, setChromaNoise] = setting('chroma-noise', savedNumber('chroma-noise'));
+export const [ghosting, setGhosting] = setting('ghosting', savedNumber('ghosting'));
+export const [detune, setDetune] = setting('detune', savedNumber('detune'));
 export const [scalingMode, setScalingMode] = setting('scaling-mode', savedNumber('scaling-mode'));
 
 // The Apple II's old 'green' video mode is now the generic green phosphor over its
@@ -320,7 +328,7 @@ export const [renderer, setRenderer] = setting('renderer', savedText('renderer')
 // Runtime-only: cleared when WebGL context creation fails so the UI can
 // hide the option and emulator.ts can avoid retrying.
 export const [webglAvailable, setWebglAvailable] = signal(true);
-export const [colorMap, setColorMap] = setting('color-map', savedText('color-map') as 'basic' | 'measured' | 'vivid');
+export const [colorMap, setColorMap] = setting('color-map', savedText('color-map'));
 export const [cpcColorMap, setCpcColorMap] = setting('cpc-color-map', savedText('cpc-color-map') as 'basic' | 'gate-array' | 'asic');
 export const [msxColorMap, setMsxColorMap] = setting('msx-color-map', savedText('msx-color-map') as 'pal' | 'ntsc');
 

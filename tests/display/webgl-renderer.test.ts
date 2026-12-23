@@ -216,7 +216,7 @@ function installEnv(dpr: number): { restore: () => void } {
 // ── Module under test ────────────────────────────────────────────────────
 
 import { WebGLRenderer } from '@/display/webgl-renderer.ts';
-import { MASK_APERTURE, MASK_LCD, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
+import { MASK_APERTURE, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
 
 let env: { restore: () => void };
 beforeEach(() => { env = installEnv(1); });
@@ -464,6 +464,19 @@ describe('WebGLRenderer look', () => {
     expect(value(signalOf(frame()), 'u_cycles')).toBeCloseTo(0.5834, 4);
   });
 
+  it('holds the phase still from line to line and frame to frame for a machine with one crystal', () => {
+    // A 128K Spectrum: 5 cycles to 8 pixels, 456 pixels to a line, 311 lines.
+    const { frame, look } = makeRenderer();
+    look({ signal: 'composite', carrier: { perPixel: 0.625, perLine: 285, perFrame: 88635 } });
+    frame();
+    const signal = signalOf(frame());
+    expect(['u_cycles', 'u_lineStep', 'u_phase'].map(u => value(signal, u))).toEqual([0.625, 0, 0]);
+    look({ signal: 'composite' });
+    const pal = signalOf(frame());
+    expect(value(pal, 'u_lineStep')).toBe(0.75);
+    expect(value(pal, 'u_phase')).toBeGreaterThan(0);
+  });
+
   it('measures the subcarrier against the shown width, not the number of pixels', () => {
     // Half-width pixels: two of them span what one square pixel does.
     const { frame, look } = makeRenderer(640, 200, undefined, 0.5);
@@ -471,25 +484,27 @@ describe('WebGLRenderer look', () => {
     expect(value(signalOf(frame()), 'u_squareWidth')).toBeCloseTo(2, 6);
   });
 
-  it('fades a tube mask out at 1x, where it could only be coarse stripes, but not an LCD grid', () => {
-    const { r, frame, look } = makeRenderer();
-    r.setScale(1);
-    look({ mask: MASK_APERTURE, maskStrength: 0.5 });
-    expect(value(tubeOf(frame()), 'u_mask')).toBe(0);
-    look({ mask: MASK_LCD, maskStrength: 0.5 });
-    expect(value(tubeOf(frame()), 'u_mask')).toBe(MASK_LCD);
-    r.setScale(2);
-    look({ mask: MASK_APERTURE, maskStrength: 0.5 });
-    expect(value(tubeOf(frame()), 'u_maskStrength')).toBe(0.5);
-  });
-
-  it('rebuilds the mask when the picture grows, keeping its size in millimetres', () => {
+  it('draws a tube mask at the same size at every scale, but only a third as strong at 1x', () => {
     const { r, frame, look } = makeRenderer(352, 288);
-    look({ mask: MASK_APERTURE, maskStrength: 1, maskPitch: 0.8 });
-    r.setScale(3);
-    expect(value(tubeOf(frame()), 'u_maskSize')[0]).toBe(9);    // 0.8 mm x 2.5, 864 px over 198 mm: 8.7
-    r.setScale(6);
-    expect(value(tubeOf(frame()), 'u_maskSize')[0]).toBe(17);   // 17.45
+    look({ mask: MASK_APERTURE, maskStrength: 0.5, maskPitch: 0.64 });
+    for (const scale of [1, 2, 3, 6]) {
+      r.setScale(scale);
+      const tube = tubeOf(frame());
+      expect(value(tube, 'u_mask')).toBe(MASK_APERTURE);
+      expect(value(tube, 'u_maskStrength')).toBeCloseTo(scale === 1 ? 0.5 / 3 : 0.5, 6);
+      expect(value(tube, 'u_maskSize')[0]).toBe(4);    // 0.64 mm at 6 pixels to the millimetre: 3.84
+    }
+  });
+});
+
+describe('WebGLRenderer signal controls', () => {
+  it('detunes only a picture from the aerial', () => {
+    const { frame, look } = makeRenderer();
+    look({ signal: 'composite', detune: -0.5, crossTalk: 2 });
+    const composite = signalOf(frame());
+    expect([value(composite, 'u_detune'), value(composite, 'u_crossTalk')]).toEqual([0, 2]);
+    look({ signal: 'rf', detune: -0.5 });
+    expect(value(signalOf(frame()), 'u_detune')).toBe(-0.5);
   });
 });
 

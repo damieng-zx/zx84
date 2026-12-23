@@ -32,6 +32,7 @@
  * writes and to the end of the frame. The VIC never holds the CPU.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { M6522 } from '@/cores/m6522.ts';
 import { Audio } from '@/audio.ts';
@@ -600,6 +601,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
 
   // ── Frame ────────────────────────────────────────────────────────────────
 
+  get hardwareColors(): HardwareColors | undefined { return VIC20_PALETTE; }
   protected framePixels(): Uint8Array { return this._pixels; }
   protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
 

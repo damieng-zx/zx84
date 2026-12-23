@@ -38,6 +38,17 @@ export const TUBE_FLAT = -1;
 export const TUBE_SPHERICAL = 0;
 export const TUBE_CYLINDRICAL = 1;
 
+/**
+ * How a machine's picture falls against the colour subcarrier it is sent on, in
+ * subcarrier cycles. Whole numbers to a line and a frame hold false colours still.
+ */
+export interface ColourCarrier {
+  /** In the width of one square pixel. */
+  readonly perPixel: number;
+  readonly perLine: number;
+  readonly perFrame: number;
+}
+
 export interface ScreenLook {
   /** Upscaler number; see `scaling-modes.ts`. */
   scalingMode: number;
@@ -58,8 +69,20 @@ export interface ScreenLook {
   signal: Signal;
   /** 60 Hz machines are encoded as NTSC, the rest as PAL. */
   ntsc: boolean;
+  /** The machine's own carrier timing, or null for the TV system's. */
+  carrier: ColourCarrier | null;
   /** 0..1 */
   noise: number;
+  /** How far brightness and colour leak into each other on a shared wire: 0
+   *  for a perfect separation, 1 for an ordinary set's, up to 2. */
+  crossTalk: number;
+  /** Noise in the colour alone, on anything but RGB. 0..1 */
+  chromaNoise: number;
+  /** The reflection that follows an aerial picture a little late. 0..1 */
+  ghost: number;
+  /** How far an aerial signal is off tune: below 0 it loses colour and detail,
+   *  above it edges ring and the sound shows on the picture. -1..1 */
+  detune: number;
 
   // ── The tube. Strengths are 0 (absent) to 1.
   /** Light output, 1 for the picture as the machine sent it. */
@@ -97,7 +120,7 @@ export interface ScreenLook {
 export const RAW_LOOK: Readonly<ScreenLook> = {
   scalingMode: 0,
   brightness: 0, contrast: 1, saturation: 1, gamma: 1, phosphor: null,
-  signal: 'rgb', ntsc: false, noise: 0,
+  signal: 'rgb', ntsc: false, carrier: null, noise: 0, crossTalk: 1, chromaNoise: 0, ghost: 0.2, detune: 0,
   drive: 1, whitePoint: NEUTRAL_KELVIN, blackLevel: 0,
   scanlines: 0, softness: 0,
   mask: MASK_NONE, maskStrength: 0, maskPitch: 0.42, wires: 0, wireCount: 1,
@@ -117,6 +140,10 @@ export function clampLook(l: ScreenLook): ScreenLook {
     saturation: clamp(l.saturation, 0, 2),
     gamma: clamp(l.gamma, 0.25, 4),
     noise: clamp(l.noise, 0, 1),
+    crossTalk: clamp(l.crossTalk, 0, 2),
+    chromaNoise: clamp(l.chromaNoise, 0, 1),
+    ghost: clamp(l.ghost, 0, 1),
+    detune: clamp(l.detune, -1, 1),
     drive: clamp(l.drive, 0.25, 2),
     whitePoint: clamp(l.whitePoint, 4000, 25000),
     blackLevel: clamp(l.blackLevel, 0, 1),

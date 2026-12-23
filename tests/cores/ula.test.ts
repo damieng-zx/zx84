@@ -518,7 +518,17 @@ describe('Palette selection', () => {
     }
   });
 
-  it('non-bright black equals bright black in all palettes (index 0 vs 8)', () => {
+  it('artist palettes hold sixteen opaque colours in ABGR order', () => {
+    for (const name of ['su', 'endesga', 'quirkafleeg', 'skin', 'tic80', 'dream'] as const) {
+      expect(PALETTES[name].length).toBe(16);
+      for (const c of PALETTES[name]) expect(c >>> 24).toBe(0xFF);
+    }
+    // SU's normal red is 146,52,23 and its bright yellow 226,191,118.
+    expect(PALETTES.su[2]).toBe(0xFF173492);
+    expect(PALETTES.su[14]).toBe(0xFF76BFE2);
+  });
+
+  it('non-bright black equals bright black in the ULA palettes (index 0 vs 8)', () => {
     for (const name of ['basic', 'measured', 'vivid'] as const) {
       expect(PALETTES[name][0]).toBe(0xFF000000);
       expect(PALETTES[name][8]).toBe(0xFF000000);

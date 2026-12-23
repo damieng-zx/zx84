@@ -19,8 +19,9 @@
  */
 
 import type { IScreenRenderer } from '@/display/renderer.ts';
+import type { Recolor } from '@/display/recolor.ts';
 import { clampLook, isTubeMask, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
-import { buildMaskTile, triadPixels } from '@/display/mask-tile.ts';
+import { buildMaskTile, fittedTriad, PAIRED_TRIAD_PX, pairedStrength } from '@/display/mask-tile.ts';
 import { whitePointGain } from '@/display/white-point.ts';
 import hq2xLutUrl from '@/display/shaders/hq2x-lut.png';  // 256×64 RGBA LUT for HQ2x blend weights
 import hq3xLutUrl from '@/display/shaders/hq3x-lut.png';  // 256×144 RGBA LUT for HQ3x blend weights
@@ -30,10 +31,17 @@ import { FRAG_XBR_LV2, FRAG_XBR_LV3 } from '@/display/shaders/xbr.ts';
 import { FRAG_SAA5050 } from '@/display/shaders/saa5050.ts';
 import { FULLSCREEN_VERT } from '@/display/shaders/common.ts';
 import {
-  FRAG_SIGNAL, NTSC_CYCLES_PER_PIXEL, PAL_CYCLES_PER_PIXEL, SIGNAL_CODES,
+  FRAG_SIGNAL, NTSC_CARRIER, PAL_CARRIER, SIGNAL_CODES,
 } from '@/display/shaders/signal.ts';
 import { FRAG_BLUR, FRAG_PERSIST } from '@/display/shaders/afterglow.ts';
 import { FRAG_TUBE } from '@/display/shaders/tube.ts';
+
+/** The aerial's reflection at its strongest, as a share of the picture. */
+const GHOST_MAX = 0.35;
+
+/** How much of a tube mask is drawn at 1x. No mask fits within one pixel, so at
+ *  full strength it tints and dims every letter stroke differently. */
+const MASK_AT_1X = 1 / 3;
 
 /** The upscalers are GLSL ES 1.00 and draw a quad covering the shown part of
  *  the source. */
@@ -342,6 +350,12 @@ export class WebGLRenderer implements IScreenRenderer {
     this.look = clampLook(look);
   }
 
+  private recolor: Recolor | null = null;
+
+  setRecolor(recolor: Recolor | null): void {
+    this.recolor = recolor;
+  }
+
   // ── Drawing ─────────────────────────────────────────────────────────────
 
   private begin(prog: Program, target: Target | null): void {
@@ -355,7 +369,8 @@ export class WebGLRenderer implements IScreenRenderer {
     this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
   }
 
-  updateTexture(pixels: Uint8Array): void {
+  updateTexture(pixels: Uint8Array, recolored = false): void {
+    if (this.recolor && !recolored) pixels = this.recolor.apply(pixels);
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.source.tex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -421,9 +436,16 @@ export class WebGLRenderer implements IScreenRenderer {
     p.float('u_rowsPerLine', rows / this.lines);
     p.int('u_signal', SIGNAL_CODES[l.signal]);
     p.int('u_ntsc', l.ntsc ? 1 : 0);
-    p.float('u_cycles', l.ntsc ? NTSC_CYCLES_PER_PIXEL : PAL_CYCLES_PER_PIXEL);
+    const carrier = l.carrier ?? (l.ntsc ? NTSC_CARRIER : PAL_CARRIER);
+    p.float('u_cycles', carrier.perPixel);
+    p.float('u_lineStep', carrier.perLine % 1);
+    p.float('u_phase', (this.frameCount * carrier.perFrame) % 1);
     p.float('u_softness', l.softness);
     p.float('u_noise', l.noise);
+    p.float('u_crossTalk', l.crossTalk);
+    p.float('u_chromaNoise', l.chromaNoise);
+    p.float('u_ghost', l.ghost * GHOST_MAX);
+    p.float('u_detune', l.signal === 'rf' ? l.detune : 0);
     p.float('u_frame', this.frameCount);
     p.float('u_brightness', l.brightness);
     p.float('u_contrast', l.contrast);
@@ -471,20 +493,22 @@ export class WebGLRenderer implements IScreenRenderer {
     pass(across, down, 0, 1 / h);
   }
 
-  /** Rebuild the mask tile when the mask or its size in pixels has changed. */
-  private updateMask(): void {
-    const triad = triadPixels(this.look.maskPitch, this.canvas.height);
+  /** Rebuild the mask tile when the mask or its size in pixels has changed.
+   *  Returns the triad, in pixels. */
+  private updateMask(linePx: number): number {
+    const triad = fittedTriad(this.look.mask, this.look.maskPitch, linePx);
     const key = `${this.look.mask}:${triad}`;
-    if (key === this.maskKey) return;
+    if (key === this.maskKey) return triad;
     this.maskKey = key;
     const tile = buildMaskTile(this.look.mask, triad);
-    if (!tile) return;
+    if (!tile) return triad;
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.maskTex.tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tile.width, tile.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, tile.data);
     this.maskTex.width = tile.width;
     this.maskTex.height = tile.height;
     this.maskMean = tile.mean;
+    return triad;
   }
 
   private drawTube(image: Target, rows: number): void {
@@ -493,10 +517,9 @@ export class WebGLRenderer implements IScreenRenderer {
     const p = this.tubeProg;
     let maskStrength = l.maskStrength;
     if (isTubeMask(l.mask)) {
-      this.updateMask();
-      // A triad needs three pixels. With barely one to a line that is as wide
-      // as three of the emulator's own, so the mask fades out below two.
-      maskStrength *= Math.max(0, Math.min(1, this.canvas.height / this.lines - 1));
+      const linePx = this.canvas.height / this.lines;
+      if (this.updateMask(linePx) === PAIRED_TRIAD_PX) maskStrength = pairedStrength(maskStrength);
+      if (linePx < 1.5) maskStrength *= MASK_AT_1X;
     }
     this.begin(p, null);
     this.bind(0, image);

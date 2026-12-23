@@ -54,6 +54,9 @@ export class AcornSystemVideo {
   /** SAA5050 palette family, from the Display pane's Colour map choice. */
   paletteMode: 'pal' | 'measured' = 'pal';
 
+  /** The eight colours as they are drawn. */
+  get hardwareColors(): Uint32Array { return this.paletteMode === 'measured' ? MEASURED_PALETTE32 : PAL_PALETTE32; }
+
   // 80x25 card
   /**
    * The character-generator ROM: 128 glyphs of 16 bytes. The first ten rows of

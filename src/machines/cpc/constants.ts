@@ -105,6 +105,18 @@ export const CPC_PALETTES: Record<CpcColorMap, Uint32Array> = {
   ]),
 };
 
+/**
+ * The 27 colours in BASIC's order, each as the one or two hardware values that
+ * give it. BASIC numbers them 9 x green + 3 x red + blue, at three levels each.
+ */
+export function cpcFirmwareColors(palette: Uint32Array): number[][] {
+  const level = [0x00, 0x66, 0xFF];
+  return Array.from({ length: 27 }, (_, n) => {
+    const rgb = (level[Math.floor(n / 3) % 3] << 16) | (level[Math.floor(n / 9)] << 8) | level[n % 3];
+    return Array.from(palette).filter((_c, i) => CPC_PALETTES.basic[i] === packRgb(rgb));
+  });
+}
+
 /** Default CPC palette (measured Gate Array). Kept as the fallback for code
  *  paths that don't track the selected colour map (debug/OCR defaults, tests). */
 export const CPC_PALETTE: Uint32Array = CPC_PALETTES['gate-array'];

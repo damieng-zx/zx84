@@ -43,11 +43,13 @@ export const FRAG_TUBE = FRAG_HEAD + `
   uniform float u_frame;
 
   // Where on the picture the glass at uv shows. The middle of each edge stays
-  // put and the corners draw in.
+  // put and the corners draw in. A Trinitron is a slice of a cylinder: its top
+  // and bottom bow and its sides are straight. Seen from a normal distance they
+  // bow by about two hundredths of the height.
   vec2 bend(vec2 uv) {
     vec2 c = uv * 2.0 - 1.0;
     float k = u_curvature * 0.055;
-    if (u_tubeShape == ${TUBE_CYLINDRICAL}) c.y *= 1.0 + k * c.x * c.x;
+    if (u_tubeShape == ${TUBE_CYLINDRICAL}) c.y *= 1.0 + u_curvature * 0.11 * c.x * c.x;
     else c *= 1.0 + k * vec2(c.y * c.y * 0.8, c.x * c.x);
     return c * 0.5 + 0.5;
   }
@@ -128,15 +130,17 @@ export const FRAG_TUBE = FRAG_HEAD + `
     float glass = 1.0;
     if (u_curvature > 0.0) {
       uv = bend(flatUv);
-      // Rounded corners, softened over about a pixel and a half.
+      bool cylinder = u_tubeShape == ${TUBE_CYLINDRICAL};
+      // The corners, softened over about a pixel and a half: round on an
+      // ordinary tube, square on a Trinitron.
       vec2 size = vec2(u_out.x / u_out.y, 1.0);
-      float r = 0.02 + 0.05 * u_curvature;
+      float r = cylinder ? 0.003 : 0.02 + 0.05 * u_curvature;
       vec2 q = abs(uv - 0.5) * size - 0.5 * size + r;
       float outside = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
       glass = 1.0 - smoothstep(-1.5 / u_out.y, 0.5 / u_out.y, outside);
       if (glass <= 0.0) { o_color = vec4(0.0, 0.0, 0.0, 1.0); return; }
       vec2 c = uv - 0.5;
-      glass *= 1.0 - 0.45 * u_curvature * dot(c, c);
+      glass *= 1.0 - 0.45 * u_curvature * (cylinder ? c.x * c.x : dot(c, c));
     }
 
     vec3 c;

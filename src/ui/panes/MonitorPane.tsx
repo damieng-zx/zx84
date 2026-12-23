@@ -20,7 +20,7 @@ import {
   curvatureMode, setCurvatureMode, glow, setGlow, persistence, setPersistence,
   lightOutput, setLightOutput, whitePoint, setWhitePoint, blackLevel, setBlackLevel,
   monitorOpen, setMonitorOpen, convergence, setConvergence, roll, setRoll, signalType, setSignalType,
-  noise, setNoise, phosphor, setPhosphor, renderer,
+  noise, setNoise, crossTalk, setCrossTalk, chromaNoise, setChromaNoise, ghosting, setGhosting, detune, setDetune, phosphor, setPhosphor, renderer,
   persistSetting, resetSettingsGroup,
 } from '@/store/settings.ts';
 import { applyDisplaySettings, applyScreenLook } from '@/shell/settings.ts';
@@ -236,6 +236,16 @@ export function MonitorPane() {
       </Show>
       <Show when={renderer() === 'webgl'} fallback={<PhosphorRow />}>
       <LookSlider label="Noise" id="noise" value={noise} set={setNoise} />
+      <Show when={signalType() !== 'rgb'}>
+      <LookSlider label="Chroma noise" id="chroma-noise" value={chromaNoise} set={setChromaNoise} />
+      </Show>
+      <Show when={signalType() === 'composite' || signalType() === 'rf'}>
+      <LookSlider label="Cross-talk" id="cross-talk" value={crossTalk} set={setCrossTalk} />
+      </Show>
+      <Show when={signalType() === 'rf'}>
+      <LookSlider label="Ghosting" id="ghosting" value={ghosting} set={setGhosting} />
+      <LookSlider label="Detuning" id="detune" value={detune} set={setDetune} />
+      </Show>
       <Group name="Picture">
       <LookSlider label="Brightness" id="brightness" value={brightness} set={setBrightness} />
       <LookSlider label="Contrast" id="contrast" value={contrast} set={setContrast} />

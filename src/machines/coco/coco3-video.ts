@@ -101,6 +101,8 @@ export class Coco3Video {
   readonly pixels = new Uint8Array(COCO3_SCREEN_WIDTH * COCO3_SCREEN_HEIGHT * 4);
   readonly pixels32 = new Uint32Array(this.pixels.buffer);
   private monitorTable = CMP_TABLE;
+  /** All 64 colours as the monitor fitted shows them. */
+  get monitorColors(): ArrayLike<number> { return this.monitorTable; }
   private _monitor: Coco3Monitor = 'cmp';
   /** The sixteen palette registers and the border through the monitor. */
   readonly colours = new Uint32Array(16);

@@ -21,6 +21,7 @@
  * the motor moves it. Its read line's falling edges set CIA 1's FLAG.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { Mos6526 } from '@/cores/mos6526.ts';
 import { Mos6581 } from '@/cores/mos6581.ts';
@@ -638,6 +639,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
   // ── Frame ────────────────────────────────────────────────────────────────
 
   protected get audioChip(): Mos6581 { return this.sid; }
+  get hardwareColors(): HardwareColors | undefined { return C64_PALETTE; }
   protected framePixels(): Uint8Array { return this._pixels; }
   protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
 

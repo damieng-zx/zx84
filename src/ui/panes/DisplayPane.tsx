@@ -7,11 +7,16 @@ import {
   frameBlend, setFrameBlend,
   persistSetting, resetSettingsGroup, setTextSetting,
 } from '@/store/settings.ts';
-import { machine } from '@/shell/context.ts';
+import { machine, setStatus } from '@/shell/context.ts';
 import { switchRenderer } from '@/shell/media.ts';
-import { applyDisplaySettings, buildSettingsView } from '@/shell/settings.ts';
-import type { DisplayChoice } from '@/machines/machine.ts';
-import { machineCaps, machineScreen } from '@/state/machine-caps.ts';
+import { applyDisplaySettings, buildSettingsView, paletteInOrder } from '@/shell/settings.ts';
+import { openFile } from '@/ui/file-picker.ts';
+import { decodePaletteFile, PALETTE_EXTENSIONS } from '@/display/palette-file.ts';
+import {
+  addPalettes, clearPickedPalettes, deletePalette, myPalettes, paletteName, pickedPalette, pickPalette, type SavedPalette,
+} from '@/store/palettes.ts';
+import type { DisplayChoice, DisplayOption } from '@/machines/machine.ts';
+import { machineCaps, machineDescriptor, machineScreen } from '@/state/machine-caps.ts';
 import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
 
 // Scaling algorithms and their native scale factors.
@@ -28,19 +33,21 @@ const SCALING_ALGOS: { mode: number; label: string; nativeScale: number }[] = [
   { mode: SCALING_MODE_SAA5050, label: 'SAA5050 rounding', nativeScale: 0 },  // any scale
 ];
 
+const optionsOf = (choice: DisplayChoice): readonly DisplayOption[] =>
+  typeof choice.options === 'function' ? choice.options() : choice.options;
+
+/** The stored value, falling back to the first option when it names a choice
+ *  this model does not offer (the Atari's stored tint on a PAL machine). */
+function storedChoice(choice: DisplayChoice): string {
+  const options = optionsOf(choice);
+  const first = options[0]?.value ?? '';
+  const current = buildSettingsView().get<string>(choice.setting, first);
+  return options.some(o => o.value === current) ? current : first;
+}
+
 function DisplaySelect(props: { choice: DisplayChoice }) {
-  const options = () => {
-    const opts = props.choice.options;
-    return typeof opts === 'function' ? opts() : opts;
-  };
-  // The stored value, falling back to the first option when it names a choice
-  // this model does not offer (the Atari's stored tint on a PAL machine).
-  const stored = () => {
-    const view = buildSettingsView();
-    const key = props.choice.setting;
-    const current = view.get<string>(key, options()[0]?.value ?? '');
-    return options().some(o => o.value === current) ? current : options()[0]?.value ?? '';
-  };
+  const options = () => optionsOf(props.choice);
+  const stored = () => storedChoice(props.choice);
   return (
     <select
       value={stored()}
@@ -58,6 +65,82 @@ function DisplaySelect(props: { choice: DisplayChoice }) {
   );
 }
 
+/** Shown for a machine that has only the one set of colours. */
+const STANDARD: DisplayOption = { value: 'standard', label: 'Standard' };
+/** Entries that do something, and tell a loaded palette from a built-in map. */
+const LOAD = 'load:', DELETE = 'delete:', MINE = 'my:';
+const NOT_KEPT = 'Palette save failed: this browser is not storing settings';
+
+async function loadPalettes(kind: string): Promise<void> {
+  const files = await openFile({ id: 'zx84-palette', extensions: PALETTE_EXTENSIONS, multiple: true });
+  if (!files?.length) return;
+  // Read every file before keeping anything from the first.
+  const palettes: SavedPalette[] = [];
+  for (const file of files) {
+    try {
+      palettes.push({ name: paletteName(file.name), colors: decodePaletteFile(file.data) });
+    } catch (err) {
+      setStatus(`Load failed: ${file.name}: ${(err as Error).message}`);
+      return;
+    }
+  }
+  if (!addPalettes(palettes)) { setStatus(NOT_KEPT); return; }
+  const last = palettes[palettes.length - 1].name;
+  pickPalette(kind, last);
+  applyDisplaySettings();
+  setStatus(palettes.length > 1 ? `Loaded ${palettes.length} palettes`
+    : paletteInOrder() ? `Loaded "${last}"` : `Loaded "${last}", matched by closest colour`);
+}
+
+/** The machine's own colour maps, then any palettes loaded from files, which
+ *  every machine can show. */
+function ColorMapSelect() {
+  const kind = () => machineDescriptor().kind;
+  const choice = () => machineCaps().colorMapChoice;
+  const own = () => { const c = choice(); return c ? optionsOf(c) : [STANDARD]; };
+  const mine = () => pickedPalette(kind());
+  const current = () => {
+    const [loaded, c] = [mine(), choice()];
+    return loaded ? MINE + loaded.name : c ? storedChoice(c) : STANDARD.value;
+  };
+
+  const act = (select: HTMLSelectElement) => {
+    const value = select.value, c = choice(), loaded = mine();
+    // The two that are not choices leave the list on what is showing.
+    if (value === LOAD || value === DELETE) select.value = current();
+    if (value === LOAD) { void loadPalettes(kind()); return; }
+    if (value === DELETE) {
+      if (!loaded || !confirm(`Delete the palette "${loaded.name}"?\n\nThis cannot be undone.`)) return;
+      setStatus(deletePalette(loaded.name) ? `Deleted "${loaded.name}"` : NOT_KEPT);
+    } else if (value.startsWith(MINE)) {
+      pickPalette(kind(), value.slice(MINE.length));
+    } else {
+      pickPalette(kind(), null);
+      if (c) setTextSetting(c.setting, value);
+    }
+    applyDisplaySettings();
+  };
+
+  return (
+    <select id="color-map-select" title={own().find(o => o.value === current())?.title}
+      onChange={(e) => act(e.currentTarget)}>
+      <For each={own()}>
+        {(o) => <option value={o.value} title={o.title} selected={o.value === current()}>{o.label}</option>}
+      </For>
+      <Show when={myPalettes().length > 0}>
+        <optgroup label="My palettes">
+          <For each={myPalettes()}>
+            {(p) => <option value={MINE + p.name} selected={MINE + p.name === current()}>{p.name}</option>}
+          </For>
+        </optgroup>
+      </Show>
+      <hr />
+      <Show when={mine()}>{(p) => <option value={DELETE}>Delete "{p().name}"…</option>}</Show>
+      <option value={LOAD} title="Load a palette from a .pal, .act or .vpl file">Load .pal…</option>
+    </select>
+  );
+}
+
 export function DisplayPane() {
   // Filter algorithms to those compatible with the current display scale
   const availableAlgos = () => SCALING_ALGOS.filter(
@@ -65,7 +148,7 @@ export function DisplayPane() {
   );
 
   return (
-    <Pane id="display-pane" label="Display" onResetSettings={() => { resetSettingsGroup('display'); applyDisplaySettings(); }}>
+    <Pane id="display-pane" label="Display" onResetSettings={() => { resetSettingsGroup('display'); clearPickedPalettes(); applyDisplaySettings(); }}>
       <div id="display-controls">
         <label>
           Scale
@@ -106,14 +189,10 @@ export function DisplayPane() {
           </select>
         </label>
       </div>
-      <Show when={machineCaps().colorMapChoice}>
-        {choice => (
-          <label class="slider-row">
-            <span class="slider-label">Color map</span>
-            <DisplaySelect choice={choice()} />
-          </label>
-        )}
-      </Show>
+      <label class="slider-row">
+        <span class="slider-label">Color map</span>
+        <ColorMapSelect />
+      </label>
       <Show when={machineScreen().aspectChoice}>
         {choice => (
           <label class="slider-row">
