@@ -76,6 +76,7 @@ function makeMockGL(opts: MockGLOptions = {}) {
     FRAMEBUFFER: 0x8D40, COLOR_ATTACHMENT0: 0x8CE0,
     TEXTURE0: 0x84C0, TEXTURE1: 0x84C1, TEXTURE2: 0x84C2,
     TRIANGLE_STRIP: 0x0005, TRIANGLES: 0x0004, SRGB8_ALPHA8: 0x8C43,
+    UNPACK_COLORSPACE_CONVERSION_WEBGL: 0x9243, BROWSER_DEFAULT_WEBGL: 0x9244, NONE: 0,
 
     // ── buffers ──
     createBuffer() { const b = new MockBuffer(); buffers.push(b); return b; },
@@ -365,6 +366,23 @@ describe('WebGLRenderer upscalers', () => {
     expect(value(draws[1], 'u_view')).toEqual([0, 0, 400, 200]);
     expect(value(draws[1], 'u_flip')).toBe(1);
     expect(value(draws[1], 'u_rowsPerLine')).toBe(4);
+  });
+
+  it('gives an upscaler the machine\'s pixels, not the dots they are drawn with', () => {
+    // A blank CPC picture: 640 half-width dots, four of them to a mode 0 pixel.
+    const { r, frame, look } = makeRenderer(640, 200, undefined, 0.5);
+    r.setScale(4);
+    look({ scalingMode: 5 });
+    const draws = frame();
+    expect(value(draws[0], 'u_texSize')).toEqual([160, 200]);
+    expect(draws[0].viewport).toEqual([0, 0, 1280, 800]);
+  });
+
+  it('softens xBR-lv2\'s edges by the scale it is drawn at', () => {
+    const { r, frame, look } = makeRenderer(100, 50);
+    r.setScale(3);
+    look({ scalingMode: 4 });
+    expect(value(frame()[0], 'u_scale')).toBe(3);
   });
 
   it('an unknown mode shows the picture without one', () => {

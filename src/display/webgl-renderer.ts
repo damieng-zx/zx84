@@ -3,8 +3,8 @@
  *
  * The picture is worked out in the order a real set does it, in linear light:
  *
- *   1. Upscale (optional)  an xBR upscaler redraws the
- *                          emulator's pixels at the display scale.
+ *   1. Upscale (optional)  an xBR upscaler redraws the machine's
+ *                          pixels at the display scale.
  *   2. Signal              each row is resampled to the output width through
  *                          the chosen cable, and the picture controls applied.
  *   3. Persistence         what the phosphor still holds of earlier frames.
@@ -23,6 +23,7 @@ import type { Recolor } from '@/display/recolor.ts';
 import { clampLook, isTubeMask, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
 import { buildMaskTile, fittedTriad, PAIRED_TRIAD_PX, pairedStrength } from '@/display/mask-tile.ts';
 import { whitePointGain } from '@/display/white-point.ts';
+import { pixelFold } from '@/display/pixel-fold.ts';
 import { FRAG_XBR_LV2, FRAG_XBR_LV3 } from '@/display/shaders/xbr.ts';
 import { FULLSCREEN_VERT } from '@/display/shaders/common.ts';
 import {
@@ -350,7 +351,7 @@ export class WebGLRenderer implements IScreenRenderer {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     this.frameCount = (this.frameCount + 1) & 0xFFFFF;
 
-    const upscaled = this.drawUpscale();
+    const upscaled = this.drawUpscale(pixels);
     const rows = this.drawSignal(upscaled);
     const image = this.look.persistence > 0 ? this.drawPersistence(rows) : this.signal;
     if (this.look.glow > 0) this.drawGlow(image);
@@ -358,12 +359,16 @@ export class WebGLRenderer implements IScreenRenderer {
   }
 
   /** Redraw the source with the chosen upscaler; false when there is none. */
-  private drawUpscale(): boolean {
-    const prog = this.upscaler(this.look.scalingMode);
+  private drawUpscale(pixels: Uint8Array): boolean {
+    const mode = this.look.scalingMode;
+    if (mode === 0) return false;
+    const fold = pixelFold(pixels, {
+      width: this.width, x: this.viewX, y: this.viewY, w: this.viewW, h: this.viewH,
+    }, this.pixelAspectX, this.oversample);
+    const prog = this.upscaler(mode);
     if (!prog) return false;
     const gl = this.gl;
-    const s = this.scale / this.oversample;
-    this.sizeTarget(this.upscaled, Math.round(this.viewW * s), Math.round(this.viewH * s), false);
+    this.sizeTarget(this.upscaled, this.canvas.width, this.canvas.height, false);
     this.begin(prog, this.upscaled);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     const pos = gl.getAttribLocation(prog.handle, 'a_pos');
@@ -374,7 +379,8 @@ export class WebGLRenderer implements IScreenRenderer {
     gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 16, 8);
     this.bind(0, this.source);
     prog.int('u_tex', 0);
-    prog.vec2('u_texSize', this.width, this.height);
+    prog.vec2('u_texSize', this.width / fold.x, this.height / fold.y);
+    if (mode === 4) prog.float('u_scale', this.canvas.height * fold.y / this.viewH);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return true;
   }
