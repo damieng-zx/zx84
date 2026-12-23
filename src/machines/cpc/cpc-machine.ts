@@ -474,6 +474,10 @@ export class CpcMachine extends Z80MachineBase implements Machine {
 
   /** The RGBA frame buffer the rAF driver uploads to the display. */
   get hardwareColors(): HardwareColors | undefined { return this.config.isPlus ? undefined : cpcFirmwareColors(this.gateArray.palette); }
+  // A Plus draws in the plain Gate Array's colours until a program unlocks its
+  // own programmable ones.
+  protected override get mappedColors(): HardwareColors { return this.gateArray.palette; }
+  protected override get drawnInMappedColors(): boolean { return !this.config.isPlus || (this.gateArray as Asic).locked; }
   protected framePixels(): Uint8Array { return this._pixels; }
 
   /** Turbo engaged for UI fast-forward, or while a cassette is actively loading. */

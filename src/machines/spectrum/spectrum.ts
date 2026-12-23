@@ -746,8 +746,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
   get pixels(): Uint8Array { return this.ula.pixels; }
 
   setBorderSize(mode: BorderMode): void {
+    const { pixels } = this.ula;
     this.ula.setBorderMode(mode);
-    this.ula.renderFrame(this.memory.screenBank, 0x4000);
+    // Only a new, empty buffer needs drawing. Every settings change comes
+    // through here, and drawing a paused picture again would lose what the beam
+    // drew part-way through the frame, such as border stripes.
+    if (this.ula.pixels !== pixels) this.ula.renderFrame(this.memory.screenBank, 0x4000);
     if (this.display) this.display.resize(this.ula.screenWidth, this.ula.screenHeight);
   }
 
@@ -872,6 +876,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
 
   /** The RGBA frame buffer the rAF driver uploads to the display. */
   get hardwareColors(): HardwareColors | undefined { return this.ula.palette; }
+  protected override get drawnInMappedColors(): boolean { return this.ula.plus === null; }
   protected framePixels(): Uint8Array { return this.ula.pixels; }
 
   /** Turbo engaged for UI fast-forward, or while a tape is fast-loading. */

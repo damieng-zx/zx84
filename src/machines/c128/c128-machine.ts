@@ -760,6 +760,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
 
   protected get audioChip(): Mos6581 { return this.sid; }
   get hardwareColors(): HardwareColors | undefined { return VIC_PALETTE; }
+  protected override get drawnInMappedColors(): boolean { return !this.showing80; }
   protected framePixels(): Uint8Array { return this.pixels; }
   protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
   protected override interruptEntryPending(): boolean {

@@ -33,7 +33,7 @@
 import type { Audio } from '@/audio.ts';
 import type { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
-import type { Recolor } from '@/display/recolor.ts';
+import type { HardwareColors, Recolor } from '@/display/recolor.ts';
 import { BEAM_IO, BEAM_IRQ, type BeamInfo, type BeamLog, type BeamPos } from '@/debug/beam-log.ts';
 import type { StopKind, StopReason } from '@/debug/stop-reason.ts';
 import { IDLE_TRACER, type MachineTracer } from '@/debug/trace.ts';
@@ -580,8 +580,14 @@ export abstract class BaseMachine {
   setFrameBlend(on: boolean): void {
     if (on === this.frameBlendOn) return;
     this.frameBlendOn = on;
+    this.pictureChanged();
+  }
+
+  /** The picture was changed without running a frame: show it as it now is.
+   *  A blend would go on showing the frames it was made from. */
+  protected pictureChanged(): void {
     this.frameBlender.reset();
-    if (on && !this.midFrame) this.pushBlend();
+    if (this.frameBlendOn && !this.midFrame) this.pushBlend();
     this.needsDisplay = true;
   }
 
@@ -590,9 +596,47 @@ export abstract class BaseMachine {
   setRecolor(recolor: Recolor | null): void {
     if (recolor === this.recolor) return;
     this.recolor = recolor;
-    this.frameBlender.reset();
-    if (this.frameBlendOn && !this.midFrame) this.pushBlend();
-    this.needsDisplay = true;
+    this.pictureChanged();
+  }
+
+  // ── Colour map ───────────────────────────────────────────────────────────
+  /** See `Machine.hardwareColors`. */
+  get hardwareColors(): HardwareColors | undefined { return undefined; }
+  /** The colours the Color map setting changes: `hardwareColors`, except on a
+   *  machine that has a colour map as well as a programmable palette. */
+  protected get mappedColors(): HardwareColors | undefined { return this.hardwareColors; }
+  /** Whether the picture shown is drawn in `mappedColors`. A machine that can
+   *  also show one drawn in other colours says so while it does. */
+  protected get drawnInMappedColors(): boolean { return true; }
+
+  /** `mappedColors` as they were when last looked at. */
+  private colorsInUse: Uint32Array | null = null;
+  /** The last picture recoloured: as it was drawn, and as it was left. */
+  private held: { drawn: Uint32Array; colors: Uint32Array; shown: Uint32Array } | null = null;
+
+  refreshColors(): boolean {
+    const before = this.colorsInUse;
+    // A copy, as some machines change the table they hand out.
+    const now = Uint32Array.from(Array.from(this.mappedColors ?? []).flat());
+    this.colorsInUse = now;
+    if (!before || before.length !== now.length || before.every((c, i) => c === now[i])) return false;
+    if (!this.drawnInMappedColors) return true;
+
+    const bytes = this.framePixels();
+    const frame = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length >> 2);
+    // While it is the same picture, start again from what was drawn: a colour
+    // map that shows two colours alike has lost which was which.
+    let { held } = this;
+    if (!held || held.shown.length !== frame.length || !held.shown.every((c, i) => c === frame[i])) {
+      held = { drawn: frame.slice(), colors: before, shown: frame };
+    }
+    const to = new Map<number, number>();
+    held.colors.forEach((c, i) => { if (c !== 0 && !to.has(c)) to.set(c, now[i]); });
+    const { drawn } = held;
+    for (let i = 0; i < drawn.length; i++) frame[i] = to.get(drawn[i]) ?? drawn[i];
+    this.held = { ...held, shown: frame.slice() };
+    this.pictureChanged();
+    return true;
   }
 
   /** Fold the finished frame into the blend. A loaded palette goes on first:
