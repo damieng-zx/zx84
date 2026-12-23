@@ -3,8 +3,8 @@
  *
  * The picture is worked out in the order a real set does it, in linear light:
  *
- *   1. Upscale (optional)  an xBR upscaler redraws the machine's
- *                          pixels at the display scale.
+ *   1. Upscale (optional)  an upscaler redraws the machine's pixels at the
+ *                          display scale.
  *   2. Signal              each row is resampled to the output width through
  *                          the chosen cable, and the picture controls applied.
  *   3. Persistence         what the phosphor still holds of earlier frames.
@@ -23,7 +23,11 @@ import type { Recolor } from '@/display/recolor.ts';
 import { clampLook, isTubeMask, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
 import { buildMaskTile, fittedTriad, PAIRED_TRIAD_PX, pairedStrength } from '@/display/mask-tile.ts';
 import { whitePointGain } from '@/display/white-point.ts';
-import { pixelFold } from '@/display/pixel-fold.ts';
+import { Program } from '@/display/gl-program.ts';
+import { Depixelizer } from '@/display/depixelizer.ts';
+import { MmpxScaleFx } from '@/display/chain-scaler.ts';
+import type { PassScaler } from '@/display/pass-scaler.ts';
+import { pixelFold, type PixelFold } from '@/display/pixel-fold.ts';
 import { FRAG_XBR_LV2, FRAG_XBR_LV3 } from '@/display/shaders/xbr.ts';
 import { FULLSCREEN_VERT } from '@/display/shaders/common.ts';
 import {
@@ -52,11 +56,16 @@ const UPSCALE_VERT = `
   }
 `;
 
-/** Upscalers by scaling mode; 0 is none. Browsers save these numbers, so 1 to 3
- *  and 6, which are no longer used, stay unused. */
+/** The upscalers that are one shader, by scaling mode. */
+const XBR_LV2 = 4;
 const UPSCALERS: Readonly<Record<number, string>> = {
-  4: FRAG_XBR_LV2,
+  [XBR_LV2]: FRAG_XBR_LV2,
   5: FRAG_XBR_LV3,
+};
+/** And those that run their own passes. */
+const PASS_SCALERS: Readonly<Record<number, (gl: WebGL2RenderingContext) => PassScaler>> = {
+  7: gl => new Depixelizer(gl),
+  8: gl => new MmpxScaleFx(gl),
 };
 
 /** The glow is blurred at a quarter of the output size. */
@@ -68,54 +77,6 @@ const GLOW_SPREAD = 0.014;
 const BLACK_LIFT = 0.04;
 /** Time the rolling band takes to go down the picture. */
 const ROLL_MS = 8000;
-
-/** A linked program and its uniform locations, looked up as they are used. */
-class Program {
-  readonly handle: WebGLProgram;
-  private readonly gl: WebGL2RenderingContext;
-  private readonly shaders: WebGLShader[];
-  private readonly locations = new Map<string, WebGLUniformLocation | null>();
-
-  constructor(gl: WebGL2RenderingContext, vert: string, frag: string) {
-    this.gl = gl;
-    this.shaders = [this.compile(gl.VERTEX_SHADER, vert), this.compile(gl.FRAGMENT_SHADER, frag)];
-    this.handle = gl.createProgram()!;
-    for (const s of this.shaders) gl.attachShader(this.handle, s);
-    gl.linkProgram(this.handle);
-    if (!gl.getProgramParameter(this.handle, gl.LINK_STATUS)) {
-      throw new Error('Shader link failed: ' + gl.getProgramInfoLog(this.handle));
-    }
-  }
-
-  private compile(type: number, src: string): WebGLShader {
-    const gl = this.gl;
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, src);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      throw new Error('Shader compile failed: ' + gl.getShaderInfoLog(shader));
-    }
-    return shader;
-  }
-
-  at(name: string): WebGLUniformLocation | null {
-    let loc = this.locations.get(name);
-    if (loc === undefined) {
-      loc = this.gl.getUniformLocation(this.handle, name);
-      this.locations.set(name, loc);
-    }
-    return loc;
-  }
-
-  float(name: string, v: number): void { this.gl.uniform1f(this.at(name), v); }
-  int(name: string, v: number): void { this.gl.uniform1i(this.at(name), v); }
-  vec2(name: string, x: number, y: number): void { this.gl.uniform2f(this.at(name), x, y); }
-
-  dispose(): void {
-    for (const s of this.shaders) this.gl.deleteShader(s);
-    this.gl.deleteProgram(this.handle);
-  }
-}
 
 /** A texture and, for one that is drawn into, its framebuffer. */
 interface Target {
@@ -158,7 +119,8 @@ export class WebGLRenderer implements IScreenRenderer {
   private readonly blurProg: Program;
   private readonly tubeProg: Program;
   /** Built when first chosen: they are large, and most people use none. */
-  private readonly upscaleProgs = new Map<number, Program | null>();
+  private readonly upscaleProgs = new Map<string, Program | null>();
+  private readonly passScalers = new Map<number, PassScaler | null>();
 
   private frameCount = 0;
   private disposed = false;
@@ -234,20 +196,17 @@ export class WebGLRenderer implements IScreenRenderer {
 
   // ── Upscalers ───────────────────────────────────────────────────────────
 
-  /** The program for a scaling mode, or null to go without. */
-  private upscaler(mode: number): Program | null {
-    const known = this.upscaleProgs.get(mode);
+  /** The program for an upscaler, or null to go without. */
+  private upscaleProg(frag: string): Program | null {
+    const known = this.upscaleProgs.get(frag);
     if (known !== undefined) return known;
-    const frag = UPSCALERS[mode];
     let prog: Program | null = null;
-    if (frag) {
-      try {
-        prog = new Program(this.gl, UPSCALE_VERT, frag);
-      } catch (err) {
-        console.warn(`Upscaler ${mode} unavailable:`, err);
-      }
+    try {
+      prog = new Program(this.gl, UPSCALE_VERT, frag);
+    } catch (err) {
+      console.warn(`Upscaler ${this.look.scalingMode} unavailable:`, err);
     }
-    this.upscaleProgs.set(mode, prog);
+    this.upscaleProgs.set(frag, prog);
     return prog;
   }
 
@@ -365,9 +324,11 @@ export class WebGLRenderer implements IScreenRenderer {
     const fold = pixelFold(pixels, {
       width: this.width, x: this.viewX, y: this.viewY, w: this.viewW, h: this.viewH,
     }, this.pixelAspectX, this.oversample);
-    const prog = this.upscaler(mode);
-    if (!prog) return false;
+    if (PASS_SCALERS[mode]) return this.drawPasses(mode, fold);
     const gl = this.gl;
+    const frag = UPSCALERS[mode];
+    const prog = frag && this.upscaleProg(frag);
+    if (!prog) return false;
     this.sizeTarget(this.upscaled, this.canvas.width, this.canvas.height, false);
     this.begin(prog, this.upscaled);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
@@ -380,8 +341,40 @@ export class WebGLRenderer implements IScreenRenderer {
     this.bind(0, this.source);
     prog.int('u_tex', 0);
     prog.vec2('u_texSize', this.width / fold.x, this.height / fold.y);
-    if (mode === 4) prog.float('u_scale', this.canvas.height * fold.y / this.viewH);
+    // Smaller than the display's for pixels already drawn finer, such as the
+    // BBC's mode 7 text.
+    if (mode === XBR_LV2) prog.float('u_scale', this.canvas.height * fold.y / this.viewH);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return true;
+  }
+
+  private passScaler(mode: number): PassScaler | null {
+    let scaler = this.passScalers.get(mode);
+    if (scaler === undefined) {
+      scaler = null;
+      try {
+        scaler = PASS_SCALERS[mode](this.gl);
+      } catch (err) {
+        console.warn(`Upscaler ${mode} unavailable:`, err);
+      }
+      this.passScalers.set(mode, scaler);
+    }
+    return scaler;
+  }
+
+  private drawPasses(mode: number, fold: PixelFold): boolean {
+    const scaler = this.passScaler(mode);
+    if (!scaler) return false;
+    const [cols, rows] = [this.viewW / fold.x, this.viewH / fold.y];
+    const factor = scaler.factor(Math.round(this.canvas.height / rows));
+    if (factor === 0) return false;
+    const [width, height] = factor === null
+      ? [this.canvas.width, this.canvas.height] : [cols * factor, rows * factor];
+    this.sizeTarget(this.upscaled, width, height, false);
+    scaler.draw({
+      tex: this.source.tex, fold, size: [this.width / fold.x, this.height / fold.y],
+      view: [this.viewX / fold.x, this.viewY / fold.y, cols, rows],
+    }, this.upscaled.fbo, width, height, true);
     return true;
   }
 
@@ -543,6 +536,7 @@ export class WebGLRenderer implements IScreenRenderer {
     for (const p of [this.signalProg, this.persistProg, this.blurProg, this.tubeProg, ...this.upscaleProgs.values()]) {
       p?.dispose();
     }
+    for (const p of this.passScalers.values()) p?.dispose();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     for (const t of [
       this.source, this.upscaled, this.signal, ...this.phosphor, ...this.glow, this.maskTex,

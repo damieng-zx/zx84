@@ -76,6 +76,7 @@ function makeMockGL(opts: MockGLOptions = {}) {
     FRAMEBUFFER: 0x8D40, COLOR_ATTACHMENT0: 0x8CE0,
     TEXTURE0: 0x84C0, TEXTURE1: 0x84C1, TEXTURE2: 0x84C2,
     TRIANGLE_STRIP: 0x0005, TRIANGLES: 0x0004, SRGB8_ALPHA8: 0x8C43,
+    R8UI: 0x8232, RGBA8UI: 0x8D7C, RGBA16I: 0x8D88, RGBA32UI: 0x8D70, UNSIGNED_INT: 0x1405, RED_INTEGER: 0x8D94, RGBA_INTEGER: 0x8D99, SHORT: 0x1402,
     UNPACK_COLORSPACE_CONVERSION_WEBGL: 0x9243, BROWSER_DEFAULT_WEBGL: 0x9244, NONE: 0,
 
     // ── buffers ──
@@ -116,6 +117,8 @@ function makeMockGL(opts: MockGLOptions = {}) {
     uniform1i(loc: any, v: number) { if (loc && boundProgram) { loc.lastValue = v; boundProgram.uniformLog.push({ name: loc.name, value: v }); } },
     uniform3f(loc: any, a: number, b: number, c: number) { if (loc && boundProgram) { loc.lastValue = [a, b, c]; boundProgram.uniformLog.push({ name: loc.name, value: [a, b, c] }); } },
     uniform4i(loc: any, a: number, b: number, c: number, d: number) { if (loc && boundProgram) { loc.lastValue = [a, b, c, d]; boundProgram.uniformLog.push({ name: loc.name, value: [a, b, c, d] }); } },
+    uniform4f(loc: any, a: number, b: number, c: number, d: number) { if (loc && boundProgram) { loc.lastValue = [a, b, c, d]; boundProgram.uniformLog.push({ name: loc.name, value: [a, b, c, d] }); } },
+    uniform2i(loc: any, a: number, b: number) { if (loc && boundProgram) { loc.lastValue = [a, b]; boundProgram.uniformLog.push({ name: loc.name, value: [a, b] }); } },
     uniform2f(loc: any, a: number, b: number) { if (loc && boundProgram) { loc.lastValue = [a, b]; boundProgram.uniformLog.push({ name: loc.name, value: [a, b] }); } },
 
     // ── textures ──
@@ -383,6 +386,83 @@ describe('WebGLRenderer upscalers', () => {
     r.setScale(3);
     look({ scalingMode: 4 });
     expect(value(frame()[0], 'u_scale')).toBe(3);
+  });
+
+  it('leaves out ScaleFX/MMPX when a line is not a size it can draw', () => {
+    // Mode 7 text: two different rows to a line, so 1 output row each at 2x.
+    const { r, mock, look } = makeRenderer(100, 4);
+    r.setOversample(2);
+    r.setScale(2);
+    look({ scalingMode: 8 });
+    const rowsDiffer = new Uint8Array(100 * 4 * 4);
+    rowsDiffer[100 * 4] = 255;
+    mock.drawCalls.length = 0;
+    r.updateTexture(rowsDiffer);
+    expect(names(mock.drawCalls)).toEqual(['signal', 'tube']);
+  });
+
+  it('Depixelize works on the pixels and draws at the size of the picture', () => {
+    const { r, frame, look } = makeRenderer(100, 50);
+    r.setScale(5);
+    r.setViewport(10, 5, 80, 40);
+    look({ scalingMode: 7 });
+    const draws = frame();
+    const last = draws.length - 3;                  // then the signal and the tube
+    expect(names(draws.slice(last))).toEqual(['upscale', 'signal', 'tube']);
+    expect(draws[0].viewport).toEqual([0, 0, 100, 50]);
+    // Everything between is one entry to a corner, one more than pixels.
+    for (const d of draws.slice(1, last)) expect(d.viewport).toEqual([0, 0, 101, 51]);
+    expect(value(draws[last], 'u_view')).toEqual([10, 5, 80, 40]);
+    expect(draws[last].viewport).toEqual([0, 0, 400, 200]);
+  });
+
+  it('Depixelize never reads the points it is moving', () => {
+    const { frame, look } = makeRenderer(100, 50);
+    look({ scalingMode: 7 });
+    for (const d of frame().filter(x => value(x, 'u_turn') !== undefined)) {
+      expect(d.boundTextureOnUnit1).not.toBe(d.framebuffer!.attachment);
+    }
+  });
+
+  /** The size each pass of an upscaler draws. */
+  const passSizes = (mode: number, scale: number) => {
+    const { r, frame, look } = makeRenderer(100, 50);
+    r.setScale(scale);
+    r.setViewport(10, 5, 80, 40);
+    look({ scalingMode: mode });
+    return frame().filter(d => passName(d) === 'upscale').map(d => d.viewport.slice(2));
+  };
+
+  it('one that cannot draw at a scale comes back at the next it can', () => {
+    const { r, frame, look } = makeRenderer(100, 50);
+    look({ scalingMode: 8 });
+    const last = [2, 5, 3, 1, 4].map(scale => {
+      r.setScale(scale);
+      return frame().filter(d => passName(d) === 'upscale').at(-1)?.viewport.slice(2);
+    });
+    expect(last).toEqual([[200, 100], undefined, [300, 150], undefined, [400, 200]]);
+  });
+
+  it('ScaleFX/MMPX doubles with MMPX, trebles with ScaleFX, and makes the rest of both', () => {
+    const scaleFx = [[100, 50], [100, 50], [100, 50], [100, 50]];   // its tables
+    expect(passSizes(8, 1)).toEqual([]);
+    expect(passSizes(8, 2)).toEqual([[160, 80]]);
+    expect(passSizes(8, 3)).toEqual([...scaleFx, [240, 120]]);
+    // The first of two draws the whole picture, not the part shown.
+    expect(passSizes(8, 4)).toEqual([[200, 100], [320, 160]]);
+    expect(passSizes(8, 5)).toEqual([]);
+    expect(passSizes(8, 6)).toEqual([...scaleFx, [300, 150], [480, 240]]);
+  });
+
+  it('the second step of two sees the same part of the picture', () => {
+    const { r, frame, look } = makeRenderer(100, 50);
+    r.setScale(4);
+    r.setViewport(10, 5, 80, 40);
+    look({ scalingMode: 8 });
+    const second = frame()[1];                      // the uniforms as they were left
+    expect(value(second, 'u_view')).toEqual([20, 10, 160, 80]);
+    expect(value(second, 'u_size')).toEqual([200, 100]);
+    expect(value(second, 'u_flip')).toBe(1);
   });
 
   it('an unknown mode shows the picture without one', () => {

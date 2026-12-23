@@ -18,12 +18,17 @@ import {
 import type { DisplayChoice, DisplayOption } from '@/machines/machine.ts';
 import { machineCaps, machineDescriptor, machineScreen } from '@/state/machine-caps.ts';
 
-// The upscalers. Each takes the 1x source pixels and works at any display scale.
-const SCALING_ALGOS: { mode: number; label: string }[] = [
+// Scaling algorithms, and the display scales they draw at (any, if not given).
+// One that cannot draw at the current scale stays chosen but is left out of the
+// picture, so that it comes back with a scale it can.
+const SCALING_ALGOS: { mode: number; label: string; scales?: readonly number[]; at?: string }[] = [
   { mode: 0, label: 'None' },
   { mode: 4, label: 'xBR-lv2' },
   { mode: 5, label: 'xBR-lv3' },
+  { mode: 8, label: 'ScaleFX/MMPX', scales: [2, 3, 4, 6], at: '2x to 4x, 6x' },
+  { mode: 7, label: 'Depixelize' },
 ];
+const drawsAt = (algo: { scales?: readonly number[] }, scale: number) => algo.scales?.includes(scale) ?? true;
 
 const optionsOf = (choice: DisplayChoice): readonly DisplayOption[] =>
   typeof choice.options === 'function' ? choice.options() : choice.options;
@@ -251,7 +256,11 @@ export function DisplayPane() {
           applyDisplaySettings();
         }}>
           <For each={SCALING_ALGOS}>
-            {(a) => <option value={a.mode}>{a.label}</option>}
+            {(a) => (
+              <option value={a.mode} disabled={!drawsAt(a, scale())}>
+                {drawsAt(a, scale()) ? a.label : `${a.label} (${a.at})`}
+              </option>
+            )}
           </For>
         </select>
       </div>
