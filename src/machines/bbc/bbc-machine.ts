@@ -267,7 +267,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.audio.setVolume(view.get('volume', 70) / 100);
     // The SN76489 shares the Sound panel's anti-alias strategy control with the
     // AY-family PSGs; the strategies are equivalent (see Sn76489AntialiasMode).
-    this.psg.antialias = view.get<Sn76489AntialiasMode>('ay-antialias', 'mute');
+    this.psg.antialias = view.get<Sn76489AntialiasMode>('ay-antialias', 'bandlimited');
     this.psg.setStereoMode(view.get<Sn76489StereoMode>('sn-stereo', 'MONO'));
     this.video.paletteMode = view.get<'pal' | 'measured'>('bbc-color-map', 'pal');
     this.videoAccuracy = view.get<'high' | 'mid' | 'low'>('scanline-accuracy', 'high');

@@ -63,7 +63,7 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | Floating bus | all | ✅ | Ferranti: any unattached port. +2A/+3: only `0000 xxxx xxxx xx01` ports while paging is unlocked |
 | 128K paging (7FFD) | 128K-class | ✅ | Bank, screen, ROM select, lock bit |
 | +2A/+3 paging (1FFD) | +2A, +3 | ✅ | 4-page ROM select and the special RAM configurations |
-| AY-3-8912 | 128K-class | ✅ | Stereo placement (ABC by default), ultrasonic filter, DC block, beeper/AY mix |
+| AY-3-8912 | 128K-class | ✅ | Stereo placement (ABC by default), anti-aliasing filter, DC block, beeper/AY mix |
 | Beeper / EAR / MIC | all | ✅ | Speaker level mixed from EAR and MIC through the ULA's two resistor paths |
 | Board issue (port FE bit 6) | all | ✅ | What `IN 0xFE` bit 6 reads back after an `OUT` with no tape signal, per the ULA pin-28 measurements: 16K/48K can be fitted as **Issue 1/2** (bit 6 follows OUT bit 3 or bit 4) or **Issue 3** (bit 4 alone, the default), chosen in the Hardware pane and saved; 128K and +2 behave as Issue 3; +2A/+3 always read 0 with no signal. A playing tape overrides all of them |
 | Keyboard matrix | all | ✅ | Host keyboard mapping plus on-screen keyboards (rubber-key and +2/+3 legends) |

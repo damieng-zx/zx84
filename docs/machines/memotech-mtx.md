@@ -143,7 +143,7 @@ RAM `.bin` (all RAM blocks, named like `mtx512-ram-576k.bin`).
 | Tape recording | ✅ | `SAVE` requests to the same routine (FD68 = 0) are completed instantly and copied into a logical `.mtx` stream, then leave through the routine's own epilogue at 0x0B06. The real routine cannot run here: it times its bits with CTC channel 1 counting an external clock, which is not modelled, so it waited forever. SAVE writes a 20-byte header block (0x0BA1) where LOAD asks for 18 (0x0B4F), so the stream keeps the first 18; the body requests are shared code and line up one for one. A new SAVE header starts a new recording. Offered as **Saved tape** in the Save menu; cleared by a reset |
 | Border size | ✅ | None, half or full border around the 256 × 192 area |
 | Palettes | ✅ | MSX colour-map options in the Display pane |
-| Sound | ✅ | Mono by default, optional stereo placement of the three tone channels, anti-aliasing modes (none, box, mute, low-pass); no beeper, no tape sound |
+| Sound | ✅ | Mono by default, optional stereo placement of the three tone channels, anti-aliasing modes (band-limited, box, mute, low-pass, none); no beeper, no tape sound |
 | Drive sounds | ✅ | Shared floppy sound model, fixed 5.25-inch profile |
 | Character-based typing | ✅ | Host and MCP text input is mapped to the MTX key positions and shift state, so PC punctuation lands on the right keys |
 | Media persistence | ✗ | Mounted disks are not restored after a reload |
