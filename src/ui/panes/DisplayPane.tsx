@@ -79,14 +79,16 @@ export function DisplayPane() {
             const algo = SCALING_ALGOS.find(a => a.mode === cur);
             if (algo && algo.nativeScale !== 0 && algo.nativeScale !== v) {
               setScalingMode(0);
-              if (machine) machine.display!.setScalingMode(0);
               persistSetting('scaling-mode', 0);
+              applyDisplaySettings();
             }
           }}>
             <option value="1">1x</option>
             <option value="2">2x</option>
             <option value="3">3x</option>
             <option value="4">4x</option>
+            <option value="5">5x</option>
+            <option value="6">6x</option>
           </select>
         </label>
         <label>
@@ -187,7 +189,6 @@ export function DisplayPane() {
         <select id="scaling-mode-select" value={scalingMode()} onChange={(e) => {
           const v = Number((e.target as HTMLSelectElement).value);
           setScalingMode(v);
-          if (machine) machine.display!.setScalingMode(v);
           persistSetting('scaling-mode', v);
           // Machines that supply the raw source for this upscaler need to know.
           applyDisplaySettings();

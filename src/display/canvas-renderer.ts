@@ -7,6 +7,7 @@
 
 import { backingWidth, resampleRows } from './horizontal-filter.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
+import type { ScreenLook } from '@/display/look.ts';
 import type { PhosphorTint } from '@/display/phosphor.ts';
 
 export class CanvasRenderer implements IScreenRenderer {
@@ -157,18 +158,8 @@ export class CanvasRenderer implements IScreenRenderer {
     this.applyScale();
   }
 
-  // CRT-specific setters — no-ops for canvas renderer
-  setSmoothing(_v: number): void {}
-  setCurvature(_v: number): void {}
-  setScanlines(_v: number): void {}
-  setMaskType(_v: number): void {}
-  setDotPitch(_v: number): void {}
-  setCurvatureMode(_v: number): void {}
-  setBrightness(_v: number): void {}
-  setContrast(_v: number): void {}
-  setSaturation(_v: number): void {}
-  setGamma(_v: number): void {}
-  setNoise(_v: number): void {}
-  setPhosphor(rgb: PhosphorTint): void { this.phosphor = rgb; }
-  setScalingMode(_v: number): void {}
+  /** Only the phosphor: the tube and signal effects need the GPU. */
+  setLook(look: ScreenLook): void {
+    this.phosphor = look.phosphor;
+  }
 }

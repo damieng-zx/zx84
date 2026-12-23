@@ -106,10 +106,12 @@ Known models:
 
 ### Display And Audio
 
-- WebGL CRT shader renderer with a Canvas fallback.
+- WebGL2 CRT renderer that models the signal, beam, mask, phosphor and glass in linear light, with a Canvas fallback.
 - Integer scaling plus HQx and xBR upscalers.
 - Scanline accuracy controls, Spectrum rainbow rendering, selectable palettes, border cropping, and CPC pixel-aspect correction.
-- CRT controls for brightness, contrast, saturation, gamma, scanlines, softness, noise, dot pitch, curvature, masks, and monitor presets.
+- RGB, S-Video, composite and aerial connections, with PAL or NTSC dot crawl and colour bleed computed from the encoded signal.
+- CRT controls for brightness, contrast, saturation, gamma, noise, scanlines, softness, glow, afterglow, gun alignment, masks and dot pitch, grille wires, a rolling bar, and curvature.
+- Presets for period colour monitors, televisions and monochrome screens, plus your own, which can be shared as JSON files.
 - Shadow-mask, aperture-grille, slot-mask, LCD-grid, and attribute-mask options.
 - Web Audio output with AudioWorklet and SharedArrayBuffer paths where available, plus a ScriptProcessor fallback.
 - Master volume, beeper-to-AY mix, AY stereo placement, and anti-aliasing filter.

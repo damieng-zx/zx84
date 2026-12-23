@@ -1,148 +1,312 @@
-import { Show, For } from 'solid-js';
+import { createMemo, createSignal, Show, For, type Accessor, type JSX } from 'solid-js';
+import { HiOutlineEllipsisVertical } from 'solid-icons/hi';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { SliderRow } from '@/ui/components/Slider.tsx';
+import { DropDownMenuButton } from '@/ui/components/DropDownMenuButton.tsx';
+import { openFile } from '@/ui/file-picker.ts';
+import { downloadFile } from '@/shell/download.ts';
+import { setStatus } from '@/shell/context.ts';
+import {
+  addMonitors, currentMonitor, deleteMonitor, myMonitorId, myMonitors, pickedMonitor, saveMonitor, selectMonitor,
+} from '@/store/monitors.ts';
+import {
+  cleanName, decodeMonitorFile, encodeMonitorFile, MAX_NAME, monitorFilename, type SavedMonitor,
+} from '@/display/monitor-file.ts';
 import {
   brightness, setBrightness, contrast, setContrast,
   saturation, setSaturation, gamma, setGamma,
   smoothing, setSmoothing, curvature, setCurvature, scanlines, setScanlines,
-  maskType, setMaskType, dotPitch, setDotPitch, curvatureMode, setCurvatureMode,
-  noise, setNoise, scalingMode,
-  monitor, setMonitor, phosphor, setPhosphor,
-  renderer,
+  maskType, setMaskType, maskStrength, setMaskStrength, maskPitch, setMaskPitch, wires, setWires, wireCount, setWireCount,
+  curvatureMode, setCurvatureMode, glow, setGlow, persistence, setPersistence,
+  lightOutput, setLightOutput, whitePoint, setWhitePoint, blackLevel, setBlackLevel,
+  monitorOpen, setMonitorOpen, convergence, setConvergence, roll, setRoll, signalType, setSignalType,
+  noise, setNoise, phosphor, setPhosphor, renderer,
   persistSetting, resetSettingsGroup,
 } from '@/store/settings.ts';
-import { machine } from '@/shell/context.ts';
-import { applyDisplaySettings } from '@/shell/settings.ts';
-import { PHOSPHORS, parsePhosphor, phosphorTint } from '@/display/phosphor.ts';
+import { applyDisplaySettings, applyScreenLook } from '@/shell/settings.ts';
+import {
+  isTubeMask, MASK_APERTURE, MASK_ATTR, MASK_LCD, MASK_NONE, MASK_SHADOW, MASK_SLOT,
+  parseSignal, SIGNALS, TUBE_CYLINDRICAL, TUBE_FLAT, TUBE_SPHERICAL,
+} from '@/display/look.ts';
+import { CUSTOM_PRESET, MONITOR_PRESETS, MONITOR_RANGES, type NumericMonitorKey } from '@/display/monitor-presets.ts';
+import { PHOSPHORS, parsePhosphor } from '@/display/phosphor.ts';
 
-interface MonitorPreset {
-  maskType: number;
-  dotPitch: number;
-  curvature: number;
-  curvatureMode: number;
-  scanlines: number;
-  smoothing: number;
-  noise: number;
-  brightness?: number;
-  contrast?: number;
+const PRESET_GROUPS = [...new Set(MONITOR_PRESETS.map(p => p.group))]
+  .map(label => ({ label, presets: MONITOR_PRESETS.filter(p => p.group === label) }));
+
+const MASKS = [
+  { value: MASK_NONE, label: 'None' },
+  { value: MASK_SHADOW, label: 'Shadow mask' },
+  { value: MASK_SLOT, label: 'Slot mask' },
+  { value: MASK_APERTURE, label: 'Aperture grille' },
+  { value: MASK_LCD, label: 'LCD grid' },
+  { value: MASK_ATTR, label: 'Attribute cells' },
+];
+
+const TUBES = [
+  { value: TUBE_FLAT, label: 'Flat' },
+  { value: TUBE_SPHERICAL, label: 'Spherical' },
+  { value: TUBE_CYLINDRICAL, label: 'Cylindrical' },
+];
+
+/** A slider for one Monitor setting: store it, save it, show it. */
+function LookSlider(props: {
+  label: string; id: NumericMonitorKey; value: Accessor<number>; set: (v: number) => void;
+  format?: (v: number) => string;
+}) {
+  return (
+    <SliderRow label={props.label} id={props.id} min={MONITOR_RANGES[props.id][0]} max={MONITOR_RANGES[props.id][1]}
+      value={props.value} format={props.format}
+      onInput={(v) => { props.set(v); persistSetting(props.id, v); applyScreenLook(); }} />
+  );
 }
 
-const MONITOR_PRESETS: Record<string, MonitorPreset> = {
-  'raw': { maskType: 0, dotPitch: 10, curvature: 0, curvatureMode: -1, scanlines: 0, smoothing: 0, noise: 0, brightness: 0, contrast: 50 },
-  'lcd': { maskType: 4, dotPitch: 10, curvature: 0, curvatureMode: -1, scanlines: 0, smoothing: 0, noise: 0, brightness: 0, contrast: 50 },
-  'microvitec-cub': { maskType: 1, dotPitch: 20, curvature: 70, curvatureMode: 0, scanlines: 50, smoothing: 20, noise: 8 },
-  'philips-cm8833': { maskType: 3, dotPitch: 20, curvature: 50, curvatureMode: 0, scanlines: 45, smoothing: 40, noise: 10 },
-  'commodore-1080': { maskType: 1, dotPitch: 10, curvature: 50, curvatureMode: 0, scanlines: 45, smoothing: 20, noise: 8 },
-  'amstrad-cm14': { maskType: 1, dotPitch: 20, curvature: 70, curvatureMode: 0, scanlines: 50, smoothing: 60, noise: 15 },
-  'sony-trinitron': { maskType: 2, dotPitch: 10, curvature: 45, curvatureMode: 1, scanlines: 30, smoothing: 20, noise: 5, brightness: -5, contrast: 55 },
-  'atari-sc1224': { maskType: 1, dotPitch: 10, curvature: 40, curvatureMode: 0, scanlines: 45, smoothing: 40, noise: 10 },
-  'cheap-tv': { maskType: 1, dotPitch: 15, curvature: 80, curvatureMode: 0, scanlines: 65, smoothing: 70, noise: 30, brightness: -5, contrast: 55 },
-};
+/** Also offered with the Canvas renderer, which can do nothing else here. */
+function PhosphorRow() {
+  return (
+    <div class="slider-row">
+      <span class="slider-label">Phosphor</span>
+      <select id="phosphor-select" value={phosphor()} onChange={(e) => {
+        const v = parsePhosphor((e.target as HTMLSelectElement).value);
+        setPhosphor(v);
+        persistSetting('phosphor', v);
+        applyScreenLook();
+      }}>
+        <For each={PHOSPHORS}>{(p) => <option value={p.id}>{p.label}</option>}</For>
+      </select>
+    </div>
+  );
+}
 
-function applyPreset(preset: MonitorPreset) {
-  setMaskType(preset.maskType); if (machine) machine.display!.setMaskType(preset.maskType); persistSetting('mask-type', preset.maskType);
-  setDotPitch(preset.dotPitch); if (machine) machine.display!.setDotPitch(preset.dotPitch / 10); persistSetting('dot-pitch', preset.dotPitch);
-  setCurvature(preset.curvature); if (machine) machine.display!.setCurvature(preset.curvature / 100 * 0.15); persistSetting('curvature', preset.curvature);
-  setCurvatureMode(preset.curvatureMode); if (machine) machine.display!.setCurvatureMode(preset.curvatureMode); persistSetting('curvature-mode', preset.curvatureMode);
-  setScanlines(preset.scanlines); if (machine) machine.display!.setScanlines(preset.scanlines / 100); persistSetting('scanlines', preset.scanlines);
-  setSmoothing(preset.smoothing); if (machine) machine.display!.setSmoothing(preset.smoothing / 100); persistSetting('smoothing', preset.smoothing);
-  setNoise(preset.noise); if (machine) machine.display!.setNoise(preset.noise / 100); persistSetting('noise', preset.noise);
-  if (preset.brightness != null) { setBrightness(preset.brightness); if (machine) machine.display!.setBrightness(preset.brightness / 50); persistSetting('brightness', preset.brightness); }
-  if (preset.contrast != null) { setContrast(preset.contrast); if (machine) machine.display!.setContrast(preset.contrast / 50); persistSetting('contrast', preset.contrast); }
+/** Some of the sliders, folded away under a heading. */
+function Group(props: { name: string; children: JSX.Element }) {
+  const open = () => monitorOpen().split(' ').includes(props.name);
+  return (
+    <details class="pane-details" open={open()} onToggle={(e) => {
+      if (e.currentTarget.open === open()) return;
+      const others = monitorOpen().split(' ').filter(n => n && n !== props.name);
+      const v = (e.currentTarget.open ? [...others, props.name] : others).join(' ');
+      setMonitorOpen(v);
+      persistSetting('monitor-open', v);
+    }}>
+      <summary>
+        <svg class="twisty" width="10" height="10" viewBox="0 0 10 10">
+          <path d="M2,3 L8,3 L5,8 Z" fill="currentColor" />
+        </svg>
+        {props.name}
+      </summary>
+      {props.children}
+    </details>
+  );
+}
+
+const NOT_KEPT = 'Monitor save failed: this browser is not storing settings';
+
+/** Ask what to call the current settings. */
+function SaveForm(props: { name: string; done: () => void }) {
+  const [name, setName] = createSignal(props.name);
+  const replaces = () => myMonitors().some(m => m.name === cleanName(name()));
+  return (
+    <form class="monitor-save" onSubmit={(e) => {
+      e.preventDefault();
+      const clean = cleanName(name());
+      if (!clean) return;
+      const replaced = replaces();
+      setStatus(!saveMonitor(clean) ? NOT_KEPT : replaced ? `Updated "${clean}"` : `Saved "${clean}"`);
+      props.done();
+    }}>
+      <input type="text" aria-label="Monitor name" placeholder="Name this monitor" maxLength={MAX_NAME}
+        value={name()} onInput={(e) => setName(e.currentTarget.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape') props.done(); }}
+        ref={(el) => queueMicrotask(() => { el.focus(); el.select(); })} />
+      <button type="submit" class="btn btn-sm" disabled={!cleanName(name())}>{replaces() ? 'Replace' : 'Save'}</button>
+      <button type="button" class="btn btn-sm" onClick={() => props.done()}>Cancel</button>
+    </form>
+  );
+}
+
+function exportMonitors(monitors: readonly SavedMonitor[]): void {
+  downloadFile(encodeMonitorFile(monitors), monitorFilename(monitors));
+}
+
+async function importMonitors(): Promise<void> {
+  const files = await openFile({ id: 'zx84-monitor', extensions: ['.json'], multiple: true });
+  if (!files) return;
+  // Read every file before keeping anything from the first.
+  const monitors: SavedMonitor[] = [];
+  for (const file of files) {
+    try {
+      monitors.push(...decodeMonitorFile(file.data));
+    } catch (err) {
+      setStatus(`Import failed: ${file.name}: ${(err as Error).message}`);
+      return;
+    }
+  }
+  const added = addMonitors(monitors);
+  if (!added) { setStatus(NOT_KEPT); return; }
+  if (added.length === 1) {
+    selectMonitor(myMonitorId(added[0]));
+    applyScreenLook();
+  }
+  setStatus(added.length === 0 ? 'You already have every monitor in that file'
+    : added.length === 1 ? `Imported "${added[0]}"` : `Imported ${added.length} monitors`);
 }
 
 export function MonitorPane() {
+  const [saving, setSaving] = createSignal(false);
+  const choose = (id: string) => { selectMonitor(id); applyScreenLook(); };
+  /** The saved monitor on screen, as it was saved. */
+  const mine = () => {
+    const picked = pickedMonitor();
+    return picked && currentMonitor() === myMonitorId(picked.name) ? picked : null;
+  };
+  /** The saved monitor on screen, but adjusted since. */
+  const adjusted = () => (currentMonitor() === CUSTOM_PRESET ? pickedMonitor() : null);
+
+  /** Every monitor, a submenu to a group. Ticked, so that the menu stays open
+   *  while someone tries one after another; only the tick is redrawn, as a new
+   *  menu would close the submenu under the pointer. */
+  const monitors = createMemo(() => {
+    const group = (label: string, list: readonly { id: string; label: string }[]) => ({
+      value: label, label,
+      children: list.map(m => ({ value: m.id, label: m.label, get checked() { return m.id === currentMonitor(); } })),
+    });
+    const mine = myMonitors().map(m => ({ id: myMonitorId(m.name), label: m.name }));
+    return [
+      ...PRESET_GROUPS.map(g => group(g.label, g.presets)),
+      ...(mine.length ? [group('My monitors', mine)] : []),
+    ];
+  });
+  const label = () => {
+    const id = currentMonitor();
+    return MONITOR_PRESETS.find(p => p.id === id)?.label ?? mine()?.name ?? 'Custom';
+  };
+
+  const menu = () => {
+    const [saved, changed, all] = [mine(), adjusted(), myMonitors()];
+    return [
+      ...(changed ? [{ value: 'update', label: `Save changes to "${changed.name}"` }] : []),
+      { value: 'save', label: 'Save…' },
+      ...(saved ? [{ value: 'delete', label: `Delete "${saved.name}"…` }] : []),
+      { value: '__sep', label: '', separator: true },
+      { value: 'import', label: 'Import…' },
+      ...(saved ? [{ value: 'export', label: `Export "${saved.name}"` }] : []),
+      ...(all.length > (saved ? 1 : 0) ? [{ value: 'export-all', label: 'Export all my monitors' }] : []),
+    ];
+  };
+
+  const act = (value: string) => {
+    const saved = mine(), changed = adjusted();
+    if (value === 'save') setSaving(true);
+    else if (value === 'update' && changed) {
+      setStatus(saveMonitor(changed.name) ? `Updated "${changed.name}"` : NOT_KEPT);
+    } else if (value === 'delete' && saved) {
+      if (!confirm(`Delete the monitor "${saved.name}"?\n\nThis cannot be undone.`)) return;
+      setStatus(deleteMonitor(saved.name) ? `Deleted "${saved.name}"` : NOT_KEPT);
+    } else if (value === 'import') void importMonitors();
+    else if (value === 'export' && saved) exportMonitors([saved]);
+    else if (value === 'export-all') exportMonitors(myMonitors());
+  };
+
   return (
     <Pane id="monitor-pane" label="Monitor" onResetSettings={() => { resetSettingsGroup('monitor'); applyDisplaySettings(); }}>
-      <div class="slider-row">
-        <span class="slider-label">Phosphor</span>
-        <select id="phosphor-select" value={phosphor()} onChange={(e) => {
-          const v = parsePhosphor((e.target as HTMLSelectElement).value);
-          setPhosphor(v);
-          machine?.display?.setPhosphor(phosphorTint(v));
-          persistSetting('phosphor', v);
-        }}>
-          <For each={PHOSPHORS}>{(p) => <option value={p.id}>{p.label}</option>}</For>
-        </select>
-      </div>
       <Show when={renderer() === 'webgl'}>
-      <SliderRow label="Brightness" id="brightness" min={-50} max={50} value={brightness}
-        onInput={(v) => { setBrightness(v); machine?.display?.setBrightness(v / 50); persistSetting('brightness', v); }} />
-      <SliderRow label="Contrast" id="contrast" min={0} max={100} value={contrast}
-        onInput={(v) => { setContrast(v); machine?.display?.setContrast(v / 50); persistSetting('contrast', v); }} />
-      <SliderRow label="Saturation" id="saturation" min={0} max={100} value={saturation}
-        onInput={(v) => { setSaturation(v); machine?.display?.setSaturation(v / 50); persistSetting('saturation', v); }} />
-      <SliderRow label="Gamma" id="gamma" min={-50} max={50} value={gamma}
-        format={v => (2 ** (v / 50)).toFixed(2)}
-        onInput={(v) => { setGamma(v); machine?.display?.setGamma(2 ** (v / 50)); persistSetting('gamma', v); }} />
+      <div class="slider-row monitor-row">
+        <DropDownMenuButton label={label()} title={`Monitor: ${label()}`} size="sm"
+          items={monitors()} onSelect={choose} />
+        <DropDownMenuButton icon={<HiOutlineEllipsisVertical />} title="Save, import and export monitors"
+          size="sm" items={menu()} onSelect={act} />
+      </div>
+      <Show when={saving()}>
+        <SaveForm name={pickedMonitor()?.name ?? ''} done={() => setSaving(false)} />
+      </Show>
       <div class="slider-row">
-        <span class="slider-label">Monitor</span>
-        <select id="monitor-select" value={monitor()} onChange={(e) => {
-          const v = (e.target as HTMLSelectElement).value;
-          setMonitor(v);
-          persistSetting('monitor', v);
-          const preset = MONITOR_PRESETS[v];
-          if (preset) applyPreset(preset);
-        }}>
-          <option value="raw">Raw</option>
-          <option value="lcd">LCD</option>
-          <option value="microvitec-cub">Microvitec CUB</option>
-          <option value="philips-cm8833">Philips CM8833</option>
-          <option value="commodore-1080">Commodore 1080</option>
-          <option value="amstrad-cm14">Amstrad CM14</option>
-          <option value="sony-trinitron">Sony PVM/Trinitron</option>
-          <option value="atari-sc1224">Atari SC1224</option>
-          <option value="cheap-tv">Cheap TV</option>
+        <span class="slider-label">Signal</span>
+        <select id="signal-select" value={signalType()}
+          title={SIGNALS.find(s => s.id === signalType())?.title}
+          onChange={(e) => {
+            const v = parseSignal((e.target as HTMLSelectElement).value);
+            setSignalType(v);
+            persistSetting('signal', v);
+            applyScreenLook();
+          }}>
+          <For each={SIGNALS}>{(s) => <option value={s.id} title={s.title}>{s.label}</option>}</For>
         </select>
       </div>
-      <SliderRow label="Scanlines" id="scanlines" min={0} max={100} value={scanlines}
-        onInput={(v) => { setScanlines(v); machine?.display?.setScanlines(v / 100); persistSetting('scanlines', v); }} />
-      <Show when={scalingMode() === 0}>
-      <SliderRow label="Softness" id="smoothing" min={0} max={100} value={smoothing}
-        onInput={(v) => { setSmoothing(v); machine?.display?.setSmoothing(v / 100); persistSetting('smoothing', v); }} />
       </Show>
-      <SliderRow label="Noise" id="noise" min={0} max={100} value={noise}
-        onInput={(v) => { setNoise(v); machine?.display?.setNoise(v / 100); persistSetting('noise', v); }} />
+      <Show when={renderer() === 'webgl'} fallback={<PhosphorRow />}>
+      <LookSlider label="Noise" id="noise" value={noise} set={setNoise} />
+      <Group name="Picture">
+      <LookSlider label="Brightness" id="brightness" value={brightness} set={setBrightness} />
+      <LookSlider label="Contrast" id="contrast" value={contrast} set={setContrast} />
+      <LookSlider label="Saturation" id="saturation" value={saturation} set={setSaturation} />
+      <LookSlider label="Gamma" id="gamma" value={gamma} set={setGamma}
+        format={v => (2 ** (v / 50)).toFixed(2)} />
+      </Group>
+      <Group name="Tube">
+      <PhosphorRow />
+      <LookSlider label="Light" id="light-output" value={lightOutput} set={setLightOutput} />
+      <LookSlider label="White" id="white-point" value={whitePoint} set={setWhitePoint}
+        format={v => `${v * 100}K`} />
+      <LookSlider label="Grey glass" id="black-level" value={blackLevel} set={setBlackLevel} />
+      <LookSlider label="Afterglow" id="persistence" value={persistence} set={setPersistence} />
       <div class="slider-row">
-        <span class="slider-label">Curv. mode</span>
+        <span class="slider-label">Shape</span>
         <select id="curvature-mode-select" value={curvatureMode()} onChange={(e) => {
           const v = Number((e.target as HTMLSelectElement).value);
           setCurvatureMode(v);
-          if (machine) {
-            if (v < 0) machine.display!.setCurvature(0);
-            else { machine.display!.setCurvatureMode(v); machine.display!.setCurvature(curvature() / 100 * 0.15); }
-          }
           persistSetting('curvature-mode', v);
+          applyScreenLook();
         }}>
-          <option value="-1">None</option>
-          <option value="0">Spherical</option>
-          <option value="1">Cylindrical</option>
+          <For each={TUBES}>{(t) => <option value={t.value}>{t.label}</option>}</For>
         </select>
       </div>
-      <Show when={curvatureMode() >= 0}>
-      <SliderRow label="Curvature" id="curvature" min={0} max={100} value={curvature}
-        onInput={(v) => { setCurvature(v); machine?.display?.setCurvature(v / 100 * 0.15); persistSetting('curvature', v); }} />
+      <Show when={curvatureMode() !== TUBE_FLAT}>
+      <LookSlider label="Curvature" id="curvature" value={curvature} set={setCurvature} />
       </Show>
+      </Group>
+      <Group name="Beam">
+      <LookSlider label="Scanlines" id="scanlines" value={scanlines} set={setScanlines} />
+      <LookSlider label="Softness" id="smoothing" value={smoothing} set={setSmoothing} />
+      <LookSlider label="Glow" id="glow" value={glow} set={setGlow} />
+      <LookSlider label="Misaligned" id="convergence" value={convergence} set={setConvergence} />
+      <LookSlider label="Rolling bar" id="roll" value={roll} set={setRoll} />
+      </Group>
+      <Group name="Mask">
       <div class="slider-row">
-        <span class="slider-label">Mask type</span>
+        <span class="slider-label">Type</span>
         <select id="mask-type-select" value={maskType()} onChange={(e) => {
           const v = Number((e.target as HTMLSelectElement).value);
           setMaskType(v);
-          if (machine) machine.display!.setMaskType(v);
           persistSetting('mask-type', v);
+          applyScreenLook();
         }}>
-          <option value="0">None</option>
-          <option value="1">Shadow Mask</option>
-          <option value="2">Aperture Grille</option>
-          <option value="3">Slot Mask</option>
-          <option value="4">LCD Grid</option>
-          <option value="5">Attr Mask</option>
+          <For each={MASKS}>{(m) => <option value={m.value}>{m.label}</option>}</For>
         </select>
       </div>
-      <Show when={maskType() !== 4 && maskType() !== 5 && maskType() !== 0}>
-      <SliderRow label="Dot pitch" id="dot-pitch" min={10} max={40} value={dotPitch}
-        onInput={(v) => { setDotPitch(v); machine?.display?.setDotPitch(v / 10); persistSetting('dot-pitch', v); }} />
+      <Show when={maskType() !== MASK_NONE}>
+      <LookSlider label="Strength" id="mask-strength" value={maskStrength} set={setMaskStrength} />
       </Show>
+      <Show when={isTubeMask(maskType())}>
+      <LookSlider label="Dot pitch" id="mask-pitch" value={maskPitch} set={setMaskPitch}
+        format={v => `${(v / 100).toFixed(2)}mm`} />
+      </Show>
+      <Show when={maskType() === MASK_APERTURE}>
+      <div class="slider-row" title="The wires that hold an aperture grille steady: one on a small tube, two on a big one">
+        <span class="slider-label">Wires</span>
+        <select id="wire-count-select" value={wireCount()} onChange={(e) => {
+          const v = Number((e.target as HTMLSelectElement).value);
+          setWireCount(v);
+          persistSetting('wire-count', v);
+          applyScreenLook();
+        }}>
+          <option value={1}>One</option>
+          <option value={2}>Two</option>
+        </select>
+      </div>
+      <LookSlider label="Wire shadow" id="wires" value={wires} set={setWires} />
+      </Show>
+      </Group>
       </Show>
     </Pane>
   );

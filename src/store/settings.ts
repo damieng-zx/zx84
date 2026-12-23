@@ -13,9 +13,11 @@
  * catalogue, the signals and their defaults agree.
  */
 
-import { createSignal, createMemo, createRoot, type Signal } from 'solid-js';
+import { batch, createSignal, createMemo, createRoot, type Signal } from 'solid-js';
 import { getSaved, setSaved } from '@/store/persistence.ts';
 import { parsePhosphor } from '@/display/phosphor.ts';
+import { parseSignal } from '@/display/look.ts';
+import { legacyMonitorSettings, type MonitorSettings } from '@/display/monitor-presets.ts';
 
 /**
  * One persisted setting:
@@ -64,11 +66,28 @@ export const SETTINGS = {
   'curvature': { def: '0', pane: 'monitor', kind: 'number' },
   'scanlines': { def: '0', pane: 'monitor', kind: 'number' },
   'mask-type': { def: '0', pane: 'monitor', kind: 'number' },
-  'dot-pitch': { def: '10', pane: 'monitor', kind: 'number' },
-  'curvature-mode': { def: '0', pane: 'monitor', kind: 'number' },
+  'mask-strength': { def: '60', pane: 'monitor', kind: 'number' },
+  // Hundredths of a millimetre.
+  'mask-pitch': { def: '42', pane: 'monitor', kind: 'number' },
+  'wires': { def: '12', pane: 'monitor', kind: 'number' },
+  'wire-count': { def: '1', pane: 'monitor', kind: 'number' },
+  'curvature-mode': { def: '-1', pane: 'monitor', kind: 'number' },
+  'light-output': { def: '100', pane: 'monitor', kind: 'number' },
+  // Hundreds of kelvin.
+  'white-point': { def: '65', pane: 'monitor', kind: 'number' },
+  'black-level': { def: '0', pane: 'monitor', kind: 'number' },
+  'glow': { def: '0', pane: 'monitor', kind: 'number' },
+  'persistence': { def: '0', pane: 'monitor', kind: 'number' },
+  'convergence': { def: '0', pane: 'monitor', kind: 'number' },
+  'roll': { def: '0', pane: 'monitor', kind: 'number' },
+  'signal': { def: 'rgb', pane: 'monitor', kind: 'string' },
   'noise': { def: '0', pane: 'monitor', kind: 'number' },
-  'monitor': { def: 'raw', pane: 'monitor', kind: 'string' },
   'phosphor': { def: 'color', pane: 'monitor', kind: 'string' },
+  // The monitor last picked (store/monitors.ts); the settings above decide.
+  'monitor-choice': { def: '', pane: 'monitor', kind: 'string' },
+
+  // Which groups of controls the Monitor pane shows behind its presets.
+  'monitor-open': { def: '', pane: 'misc', kind: 'string' },
 
   // ── sound
   'volume': { def: '70', pane: 'sound', kind: 'number' },
@@ -248,6 +267,16 @@ const savedNumber = (key: SettingKey): number => getSavedNumber(key, D(key));
 /** An on/off setting, stored as the strings 'on' / 'off'. */
 const savedFlag = (key: SettingKey): boolean => savedText(key) === 'on';
 
+// The chosen monitor used to be stored by name beside the values it had set.
+// Give a saved one its present values, once; nothing reads the name after that.
+const legacyMonitor = getSaved('monitor', '');
+if (legacyMonitor) {
+  setSaved('monitor', '');
+  for (const [key, value] of Object.entries(legacyMonitorSettings(legacyMonitor) ?? {})) {
+    setSaved(key, String(value));
+  }
+}
+
 export const [scale, setScale] = setting('scale', savedNumber('scale'));
 export const [brightness, setBrightness] = setting('brightness', savedNumber('brightness'));
 export const [contrast, setContrast] = setting('contrast', savedNumber('contrast'));
@@ -257,7 +286,18 @@ export const [smoothing, setSmoothing] = setting('smoothing', savedNumber('smoot
 export const [curvature, setCurvature] = setting('curvature', savedNumber('curvature'));
 export const [scanlines, setScanlines] = setting('scanlines', savedNumber('scanlines'));
 export const [maskType, setMaskType] = setting('mask-type', savedNumber('mask-type'));
-export const [dotPitch, setDotPitch] = setting('dot-pitch', savedNumber('dot-pitch'));
+export const [maskStrength, setMaskStrength] = setting('mask-strength', savedNumber('mask-strength'));
+export const [maskPitch, setMaskPitch] = setting('mask-pitch', savedNumber('mask-pitch'));
+export const [wires, setWires] = setting('wires', savedNumber('wires'));
+export const [wireCount, setWireCount] = setting('wire-count', savedNumber('wire-count'));
+export const [lightOutput, setLightOutput] = setting('light-output', savedNumber('light-output'));
+export const [whitePoint, setWhitePoint] = setting('white-point', savedNumber('white-point'));
+export const [blackLevel, setBlackLevel] = setting('black-level', savedNumber('black-level'));
+export const [glow, setGlow] = setting('glow', savedNumber('glow'));
+export const [persistence, setPersistence] = setting('persistence', savedNumber('persistence'));
+export const [convergence, setConvergence] = setting('convergence', savedNumber('convergence'));
+export const [roll, setRoll] = setting('roll', savedNumber('roll'));
+export const [signalType, setSignalType] = setting('signal', parseSignal(savedText('signal')));
 export const [curvatureMode, setCurvatureMode] = setting('curvature-mode', savedNumber('curvature-mode'));
 export const [noise, setNoise] = setting('noise', savedNumber('noise'));
 export const [scalingMode, setScalingMode] = setting('scaling-mode', savedNumber('scaling-mode'));
@@ -270,8 +310,10 @@ if (legacyApple2Green) {
   if (getSaved('phosphor', '') === '') setSaved('phosphor', 'green');
 }
 
+/** The groups of Monitor sliders left unfolded, by name with spaces between. */
+export const [monitorOpen, setMonitorOpen] = setting('monitor-open', savedText('monitor-open'));
+export const [monitorChoice, setMonitorChoice] = setting('monitor-choice', savedText('monitor-choice'));
 export const [phosphor, setPhosphor] = setting('phosphor', parsePhosphor(savedText('phosphor')));
-export const [monitor, setMonitor] = setting('monitor', savedText('monitor'));
 export const [borderSize, setBorderSize] = setting('border-size', savedNumber('border-size'));
 export const [renderer, setRenderer] = setting('renderer', savedText('renderer') as 'webgl' | 'canvas');
 
@@ -713,6 +755,16 @@ export function setTextSetting(key: string, value: string): boolean {
   SIGNALS.get(key)?.set(value);
   persistSetting(key, value);
   return true;
+}
+
+/** Set and persist every value of a monitor. */
+export function applyMonitorSettings(values: MonitorSettings): void {
+  batch(() => {
+    for (const [key, value] of Object.entries(values)) {
+      SIGNALS.get(key)?.set(value);
+      persistSetting(key, value);
+    }
+  });
 }
 
 /** Reset every setting in a named pane group back to its default. */

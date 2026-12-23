@@ -8,6 +8,7 @@
 import type { CapabilityGate, SettingsView } from '@/machines/machine.ts';
 import * as settings from '@/store/settings.ts';
 import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
+import { TUBE_FLAT, type ScreenLook } from '@/display/look.ts';
 import { phosphorTint } from '@/display/phosphor.ts';
 import { machine } from '@/shell/context.ts';
 
@@ -85,6 +86,45 @@ export function buildSettingsView(): SettingsView {
   };
 }
 
+/** The look the Display and Monitor settings describe, in the renderer's units. */
+function screenLook(ntsc: boolean): ScreenLook {
+  return {
+    scalingMode: settings.scalingMode(),
+    brightness: settings.brightness() / 50,
+    contrast: settings.contrast() / 50,
+    saturation: settings.saturation() / 50,
+    gamma: 2 ** (settings.gamma() / 50),
+    phosphor: phosphorTint(settings.phosphor()),
+    signal: settings.signalType(),
+    ntsc,
+    noise: settings.noise() / 100,
+    drive: settings.lightOutput() / 100,
+    whitePoint: settings.whitePoint() * 100,
+    blackLevel: settings.blackLevel() / 100,
+    scanlines: settings.scanlines() / 100,
+    softness: settings.smoothing() / 100,
+    mask: settings.maskType(),
+    maskStrength: settings.maskStrength() / 100,
+    maskPitch: settings.maskPitch() / 100,
+    wires: settings.wires() / 100,
+    wireCount: settings.wireCount(),
+    glow: settings.glow() / 100,
+    persistence: settings.persistence() / 100,
+    convergence: settings.convergence() / 100,
+    roll: settings.roll() / 100,
+    curvature: settings.curvatureMode() === TUBE_FLAT ? 0 : settings.curvature() / 100,
+    tubeShape: settings.curvatureMode(),
+  };
+}
+
+/** Frame rate separates the two TV systems: 50 Hz PAL, 60 Hz NTSC. */
+const isNtsc = (): boolean => (machine?.refreshHz ?? 50) > 55;
+
+/** Push the Monitor pane's settings, and nothing else, to the display. */
+export function applyScreenLook(): void {
+  machine?.display?.setLook(screenLook(isNtsc()));
+}
+
 /**
  * Apply the shell-owned display/renderer settings to the active machine's
  * display, then push a SettingsView so the machine applies its own
@@ -97,19 +137,7 @@ export function applyDisplaySettings(): void {
   const d = machine.display;
   if (d) {
     d.setScale(settings.scale());
-    d.setBrightness(settings.brightness() / 50);
-    d.setContrast(settings.contrast() / 50);
-    d.setSaturation(settings.saturation() / 50);
-    d.setGamma(2 ** (settings.gamma() / 50));
-    d.setSmoothing(settings.smoothing() / 100);
-    d.setCurvature(settings.curvatureMode() < 0 ? 0 : settings.curvature() / 100 * 0.15);
-    d.setScanlines(settings.scanlines() / 100);
-    d.setMaskType(settings.maskType());
-    d.setDotPitch(settings.dotPitch() / 10);
-    d.setCurvatureMode(settings.curvatureMode());
-    d.setNoise(settings.noise() / 100);
-    d.setScalingMode(settings.scalingMode());
-    d.setPhosphor(phosphorTint(settings.phosphor()));
+    d.setLook(screenLook(isNtsc()));
   }
   // Machine-specific settings (palettes, volume, AY mix, tape flags, scanline
   // accuracy, …) are the machine's own business — it reads them from the view.

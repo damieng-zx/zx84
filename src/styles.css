@@ -2313,6 +2313,41 @@ canvas {
   font-size: 0.8rem;
 }
 
+/* Controls most people never need, folded away inside a pane. */
+.pane-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 0.8rem;
+  color: #555;
+  cursor: pointer;
+  list-style: none;
+}
+
+.pane-details > summary::-webkit-details-marker { display: none; }
+.pane-details:not([open]) > summary .twisty { transform: rotate(-90deg); }
+.pane-details > .slider-row { margin-top: 4px; }
+.monitor-row .ddmenu-btn-labeled { flex: 1 1 0; min-width: 0; height: 24px; }
+.monitor-row .btn.btn-sm:not(.ddmenu-btn-labeled) {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.monitor-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.monitor-save .btn { flex: 1 1 0; width: auto; }
+.monitor-save input {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 3px 4px;
+  font-size: 0.8rem;
+}
+
 /* Slider rows */
 .slider-row {
   display: flex;
@@ -3568,6 +3603,10 @@ input[type="range"]::-moz-range-thumb {
 .ddmenu-sub:has(.ddmenu-parent) {
   max-height: none;
   overflow: visible;
+}
+.ddmenu-flip .ddmenu-sub {
+  left: auto;
+  right: 100%;
 }
 .ddmenu-parent:hover > .ddmenu-sub {
   display: block;

@@ -1,12 +1,11 @@
 /**
+ * For the Canvas renderer; the WebGL one always resamples to the final width.
  * A compositor using bilinear filtering sees at most two adjacent columns.
  * At narrower pixel aspects (e.g. VBXE's 0.4), reduce to the physical
  * display width explicitly so no source column can fall between samples.
  */
 export function backingWidth(width: number, aspect: number): number {
   if (aspect >= 0.5) return width;
-  // The WebGL filter covers a two-to-three texel footprint with two
-  // linear reads. Keep the existing CSS path for other ratios.
   const target = Math.round(width * aspect);
   return 2 * target <= width && width <= 3 * target ? target : width;
 }
