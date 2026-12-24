@@ -12,6 +12,7 @@
  * Select the machine's fitted part explicitly when that distinction matters.
  */
 
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import { PsgOutputStage } from '@/cores/psg-output.ts';
 import type { PsgAntialiasMode } from '@/cores/psg-output.ts';
@@ -68,6 +69,8 @@ export class Sn76489 {
   private noiseOutput = 0;
   private noiseLfsr = 0;
   private cycleFraction = 0;
+
+  readonly channels = new ChannelQueue(['TONE 1', 'TONE 2', 'TONE 3', 'NOISE']);
 
   /** The shared AC-coupling / anti-alias output stage (see psg-output.ts). */
   private readonly out: PsgOutputStage;
@@ -207,6 +210,18 @@ export class Sn76489 {
     out.right = r * 0.5;
   }
 
+  private tapChannels(): void {
+    if (!this.channels.on) return;
+    for (let channel = 0; channel < 3; channel++) this.channels.add(channel, this.toneLevel(channel));
+    this.channels.add(3, this.noiseLevel());
+    this.channels.weigh(1);
+  }
+
+  /** Each channel at its share of the mono mix. */
+  private storeChannels(): void {
+    if (this.channels.on) this.channels.store(0, 0.25);
+  }
+
   /** Advance the chip by one host audio sample and return mono output. */
   generateSample(): number {
     // The SN76489AN divides its input clock by 16 before the programmable
@@ -226,13 +241,16 @@ export class Sn76489 {
       for (let i = 0; i < ticks; i++) {
         this.advanceTicks(1);
         acc += this.rawSample();
+        this.tapChannels();
       }
       raw = acc / ticks;
     } else {
       if (ticks > 0) this.advanceTicks(ticks);
       raw = this.rawSample();
+      this.tapChannels();
     }
 
+    this.storeChannels();
     return this.out.processMono(raw);
   }
 
@@ -257,6 +275,7 @@ export class Sn76489 {
       for (let i = 0; i < ticks; i++) {
         this.advanceTicks(1);
         this.rawStereo(mix);
+        this.tapChannels();
         accL += mix.left;
         accR += mix.right;
       }
@@ -265,10 +284,12 @@ export class Sn76489 {
     } else {
       if (ticks > 0) this.advanceTicks(ticks);
       this.rawStereo(mix);
+      this.tapChannels();
       l = mix.left;
       r = mix.right;
     }
 
+    this.storeChannels();
     return this.out.processStereo(l, r);
   }
 

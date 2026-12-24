@@ -42,7 +42,7 @@ const EINSTEIN_UI: MachineUiCapabilities = {
   cartridge: false,
   systemRomLabel: 'ROM',
   romPages: 0,
-  beeper: true,
+  beeper: false,
   psgControls: ['stereo', 'filter'],
   soundChip: 'AY-3-8910',
   statusLeds: ['kbd', 'chip', 'dsk', 'text'],

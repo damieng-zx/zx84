@@ -90,6 +90,14 @@ export interface IMachineMemory extends ByteReader {
   reset(): void;
 }
 
+/** One separately viewable part of a machine's sound. */
+export interface AudioChannel {
+  /** Short and in capitals, as it is lettered on a display. */
+  readonly name: string;
+  /** A sound chip's own channel, rather than the speaker, a DAC or speech. */
+  readonly chip: boolean;
+}
+
 export interface Machine {
   readonly kind: MachineKind;
   readonly model: MachineModel;
@@ -99,6 +107,16 @@ export interface Machine {
   display: IScreenRenderer | null;
   /** Live AudioContext once audio is initialised (drive-sound synth attach). */
   readonly audioContext: AudioContext | null;
+  /** The live node carrying the machine's own sound before the volume control,
+   *  for the UI to listen in on. Null until audio is initialised. */
+  readonly audioOutput: AudioNode | null;
+  /** Have `audioOutput` carry each sound channel separately on its second output
+   *  (a chip's voices, the speaker, …) as well as the mix on its first. */
+  splitAudioChannels(on: boolean): void;
+  /** The channels that output carries once split, in order. Empty where the
+   *  machine or browser cannot. The same array until they change, as when a
+   *  sound cartridge goes in. */
+  readonly audioChannels: readonly AudioChannel[];
 
   /** RGBA frame buffer the machine renders into. */
   readonly pixels: Uint8Array;

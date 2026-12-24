@@ -18,6 +18,7 @@
  * description of the chip; the code is not derived from it.
  */
 
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StereoAudioSource } from '@/machines/shared/audio-mixer.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
@@ -116,6 +117,7 @@ export class Dave implements StereoAudioSource {
   // ── Mixer ───────────────────────────────────────────────────────────────
   readonly left = new Uint8Array(4);
   readonly right = new Uint8Array(4);
+  readonly channels = new ChannelQueue(['TONE 0', 'TONE 1', 'TONE 2', 'NOISE']);
   private dacLeft = false;
   private dacRight = false;
   private sumL = 0; private sumR = 0; private sumN = 0;
@@ -365,6 +367,15 @@ export class Dave implements StereoAudioSource {
     else for (let ch = 0; ch < 4; ch++) if (out[ch]) l += this.left[ch];
     if (this.dacRight) r = this.right[0] << 2;
     else for (let ch = 0; ch < 4; ch++) if (out[ch]) r += this.right[ch];
+    if (this.channels.on) {
+      // Each at its louder side; channel 0's volumes are the sample in DAC mode.
+      for (let ch = 0; ch < 4; ch++) {
+        const left = this.dacLeft ? (ch === 0 ? l : 0) : out[ch] ? this.left[ch] : 0;
+        const right = this.dacRight ? (ch === 0 ? r : 0) : out[ch] ? this.right[ch] : 0;
+        this.channels.add(ch, Math.max(left, right));
+      }
+      this.channels.weigh(1);
+    }
     this.sumL += l;
     this.sumR += r;
     this.sumN++;
@@ -395,6 +406,7 @@ export class Dave implements StereoAudioSource {
     const l = this.sumL / (n * FULL_SCALE);
     const r = this.sumR / (n * FULL_SCALE);
     this.sumL = this.sumR = this.sumN = 0;
+    if (this.channels.on) this.channels.store(0, 1 / FULL_SCALE);
     this.level = l > r ? l : r;
     // Raw: the mixer's DC blocker centres it.
     return { left: l, right: r };

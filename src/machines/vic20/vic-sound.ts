@@ -33,6 +33,7 @@
  * `generateSampleStereo`.
  */
 
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 const SAMPLE_BUFFER = 8192;
@@ -56,6 +57,7 @@ export class VicSound {
   private sum = 0;
   private sumCount = 0;
   private readonly samples = new Float32Array(SAMPLE_BUFFER);
+  readonly channels = new ChannelQueue(['BASS', 'ALTO', 'SOPRANO', 'NOISE'], SAMPLE_BUFFER);
   private sampleHead = 0;
   private sampleCount = 0;
   private lastSample = 0;
@@ -115,6 +117,13 @@ export class VicSound {
     return (vol / 15) * (1 + sum) / 5;
   }
 
+  /** Each voice's share of {@link level}, the volume's own level split evenly. */
+  private tapChannels(): void {
+    const volume = (this.regs[14] & 0x0F) / 15;
+    for (let v = 0; v < 4; v++) this.channels.add(v, volume * (0.25 + this.voiceBit(v)) / 5);
+    this.channels.weigh(1);
+  }
+
   /** Run the chip to cycle `t`. */
   advanceTo(t: number): void {
     let n = Math.floor(t - this.now);
@@ -135,6 +144,7 @@ export class VicSound {
       n--;
       if (!this.audible) continue;
       this.sum += this.level();
+      if (this.channels.on) this.tapChannels();
       this.sumCount++;
       if (--this.sampleLeft <= 0) {
         this.sampleLeft += this.cyclesPerSample;
@@ -147,7 +157,9 @@ export class VicSound {
 
   private emit(v: number): void {
     if (this.sampleCount >= SAMPLE_BUFFER) return;
-    this.samples[(this.sampleHead + this.sampleCount) % SAMPLE_BUFFER] = v;
+    const slot = (this.sampleHead + this.sampleCount) % SAMPLE_BUFFER;
+    this.samples[slot] = v;
+    if (this.channels.on) this.channels.store(slot, 1);
     this.sampleCount++;
   }
 
@@ -155,6 +167,7 @@ export class VicSound {
   generateSampleStereo(): { left: number; right: number } {
     if (this.sampleCount > 0) {
       this.lastSample = this.samples[this.sampleHead];
+      this.channels.take(this.sampleHead);
       this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
       this.sampleCount--;
     }

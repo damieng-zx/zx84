@@ -4,9 +4,19 @@
 
 import { createSignal } from 'solid-js';
 
+/** Where a docked pane sits: a sidebar, or the centre column below the keyboard. */
+export type PaneColumn = 'left' | 'right' | 'center';
+
 export interface PanePosition {
   id: string;
-  sidebar: 'left' | 'right';
+  sidebar: PaneColumn;
+}
+
+/** Panes that can use the centre column's width; the rest stay in the sidebars. */
+const CENTER_PANES = new Set<string>(['analyzer-panel']);
+
+export function canDockIn(id: string, column: PaneColumn): boolean {
+  return column !== 'center' || CENTER_PANES.has(id);
 }
 
 /**
@@ -62,6 +72,7 @@ export const PANE_LABELS: Record<string, string> = {
   'microdrive-panel': 'Microdrives',
   'tape-panel': 'Tape',
   'sound-panel': 'Sound',
+  'analyzer-panel': 'Spectrum Analyzer',
   'display-pane': 'Display',
   'monitor-pane': 'Monitor',
   'joystick-panel': 'Joysticks',
@@ -104,6 +115,7 @@ export const PANE_GROUPS: Record<string, string> = {
   'display-pane': 'Audio-Visual',
   'monitor-pane': 'Audio-Visual',
   'sound-panel': 'Audio-Visual',
+  'analyzer-panel': 'Audio-Visual',
   'hardware-panel': 'System',
   'peripherals-panel': 'System',
   'snapshot-panel': 'System',
@@ -147,6 +159,8 @@ const DEFAULT_ORDER: PanePosition[] = [
   { id: 'disasm-panel', sidebar: 'right' },
   { id: 'memory-panel', sidebar: 'right' },
   { id: 'text-panel', sidebar: 'right' },
+  // Centre column, below the keyboard.
+  { id: 'analyzer-panel', sidebar: 'center' },
 ];
 
 // Panes that depend on machine-specific memory layouts/peripherals and are
@@ -165,12 +179,15 @@ function loadPaneOrder(): PanePosition[] {
       const savedIds = new Set(saved.map(p => p.id));
       const merged = saved.filter(p => defaultIds.has(p.id));
       // A pane added since the layout was saved goes in after the pane it
-      // follows by default (on that pane's side), not at the very end.
+      // follows by default (on that pane's side), not at the very end. Sides are
+      // only inherited between the sidebars: the centre is not for every pane.
       DEFAULT_ORDER.forEach((def, i) => {
         if (savedIds.has(def.id)) return;
         const before = i > 0 ? merged.findIndex(p => p.id === DEFAULT_ORDER[i - 1].id) : -1;
         if (before < 0) { merged.push(def); return; }
-        merged.splice(before + 1, 0, { ...def, sidebar: merged[before].sidebar });
+        const beside = merged[before].sidebar;
+        const sidebar = def.sidebar === 'center' || beside === 'center' ? def.sidebar : beside;
+        merged.splice(before + 1, 0, { ...def, sidebar });
       });
       return merged;
     }
@@ -178,7 +195,7 @@ function loadPaneOrder(): PanePosition[] {
   return [...DEFAULT_ORDER];
 }
 
-const DEFAULT_COLLAPSED = new Set<string>(['sound-panel', 'mouse-panel']);
+const DEFAULT_COLLAPSED = new Set<string>(['sound-panel', 'analyzer-panel', 'mouse-panel']);
 
 function loadCollapsed(): Set<string> {
   try {
@@ -374,7 +391,7 @@ export function orderedResetEntries(): ResetEntry[] {
   return [...resetEntries()].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
 
-export function movePaneTo(paneId: string, targetSidebar: 'left' | 'right', beforeId: string | null): void {
+export function movePaneTo(paneId: string, targetSidebar: PaneColumn, beforeId: string | null): void {
   const order = paneOrder().filter(p => p.id !== paneId);
   const entry: PanePosition = { id: paneId, sidebar: targetSidebar };
 

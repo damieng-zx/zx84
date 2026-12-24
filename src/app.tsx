@@ -4,7 +4,7 @@
 
 import { onMount, onCleanup, createEffect, createSignal, Show, type JSX } from 'solid-js';
 import { cssDisplayScale } from '@/state/display-state.ts';
-import { Sidebar } from '@/ui/components/Sidebar.tsx';
+import { Sidebar, paneDropZone } from '@/ui/components/Sidebar.tsx';
 import { Screen } from '@/ui/components/Screen.tsx';
 import { StatusBar } from '@/ui/components/StatusBar.tsx';
 import { Tooltip } from '@/ui/components/Tooltip.tsx';
@@ -16,6 +16,7 @@ import { RomPane } from '@/ui/panes/RomPane.tsx';
 import { JoystickPane } from '@/ui/panes/JoystickPane.tsx';
 import { MousePane } from '@/ui/panes/MousePane.tsx';
 import { SoundPane } from '@/ui/panes/SoundPane.tsx';
+import { SpectrumAnalyzerPane } from '@/ui/panes/SpectrumAnalyzerPane.tsx';
 import { DisplayPane } from '@/ui/panes/DisplayPane.tsx';
 import { MonitorPane } from '@/ui/panes/MonitorPane.tsx';
 import { FontPane } from '@/ui/panes/FontPane.tsx';
@@ -34,7 +35,7 @@ import { PeripheralsPane } from '@/ui/panes/PeripheralsPane.tsx';
 
 import { machineUi } from '@/ui/machine-ui.ts';
 import { machineCaps, machineKind } from '@/state/machine-caps.ts';
-import { paneOrder, isPaneUserHidden } from '@/ui/panes.ts';
+import { paneOrder, isPaneUserHidden, type PaneColumn } from '@/ui/panes.ts';
 import { needsGamepadPolling, scale } from '@/store/settings.ts';
 import { initAudio, init, syncFocusPause } from '@/shell/lifecycle.ts';
 import { loadFile } from '@/shell/media.ts';
@@ -53,6 +54,7 @@ const PANE_COMPONENTS: Record<string, () => JSX.Element> = {
   'joystick-panel': JoystickPane,
   'mouse-panel': MousePane,
   'sound-panel': SoundPane,
+  'analyzer-panel': SpectrumAnalyzerPane,
   'display-pane': DisplayPane,
   'monitor-pane': MonitorPane,
   'font-panel': FontPane,
@@ -68,7 +70,7 @@ const PANE_COMPONENTS: Record<string, () => JSX.Element> = {
   'memory-panel': MemoryPane,
 };
 
-function renderPanes(side: 'left' | 'right') {
+function renderPanes(side: PaneColumn) {
   return () => {
     const order = paneOrder();
     const hidden = machineCaps().hiddenPanes;
@@ -92,6 +94,8 @@ const inputController = new InputController();
 export function App() {
   const leftPanes = renderPanes('left');
   const rightPanes = renderPanes('right');
+  const centerPanes = renderPanes('center');
+  let centerPanesRef!: HTMLDivElement;
   const [isDragging, setIsDragging] = createSignal(false);
 
   // Register global keyboard/audio/drag-drop handlers
@@ -214,7 +218,7 @@ export function App() {
         {leftPanes()}
       </Sidebar>
 
-      <div id="main">
+      <div id="main" {...paneDropZone('center', () => centerPanesRef)}>
         <Screen />
         <StatusBar />
         {/* The on-screen keyboard is a per-machine UI contribution (only the
@@ -222,6 +226,9 @@ export function App() {
         <Show when={!isPaneUserHidden('keyboard-panel') && machineUi(machineKind()).Keyboard} keyed>
           {(Keyboard) => <Keyboard />}
         </Show>
+        <div id="center-panes" ref={centerPanesRef}>
+          {centerPanes()}
+        </div>
         <div id="diag"><div id="diag-header" /></div>
       </div>
 

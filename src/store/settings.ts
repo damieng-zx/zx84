@@ -83,6 +83,16 @@ export const SETTINGS = {
   'dac-volume': { def: '100', pane: 'sound', kind: 'number' },
   'c64-sid': { def: '6581', pane: 'sound', kind: 'string' },
 
+  // ── analyzer
+  'analyzer-style': { def: 'sonySeq711', pane: 'analyzer', kind: 'string' },
+  'analyzer-channels': { def: 'stereo', pane: 'analyzer', kind: 'string' },
+  'analyzer-labels': { def: 'on', pane: 'analyzer', kind: 'bool' },
+  'analyzer-peaks': { def: 'on', pane: 'analyzer', kind: 'bool' },
+  'analyzer-mirror': { def: 'none', pane: 'analyzer', kind: 'string' },
+  'analyzer-glow': { def: '10', pane: 'analyzer', kind: 'number' },
+  'analyzer-boost': { def: '1.1', pane: 'analyzer', kind: 'number' },
+  'analyzer-gain': { def: '1', pane: 'analyzer', kind: 'number' },
+
   // ── joystick
   'joy-p1': { def: 'kempston', pane: 'joystick', kind: 'string' },
   'joy-p2': { def: 'sinclair2', pane: 'joystick', kind: 'string' },
@@ -331,6 +341,22 @@ export const DEVICE_VOLUMES: Readonly<Record<string, readonly [() => number, (v:
   'scc-volume': [sccVolume, setSccVolume],
   'dac-volume': [dacVolume, setDacVolume],
 };
+
+// ── Spectrum analyzer settings ──────────────────────────────────────────
+
+/** Style id (see ui/analyzer/styles.ts). */
+export const [analyzerStyleId, setAnalyzerStyleId] = setting('analyzer-style', savedText('analyzer-style'));
+/** 'stereo', 'mono', 'chip' (bars for each of the sound chip's channels) or 'all'
+ *  (and for the beeper and anything else). See ui/analyzer/channels.ts. */
+export const [analyzerChannels, setAnalyzerChannels] = setting('analyzer-channels', savedText('analyzer-channels'));
+export const [analyzerLabels, setAnalyzerLabels] = setting('analyzer-labels', savedFlag('analyzer-labels'));
+export const [analyzerPeaks, setAnalyzerPeaks] = setting('analyzer-peaks', savedFlag('analyzer-peaks'));
+/** Which channels run high to low: 'none', 'left', 'right' or 'both'. */
+export const [analyzerMirror, setAnalyzerMirror] = setting('analyzer-mirror', savedText('analyzer-mirror'));
+export const [analyzerGlow, setAnalyzerGlow] = setting('analyzer-glow', savedNumber('analyzer-glow'));
+/** Treble lift in dB per octave. */
+export const [analyzerBoost, setAnalyzerBoost] = setting('analyzer-boost', savedNumber('analyzer-boost'));
+export const [analyzerGain, setAnalyzerGain] = setting('analyzer-gain', savedNumber('analyzer-gain'));
 
 // ── Joystick settings ───────────────────────────────────────────────────
 

@@ -29,6 +29,7 @@
  * Both ROMs (the µSpeech's 2 KB and the SP0256-AL2's 2 KB) are external images.
  */
 
+import type { ChannelTap } from '@/cores/channel-tap.ts';
 import { Sp0256, SP0256_CLOCKS_PER_SAMPLE, SP0256_NOMINAL_CLOCK } from '@/cores/sp0256.ts';
 import type { SpectrumMemory } from '@/machines/spectrum/memory.ts';
 
@@ -192,6 +193,11 @@ export class CurrahUSpeech {
     } while (this.phase >= this.tStatesPerChipSample);
     this.sync(memory);
   }
+
+  readonly channels: ChannelTap = {
+    names: ['SPEECH'], aside: true, on: false,
+    read: (out, at) => { out[at] = this.lp * OUTPUT_GAIN; },
+  };
 
   /** Next output sample at the audio rate: interpolated, then low-passed. */
   generateSampleMono(): number {

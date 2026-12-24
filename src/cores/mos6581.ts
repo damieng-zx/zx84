@@ -33,6 +33,7 @@
  * volume alone is audible — the 6581 effect sampled-sound players rely on.
  */
 
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
 /** Measured 6581 filter cutoff (FC register value → Hz), interpolated below. */
@@ -285,6 +286,9 @@ class SidVoice {
   }
 }
 
+/** The state-variable filter's integrators. */
+interface FilterState { ic1: number; ic2: number }
+
 export class Mos6581 {
   readonly voices = [new SidVoice(), new SidVoice(), new SidVoice()];
   /** Filter cutoff (11 bits), resonance (4 bits), routing and mode/volume. */
@@ -313,9 +317,12 @@ export class Mos6581 {
   private sumFilt = 0;
   private sumDirect = 0;
   private sumCount = 0;
-  // State-variable filter integrators.
-  private ic1 = 0;
-  private ic2 = 0;
+  private readonly main: FilterState = { ic1: 0, ic2: 0 };
+
+  /** The voices, each through a filter of its own as the chip has only one. */
+  readonly channels = new ChannelQueue(['VOICE 1', 'VOICE 2', 'VOICE 3'], SAMPLE_BUFFER);
+  private readonly voiceSum = new Float64Array(3);
+  private readonly voiceFilter: readonly FilterState[] = [0, 1, 2].map(() => ({ ic1: 0, ic2: 0 }));
   private filterK = 1;
   private tune: SidTuning = TUNING['6581'];
   private chip: SidModel = '6581';
@@ -338,7 +345,7 @@ export class Mos6581 {
     this.resFilt = 0;
     this.modeVol = 0;
     this.bus = 0;
-    this.ic1 = this.ic2 = 0;
+    this.clearFilters();
     this.sumFilt = this.sumDirect = 0;
     this.sumCount = 0;
     this.sampleCount = 0;
@@ -365,7 +372,7 @@ export class Mos6581 {
     if (model === this.chip) return;
     this.chip = model;
     this.tune = TUNING[model];
-    this.ic1 = this.ic2 = 0;
+    this.clearFilters();
     this.updateFilter();
   }
 
@@ -441,8 +448,10 @@ export class Mos6581 {
     const route = this.resFilt;
     const voice3Off = (this.modeVol & 0x80) !== 0 && (route & 4) === 0;
     const e0 = v0.envLevel, e1 = v1.envLevel, e2 = v2.envLevel;
+    const split = this.channels.on;
     let filt = 0;
     let direct = 0;
+    let s0 = 0, s1 = 0, s2 = 0;
     for (let c = 0; c < n; c++) {
       // Accumulators, noise clocks and MSB edges first, then sync, so every
       // voice sees its source's edge from this same clock.
@@ -466,7 +475,9 @@ export class Mos6581 {
       if ((route & 1) !== 0) filt += o0; else direct += o0;
       if ((route & 2) !== 0) filt += o1; else direct += o1;
       if ((route & 4) !== 0) filt += o2; else if (!voice3Off) direct += o2;
+      if (split) { s0 += o0; s1 += o1; s2 += o2; }
     }
+    if (split) { this.voiceSum[0] += s0; this.voiceSum[1] += s1; this.voiceSum[2] += s2; }
     this.sumFilt += filt;
     this.sumDirect += direct;
     this.sumCount += n;
@@ -490,33 +501,59 @@ export class Mos6581 {
     const a1 = 1 / (1 + g * (g + k));
     const a2 = g * a1;
     const a3 = g * a2;
+    const filtered = this.filter(this.main, filtIn, a1, a2, a3);
+
+    const volume = (this.modeVol & 0x0F) / 15;
+    const out = (filtered + direct + tune.mixerDc) * volume * OUTPUT_GAIN;
+    if (this.sampleCount === SAMPLE_BUFFER) {
+      this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
+      this.sampleCount--;
+    }
+    const slot = (this.sampleHead + this.sampleCount) % SAMPLE_BUFFER;
+    this.samples[slot] = out;
+    this.sampleCount++;
+
+    if (!this.channels.on) return;
+    const voice3Off = (this.modeVol & 0x80) !== 0 && (this.resFilt & 4) === 0;
+    for (let i = 0; i < 3; i++) {
+      const level = this.voiceSum[i] / count / VOICE_FULL;
+      const heard = (this.resFilt & (1 << i)) !== 0 ? this.filter(this.voiceFilter[i], level, a1, a2, a3)
+        : i === 2 && voice3Off ? 0 : level;
+      // The mixer's DC is shared out, so sound played on the volume shows too.
+      this.channels.add(i, (heard + tune.mixerDc / 3) * volume);
+    }
+    this.channels.weigh(1);
+    this.channels.store(slot, OUTPUT_GAIN);
+    this.voiceSum.fill(0);
+  }
+
+  /** Run one sample through a filter, twice over, and mix the modes selected. */
+  private filter(state: FilterState, input: number, a1: number, a2: number, a3: number): number {
+    const { sat } = this.tune;
     let v1 = 0, v2 = 0;
     for (let os = 0; os < 2; os++) {
-      const v3 = filtIn - this.ic2;
-      v1 = a1 * this.ic1 + a2 * v3;
-      v2 = this.ic2 + a2 * this.ic1 + a3 * v3;
-      if (tune.sat > 0) {
-        this.ic1 = tune.sat * Math.tanh((2 * v1 - this.ic1) / tune.sat);
-        this.ic2 = tune.sat * Math.tanh((2 * v2 - this.ic2) / tune.sat);
+      const v3 = input - state.ic2;
+      v1 = a1 * state.ic1 + a2 * v3;
+      v2 = state.ic2 + a2 * state.ic1 + a3 * v3;
+      if (sat > 0) {
+        state.ic1 = sat * Math.tanh((2 * v1 - state.ic1) / sat);
+        state.ic2 = sat * Math.tanh((2 * v2 - state.ic2) / sat);
       } else {
-        this.ic1 = 2 * v1 - this.ic1;
-        this.ic2 = 2 * v2 - this.ic2;
+        state.ic1 = 2 * v1 - state.ic1;
+        state.ic2 = 2 * v2 - state.ic2;
       }
     }
     const mode = this.modeVol;
     let filtered = 0;
     if ((mode & 0x10) !== 0) filtered += v2;
     if ((mode & 0x20) !== 0) filtered += v1;
-    if ((mode & 0x40) !== 0) filtered += filtIn - k * v1 - v2;
+    if ((mode & 0x40) !== 0) filtered += input - this.filterK * v1 - v2;
+    return filtered;
+  }
 
-    const volume = (mode & 0x0F) / 15;
-    const out = (filtered + direct + tune.mixerDc) * volume * OUTPUT_GAIN;
-    if (this.sampleCount === SAMPLE_BUFFER) {
-      this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
-      this.sampleCount--;
-    }
-    this.samples[(this.sampleHead + this.sampleCount) % SAMPLE_BUFFER] = out;
-    this.sampleCount++;
+  private clearFilters(): void {
+    for (const f of [this.main, ...this.voiceFilter]) f.ic1 = f.ic2 = 0;
+    this.voiceSum.fill(0);
   }
 
   /** Clock `n` cycles without output: oscillators by arithmetic, noise by
@@ -541,6 +578,7 @@ export class Mos6581 {
   generateSampleStereo(): { left: number; right: number } {
     if (this.sampleCount > 0) {
       this.lastSample = this.samples[this.sampleHead];
+      this.channels.take(this.sampleHead);
       this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
       this.sampleCount--;
     }
@@ -563,7 +601,7 @@ export class Mos6581 {
     for (const v of this.voices) v.loadState(r);
     this.cutoff = r.u16() & 0x7FF; this.resFilt = r.u8(); this.modeVol = r.u8(); this.bus = r.u8();
     this.now = r.f64();
-    this.ic1 = this.ic2 = 0;
+    this.clearFilters();
     this.sumFilt = this.sumDirect = 0;
     this.sumCount = 0;
     this.sampleCount = 0;

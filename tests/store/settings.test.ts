@@ -212,7 +212,7 @@ describe('settings — the catalogue matches the signals', () => {
     const panes = new Set(Object.values(s.SETTINGS).map(d => d.pane));
     // The panes call resetSettingsGroup with these names; a rename on either
     // side would otherwise silently leave a Reset button doing nothing.
-    for (const pane of ['display', 'monitor', 'sound', 'joystick', 'text', 'drive', 'tape', 'hardware', 'font']) {
+    for (const pane of ['display', 'monitor', 'sound', 'analyzer', 'joystick', 'text', 'drive', 'tape', 'hardware', 'font']) {
       expect(panes.has(pane), `no setting belongs to the '${pane}' reset group`).toBe(true);
     }
   });
