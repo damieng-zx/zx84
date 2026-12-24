@@ -310,8 +310,8 @@ export const [crossTalk, setCrossTalk] = setting('cross-talk', savedNumber('cros
 export const [chromaNoise, setChromaNoise] = setting('chroma-noise', savedNumber('chroma-noise'));
 export const [ghosting, setGhosting] = setting('ghosting', savedNumber('ghosting'));
 export const [detune, setDetune] = setting('detune', savedNumber('detune'));
-// Browsers may have saved an upscaler that is no longer offered: HQ2x to
-// HQ4x (1 to 3) and the SAA5050 rounding (6).
+// What browsers may have saved that is no longer offered: HQ2x to HQ4x, and the
+// SAA5050 rounding.
 const DROPPED_UPSCALERS = [1, 2, 3, 6];
 const savedScalingMode = savedNumber('scaling-mode');
 export const [scalingMode, setScalingMode] = setting('scaling-mode', DROPPED_UPSCALERS.includes(savedScalingMode) ? 0 : savedScalingMode);

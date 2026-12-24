@@ -98,7 +98,7 @@ describe('settings — saved upscaler', () => {
     expect((await load()).scalingMode()).toBe(0);
   });
 
-  it.each(['4', '5'])('one that is still offered (%s) is kept', async saved => {
+  it.each(['4', '5', '7', '8', '9'])('one that is still offered (%s) is kept', async saved => {
     storage.store.set('zx84-scaling-mode', saved);
     expect((await load()).scalingMode()).toBe(Number(saved));
   });

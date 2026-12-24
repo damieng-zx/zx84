@@ -80,6 +80,7 @@ export function buildSettingsView(): SettingsView {
 function screenLook(ntsc: boolean): ScreenLook {
   return {
     scalingMode: settings.scalingMode(),
+    colorBlock: machine?.descriptor.screen.colorBlock ?? null,
     brightness: settings.brightness() / 50,
     contrast: settings.contrast() / 50,
     saturation: settings.saturation() / 50,

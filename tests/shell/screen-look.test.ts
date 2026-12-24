@@ -6,7 +6,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const setLook = vi.fn();
-const machine = { refreshHz: 50, display: { setLook } };
+const machine = {
+  refreshHz: 50, display: { setLook },
+  descriptor: { screen: {} as { colorBlock?: readonly [number, number] } },
+};
 vi.mock('@/shell/context.ts', () => ({ get machine() { return machine; } }));
 
 import * as s from '@/store/settings.ts';
@@ -40,6 +43,13 @@ describe('screen look', () => {
       const changed = (Object.keys(after) as (keyof ScreenLook)[]).filter(k => after[k] !== before[k]);
       expect(changed, field).toEqual([field]);
     }
+  });
+
+  it('the machine says what blocks its colours come in, if they do', () => {
+    expect(look().colorBlock).toBeNull();
+    machine.descriptor.screen.colorBlock = [8, 8];
+    expect(look().colorBlock).toEqual([8, 8]);
+    delete machine.descriptor.screen.colorBlock;
   });
 
   it('a flat tube is flat whatever its curvature slider was left at', () => {
