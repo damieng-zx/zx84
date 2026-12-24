@@ -21,6 +21,9 @@
  * itself is tagged Pentagon or Scorpion: ZXDB files hundreds of unrelated
  * Russian disk dumps under plain 48K/128K, which are not the clones' titles.
  * Books/hardware/magazines fall out naturally — they have no such download.
+ * Titles whose distribution is denied (availabletype D, or S = still for sale) are
+ * listed too, with their details and screen but never a file link: `x` marks them,
+ * and the client shows them as not playable.
  * Screens: one native .scr (or a raster) per entry in `s`, and separately one
  * multicolour .mlt in `sm` (a bitmap plus an attribute per 8x1 line, used by
  * Timex hi-colour programs and by ordinary games with multicolour effects). They
@@ -67,6 +70,7 @@ const MT_TC2048 = 11;
 const MT_TC2048_TX2068 = 13;
 // Timex Tx2068-only entries: read for their TC2048-tagged files, nothing else.
 const MT_TX2068 = 12;
+const MT_NEXT = 27;
 const isTimexMt = (mt: number | null | undefined): boolean => mt === MT_TC2048 || mt === MT_TC2048_TX2068;
 // RawGame.c bits: which clone(s) the entry (or one of its files) is tagged for.
 const CLONE_PENTAGON = 1;
@@ -75,7 +79,7 @@ const OUT_DIR = resolve(HERE, 'out');
 
 // ── Row shapes ────────────────────────────────────────────────────────────
 
-interface MetaRow { id: number; title: string; year: number | null; genre: string | null; publisher: string | null; mt: number | null; }
+interface MetaRow { id: number; title: string; year: number | null; genre: string | null; publisher: string | null; mt: number | null; avail: string; }
 interface DownRow { id: number; link: string; ft: number; mt: number | null; emt: number | null; rel: number | null; lang: string | null; }
 
 // Compact output schema — keep in sync with src/library/catalog.ts. Each media
@@ -100,7 +104,9 @@ interface RawGame {
   n?: string;                 // 48K snapshot
   nk?: string;                // 128K snapshot
   r?: string;                 // Interface 2 ROM cartridge (16K/48K only)
+  x?: DeniedClass;            // distribution denied: no media slots, this is the smallest machine it runs on
 }
+type DeniedClass = 16 | 48 | 128 | 3;   // 3 = +3 only
 interface RawCatalog { genres: string[]; publishers: string[]; games: RawGame[]; }
 
 /**
@@ -115,6 +121,14 @@ function nativeBucket(mt: number | null | undefined): '16' | '48' | '128' {
     case 4: case 5: case 7: case 8: case 9: case 10: case 14: case 15: case 27: return '128';
     default: return '48';
   }
+}
+
+/** The smallest machine a denied title runs on, from its entry's machinetype_id. It
+ *  has no files to tell the client that. A 48K/128K dual (4) counts as 48K. */
+function deniedClass(mt: number | null): DeniedClass {
+  if (mt === 4) return 48;
+  if (mt === 8 || mt === 9) return 3;
+  return Number(nativeBucket(mt)) as DeniedClass;
 }
 
 // Snapshot format preference: .szx (3) > .z80 (2) > .sna (1); 0 = not a snapshot.
@@ -177,14 +191,15 @@ function main(): void {
   // Entry metadata: original release (release_seq 0), first publisher, genre.
   const meta = db.prepare(
     `SELECT e.id AS id, e.title AS title, r.release_year AS year,
-            g.text AS genre, l.name AS publisher, e.machinetype_id AS mt
+            g.text AS genre, l.name AS publisher, e.machinetype_id AS mt,
+            e.availabletype_id AS avail
        FROM entries e
        JOIN machinetypes m   ON m.id = e.machinetype_id AND (m.text LIKE ? OR m.id IN (?, ?, ?, ?, ?))
   LEFT JOIN releases r        ON r.entry_id = e.id AND r.release_seq = 0
   LEFT JOIN publishers p      ON p.entry_id = e.id AND p.release_seq = 0 AND p.publisher_seq = 1
   LEFT JOIN labels l          ON l.id = p.label_id
   LEFT JOIN genretypes g      ON g.id = e.genretype_id
-      WHERE e.availabletype_id = 'A'
+      WHERE e.availabletype_id IN ('A', 'D', 'S')
         AND e.is_xrated = 0`,
   ).all(MACHINE_LIKE, MT_PENTAGON, MT_SCORPION, MT_TC2048, MT_TC2048_TX2068, MT_TX2068) as unknown as MetaRow[];
 
@@ -195,13 +210,13 @@ function main(): void {
   // 16K/48K only), and screen images (filetype 1 = loading, 2 = running) —
   // either a native .scr dump or a raster .gif/.png/.jpg. SQLite has no built-in
   // REGEXP, so match by suffix with LOWER()+LIKE. One entry may have several
-  // — we dedupe in JS below.
+  // — we dedupe in JS below. A denied entry yields its screens only.
   const downs = db.prepare(
     `SELECT d.entry_id AS id, d.file_link AS link, d.filetype_id AS ft, d.machinetype_id AS mt, e.machinetype_id AS emt, d.release_seq AS rel, d.language_id AS lang
        FROM downloads d
        JOIN entries e        ON e.id = d.entry_id
        JOIN machinetypes m   ON m.id = e.machinetype_id AND (m.text LIKE ? OR m.id IN (?, ?, ?, ?, ?))
-      WHERE e.availabletype_id = 'A'
+      WHERE (e.availabletype_id = 'A' OR (e.availabletype_id IN ('D', 'S') AND d.filetype_id IN (1, 2)))
         AND ( (d.filetype_id = 8  AND (LOWER(d.file_link) LIKE '%.tzx.zip' OR LOWER(d.file_link) LIKE '%.tap.zip'))
             OR (d.filetype_id = 11 AND LOWER(d.file_link) LIKE '%.dsk.zip')
             OR LOWER(d.file_link) LIKE '%.mgt.zip' OR LOWER(d.file_link) LIKE '%.img.zip'
@@ -348,19 +363,31 @@ function main(): void {
 
   const games: RawGame[] = [];
   for (const row of meta) {
-    const f = files.get(row.id);
+    const denied = row.avail !== 'A';
+    // Nothing here emulates a Next or a TS2068, so their denied titles are left out.
+    if (denied && (row.mt === MT_NEXT || row.mt === MT_TX2068)) continue;
+    const f = files.get(row.id) ?? (denied ? { disks: [], clones: 0 } : undefined);
     if (!f) continue;
     const { d, ds } = resolveDisks(f.disks);
     const hasMedia = !!(f.tape16 || f.tape48 || f.tape128 || f.tapeTx || d || f.beta || f.mgt48 || f.mgt128 || f.microdrive48 || f.microdrive128);
     const hasRom = !!f.rom;
     const hasSnap = !!(f.snap16 || f.snap48 || f.snap128 || f.snapTx);
-    if (!hasMedia && !hasRom && !hasSnap) continue;      // no playable file → skip
+    if (!denied && !hasMedia && !hasRom && !hasSnap) continue;   // no playable file → skip
     const g: RawGame = { i: row.id, t: row.title };
     if (row.year) g.y = row.year;
     const gi = intern(row.genre, genres, genreIdx);
     if (gi !== undefined) g.g = gi;
     const pi = intern(row.publisher, publishers, pubIdx);
     if (pi !== undefined) g.p = pi;
+    if (denied) {
+      g.x = deniedClass(row.mt);
+      if (f.screen) g.s = f.screen;
+      if (f.screenMlt) g.sm = f.screenMlt;
+      if (row.mt === MT_PENTAGON) g.c = CLONE_PENTAGON;
+      else if (row.mt === MT_SCORPION) g.c = CLONE_SCORPION;
+      games.push(g);
+      continue;
+    }
     if (f.tape16) g.a = f.tape16.link;
     if (f.tape48) g.f = f.tape48.link;
     if (f.tape128) g.k = f.tape128.link;
@@ -402,6 +429,7 @@ function main(): void {
 
   const mb = (n: number) => (n / 1024 / 1024).toFixed(2);
   console.log(`games:      ${games.length}`);
+  console.log(`distribution denied: ${games.filter(g => g.x).length}   with a screen: ${games.filter(g => g.x && (g.s || g.sm)).length}`);
   console.log(`with screen:${games.filter(g => g.s).length}   with multicolour .mlt screen: ${games.filter(g => g.sm).length}   .mlt only (no other screen): ${games.filter(g => g.sm && !g.s).length}`);
   console.log(`tapes 16/48/128: ${games.filter(g => g.a).length} / ${games.filter(g => g.f).length} / ${games.filter(g => g.k).length}`);
   console.log(`+3 disks: ${games.filter(g => g.d).length}   MGT 48/128: ${games.filter(g => g.m).length} / ${games.filter(g => g.mk).length}   microdrive 48/128: ${games.filter(g => g.u).length} / ${games.filter(g => g.uk).length}`);

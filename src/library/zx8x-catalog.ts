@@ -9,7 +9,10 @@ export interface RawZx8xGame {
   y?: number;
   g?: number;
   p?: number;
-  f: string;
+  /** Program file_link. Absent when distribution is denied. */
+  f?: string;
+  /** 1 when the owner denied distribution: listed, but with no file to play. */
+  d?: 1;
   s?: string;
   /** Required RAM in KB, taken from ZXDB's machine type. */
   r?: number;
@@ -34,7 +37,9 @@ export interface Zx8xGame {
   year: number | null;
   genre: string;
   publisher: string;
+  /** '' when distribution is denied. */
   file: string;
+  denied: boolean;
   screen: string;
   ramKb: number | null;
   hiRes: Zx81HiResMode | null;
@@ -68,7 +73,8 @@ export function resolveZx8xGame(raw: RawZx8xGame, catalog: RawZx8xCatalog): Zx8x
     year: raw.y ?? null,
     genre: raw.g === undefined ? '' : catalog.genres[raw.g] ?? '',
     publisher: raw.p === undefined ? '' : catalog.publishers[raw.p] ?? '',
-    file: raw.f,
+    file: raw.f ?? '',
+    denied: raw.d === 1,
     screen: raw.s ?? '',
     ramKb: raw.r ?? override?.ramKb ?? null,
     hiRes: hiResCode === 's' ? 'software'
