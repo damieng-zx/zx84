@@ -75,13 +75,14 @@ export const FRAG_TUBE = FRAG_HEAD + `
 
   vec3 cdf(vec3 z) { return 0.5 + 0.5 * tanh(0.851 * z); }
 
-  vec3 beam(vec2 uv, float flatY) {
+  vec3 beam(vec2 uv, vec2 flatUv) {
     float pxPerLine = u_out.y / u_lines;
-    float linePos = uv.y * u_lines;
-    float line = floor(linePos);
     // With few pixels to a line, lines that follow the curve beat against the
     // pixel rows. There the beam keeps to the rows and only the picture bends.
-    float f = pxPerLine < 3.0 ? fract(flatY * u_lines) : linePos - line;
+    bool held = pxPerLine < 3.0;
+    float linePos = (held ? flatUv.y : uv.y) * u_lines;
+    float line = floor(linePos);
+    float f = linePos - line;
     // Two pixels to a line: put one on the beam and one on the gap.
     if (abs(pxPerLine - 2.0) < 0.01) f += 0.25;
     float half_ = 0.5 / pxPerLine;
@@ -91,17 +92,27 @@ export const FRAG_TUBE = FRAG_HEAD + `
     // Hold a little back so the brightest lines still show their edges.
     float drive = 1.0 - 0.2 * u_scanlines;
     vec3 sum = vec3(0.0);
+    vec3 plain = vec3(0.0);
     for (int i = -1; i <= 1; i++) {
-      float n = clamp(line + float(i), 0.0, u_lines - 1.0);
+      // Where line i's centre falls on the picture. A line held to the rows is
+      // bent as a whole: were each pixel row bent by itself, a line and the gap
+      // beside it would show different parts of the picture and tear it.
+      float mid = line + float(i) + 0.5;
+      if (held) mid = bend(vec2(flatUv.x, mid / u_lines)).y * u_lines;
+      mid = clamp(mid, 0.5, u_lines - 0.5);
       // An upscaled or interlaced image has detail within the line: stay with
-      // this pixel's own row where that lies inside line n.
-      float row = clamp(uv.y * u_rows, n * rowsPerLine + inset, (n + 1.0) * rowsPerLine - inset);
-      vec3 c = imageAt(uv.x, row) * drive;
+      // this pixel's own row where that lies inside line i.
+      float row = clamp(uv.y * u_rows, (mid - 0.5) * rowsPerLine + inset, (mid + 0.5) * rowsPerLine - inset);
+      vec3 c = imageAt(uv.x, row);
+      if (i == 0) plain = held ? c : imageAt(uv.x, uv.y * u_rows);
+      c *= drive;
       vec3 sigma = max(vec3(tight), 0.4 * c);
       float d = f - 0.5 - float(i);
       sum += c * (cdf((d + half_) / sigma) - cdf((d - half_) / sigma)) / (2.0 * half_);
     }
-    return sum;
+    // The lower half of the range fades the lines in over the plain rows: a
+    // loose beam alone would blur each line into its neighbours.
+    return mix(plain, sum, min(u_scanlines / 0.5, 1.0));
   }
 
   // Concentrate c onto a pattern of transmission m and mean mu, never passing
@@ -145,10 +156,7 @@ export const FRAG_TUBE = FRAG_HEAD + `
 
     vec3 c;
     if (u_scanlines > 0.0 && u_out.y > u_lines) {
-      c = beam(uv, flatUv.y);
-      // The lower half of the range fades the lines in over the plain rows:
-      // a loose beam alone would blur each line into its neighbours.
-      if (u_scanlines < 0.5) c = mix(imageAt(uv.x, uv.y * u_rows), c, u_scanlines / 0.5);
+      c = beam(uv, flatUv);
     } else {
       c = imageAt(uv.x, uv.y * u_rows);
     }
