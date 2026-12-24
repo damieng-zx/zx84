@@ -50,8 +50,10 @@ export interface ColourCarrier {
 }
 
 export interface ScreenLook {
-  /** Upscaler: 0 none, 1 HQx, 4 xBR-lv2, 5 xBR-lv3, 7 Depixelize, 8 ScaleFX/MMPX. */
+  /** Upscaler: 0 none, 1 HQx, 4 xBR-lv2, 5 xBR-lv3, 7 Depixelize, 8 ScaleFX/MMPX, 9 Contour. */
   scalingMode: number;
+  /** The machine's blocks of two colours, which Contour needs; null for none. */
+  colorBlock: readonly [width: number, height: number] | null;
 
   // ── The picture controls on the front of the set
   /** -1..1, 0 neutral. */
@@ -118,7 +120,7 @@ export interface ScreenLook {
 
 /** The emulator's pixels, untouched. */
 export const RAW_LOOK: Readonly<ScreenLook> = {
-  scalingMode: 0,
+  scalingMode: 0, colorBlock: null,
   brightness: 0, contrast: 1, saturation: 1, gamma: 1, phosphor: null,
   signal: 'rgb', ntsc: false, carrier: null, noise: 0, crossTalk: 1, chromaNoise: 0, ghost: 0.2, detune: 0,
   drive: 1, whitePoint: NEUTRAL_KELVIN, blackLevel: 0,

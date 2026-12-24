@@ -206,6 +206,7 @@ export function spectrumDescriptor(
       width: SCREEN_WIDTH * xScale, height: SCREEN_HEIGHT, pixelAspectX: 1 / xScale,
       activeWidth: 256 * xScale, activeHeight: 192,
       borderLeft: SPECTRUM_BORDER * xScale, borderTop: SPECTRUM_BORDER,
+      colorBlock: [8, 8],
     },
     ui: spectrumUi(model),
   };

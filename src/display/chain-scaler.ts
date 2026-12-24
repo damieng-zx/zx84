@@ -42,7 +42,7 @@ export class MmpxScaleFx extends PassScaler {
     this.scaler(first).draw({ ...picture, view: [0, 0, ...picture.size] }, this.between.fbo, w, h, false);
     const [vx, vy, vw, vh] = picture.view;
     this.scaler(second).draw({
-      tex: this.between.tex, fold: { x: 1, y: 1 }, size: [w, h],
+      tex: this.between.tex, fold: { x: 1, y: 1 }, size: [w, h], block: picture.block,
       view: [vx * first, vy * first, vw * first, vh * first],
     }, target, width, height, flip);
   }

@@ -107,7 +107,7 @@ Known models:
 ### Display And Audio
 
 - WebGL2 CRT renderer that models the signal, beam, mask, phosphor and glass in linear light, with a Canvas fallback.
-- Integer scaling plus HQx, xBR and ScaleFX/MMPX upscalers, and Depixelize, which redraws pixels as smooth outlines.
+- Integer scaling plus HQx, xBR and ScaleFX/MMPX upscalers, and Depixelize, which redraws pixels as smooth outlines. Contour, for the Spectrum, follows shapes across colour clash and turns dithering into shading.
 - Scanline accuracy controls, Spectrum rainbow rendering, selectable palettes, border cropping, and CPC pixel-aspect correction.
 - RGB, S-Video, composite and aerial connections, with PAL or NTSC dot crawl and colour bleed computed from the encoded signal.
 - CRT controls for brightness, contrast, saturation, gamma, noise, scanlines, softness, glow, afterglow, gun alignment, masks and dot pitch, grille wires, a rolling bar, and curvature.

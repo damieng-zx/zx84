@@ -24,6 +24,7 @@ import { clampLook, isTubeMask, RAW_LOOK, type ScreenLook } from '@/display/look
 import { buildMaskTile, fittedTriad, PAIRED_TRIAD_PX, pairedStrength } from '@/display/mask-tile.ts';
 import { whitePointGain } from '@/display/white-point.ts';
 import { Program } from '@/display/gl-program.ts';
+import { Contour } from '@/display/contour-scaler.ts';
 import { Depixelizer } from '@/display/depixelizer.ts';
 import { MmpxScaleFx } from '@/display/chain-scaler.ts';
 import type { PassScaler } from '@/display/pass-scaler.ts';
@@ -76,9 +77,11 @@ const UPSCALERS: Readonly<Record<number, Upscaler>> = {
   5: { frag: FRAG_XBR_LV3 },
 };
 /** And those that run their own passes. */
+const CONTOUR = 9;
 const PASS_SCALERS: Readonly<Record<number, (gl: WebGL2RenderingContext) => PassScaler>> = {
   7: gl => new Depixelizer(gl),
   8: gl => new MmpxScaleFx(gl),
+  [CONTOUR]: gl => new Contour(gl),
 };
 
 /** The glow is blurred at a quarter of the output size. */
@@ -354,7 +357,7 @@ export class WebGLRenderer implements IScreenRenderer {
   /** Redraw the source with the chosen upscaler; false when there is none. */
   private drawUpscale(pixels: Uint8Array): boolean {
     const mode = this.look.scalingMode;
-    if (mode === 0) return false;
+    if (mode === 0 || (mode === CONTOUR && !this.look.colorBlock)) return false;
     const fold = pixelFold(pixels, {
       width: this.width, x: this.viewX, y: this.viewY, w: this.viewW, h: this.viewH,
     }, this.pixelAspectX, this.oversample);
@@ -416,6 +419,7 @@ export class WebGLRenderer implements IScreenRenderer {
     this.sizeTarget(this.upscaled, width, height, false);
     scaler.draw({
       tex: this.source.tex, fold, size: [this.width / fold.x, this.height / fold.y],
+      block: this.look.colorBlock,
       view: [this.viewX / fold.x, this.viewY / fold.y, cols, rows],
     }, this.upscaled.fbo, width, height, true);
     return true;

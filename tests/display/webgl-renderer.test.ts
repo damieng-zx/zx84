@@ -77,7 +77,7 @@ function makeMockGL(opts: MockGLOptions = {}) {
     FRAMEBUFFER: 0x8D40, COLOR_ATTACHMENT0: 0x8CE0,
     TEXTURE0: 0x84C0, TEXTURE1: 0x84C1, TEXTURE2: 0x84C2,
     TRIANGLE_STRIP: 0x0005, TRIANGLES: 0x0004, SRGB8_ALPHA8: 0x8C43,
-    R8UI: 0x8232, RGBA8UI: 0x8D7C, RGBA16I: 0x8D88, RGBA32UI: 0x8D70, UNSIGNED_INT: 0x1405, RED_INTEGER: 0x8D94, RGBA_INTEGER: 0x8D99, SHORT: 0x1402,
+    R8UI: 0x8232, RGBA8UI: 0x8D7C, RGBA16I: 0x8D88, RGBA32UI: 0x8D70, RGBA32I: 0x8D82, INT: 0x1404, UNSIGNED_INT: 0x1405, RED_INTEGER: 0x8D94, RGBA_INTEGER: 0x8D99, SHORT: 0x1402,
     UNPACK_COLORSPACE_CONVERSION_WEBGL: 0x9243, BROWSER_DEFAULT_WEBGL: 0x9244, NONE: 0,
 
     // ── buffers ──
@@ -500,6 +500,18 @@ describe('WebGLRenderer upscalers', () => {
     expect(value(second, 'u_view')).toEqual([20, 10, 160, 80]);
     expect(value(second, 'u_size')).toEqual([200, 100]);
     expect(value(second, 'u_flip')).toBe(1);
+  });
+
+  it('Contour needs to know the blocks that colours come in', () => {
+    const { r, frame, look } = makeRenderer(100, 50);
+    r.setScale(5);
+    r.setViewport(10, 5, 80, 40);
+    look({ scalingMode: 9 });
+    expect(names(frame())).toEqual(['signal', 'tube']);
+    look({ scalingMode: 9, colorBlock: [8, 8] });
+    const sizes = frame().filter(d => passName(d) === 'upscale').map(d => d.viewport.slice(2));
+    // Blocks across, the last of them cut short, by lines; then pixels; then the output.
+    expect(sizes).toEqual([[13, 50], [100, 50], [100, 50], [100, 50], [100, 50], [400, 200]]);
   });
 
   it('an unknown mode shows the picture without one', () => {

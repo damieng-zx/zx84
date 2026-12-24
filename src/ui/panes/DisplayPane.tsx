@@ -29,6 +29,8 @@ const SCALING_ALGOS: { mode: number; label: string; scales?: readonly number[]; 
   { mode: 8, label: 'ScaleFX/MMPX', scales: [2, 3, 4, 6], at: '2x to 4x, 6x' },
   { mode: 7, label: 'Depixelize' },
 ];
+// Only for a machine that colours its picture in blocks.
+const CONTOUR = { mode: 9, label: 'Contour' };
 const drawsAt = (algo: { scales?: readonly number[] }, scale: number) => algo.scales?.includes(scale) ?? true;
 
 const optionsOf = (choice: DisplayChoice): readonly DisplayOption[] =>
@@ -263,6 +265,11 @@ export function DisplayPane() {
               </option>
             )}
           </For>
+          <Show when={machineScreen().colorBlock || scalingMode() === CONTOUR.mode}>
+            <option value={CONTOUR.mode} disabled={!machineScreen().colorBlock}>
+              {CONTOUR.label}{machineScreen().colorBlock ? '' : ' (not for this machine)'}
+            </option>
+          </Show>
         </select>
       </div>
       </Show>

@@ -4,6 +4,7 @@
  */
 
 import { Program } from '@/display/gl-program.ts';
+import type { ScreenLook } from '@/display/look.ts';
 import type { PixelFold } from '@/display/pixel-fold.ts';
 import { FULLSCREEN_VERT } from '@/display/shaders/common.ts';
 
@@ -13,6 +14,8 @@ export interface Picture {
   /** Dots of the texture to a pixel. */
   readonly fold: PixelFold;
   readonly size: readonly [width: number, height: number];
+  /** The machine's blocks of two colours, if it has them. */
+  readonly block: ScreenLook['colorBlock'];
   /** The part to draw. */
   readonly view: readonly [x: number, y: number, width: number, height: number];
 }
@@ -24,7 +27,7 @@ export interface Table {
   key: string;
 }
 
-type Store = 'rgba8' | 'r8ui' | 'rgba8ui' | 'rgba16i' | 'rgba32ui';
+type Store = 'rgba8' | 'r8ui' | 'rgba8ui' | 'rgba16i' | 'rgba32ui' | 'rgba32i';
 
 export abstract class PassScaler {
   protected readonly gl: WebGL2RenderingContext;
@@ -72,6 +75,7 @@ export abstract class PassScaler {
       r8ui: [gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE],
       rgba8ui: [gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE],
       rgba16i: [gl.RGBA16I, gl.RGBA_INTEGER, gl.SHORT],
+      rgba32i: [gl.RGBA32I, gl.RGBA_INTEGER, gl.INT],
       rgba32ui: [gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT],
     }[store];
     gl.bindTexture(gl.TEXTURE_2D, t.tex);

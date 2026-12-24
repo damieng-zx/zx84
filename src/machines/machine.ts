@@ -290,6 +290,10 @@ export interface MachineDescriptor {
     /** Buffer lines per displayed line at scale 1 (default 1); see
      *  `IScreenRenderer.setOversample`. */
     readonly oversample?: number;
+    /** The blocks of pixels that share two colours, on a machine that colours
+     *  its picture that way. They line up with the buffer's top left at every
+     *  border size. */
+    readonly colorBlock?: readonly [width: number, height: number];
     /** Active display area (the 256×192 Spectrum window, 640×200 CPC, …). */
     readonly activeWidth: number;
     readonly activeHeight: number;
