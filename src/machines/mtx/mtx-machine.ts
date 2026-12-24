@@ -169,7 +169,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
     // Reuses the Sound panel's shared Filter dropdown — the MTX carries an
     // SN76489 instead of the AY-family PSG the setting is named after, but
     // the anti-alias strategies (see Sn76489AntialiasMode) are equivalent.
-    this.psg.antialias = view.get<Sn76489AntialiasMode>('ay-antialias', 'mute');
+    this.psg.antialias = view.get<Sn76489AntialiasMode>('ay-antialias', 'bandlimited');
     this.psg.setStereoMode(view.get<Sn76489StereoMode>('sn-stereo', 'MONO'));
     this.column80Requested = view.get('mtx-80-column', false);
     this.floppyRequested = view.get('mtx-floppy', true);

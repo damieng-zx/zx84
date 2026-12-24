@@ -111,7 +111,7 @@ Known models:
 - CRT controls for brightness, contrast, saturation, gamma, scanlines, softness, noise, dot pitch, curvature, masks, and monitor presets.
 - Shadow-mask, aperture-grille, slot-mask, LCD-grid, and attribute-mask options.
 - Web Audio output with AudioWorklet and SharedArrayBuffer paths where available, plus a ScriptProcessor fallback.
-- Master volume, beeper-to-AY mix, AY stereo placement, and ultrasonic-tone filtering.
+- Master volume, beeper-to-AY mix, AY stereo placement, and anti-aliasing filter.
 
 ### Input And Interface
 

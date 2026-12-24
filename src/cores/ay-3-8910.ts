@@ -415,6 +415,17 @@ export class AY3891x {
   }
 
   generateSample(): number {
+    if (this.antialias === 'bandlimited') {
+      this.cycleFrac += this.cyclesPerSample;
+      for (let ticks = Math.floor(this.cycleFrac); ticks > 0; ticks--) {
+        this.cycleFrac--;
+        this.clock();
+        // What is left of cycleFrac is how long ago this clock was.
+        this.out.stepMonoTo(this.output(), this.cycleFrac / this.cyclesPerSample);
+      }
+      return this.out.finishMono();
+    }
+
     let raw: number;
     if (this.antialias === 'box') {
       // Average the chip output across every clock in this output sample
@@ -441,6 +452,17 @@ export class AY3891x {
   }
 
   generateSampleStereo(): { left: number; right: number } {
+    if (this.antialias === 'bandlimited') {
+      this.cycleFrac += this.cyclesPerSample;
+      for (let ticks = Math.floor(this.cycleFrac); ticks > 0; ticks--) {
+        this.cycleFrac--;
+        this.clock();
+        const o = this.outputStereo();
+        this.out.stepStereoTo(o.left, o.right, this.cycleFrac / this.cyclesPerSample);
+      }
+      return this.out.finishStereo();
+    }
+
     let l: number, r: number;
     if (this.antialias === 'box') {
       // Box-filter decimation per channel (see generateSample)

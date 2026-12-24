@@ -9,9 +9,10 @@
  *
  *   - the anti-aliasing strategy. The chips can emit ultrasonic tones (a channel
  *     parked at period 1 is ~110 kHz) that alias down into an audible whine when
- *     point-sampled, so the host chooses 'none', 'box' (average across the chip
- *     clocks in each output sample), 'mute' (silence a tone at or above Nyquist)
- *     or 'lowpass'.
+ *     point-sampled, and so do the upper harmonics of any ordinary note and of
+ *     the noise. The host chooses 'bandlimited' (a proper decimation filter),
+ *     'box' (average across the chip clocks in each output sample), 'mute'
+ *     (silence a tone at or above Nyquist), 'lowpass' or 'none'.
  *   - AC coupling: the chip drives a coupling capacitor, modelled as a
  *     first-order DC-blocking high-pass, so a channel gated to a constant level
  *     is centred on zero rather than sitting at a DC offset.
@@ -23,7 +24,9 @@
  * at the output and there is one place to fix a filter bug.
  */
 
-export type PsgAntialiasMode = 'none' | 'box' | 'mute' | 'lowpass';
+import { BandLimitedStep } from '@/utils/band-limited-step.ts';
+
+export type PsgAntialiasMode = 'none' | 'bandlimited' | 'box' | 'mute' | 'lowpass';
 /** Cutoff for the 'lowpass' anti-alias mode (one-pole), ~ Spectrum bandwidth. */
 export const PSG_LOWPASS_CUTOFF_HZ = 14000;
 
@@ -49,15 +52,25 @@ export class PsgOutputStage {
   /**
    * The chip's anti-aliasing strategy.
    *
-   *   none    — point-sampling (deterministic; aliases)
-   *   box     — average the chip output across the clocks in each output sample
-   *   mute    — treat a tone at or above Nyquist as a steady level, not a tone
-   *   lowpass — low-pass the mixed output
+   *   none        — point-sampling (deterministic; aliases)
+   *   bandlimited — low-pass the chip's full-rate output before resampling it;
+   *                 nothing audible folds back (see BandLimitedStep)
+   *   box         — average the chip output across the clocks in each output
+   *                 sample; cuts aliasing, but only by 10-15 dB
+   *   mute        — treat a tone at or above Nyquist as a steady level, not a
+   *                 tone; audible notes and noise still alias
+   *   lowpass     — low-pass the mixed output, after it has aliased
    *
    * The core default is 'none' so conformance tests see the raw waveform; the
    * app sets the user's Sound-panel choice.
    */
-  antialias: PsgAntialiasMode = 'none';
+  get antialias(): PsgAntialiasMode { return this.mode; }
+  set antialias(mode: PsgAntialiasMode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.resetSteps();
+  }
+  private mode: PsgAntialiasMode = 'none';
 
   /** AC coupling (the real chip's output capacitor). Off for conformance tests
    *  that compare against a DC-coupled reference. */
@@ -78,6 +91,11 @@ export class PsgOutputStage {
   private readonly monoDcPrev = new Float64Array(1);
   private readonly monoDcOut = new Float64Array(1);
   private readonly monoLpOut = new Float64Array(1);
+
+  /** 'bandlimited' resamplers, one per path and side. */
+  private readonly stepL = new BandLimitedStep();
+  private readonly stepR = new BandLimitedStep();
+  private readonly stepMono = new BandLimitedStep();
 
   private readonly stereoOut: PsgSample = { left: 0, right: 0 };
 
@@ -109,6 +127,35 @@ export class PsgOutputStage {
     this.monoDcPrev.fill(0);
     this.monoDcOut.fill(0);
     this.monoLpOut.fill(0);
+    this.resetSteps();
+  }
+
+  private resetSteps(): void {
+    this.stepL.reset();
+    this.stepR.reset();
+    this.stepMono.reset();
+  }
+
+  /** 'bandlimited': the chip's mono level after a clock that fell `age` output
+   *  samples (0 to 1) before the sample being made. */
+  stepMonoTo(level: number, age: number): void {
+    this.stepMono.set(level, age);
+  }
+
+  /** 'bandlimited': as {@link stepMonoTo}, for the stereo path. */
+  stepStereoTo(left: number, right: number, age: number): void {
+    this.stepL.set(left, age);
+    this.stepR.set(right, age);
+  }
+
+  /** 'bandlimited': the finished mono sample, once its clocks are all in. */
+  finishMono(): number {
+    return this.processMono(this.stepMono.next());
+  }
+
+  /** 'bandlimited': the finished stereo sample, into a reused object. */
+  finishStereo(): PsgSample {
+    return this.processStereo(this.stepL.next(), this.stepR.next());
   }
 
   /**

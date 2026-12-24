@@ -76,7 +76,7 @@ export const SETTINGS = {
   'psg-volume': { def: '100', pane: 'sound', kind: 'number' },
   'ay-stereo': { def: 'ABC', pane: 'sound', kind: 'string' },
   'sn-stereo': { def: 'MONO', pane: 'sound', kind: 'string' },
-  'ay-antialias': { def: 'mute', pane: 'sound', kind: 'string' },
+  'ay-antialias': { def: 'bandlimited', pane: 'sound', kind: 'string' },
   'specdrum-volume': { def: '100', pane: 'sound', kind: 'number' },
   'uspeech-volume': { def: '100', pane: 'sound', kind: 'number' },
   'scc-volume': { def: '100', pane: 'sound', kind: 'number' },

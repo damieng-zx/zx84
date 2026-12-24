@@ -212,9 +212,18 @@ export class Sn76489 {
     // The SN76489AN divides its input clock by 16 before the programmable
     // tone/noise dividers. A tone output toggles after N internal ticks,
     // therefore its complete period is clock / (32*N).
-    this.cycleFraction += this.clockHz / (this.sampleRate * 16);
+    const ticksPerSample = this.clockHz / (this.sampleRate * 16);
+    this.cycleFraction += ticksPerSample;
     const ticks = Math.floor(this.cycleFraction);
     this.cycleFraction -= ticks;
+
+    if (this.antialias === 'bandlimited') {
+      for (let left = ticks - 1; left >= 0; left--) {
+        this.advanceTicks(1);
+        this.out.stepMonoTo(this.rawSample(), (left + this.cycleFraction) / ticksPerSample);
+      }
+      return this.out.finishMono();
+    }
 
     let raw: number;
     if (this.antialias === 'box' && ticks > 0) {
@@ -246,11 +255,21 @@ export class Sn76489 {
       return out;
     }
 
-    this.cycleFraction += this.clockHz / (this.sampleRate * 16);
+    const ticksPerSample = this.clockHz / (this.sampleRate * 16);
+    this.cycleFraction += ticksPerSample;
     const ticks = Math.floor(this.cycleFraction);
     this.cycleFraction -= ticks;
 
     const mix = this._rawStereo;
+    if (this.antialias === 'bandlimited') {
+      for (let left = ticks - 1; left >= 0; left--) {
+        this.advanceTicks(1);
+        this.rawStereo(mix);
+        this.out.stepStereoTo(mix.left, mix.right, (left + this.cycleFraction) / ticksPerSample);
+      }
+      return this.out.finishStereo();
+    }
+
     let l: number, r: number;
     if (this.antialias === 'box' && ticks > 0) {
       let accL = 0, accR = 0;
