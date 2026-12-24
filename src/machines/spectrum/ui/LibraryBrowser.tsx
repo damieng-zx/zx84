@@ -1,5 +1,5 @@
 import { createMemo, createSignal, createEffect, onMount, onCleanup, Show, For } from 'solid-js';
-import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
+import { HiOutlineFunnel, HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 import { loadFile, ejectDisk } from '@/shell/media.ts';
 import { switchModel, autoBootLoad } from '@/shell/lifecycle.ts';
@@ -498,15 +498,20 @@ export function LibraryBrowser() {
                   >
                     <span class="library-info-i">i</span>
                   </a>
-                  <span
-                    class="library-play"
-                    title={loadingGame() === game ? 'Requesting file…' : 'Load'}
-                    onClick={(e) => { e.stopPropagation(); play(game); }}
+                  <Show
+                    when={!game.denied}
+                    fallback={<span class="library-denied" role="img" title="Distribution denied" aria-label="Distribution denied"><HiOutlineXMark /></span>}
                   >
-                    <Show when={loadingGame() === game} fallback={<HiOutlinePlay />}>
-                      <span class="library-spinner" />
-                    </Show>
-                  </span>
+                    <span
+                      class="library-play"
+                      title={loadingGame() === game ? 'Requesting file…' : 'Load'}
+                      onClick={(e) => { e.stopPropagation(); play(game); }}
+                    >
+                      <Show when={loadingGame() === game} fallback={<HiOutlinePlay />}>
+                        <span class="library-spinner" />
+                      </Show>
+                    </span>
+                  </Show>
                 </div>
                 <Show when={selected() === game}>
                   <GameDetail game={game} />

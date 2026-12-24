@@ -17,13 +17,14 @@ const OUT = resolve(HERE, 'out');
 
 interface MetaRow {
   id: number; title: string; machine: string; year: number | null;
-  genre: string | null; publisher: string | null;
+  genre: string | null; publisher: string | null; avail: string;
 }
 interface FileRow { id: number; link: string; ft: number; rel: number | null; lang: string | null; }
 interface GraphicsRow { id: number; tagId: number; name: string; }
 interface RawGame {
   i: number; t: string; m: 80 | 81; y?: number; g?: number; p?: number;
-  f: string; s?: string; r?: number; h?: 's' | 'u' | 'r' | 'w' | 'm' | 'q'; x?: number[];
+  /** Absent when distribution is denied (`d`). */
+  f?: string; d?: 1; s?: string; r?: number; h?: 's' | 'u' | 'r' | 'w' | 'm' | 'q'; x?: number[];
 }
 
 function compactHires(mode: NonNullable<ReturnType<typeof zx81HiResModeForTags>>): NonNullable<RawGame['h']> {
@@ -38,14 +39,14 @@ function main(): void {
   const machineWhere = `(m.text LIKE 'ZX80%' OR m.text LIKE 'ZX81%')`;
   const meta = db.prepare(
     `SELECT e.id, e.title, m.text AS machine, r.release_year AS year,
-            g.text AS genre, l.name AS publisher
+            g.text AS genre, l.name AS publisher, e.availabletype_id AS avail
        FROM entries e
        JOIN machinetypes m ON m.id=e.machinetype_id AND ${machineWhere}
   LEFT JOIN releases r ON r.entry_id=e.id AND r.release_seq=0
   LEFT JOIN publishers p ON p.entry_id=e.id AND p.release_seq=0 AND p.publisher_seq=1
   LEFT JOIN labels l ON l.id=p.label_id
   LEFT JOIN genretypes g ON g.id=e.genretype_id
-      WHERE e.availabletype_id='A' AND e.is_xrated=0`,
+      WHERE e.availabletype_id IN ('A','D','S') AND e.is_xrated=0`,
   ).all() as unknown as MetaRow[];
   const files = db.prepare(
     `SELECT d.entry_id AS id, d.file_link AS link, d.filetype_id AS ft,
@@ -53,7 +54,7 @@ function main(): void {
        FROM downloads d
        JOIN entries e ON e.id=d.entry_id
        JOIN machinetypes m ON m.id=e.machinetype_id AND ${machineWhere}
-      WHERE e.availabletype_id='A'`,
+      WHERE e.availabletype_id='A' OR (e.availabletype_id IN ('D','S') AND d.filetype_id IN (1, 2))`,
   ).all() as unknown as FileRow[];
   const enhancedGraphics = db.prepare(
     `SELECT members.entry_id AS id, tags.id AS tagId, tags.name
@@ -103,10 +104,14 @@ function main(): void {
       if (en) return en;
       return (a.rel ?? 999) - (b.rel ?? 999);
     });
-    if (!programs.length) continue;
+    // D = distribution denied, S = denied and still for sale: listed without a file.
+    const denied = row.avail !== 'A';
+    if (!denied && !programs.length) continue;
     const screenshots = candidates.filter(file => (file.ft === 1 || file.ft === 2) && SCREEN.test(file.link));
     screenshots.sort((a, b) => a.ft - b.ft);
-    const game: RawGame = { i: row.id, t: row.title, m: row.machine.startsWith('ZX80') ? 80 : 81, f: programs[0].link };
+    const game: RawGame = { i: row.id, t: row.title, m: row.machine.startsWith('ZX80') ? 80 : 81 };
+    if (denied) game.d = 1;
+    else game.f = programs[0].link;
     const ram = /ZX(?:80|81) (\d+)K/.exec(row.machine);
     if (ram) game.r = Number(ram[1]);
     const features = graphicsByEntry.get(row.id) ?? [];
@@ -135,7 +140,7 @@ function main(): void {
   writeFileSync(resolve(OUT, 'zx8x-catalog.json'), json);
   writeFileSync(resolve(OUT, 'zx8x-catalog.json.gz'), gzipSync(Buffer.from(json), { level: 9 }));
   writeFileSync(resolve(OUT, 'zx8x-catalog-version.json'), JSON.stringify({ version }));
-  console.log(`ZX80/ZX81 games: ${games.length}; version: ${version}`);
+  console.log(`ZX80/ZX81 games: ${games.length}; distribution denied: ${games.filter(game => game.d).length}; version: ${version}`);
 }
 
 main();

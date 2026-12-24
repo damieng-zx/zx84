@@ -41,6 +41,7 @@ export interface RawGame {
   n?: string;   // 48K snapshot file_link
   nk?: string;  // 128K snapshot file_link
   r?: string;   // ZX Interface 2 ROM cartridge file_link (.rom), 16K/48K only
+  x?: number;   // distribution denied: no media slots at all, and this is the smallest machine it runs on (16, 48, 128, or 3 for a +3)
 }
 
 /** `RawGame.c` bits: the ZXDB machine type of the entry or of one of its files. */
@@ -102,6 +103,10 @@ export interface Game {
   /** ZXDB file_link for a ZX Interface 2 ROM cartridge, '' when none (16K/48K
    *  only). Takes priority over every other slot when present. */
   rom: string;
+  /** 0 for a playable title. Otherwise its owner denied distribution: it is listed
+   *  for its details and screen, has no files, and this is the smallest machine it
+   *  runs on (16, 48, 128, or 3 for a +3). */
+  denied: number;
 }
 
 // Game files are tried CDN-first, Worker-second:
@@ -224,6 +229,7 @@ export function resolveGame(raw: RawGame, cat: RawCatalog): Game {
     screen: raw.s ?? '',
     screenMlt: raw.sm ?? '',
     rom: raw.r ?? '',
+    denied: raw.x ?? 0,
   };
 }
 
@@ -406,8 +412,19 @@ export function availableFormats(game: Game): LibraryFormat[] {
   return formats.filter(format => hasFormat(game, format));
 }
 
-/** Whether at least one retained image can run on this Spectrum model. */
+/** Whether at least one retained image can run on this Spectrum model. A denied
+ *  title has no images, so it goes by the machine ZXDB lists it for. */
 export function supportsMachine(game: Game, machine: LibraryMachine): boolean {
+  if (game.denied) {
+    switch (machine) {
+      case '16': return game.denied === 16;
+      case '48': case 'tc2048': return game.denied === 16 || game.denied === 48;
+      case '128': return game.denied !== 3;
+      case '+3': return true;
+      case 'pentagon': return !!(game.clones & CLONE_PENTAGON);
+      case 'scorpion': return !!(game.clones & CLONE_SCORPION);
+    }
+  }
   switch (machine) {
     case '16': return !!(game.tape16 || game.snap16 || game.rom);
     case '48': return !!(game.tape16 || game.tape48 || game.snap16 || game.snap48 || game.rom || game.mgt48 || game.microdrive48);

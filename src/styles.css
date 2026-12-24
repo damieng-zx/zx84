@@ -3129,6 +3129,15 @@ input[type="range"]::-moz-range-thumb {
 }
 .library-play:hover { color: #1a1; }
 
+/* Red cross in place of the play icon: the owner denied distribution. */
+.library-denied {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  color: #c22;
+  font-size: 0.9rem;
+}
+
 /* Spinner shown in place of the play icon while the file is being fetched. */
 .library-spinner {
   width: 12px;

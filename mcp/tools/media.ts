@@ -53,6 +53,7 @@ async function loadZx8xLibraryTitle(
     }
     game = picked;
   }
+  if (game.denied) return `"${game.title}" is listed only: its distribution is denied, so there is no file to load.`;
 
   let data: Uint8Array | null = null;
   let fetchedFrom = '';
@@ -179,6 +180,7 @@ export function register(server: McpServer): void {
       }
 
       // 2. Plan the load from the current model (same decision the UI makes).
+      if (game.denied) return text(`"${game.title}" is listed only: its distribution is denied, so there is no file to load.`);
       const plan = planLoad(game, state.model);
       if (!plan) return text(`"${game.title}" has no playable tape/disk/ROM/snapshot in the catalog.`);
 

@@ -134,7 +134,7 @@ describe('resolveGame', () => {
       tape16: '/pub/a16.tzx.zip', tape48: '/pub/a.tzx.zip', tape128: '/pub/a128.tzx.zip', plus3Disk: '/pub/a.dsk.zip',
       diskSides: [], betaDisk: '', clones: 0, mgt48: '/pub/a.mgt.zip', mgt128: '/pub/a128.mgt.zip', microdrive48: '/pub/a.mdr.zip', microdrive128: '/pub/a128.mdr.zip',
       tapeTimex: '', snapTimex: '',
-      snap16: '/pub/a16.szx.zip', snap48: '/pub/a.z80.zip', snap128: '/pub/a128.szx.zip', screen: '/pub/a.scr', screenMlt: '', rom: '',
+      snap16: '/pub/a16.szx.zip', snap48: '/pub/a.z80.zip', snap128: '/pub/a128.szx.zip', screen: '/pub/a.scr', screenMlt: '', rom: '', denied: 0,
     });
   });
 
@@ -397,6 +397,40 @@ describe('Timex TC2048 titles', () => {
     expect(supportsMachine(tape128, 'tc2048')).toBe(false);
     expect(supportsMachine(romOnly, 'tc2048')).toBe(false);
     expect(supportsMachine(diskOnly, 'tc2048')).toBe(false);
+  });
+});
+
+describe('distribution-denied titles', () => {
+  const cat: RawCatalog = { genres: ['Arcade Game: Action'], publishers: ['Ultimate Play The Game'], games: [] };
+  const denied = (x: number, extra: Partial<RawCatalog['games'][number]> = {}) =>
+    resolveGame({ i: 9326, t: 'Cookie', y: 1983, g: 0, p: 0, x, ...extra }, cat);
+
+  it('keeps the publisher, year, genre and screen', () => {
+    const g = denied(16, { s: '/cookie.scr' });
+    expect(g).toMatchObject({ id: 9326, year: 1983, publisher: 'Ultimate Play The Game', genre: 'Arcade Game: Action', denied: 16 });
+    expect(pickScreen(g)).toEqual({ link: '/cookie.scr', kind: 'scr' });
+  });
+
+  it('has no format and nothing to load, whatever the current machine or Format filter', () => {
+    expect(availableFormats(denied(48))).toEqual([]);
+    for (const model of ['zx16k', 'zx48k', 'zx128k', 'zx128kplus3', 'pentagon128', 'tc2048'] as const) {
+      expect(planLoad(denied(48), model), model).toBeNull();
+      expect(planLoad(denied(48), model, ['tape', 'snapshot']), model).toBeNull();
+    }
+  });
+
+  it('leaves an ordinary title playable', () => {
+    expect(resolveGame({ i: 1, t: 'Free', f: '/f.tzx.zip' }, cat).denied).toBe(0);
+  });
+
+  it('matches the Machine filter for every machine that could run it', () => {
+    const machines = ['16', '48', '128', '+3', 'tc2048', 'pentagon', 'scorpion'] as const;
+    const matching = (g: ReturnType<typeof denied>) => machines.filter(m => supportsMachine(g, m));
+    expect(matching(denied(16))).toEqual(['16', '48', '128', '+3', 'tc2048']);
+    expect(matching(denied(48))).toEqual(['48', '128', '+3', 'tc2048']);
+    expect(matching(denied(128))).toEqual(['128', '+3']);
+    expect(matching(denied(3))).toEqual(['+3']);
+    expect(matching(denied(128, { c: CLONE_PENTAGON }))).toEqual(['128', '+3', 'pentagon']);
   });
 });
 
