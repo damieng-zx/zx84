@@ -47,6 +47,7 @@
  * which keeps periods shorter than an output sample from aliasing.
  */
 
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 /** Peak contribution of one channel at volume 15 and waveform value ±128. */
@@ -75,6 +76,7 @@ export class Scc {
   /** Waveform position (0..31) and clocks left until the next step. */
   private readonly pos = new Uint8Array(CHANNELS);
   private readonly count = new Float64Array(CHANNELS);
+  readonly channels = new ChannelQueue(['SCC 1', 'SCC 2', 'SCC 3', 'SCC 4', 'SCC 5']);
 
   reset(): void {
     this.wave.fill(0);
@@ -163,7 +165,14 @@ export class Scc {
       }
       this.count[ch] = c;
       this.pos[ch] = p;
-      if (this.enable & (1 << ch)) out += level * this.volume[ch];
+      if (this.enable & (1 << ch)) {
+        out += level * this.volume[ch];
+        if (this.channels.on) this.channels.add(ch, level * this.volume[ch]);
+      }
+    }
+    if (this.channels.on) {
+      this.channels.weigh(1);
+      this.channels.store(0, CHANNEL_LEVEL / (128 * 15));
     }
     return out * (CHANNEL_LEVEL / (128 * 15));
   }

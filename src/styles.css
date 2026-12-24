@@ -402,6 +402,78 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
 .pane--floating:hover .pane-dock { opacity: 0.75; }
 .pane--floating .pane-dock:hover { opacity: 1; }
 
+/* ── Spectrum analyzer ─────────────────────────────────────────────────── */
+.analyzer-face {
+  position: relative;
+  height: 140px;
+}
+.analyzer-face canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* On the faceplate rather than the title bar, which a floating pane drops. */
+.pane .analyzer-options-toggle {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: flex;
+  width: auto;
+  border: 0;
+  padding: 2px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  opacity: 0.45;
+  transition: opacity 0.12s ease;
+}
+/* With no lettering the bars reach the top, so it waits for the pointer. */
+@media (hover: hover) {
+  .pane .analyzer-face--plain .analyzer-options-toggle { opacity: 0; }
+  .pane .analyzer-face--plain:hover .analyzer-options-toggle { opacity: 0.75; }
+}
+.pane .analyzer-face .analyzer-options-toggle:hover,
+.pane .analyzer-face .analyzer-options-toggle:focus-visible {
+  background: rgba(0, 0, 0, 0.7);
+  opacity: 1;
+}
+.analyzer-options {
+  display: grid;
+  /* One column in a sidebar, more where there is the width. */
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: center;
+  gap: 4px 20px;
+  padding: 6px;
+  background: #fff;
+}
+.analyzer-toggles {
+  display: flex;
+  justify-content: space-between;
+}
+.pane .analyzer-toggles label {
+  flex-direction: row;
+  align-items: center;
+}
+/* All face: no border, no shadow and no white around it, docked or floating. */
+#analyzer-panel {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+#analyzer-panel > .section-label { margin-bottom: 0; }
+#analyzer-panel > .pane-content { padding: 0; }
+#analyzer-panel .pane-content-inner { gap: 0; }
+#center-panes .analyzer-face { height: 180px; }
+#analyzer-panel.pane--floating .analyzer-face {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+#analyzer-panel.pane--floating canvas {
+  position: absolute;
+  inset: 0;
+}
+
 /* ── Shared button system ─────────────────────────────────────────────── */
 .btn {
   display: inline-flex;
@@ -596,6 +668,15 @@ input[type="file"] { display: none; }
      with min-content the bar wraps within the screen width instead. */
   width: min-content;
 }
+
+/* Panes docked below the keyboard. They take the column's width without having a
+   say in it: see the min-content sizing above. */
+#center-panes {
+  width: 0;
+  min-width: 100%;
+}
+#center-panes > .pane,
+#center-panes > .drop-indicator { margin-top: 8px; }
 
 /* Transient status toast — bottom-centre, overlaying the screen area. Replaces
    the old persistent status line; see ui/components/Toast.tsx. Anchored inside

@@ -117,12 +117,13 @@ describe('panes — load order', () => {
 // ── Collapsed state ───────────────────────────────────────────────────────
 
 describe('panes — collapsed state', () => {
-  it('starts with the default-collapsed panes (sound + mouse)', async () => {
+  it('starts with the default-collapsed panes (sound, analyzer, mouse)', async () => {
     const m = await freshImport();
-    // DEFAULT_COLLAPSED collapses the niche sound and mouse panes out of the box.
+    // DEFAULT_COLLAPSED collapses the niche sound, analyzer and mouse panes out of the box.
     expect(m.isCollapsed('sound-panel')).toBe(true);
     expect(m.isCollapsed('mouse-panel')).toBe(true);
-    expect(m.collapsedPanes().size).toBe(2);
+    expect(m.isCollapsed('analyzer-panel')).toBe(true);
+    expect(m.collapsedPanes().size).toBe(3);
   });
 
   it('loads the persisted collapsed set', async () => {
@@ -242,6 +243,44 @@ describe('panes — movePaneTo', () => {
     // Exactly one copy.
     expect(after.filter(id => id === subject).length).toBe(1);
     expect(new Set(after)).toEqual(new Set(ids));
+  });
+});
+
+describe('panes — centre column', () => {
+  it('starts the analyzer collapsed in the centre, the only pane there', async () => {
+    const m = await freshImport();
+    expect(m.paneOrder().filter(p => p.sidebar === 'center').map(p => p.id)).toEqual(['analyzer-panel']);
+    expect(m.isCollapsed('analyzer-panel')).toBe(true);
+  });
+
+  it('puts it there for a layout saved before it existed, wherever the others are', async () => {
+    const m1 = await freshImport();
+    const saved = m1.paneOrder().filter(p => p.id !== 'analyzer-panel').map(p => ({ ...p, sidebar: 'left' }));
+    storage.setItem('zx84-pane-order', JSON.stringify(saved));
+    vi.resetModules();
+    const m2 = await freshImport();
+    expect(m2.paneOrder().find(p => p.id === 'analyzer-panel')!.sidebar).toBe('center');
+    expect(m2.paneOrder().filter(p => p.sidebar === 'center').length).toBe(1);
+  });
+
+  it('remembers a move to a sidebar and back', async () => {
+    const m1 = await freshImport();
+    m1.movePaneTo('analyzer-panel', 'right', 'display-pane');
+    vi.resetModules();
+    const m2 = await freshImport();
+    const order = m2.paneOrder();
+    const at = order.findIndex(p => p.id === 'analyzer-panel');
+    expect(order[at].sidebar).toBe('right');
+    expect(order[at + 1].id).toBe('display-pane');
+    m2.movePaneTo('analyzer-panel', 'center', null);
+    expect(m2.paneOrder().find(p => p.id === 'analyzer-panel')!.sidebar).toBe('center');
+  });
+
+  it('takes the analyzer but not the narrow panes', async () => {
+    const m = await freshImport();
+    expect(m.canDockIn('analyzer-panel', 'center')).toBe(true);
+    expect(m.canDockIn('sound-panel', 'center')).toBe(false);
+    expect(m.canDockIn('sound-panel', 'left')).toBe(true);
   });
 });
 
