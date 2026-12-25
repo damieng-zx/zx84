@@ -2,6 +2,43 @@ import { Z80 } from './core.ts';
 import { SZ, SZP } from './tables.ts';
 import { contendN } from './contention.ts';
 
+/**
+ * Flags after one step of a block I/O instruction (INI, IND, OUTI, OUTD and
+ * their repeating forms).
+ *
+ * `b` is B after the decrement, `data` the byte moved, and `offset` the
+ * register the chip adds to it: C + 1 or C - 1 going in, the stepped L going
+ * out. S, Z, Y and X describe B, N is the byte's top bit, H and C are both the
+ * carry out of the addition, and P/V is the parity of its low three bits
+ * XORed with B.
+ */
+function blockIoFlags(b: number, data: number, offset: number): number {
+  const sum = data + (offset & 0xFF);
+  return (SZP[b] & 0xE8) |
+         (SZP[(sum & 7) ^ b] & 0x04) |
+         (sum > 0xFF ? 0x11 : 0) |
+         ((data >> 6) & 0x02);
+}
+
+/**
+ * Turn those flags into what a program sees when the instruction is about to
+ * run again (an interrupt taken between two passes exposes them).
+ *
+ * Stepping PC back leaves Y and X holding bits 13 and 11 of the instruction's
+ * address. H and P/V come out as if B were counted once more: down by one if
+ * the addition carried and N is set, up by one if it carried and N is clear,
+ * unchanged if it did not carry. H is that count's half carry, and P/V flips
+ * when the count's low three bits have odd parity.
+ *
+ * Reference: "Undocumented Flags", Z80Decoder wiki (David Banks).
+ */
+function blockIoRepeatFlags(flags: number, b: number, pc: number): number {
+  let counted = b;
+  if (flags & 0x01) counted += (flags & 0x02) ? -1 : 1;
+  const parityFlip = ~SZP[counted & 7] & 0x04;
+  return ((flags & ~0x38) ^ parityFlip) | ((b ^ counted) & 0x10) | ((pc >> 8) & 0x28);
+}
+
 Z80.prototype.executeED = function (this: Z80): void {
   // Inlined fetch8 (ED M1 read, +3T)
   const op = this.read8(this.pc);
@@ -268,12 +305,7 @@ Z80.prototype.executeED = function (this: Z80): void {
           this.memptr = (bcBeforeDec - 1) & 0xFFFF;  // IND/INDR
         }
 
-        const nf = (val >> 6) & 0x02;  // N = bit 7 of I/O value
-        const t = (y === 4 || y === 6)
-          ? (val + ((this.c + 1) & 0xFF)) & 0x1FF  // INI/INIR
-          : (val + ((this.c - 1) & 0xFF)) & 0x1FF; // IND/INDR
-        const hcf = t > 0xFF;
-        const p = ((t & 0x07) ^ this.b) & 0xFF;
+        this.f = blockIoFlags(this.b, val, (y === 4 || y === 6) ? this.c + 1 : this.c - 1);
 
         if (y === 4 || y === 6) {
           this.hl = (this.hl + 1) & 0xFFFF;
@@ -282,47 +314,13 @@ Z80.prototype.executeED = function (this: Z80): void {
         }
 
         if ((y === 6 || y === 7) && this.b !== 0) {
-          // INIR/INDR repeating: Y,X from PCH; complex PF/HF
+          // INIR/INDR repeating
           this.pc = (this.pc - 2) & 0xFFFF;
-          const pch = (this.pc >> 8) & 0xFF;
-          let f = (this.b & 0x80) |               // S from B
-                  (pch & 0x28) |                   // Y, X from PCH
-                  nf;                              // N
-          if (hcf) {
-            f |= 0x01;   // C
-            let pAdj: number;
-            if (nf) {
-              // N set: HF = !(B & 0xF), PF uses (B-1)&7
-              if (!(this.b & 0x0F)) f |= 0x10;  // H
-              pAdj = (this.b - 1) & 7;
-            } else {
-              // N clear: HF = ((B & 0xF) == 0xF), PF uses (B+1)&7
-              if ((this.b & 0x0F) === 0x0F) f |= 0x10;  // H
-              pAdj = (this.b + 1) & 7;
-            }
-            let par = (p ^ pAdj) & 0xFF;
-            par ^= par >> 4; par ^= par >> 2; par ^= par >> 1;
-            if (!(par & 1)) f |= 0x04;  // PV (even parity)
-          } else {
-            // No carry: HF=0, CF=0
-            let par = (p ^ (this.b & 7)) & 0xFF;
-            par ^= par >> 4; par ^= par >> 2; par ^= par >> 1;
-            if (!(par & 1)) f |= 0x04;  // PV
-          }
-          this.f = f;
+          this.f = blockIoRepeatFlags(this.f, this.b, this.pc);
           this.memptr = (this.pc + 1) & 0xFFFF;  // During repeat: MEMPTR = PC + 1
           // 5 internal cycles at the HL just written (not the stepped value):
           // T+16..20, INIR/INDR 21T total
           contendN(this, addr, 5);
-        } else {
-          // INI/IND or INIR/INDR final (B==0): Y,X from B; standard PF
-          let par = p;
-          par ^= par >> 4; par ^= par >> 2; par ^= par >> 1;
-          this.f = (this.b & 0xA8) |              // S, Y, X from B
-                   (this.b === 0 ? 0x40 : 0) |    // Z
-                   (hcf ? 0x11 : 0) |             // H, C
-                   ((par & 1) ? 0 : 0x04) |       // P/V
-                   nf;                             // N
         }
         this._qReg = this.f;
         break;
@@ -334,7 +332,7 @@ Z80.prototype.executeED = function (this: Z80): void {
         const val = this.read8(this.hl);
         this.tStates += 3;  // read cycle
 
-        // Modify HL first (C code uses HL++ or HL-- in the READ itself)
+        // HL steps before the I/O cycle: the flags below use the stepped L
         if (y === 4 || y === 6) {
           this.hl = (this.hl + 1) & 0xFFFF;  // OUTI/OTIR
         } else {
@@ -352,50 +350,15 @@ Z80.prototype.executeED = function (this: Z80): void {
           this.memptr = (this.bc - 1) & 0xFFFF;  // OUTD/OTDR
         }
 
-        // Compute t using L AFTER HL modification (C code: t = io + L after HL++)
-        const nfO = (val >> 6) & 0x02;  // N = bit 7 of value
-        const tO = (val + this.l) & 0x1FF;
-        const hcfO = tO > 0xFF;
-        const pO = ((tO & 0x07) ^ this.b) & 0xFF;
+        this.f = blockIoFlags(this.b, val, this.l);
 
         if ((y === 6 || y === 7) && this.b !== 0) {
-          // OTIR/OTDR repeating: Y,X from PCH; complex PF/HF
+          // OTIR/OTDR repeating
           this.pc = (this.pc - 2) & 0xFFFF;
-          const pchO = (this.pc >> 8) & 0xFF;
-          let fO = (this.b & 0x80) |              // S from B
-                   (pchO & 0x28) |                 // Y, X from PCH
-                   nfO;                            // N
-          if (hcfO) {
-            fO |= 0x01;   // C
-            let pAdjO: number;
-            if (nfO) {
-              if (!(this.b & 0x0F)) fO |= 0x10;  // H
-              pAdjO = (this.b - 1) & 7;
-            } else {
-              if ((this.b & 0x0F) === 0x0F) fO |= 0x10;  // H
-              pAdjO = (this.b + 1) & 7;
-            }
-            let parO = (pO ^ pAdjO) & 0xFF;
-            parO ^= parO >> 4; parO ^= parO >> 2; parO ^= parO >> 1;
-            if (!(parO & 1)) fO |= 0x04;  // PV
-          } else {
-            let parO = (pO ^ (this.b & 7)) & 0xFF;
-            parO ^= parO >> 4; parO ^= parO >> 2; parO ^= parO >> 1;
-            if (!(parO & 1)) fO |= 0x04;  // PV
-          }
-          this.f = fO;
+          this.f = blockIoRepeatFlags(this.f, this.b, this.pc);
           this.memptr = (this.pc + 1) & 0xFFFF;  // During repeat: MEMPTR = PC + 1
           // 5 internal cycles at BC (after B decrement): OTIR/OTDR 21T total
           contendN(this, this.bc, 5);
-        } else {
-          // OUTI/OUTD or final: Y,X from B; standard PF. 16T total (9+3+4)
-          let parO = pO;
-          parO ^= parO >> 4; parO ^= parO >> 2; parO ^= parO >> 1;
-          this.f = (this.b & 0xA8) |              // S, Y, X from B
-                   (this.b === 0 ? 0x40 : 0) |    // Z
-                   (hcfO ? 0x11 : 0) |            // H, C
-                   ((parO & 1) ? 0 : 0x04) |      // P/V
-                   nfO;                            // N
         }
         this._qReg = this.f;
         break;

@@ -452,3 +452,52 @@ describe('Z80 — block repeat internal cycles contend the address just accessed
     expect(probes.slice(1)).toEqual(Array(5).fill(0x4000));
   });
 });
+
+describe('Z80 — flags of a block I/O instruction that is about to repeat', () => {
+  // Expected values worked out by hand from the published rules: S from B, Y/X
+  // from bits 13/11 of the instruction's address, N = bit 7 of the byte, C = the
+  // carry of byte + (C ± 1 going in, stepped L going out), H and P/V adjusted by
+  // B + 1 or B - 1 when that carried. The program sits at 0x2800, so Y and X are
+  // both set (0x28) in every repeating case.
+  function flagsAfterOnePass(op: number, regs: { bc: number; hl: number }, byte: number): number {
+    const h = newCpu();
+    load(h.mem, 0x2800, 0xED, op);
+    h.cpu.pc = 0x2800;
+    h.cpu.bc = regs.bc;
+    h.cpu.hl = regs.hl;
+    h.mem[regs.hl] = byte;
+    h.ports.set(regs.bc, byte);
+    step(h);
+    return h.cpu.f;
+  }
+
+  it('INIR, no carry: H clear, P/V flipped by the parity of B', () => {
+    // 21+11=32. 2^4=6 is even, B&7=4 is odd: P/V flips to 0.
+    expect(flagsAfterOnePass(0xB2, { bc: 0x0510, hl: 0xC000 }, 0x21)).toBe(0x28);
+  });
+
+  it('INIR, carry with N clear: H set when B + 1 carries out of the low nibble', () => {
+    // 42+FF=141. 1^0F=0E is odd, (0F+1)&7=0 is even: P/V stays 0.
+    expect(flagsAfterOnePass(0xB2, { bc: 0x10FE, hl: 0xC000 }, 0x42)).toBe(0x39);
+  });
+
+  it('INDR, carry with N set: H set when B - 1 borrows from the high nibble', () => {
+    // 83+8F=112. 2^20=22 is even, (20-1)&7=7 is odd: P/V flips to 0.
+    expect(flagsAfterOnePass(0xBA, { bc: 0x2190, hl: 0xC000 }, 0x83)).toBe(0x3B);
+  });
+
+  it('OTIR, carry with N set: H cleared when B - 1 does not borrow', () => {
+    // 81+FF=180. 0^85 is odd, (85-1)&7=4 is odd: P/V flips to 1.
+    expect(flagsAfterOnePass(0xB3, { bc: 0x8600, hl: 0xC0FE }, 0x81)).toBe(0xAF);
+  });
+
+  it('OTDR, carry with N clear: H cleared when B + 1 does not carry', () => {
+    // 05+FE=103. 3^2=1 is odd, (2+1)&7=3 is even: P/V stays 0.
+    expect(flagsAfterOnePass(0xBB, { bc: 0x0300, hl: 0xC0FF }, 0x05)).toBe(0x29);
+  });
+
+  it('INIR, last pass: ordinary flags, with Y and X from B', () => {
+    // 21+11=32. 2^0=2 is odd: P/V 0. B is zero: Z.
+    expect(flagsAfterOnePass(0xB2, { bc: 0x0110, hl: 0xC000 }, 0x21)).toBe(0x40);
+  });
+});
