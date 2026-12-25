@@ -1,7 +1,7 @@
 /**
  * Enterprise 64/128 chip behaviour, checked against the hardware description
- * (EXOS 2.1 technical manual; the behaviour ep128emu and Clock Signal agree
- * on), not against this implementation.
+ * in the EXOS 2.1 technical manual, not against this implementation. Dave's
+ * sound and the rest of its interrupts are in dave.test.ts.
  */
 
 import { describe, it, expect } from 'vitest';

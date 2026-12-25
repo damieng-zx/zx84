@@ -114,41 +114,119 @@ describe('CpcMultiface I/O shadow recording', () => {
     expect(mem.readByte(0x3fff)).toBe(0xC5); // RAM config
     expect(mem.readByte(0x3fcf)).toBe(0x10); // last pen-select
     expect(mem.readByte(0x3f90)).toBe(0x4A); // pen 0 colour
-    expect(mem.readByte(0x3fd0)).toBe(0x55); // border colour (0x3f90|0x40)
+    expect(mem.readByte(0x3fdf)).toBe(0x55); // border colour (0x3f90|0x40)
     expect(mem.readByte(0x3cff)).toBe(6);    // CRTC select
     expect(mem.readByte(0x3db6)).toBe(30);   // CRTC reg 6 data (0x3db0|6)
     expect(mem.readByte(0x3aac)).toBe(7);    // upper-ROM select
     expect(mem.readByte(0x37ff)).toBe(0x82); // PPI control
   });
 
-  it('freezes recording while paged in so Return restores the program, not the toolkit', () => {
+  it('goes on recording while paged in, as the PALs do not look at the paging state', () => {
+    // The toolkit clears the border bytes when it opens and needs its own OUT
+    // on Return to fill them again.
     const { mem, mf } = setup();
-    // Program's pre-STOP state: screen mode 1, RAM config 0, ROM select 0.
-    mf.recordOut(0x7F00, 0x8C); // GA RMR (bits 7-6 = 10): mode 0 + ROMs
-    mf.recordOut(0x7FC0, 0xC0); // GA RAM config 0
-    mf.recordOut(0xDF00, 0x00); // upper-ROM select 0
-
-    // STOP: page the toolkit in. From here the toolkit reprograms the chips for
-    // its own UI — those OUTs must NOT overwrite the captured shadow.
     mf.pageIn(mem);
-    mf.recordOut(0x7F00, 0x8E); // toolkit picks a different mode + ROM state
-    mf.recordOut(0x7FC0, 0xC3); // toolkit remaps RAM
-    mf.recordOut(0xDF00, 0x07); // toolkit pages in AMSDOS
-
-    // The shadow the toolkit's Return reads back is still the program's state.
-    expect(mem.readByte(0x3fef)).toBe(0x8C); // RMR — program's, not 0x8E
-    expect(mem.readByte(0x3fff)).toBe(0xC0); // RAM config — program's, not 0xC3
-    expect(mem.readByte(0x3aac)).toBe(0x00); // upper-ROM — program's, not 0x07
+    mem.writeByte(0x3fdf, 0x00);
+    mf.recordOut(0x7F00, 0x10); // border
+    mf.recordOut(0x7F00, 0x44); // colour 4
+    mf.recordOut(0x7F00, 0x8C); // screen mode and ROMs
+    expect(mem.readByte(0x3fdf)).toBe(0x44);
+    expect(mem.readByte(0x3fef)).toBe(0x8C);
   });
 
-  it('resumes recording after the toolkit pages out', () => {
+  it('keeps the program\'s upper ROM number while paged in', () => {
+    // The real board has no record of this one, so the toolkit takes no copy.
     const { mem, mf } = setup();
+    mf.recordOut(0xDF00, 0x05);
     mf.pageIn(mem);
-    mf.recordOut(0x7F00, 0x8E); // ignored while paged in
-    mf.pageOut(mem);
-    mf.recordOut(0x7F00, 0x8D); // program runs again → recorded
+    mf.recordOut(0xDF00, 0x07);
+    expect(mem.readByte(0x3aac)).toBe(0x05);
+  });
+});
+
+describe('CpcMultiface port and register decoding', () => {
+  /** The border colour as the toolkit ROM looks for it (0x01FC-0x020C): the
+   *  first byte of the form %010xxxxx from 0x3FDF down to 0x3FD0. */
+  function toolkitBorder(mem: CpcMemory): number | null {
+    for (let a = 0x3FDF; a >= 0x3FD0; a--) {
+      if ((mem.readByte(a) & 0xE0) === 0x40) return mem.readByte(a) & 0x1F;
+    }
+    return null;
+  }
+
+  it('finds the latest border colour whichever border select was used', () => {
+    // Bits 3-0 of a pen select mean nothing when bit 4 selects the border.
+    const { mem, mf } = setup();
+    mf.recordOut(0x7F00, 0x1F);
+    mf.recordOut(0x7F00, 0x54);
+    mf.recordOut(0x7F00, 0x10);
+    mf.recordOut(0x7F00, 0x4B);
     mf.pageIn(mem);
-    expect(mem.readByte(0x3fef)).toBe(0x8D);
+    expect(toolkitBorder(mem)).toBe(0x0B);
+    expect(mem.readByte(0x3F9F)).toBe(0);    // pen 15 untouched
+  });
+
+  it('keeps each pen colour in its own byte, and later colours go to the same pen', () => {
+    const { mem, mf } = setup();
+    mf.recordOut(0x7F00, 0x0F);
+    mf.recordOut(0x7F00, 0x41);
+    mf.recordOut(0x7F00, 0x5F);
+    mf.pageIn(mem);
+    expect(mem.readByte(0x3F9F)).toBe(0x5F);
+    expect(mem.readByte(0x3F90)).toBe(0);
+  });
+
+  it('ignores data written to CRTC registers 16 and up', () => {
+    // CPCWiki, "Multiface II": only registers 0-15 are kept.
+    const { mem, mf } = setup();
+    mf.recordOut(0xBC00, 0);
+    mf.recordOut(0xBD00, 63);
+    mf.recordOut(0xBC00, 16);
+    mf.recordOut(0xBD00, 0xAA);
+    mf.recordOut(0xBC00, 31);
+    mf.recordOut(0xBD00, 0xBB);
+    mf.pageIn(mem);
+    expect(mem.readByte(0x3DB0)).toBe(63);
+    for (let a = 0x3DB1; a <= 0x3DCF; a++) expect(mem.readByte(a)).toBe(0);
+    expect(mem.readByte(0x3CFF)).toBe(31);
+  });
+
+  it('records an OUT for every chip its address selects', () => {
+    // &47FF: A15 = 0 and A14 = 1 (Gate Array), A13 = 0 (upper ROM), A11 = 0
+    // with A9-A8 = 11 (8255 control).
+    const { mem, mf } = setup();
+    mf.recordOut(0x47FF, 0x82);
+    mf.pageIn(mem);
+    expect(mem.readByte(0x3FEF)).toBe(0x82);
+    expect(mem.readByte(0x3AAC)).toBe(0x82);
+    expect(mem.readByte(0x37FF)).toBe(0x82);
+    expect(mem.readByte(0x3CFF)).toBe(0);
+  });
+
+  it('records nothing for ports that select none of the chips it follows', () => {
+    // Disc motor and data, 8255 ports A-C, CRTC reads, and its own ports.
+    const { mem, mf } = setup();
+    for (const p of [0xFA7E, 0xFB7F, 0xF400, 0xF500, 0xF600, 0xBE00, 0xBF00, 0xFEE8, 0xFEEA]) {
+      mf.recordOut(p, 0x99);
+    }
+    mf.pageIn(mem);
+    for (let a = 0x2000; a < 0x4000; a++) {
+      if (mem.readByte(a) !== 0) throw new Error(`wrote ${a.toString(16)}`);
+    }
+  });
+
+  it('reset clears the shadow and goes back to pen 0 and register 0', () => {
+    const { mem, mf } = setup();
+    mf.recordOut(0x7F00, 0x05);
+    mf.recordOut(0xBC00, 6);
+    mf.reset();
+    mf.recordOut(0x7F00, 0x44);
+    mf.recordOut(0xBD00, 63);
+    mf.pageIn(mem);
+    expect(mem.readByte(0x3FCF)).toBe(0);
+    expect(mem.readByte(0x3CFF)).toBe(0);
+    expect(mem.readByte(0x3F90)).toBe(0x44);
+    expect(mem.readByte(0x3DB0)).toBe(63);
   });
 });
 
@@ -183,7 +261,7 @@ describe('CpcMultiface shadow seeding (enabled mid-session)', () => {
     // Pen colours land at 0x3f90|pen as the colour OUT byte (0x40 | colour).
     expect(mem.readByte(0x3f90)).toBe(0x40);       // pen 0 → colour 0
     expect(mem.readByte(0x3f95)).toBe(0x45);       // pen 5 → colour 5
-    expect(mem.readByte(0x3fd0)).toBe(0x4B);       // border → colour 11
+    expect(mem.readByte(0x3fdf)).toBe(0x4B);       // border → colour 11
     // The firmware's selected pen (2) is left current, not pen 15 / border.
     expect(mem.readByte(0x3fcf)).toBe(2);
     // CRTC register data + restored select.
@@ -193,6 +271,17 @@ describe('CpcMultiface shadow seeding (enabled mid-session)', () => {
     // Upper-ROM select + PPI control.
     expect(mem.readByte(0x3aac)).toBe(7);
     expect(mem.readByte(0x37ff)).toBe(0x82);
+  });
+
+  it('keeps CRTC registers 0 and 1 when registers 16 and 17 are seeded after them', () => {
+    const { mem, mf } = setup();
+    const s = liveState();
+    s.crtcRegs[0] = 63;
+    s.crtcRegs[1] = 40;
+    mf.seedShadow(s);
+    mf.pageIn(mem);
+    expect(mem.readByte(0x3DB0)).toBe(63);
+    expect(mem.readByte(0x3DB1)).toBe(40);
   });
 
   it('encodes upper-ROM disable in the RMR bit when the upper ROM is off', () => {

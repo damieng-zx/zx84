@@ -1,9 +1,8 @@
 /**
- * GTIA palettes. NTSC is computed from the signal (CGIA luma
- * table, 26.8 degrees per hue from the NTSC burst, gamma 2.35); PAL follows
- * the analogue video model in the Altirra Hardware Reference Manual (section
- * 6.3, appendix D): the PAL GTIA's per-line delays and the measured luma and
- * saturation of each model.
+ * GTIA palettes, after the analogue video model in the Altirra Hardware
+ * Reference Manual (section 6.3, appendix D): evenly delayed hues from the
+ * colour burst on NTSC, the PAL GTIA's per-line delays, and the measured luma
+ * and saturation of each model.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -17,7 +16,7 @@ const grey = (p: Uint32Array, l: number) => p[l] & 0xff;
 const spread = (c: number) => Math.max(...rgb(c)) - Math.min(...rgb(c));
 
 describe('atari palette options', () => {
-  it('offers NTSC its own palette and a 1702 tint, PAL its two, and both XFormer\'s', () => {
+  it('offers NTSC a TV palette and a 1702 tint, PAL its two, and both XFormer\'s', () => {
     expect(atariPaletteOptions(false).map(o => o.value)).toEqual(['tv', 'monitor', 'xformer']);
     expect(atariPaletteOptions(true).map(o => o.value)).toEqual(['tv', 'uncorrected', 'xformer']);
   });
@@ -27,7 +26,7 @@ describe('atari palette options', () => {
     expect(resolveAtariPalette(true, 'monitor')).toBe('tv');
     expect(resolveAtariPalette(false, 'monitor')).toBe('monitor');
     expect(resolveAtariPalette(false, 'nonsense')).toBe('tv');
-    // Maps no longer offered.
+    // Ids of maps that no longer exist.
     expect(resolveAtariPalette(false, 'nominal')).toBe('tv');
     expect(resolveAtariPalette(false, 'uncorrected')).toBe('tv');
   });
@@ -48,28 +47,57 @@ describe('XFormer palette', () => {
 });
 
 describe('atari NTSC palette', () => {
-  it('matches values worked out by hand', () => {
-    const p = buildAtariPalette(false, 'tv');
-    // Hue 1, luma 8, worked by hand: Y 0.431, I 0.095,
-    // Q -0.147, so gamma-encoded RGB (0.431, 0.500, 0.076), then gamma 2.35
-    // and sRGB. Grey ramp end points are black and white.
-    const [r, g, b] = rgb(p[0x18]);
-    expect([r, g, b].map((c, i) => Math.abs(c - [104, 123, 8][i])).every(d => d <= 1)).toBe(true);
-    expect(rgb(p[0x00])).toEqual([0, 0, 0]);
-    expect(rgb(p[0x0f])).toEqual([255, 255, 255]);
+  /** Expect a colour within rounding of figures worked out by hand. */
+  const near = (c: number, want: readonly number[]) => {
+    rgb(c).forEach((channel, i) => expect(Math.abs(channel - want[i]), `${rgb(c)} against ${want}`).toBeLessThanOrEqual(1));
+  };
+  // On an 800, luma 8 is (1.056 - 0.640) / (1.440 - 0.640) = 0.52 and the
+  // chroma vector is 0.35 long. The published SMPTE-C to sRGB matrix is
+  // .9395 .0502 .0103 / .0178 .9658 .0164 / -.0016 -.0044 1.0060.
+  const of800 = buildAtariPalette(false, 'tv', '800');
+
+  it('puts hue 1 at the colour burst, on -U', () => {
+    // U -0.35, V 0: RGB (0.52, 0.658, 0) in the signal.
+    near(of800[0x18], [135, 168, 0]);
   });
 
-  it('carries hue 15 past hue 1 with the 26.8 degree step', () => {
-    const p = buildAtariPalette(false, 'tv');
-    expect(p[0xf8]).not.toBe(p[0x18]);
-    // 26.8 x 14 = 375.2, 15 degrees round from hue 1: still the same orange family.
-    const [r, g, b] = rgb(p[0xf8]);
-    expect(r).toBeGreaterThan(g);
-    expect(g).toBeGreaterThan(b);
+  it('puts hue 8 opposite hue 1, halfway round the circle', () => {
+    // U +0.35, V 0: RGB (0.52, 0.382, 1.231) in the signal.
+    near(of800[0x88], [136, 107, 255]);
   });
 
-  it('does not depend on the machine\'s video board', () => {
-    expect(buildAtariPalette(false, 'tv', '800')).toEqual(buildAtariPalette(false, 'tv', 'xl'));
+  it('brings hue 15 round to hue 1, as the service manual sets the colour pot', () => {
+    for (const value of ['tv', 'monitor'] as const) {   // XFormer's is a fixed table
+      const p = buildAtariPalette(false, value);
+      for (let l = 0; l < 16; l++) near(p[0xf0 | l], rgb(p[0x10 | l]));
+    }
+  });
+
+  it('runs from gold through red, purple, blue and green', () => {
+    const p = buildAtariPalette(false, 'tv');
+    const strongest = (hue: number) => {
+      const c = rgb(p[(hue << 4) | 8]);
+      return 'RGB'[c.indexOf(Math.max(...c))];
+    };
+    expect([3, 4, 5].map(strongest).join('')).toBe('RRR');
+    // Hue 11 is the cyan between the two, blue and green within 1% of each other.
+    expect([6, 7, 8, 9, 10].map(strongest).join('')).toBe('BBBBB');
+    expect([12, 13, 14].map(strongest).join('')).toBe('GGG');
+  });
+
+  it('gives neutral greys from black to white on every model', () => {
+    for (const board of ['400', '800', 'xl'] as const) {
+      const p = buildAtariPalette(false, 'tv', board);
+      for (let l = 0; l < 16; l++) expect(spread(p[l])).toBe(0);
+      expect(rgb(p[0])).toEqual([0, 0, 0]);
+      expect(rgb(p[15])).toEqual([255, 255, 255]);
+    }
+  });
+
+  it('saturates most on the 800, then the 400, then the XL', () => {
+    const at = (board: '400' | '800' | 'xl') => spread(buildAtariPalette(false, 'tv', board)[0x48]);
+    expect(at('800')).toBeGreaterThan(at('400'));
+    expect(at('400')).toBeGreaterThan(at('xl'));
   });
 
   it('turns hue 1 redder under a 1702 monitor\'s tint', () => {
@@ -84,7 +112,7 @@ describe('atari NTSC palette', () => {
     for (let l = 0; l < 16; l++) expect(m[l]).toBe(t[l]);
   });
 
-  it('spaces the greys with the CGIA luma table, rising every step', () => {
+  it('makes the greys rise every step', () => {
     const p = buildAtariPalette(false, 'tv');
     for (let l = 1; l < 16; l++) expect(grey(p, l)).toBeGreaterThan(grey(p, l - 1));
   });

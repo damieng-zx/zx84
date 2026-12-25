@@ -44,10 +44,11 @@ function runUntil(m: EnterpriseMachine, frames: number, done: () => boolean): bo
 /**
  * An EXOS "new application" (module type 5): a 16-byte header with the code
  * length, then code EXOS loads and starts at 0x0100. This one sets Nick's
- * border to 0x55 and stops.
+ * border to 0x55 and stops, with interrupts off: EXOS's video interrupt
+ * writes its own border colour back.
  */
 function borderProgram(): Uint8Array {
-  const code = [0x3E, 0x55, 0xD3, 0x81, 0x18, 0xFE];    // LD A,55h; OUT (81h),A; JR $
+  const code = [0xF3, 0x3E, 0x55, 0xD3, 0x81, 0x18, 0xFE];    // DI; LD A,55h; OUT (81h),A; JR $
   return Uint8Array.from([0x00, 0x05, code.length, 0x00, ...new Array(12).fill(0), ...code]);
 }
 

@@ -4,9 +4,11 @@
  * A 1985 British home computer: a Z80A at 4MHz between two custom chips —
  * Nick, which generates the picture from a list of per-line mode records, and
  * Dave, which pages a 4MB address space into the Z80's 64K, makes the sound
- * and owns the interrupts. Facts here were cross-checked between ep128emu
- * (istvan-v/ep128emu, `nick.cpp`/`dave.cpp`) and Clock Signal
- * (TomHarte/CLK, `Machines/Enterprise`); neither is copied.
+ * and owns the interrupts. Nick's line of 57 slots and its registers are in
+ * the "Nick Chip Programmers Guide" (Enterprise Technical Documentation,
+ * ep128.hu, sections 5 and 13); Dave's registers, the memory segments and the
+ * keyboard, printer and serial ports are in "Nick and Dave", a technical
+ * description with notes from users of the real machine (English translation).
  */
 
 /** Z80A clock. Dave's 8MHz input divided by two. */

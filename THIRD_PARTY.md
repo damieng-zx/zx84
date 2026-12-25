@@ -93,11 +93,16 @@ Copyright (c) the copyright-holders named above
 zx84 adapts the following from MAME source files that carry
 `license:BSD-3-Clause`.
 
-- **Yamaha V9938** — `src/cores/v9938.ts`: the code is zx84's own; the
-  hardware data in it (register write masks, the power-on palette, the
-  GRAPHIC 7 sprite colour table, the display-mode bit table and the reset
-  status values) was cross-checked against `src/devices/video/v9938.cpp`
+- **Yamaha V9938** — `src/cores/v9938.ts`: the sprite line renderer
+  (`renderSprites`) is adapted from `src/devices/video/v9938.cpp`. The rest of
+  the code is zx84's own; the hardware data in it (register write masks, the
+  power-on palette, the GRAPHIC 7 sprite colour table, the display-mode bit
+  table and the reset status values) was cross-checked against the same file
   (copyright-holders: Aaron Giles, Nathan Woods).
+- **Mullard SAA5050** — `src/cores/saa5050.ts`: the character rounding
+  (`characterRounding` and the choice of neighbouring row in `alpha`) is
+  adapted from `src/devices/video/saa5050.cpp` (copyright-holders: Curt Coder,
+  Nigel Barnes).
 - **Camputers Lynx** — `src/machines/lynx/` and `src/media/tape/lynx-tap.ts`:
   the code is zx84's own, but the machine has no public description other
   than MAME's, so the hardware data was read from `src/mame/camputers/camplynx.cpp`
@@ -114,6 +119,13 @@ zx84 adapts the following from MAME source files that carry
   Dirk Best, Curt Coder).
 
 Copyright (c) the copyright-holders named above for each file
+
+### rz80 — MIT
+
+The decimal adjust instruction (`DAA`) in `src/cores/z80/exec-main.ts` is
+adapted from https://github.com/floooh/rz80.
+
+Copyright (c) 2016 Andre Weissflog
 
 ## Character sets and fonts
 
@@ -212,9 +224,10 @@ matrix agrees with MAME's, verified against the real ROMs).
 
 ### ep128emu and Clock Signal — GPL-2.0+ and MIT
 
-The Enterprise (`src/machines/enterprise/`) was written from how ep128emu
-(István Varga) and Clock Signal (Thomas Harte) describe Nick, Dave, the EXDOS
-card and EXOS's device interface; no code from either is used. The FILE:
+Nick and Dave (`src/machines/enterprise/`) are written from Intelligent
+Software's chip documentation. The EXDOS card and EXOS's device interface follow
+what ep128emu (István Varga) and Clock Signal (Thomas Harte) show of their
+behaviour; no code from either is used. The FILE:
 device ROM in `hostfs.ts` is zx84's own, laid out per the EXOS 2.1 technical
 manual's ROM-extension and device-descriptor chapters.
 

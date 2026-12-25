@@ -35,8 +35,9 @@ import type { CrtcLine } from '@/cores/crtc-6845.ts';
  * arms the ASIC lock; the 17th byte's VALUE then selects the resulting
  * state (see UNLOCK_BYTE). Real hardware matches it byte-for-byte against an
  * internal state machine; a single mismatch resets the matcher (the leading
- * 0xFF re-syncs it). Source: Grimware CPC Plus ASIC documentation / Caprice32
- * `asic_locked_seq`.
+ * 0xFF re-syncs it). Source: Amstrad's "Arnold V" specification, section 2.11
+ * "Locking of enhanced features": a non-zero byte and a zero to synchronise,
+ * then FF 77 B3 51 A8 D4 62 39 9C 46 2B 15 8A CD EE.
  *
  * The first byte is 0xFF, NOT 0x00 — a 0x00 here never matches the sequence
  * real Plus software sends (e.g. Batman The Movie's loader writes
@@ -324,9 +325,10 @@ export class Asic extends GateArray {
         return;
       case ASIC_SPLIT_SCANLINE_OFFSET:
         this.splitSl = val & 0xFF;
-        // Writing the split-scanline register also resets the split counter,
-        // matching real hardware (the CRTC's sl_count resets on write).
-        this.frameLine = 0;
+        // Nothing else happens on the write. The register is only an input to
+        // the ASIC's comparison with the CRTC's row and raster counters, and
+        // may be rewritten at any time (cpctech, "Furthur ASIC Information",
+        // "Screen Split").
         return;
       case ASIC_SPLIT_ADDR_HI_OFFSET:
         this.splitAddr = (this.splitAddr & 0x00FF) | ((val & 0x3F) << 8);
@@ -599,41 +601,51 @@ export class Asic extends GateArray {
   }
 
   /**
-   * Per-HSYNC hook. Applies the screen-mode latch, advances the GA's legacy
-   * 52-line flyback counter (kept for VSYNC-resync compatibility), and either
-   * fires the legacy flyback OR the Plus raster IRQ — never both in the same
-   * frame. The Plus raster IRQ is suppressed while locked or when
-   * `interruptSl === 0` (the documented compatibility behaviour).
+   * True while the 52-line counter is the raster interrupt source: always when
+   * locked, and when unlocked with a raster interrupt line of 0. The two
+   * sources are never active together (cpctech, "Interrupts on the CPC/CPC+",
+   * "Interrupts in the CPC+"; "Arnold V" specification, section 2.4).
+   */
+  private get countsLinesForInterrupt(): boolean {
+    return this.locked || this.interruptSl === 0;
+  }
+
+  /**
+   * HSYNC. The Gate Array half always runs: the screen mode is latched and the
+   * 52-line counter steps and wraps as on a CPC. With a raster interrupt line
+   * set, only the counter's interrupt request is held back, so 52-line
+   * interrupts are in the right place when the line goes back to 0 (cpctech,
+   * "Interrupts in the CPC+").
+   *
+   * Which HSYNC: the ASIC compares the register with the CRTC's row and raster
+   * counters, (row << 3) | raster, so line 0 is the first line of the frame
+   * (cpctech, "Furthur ASIC Information", "Raster Interrupts"), and the
+   * interrupt comes "at the end of the scan line specified" ("Arnold V",
+   * section 2.4), in that line's own HSYNC. `frameLine` counts from 0 at the
+   * same place and steps after the comparison, so line N interrupts on the
+   * (N+1)th HSYNC of the frame. Line N is already drawn by then: what the
+   * interrupt routine changes first shows on line N+1.
+   *
+   * The register has 8 bits and so has the comparison: 10 also matches line
+   * 266 (CPCWiki, "ASIC", "Programmable raster interrupt"). Fire and Forget II
+   * depends on it: it asks for line 46 and sets up its frame at line 302.
+   *
+   * The request itself leaves the 52-line counter alone. It is the interrupt
+   * acknowledge that clears the counter's bit 5, whichever source asked, which
+   * keeps the next 52-line interrupt at least 32 lines away (cpctech,
+   * "Interrupts in the CPC+"); see `acknowledgeInterrupt`.
+   *
+   * `frameLine` stands in for (row << 3) | raster, which it equals with the
+   * usual 8-line rows. The real interrupt comes 10us after the HSYNC begins
+   * whatever its width; here it comes with the end of the HSYNC.
    */
   onHSync(): void {
-    this.mode = this.pendingMode;
-    this.rasterCount++;
-    // NB: `frameLine` is incremented at the END of this method (after the PRI
-    // comparison). Incrementing it up-front fired the PRI
-    // one scanline early — before the coincident 52-wrap had reset rasterCount —
-    // so the PRI's bit-5 clear (below) hit rasterCount=51 instead of 0 and
-    // subtracted 32, shifting the counter and making the game miss VSYNC every
-    // other frame (the Burnin' Rubber logo-band palette flicker).
-    // The gate-array 52-HSync interrupt counter runs and wraps at 52 ALWAYS —
-    // even while a Plus raster interrupt (PRI) is armed. Only the RAISING of the
-    // INT line is suppressed while PRI is active; the counter keeps ticking so
-    // that when PRI is later disabled the standard interrupt still lands at the
-    // right scanline. (Our previous code took an either/or branch and never
-    // reset rasterCount while PRI was armed, so a stale count fired a spurious
-    // mid-screen interrupt the moment PRI went back to 0 — desyncing games that
-    // toggle PRI every frame, which flickered every other frame.)
-    // Source: Arnold V spec / CPCWiki Plus ASIC documentation.
-    if (this.rasterCount >= 52) {
-      this.rasterCount = 0;
-      if (this.locked || this.interruptSl === 0) this.interruptRequested = true;
-    }
-    // Plus programmable raster interrupt: fires when the ASIC frame line reaches
-    // interruptSl. On match the ASIC clears bit 5 (0x20) of the HSync counter,
-    // which re-syncs the standard interrupt to the frame top once PRI is off.
-    if (!this.locked && this.interruptSl !== 0 && this.frameLine === this.interruptSl) {
-      this.interruptRequested = true;
-      this.rasterCount &= ~0x20;
-      if (!this.rasterIntPending) {
+    const requested = this.interruptRequested;
+    super.onHSync();
+    if (!this.countsLinesForInterrupt) {
+      this.interruptRequested = requested;
+      if ((this.frameLine & 0xFF) === this.interruptSl) {
+        this.interruptRequested = true;
         this.rasterIntPending = true;
         this.writeDcsr();
       }
@@ -642,18 +654,15 @@ export class Asic extends GateArray {
   }
 
   /**
-   * VSYNC re-sync of the HSync interrupt counter. The counter always resets to
-   * 0 a couple of lines after VSYNC (keeping interrupts phase-locked to the
-   * display), but the interrupt it would raise is suppressed while a Plus
-   * raster interrupt is armed — matching the 52-line path above. Source:
-   * Arnold V spec / CPCWiki (gated by `pri == 0 || !enabled`).
+   * Two HSYNCs into VSYNC the 52-line counter restarts, as on a CPC. The
+   * interrupt that can come with it is one of the 52-line interrupts, so it is
+   * held back too while a raster interrupt line is set (cpctech, "Interrupts in
+   * the CPC+").
    */
   onVSyncResync(): void {
-    const wouldInterrupt = this.rasterCount >= 32;
-    this.rasterCount = 0;
-    if (wouldInterrupt && (this.locked || this.interruptSl === 0)) {
-      this.interruptRequested = true;
-    }
+    const requested = this.interruptRequested;
+    super.onVSyncResync();
+    if (!this.countsLinesForInterrupt) this.interruptRequested = requested;
   }
 
   /**

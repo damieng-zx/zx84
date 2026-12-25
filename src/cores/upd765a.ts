@@ -1510,11 +1510,9 @@ export class UPD765A implements FloppyController {
     if (this.exAbnormal) {
       st0 |= ST0_ABNORMAL;
     }
-    // Data/ID CRC error (ST1.DE 0x20 or ST2.DD 0x20) is an abnormal
-    // termination on the real uPD765A: the interrupt code IC=01 sets ST0
-    // bit 6. Fuse's upd_fdc.c does exactly this for READ_DATA:
-    //   status_register[1] |= CRC_ERROR; status_register[2] |= DATA_ERROR;
-    //   status_register[0] |= ST0_INT_ABNORM;
+    // A CRC error in the ID or data field (ST1.DE, with ST2.DD when it is the
+    // data field) ends the command abnormally: the interrupt code in the top
+    // two bits of ST0 reads 01, so bit 6 is set.
     // Without it the loader sees ST0=0x00 (clean read) on a sector that is
     // *supposed* to error, and the protection check fails. Hexagon (unsigned)
     // reads its N6 CRC-flagged sector and requires this; writes never set it.

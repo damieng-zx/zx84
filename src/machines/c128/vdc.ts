@@ -35,10 +35,33 @@ export const VDC_R = {
   CHARSET: 28, UNDERLINE: 29, COUNT: 30, DATA: 31, SOURCE_HI: 32, SOURCE_LO: 33,
 } as const;
 
-/** The registers' unused bits read as 1 (VICE's `regmask`, from a real chip). */
-const UNUSED_ONES: Readonly<Record<number, number>> = {
-  5: 0xE0, 8: 0xFC, 9: 0xE0, 10: 0x80, 11: 0xE0, 23: 0xE0, 28: 0x0F, 29: 0xE0, 36: 0xF0, 37: 0x3F,
+/** The 8568's sync polarity register, which the 8563 does not have. */
+const SYNC_POLARITY = 37;
+
+/**
+ * The bits of the registers that have fewer than eight, from the 8563 register
+ * map (Commodore 128 Programmer's Reference Guide, figure 16-11; the layout at
+ * oxyron.de, "VDC 8563/8568", which also gives what the others read: 1).
+ */
+const IMPLEMENTED_BITS: Readonly<Record<number, number>> = {
+  5: 0x1F,                  // vertical total adjust
+  8: 0x03,                  // interlace mode
+  9: 0x1F,                  // character total, vertical
+  10: 0x7F,                 // cursor mode (2 bits) and start line
+  11: 0x1F,                 // cursor end line
+  23: 0x1F,                 // character displayed, vertical
+  28: 0xF0,                 // character set base (3 bits) and RAM type
+  29: 0x1F,                 // underline line
+  36: 0x0F,                 // DRAM refreshes per line
+  [SYNC_POLARITY]: 0xC0,    // horizontal and vertical sync polarity
 };
+
+/** What a read of each register ORs in: the bits it does not have. */
+const UNUSED_ONES: readonly number[] =
+  Array.from({ length: VDC_REGISTERS }, (_, reg) => ~(IMPLEMENTED_BITS[reg] ?? 0xFF) & 0xFF);
+
+/** R28 bit 4: the RAM is 64K deep (4164, 4464), not 16K (4416). */
+const RAM_TYPE_64K = 0x10;
 
 export class Vdc {
   readonly regs = new Uint8Array(VDC_REGISTERS);
@@ -120,24 +143,39 @@ export class Vdc {
 
   /**
    * Where a RAM address (16 bits, from R18/R19 or the display's counters) really
-   * is. A chip addressed in its own size is linear; a 64K chip in 16K mode
-   * (R28 bit 4 clear) and a 16K chip in 64K mode (bit 4 set) are not (the RAM
-   * size detectors see it: the pages come in the order 0, 3, 4, 7, 8... and in
-   * pairs).
+   * is. The VDC puts the address on eight DRAM pins in two halves, and R28 bit 4
+   * chooses which address line each pin has for the second (Commodore 128
+   * Programmer's Reference Guide, chapter 10, the 4416/4164 "Row/Col" table):
+   *
+   *   pin          7    6    5    4    3    2    1    0
+   *   row          A7   A6   A5   A4   A3   A2   A1   A0
+   *   column, 16K  A15  A13  A12  A11  A10  A9   A8   A8
+   *   column, 64K  A15  A14  A13  A12  A11  A10  A9   A8
+   *
+   * A 4416 takes its six column bits from pins 1-6 and ignores 0 and 7; a 64K
+   * chip takes all eight. So a chip addressed in its own mode is linear. In the
+   * other one a 64K chip has its pages in the order 0, 3, 4, 7, 8..., and a 16K
+   * chip never sees A8, so its pages come in pairs.
    */
   phys(a: number): number {
-    const mode64 = (this.regs[VDC_R.CHARSET] & 0x10) !== 0;
-    if (this.ram.length === VDC_RAM_64K) {
-      return mode64 ? a & 0xFFFF : (a & 0x80FF) | ((a & 0x3F00) << 1) | (a & 0x0100);
-    }
-    return mode64 ? (a & 0x00FF) | ((a & 0x7E00) >> 1) : a & 0x3FFF;
+    const high = (a >> 8) & 0xFF;
+    const column = (this.regs[VDC_R.CHARSET] & RAM_TYPE_64K) !== 0
+      ? high
+      : (high & 0x80) | ((high << 1) & 0x7E) | (high & 0x01);
+    return this.ram.length > VDC_RAM_16K
+      ? (column << 8) | (a & 0xFF)
+      : ((column & 0x7E) << 7) | (a & 0xFF);
   }
 
   /** A byte of RAM at a VDC address. */
   at(a: number): number { return this.ram[this.phys(a & 0xFFFF)]; }
 
-  /** What register `r` reads: its unused bits as 1. */
-  private regRead(r: number): number { return this.regs[r] | (UNUSED_ONES[r] ?? 0); }
+  /** What register `r` reads: its unused bits as 1, and all of them for the
+   *  register only the 8568 (version 2) has. */
+  private regRead(r: number): number {
+    if (r === SYNC_POLARITY && this.version < 2) return 0xFF;
+    return this.regs[r] | UNUSED_ONES[r];
+  }
 
   /** A read of $D600 (port 0, the status) or $D601 (port 1, the register). */
   read(port: number): number {
