@@ -122,8 +122,8 @@ describe('CpcMachine Plus integration (Phase 1 smoke)', () => {
 // ── Phase 2: ASIC unlock, register-window paging, palette decode ─────────────
 
 /** The canonical 16-byte unlock key poked through &BC00 followed by a toggle
- *  byte. First byte is 0xFF — verified against Caprice32's `asic_locked_seq`
- *  and the real Batman The Movie loader (which writes FF 00 FF 77 … CD EE). */
+ *  byte ("Arnold V" specification, section 2.11). The first byte is 0xFF, as
+ *  in the real Batman The Movie loader (which writes FF 00 FF 77 … CD EE). */
 const UNLOCK_BYTES = [
   0xFF, 0x00, 0xFF, 0x77, 0xB3, 0x51, 0xA8, 0xD4,
   0x62, 0x39, 0x9C, 0x46, 0x2B, 0x15, 0x8A, 0xCD,
@@ -559,10 +559,11 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
     a.interruptSl = 100;
-    // The frame-line counter is compared BEFORE it advances (MAME `vpos`
-    // semantics), so interruptSl=N fires on the (N+1)th HSYNC after beginFrame.
-    // Across the first 100 HSYNCs the 52-counter also wraps once, but the legacy
-    // flyback is suppressed while a PRI is armed — so no interrupt appears yet.
+    // The compared line is the CRTC's (row << 3) | raster, 0 on the frame's
+    // first line (cpctech, "Furthur ASIC Information"), and the interrupt comes
+    // at the end of that line ("Arnold V" 2.4): line N is the (N+1)th HSYNC.
+    // The 52-line counter wraps once in the first 100 HSYNCs, but does not
+    // interrupt while a raster interrupt line is set.
     for (let i = 0; i < 100; i++) {
       a.onHSync();
       expect(a.interruptRequested).toBe(false);
@@ -581,19 +582,124 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
     expect(a.interruptRequested).toBe(true);
   });
 
-  it('does not perturb the HSync counter when the PRI coincides with a 52-wrap', () => {
-    // Regression for the Burnin' Rubber logo-band flicker. The game programs its
-    // PRI to fire on the same HSYNC the 52-counter wraps. The 52-check must reset
-    // rasterCount to 0 BEFORE the PRI clears bit 5, so the clear is a no-op. If
-    // the PRI fires one HSYNC early (the old bug: frameLine incremented up-front),
-    // it clears bit 5 of 51 → 19 — a −32 shift that makes the frame-setup handler
-    // miss VSYNC every other frame.
+  it('leaves the 52-line counter wrapping normally when the line coincides with the wrap', () => {
+    // Line 51 ends with the 52nd HSYNC, which takes the counter from 51 to 0.
+    // The acknowledge then clears bit 5 of 0. One line early it would clear
+    // bit 5 of 51 instead, leaving 19 and moving every later 52-line interrupt:
+    // Burnin' Rubber's title screen has its bands flicker when that happens.
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptSl = 51;   // frameLine reaches 51 on the 52nd HSYNC — the wrap
+    a.interruptSl = 51;
     for (let i = 0; i < 52; i++) a.onHSync();
-    expect(a.interruptRequested).toBe(true);   // PRI fired
-    expect(a.rasterCount).toBe(0);             // wrapped to 0, NOT perturbed to 20
+    expect(a.interruptRequested).toBe(true);
+    expect(a.rasterCount).toBe(0);
+    a.acknowledgeInterrupt();
+    expect(a.rasterCount).toBe(0);
+  });
+
+  it('fires without touching the 52-line counter; the acknowledge clears its bit 5', () => {
+    // cpctech, "Interrupts in the CPC+": bit 5 is reset when the interrupt is
+    // acknowledged. After the HSYNC of line 40 the counter is 41 = 32 + 9.
+    const a = unlockedAsic();
+    a.beginFrame(new Uint32Array(1));
+    a.interruptSl = 40;
+    for (let i = 0; i < 41; i++) a.onHSync();
+    expect(a.interruptRequested).toBe(true);
+    expect(a.rasterCount).toBe(41);
+    a.acknowledgeInterrupt();
+    expect(a.interruptRequested).toBe(false);
+    expect(a.rasterCount).toBe(9);
+  });
+
+  it('resumes 52-line interrupts in step when the line goes back to 0', () => {
+    // Acknowledged at counter 11 (bit 5 already clear), the counter carries on:
+    // the next 52-line interrupt is still the 52nd HSYNC.
+    const a = unlockedAsic();
+    a.beginFrame(new Uint32Array(1));
+    a.interruptSl = 10;
+    for (let i = 0; i < 11; i++) a.onHSync();
+    a.acknowledgeInterrupt();
+    a.interruptSl = 0;
+    for (let i = 11; i < 51; i++) a.onHSync();
+    expect(a.interruptRequested).toBe(false);
+    a.onHSync();
+    expect(a.interruptRequested).toBe(true);
+  });
+
+  it('compares 8 bits, so line 10 also interrupts at line 266', () => {
+    // CPCWiki, "ASIC", "Programmable raster interrupt".
+    const a = unlockedAsic();
+    a.beginFrame(new Uint32Array(1));
+    a.interruptSl = 10;
+    const fired: number[] = [];
+    for (let line = 0; line < 312; line++) {
+      a.onHSync();
+      if (a.interruptRequested) { fired.push(line); a.acknowledgeInterrupt(); }
+    }
+    expect(fired).toEqual([10, 266]);
+  });
+
+  it('keeps an interrupt that is still waiting when the line is reprogrammed', () => {
+    const a = unlockedAsic();
+    a.beginFrame(new Uint32Array(1));
+    a.interruptSl = 5;
+    for (let i = 0; i < 6; i++) a.onHSync();
+    a.interruptSl = 200;
+    a.onHSync();
+    a.onVSyncResync();
+    expect(a.interruptRequested).toBe(true);
+  });
+
+  it('restarts the 52-line counter at VSYNC without its interrupt while a line is set', () => {
+    // At 40 (bit 5 set) a CPC interrupts and restarts the count. With a raster
+    // interrupt line set the count restarts and no interrupt is requested.
+    for (const [sl, requested] of [[200, false], [0, true]] as const) {
+      const a = unlockedAsic();
+      a.beginFrame(new Uint32Array(1));
+      a.interruptSl = sl;
+      for (let i = 0; i < 40; i++) a.onHSync();
+      a.onVSyncResync();
+      expect(a.interruptRequested).toBe(requested);
+      expect(a.rasterCount).toBe(0);
+    }
+  });
+
+  it('gives the raster vector and shows in DCSR bit 7', () => {
+    const a = unlockedAsic();
+    a.beginFrame(new Uint32Array(1));
+    a.interruptVector = 0x40;
+    a.interruptSl = 1;
+    a.onHSync();
+    expect(a.registerPage[0x2C0F] & 0x80).toBe(0);
+    a.onHSync();
+    expect(a.registerPage[0x2C0F] & 0x80).toBe(0x80);
+    expect(a.consumeInterruptVector()).toBe(0x46);
+  });
+
+  it('still takes a new screen mode at each HSYNC', () => {
+    const a = unlockedAsic();
+    a.beginFrame(new Uint32Array(1));
+    a.interruptSl = 100;
+    a.write(0x80 | 2);
+    expect(a.mode).toBe(1);
+    a.onHSync();
+    expect(a.mode).toBe(2);
+  });
+
+  it('is not disturbed by a write to the split-screen line register', () => {
+    const a = unlockedAsic();
+    a.beginFrame(new Uint32Array(1));
+    a.interruptSl = 60;
+    for (let i = 0; i < 40; i++) a.onHSync();
+    a.cpuWrite(0x2801, 60);
+    expect(a.splitSl).toBe(60);
+    expect(a.interruptSl).toBe(60);
+    expect(a.rasterCount).toBe(40);
+    expect(a.interruptRequested).toBe(false);
+    for (let i = 40; i < 60; i++) a.onHSync();
+    expect(a.interruptRequested).toBe(false);
+    a.onHSync();
+    expect(a.interruptRequested).toBe(true);
   });
 
   it('falls back to legacy flyback when locked', () => {
