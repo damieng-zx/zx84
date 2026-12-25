@@ -269,11 +269,15 @@ function PCell(props: { placed: PlacedHardKey<PKey>; kbd: KeyboardController; sp
   );
 }
 
+/** "ZX Spectrum" and its number, in scene units: 4.5 keys wide on the case. */
+const PLUS_NAME_WIDTH = 222;
+
 /** The name on Sinclair's and Amstrad's cases. The clones share the face, not the name. */
 const BADGES: Partial<Record<MachineModel, 'toastrack' | { plus: string }>> = {
   zx128k: 'toastrack',
   zx128kplus2: { plus: '2' },
-  zx128kplus2a: { plus: '2A' },
+  // The +2A is only called that on the label underneath.
+  zx128kplus2a: { plus: '2' },
   zx128kplus3: { plus: '3' },
 };
 
@@ -291,41 +295,47 @@ export function KeyboardPlus(props: { sparse?: boolean; amstrad?: boolean }) {
   const widthOf = (key: PKey) =>
     props.sparse ? plus2KeyWidth(key.variant, key.label, key.w ?? 1) : (key.w ?? 1);
   const keys = () => placeHardRows(rows(), face(), widthOf);
+  const nameX = () => metrics().width - 14 - PLUS_NAME_WIDTH;
   const surround = () => {
     const badge = BADGES[currentModel()];
     if (!badge) return undefined;
     if (badge !== 'toastrack') {
       return {
-        top: 32,
+        top: 44,
         trim: (
           <>
-            <SceneElement box={{ x: 14, y: 7, width: 130, height: 18 }} class="case-badge">
-              <SinclairWordmark />
+            <SceneElement box={{ x: 14, y: 6, width: 177, height: 26 }} class="case-badge">
+              <SinclairWordmark colour="#d2372c" />
             </SceneElement>
-            <SceneElement
-              box={{ x: metrics().width - 214, y: 7, width: 200, height: 18 }}
-              class="case-badge sinclair-badge--end"
-            >
+            <SceneElement box={{ x: nameX() - 119, y: 6, width: 64, height: 26 }} class="case-badge">
+              <b class="plus-memory">128K</b>
+            </SceneElement>
+            <SceneElement box={{ x: nameX(), y: 6, width: PLUS_NAME_WIDTH, height: 26 }} class="case-badge">
               <PlusModelName figure={badge.plus} />
             </SceneElement>
+            {/* A groove under each end of the line, and the power lamp between. */}
+            <SceneElement box={{ x: 14, y: 35.5, width: nameX() - 69, height: 1.6 }} class="plus-groove" />
+            <SceneElement box={{ x: nameX() - 34, y: 34, width: 13, height: 4.4 }} class="plus-lamp" />
+            <SceneElement box={{ x: nameX(), y: 35.5, width: PLUS_NAME_WIDTH, height: 1.6 }} class="plus-groove" />
           </>
         ),
       };
     }
-    // The 128's "128K" and stripes are beside the keys on its case, at the lower
-    // right; there is no case drawn there, so they end the line of the name.
+    // The 128's "128K" and stripes are beside the last row of keys on its case,
+    // before the heatsink. Neither that strip nor the heatsink is drawn, as they
+    // push the keys off centre, so the two end the line of the name instead.
     return {
       top: 44,
       trim: (
         <>
           <SceneElement box={{ x: 14, y: 6, width: 160, height: 22 }} class="case-badge toastrack-badge">
-            <SinclairWordmark />
+            <SinclairWordmark colour="#d63a2c" />
           </SceneElement>
           <SceneElement box={{ x: 13, y: 30, width: 160, height: 11 }} class="case-badge toastrack-badge">
             <span>ZX Spectrum+</span>
           </SceneElement>
           <SceneElement
-            box={{ x: metrics().width - 134, y: 19, width: 120, height: 20 }}
+            box={{ x: metrics().width - 98, y: 16, width: 84, height: 24 }}
             class="case-badge toastrack-badge toastrack-badge--end"
           >
             <b>128K</b><i />

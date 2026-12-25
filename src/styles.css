@@ -359,7 +359,8 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
    resizing it — so the display scale stops being a ceiling. */
 .pane--floating .keyboard-scene {
   --keyboard-scene-px: var(--keyboard-scene-fit);
-  --case-bleed: calc(50% - 50cqh) calc(50% - 50cqw);
+  --case-bleed-y: calc(50% - 50cqh);
+  --case-bleed: var(--case-bleed-y) calc(50% - 50cqw);
 }
 .pane--floating .keyboard-scene-frame {
   container-type: size;
@@ -400,6 +401,78 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
 .pane--floating .pane-dock { opacity: 0; }
 .pane--floating:hover .pane-dock { opacity: 0.75; }
 .pane--floating .pane-dock:hover { opacity: 1; }
+
+/* ── Spectrum analyzer ─────────────────────────────────────────────────── */
+.analyzer-face {
+  position: relative;
+  height: 140px;
+}
+.analyzer-face canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* On the faceplate rather than the title bar, which a floating pane drops. */
+.pane .analyzer-options-toggle {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: flex;
+  width: auto;
+  border: 0;
+  padding: 2px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  opacity: 0.45;
+  transition: opacity 0.12s ease;
+}
+/* With no lettering the bars reach the top, so it waits for the pointer. */
+@media (hover: hover) {
+  .pane .analyzer-face--plain .analyzer-options-toggle { opacity: 0; }
+  .pane .analyzer-face--plain:hover .analyzer-options-toggle { opacity: 0.75; }
+}
+.pane .analyzer-face .analyzer-options-toggle:hover,
+.pane .analyzer-face .analyzer-options-toggle:focus-visible {
+  background: rgba(0, 0, 0, 0.7);
+  opacity: 1;
+}
+.analyzer-options {
+  display: grid;
+  /* One column in a sidebar, more where there is the width. */
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: center;
+  gap: 4px 20px;
+  padding: 6px;
+  background: #fff;
+}
+.analyzer-toggles {
+  display: flex;
+  justify-content: space-between;
+}
+.pane .analyzer-toggles label {
+  flex-direction: row;
+  align-items: center;
+}
+/* All face: no border, no shadow and no white around it, docked or floating. */
+#analyzer-panel {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+#analyzer-panel > .section-label { margin-bottom: 0; }
+#analyzer-panel > .pane-content { padding: 0; }
+#analyzer-panel .pane-content-inner { gap: 0; }
+#center-panes .analyzer-face { height: 180px; }
+#analyzer-panel.pane--floating .analyzer-face {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+#analyzer-panel.pane--floating canvas {
+  position: absolute;
+  inset: 0;
+}
 
 /* ── Shared button system ─────────────────────────────────────────────── */
 .btn {
@@ -595,6 +668,15 @@ input[type="file"] { display: none; }
      with min-content the bar wraps within the screen width instead. */
   width: min-content;
 }
+
+/* Panes docked below the keyboard. They take the column's width without having a
+   say in it: see the min-content sizing above. */
+#center-panes {
+  width: 0;
+  min-width: 100%;
+}
+#center-panes > .pane,
+#center-panes > .drop-indicator { margin-top: 8px; }
 
 /* Transient status toast — bottom-centre, overlaying the screen area. Replaces
    the old persistent status line; see ui/components/Toast.tsx. Anchored inside
@@ -810,7 +892,8 @@ canvas {
   --keyboard-scene-px: min(var(--keyboard-scene-natural), var(--keyboard-scene-fit));
   /* How far each face's case backdrop bleeds past the scene box. `cqh` needs a
      size container, which only a floating frame is, so docked it stays out. */
-  --case-bleed: 0 calc(50% - 50cqw);
+  --case-bleed-y: 0px;
+  --case-bleed: var(--case-bleed-y) calc(50% - 50cqw);
   position: relative;
   width: calc(var(--keyboard-scene-px) * var(--keyboard-scene-width));
   height: calc(var(--keyboard-scene-px) * var(--keyboard-scene-height));
@@ -896,6 +979,9 @@ canvas {
     inset var(--cu) calc(var(--cu) * 0.6) var(--cu) color-mix(in srgb, var(--cap), white 36%),
     inset 0 calc(var(--cu) * -0.7) calc(var(--cu) * 0.7) color-mix(in srgb, var(--cap), white 16%);
 }
+/* A cap that is not a rectangle has its moulding drawn by ShapedCap instead. */
+.sculpted-cap--shaped, .sculpted-cap--shaped .sculpted-cap__face { background: none; box-shadow: none; }
+.shaped-cap { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 /* Light catches the edge where the face turns down into a front slope. */
 .sculpted-cap__front + .sculpted-cap__face {
   border-radius: calc(var(--cu) * 4);
@@ -911,9 +997,10 @@ canvas {
   transform: translateY(calc(var(--cu) * 1.8));
   box-shadow: inset 0 0 calc(var(--cu) * 4) rgba(0,0,0,0.6);
 }
-.sculpted-cap.pressed .sculpted-cap__face {
+.sculpted-cap.pressed:not(.sculpted-cap--shaped) .sculpted-cap__face {
   background: color-mix(in srgb, var(--cap), #6fb4ff 58%);
 }
+.sculpted-cap.pressed .shaped-cap__face { fill: color-mix(in srgb, var(--cap), #6fb4ff 58%); }
 
 /* Lettering on a machine's case, in a KeyboardScene `surround`. */
 .case-badge {
@@ -943,97 +1030,161 @@ canvas {
 }
 .cbm-badge { display: block; width: 100%; height: 100%; }
 .cbm-badge text { font-family: Helvetica, Arial, sans-serif; }
-.cbm-badge__vic { font: italic 900 11px Helvetica, Arial, sans-serif; fill: #17130f; }
-.cbm-badge__twenty { font: 700 11px Helvetica, Arial, sans-serif; fill: none; stroke: #17130f; stroke-width: 0.7; }
-.cbm-badge__small { font: 700 4.4px Helvetica, Arial, sans-serif; fill: #17130f; }
-.cbm-badge__plus4 { font: 700 13px Helvetica, Arial, sans-serif; fill: #c9cbcd; }
-.cbm-badge__pc { font: 400 5.4px Helvetica, Arial, sans-serif; fill: #fbfaf8; }
+.cbm-badge__vic { font: italic 900 11.5px Helvetica, Arial, sans-serif; fill: #17130f; }
+.cbm-badge__twenty { font: 700 11.5px Helvetica, Arial, sans-serif; fill: none; stroke: #17130f; stroke-width: 0.7; }
+.cbm-badge__small { font: italic 700 4.4px Helvetica, Arial, sans-serif; fill: #17130f; }
+.cbm-badge__plus4 { font: 700 13px Helvetica, Arial, sans-serif; fill: #d6d5d2; }
+.cbm-badge__pc { font: 400 6.6px Helvetica, Arial, sans-serif; fill: #fbfaf8; }
 /* POWER has a little plate of its own, with the lamp beside it. */
 .case-power { --bu: var(--keyboard-scene-px); display: flex; justify-content: flex-end; }
 .case-power--start { justify-content: flex-start; }
 .cbm-power {
   display: flex;
   align-items: center;
-  gap: calc(var(--bu) * 5);
+  justify-content: space-between;
+  width: 100%;
   height: 100%;
-  padding: 0 calc(var(--bu) * 5) 0 calc(var(--bu) * 7);
-  border-radius: calc(var(--bu) * 7);
+  padding: 0 calc(var(--bu) * 1.5) 0 calc(var(--bu) * 5.5);
+  border-radius: calc(var(--bu) * 9);
+  box-shadow: 0 0 0 calc(var(--bu) * 0.6) rgba(0,0,0,0.22);
   background: var(--cbm-plate, #978f82);
   color: var(--cbm-plate-ink, #f1efea);
   font: 700 calc(var(--bu) * 6.5)/1 Helvetica, Arial, sans-serif;
   letter-spacing: 0.04em;
 }
 .cbm-power > i {
-  width: calc(var(--bu) * 6);
-  height: calc(var(--bu) * 6);
+  width: calc(var(--bu) * 15);
+  height: calc(var(--bu) * 15);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ff9c8c, #d82a1a 60%, #8c130a);
-  box-shadow: 0 0 calc(var(--bu) * 3) rgba(230,60,40,0.55), 0 0 0 calc(var(--bu) * 0.8) rgba(0,0,0,0.35);
+  /* A red dome standing in a black bush. */
+  background: radial-gradient(circle at 42% 34%, #ffb0a2 0 6%, #d8301f 22%, #8c130a 48%, #1b1a1a 52% 100%);
+  box-shadow: 0 calc(var(--bu) * 0.8) calc(var(--bu) * 1.2) rgba(0,0,0,0.4);
+}
+.cbm-power-window {
+  display: grid;
+  gap: calc(var(--bu) * 3);
+  align-content: start;
+  color: color-mix(in srgb, var(--c128-case-bottom, #c4bfb4), black 24%);
+  font: 700 calc(var(--bu) * 6.6)/1 Helvetica, Arial, sans-serif;
+  letter-spacing: 0.06em;
+}
+.cbm-power-window > i {
+  width: calc(var(--bu) * 31);
+  height: calc(var(--bu) * 6);
+  margin-left: calc(var(--bu) * 2);
+  background: linear-gradient(90deg, #4c4a56, #7c2a2c 40% 60%, #4c4a56);
+  box-shadow: inset 0 calc(var(--bu) * 1) calc(var(--bu) * 1.4) rgba(0,0,0,0.5);
 }
 /* Timex nameplates: TIMEX in blue on black beside the model on a pale cell. */
 .timex-plate { display: block; width: 100%; height: 100%; }
 .timex-plate__timex { fill: none; stroke: #45b4e6; }
+.timex-plate__x { fill: #45b4e6; }
 .timex-plate--2048 .timex-plate__edge { fill: #0b0b0d; stroke: #b9b9b5; stroke-width: 0.6; }
 .timex-plate--2048 .timex-plate__name { fill: #f2f2ee; }
 .timex-plate--sinclair .timex-plate__edge { fill: #dfe0e2; stroke: #17181b; stroke-width: 0.8; }
 .timex-plate--sinclair .timex-plate__maker { fill: #0b0b0d; }
-.sinclair-badge--end { justify-content: flex-end; }
-/* The +2 and +3: a red squared wordmark, and an italic name whose plus is small
-   and centred on the large figure beside it. */
-.sinclair-wordmark { height: calc(var(--bu) * 17); fill: #e2502f; }
+.timex-plate__recess { fill: #b4b9bd; stroke: #8b9196; stroke-width: 0.6; }
+/* The +2 and +3: a red squared wordmark, a red slanted 128K, and an upright,
+   widely spaced name whose plus is small beside the large figure. */
+.sinclair-wordmark { display: block; width: 100%; height: 100%; }
+.plus-memory {
+  color: #d2372c;
+  font: italic 700 calc(var(--bu) * 25)/1 Helvetica, Arial, sans-serif;
+  /* Down onto the line the larger +2 and +3 set. */
+  position: relative;
+  top: calc(var(--bu) * 2);
+}
 .plus-model {
   display: flex;
   align-items: baseline;
-  color: #f4f4f2;
-  font: italic 700 calc(var(--bu) * 17)/1 Helvetica, Arial, sans-serif;
-  letter-spacing: -0.02em;
+  color: #e9e9e6;
+  font: 700 calc(var(--bu) * 25)/1 Helvetica, Arial, sans-serif;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
 }
+.plus-groove {
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow: 0 calc(var(--bu, 1px) * 0.8) 0 rgba(255, 255, 255, 0.14);
+}
+.plus-lamp { background: #4a1512; border: 1px solid rgba(0, 0, 0, 0.6); }
 .plus-model > svg {
-  height: calc(var(--bu) * 6.5);
-  margin: 0 calc(var(--bu) * 0.5) calc(var(--bu) * 9.5) calc(var(--bu) * 2);
+  height: calc(var(--bu) * 11);
+  margin: 0 calc(var(--bu) * 2) calc(var(--bu) * 2.5) calc(var(--bu) * 3);
   fill: currentColor;
-  transform: skewX(-12deg);
 }
-.plus-model > b { font-size: calc(var(--bu) * 23.5); }
+.plus-model > b { font-size: calc(var(--bu) * 31); letter-spacing: 0; }
 /* The 128: the wordmark and the thin lettering all in one red, and four stripes. */
 .toastrack-badge { color: #d63a2c; font-family: Helvetica, Arial, sans-serif; }
-.toastrack-badge .sinclair-wordmark { height: calc(var(--bu) * 22); fill: currentColor; }
 .toastrack-badge > span { font-size: calc(var(--bu) * 11.5); }
-.toastrack-badge > b { font-size: calc(var(--bu) * 18); font-weight: 400; letter-spacing: -0.02em; }
-.toastrack-badge--end { justify-content: flex-end; align-items: center; }
+.toastrack-badge > b { font-size: calc(var(--bu) * 19); font-weight: 400; letter-spacing: -0.02em; }
+.toastrack-badge--end { justify-content: space-between; align-items: flex-end; }
 .toastrack-badge > i {
   width: calc(var(--bu) * 32);
-  height: calc(var(--bu) * 17);
-  margin: 0 calc(var(--bu) * 4) 0 calc(var(--bu) * 1);
-  transform: skewX(-24deg);
+  height: calc(var(--bu) * 22);
+  margin: 0 calc(var(--bu) * 5) 0 0;
+  transform: skewX(-25deg);
   background: linear-gradient(90deg, #d8322a 0 25%, #f2cb30 25% 50%, #3fae49 50% 75%, #35a9d6 75%);
 }
 /* The 48K: the wordmark is raised in the case, so only its edges catch the light. */
 .rubber-badge { color: #f4f4f2; }
 .rubber-badge > b { font: 700 calc(var(--bu) * 13.5)/1 Helvetica, Arial, sans-serif; letter-spacing: -0.01em; }
-.rubber-badge .sinclair-wordmark { height: calc(var(--bu) * 24); }
 .sinclair-wordmark--moulded {
   overflow: visible;
-  fill: #26292d;
   filter:
     drop-shadow(calc(var(--bu) * -0.5) calc(var(--bu) * -0.6) 0 rgba(255, 255, 255, 0.26))
     drop-shadow(calc(var(--bu) * 0.7) calc(var(--bu) * 0.9) calc(var(--bu) * 0.4) rgba(0, 0, 0, 0.95));
+}
+/* The top of the case ends in a lip, and the keyboard panel sits below it. The
+   first layer is the gap in the lip's shadow, the second the panel itself. */
+.rubber-panel::before,
+.rubber-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw) var(--case-bleed-y);
+}
+.rubber-panel::before {
+  border-radius: 0 0 calc(var(--u1) * 5) calc(var(--u1) * 5);
+  border-top: calc(var(--u1) * 0.8) solid #55595e;
+  background: linear-gradient(180deg, #020203, #08090a calc(var(--u1) * 9), #0b0c0d);
+}
+.rubber-panel::after {
+  margin: calc(var(--u1) * 9) calc(var(--u1) * 3) calc(var(--u1) * 3);
+  border-radius: calc(var(--u1) * 6) calc(var(--u1) * 6) calc(var(--u1) * 4) calc(var(--u1) * 4);
+  background: linear-gradient(180deg, #25282b, #1a1c1f 45%, #131417);
+  box-shadow:
+    inset 0 calc(var(--u1) * 0.9) 0 #64696e,
+    inset 0 calc(var(--u1) * 1.9) 0 #0e0f11;
 }
 .kbd-rainbow svg { display: block; width: 100%; height: 100%; }
-/* The ZX80's name in black over amber, and the ZX81's raised in the case. */
-.zx8x-name { --bu: var(--keyboard-scene-px); display: flex; flex-direction: column; gap: calc(var(--bu) * 2); }
-.zx8x-name .sinclair-wordmark { width: calc(var(--bu) * 131); height: calc(var(--bu) * 18); }
-.zx8x-name > svg:last-child { width: calc(var(--bu) * 134); height: calc(var(--bu) * 23); overflow: visible; }
-.zx8x-name--zx80 .sinclair-wordmark { fill: #1c1b1a; }
-.zx8x-name--zx81 .sinclair-wordmark { fill: #1b1c1e; }
-.zx8x-name--zx81 > svg:last-child {
-  color: #1b1c1e;
+/* The ZX80's name and label are printed; the ZX81's are raised in the case, the
+   small one with red paint on its face. */
+.zx80-print svg, .zx81-moulding svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.zx81-moulding { --bu: var(--keyboard-scene-px); }
+.zx81-moulding--red svg {
+  fill: #d8331c;
   filter:
-    drop-shadow(calc(var(--bu) * -0.5) calc(var(--bu) * -0.6) 0 rgba(255, 255, 255, 0.26))
-    drop-shadow(calc(var(--bu) * 0.7) calc(var(--bu) * 0.9) calc(var(--bu) * 0.4) rgba(0, 0, 0, 0.95));
+    drop-shadow(0 calc(var(--bu) * -0.4) 0 rgba(255, 170, 140, 0.35))
+    drop-shadow(calc(var(--bu) * 0.4) calc(var(--bu) * 1) calc(var(--bu) * 0.3) rgba(0, 0, 0, 0.95));
+}
+/* Where the case drops to the ZX81's or TS1000's keyboard, right across the pane. */
+.zxk-step::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  background: linear-gradient(180deg, #35373a, #232527 70%, #101112);
+  pointer-events: none;
+}
+.zx81-sheet {
+  border: calc(var(--keyboard-scene-px) * 0.7) solid #050606;
+  border-radius: calc(var(--keyboard-scene-px) * 5);
+  box-shadow: 0 calc(var(--keyboard-scene-px) * 0.7) 0 rgba(255, 255, 255, 0.12);
 }
 /* The two blue lines across the Oric-1's case. */
-.oric1-lines { --band: linear-gradient(180deg, #7fb4d6 0 28%, transparent 28% 72%, #7fb4d6 72%); }
+.oric1-lines { --band: linear-gradient(180deg, #2f7fb4 0 36%, transparent 36% 64%, #2f7fb4 64%); }
+/* The ridges along the back of the 64, the VIC-20 and the 16. */
+.cbm-ridges { --band: repeating-linear-gradient(180deg, rgba(0,0,0,0.3) 0 5%, rgba(0,0,0,0.12) 5% 8%, rgba(255,255,255,0.22) 8% 12%, transparent 12% 22%); }
+/* The step in the Ace's case below its name. */
+.acek-step { --band: linear-gradient(180deg, rgba(0,0,0,0.04), rgba(0,0,0,0.16) 80%, rgba(0,0,0,0.05)); }
 /* The HX-10's grey panel sits between black strips. */
 .hx10-strip { --band: linear-gradient(180deg, #2e2e30, #232325); }
 /* The XL's silver label, just above the dark panel. */
@@ -1041,7 +1192,7 @@ canvas {
   --bu: var(--keyboard-scene-px);
   display: flex;
   align-items: center;
-  justify-content: center;
+  padding-left: calc(var(--bu) * 4.5);
   border-radius: calc(var(--bu) * 1);
   color: #25272a;
   background:
@@ -1051,7 +1202,7 @@ canvas {
     0 0 0 calc(var(--bu) * 0.6) rgba(90,84,70,0.65),
     0 calc(var(--bu) * 1.4) 0 rgba(255,255,255,0.6);
 }
-.atarixl-nameplate > svg { height: calc(var(--bu) * 11.5); }
+.atarixl-nameplate > svg { height: calc(var(--bu) * 11); }
 /* A maker's plate, drawn whole as an SVG. */
 .case-plate svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* Trim that runs the full width of the case. */
@@ -1163,33 +1314,30 @@ canvas {
 
 /* ── The keys ──────────────────────────────────────────────────────────── */
 .kbd-key {
-  --rubber: #30525a;
-  border-radius: calc(var(--u1) * 5);
+  --rubber: #415f6b;
+  border-radius: calc(var(--u1) * 3.6);
   color: #f4f4f4;
   cursor: pointer;
   user-select: none;
   touch-action: none;
   font-family: var(--font-ui);
-  /* Soft moulded rubber, domed rather than dished, each key through its own hole
-  in the faceplate: a dark ring, with light catching the lower rim. */
-  background:
-  radial-gradient(ellipse at 38% 18%, rgba(255,255,255,0.17), transparent 62%),
-  linear-gradient(172deg, color-mix(in srgb, var(--rubber), white 16%), var(--rubber) 45%, color-mix(in srgb, var(--rubber), black 38%));
+  /* Matt rubber with a flat top, one even colour. Only the edge has any shape: it
+     rolls off into shade at the right and the foot. Each key comes up through
+     its own hole in the panel, which shows as a dark ring. */
+  background: var(--rubber);
   box-shadow:
-  inset 0 calc(var(--u1) * 1) calc(var(--u1) * 1.4) rgba(255,255,255,0.22),
-  inset calc(var(--u1) * -1) calc(var(--u1) * -2.6) calc(var(--u1) * 3) rgba(0,0,0,0.5),
-  0 0 0 calc(var(--u1) * 1.6) #08090b,
-  0 calc(var(--u1) * 1) 0 calc(var(--u1) * 1.9) rgba(255,255,255,0.17);
+    inset calc(var(--u1) * 0.5) calc(var(--u1) * 0.5) calc(var(--u1) * 0.5) rgba(255,255,255,0.16),
+    inset calc(var(--u1) * -1.5) calc(var(--u1) * -2) calc(var(--u1) * 1.6) rgba(0,0,0,0.5),
+    0 0 0 calc(var(--u1) * 1.4) #050607;
   transition: background 0.08s ease, box-shadow 0.05s ease, transform 0.05s ease;
 }
-.kbd-key:hover { --rubber: #3a5f68; }
+.kbd-key:hover { --rubber: #4b6c79; }
 .kbd-key:active,
 .kbd-key.pressed {
-  --rubber: color-mix(in srgb, #30525a, #6fb4ff 45%);
+  --rubber: color-mix(in srgb, #415f6b, #6fb4ff 45%);
   box-shadow:
     inset 0 calc(var(--u1) * 2) calc(var(--u1) * 4) rgba(0,0,0,0.55),
-    0 0 0 calc(var(--u1) * 1.6) #08090b,
-    0 calc(var(--u1) * 1) 0 calc(var(--u1) * 1.9) rgba(255,255,255,0.17);
+    0 0 0 calc(var(--u1) * 1.4) #050607;
 }
 .kbd-key.pressed .k-redtok,
 .kbd-key.pressed .k-numsym,
@@ -3062,6 +3210,15 @@ input[type="range"]::-moz-range-thumb {
 }
 .library-play:hover { color: #1a1; }
 
+/* Red cross in place of the play icon: the owner denied distribution. */
+.library-denied {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  color: #c22;
+  font-size: 0.9rem;
+}
+
 /* Spinner shown in place of the play icon while the file is being fetched. */
 .library-spinner {
   width: 12px;
@@ -3665,93 +3822,12 @@ input[type="range"]::-moz-range-thumb {
     0 2px 5px rgba(0,0,0,0.45);
 }
 
-.cpc464-brand {
-  display: flex;
-  align-items: center;
-  color: #d5d8d8;
-  font-size: calc(var(--cpc-u) * 22);
-  font-weight: 900;
-  letter-spacing: calc(var(--cpc-u) * -1);
-  transform: scaleY(1.2);
-  transform-origin: left center;
-  text-shadow: 0 1px #090b0d, 1px 0 rgba(255,255,255,0.18);
-}
-
-.cpc464-model {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: calc(var(--cpc-u) * 7);
-  color: #cbd0d4;
-  font-size: calc(var(--cpc-u) * 21);
-  font-weight: 400;
-  letter-spacing: calc(var(--cpc-u) * 1);
-  text-shadow: 0 1px #121519;
-}
-.cpc464-model > span {
-  display: inline-block;
-  transform: scaleX(0.82);
-  transform-origin: right center;
-}
-.cpc464-model small {
-  align-self: flex-end;
-  margin-bottom: calc(var(--cpc-u) * 2);
-  font-size: calc(var(--cpc-u) * 6);
-  letter-spacing: 0;
-}
-.cpc464-colour-bars {
-  --cpc-bars: linear-gradient(90deg,
-    #e63d3d 0 33.333%,
-    #51bd58 33.333% 66.667%,
-    #4d72df 66.667% 100%);
-  position: relative;
-  top: calc(var(--cpc-u) * 2);
-  width: calc(var(--cpc-u) * 34);
-  height: calc(var(--cpc-u) * 15);
-  /* A 1px plate in the CPC 664 legend colour surrounds and separates the six
-     blocks, so the gap between the stacked pairs matches the outer margin. */
-  border: 1px solid #cdd2d4;
-  background-color: #cdd2d4;
-  background-image: var(--cpc-bars), var(--cpc-bars);
-  background-repeat: no-repeat;
-  background-size: 100% calc(var(--cpc-u) * 5.5);
-  background-position: top, bottom;
-  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6));
-}
-
-.cpc464-tagline {
-  display: flex;
-  align-items: center;
-  color: #c7cac8;
-  font-size: calc(var(--cpc-u) * 7);
-  font-weight: 600;
-  letter-spacing: calc(var(--cpc-u) * 0.45);
-  text-shadow: 0 1px #20252a;
-}
 .cpc464-badge-panel {
   border: 1px solid #171b1f;
   border-radius: calc(var(--cpc-u) * 3);
   background: linear-gradient(180deg, #464e55 0%, #383f45 100%);
 }
-.cpc464-power-led {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: calc(var(--cpc-u) * 4);
-  color: #c7cac8;
-  font-size: calc(var(--cpc-u) * 6);
-  font-weight: 700;
-  letter-spacing: calc(var(--cpc-u) * 0.4);
-  text-shadow: 0 1px #20252a;
-}
-.cpc464-power-led i {
-  width: calc(var(--cpc-u) * 5);
-  height: calc(var(--cpc-u) * 5);
-  border: 1px solid #361519;
-  border-radius: 50%;
-  background: #ef4b58;
-  box-shadow: 0 0 calc(var(--cpc-u) * 4) rgba(239,75,88,0.75);
-}
+.cpc-lamp { filter: drop-shadow(0 0 calc(var(--cpc-u) * 2) rgba(239,75,88,0.75)); }
 
 .cpc464-key {
   --cap: #30353c;
@@ -3836,13 +3912,6 @@ input[type="range"]::-moz-range-thumb {
     linear-gradient(180deg, rgba(255,255,255,0.06), transparent 20%),
     radial-gradient(ellipse at 48% -18%, #596066 0%, #3e454a 50%, #2a3035 100%);
 }
-.cpc664-keyboard .cpc464-brand {
-  color: #e3e0d5;
-}
-.cpc664-keyboard .cpc464-model {
-  color: #cdd2d4;
-}
-
 .cpc664-key {
   --cap: #e6e5dd;
   --side: #cfcdc4;
@@ -3885,38 +3954,6 @@ input[type="range"]::-moz-range-thumb {
     linear-gradient(180deg, rgba(255,255,255,0.05), transparent 19%),
     radial-gradient(ellipse at 47% -20%, #53595e 0%, #3a4045 54%, #272d31 100%);
 }
-.cpc6128-keyboard .cpc464-brand {
-  color: #fff;
-  font-size: calc(var(--cpc-u) * 16);
-  text-shadow: none;
-}
-.cpc6128-tagline {
-  display: flex;
-  align-items: center;
-  color: #fff;
-  font-size: calc(var(--cpc-u) * 11);
-  font-style: italic;
-  font-weight: 650;
-  letter-spacing: calc(var(--cpc-u) * 0.35);
-  text-shadow: 0 1px #202428;
-}
-/* The 6128 badge is three slanted bars rather than the classic block plate.
-   Each bar is sheared on its own so none is clipped by the badge box. */
-.cpc6128-colour-bars {
-  display: flex;
-  gap: calc(var(--cpc-u) * 2);
-}
-.cpc6128-colour-bars i {
-  flex: 1;
-  transform: skewX(-45deg);
-}
-.cpc6128-colour-bars i:nth-child(1) { background: #e63d3d; }
-.cpc6128-colour-bars i:nth-child(2) { background: #51bd58; }
-.cpc6128-colour-bars i:nth-child(3) { background: #4d72df; }
-.cpc6128-plate {
-  border: 1px solid rgba(38,43,47,0.5);
-  border-radius: calc(var(--cpc-u) * 2);
-}
 /* A moulding step casting the badge area's shadow onto the keys below. The
    scene box is only an anchor: the step spans the pane like the case backdrop. */
 .cpc6128-header-edge::before {
@@ -3926,26 +3963,6 @@ input[type="range"]::-moz-range-thumb {
   border-top: 1px solid rgba(255,255,255,0.06);
   background: linear-gradient(180deg, rgba(0,0,0,0.5), transparent);
 }
-/* A rectangular lamp under its ON legend. */
-.cpc6128-power-led {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: calc(var(--cpc-u) * 2);
-  color: #c8cac8;
-  font-size: calc(var(--cpc-u) * 6);
-  font-weight: 700;
-  letter-spacing: calc(var(--cpc-u) * 0.4);
-  text-shadow: 0 1px #202428;
-}
-.cpc6128-power-led i {
-  width: calc(var(--cpc-u) * 12);
-  height: calc(var(--cpc-u) * 4);
-  border: 1px solid #361519;
-  background: #ef4b58;
-  box-shadow: 0 0 calc(var(--cpc-u) * 4) rgba(239,75,88,0.75);
-}
-
 .cpc6128-key {
   --cap: #e2e1d7;
   color: #262b2e;
@@ -3974,6 +3991,55 @@ input[type="range"]::-moz-range-thumb {
 }
 .cpc6128-key--copy.cpc464-key--cursor .cpc464-key__main {
   font-size: calc(var(--cpc-u) * 6.5);
+}
+
+/* 6128 Plus: the 6128's keys in cream and grey, in a cream case whose lid has
+   the names moulded in it. */
+.cpc-plus-keyboard {
+  --cpc-case-border: #8d8878;
+  --cpc-case: linear-gradient(180deg, #d3cdbe 0%, #d6d1c3 40%, #c9c3b3 100%);
+}
+.cpc-plus-keyboard .cpc6128-key { --cap: #dcd7c7; --side: #c0bbab; }
+.cpc-plus-keyboard :is(
+  .cpc6128-key--esc,
+  .cpc6128-key--tab,
+  .cpc6128-key--caps-lock,
+  .cpc6128-key--shift-left,
+  .cpc6128-key--shift-right,
+  .cpc6128-key--ctrl,
+  .cpc6128-key--copy,
+  .cpc6128-key--clr,
+  .cpc6128-key--del,
+  .cpc6128-key--return,
+  .cpc6128-key--numpad-enter,
+  .cpc6128-key--cursor-up,
+  .cpc6128-key--cursor-down,
+  .cpc6128-key--cursor-left,
+  .cpc6128-key--cursor-right
+) { --cap: #b9b8b3; --side: #979690; }
+.cpc-plus-keyboard .cpc6128-key :is(.cpc464-key__main, .cpc464-key__shift) { color: #2b2c2d; font-weight: 400; }
+.cpc-plus-keyboard .cpc464-key--word .cpc464-key__main { font-weight: 600; }
+.cpc-plus-ribs::before,
+.cpc-plus-lid::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+}
+.cpc-plus-ribs::before {
+  background: repeating-linear-gradient(112deg,
+    #c9c3b3 0 calc(var(--cpc-u) * 7), #f0ecdf calc(var(--cpc-u) * 7) calc(var(--cpc-u) * 7.8),
+    #8e8877 calc(var(--cpc-u) * 7.8) calc(var(--cpc-u) * 11));
+}
+/* The lid curves down at its foot, where it throws a shadow on the ledge. */
+.cpc-plus-lid::before {
+  background: linear-gradient(180deg, #dad5c7 0%, #d0cabb 10%, #d0cabb 82%, #e4dfd2 90%, #b4ae9d 100%);
+  box-shadow: 0 calc(var(--cpc-u) * 1.5) calc(var(--cpc-u) * 2.5) rgba(60,52,34,0.45);
+}
+.cpc-plus-lid svg { position: relative; }
+.cpc-plus-lamp { fill: #63e22a; filter: drop-shadow(0 0 1.5px rgba(110,240,50,0.8)); }
+.cpc-plus-nicks {
+  transform: skewX(-25deg);
+  background: repeating-linear-gradient(90deg, #9c9684 0 calc(var(--cpc-u) * 1), #c3bdad calc(var(--cpc-u) * 1) calc(var(--cpc-u) * 5), #eeeade calc(var(--cpc-u) * 5) calc(var(--cpc-u) * 6), transparent calc(var(--cpc-u) * 6) calc(var(--cpc-u) * 12));
 }
 
 /* Toshiba HX-10P: dark charcoal case, inset silver keyboard deck, coloured
@@ -4154,14 +4220,9 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: calc(var(--atom-u) * 1);
-  font-size: calc(var(--atom-u) * 13);
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  color: #58a878;
-  white-space: nowrap;
+  color: #5f9f63;
 }
-.atom-badge > b { font-weight: 900; letter-spacing: 0; }
+.atom-badge > svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* The System keyboard has three lamps there instead of a name. */
 .atom-badge > i {
   width: calc(var(--atom-u) * 6);
@@ -4320,6 +4381,11 @@ input[type="range"]::-moz-range-thumb {
 .a2-keyboard--apple2c .a2-key--reset {
   border-radius: calc(var(--a2-u) * 2);
 }
+/* The //c's leans, and its name with it. */
+.a2-keyboard--apple2c .a2-key--reset {
+  transform: skewX(-25deg);
+  box-shadow: 0 0 0 calc(var(--a2-u) * 1.4) rgba(20,18,14,0.75);
+}
 .a2-key__logo {
   position: absolute;
   left: calc(var(--a2-u) * 5);
@@ -4355,40 +4421,38 @@ input[type="range"]::-moz-range-thumb {
     0 0 calc(var(--a2-u) * 4) rgba(120,230,100,0.25);
 }
 
-/* The //c's latching 80/40 and KEYBOARD switches and its two lamps. */
-.a2-switch {
-  display: flex;
-  align-items: flex-end;
-  padding: 0 0 calc(var(--a2-u) * 3) calc(var(--a2-u) * 4);
-  border: 1px solid color-mix(in srgb, var(--a2-cap), black 45%);
-  border-radius: calc(var(--a2-u) * 2);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--a2-cap), white 20%), color-mix(in srgb, var(--a2-cap), black 14%));
-  box-shadow: 0 calc(var(--a2-u) * 2) calc(var(--a2-u) * 2) rgba(0,0,0,0.3);
-  color: var(--a2-legend);
-  font-size: calc(var(--a2-u) * 7);
-}
+/* The //c's latching 80/40 and KEYBOARD switches and its two lamps: a leaning
+   bar each, with its name in italic beside it. */
+.a2-switch,
 .a2-led {
   display: flex;
-  align-items: center;
-  gap: calc(var(--a2-u) * 4);
-  color: #6d6a62;
+  align-items: flex-end;
+  gap: calc(var(--a2-u) * 5);
+  color: #5f5c54;
   font-size: calc(var(--a2-u) * 7);
+  font-style: italic;
+  line-height: 1;
+  white-space: nowrap;
 }
+.a2-switch::before,
 .a2-led::before {
   content: '';
   flex: none;
-  width: calc(var(--a2-u) * 7);
-  height: calc(var(--a2-u) * 7);
-  border-radius: 50%;
-  border: 1px solid rgba(0,0,0,0.35);
+  height: 100%;
+  transform: skewX(-25deg);
 }
+.a2-switch::before {
+  width: calc(var(--a2-u) * 9);
+  border-radius: calc(var(--a2-u) * 1);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--a2-cap), white 20%), color-mix(in srgb, var(--a2-cap), black 14%));
+  box-shadow: 0 0 0 calc(var(--a2-u) * 0.6) color-mix(in srgb, var(--a2-cap), black 45%), 0 calc(var(--a2-u) * 1.6) calc(var(--a2-u) * 1.6) rgba(0,0,0,0.3);
+}
+.a2-led::before { width: calc(var(--a2-u) * 5); }
 .a2-led--power::before {
-  background: #5fd65a;
-  box-shadow: 0 0 calc(var(--a2-u) * 4) rgba(95,214,90,0.7);
+  background: #4fc84c;
+  box-shadow: 0 0 calc(var(--a2-u) * 3) rgba(95,214,90,0.6), 0 0 0 calc(var(--a2-u) * 0.5) rgba(0,0,0,0.35);
 }
-.a2-led--disk::before {
-  background: #6a1f1a;
-}
+.a2-led--disk::before { background: #3a1a18; }
 
 /* Atari 400: beige case around a flat membrane sheet. The keys are printed on
    dark grey, brown with a pale outline; the ones with two legends are printed
@@ -4709,13 +4773,13 @@ input[type="range"]::-moz-range-thumb {
 .atarixl-badge {
   display: flex;
   align-items: center;
-  justify-content: center;
+  padding-left: calc(var(--ax-u) * 14);
   gap: calc(var(--ax-u) * 4);
   color: #232120;
   font-size: calc(var(--ax-u) * 13);
   line-height: 1;
 }
-.atarixl-badge > svg { height: calc(var(--ax-u) * 14); }
+.atarixl-badge > svg { height: calc(var(--ax-u) * 17); }
 
 .atarixl-case-legend {
   display: flex;
@@ -4897,6 +4961,105 @@ input[type="range"]::-moz-range-thumb {
   width: calc(var(--ax-u) * 12);
   height: calc(var(--ax-u) * 8);
 }
+
+/* Atari XE: pale caps in a grey case, the name and the console keys on a raised
+   band above them. */
+.atarixe-keyboard {
+  --xe-u: var(--keyboard-scene-px);
+  --xe-console: #aeafb2;
+  position: relative;
+  color: #55585d;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.atarixe-keyboard--130 { --xe-console: #8b8c8f; }
+.atarixe-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #7f8084;
+  border-radius: calc(var(--xe-u) * 4);
+  background: linear-gradient(180deg, #a4a5a9 0%, #b3b4b7 30%, #adaeb1 100%);
+  box-shadow:
+    inset 0 calc(var(--xe-u) * 1.5) calc(var(--xe-u) * 3) rgba(255,255,255,0.4),
+    inset 0 calc(var(--xe-u) * -4) calc(var(--xe-u) * 8) rgba(40,40,50,0.16),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+.atarixe-band::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  background: linear-gradient(180deg, #c3c4c7 0%, #b4b5b8 8%, #aeafb2 86%, #97989c 100%);
+  box-shadow:
+    0 calc(var(--xe-u) * -1) calc(var(--xe-u) * 1.5) rgba(30,30,36,0.5),
+    0 calc(var(--xe-u) * 1.2) calc(var(--xe-u) * 2) rgba(30,30,36,0.45);
+}
+.atarixe-well { width: 100%; height: 100%; background: #232428; }
+.atarixe-lamp { transform: skewX(-28deg); background: #e0322a; box-shadow: 0 0 calc(var(--xe-u) * 3) rgba(240,60,50,0.55); }
+.atarixe-key {
+  --cap: #d9d7d0;
+  --side: #bcbab3;
+  z-index: 2;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+.atarixe-key__upper,
+.atarixe-key__lower {
+  position: absolute;
+  left: calc(var(--xe-u) * 4);
+  display: flex;
+  align-items: center;
+  font-size: calc(var(--xe-u) * 10);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.atarixe-key__upper { top: calc(var(--xe-u) * 2.6); right: calc(var(--xe-u) * 4); justify-content: space-between; }
+.atarixe-key__lower { bottom: calc(var(--xe-u) * 1.4); }
+.atarixe-key--letter .atarixe-key__upper { font-size: calc(var(--xe-u) * 14.5); font-weight: 600; }
+.atarixe-key--word .atarixe-key__upper,
+.atarixe-key--word .atarixe-key__lower { font-size: calc(var(--xe-u) * 8.2); }
+.atarixe-key--less .atarixe-key__upper,
+.atarixe-key--greater .atarixe-key__upper,
+.atarixe-key--backspace .atarixe-key__upper,
+.atarixe-key--backspace .atarixe-key__lower { left: calc(var(--xe-u) * 2); right: 0; }
+.atarixe-key--less .atarixe-key__lower,
+.atarixe-key--greater .atarixe-key__lower { font-size: calc(var(--xe-u) * 10); }
+.atarixe-key__box,
+.atarixe-key--ctrl .atarixe-key__upper > span {
+  margin-left: calc(var(--xe-u) * -1.4);
+  padding: calc(var(--xe-u) * 0.8) calc(var(--xe-u) * 2);
+  border-radius: calc(var(--xe-u) * 2);
+  background: currentColor;
+}
+.atarixe-key__box { font-size: calc(var(--xe-u) * 7.6); -webkit-text-fill-color: var(--cap); }
+.atarixe-key--ctrl .atarixe-key__upper > span { -webkit-text-fill-color: var(--cap); }
+.atarixe-key__arrow { width: calc(var(--xe-u) * 10); height: calc(var(--xe-u) * 10); margin-left: calc(var(--xe-u) * -1); }
+.atarixe-key__inverse { width: calc(var(--xe-u) * 9); height: calc(var(--xe-u) * 9); }
+.atarixe-key__graphic {
+  position: absolute;
+  top: calc(100% + var(--xe-u) * 1.4);
+  left: calc(var(--xe-u) * 6);
+  width: calc(var(--xe-u) * 9.4);
+  height: calc(var(--xe-u) * 9.4);
+  opacity: 0.62;
+  pointer-events: none;
+}
+.atarixe-key--console {
+  color: #f1f1f0;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--xe-console), white 14%), var(--xe-console) 12%,
+    color-mix(in srgb, var(--xe-console), black 7%));
+}
+.atarixe-key--console .atarixe-key__upper {
+  top: calc(var(--xe-u) * 5);
+  left: calc(var(--xe-u) * 42);
+  font-size: calc(var(--xe-u) * 8);
+  font-weight: 400;
+}
+.atarixe-key--console:hover { filter: brightness(1.06); }
+.atarixe-key--console.pressed { filter: brightness(0.8); }
 
 /* Tatung Einstein TC-01: neutral grey case, deeply stepped rows, light grey
    caps with dark grey modifiers, and the single red ENTER. */
@@ -5168,28 +5331,18 @@ input[type="range"]::-moz-range-thumb {
   background: linear-gradient(180deg, #343433 0%, #262625 60%, #2e2e2d 100%);
 }
 
-/* MEMOTECH ———— MTX512, the silk-screened strip above the deck. */
+/* MEMOTECH ———— MTX512, on a strip between two grooves across the case. */
 .mtx-badge { color: #ececea; }
-.mtx-badge > svg { display: block; width: 100%; height: 100%; }
-/* The case steps down below the badge, shadowing the deck beneath it. */
-.mtx-badge::after {
+.mtx-badge > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mtx-badge::before {
   content: '';
   position: absolute;
-  top: 100%;
-  left: -100%;
-  right: -100%;
-  height: calc(var(--mtx-u) * 10);
-  background: linear-gradient(180deg, rgba(0,0,0,0.55), transparent);
+  inset: 0 -100%;
+  border-block: calc(var(--mtx-u) * 1.4) solid #0f0f0e;
+  background: rgba(255,255,255,0.025);
+  box-shadow: 0 calc(var(--mtx-u) * 0.8) 0 rgba(255,255,255,0.09);
 }
-/* One red hairline under both names, across the whole case. */
-.mtx-badge__rule {
-  position: absolute;
-  left: -100%;
-  right: -100%;
-  bottom: calc(var(--mtx-u) * 1.5);
-  height: calc(var(--mtx-u) * 1.4);
-  background: #b8382a;
-}
+.mtx-badge > svg { position: relative; }
 
 .mtx-key {
   --cap: #393a3a;
@@ -5410,10 +5563,9 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 calc(var(--pcw-u) * 1) calc(var(--pcw-u) * 2) rgba(0,0,0,0.35);
   overflow: hidden;
 }
-/* The 8000s screen the whole plate dark. */
-.pcw-badge--8 {
-  background: linear-gradient(180deg, #4a4a48 0%, #353532 60%, #2c2c2a 100%);
-}
+/* The 8000s' plate is one drawing. */
+.pcw-badge--8 { display: block; padding: 0; }
+.pcw-badge--8 > svg { display: block; width: 100%; height: 100%; }
 /* The 9000s' runs the width of the deck in grey, with AMSTRAD boxed in at the
    left and the model number in red at the right. */
 .pcw-badge--9 {
@@ -5746,20 +5898,20 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   align-items: center;
   background:
-    linear-gradient(90deg, rgba(214,208,190,0.2) calc(var(--elk-u) * 0.5), transparent 0) 0 0 / calc(var(--elk-u) * 7) calc(var(--elk-u) * 7),
-    linear-gradient(180deg, rgba(214,208,190,0.2) calc(var(--elk-u) * 0.5), transparent 0) 0 0 / calc(var(--elk-u) * 7) calc(var(--elk-u) * 7),
+    linear-gradient(90deg, rgba(214,208,190,0.2) calc(var(--elk-u) * 0.5), transparent 0) 0 0 / calc(var(--elk-u) * 9) calc(var(--elk-u) * 9),
+    linear-gradient(180deg, rgba(214,208,190,0.2) calc(var(--elk-u) * 0.5), transparent 0) 0 0 / calc(var(--elk-u) * 9) calc(var(--elk-u) * 9),
     #24211c;
   box-shadow: 0 calc(var(--elk-u) * 0.8) 0 rgba(255,250,235,0.6);
 }
 .elk-panel__name {
   display: flex;
-  align-items: center;
-  gap: calc(var(--elk-u) * 2.5);
+  align-items: baseline;
+  gap: calc(var(--elk-u) * 2.8);
   margin-left: calc(var(--elk-u) * 14);
   color: #f2efe6;
   font: 400 calc(var(--elk-u) * 19)/1 Rockwell, 'Rockwell Nova', 'Roboto Slab', 'Courier Prime', Georgia, serif;
 }
-.elk-panel__name > svg { height: calc(var(--elk-u) * 18); fill: #3f9c1f; transform: rotate(6deg); }
+.elk-panel__name > svg { height: calc(var(--elk-u) * 26); margin-top: calc(var(--elk-u) * -8.3); transform: translateY(calc(var(--elk-u) * 8.3)); fill: #3f9c1f; }
 .elk-key {
   --cap: #e0d3b8;
   color: #3b2a1d;
@@ -5921,7 +6073,7 @@ input[type="range"]::-moz-range-thumb {
   --c64-case-edge: #a39d8a;
   --c64-cap: #38291f;
   --c64-fkey: #cf9a5b;
-  --cbm-plate: #c79c50;
+  --cbm-plate: #d9cba6;
   --cbm-plate-ink: #17130f;
 }
 /* The TED machines wear the opposite livery: light caps in a dark case. The

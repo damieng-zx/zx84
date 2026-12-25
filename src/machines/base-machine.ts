@@ -36,7 +36,7 @@ import type { IScreenRenderer } from '@/display/renderer.ts';
 import { BEAM_IO, BEAM_IRQ, type BeamInfo, type BeamLog, type BeamPos } from '@/debug/beam-log.ts';
 import type { StopKind, StopReason } from '@/debug/stop-reason.ts';
 import { IDLE_TRACER, type MachineTracer } from '@/debug/trace.ts';
-import type { MachineTraceMode } from '@/machines/machine.ts';
+import type { AudioChannel, MachineDescriptor, MachineTraceMode } from '@/machines/machine.ts';
 import { FrameBlender } from '@/machines/shared/frame-blend.ts';
 
 /** Interrupts the interrupt log keeps open at once (see `noteInterrupt`). */
@@ -79,6 +79,8 @@ const TARGET_BUFFER_FRAMES = 3;
  *  rather than only ever being throttled down once it's already full. */
 const LOW_BUFFER_FRAMES = 1;
 function samplesPerFrame(sampleRate: number, frameHz: number): number { return Math.round(sampleRate / frameHz); }
+
+const NO_CHANNELS: readonly AudioChannel[] = [];
 
 export abstract class BaseMachine {
   // ── Audio/video plumbing the driver needs (each machine supplies these) ──
@@ -601,6 +603,29 @@ export abstract class BaseMachine {
 
   /** Live AudioContext once audio is initialised (drive-sound synth attach). */
   get audioContext(): AudioContext | null { return this.audio.ctx; }
+  /** Pre-volume output node (spectrum analyzer tap). */
+  get audioOutput(): AudioNode | null { return this.audio.output; }
+
+  abstract readonly descriptor: MachineDescriptor;
+  splitAudioChannels(on: boolean): void {
+    if (on === this.audioSplit) return;
+    this.audioSplit = on;
+    this.mixer.splitChannels(on, this.hasSpeaker());
+    if (!on) this.audio.openChannels(0);
+  }
+  private audioSplit = false;
+  get audioChannels(): readonly AudioChannel[] {
+    return (this.audio.output?.numberOfOutputs ?? 0) > 1 ? this.mixer.channelList(this.hasSpeaker()) : NO_CHANNELS;
+  }
+  /** Asked every display frame, and a descriptor may be built on demand. */
+  private speakerKnown: boolean | null = null;
+  private hasSpeaker(): boolean {
+    if (this.speakerKnown === null) {
+      const { beeper, soundDevices } = this.descriptor.ui;
+      this.speakerKnown = beeper || (soundDevices ?? []).some(d => d.id === 'beeper');
+    }
+    return this.speakerKnown;
+  }
 
   /** Unlock the AudioContext on a user gesture without starting the
    *  frame loop (browsers require a gesture before audio may run). No-op once

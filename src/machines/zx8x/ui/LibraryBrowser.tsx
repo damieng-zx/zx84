@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
+import { HiOutlineFunnel, HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 import { basename, fileUrls, parseLibraryQuery } from '@/library/catalog.ts';
 import {
@@ -394,9 +394,14 @@ export function Zx8xLibraryBrowser() {
               <div class={`library-row${selected() === game ? ' selected' : ''}${loadingGame() === game ? ' loading' : ''}`} onClick={() => setSelected(selected() === game ? null : game)}>
                 <span class="library-title">{game.title}</span>
                 <a class="library-info" href={`https://spectrumcomputing.co.uk/entry/${game.id}/`} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}><span class="library-info-i">i</span></a>
-                <span class="library-play" onClick={event => { event.stopPropagation(); void play(game); }}>
-                  <Show when={loadingGame() === game} fallback={<HiOutlinePlay />}><span class="library-spinner" /></Show>
-                </span>
+                <Show
+                  when={!game.denied}
+                  fallback={<span class="library-denied" role="img" title="Distribution denied" aria-label="Distribution denied"><HiOutlineXMark /></span>}
+                >
+                  <span class="library-play" onClick={event => { event.stopPropagation(); void play(game); }}>
+                    <Show when={loadingGame() === game} fallback={<HiOutlinePlay />}><span class="library-spinner" /></Show>
+                  </span>
+                </Show>
               </div>
               <Show when={selected() === game}><Detail game={game} /></Show>
             </div>}

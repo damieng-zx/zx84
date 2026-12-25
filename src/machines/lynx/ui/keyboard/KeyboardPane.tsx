@@ -17,24 +17,28 @@ import {
   type PlacedLynxKey,
 } from './scene-geometry.ts';
 
-/** The five squares on the badge, as `[colour, x, y, size]`. */
-const BADGE_TILES: readonly (readonly [string, number, number, number])[] = [
-  ['#e2213c', 131, 43, 16], ['#f3c42c', 145, 22, 16], ['#f08a2c', 168, 19, 16],
-  ['#21a583', 188, 34, 16], ['#1c62c8', 151, 53, 33],
+/** The five squares on the badge, as `[colour, x, y, width, height]`. */
+const BADGE_TILES: readonly (readonly [string, number, number, number, number])[] = [
+  ['#df2f4e', 140.5, 30.5, 14, 13.5],
+  ['#f6b63c', 152.5, 16, 14.5, 13],
+  ['#f07a72', 170.5, 13, 15, 13.5],
+  ['#3fa98c', 186.5, 22, 15, 14],
+  ['#2a62c9', 155.5, 37, 27.5, 24],
 ];
 
-/** CAMPUTERS over LYNX, with the rule between them jumping to make the A. */
+/** The plate let into the case, 214 by 68. The A of CAMPUTERS is a peak in the
+ *  line that crosses it. */
 function LynxBadge() {
   return (
-    <svg viewBox="0 0 214 96" preserveAspectRatio="none" role="img" aria-label="CAMPUTERS LYNX">
+    <svg viewBox="0 0 214 68" role="img" aria-label="CAMPUTERS LYNX">
       <g fill="#f3f1ec">
-        <text x="16" y="40" font-family="'Arial Narrow', 'Roboto Condensed', Helvetica, Arial, sans-serif" font-size="21" font-weight="700" textLength="9.5" lengthAdjust="spacingAndGlyphs">C</text>
-        <text x="40" y="40" font-family="'Arial Narrow', 'Roboto Condensed', Helvetica, Arial, sans-serif" font-size="21" font-weight="700" textLength="75" lengthAdjust="spacingAndGlyphs">MPUTERS</text>
-        <text x="4" y="82" font-family="Rockwell, 'Roboto Slab', Georgia, serif" font-size="44" font-weight="700" textLength="113" lengthAdjust="spacingAndGlyphs">LYNX</text>
+        <text x="35" y="17" font-family="Optima, Candara, 'Gill Sans', sans-serif" font-size="15" textLength="11" lengthAdjust="spacingAndGlyphs">C</text>
+        <text x="60" y="17" font-family="Optima, Candara, 'Gill Sans', sans-serif" font-size="15" textLength="68" lengthAdjust="spacingAndGlyphs">MPUTERS</text>
+        <text x="14" y="55" font-family="Rockwell, 'Roboto Slab', Georgia, serif" font-size="45" textLength="126" lengthAdjust="spacingAndGlyphs">LYNX</text>
       </g>
-      <path d="M0 45H22L30.5 23L40.5 52L45 45H129M205 45H214" fill="none" stroke="#f3f1ec" stroke-width="2.4" />
+      <path d="M0 19H46L52 7L58.5 25L61 19H150" fill="none" stroke="#f3f1ec" stroke-width="1.2" />
       <For each={BADGE_TILES}>
-        {([colour, x, y, size]) => <rect x={x} y={y} width={size} height={size} rx="1.5" fill={colour} stroke="#f3f1ec" stroke-width="2" />}
+        {([colour, x, y, width, height]) => <rect x={x} y={y} width={width} height={height} rx="2.5" fill={colour} stroke="#f3f1ec" stroke-width="1.6" />}
       </For>
     </svg>
   );

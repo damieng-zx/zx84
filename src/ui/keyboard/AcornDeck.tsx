@@ -9,7 +9,7 @@
  * own badge, so the pane is the same deck with the right behaviour underneath.
  */
 
-import { For, Index, Show } from 'solid-js';
+import { For, Index, Show, type JSX } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import type { DeckKeyDef } from './deck-layout.ts';
@@ -51,8 +51,8 @@ function DeckKey(props: { placed: PlacedDeckKey; driver: DeckDriver }) {
 
 export function AcornDeck(props: {
   driver: DeckDriver;
-  /** Printed on the plate beside the space bar, the first word bold. */
-  badge?: string;
+  /** The name printed on the plate beside the space bar. */
+  badge?: JSX.Element;
   /** Accessible name of the deck. */
   label: string;
 }) {
@@ -72,7 +72,7 @@ export function AcornDeck(props: {
         </For>
         <SceneElement box={DECK_BADGE_BOX} class="atom-badge">
           <Show when={props.badge} fallback={<><i /><i /><i class="lit" /></>}>
-            {(badge) => <><b>{badge().split(' ')[0]}</b>{badge().split(' ').slice(1).join(' ')}</>}
+            {props.badge}
           </Show>
         </SceneElement>
       </KeyboardScene>

@@ -15,12 +15,25 @@
 
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { M6522 } from '@/cores/m6522.ts';
+import type { ChannelTap } from '@/cores/channel-tap.ts';
 import type { StereoAudioSource } from '@/machines/shared/audio-mixer.ts';
 import type { Apple2Card } from '../cards.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 /** Output gain per AY into the mix. */
 const AY_GAIN = 0.5;
+
+function joinChips(chips: () => readonly [AY3891x, AY3891x]): ChannelTap {
+  return {
+    names: ['L A', 'L B', 'L C', 'R A', 'R B', 'R C'],
+    get on() { return chips()[0].channels.on; },
+    set on(on) { for (const ay of chips()) ay.channels.on = on; },
+    read(out, at) {
+      chips().forEach((ay, i) => ay.channels.read(out, at + i * 3));
+      for (let i = 0; i < 6; i++) out[at + i] *= AY_GAIN;
+    },
+  };
+}
 
 export class Mockingboard implements Apple2Card, StereoAudioSource {
   readonly via: [M6522, M6522] = [new M6522(), new M6522()];
@@ -84,6 +97,9 @@ export class Mockingboard implements Apple2Card, StereoAudioSource {
   setDcBlocking(enabled: boolean): void {
     for (const ay of this.ay) ay.setDcBlocking(enabled);
   }
+
+  /** The left chip's channels, then the right's. */
+  readonly channels: ChannelTap = joinChips(() => this.ay);
 
   generateSampleStereo(): { left: number; right: number } {
     return {

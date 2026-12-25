@@ -30,6 +30,7 @@
  * a time.
  */
 
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 const SAMPLE_BUFFER = 8192;
@@ -67,6 +68,7 @@ export class TedSound {
   private sum = 0;
   private sumCount = 0;
   private readonly samples = new Float32Array(SAMPLE_BUFFER);
+  readonly channels = new ChannelQueue(['VOICE 1', 'VOICE 2'], SAMPLE_BUFFER);
   private sampleHead = 0;
   private sampleCount = 0;
   private lastSample = 0;
@@ -115,6 +117,8 @@ export class TedSound {
       for (let i = 0; i < n; i++) {
         if (!this.audible) continue;
         this.sum += level;
+        // The volume is the sample: neither voice's, so both show it.
+        if (this.channels.on) this.tapChannels(level / 2, level / 2);
         this.sumCount++;
         if (--this.sampleLeft <= 0) {
           this.sampleLeft += this.cyclesPerSample;
@@ -155,6 +159,11 @@ export class TedSound {
       if (vo1) level += this.level1;
       if (noiseOn) level += this.noise & 1;
       this.sum += (level / 3) * volume;
+      if (this.channels.on) {
+        // Noise is voice 2's other waveform.
+        const second = (vo1 ? this.level1 : 0) + (noiseOn ? this.noise & 1 : 0);
+        this.tapChannels((vo0 ? this.level0 : 0) / 3 * volume, second / 3 * volume);
+      }
       this.sumCount++;
       if (--this.sampleLeft <= 0) {
         this.sampleLeft += this.cyclesPerSample;
@@ -165,9 +174,17 @@ export class TedSound {
     }
   }
 
+  private tapChannels(first: number, second: number): void {
+    this.channels.add(0, first);
+    this.channels.add(1, second);
+    this.channels.weigh(1);
+  }
+
   private emit(v: number): void {
     if (this.sampleCount >= SAMPLE_BUFFER) return;
-    this.samples[(this.sampleHead + this.sampleCount) % SAMPLE_BUFFER] = v;
+    const slot = (this.sampleHead + this.sampleCount) % SAMPLE_BUFFER;
+    this.samples[slot] = v;
+    if (this.channels.on) this.channels.store(slot, 1);
     this.sampleCount++;
   }
 
@@ -183,6 +200,7 @@ export class TedSound {
   generateSampleStereo(): { left: number; right: number } {
     if (this.sampleCount > 0) {
       this.lastSample = this.samples[this.sampleHead];
+      this.channels.take(this.sampleHead);
       this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
       this.sampleCount--;
     }

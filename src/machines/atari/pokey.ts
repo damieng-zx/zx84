@@ -116,6 +116,7 @@
  * time POKEY has been advanced to), not at the access's own cycle.
  */
 
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 const IRQ_TIMER1 = 0x01;
@@ -278,6 +279,7 @@ export class Pokey {
   private sampleAcc = 0;
   private sampleLeft: number;
   private readonly samples = new Float32Array(SAMPLE_BUFFER);
+  readonly channels = new ChannelQueue(['CH 1', 'CH 2', 'CH 3', 'CH 4'], SAMPLE_BUFFER);
   private sampleHead = 0;
   private sampleCount = 0;
   /** The coupling capacitors' levels, and how far each moves a sample. */
@@ -980,6 +982,14 @@ export class Pokey {
     return OUTPUT_LEVEL[cv];
   }
 
+  /** Each channel's level now, alone on the DACs, held for `time`. */
+  private tapChannels(time: number): void {
+    for (let c = 0; c < 4; c++) {
+      if (this.channelOn(c)) this.channels.add(c, OUTPUT_LEVEL[DAC_CV[this.audc[c] & 0x0F]] * time);
+    }
+    this.channels.weigh(time);
+  }
+
   /** Render the output, at its current level, up to time `t`. */
   private renderTo(t: number): void {
     let dt = t - this.audioT;
@@ -989,6 +999,7 @@ export class Pokey {
     const ext = this.external;
     while (dt >= this.sampleLeft) {
       dt -= this.sampleLeft;
+      if (this.channels.on) this.tapChannels(this.sampleLeft);
       this.pushSample(
         (this.sampleAcc + level * this.sampleLeft) / this.cyclesPerSample,
         (this.externalAcc + ext * this.sampleLeft) / this.cyclesPerSample,
@@ -997,6 +1008,7 @@ export class Pokey {
       this.externalAcc = 0;
       this.sampleLeft = this.cyclesPerSample;
     }
+    if (this.channels.on) this.tapChannels(dt);
     this.sampleAcc += level * dt;
     this.externalAcc += ext * dt;
     this.sampleLeft -= dt;
@@ -1014,7 +1026,9 @@ export class Pokey {
       this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
       this.sampleCount--;
     }
-    this.samples[(this.sampleHead + this.sampleCount) % SAMPLE_BUFFER] = v;
+    const slot = (this.sampleHead + this.sampleCount) % SAMPLE_BUFFER;
+    this.samples[slot] = v;
+    if (this.channels.on) this.channels.store(slot, this.channelGain);
     this.sampleCount++;
   }
 
@@ -1024,6 +1038,7 @@ export class Pokey {
   generateSampleStereo(): { left: number; right: number } {
     if (this.sampleCount > 0) {
       this.lastSample = this.samples[this.sampleHead];
+      this.channels.take(this.sampleHead);
       this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
       this.sampleCount--;
     }

@@ -30,6 +30,16 @@ interface State {
 // Populated by initMachine(); consumers must await initMachine before access.
 export const state = {} as State;
 
+/** Session-wide choices made on the command line. They outlive the machine:
+ *  every machine `initMachine` builds, including through the `model` tool,
+ *  gets them. */
+export const session = {
+  /** `--fast`: draw each frame once at its end and mix no audio. Neither
+   *  reaches the program, so timing and memory are those of a normal run;
+   *  only mid-frame raster effects are missing from the picture. */
+  fast: false,
+};
+
 export const symbols = new SymbolTable();
 
 export interface InitMachineOptions {

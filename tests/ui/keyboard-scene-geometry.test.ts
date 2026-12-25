@@ -38,7 +38,7 @@ describe('Spectrum rubber scene', () => {
       { kind: 'special' as const, w: 1.25 },
       ...Array.from({ length: 7 }, regular),
       { kind: 'special' as const },
-      { kind: 'special' as const, w: 1.75 },
+      { kind: 'special' as const, w: 1.5 },
     ],
   ];
   const placed = placeRubberRows(rows);
@@ -53,12 +53,19 @@ describe('Spectrum rubber scene', () => {
   });
 
   it('preserves row staggering and the real unequal bottom-row widths', () => {
-    expect(placed[0].cap).toMatchObject({ x: 12, y: 34, width: 42 });
-    expect(placed[10].cap.x).toBe(38);    // Q row: half-pitch stagger
-    expect(placed[20].cap.x).toBe(48);    // A row: larger stagger
+    // Measured from a photo of the 48K, where the key pitch is 88.9 pixels: Q is
+    // 44 in from 1, A is 67 in, CAPS SHIFT is 90 wide and BREAK SPACE 112.
+    expect(placed[0].cap).toMatchObject({ x: 20, y: 34, width: 42 });
+    expect(placed[10].cap.x).toBe(46);    // Q row: half a pitch in
+    expect(placed[20].cap.x).toBe(59);    // A row: three quarters
     expect(placed[30].cap.width).toBe(55); // 1.25u CAPS SHIFT
-    expect(placed[39].cap.width).toBe(81); // 1.75u BREAK/SPACE
-    expect(placed[39].cap.x + placed[39].cap.width).toBe(574);
+    expect(placed[39].cap.width).toBe(68); // 1.5u BREAK/SPACE
+  });
+
+  it('ends ENTER and SPACE level, with the same case at both sides', () => {
+    const right = (n: number) => placed[n].cap.x + placed[n].cap.width;
+    expect(right(39)).toBe(right(29));
+    expect(RUBBER_SCENE.width - right(39)).toBe(placed[0].cap.x);
   });
 
   it('models case legends as independent regions outside each cap', () => {

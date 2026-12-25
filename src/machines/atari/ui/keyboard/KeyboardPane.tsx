@@ -1,8 +1,8 @@
 /**
  * The Atari keyboard pane, showing the running model's face: the 400's flat
  * membrane sheet with the console keys (SYSTEM RESET, OPTION, SELECT, START)
- * beside it, the 800's moulded caps in Atari800Keyboard.tsx, or one of the XL
- * faces in XlKeyboard.tsx.
+ * beside it, the 800's moulded caps in Atari800Keyboard.tsx, one of the XL
+ * faces in XlKeyboard.tsx, or the grey XE in XeKeyboard.tsx.
  */
 
 import { For, Match, Show, Switch } from 'solid-js';
@@ -13,10 +13,11 @@ import {
   SceneKey,
 } from '@/ui/components/KeyboardScene.tsx';
 import { currentModel } from '@/state/machine-state.ts';
-import { atariModelName, isAtariModel } from '@/machines/atari/models.ts';
+import { atariModelName, isAtariModel, type AtariModel } from '@/machines/atari/models.ts';
 import { Atari800Keyboard } from './Atari800Keyboard.tsx';
 import { AtariPlate, FujiLogo } from './AtariPlate.tsx';
 import { useAtariKeyboard } from './keyboard-common.tsx';
+import { XeKeyboard, type XeName } from './XeKeyboard.tsx';
 import { XlKeyboard } from './XlKeyboard.tsx';
 import {
   ATARI400_CONSOLE,
@@ -77,9 +78,9 @@ function Atari400Keyboard() {
       unit={ATARI400_SCENE.unit}
       class="atari400-keyboard"
       surround={{
-        top: 48,
+        top: 78,
         trim: (
-          <SceneElement box={{ x: 240, y: 10, width: 204.7, height: 40 }} class="case-plate">
+          <SceneElement box={{ x: 140, y: 11, width: 312, height: 61 }} class="case-plate">
             <AtariPlate model="400" />
           </SceneElement>
         ),
@@ -97,6 +98,12 @@ function Atari400Keyboard() {
   );
 }
 
+const XE_NAMES: Readonly<Partial<Record<AtariModel, XeName>>> = {
+  atari65xe: '65XE',
+  atari800xe: '800XE',
+  atari130xe: '130XE',
+};
+
 export function KeyboardPane() {
   const model = () => {
     const current = currentModel();
@@ -113,6 +120,9 @@ export function KeyboardPane() {
         </Match>
         <Match when={model() === 'atari1200xl'}>
           <XlKeyboard variant="1200xl" name="1200XL" />
+        </Match>
+        <Match when={XE_NAMES[model()]}>
+          {(name) => <XeKeyboard name={name()} />}
         </Match>
       </Switch>
     </Pane>

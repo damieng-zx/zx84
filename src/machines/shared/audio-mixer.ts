@@ -9,6 +9,9 @@
 
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import type { Audio } from '@/audio.ts';
+import type { ChannelTap } from '@/cores/channel-tap.ts';
+import type { AudioChannel } from '@/machines/machine.ts';
+import { ChannelLanes, listChannels } from '@/machines/shared/channel-lanes.ts';
 import { DcBlocker } from '@/machines/shared/dc-blocker.ts';
 
 export interface StereoAudioSource {
@@ -19,12 +22,15 @@ export interface StereoAudioSource {
   /** True for a source whose output coupling is part of its hardware model (POKEY):
    *  the mixer leaves its DC handling alone. */
   readonly ownsDcCoupling?: boolean;
+  /** The source's channels one by one, if it can tell them apart. */
+  readonly channels?: ChannelTap;
 }
 
 /** A peripheral that contributes a mono signal to both channels, already level-set
  *  (a speech synthesiser, say). Asked for one sample per output sample. */
 export interface MonoAudioSource {
   generateSampleMono(): number;
+  readonly channels?: ChannelTap;
 }
 
 function clamp01(v: number): number {
@@ -98,6 +104,32 @@ export class AudioMixer {
   /** Gain of the mono source passed to `generateSamples` (a speech board), 0..2. */
   private _monoGain = 1.0;
 
+  /** The channels side by side, while something wants them. */
+  private lanes: ChannelLanes | null = null;
+
+  /** Keep each source's channels apart as well as mixing them. `speaker`: the
+   *  machine's beeper path is a speaker, not just the tape's sound. */
+  splitChannels(on: boolean, speaker: boolean): void {
+    if (on === (this.lanes !== null)) return;
+    this.lanes?.release();
+    this.lanes = on ? new ChannelLanes(speaker, this.cpuClock / this.tStatesPerSample) : null;
+  }
+
+  /** The sources last mixed, and the channel list made for them. */
+  private heardChip: ChannelTap | null = null;
+  private heardExtra: ChannelTap | null = null;
+  private listed: { chip: ChannelTap | null; extra: ChannelTap | null; dac: boolean; speaker: boolean; list: readonly AudioChannel[] } | null = null;
+
+  /** Every channel being mixed, whether kept apart or not. The same array until
+   *  the sources change. */
+  channelList(speaker: boolean): readonly AudioChannel[] {
+    const { heardChip: chip, heardExtra: extra, auxActive: dac, listed } = this;
+    if (listed && listed.chip === chip && listed.extra === extra && listed.dac === dac && listed.speaker === speaker) return listed.list;
+    const list = listChannels(chip, extra, speaker, dac);
+    this.listed = { chip, extra, dac, speaker, list };
+    return list;
+  }
+
   get beeperGain(): number { return this._beeperGain; }
   set beeperGain(v: number) { this._beeperGain = clamp01(v); }
 
@@ -130,6 +162,7 @@ export class AudioMixer {
     for (const dc of [this.beeperDC, this.psgDCLeft, this.psgDCRight, this.auxDC, this.monoDC]) {
       dc.setSampleRate(sampleRate);
     }
+    this.lanes?.setSampleRate(sampleRate);
     // Drop in-flight accumulator state so a mid-stream sample-rate change
     // doesn't reinterpret old T-state counts in the new window size.
     this.discardPending();
@@ -184,7 +217,14 @@ export class AudioMixer {
    *  sink advances the sources and filters without queuing turbo audio. */
   generateSamples(audio: Audio | null, psg: StereoAudioSource | null, psgEnabled: boolean, aux: MonoAudioSource | null = null): void {
     const tps = this.tStatesPerSample;
+    const lanes = this.lanes;
     while (this.beeperTStatesAccum >= tps) {
+      this.heardChip = (psgEnabled && psg?.channels) || null;
+      this.heardExtra = aux?.channels ?? null;
+      if (lanes) {
+        lanes.follow(this.heardChip, this.heardExtra, this.auxActive);
+        audio?.openChannels(lanes.count);
+      }
       // Time-weighted duty of the window. The common case — an instruction that
       // straddles the sample boundary — is cut exactly at the boundary. When more
       // is pending than one call can explain (catch-up: snapshot restore,
@@ -229,6 +269,7 @@ export class AudioMixer {
         right = beeperOut * this._beeperGain;
       }
 
+      let auxOut = 0;
       if (this.auxActive) {
         // Same time-weighting and high-pass as the beeper, then mixed in mono at
         // the aux gain.
@@ -243,7 +284,7 @@ export class AudioMixer {
           this.auxAccum -= auxMean * tps;
           this.auxLastElapsed = 0;
         }
-        const auxOut = this.auxDC.process(auxMean * AUX_SCALE) * this._auxGain;
+        auxOut = this.auxDC.process(auxMean * AUX_SCALE) * this._auxGain;
         left += auxOut;
         right += auxOut;
       }
@@ -256,10 +297,14 @@ export class AudioMixer {
         this.monoDC.idle();
       }
 
-      audio?.pushSample(
-        Math.max(-1, Math.min(1, left)),
-        Math.max(-1, Math.min(1, right))
-      );
+      left = Math.max(-1, Math.min(1, left));
+      right = Math.max(-1, Math.min(1, right));
+      if (lanes) {
+        lanes.sample(this._ayGain, this._monoGain, beeperOut * this._beeperGain, auxOut);
+        audio?.pushSample(left, right, lanes.levels);
+      } else {
+        audio?.pushSample(left, right);
+      }
     }
   }
 
