@@ -925,6 +925,23 @@ export class TapeDeck {
     w.u8(this.directUsedBitsLast); w.f64(this.directPauseMs);
   }
 
+  /** Check the saved head against the remounted medium before resuming. */
+  validatePosition(): void {
+    const phase = this.phase;
+    const block = this.blocks[this.playbackIdx];
+    if (this.position > this.blocks.length || this.earBit > 1 || phase > TapePhase.DIRECT ||
+        (this.playing && !this.loaded) || (phase !== TapePhase.IDLE && (!this.playing || !block)) ||
+        (isPulsePhase(phase) && !(this.pulseLen > 0 && this.pulseLen < Infinity)) ||
+        (phase === TapePhase.PULSES && this.pulsesIdx >= this.pulsesLengths.length) ||
+        (phase === TapePhase.DIRECT && (!(this.directTStatesPerSample > 0) || !this.directData ||
+          this.directByteIdx >= this.directData.length)) ||
+        (phase === TapePhase.TONE && (block?.kind !== 'tone' || !(this.toneRemaining > 0))) ||
+        (phase >= TapePhase.PILOT && phase <= TapePhase.DATA && !this.rawData) ||
+        (phase === TapePhase.DATA && (this.byteIdx >= this.rawData!.length || this.bitIdx < 0 || this.bitIdx > 7))) {
+      throw new Error('Invalid tape position');
+    }
+  }
+
   /** Restore what `saveState` wrote, onto the same `blocks`. */
   loadState(r: StateSource): void {
     this.position = r.u32(); this.paused = r.bool(); this.playing = r.bool();

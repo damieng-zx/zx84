@@ -39,10 +39,10 @@ import {
   assembleSystemRom, applySidewaysRomOverrides,
 } from '@/shell/rom.ts';
 import {
-  stashOutgoingTape, restoreTapeForMachine, restoreMedia,
+  stashOutgoingTape, restoreTapeForMachine, restoreMedia, syncMediaFromMachine,
   applyBootDisk, resetBootDiskPhantom,
   applyBootCartridge,
-  captureBuiltinDisks, restoreBuiltinDisks,
+  captureBuiltinDisks, restoreBuiltinDisks, restoredDiskHint,
 } from '@/shell/media.ts';
 import { applyDisplaySettings, buildSettingsView } from '@/shell/settings.ts';
 
@@ -77,7 +77,7 @@ function applySpeedMultiplier(target: Machine, multiplier: number | null): void 
  * model-upgrade requests (128K snapshot on a 48K), and the EPROM box backing
  * the machine's RomService. All shell-owned state stays behind this seam.
  */
-function buildMachineHost(): MachineHost {
+function buildMachineHost(kind: Machine['kind']): MachineHost {
   return {
     setStatus,
     async requestModel(model, _reason) {
@@ -86,12 +86,13 @@ function buildMachineHost(): MachineHost {
         // snapshot — same fallback chain ensure128kROM always used.
         return await ensure128kROM();
       }
-      await switchModel(model);
-      return true;
+      return selectModel(model);
     },
     persistMedia(_kind, _data, _name) {
-      // Persistence currently stays in shell reflection (reflectSpectrumMount
-      // and the pane helpers) so keys/behaviour are byte-identical.
+      // reflectMount and the pane helpers own browser media persistence.
+    },
+    setDriveCount(count) {
+      settings.setDriveCountFor(kind, count);
     },
     setFlagSetting(key, on) {
       // The machine has already applied it; re-pushing the settings keeps every
@@ -151,7 +152,7 @@ export async function createMachine(): Promise<boolean> {
   const isCurrent = () => machine === built && generation === machineBuildGeneration
     && selection === modelSwitchGeneration && model === currentModel() && locale === currentLocale();
   applySpeedMultiplier(built, SPEED_MULTIPLIERS[speedStep()] ?? 1);
-  built.attachHost?.(buildMachineHost());
+  built.attachHost?.(buildMachineHost(built.kind));
   resetBootDiskPhantom();   // fresh FDC on the new machine
   built.onStatus = (msg: string) => setStatus(msg);
   built.onFrame = onFrame;
@@ -190,8 +191,7 @@ export async function createMachine(): Promise<boolean> {
     await fulfillAuxRoms(built.bootRoms?.(view) ?? [], isCurrent);
     if (!isCurrent()) return false;
 
-    // Refresh-state restore needs a machine that can serialise synchronously
-    // (SnapshotService.saveSync — the Spectrum). CPC/others start fresh.
+    // Only machines with a synchronous unload save can resume after refresh.
     if (built.services.snapshots?.saveSync) refreshRestored = await restoreRefreshState(isCurrent);
     if (!isCurrent()) return false;
     if (!refreshRestored) {
@@ -216,8 +216,10 @@ export async function createMachine(): Promise<boolean> {
     setFloppySound(null);
   }
 
-  // Restore the tape stashed for the NEW machine's platform kind (if any).
-  restoreTapeForMachine(built);
+  // A refresh that bound device state to remounted media already has the
+  // right deck position and drive contents. Reflect them without a rewind.
+  if (refreshRestored && built.services.snapshots?.remountBeforeRestore) syncMediaFromMachine(built, false);
+  else restoreTapeForMachine(built);
 
   // Mount a machine-declared hidden boot disk when its profile is enabled and
   // drive 0 is empty. Explicit user media always takes precedence.
@@ -431,17 +433,31 @@ export function stopTrace(): void {
 let modelSwitchGeneration = 0;
 
 export async function switchModel(model: MachineModel): Promise<void> {
+  await selectModel(model);
+}
+
+async function selectModel(model: MachineModel): Promise<boolean> {
   const generation = ++modelSwitchGeneration;
   setCurrentModel(model);
   saveModel(model);
+  // A newer selection may complete while this ROM is loading.
+  const stale = () => generation !== modelSwitchGeneration || currentModel() !== model;
+  const romModel = effectiveROMModel(model);
+  const locale = currentLocale();
+  const key = effectiveROMKey(model, locale);
+  let entry = await restoreROM(key);
+  if (!entry) entry = await fetchDefaultROM(romModel, key, locale);
+  if (stale()) return false;
+  const data = entry ? await assembleSystemRom(entry.data, romModel, key) : null;
+  if (stale()) return false;
+  setRomData(data);
+  setRomStatus('');
+  if (stale()) return false;
 
-  // The +D/Beta are model-independent peripherals: preserve any mounted disks
-  // across the rebuild so a model switch doesn't leave the new controller empty.
+  // Capture just before rebuilding to include writes made while loading
+  // firmware. Built-in media follows a machine family. +D and Beta Disk
+  // media follows the peripheral whenever the new board has it fitted.
   const disksSvc = machine?.services.disks;
-  // Built-in drives survive a switch *within* a family (a PCW8256 to a
-  // PCW8512, a CPC 464 to a 6128): same discs, same
-  // drives. A switch to another machine gets a clean set, since its controller
-  // and disc formats are unrelated.
   const previousKind = machine?.kind ?? null;
   const carriedBuiltin = captureBuiltinDisks();
   const carriedPlusD = disksSvc?.drives.some(d => d.id === 'plusd:0')
@@ -451,29 +467,9 @@ export async function switchModel(model: MachineModel): Promise<void> {
     ? [disksSvc.image?.('beta:0') ?? null, disksSvc.image?.('beta:1') ?? null]
     : null;
 
-  const romModel = effectiveROMModel(model);
-  const locale = currentLocale();
-  const key = effectiveROMKey(model, locale);
-  let entry = await restoreROM(key);
-  if (!entry) entry = await fetchDefaultROM(romModel, key, locale);
-
-  // A newer selection may have completed while this ROM was loading.
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return;
-
-  if (entry) {
-    const data = await assembleSystemRom(entry.data, romModel, key);
-    if (generation !== modelSwitchGeneration || currentModel() !== model) return;
-    setRomData(data);
-    setRomStatus('');
-  } else {
-    setRomData(null);
-    setRomStatus('');
-  }
-
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return;
   await createMachine();
 
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return;
+  if (stale()) return false;
 
   if (previousKind && machine?.kind === previousKind) restoreBuiltinDisks(carriedBuiltin);
 
@@ -486,6 +482,7 @@ export async function switchModel(model: MachineModel): Promise<void> {
     if (carriedBeta[0]) newDisks.insert('beta:0', carriedBeta[0], '');
     if (carriedBeta[1]) newDisks.insert('beta:1', carriedBeta[1], '');
   }
+  return machine?.model === model;
 }
 
 // ── Canvas / display ──────────────────────────────────────────────────────
@@ -529,13 +526,11 @@ export async function init(): Promise<void> {
     if (generation !== modelSwitchGeneration || currentModel() !== model) return;
     setRomData(data);
     setRomStatus('');
-    await createMachine();
+    const resumed = await createMachine();
     if (generation !== modelSwitchGeneration || currentModel() !== model) return;
 
-    // Always re-mount persisted media. The refresh SZX snapshot restored by
-    // createMachine() captures RAM/CPU/AY state but NOT the mounted disk and
-    // tape *images* — those are persisted separately.
-    await restoreMedia();
+    // Some refresh formats must mount the media before restoring the CPU.
+    if (!resumed || !machine?.services.snapshots?.remountBeforeRestore) await restoreMedia();
   }
 }
 
@@ -548,7 +543,7 @@ export function initAudio(): void {
 const REFRESH_STATE_KEY = 'zx84-refresh-state';
 
 /** Base64-encode bytes in chunks — String.fromCharCode(...all) overflows the
- *  call stack for the ~128KB uncompressed snapshot, so feed it 32KB at a time. */
+ *  call stack for large snapshots, so feed it 32KB at a time. */
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const CHUNK = 0x8000;
@@ -569,11 +564,11 @@ export function saveRefreshState(): void {
   try {
     if (!emulationPaused()) machine!.stop();
 
-    const szxData = snapshots.saveSync();
-    if (!szxData) return;
+    const snapshotData = snapshots.saveSync();
+    if (!snapshotData) return;
 
     const state = {
-      snapshot: bytesToBase64(szxData),
+      snapshot: bytesToBase64(snapshotData),
       model: currentModel(),
       timestamp: Date.now(),
     };
@@ -610,13 +605,17 @@ export async function restoreRefreshState(isCurrent: () => boolean = () => true)
     const snapshots = machine?.services.snapshots;
     if (!snapshots?.restoreSync || !romData) return false;
 
+    if (snapshots.remountBeforeRestore) {
+      await restoreMedia();
+      if (!isCurrent()) return false;
+    }
     const ok = await snapshots.restoreSync(data);
     if (!isCurrent()) return false;
     if (!ok) { localStorage.removeItem(REFRESH_STATE_KEY); return false; }
 
     localStorage.removeItem(REFRESH_STATE_KEY);
 
-    setStatus('Refresh: State restored');
+    setStatus(restoredDiskHint() ?? 'Refresh: State restored');
     return true;
   } catch (err) {
     if (!isCurrent()) return false;

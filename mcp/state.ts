@@ -45,6 +45,8 @@ export const symbols = new SymbolTable();
 export interface InitMachineOptions {
   /** Dragon 32 disk controller cartridge. */
   dragonDos?: boolean;
+  /** SAM Coupé internal RAM. Defaults to 512K. */
+  samRam?: '256k' | '512k';
   atariVbxe?: 'none' | 'd640' | 'd740';
   /** Build the machine for this locale. TV-standard models default to PAL. */
   locale?: MachineLocale;

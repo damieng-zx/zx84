@@ -43,7 +43,12 @@ export class ChannelQueue implements ChannelTap {
     const queue = this.queue ??= new Float32Array(names.length * this.slots);
     const k = this.weight > 0 ? scale / this.weight : 0;
     for (let i = 0; i < names.length; i++) queue[slot * names.length + i] = sum[i] * k;
-    sum.fill(0);
+    this.discard();
+  }
+
+  /** Drop the sample being made. */
+  discard(): void {
+    this.sum.fill(0);
     this.weight = 0;
   }
 

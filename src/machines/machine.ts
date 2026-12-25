@@ -25,7 +25,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -557,9 +557,13 @@ export interface MachineUiCapabilities {
   /** Built-in drives fitted, A: onward — defaults to 2 when `builtinDisk`.
    *  The Lynx's FD1793 addresses four. Peripheral drives are not counted. */
   readonly builtinDrives?: number;
+  /** A native blank image to mount through the ordinary media path. */
+  readonly blankDisk?: { readonly label: string; readonly name: string; create(): Uint8Array };
   /** Labels of the built-in drives in order, where they are not A:, B:, C:,
    *  D: (the Atari's D1: to D4:). */
   readonly builtinDriveLabels?: readonly string[];
+  /** Brief loading tips for inserted or restored built-in disks, in drive order. */
+  readonly builtinDriveHints?: readonly string[];
   /** Models a built-in drive can be set to, offered in each drive's Model
    *  sub-menu. A machine that lists these also adds and removes drives one at
    *  a time (the drive list, not a separate count, says how many are fitted),
@@ -723,6 +727,9 @@ export interface MachineHost {
   /** The same for a setting with a text value (the RAM expansion a program
    *  needs, chosen before the machine is rebuilt for it). Absent headless. */
   setTextSetting?(key: string, value: string): void;
+  /** Reflect a snapshot's fitted drive count in the host's per-family
+   *  drive menu. The machine has already installed the controllers. */
+  setDriveCount?(count: number): void;
   /** The operator's EPROM box: persistence + rebuild ops backing RomService.
    *  Provided by the shell (rom-manager + model switch); absent headless. */
   roms?: RomHostOps;
@@ -804,6 +811,8 @@ export interface MountResult {
   readonly ok: boolean;
   /** Device the media actually landed in (when ok). */
   readonly target?: MediaTargetId;
+  /** Allow Load and drop to reset and arm the disk boot keys for this mount. */
+  readonly bootOnOpen?: boolean;
   /** Human status line ("Disk A: loaded: game.dsk" / error text). */
   readonly message: string;
   /** Set when the mount triggered a host.requestModel() rebuild (e.g. a 128K
@@ -922,6 +931,8 @@ export interface TapeService {
   rewind(): void;
   seek(block: number): void;
   eject(): void;
+  /** Original file of a pulse deck carried by a portable snapshot. */
+  mountedBytes?(): Uint8Array | null;
   /** Bytes the machine has written to its cassette port since the last reset,
    *  for the Save menu's 'tape-tap' entry, or null when it has saved nothing.
    *  Omitted by machines that do not record what they save. */
@@ -946,6 +957,8 @@ export interface DriveDescriptor {
   readonly label: string;
   readonly loaded: boolean;
   readonly mediaName: string;
+  /** Edits that must travel with this image when the board is rebuilt. */
+  readonly dirty?: boolean;
   readonly writeProtected: boolean;
   readonly motorOn: boolean;
   /** Which side of a turned-over ("flippy") disk faces the head: 0 = A, 1 = B.
@@ -1009,7 +1022,7 @@ export interface DiskService {
   readonly bootDisk?: BootDiskRequest | null;
   /** Live enable switch for profiles whose hidden boot disk is optional. */
   setBootDiskEnabled?(on: boolean): void;
-  insert(id: string, media: DriveMedia, name: string): void;
+  insert(id: string, media: DriveMedia, name: string, dirty?: boolean): void;
   eject(id: string): void;
   /** Serialize the drive's current image for download (the name carries the
    *  format-appropriate extension), or null if the drive is empty. */
@@ -1125,6 +1138,8 @@ export interface SnapshotService {
   apply(data: Uint8Array, filename: string): Promise<SnapshotApplyResult>;
   /** Serialize current state (async: some formats compress). */
   save(ext: string): Promise<Uint8Array>;
+  /** A refresh state whose in-flight transfers bind to already mounted media. */
+  readonly remountBeforeRestore?: boolean;
   /** Synchronous full-state snapshot for the browser-refresh path (must run from
    *  a `beforeunload` handler). null when the machine can't serialise
    *  synchronously; its presence also gates whether the shell attempts refresh
@@ -1306,7 +1321,8 @@ export interface MouseInput {
 /** Joystick delivery: direction/fire press mapped onto the machine's own
  *  joystick hardware (Kempston port, PPI matrix row, …). */
 export interface JoystickInput {
-  press(dir: string, pressed: boolean, mode: string, player: number): void;
+  /** Independent sources may hold the same direction or button together. */
+  press(dir: string, pressed: boolean, mode: string, player: number, source?: string): void;
   /**
    * Proportional stick position, for a machine whose joystick is analogue (a
    * BBC Micro's ADC, the Apple II's paddle timers, …). `value` runs from -1
@@ -1326,7 +1342,13 @@ export interface InputService {
   /** Returns true when the event was consumed (shell then preventDefaults). */
   keyDown(e: HostKeyEvent): boolean;
   keyUp(e: HostKeyEvent): boolean;
-  /** Release everything (window blur). */
+  /** Active-low contact rows for an on-screen keyboard. Pointer holds have
+   *  separate ownership from physical keys and typed text. */
+  readonly keyMatrix?: {
+    readonly rows: ArrayLike<number>;
+    setKey(row: number, bit: number, down: boolean): void;
+  };
+  /** Release held host input on window blur. */
   releaseAll(): void;
   /**
    * Press (or release) the key that produces `char` on this machine, mapped

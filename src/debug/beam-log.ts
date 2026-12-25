@@ -33,6 +33,8 @@ export interface BeamInfo {
   /** A caveat a reader should see with the numbers, e.g. that the display
    *  start is a model's best-known figure and not hardware-verified. */
   note?: string;
+  /** Machine-specific watchpoint timing, overriding the CPU family default. */
+  accessNote?: string;
 }
 
 /** Kinds of entry. One reader, many sources. */

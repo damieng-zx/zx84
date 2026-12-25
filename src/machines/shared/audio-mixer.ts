@@ -7,6 +7,7 @@
  * DSP, not owned by any single machine folder.
  */
 
+import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import type { Audio } from '@/audio.ts';
 import type { ChannelTap } from '@/cores/channel-tap.ts';
 import type { AudioChannel } from '@/machines/machine.ts';
@@ -212,8 +213,9 @@ export class AudioMixer {
     this.auxLastElapsed = 0;
   }
 
-  /** Generate audio samples when enough T-states have accumulated. */
-  generateSamples(audio: Audio, psg: StereoAudioSource | null, psgEnabled: boolean, aux: MonoAudioSource | null = null): void {
+  /** Generate audio samples when enough T-states have accumulated. A null
+   *  sink advances the sources and filters without queuing turbo audio. */
+  generateSamples(audio: Audio | null, psg: StereoAudioSource | null, psgEnabled: boolean, aux: MonoAudioSource | null = null): void {
     const tps = this.tStatesPerSample;
     const lanes = this.lanes;
     while (this.beeperTStatesAccum >= tps) {
@@ -221,7 +223,7 @@ export class AudioMixer {
       this.heardExtra = aux?.channels ?? null;
       if (lanes) {
         lanes.follow(this.heardChip, this.heardExtra, this.auxActive);
-        audio.openChannels(lanes.count);
+        audio?.openChannels(lanes.count);
       }
       // Time-weighted duty of the window. The common case — an instruction that
       // straddles the sample boundary — is cut exactly at the boundary. When more
@@ -299,11 +301,25 @@ export class AudioMixer {
       right = Math.max(-1, Math.min(1, right));
       if (lanes) {
         lanes.sample(this._ayGain, this._monoGain, beeperOut * this._beeperGain, auxOut);
-        audio.pushSample(left, right, lanes.levels);
+        audio?.pushSample(left, right, lanes.levels);
       } else {
-        audio.pushSample(left, right);
+        audio?.pushSample(left, right);
       }
     }
+  }
+
+  /** For boards that integrate their own sample window and feed complete
+   * samples to the beeper and stereo PSG paths. Gains are host settings. */
+  saveFilterState(w: StateSink): void {
+    this.beeperDC.saveState(w);
+    this.psgDCLeft.saveState(w);
+    this.psgDCRight.saveState(w);
+  }
+
+  loadFilterState(r: StateSource): void {
+    this.beeperDC.loadState(r);
+    this.psgDCLeft.loadState(r);
+    this.psgDCRight.loadState(r);
   }
 
   reset(): void {

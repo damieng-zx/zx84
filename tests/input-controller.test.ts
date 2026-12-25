@@ -302,6 +302,18 @@ describe('keyboard — onKeyDown', () => {
     expect(mockState.joyPressCalls).toEqual([{ dir: 'up', pressed: true, type: 'sinclair1' }]);
   });
 
+  it('routes mapped keys to a fixed port despite a saved "none" interface', () => {
+    mockState.fireButtons = 1;
+    mockState.joyP1Type = 'none';
+    mockState.joyMapP1Mode = 'keys';
+    const ic = new InputController();
+    ic.onKeyDown(makeKey('ArrowUp'));
+    ic.onKeyUp(makeKey('ArrowUp'));
+    expect(mockState.joyPressCalls).toMatchObject([
+      { dir: 'up', pressed: true }, { dir: 'up', pressed: false },
+    ]);
+  });
+
   it('skipped when joystick type is "none", even if map is set', () => {
     mockState.joyP1Type = 'none';
     mockState.joyMapP1Mode = 'keys';
@@ -503,6 +515,22 @@ describe('gamepad polling — normal mode', () => {
     expect(firePresses).toHaveLength(1);
   });
 
+  it.each(['unplug', 'unmap'])('releases a held fixed-port button on %s', reason => {
+    mockState.fireButtons = 1;
+    mockState.joyMapP1Mode = 'gamepad';
+    mockState.gamepadCfgP1 = makeConfig();
+    setGamepads(makeGamepad({ buttons: [true] }), null);
+    const ic = new InputController();
+    ic.pollGamepads();
+    if (reason === 'unplug') setGamepads(null, null);
+    else mockState.joyMapP1Mode = 'none';
+    ic.pollGamepads();
+    ic.pollGamepads();
+    expect(mockState.joyPressCalls).toMatchObject([
+      { dir: 'fire', pressed: true }, { dir: 'fire', pressed: false },
+    ]);
+  });
+
   it('button release fires once on the falling edge', () => {
     mockState.joyMapP1Mode = 'gamepad';
     mockState.gamepadCfgP1 = makeConfig();
@@ -576,6 +604,17 @@ describe('gamepad polling — normal mode', () => {
     expect(mockState.joyPressCalls).toEqual([
       { dir: 'fire', pressed: true, type: 'sinclair2' },
     ]);
+  });
+
+  it('routes gamepad fire to a fixed port despite a saved "none" interface', () => {
+    mockState.fireButtons = 1;
+    mockState.joyP1Type = 'none';
+    mockState.joyMapP1Mode = 'gamepad';
+    mockState.gamepadCfgP1 = makeConfig();
+    setGamepads(makeGamepad({ buttons: [true] }), null);
+    const ic = new InputController();
+    ic.pollGamepads();
+    expect(mockState.joyPressCalls).toMatchObject([{ dir: 'fire', pressed: true }]);
   });
 
   it('joystick type "none" with joyMap=gamepad releases all held directions', () => {

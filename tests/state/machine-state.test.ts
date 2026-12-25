@@ -9,6 +9,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+// Transform the full machine catalogue during collection. Each freshImport
+// still evaluates machine-state against the test's own localStorage.
+import { registry } from '@/machines/registry.ts';
 
 class MemStorage {
   private store = new Map<string, string>();
@@ -40,10 +43,6 @@ async function freshImport() {
 }
 
 describe('machine-state — model load/save', () => {
-  // The first import of this file transforms the whole module graph it pulls in
-  // (machine-state reaches the registry and, behind it, every machine), which
-  // alone takes over three seconds; the 5-second default leaves no head room
-  // once the suite runs its workers in parallel.
   it('defaults to 128k when nothing is stored', async () => {
     const m = await freshImport();
     expect(m.currentModel()).toBe('zx128k');
@@ -62,7 +61,6 @@ describe('machine-state — model load/save', () => {
   });
 
   it('accepts every model the registry registers', async () => {
-    const { registry } = await import('@/machines/registry.ts');
     const m = await freshImport();
     for (const entry of registry) {
       for (const model of entry.models) {

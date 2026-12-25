@@ -1,3 +1,5 @@
+import type { StateSink, StateSource } from '@/utils/state-stream.ts';
+
 /**
  * First-order DC-blocking high-pass (AC coupling), the one filter every sound
  * device in the mixer passes through: y[n] = α · (y[n-1] + x[n] − x[n-1]).
@@ -53,6 +55,15 @@ export class DcBlocker {
     this.primed = !this.primeOnFirst;
     this.prev = 0;
     this.out = 0;
+  }
+
+  saveState(w: StateSink): void {
+    w.f64(this.prev); w.f64(this.out); w.bool(this.primed);
+  }
+
+  loadState(r: StateSource): void {
+    this.prev = r.f64(); this.out = r.f64(); this.primed = r.bool();
+    if (!Number.isFinite(this.prev + this.out)) throw new Error('Invalid filter history');
   }
 
   reset(): void {

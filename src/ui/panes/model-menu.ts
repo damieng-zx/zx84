@@ -49,6 +49,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   lynx96: 'Camputers Lynx 96K',
   lynx128: 'Camputers Lynx 128K',
   'jupiter-ace': 'Jupiter Ace',
+  'sam-coupe': 'SAM Coupé',
   pcw8256: 'PCW 8256',
   pcw8512: 'PCW 8512',
   pcw9256: 'PCW 9256',
@@ -351,6 +352,8 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('lynx48', true),
       modelEntry('lynx96', true),
       modelEntry('lynx128', true),
+      // Miles Gordon Technology.
+      modelEntry('sam-coupe', true),
       // Jupiter Cantab.
       modelEntry('jupiter-ace', true),
       // Enterprise.
