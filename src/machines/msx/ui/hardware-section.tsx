@@ -8,7 +8,7 @@
  * allowed to import solid-js and the shell/settings/state layers.
  */
 
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
 import { resetMachine } from '@/shell/lifecycle.ts';
 import { cartridgeName } from '@/state/machine-state.ts';
 import { activeMsx } from '@/machines/msx/ui/active.ts';
@@ -24,19 +24,20 @@ function MsxMapperRow() {
     cartridgeName();
     return activeMsx()?.memory.cartridgeMapper ?? 'plain';
   };
-  const guessed = (): string => {
+  // A memo: every option asks, and the guess reads the whole image.
+  const guessed = createMemo((): string => {
     version();
     cartridgeName();
     const rom = activeMsx()?.memory.cartridgeRom;
     if (!rom) return 'plain';
     return isMegaRom(rom) ? guessMegaRomMapper(rom) : 'plain';
-  };
+  });
   return (
     <div class="slider-row">
       <span
         class="slider-label"
         title={'The bank-switching board of the cartridge in slot 1. It is guessed from the ROM; '
-          + 'boards with battery-backed SRAM cannot be told from the code, so pick them here. '
+          + 'battery-backed SRAM often does not show in the code, so pick those boards here. '
           + 'Changing it power-cycles the machine.'}
       >
         Cartridge mapper

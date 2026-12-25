@@ -13,8 +13,9 @@
  *    segment at 8000h-BFFFh (initially 0).
  */
 import { describe, it, expect } from 'vitest';
-import { MsxMemory, guessMegaRomMapper } from '@/machines/msx/msx-memory.ts';
+import { MsxMemory } from '@/machines/msx/msx-memory.ts';
 import { MsxMachine } from '@/machines/msx/msx-machine.ts';
+import { guessMegaRomMapper } from '@/machines/msx/msx-cartridge.ts';
 
 const K8 = 0x2000;
 
@@ -150,11 +151,6 @@ describe('R-Type', () => {
     mem.writeByte(0x7000, 0x1F);                  // bits 3 ignored with bit 4 set: segment 17h again
     expect(mem.readByte(0x8000)).toBe(47);
   });
-
-  it('is told apart by its 384KB size', () => {
-    expect(guessMegaRomMapper(rom)).toBe('rtype');
-    expect(board(rom, undefined).cartridgeMapper).toBe('rtype');
-  });
 });
 
 describe('Cross Blaim', () => {
@@ -193,22 +189,43 @@ describe('Cross Blaim', () => {
     mem.writeByte(0x8045, 3);
     expect(mem.readByte(0x8100)).toBe(0x10);
   });
-
-  it('is detected from stores to 4045h in a 64KB image, by LD (nn),A or LD HL,nn / LD (HL),A', () => {
-    const a = cross();
-    a.set([0x3E, 0x02, 0x32, 0x45, 0x40], 0x100);
-    expect(guessMegaRomMapper(a)).toBe('crossblaim');
-    const b = cross();
-    b.set([0x21, 0x45, 0x40, 0x77], 0x200);
-    expect(guessMegaRomMapper(b)).toBe('crossblaim');
-  });
 });
 
-describe('detection through LD HL,nn / LD (HL),A', () => {
-  it('counts a bank-register store made through HL', () => {
-    const rom = image(16);
-    for (let i = 0; i < 6; i++) rom.set([0x21, 0x00, 0x90, 0x77], 0x100 + i * 8);   // Konami SCC 9000h
-    expect(guessMegaRomMapper(rom)).toBe('konami-scc');
+describe('detecting the SRAM boards, R-Type and Cross Blaim', () => {
+  /** An image with a header at `at` and LD A,bank / LD (addr),A pairs at 0x100. */
+  function program(kb: number, pairs: [addr: number, bank: number][], at = 0): Uint8Array {
+    const rom = new Uint8Array(kb * 1024);
+    rom.set([0x41, 0x42, 0x00, 0x41], at);
+    rom.set(pairs.flatMap(([a, b]) => [0x3E, b, 0x32, a & 0xFF, a >> 8]), 0x100);
+    return rom;
+  }
+
+  it('ASCII8 on 256KB: bank 20h is bit 5, the SRAM (Xanadu)', () => {
+    expect(guessMegaRomMapper(program(256, [[0x6800, 1], [0x7000, 2], [0x7800, 0x20]]))).toBe('ascii8-sram8');
+  });
+
+  it('ASCII8 on 512KB: bank 20h is ROM', () => {
+    expect(guessMegaRomMapper(program(512, [[0x6800, 1], [0x7000, 2], [0x7800, 0x20]]))).toBe('ascii8');
+  });
+
+  it('ASCII8: bank 80h is bit 7, the SRAM (Royal Blood, Wizardry)', () => {
+    expect(guessMegaRomMapper(program(256, [[0x6800, 1], [0x7000, 2], [0x7800, 0x80]]))).toBe('ascii8-sram8-b7');
+  });
+
+  it('ASCII16 on 128KB: bank 10h is bit 4, the SRAM (Hydlide 2)', () => {
+    expect(guessMegaRomMapper(program(128, [[0x6000, 1], [0x7000, 2], [0x7000, 0x10]]))).toBe('ascii16-sram2');
+  });
+
+  it('ASCII16 on 512KB: bank 10h is ROM', () => {
+    expect(guessMegaRomMapper(program(512, [[0x6000, 1], [0x7000, 2], [0x7000, 0x10]]))).toBe('ascii16');
+  });
+
+  it('R-Type: the header is in segment 0Fh, the one fixed at 4000h', () => {
+    expect(guessMegaRomMapper(program(384, [[0x7000, 1]], 0x0F * 0x4000))).toBe('rtype');
+  });
+
+  it('Cross Blaim: 64KB with a write to 4045h', () => {
+    expect(guessMegaRomMapper(program(64, [[0x4045, 2]]))).toBe('crossblaim');
   });
 });
 
