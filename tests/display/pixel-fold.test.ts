@@ -37,7 +37,8 @@ describe('pixelFold', () => {
 
   it('never makes a pixel more than twice as wide as it is tall', () => {
     expect(across(1, '11112222')).toBe(1);
-    expect(across(0.9, '11112222')).toBe(1);
+    // The VIC-20's dots: two make a pixel 1.78 wide, and four would be 3.56.
+    expect(across(0.889, '11112222')).toBe(2);
   });
 
   it('pairs up lines only where the machine draws each one twice', () => {
