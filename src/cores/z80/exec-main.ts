@@ -209,7 +209,8 @@ Z80.prototype.executeMain = function (this: Z80, opcode: number): void {
               break;
             }
             case 4: {
-              // DAA - Decimal Adjust Accumulator (from floooh/rz80)
+              // DAA - Decimal Adjust Accumulator (adapted from floooh/rz80,
+              // MIT; see THIRD_PARTY.md)
               const origA = this.a;
               let val = origA;
               const f = this.f;

@@ -80,7 +80,8 @@ export class Saa5050 {
   }
 
   /** SAA5050 character rounding: where diagonal neighbours meet, fill the
-   *  intervening half-dot (operates on two doubled rows). */
+   *  intervening half-dot (operates on two doubled rows). Adapted from MAME's
+   *  saa5050.cpp (BSD-3-Clause; see THIRD_PARTY.md). */
   static characterRounding(a: number, b: number): number {
     return a | ((a >> 1) & b & ~(b >> 1)) | ((a << 1) & b & ~(b << 1));
   }

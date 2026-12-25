@@ -45,11 +45,16 @@ Incorporates some of the ideas from SABR shader. Thanks to Joshua Street.
 zx84 adapts the following from MAME source files that carry
 `license:BSD-3-Clause`. The notice below applies to each.
 
-- **Yamaha V9938** — `src/cores/v9938.ts`: the code is zx84's own; the
-  hardware data in it (register write masks, the power-on palette, the
-  GRAPHIC 7 sprite colour table, the display-mode bit table and the reset
-  status values) was cross-checked against `src/devices/video/v9938.cpp`
+- **Yamaha V9938** — `src/cores/v9938.ts`: the sprite line renderer
+  (`renderSprites`) is adapted from `src/devices/video/v9938.cpp`. The rest of
+  the code is zx84's own; the hardware data in it (register write masks, the
+  power-on palette, the GRAPHIC 7 sprite colour table, the display-mode bit
+  table and the reset status values) was cross-checked against the same file
   (copyright-holders: Aaron Giles, Nathan Woods).
+- **Mullard SAA5050** — `src/cores/saa5050.ts`: the character rounding
+  (`characterRounding` and the choice of neighbouring row in `alpha`) is
+  adapted from `src/devices/video/saa5050.cpp` (copyright-holders: Curt Coder,
+  Nigel Barnes).
 - **TMS9928A palette** — `src/cores/tms9918a.ts` (`TMS9918_PALETTE`): the
   15-colour RGB table from `src/devices/video/tms9928a.cpp`
   (copyright-holders: Sean Young, Nathan Woods, Aaron Giles, Wilbert Pol, hap;
@@ -115,6 +120,35 @@ what ep128emu (István Varga) and Clock Signal (Thomas Harte) show of their
 behaviour; no code from either is used. The FILE:
 device ROM in `hostfs.ts` is zx84's own, laid out per the EXOS 2.1 technical
 manual's ROM-extension and device-descriptor chapters.
+
+## rz80 — MIT
+
+The decimal adjust instruction (`DAA`) in `src/cores/z80/exec-main.ts` is
+adapted from https://github.com/floooh/rz80.
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2016 Andre Weissflog
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Bedstead — CC0-1.0
 
