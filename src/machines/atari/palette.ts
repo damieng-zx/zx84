@@ -5,9 +5,7 @@
  * sets the phase step between hues, the display's tint control rotates them
  * all, and each model's video circuit has its own luma and chroma levels.
  *
- * NTSC follows the Atari800 emulator's generator (src/colours_ntsc.c), so the
- * palette is the one a long line of emulators and their users have tuned
- * software against. Hue 0 carries no chroma. Hues 1-15 are the colour
+ * NTSC is computed from the signal. Hue 0 carries no chroma. Hues 1-15 are the colour
  * subcarrier delayed by 1-15 equal steps, hue 1 sitting at the NTSC burst
  * angle, 303 degrees in I-Q (270 in YUV plus the 33 degree YIQ rotation):
  *
@@ -19,9 +17,8 @@
  * amplitude for every hue, 0.175 of the luma range. Luma is the 16-entry table
  * from the CGIA specification, normalised to black-to-white. I and Q become
  * gamma-encoded RGB with the standard NTSC matrix, which is linearised at the
- * 2.35 gamma of a typical CRT and re-encoded as sRGB. Unlike the emulator,
- * which leaves black at 16/255 and white at 235/255, the range here is
- * stretched to 0-255 so white reads as white.
+ * 2.35 gamma of a typical CRT and re-encoded as sRGB. The range is stretched to
+ * 0-255 so white reads as white.
  *
  * PAL is computed from the analogue video model in the Altirra Hardware
  * Reference Manual (section 6.3 and appendix D). The PAL GTIA uses different
@@ -64,8 +61,8 @@ const XFORMER: AtariPaletteOption = {
 const NTSC_OPTIONS: readonly AtariPaletteOption[] = [
   {
     value: 'tv',
-    label: 'Atari800 NTSC',
-    title: 'The Atari800 emulator\'s NTSC palette: CGIA luma table, 26.8° per hue from the NTSC '
+    label: 'NTSC TV',
+    title: 'The NTSC GTIA\'s colours on a TV: CGIA luma table, 26.8° per hue from the NTSC '
       + 'burst, gamma 2.35.',
   },
   {
@@ -103,11 +100,11 @@ export function resolveAtariPalette(pal: boolean, id: string): AtariPaletteId {
   return options.find(option => option.value === id)?.value ?? options[0].value;
 }
 
-// ── NTSC (Atari800 colours_ntsc.c) ─────────────────────────────────────────
+// ── NTSC ───────────────────────────────────────────────────────────────────
 
 /** Hue 1 at the NTSC colour burst, in I-Q degrees. */
 const NTSC_BURST_IQ = 303;
-/** Degrees between hues; Atari800's choice to match the GTIA.PDF colour names. */
+/** Degrees between hues, to match the GTIA.PDF colour names. */
 const NTSC_STEP = 26.8;
 /** A 1702 monitor\'s tint control centres hue 1 this far round from the burst. */
 const MONITOR_TINT = 24;

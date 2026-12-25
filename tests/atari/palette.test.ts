@@ -1,5 +1,5 @@
 /**
- * GTIA palettes. NTSC follows the Atari800 emulator's generator (CGIA luma
+ * GTIA palettes. NTSC is computed from the signal (CGIA luma
  * table, 26.8 degrees per hue from the NTSC burst, gamma 2.35); PAL follows
  * the analogue video model in the Altirra Hardware Reference Manual (section
  * 6.3, appendix D): the PAL GTIA's per-line delays and the measured luma and
@@ -17,7 +17,7 @@ const grey = (p: Uint32Array, l: number) => p[l] & 0xff;
 const spread = (c: number) => Math.max(...rgb(c)) - Math.min(...rgb(c));
 
 describe('atari palette options', () => {
-  it('offers NTSC the Atari800 palette and a 1702 tint, PAL its two, and both XFormer\'s', () => {
+  it('offers NTSC its own palette and a 1702 tint, PAL its two, and both XFormer\'s', () => {
     expect(atariPaletteOptions(false).map(o => o.value)).toEqual(['tv', 'monitor', 'xformer']);
     expect(atariPaletteOptions(true).map(o => o.value)).toEqual(['tv', 'uncorrected', 'xformer']);
   });
@@ -27,14 +27,14 @@ describe('atari palette options', () => {
     expect(resolveAtariPalette(true, 'monitor')).toBe('tv');
     expect(resolveAtariPalette(false, 'monitor')).toBe('monitor');
     expect(resolveAtariPalette(false, 'nonsense')).toBe('tv');
-    // Maps from before the Atari800 palette went in.
+    // Maps no longer offered.
     expect(resolveAtariPalette(false, 'nominal')).toBe('tv');
     expect(resolveAtariPalette(false, 'uncorrected')).toBe('tv');
   });
 });
 
 describe('XFormer palette', () => {
-  it('has the colours of Atari800\'s act/XFormer.act, in either region', () => {
+  it('has the same colours in either region', () => {
     for (const pal of [false, true]) {
       const p = buildAtariPalette(pal, 'xformer');
       // Read from the file at byte 3 x the GTIA value: greys, the OS blue, the last hue.
@@ -48,9 +48,9 @@ describe('XFormer palette', () => {
 });
 
 describe('atari NTSC palette', () => {
-  it('matches the Atari800 generator at its sample points', () => {
+  it('matches values worked out by hand', () => {
     const p = buildAtariPalette(false, 'tv');
-    // Hue 1, luma 8, worked by hand from colours_ntsc.c: Y 0.431, I 0.095,
+    // Hue 1, luma 8, worked by hand: Y 0.431, I 0.095,
     // Q -0.147, so gamma-encoded RGB (0.431, 0.500, 0.076), then gamma 2.35
     // and sRGB. Grey ramp end points are black and white.
     const [r, g, b] = rgb(p[0x18]);

@@ -1,6 +1,6 @@
 /**
- * The palette of the XFormer emulator, as the Atari800 emulator ships it
- * (act/XFormer.act): 256 RGB values in GTIA order, one row for each hue.
+ * The palette of the XFormer emulator, by Darek Mihocka and others: 256 RGB
+ * values in GTIA order, one row for each hue.
  */
 const ROWS: readonly string[] = [
   '0000002020204040406060607c7c7c909090a0a0a0b0b0b0bcbcbcc8c8c8d4d4d4e0e0e0e8e8e8f0f0f0f8f8f8fcfcfc',
