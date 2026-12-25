@@ -744,7 +744,8 @@ export class V9938 {
     }
   }
 
-  /** Render and evaluate one sprite scanline, including overflow/collision. */
+  /** Render and evaluate one sprite scanline, including overflow/collision.
+   *  Adapted from MAME's v9938.cpp (BSD-3-Clause; see THIRD_PARTY.md). */
   private renderSprites(
     px: Uint32Array,
     y: number,
