@@ -187,83 +187,65 @@ export class Mmu {
   }
 
   /**
-   * Whether the CPU would read RAM of `block` at `page`: the page is in a part
-   * of the map that CR points at RAM, in the block the CPU is looking at.
-   * Relocation swaps a page it is aimed at back with page 0 or 1 only while
-   * that page is RAM in view.
-   */
-  private pageIsRam(page: number, block: number): boolean {
-    if (block !== this.ramBlock) return false;
-    if (page <= 0x3F) return true;
-    if (page <= 0x7F) return (this.cr & 0x02) !== 0;
-    if (page <= 0xBF) return ((this.cr >> 2) & 3) === 3;
-    const ramAtTop = ((this.cr >> 4) & 3) === 3;
-    if (page <= 0xCF) return ramAtTop;
-    if (page <= 0xDF) return (this.cr & 0x01) !== 0 && ramAtTop;       // $D000-$DFFF
-    return page <= 0xFE && ramAtTop;                                   // $FF00 holds the MMU
-  }
-
-  /**
-   * Where an access of the CPU to a RAM address really goes, once page 0 or
-   * page 1 has been relocated (or in C64 mode, whatever the pointers say): the
-   * RAM address ($00000-$1FFFF), or -1 when the address is not affected. A
-   * relocated page is swapped with the page it was sent to, so the old page 0
-   * shows up where page 0 went. The 8502's own port ($00 and $01) is never
-   * moved; the Z80 (`z80`) has no port, so nothing is exempt.
+   * Where a CPU access to `addr` goes once the page pointers are applied: the
+   * RAM address ($00000-$1FFFF), or -1 when the pointers do not affect it. The
+   * rules are what programs found on real machines, given in brackets; where
+   * the machines differ (mmuswap-04, 06, 20, 21) this is what most of them do.
    *
-   * The order of the arms is the hardware's (the VICE test programs, which run
-   * on real machines, pin it down): the stack (P1) wins over page 0 when both
-   * name the same page, the common RAM arms come before the unshared ones, and
-   * the swap back only happens in the RAM block the CPU is looking at. In C64
-   * mode the pointers do not move page 0/1 forward (the registers are out of
-   * reach), but what was set before the switch still swaps the target pages
-   * back; the caller applies that only where the 64's map shows RAM.
+   * Forward, in C128 mode only:
+   *  - Page 0 goes to P0's page and page 1 to P1's, in the pointer's own RAM
+   *    block whichever block CR names [mmuswap-00, 01, 07, 10, 12, 13, 19].
+   *  - With common RAM at the bottom the page still moves, but in block 0
+   *    [mmuswap-11, 15, 18]. Common RAM where the pointer leads changes
+   *    nothing [mmuswap-17].
+   *  - It comes first: pages 0 and 1 do not also swap back when a pointer
+   *    names them [mmuswap-03, 04, 05].
+   *  - In C64 mode pages 0 and 1 do not go forward [c64modemmu-02, 05, 09].
    *
-   * A read of page 0 uses its own, shorter chain than every other access
-   * (a quirk the swap tests show: page 0 reads see P0 even where a write to the
-   * same address goes elsewhere).
+   * Back, in both modes:
+   *  - An access to the page a pointer names goes to page 0 (P0) or 1 (P1) of
+   *    the same block, if that block is the pointer's [mmuswap-07, 08, 14, 16;
+   *    c64modemmu-03, 04, 06, 07, 08]. The block is the one the access would
+   *    reach anyway: CR's, or 0 in the common RAM.
+   *  - If both pointers name the page, P1 wins, whichever was written last
+   *    [mmuswap-06, 20, 21; c64modemmu-10].
+   *  - In C64 mode this includes pages 0 and 1, as nothing takes them forward
+   *    [c64modemmu-11, 12, 13].
+   *  - Only RAM swaps, not I/O [mmuswap-09] or ROM [c64modemmu-17].
+   *
+   * The 8502's port hides $0000 and $0001 from the MMU; the Z80 has no port.
    */
   relocate(addr: number, write = false, z80 = false): number {
     if (addr < 2 && !z80) return -1;
-    const apage = addr >> 8, pos = addr & 0xFF;
-    const c64 = this.c64Mode;
-    const cur = this.ramBlock;
-    const p0 = this.p0l, p1 = this.p1l;
-    const b0 = this.p0h & 1, b1 = this.p1h & 1;
-    const shared = (this.rcr & 4) !== 0;
-    let page = apage, bank = 0;
-    if (!write && apage === 0) {
-      if (c64 && shared) { page = 0; bank = 0; }
-      else if (c64 && p1 === 0) { page = 1; bank = cur; }
-      else if (c64) { page = 0; bank = cur; }
-      else if (p0 === 0 && b0 === 0) return pos;
-      else if (shared) { page = p0; bank = 0; }
-      else { page = p0; bank = b0; }
-    } else if (c64 && apage <= 1 && shared) {
-      bank = 0;
-    } else if (c64 && apage === 0 && p1 === 0) {
-      page = 1; bank = cur;
-    } else if (c64 && apage === 1 && p1 === 0 && p0 === 1) {
-      page = 0; bank = cur;
-    } else if (c64 && apage <= 1) {
-      bank = cur;
-    } else if (p0 === 0 && p1 === 1 && b0 === 0 && b1 === 0) {
-      return apage <= 1 ? (apage << 8) | pos : -1;
-    } else if (shared && apage === 1) {
-      page = p1; bank = 0;
-    } else if (shared && apage === 0) {
-      page = p0; bank = 0;
-    } else if (apage === 1) {
-      page = p1; bank = b1;
-    } else if (apage === p1 && (c64 ? (write || b1 === cur) : this.pageIsRam(p1, b1))) {
-      page = 1; bank = b1;
-    } else if (apage === 0) {
-      page = p0; bank = b0;
-    } else if (apage === p0 && (c64 ? (write || b0 === cur) : this.pageIsRam(p0, b0))) {
-      page = 0; bank = b0;
-    } else {
-      return -1;
+    const page = addr >> 8;
+    if (page <= 1 && !this.c64Mode) {
+      const high = page === 0 ? this.p0h : this.p1h;
+      const low = page === 0 ? this.p0l : this.p1l;
+      const block = this.bottomCommonEnd !== 0 ? 0 : high & 1;
+      return (block << 16) | (low << 8) | (addr & 0xFF);
     }
-    return (bank << 16) | (page << 8) | pos;
+
+    const block = this.ramAddress(addr, this.ramBlock) >> 16;
+    let home: number;
+    if (page === this.p1l && block === (this.p1h & 1)) home = 0x100;
+    else if (page === this.p0l && block === (this.p0h & 1)) home = 0;
+    else return -1;
+    if (!this.c64Mode && !this.reachesRam(addr, write, z80)) return -1;
+    return (block << 16) | home | (addr & 0xFF);
+  }
+
+  /** Whether a C128 mode access reaches RAM by CR's map. A write goes to the
+   *  RAM under a ROM. The Z80 has no I/O at $D000. */
+  private reachesRam(addr: number, write: boolean, z80: boolean): boolean {
+    const cr = this.cr;
+    if (addr >= 0xFF00 && addr <= 0xFF04) return false;
+    if (!z80 && (cr & 0x01) === 0 && addr >= 0xD000 && addr < 0xE000) return false;
+    if (write) return true;
+    switch (addr >> 14) {
+      case 0: return true;
+      case 1: return (cr & 0x02) !== 0;
+      case 2: return (cr & 0x0C) === 0x0C;
+      default: return (cr & 0x30) === 0x30;
+    }
   }
 }
