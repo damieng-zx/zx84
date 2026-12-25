@@ -281,10 +281,15 @@ describe('banked 128 cartridges', () => {
     m.memory.mmu.cr = 0x28;                    // external ROM at both $8000 and $C000
     expect(rd(m, 0x8000), 'nothing at $8000').toBe(0xFF);
     expect(rd(m, 0xC000), 'bank 0 at power-up').toBe(0x60);
-    const expected: Array<[number, number]> = [[0x00, 0], [0x10, 1], [0x20, 0], [0x30, 1], [0x40, 2], [0x50, 3], [0x60, 4], [0x70, 5], [0x7F, 5]];
-    for (const [v, bank] of expected) {
+    // The board's schematic: D6-D5 decode to EPROM 1, nothing, EPROM 2, EPROM 3,
+    // and D4 is the half. D7 picks nothing ($85 and $C5 are the cartridge's own).
+    const expected: Array<[number, number]> = [
+      [0x00, 0x60], [0x10, 0x61], [0x20, 0xFF], [0x30, 0xFF], [0x40, 0x62], [0x50, 0x63],
+      [0x60, 0x64], [0x70, 0x65], [0x7F, 0x65], [0x85, 0x60], [0xC5, 0x62],
+    ];
+    for (const [v, byte] of expected) {
       wr(m, 0xDE00 + (v === 0x7F ? 0x33 : 0), v);
-      expect(rd(m, 0xC000), `register $${v.toString(16)}`).toBe(0x60 + bank);
+      expect(rd(m, 0xC000), `register $${v.toString(16)}`).toBe(byte);
       expect(rd(m, 0xDE00), 'the register reads back, low nibble clear').toBe(v & 0xF0);
     }
     m.destroy();
