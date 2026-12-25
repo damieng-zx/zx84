@@ -50,7 +50,7 @@ import { bbcChips } from './chip-dump.ts';
 import { bbcDescriptor } from './descriptor.ts';
 import { createBbcServices, type BbcServices } from './services/index.ts';
 import {
-  BBC_ACTIVE_WIDTH, BBC_BORDER_LEFT, BBC_CPU_CLOCK, BBC_LAYOUT_1X, bbcLayoutForScale,
+  BBC_ACTIVE_WIDTH, BBC_BORDER_LEFT, BBC_CPU_CLOCK, bbcLayoutForScale,
   BBC_SCREEN_WIDTH, BBC_SOUND_CLOCK,
   BBC_TSTATES_PER_FRAME,
 } from './constants.ts';
@@ -273,13 +273,8 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.videoAccuracy = view.get<'high' | 'mid' | 'low'>('scanline-accuracy', 'high');
     this.diskSystem = view.get<BbcDiskSystem>('bbc-disk-system', '1770');
     this.tapeTurboEnabled = view.get('tape-turbo-load', true);
-    // With the SAA5050 upscaler the display rounds and smooths the teletext
-    // itself, at any scale, so give it the plain dots in the 1x layout.
-    const raw = view.get('saa-scaler', false);
-    const rawChanged = raw !== this.video.rawTeletext;
-    this.video.rawTeletext = raw;
     // A scale change while paused has no frame to pick it up.
-    if (this.syncLayoutToScale() || rawChanged) this.video.render(this);
+    if (this.syncLayoutToScale()) this.video.render(this);
   }
 
   /** Use the hi-res layout (full-detail Mode 7, doubled scanlines, 4:3, shown
@@ -287,8 +282,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
    *  scanline layout otherwise. Resizes the display and tells the shell its
    *  screen geometry changed. Returns whether the layout changed. */
   private syncLayoutToScale(): boolean {
-    const want = this.video.rawTeletext
-      ? BBC_LAYOUT_1X : bbcLayoutForScale(this.display?.scale ?? 1);
+    const want = bbcLayoutForScale(this.display?.scale ?? 1);
     if (want === this.video.layout) return false;
     this.video.setLayout(want);
     this.display?.resize(this.frameWidth, this.frameHeight);

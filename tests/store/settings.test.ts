@@ -91,6 +91,18 @@ describe('settings — numeric parsing', () => {
   });
 });
 
+describe('settings — saved upscaler', () => {
+  it.each(['1', '2', '3', '6'])('one that is no longer offered (%s) becomes none', async saved => {
+    storage.store.set('zx84-scaling-mode', saved);
+    expect((await load()).scalingMode()).toBe(0);
+  });
+
+  it.each(['4', '5'])('one that is still offered (%s) is kept', async saved => {
+    storage.store.set('zx84-scaling-mode', saved);
+    expect((await load()).scalingMode()).toBe(Number(saved));
+  });
+});
+
 describe('settings — stored on/off and text values', () => {
   it("reads a stored 'on' as true for a flag that defaults to off", async () => {
     storage.store.set('zx84-multiface', 'on');

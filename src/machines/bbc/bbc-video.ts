@@ -100,9 +100,6 @@ export class BbcVideo {
   private readonly prevCells: Saa5050Cell[] = createSaa5050Cells(40);
   private prevValid = false;
   private readonly rowBytes = new Uint8Array(40);
-  /** Draw Mode 7 as the plain dots, one line per glyph row, leaving the
-   *  character rounding and smoothing to the SAA5050 upscaler. */
-  rawTeletext = false;
   /** Palette family from the display setting. */
   paletteMode: 'pal' | 'measured' = 'pal';
 
@@ -205,8 +202,7 @@ export class BbcVideo {
       if (y < 0 || y >= H) continue;
       const out = y * W;
       const even = cell.pixels[base + k * step];
-      // Unrounded, both half-lines are the same dot row: draw it as is.
-      const odd = (step === 1 || this.rawTeletext) ? even : cell.pixels[base + k * 2 + 1];
+      const odd = step === 1 ? even : cell.pixels[base + k * 2 + 1];
       for (let x = 0; x < CELL_W; x++) {
         const px = x0 + x;
         if (px < 0 || px >= W) continue;
@@ -233,7 +229,6 @@ export class BbcVideo {
     // The SAA5050's colour/graphics state carries across rows within a field
     // but is re-initialised at the start of each field (frame).
     this.saa.reset();
-    this.saa.rounding = !this.rawTeletext;
     this.prevValid = false;
 
     for (let r = 0; r < rows; r++) {
@@ -332,7 +327,6 @@ export class BbcVideo {
     this.lineTop = borderTop + ((activeHeight - m.crtc.regs[6] * rowLines * vscale) >> 1);
     if (this.lineTop > 0) this.pixels32.fill(BLACK, 0, Math.min(this.lineTop, H) * W);
     this.saa.reset();
-    this.saa.rounding = !this.rawTeletext;
     this.cellsRow = -1;
     this.prevValid = false;
     this.endLine();

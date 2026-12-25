@@ -3,7 +3,7 @@
 // and writes to the FBO at display resolution. All shaders receive:
 //   u_tex      — source texture
 //   u_texSize  — source dimensions (e.g. 352, 288)
-//   u_smoothing — 0..1 blending parameter (used by modes 0 and 1)
+//   u_smoothing — 0..1 blending parameter (used by mode 0)
 export const UPSCALE_HEAD = `
   precision mediump float;
   varying vec2 v_uv;

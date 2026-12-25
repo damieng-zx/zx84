@@ -107,7 +107,7 @@ Known models:
 ### Display And Audio
 
 - WebGL CRT shader renderer with a Canvas fallback.
-- Integer scaling plus HQx and xBR upscalers.
+- Integer scaling plus xBR upscalers.
 - Scanline accuracy controls, Spectrum rainbow rendering, selectable palettes, border cropping, and CPC pixel-aspect correction.
 - CRT controls for brightness, contrast, saturation, gamma, scanlines, softness, noise, dot pitch, curvature, masks, and monitor presets.
 - Shadow-mask, aperture-grille, slot-mask, LCD-grid, and attribute-mask options.

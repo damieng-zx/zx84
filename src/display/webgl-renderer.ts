@@ -12,12 +12,7 @@
 import { backingWidth } from './horizontal-filter.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { PhosphorTint } from '@/display/phosphor.ts';
-import hq2xLutUrl from '@/display/shaders/hq2x-lut.png';  // 256×64 RGBA LUT for HQ2x blend weights
-import hq3xLutUrl from '@/display/shaders/hq3x-lut.png';  // 256×144 RGBA LUT for HQ3x blend weights
-import hq4xLutUrl from '@/display/shaders/hq4x-lut.png';  // 256×256 RGBA LUT for HQ4x blend weights
-import { FRAG_HQ2X, FRAG_HQ3X, FRAG_HQ4X } from '@/display/shaders/hqx.ts';
 import { FRAG_XBR_LV2, FRAG_XBR_LV3 } from '@/display/shaders/xbr.ts';
-import { FRAG_SAA5050 } from '@/display/shaders/saa5050.ts';
 import { UPSCALE_HEAD } from '@/display/shaders/upscale-head.ts';
 
 const VERT_SRC = `
@@ -36,7 +31,7 @@ const VERT_SRC = `
 // and writes to the FBO at display resolution. All shaders receive:
 //   u_tex      — source texture
 //   u_texSize  — source dimensions (e.g. 352, 288)
-//   u_smoothing — 0..1 blending parameter (used by modes 0 and 1)
+//   u_smoothing — 0..1 blending parameter (used by mode 0)
 
 // 0: Nearest / Bilinear (original shader, controlled by smoothing slider)
 const FRAG_UPSCALE = UPSCALE_HEAD + `
@@ -60,16 +55,20 @@ const FRAG_UPSCALE = UPSCALE_HEAD + `
 `;
 
 
-// Array of all upscale fragment shaders, indexed by scaling mode
-const UPSCALE_SHADERS = [
-  FRAG_UPSCALE,    // 0: Nearest / Bilinear
-  FRAG_HQ2X,       // 1: HQ2x
-  FRAG_HQ3X,       // 2: HQ3x
-  FRAG_HQ4X,       // 3: HQ4x
-  FRAG_XBR_LV2,    // 4: xBR-lv2
-  FRAG_XBR_LV3,    // 5: xBR-lv3
-  FRAG_SAA5050,    // 6: SAA5050 character rounding (SCALING_MODE_SAA5050)
-];
+// The upscale fragment shaders by scaling mode. Browsers save these numbers, so
+// 1 to 3 and 6, which are no longer used, stay unused.
+const UPSCALE_SHADERS: ReadonlyMap<number, string> = new Map([
+  [0, FRAG_UPSCALE],   // Nearest / Bilinear
+  [4, FRAG_XBR_LV2],
+  [5, FRAG_XBR_LV3],
+]);
+
+/** One upscaler's program, with the uniforms pass 1 sets. */
+interface UpscalePass {
+  readonly prog: WebGLProgram;
+  readonly texSize: WebGLUniformLocation | null;
+  readonly smoothing: WebGLUniformLocation | null;
+}
 
 // ── Pass 2: CRT effects (curvature, scanlines, dot mask, brightness) ──
 const FRAG_CRT = `
@@ -311,10 +310,8 @@ export class WebGLRenderer implements IScreenRenderer {
   private oversample = 1;
 
   // Pass 1 (upscale) — one program per scaling algorithm
-  private upscalePrograms: WebGLProgram[] = [];
-  private upscaleUniforms: { texSize: WebGLUniformLocation | null; smoothing: WebGLUniformLocation | null; lut: WebGLUniformLocation | null; rowsPerPx: WebGLUniformLocation | null }[] = [];
+  private readonly upscalers = new Map<number, UpscalePass>();
   private scalingMode = 0;
-  private lutTextures: (WebGLTexture | null)[] = [];  // per-mode LUT textures
   private fbo: WebGLFramebuffer;
   private fboTex: WebGLTexture;
 
@@ -328,9 +325,7 @@ export class WebGLRenderer implements IScreenRenderer {
 
   // Shaders created for our programs — tracked so dispose() can delete them.
   private shaders: WebGLShader[] = [];
-  // Every texture this renderer ever created (source, FBO, LUT placeholders,
-  // async-loaded LUTs) — dispose() walks this rather than the live slots,
-  // since a loaded LUT replaces its placeholder in lutTextures.
+  // Every texture this renderer created (source, FBO) — likewise.
   private ownedTextures: WebGLTexture[] = [];
   private disposed = false;
 
@@ -399,14 +394,12 @@ export class WebGLRenderer implements IScreenRenderer {
     gl.bufferData(gl.ARRAY_BUFFER, vertsFBO, gl.STATIC_DRAW);
 
     // ── Pass 1 programs (one per scaling algorithm) ──
-    for (const src of UPSCALE_SHADERS) {
+    for (const [mode, src] of UPSCALE_SHADERS) {
       const prog = this.buildProgram(VERT_SRC, src);
-      this.upscalePrograms.push(prog);
-      this.upscaleUniforms.push({
+      this.upscalers.set(mode, {
+        prog,
         texSize: gl.getUniformLocation(prog, 'u_texSize'),
         smoothing: gl.getUniformLocation(prog, 'u_smoothing'),
-        lut: gl.getUniformLocation(prog, 'u_lut'),
-        rowsPerPx: gl.getUniformLocation(prog, 'u_rowsPerPx'),
       });
     }
 
@@ -455,9 +448,6 @@ export class WebGLRenderer implements IScreenRenderer {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.fboTex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-    // ── Load HQx LUT textures asynchronously ──
-    this.loadLUT();
-
     // Apply default 2x scale (also sizes the FBO texture)
     this.applyScale();
   }
@@ -488,62 +478,6 @@ export class WebGLRenderer implements IScreenRenderer {
     return shader;
   }
 
-  private loadLUT(): void {
-    // Load LUT textures for each HQx mode that needs one.
-    // Map: UPSCALE_SHADERS index → LUT URL (null = no LUT needed)
-    const lutMap: (string | null)[] = UPSCALE_SHADERS.map(() => null);
-    lutMap[1] = hq2xLutUrl;   // HQ2x
-    lutMap[2] = hq3xLutUrl;   // HQ3x
-    lutMap[3] = hq4xLutUrl;   // HQ4x
-
-    const gl = this.gl;
-    // Seed every LUT slot with a 1×1 placeholder so an HQx mode selected
-    // before its PNG arrives still samples a defined (black) texture rather
-    // than whatever is lying around on texture unit 1.
-    const placeholder = this.createPlaceholderTexture();
-    this.lutTextures = lutMap.map((url) => (url ? placeholder : null));
-
-    for (let i = 0; i < lutMap.length; i++) {
-      const url = lutMap[i];
-      if (!url) continue;
-      const idx = i;
-      const img = new Image();
-      img.onload = () => {
-        if (this.disposed) return;
-        const tex = gl.createTexture()!;
-        this.ownedTextures.push(tex);
-        gl.activeTexture(gl.TEXTURE2);  // scratch unit
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        gl.activeTexture(gl.TEXTURE0);
-        this.lutTextures[idx] = tex;
-        this.glDirty = true;
-      };
-      img.src = url;
-    }
-  }
-
-  /** 1×1 opaque black texture used as a defined stand-in (LUT placeholder). */
-  private createPlaceholderTexture(): WebGLTexture {
-    const gl = this.gl;
-    const tex = gl.createTexture()!;
-    this.ownedTextures.push(tex);
-    gl.activeTexture(gl.TEXTURE2);  // scratch unit
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
-      new Uint8Array([0, 0, 0, 255]));
-    gl.activeTexture(gl.TEXTURE0);
-    return tex;
-  }
-
   /**
    * Release every GPU resource this renderer owns. Call when replacing the
    * renderer (settings toggle, model switch) or tearing the machine down.
@@ -555,8 +489,8 @@ export class WebGLRenderer implements IScreenRenderer {
     if (this.disposed) return;
     this.disposed = true;
     const gl = this.gl;
-    for (const p of this.upscalePrograms) gl.deleteProgram(p);
-    this.upscalePrograms = [];
+    for (const u of this.upscalers.values()) gl.deleteProgram(u.prog);
+    this.upscalers.clear();
     gl.deleteProgram(this.progCRT);
     for (const s of this.shaders) gl.deleteShader(s);
     this.shaders = [];
@@ -719,8 +653,9 @@ export class WebGLRenderer implements IScreenRenderer {
     this.glDirty = true;
   }
 
+  /** Choose an upscaler; a number that is not one gives the plain picture. */
   setScalingMode(v: number): void {
-    const mode = Math.max(0, Math.min(UPSCALE_SHADERS.length - 1, v | 0));
+    const mode = UPSCALE_SHADERS.has(v) ? v : 0;
     if (mode !== this.scalingMode) {
       this.scalingMode = mode;
       this.glDirty = true;
@@ -761,26 +696,16 @@ export class WebGLRenderer implements IScreenRenderer {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
 
     // ── Pass 1: upscale to FBO ──
-    const prog = this.upscalePrograms[this.scalingMode];
-    const unis = this.upscaleUniforms[this.scalingMode];
+    const upscaler = this.upscalers.get(this.scalingMode)!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.viewport(0, 0, this.fboWidth, h);
-    gl.useProgram(prog);
-    this.bindAttributes(prog);
+    gl.useProgram(upscaler.prog);
+    this.bindAttributes(upscaler.prog);
     // Source texture is already bound
     if (dirty) {
-      gl.uniform2f(unis.texSize, this.width, this.height);
+      gl.uniform2f(upscaler.texSize, this.width, this.height);
     }
-    gl.uniform1f(unis.smoothing, this.smoothing);
-    if (unis.rowsPerPx !== null) gl.uniform1f(unis.rowsPerPx, this.viewH / h);
-    // Bind LUT texture for HQx modes
-    const lutTex = this.lutTextures[this.scalingMode];
-    if (unis.lut !== null && lutTex) {
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, lutTex);
-      gl.uniform1i(unis.lut, 1);
-      gl.activeTexture(gl.TEXTURE0);
-    }
+    gl.uniform1f(upscaler.smoothing, this.smoothing);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // ── Pass 2: CRT effects to screen ──
