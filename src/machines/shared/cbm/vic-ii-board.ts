@@ -90,11 +90,10 @@ const pack = (rgb: readonly number[]): Uint32Array => Uint32Array.from(rgb,
  * The VIC-II's sixteen colours.
  *
  * The chip makes them as luminance and chroma, so any RGB set is one person's
- * measurement or taste. All but the last are sets that come with VICE, value
- * for value (its data/C64 .vpl files).
+ * measurement or taste. Each is credited to its maker below.
  */
 export const VIC_PALETTES: Readonly<Record<VicColorMap, Uint32Array>> = {
-  // From Philip Timmermann's measurements of a PAL chip (colodore.com).
+  // By Philip Timmermann, from measurements of a PAL chip (colodore.com).
   colodore: pack([
     0x000000, 0xFFFFFF, 0x96282E, 0x5BD6CE, 0x9F2DAD, 0x41B936, 0x2724C4, 0xEFF347,
     0x9F4815, 0x5E3500, 0xDA5F66, 0x474747, 0x787878, 0x91FF84, 0x6864FF, 0xAEAEAE,
@@ -104,11 +103,12 @@ export const VIC_PALETTES: Readonly<Record<VicColorMap, Uint32Array>> = {
     0x000000, 0xFFFFFF, 0x8B3E42, 0x7CD3CD, 0x9746A0, 0x5CB254, 0x3C39A9, 0xE3E76E,
     0x945731, 0x593C07, 0xCD777C, 0x505050, 0x838383, 0xAFF8A6, 0x7F7DF4, 0xBABABA,
   ]),
+  // Named for C64HQ, probably the web site.
   c64hq: pack([
     0x0A0A0A, 0xFFF8FF, 0x851F02, 0x65CDA8, 0xA73B9F, 0x4DAB19, 0x1A0C92, 0xEBE353,
     0xA94B02, 0x441E00, 0xD28074, 0x464646, 0x8B8B8B, 0x8EF68E, 0x4D91D1, 0xBABABA,
   ]),
-  // The Frodo emulator's.
+  // Named for Frodo, the emulator by Christian Bauer.
   frodo: pack([
     0x000000, 0xFFFFFF, 0xCC0000, 0x00FFCC, 0xFF00FF, 0x00CC00, 0x0000CC, 0xFFFF00,
     0xFF8800, 0x884400, 0xFF8888, 0x444444, 0x888888, 0x88FF88, 0x8888FF, 0xCCCCCC,

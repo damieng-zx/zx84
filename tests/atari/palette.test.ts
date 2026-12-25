@@ -33,7 +33,7 @@ describe('atari palette options', () => {
 });
 
 describe('XFormer palette', () => {
-  it('has the colours of Atari800\'s act/XFormer.act, in either region', () => {
+  it('has the same colours in either region', () => {
     for (const pal of [false, true]) {
       const p = buildAtariPalette(pal, 'xformer');
       // Read from the file at byte 3 x the GTIA value: greys, the OS blue, the last hue.
