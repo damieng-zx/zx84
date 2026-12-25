@@ -2,9 +2,11 @@
  * EnterpriseKeyboard — the ten-row matrix Dave scans, active low.
  *
  * A row is selected by writing it to port 0xB5's low nibble and read back
- * from the same port. The layout (row, bit) is the one ep128emu documents in
- * `dave.hpp`. The built-in joystick is not a separate device: it is wired
- * across the cursor-key positions of row 7, with fire on the space bar.
+ * from the same port. The layout (row, bit) is the table under "B5h port" in
+ * "Nick and Dave", a technical description with notes from users of the real
+ * machine (English translation). The built-in joystick is not a separate
+ * device: it is wired across the cursor-key positions of row 7, with fire on
+ * the space bar.
  *
  *         b0     b1     b2     b3     b4     b5     b6     b7
  *   0     N      \      B      C      V      X      Z      SHIFT(L)
