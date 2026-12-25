@@ -43,9 +43,10 @@ export const session = {
 export const symbols = new SymbolTable();
 
 export interface InitMachineOptions {
-  validateRom?: (rom: Uint8Array) => void;
   /** Dragon 32 disk controller cartridge. */
   dragonDos?: boolean;
+  /** SAM Coupé internal RAM. Defaults to 512K. */
+  samRam?: '256k' | '512k';
   atariVbxe?: 'none' | 'd640' | 'd740';
   /** Build the machine for this locale. TV-standard models default to PAL. */
   locale?: MachineLocale;
@@ -71,19 +72,21 @@ export interface InitMachineOptions {
 }
 
 export async function initMachine(m: MachineModel, options: InitMachineOptions = {}): Promise<string> {
-  let rom = await fetchROM(m);
+  // Tear down the machine being replaced (headless this just cancels timers
+  // and closes audio/turbo plumbing) — including when a mount triggered this
+  // rebuild via host.requestModel, mid-mount on the OLD machine; its service
+  // returns needsReplay immediately afterwards and touches nothing more.
+  state.spec?.destroy();
+  state.model = m;
+  state.romData = await fetchROM(m);
   // Machines with no on-board ROM (CPC Plus / GX4000) have empty romSources and
   // boot from a hidden default cartridge instead; fetch it via the generic
   // entry hook and install it as the boot image (loadROM routes a .CPR through
   // memory.loadCartridge). Mirrors the shell's applyBootCartridge.
-  if (rom.length === 0) {
+  if (state.romData.length === 0) {
     const cartSource = entryForModel(m).bootCartridgeSource?.(m);
-    if (cartSource) rom = await fetchBootCartridge(cartSource);
+    if (cartSource) state.romData = await fetchBootCartridge(cartSource);
   }
-  options.validateRom?.(rom);
-  state.spec?.destroy();
-  state.model = m;
-  state.romData = rom;
   state.locale = options.locale;
   const machine = entryForModel(m).create(m, null, options.locale);
   machine.attachHost(createMcpHost());

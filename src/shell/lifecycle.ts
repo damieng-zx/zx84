@@ -80,13 +80,13 @@ function applySpeedMultiplier(target: Machine, multiplier: number | null): void 
 function buildMachineHost(kind: Machine['kind']): MachineHost {
   return {
     setStatus,
-    async requestModel(model, _reason, validateRom) {
-      if (!validateRom && model === 'zx128k') {
+    async requestModel(model, _reason) {
+      if (model === 'zx128k') {
         // Any 128K-class machine with a restorable ROM satisfies a 128K
         // snapshot — same fallback chain ensure128kROM always used.
         return await ensure128kROM();
       }
-      return selectModel(model, validateRom);
+      return selectModel(model);
     },
     persistMedia(_kind, _data, _name) {
       // reflectMount and the pane helpers own browser media persistence.
@@ -436,17 +436,12 @@ export async function switchModel(model: MachineModel): Promise<void> {
   await selectModel(model);
 }
 
-async function selectModel(model: MachineModel, validateRom?: (rom: Uint8Array) => void): Promise<boolean> {
+async function selectModel(model: MachineModel): Promise<boolean> {
   const generation = ++modelSwitchGeneration;
-  const previous = currentModel();
-  const select = () => {
-    setCurrentModel(model);
-    saveModel(model);
-  };
-  // Interactive selections update the menu immediately. A snapshot must
-  // leave both the selected model and its running board intact on failure.
-  if (!validateRom) select();
-  const stale = () => generation !== modelSwitchGeneration || currentModel() !== (validateRom ? previous : model);
+  setCurrentModel(model);
+  saveModel(model);
+  // A newer selection may complete while this ROM is loading.
+  const stale = () => generation !== modelSwitchGeneration || currentModel() !== model;
   const romModel = effectiveROMModel(model);
   const locale = currentLocale();
   const key = effectiveROMKey(model, locale);
@@ -455,14 +450,9 @@ async function selectModel(model: MachineModel, validateRom?: (rom: Uint8Array) 
   if (stale()) return false;
   const data = entry ? await assembleSystemRom(entry.data, romModel, key) : null;
   if (stale()) return false;
-  if (validateRom) {
-    if (!data) throw new Error('Target firmware is unavailable');
-    validateRom(data);
-    select();
-  }
   setRomData(data);
   setRomStatus('');
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return false;
+  if (stale()) return false;
 
   // Capture just before rebuilding to include writes made while loading
   // firmware. Built-in media follows a machine family. +D and Beta Disk
@@ -479,7 +469,7 @@ async function selectModel(model: MachineModel, validateRom?: (rom: Uint8Array) 
 
   await createMachine();
 
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return false;
+  if (stale()) return false;
 
   if (previousKind && machine?.kind === previousKind) restoreBuiltinDisks(carriedBuiltin);
 

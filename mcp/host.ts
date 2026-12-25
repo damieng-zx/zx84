@@ -7,16 +7,18 @@
  */
 
 import type { MachineHost } from '../src/machines/machine.ts';
+import type { MachineModel } from '../src/models.ts';
 import { initMachine } from './state.ts';
 
 export function createMcpHost(): MachineHost {
   return {
     // Headless: status lines come back as tool results; nothing is pushed.
     setStatus: () => {},
-    // initMachine validates the target firmware before replacing state.spec.
-    // The caller then replays the mount on the replacement board.
-    requestModel: async (model, _reason, validateRom) => {
-      await initMachine(model, { validateRom });
+    // Always grant a rebuild — the MCP has no user to decline for. initMachine
+    // swaps state.spec to the fresh machine (and destroys the old one); the
+    // service that asked then reports needsReplay and the caller re-dispatches.
+    requestModel: async (model: MachineModel, _reason: string) => {
+      await initMachine(model);
       return true;
     },
     // No media persistence headless — the session is the lifetime.

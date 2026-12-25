@@ -14,7 +14,7 @@ describe('SAM on-screen keyboard', () => {
   });
 
   it('drives the split matrix from cap legends including both sides of RDMSEL', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     const input = m.services.input;
     function press(label: string) {
       const [row, bit] = caps.find(cap => cap.label === label)!.cells[0];
@@ -37,7 +37,7 @@ describe('SAM on-screen keyboard', () => {
   });
 
   it('temporarily replaces PC Shift with Symbol for less-than', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     const shift = { code: 'ShiftLeft', key: 'Shift', shift: true, ctrl: false, alt: false };
     const less = { ...shift, code: 'Comma', key: '<' };
     m.keyboard.keyDown(shift);
@@ -52,7 +52,7 @@ describe('SAM on-screen keyboard', () => {
   });
 
   it('keeps the physical Page Up press independent of a pointer on F9', () => {
-    const m = new SamCoupeMachine('sam-coupe-512');
+    const m = new SamCoupeMachine('sam-coupe', null, 512);
     const input = m.services.input;
     const matrix = input.keyMatrix!;
     const page = { code: 'PageUp', key: 'PageUp', shift: false, ctrl: false, alt: false };

@@ -30,7 +30,7 @@ if (positionals.length !== 1 || !Number.isSafeInteger(limit) || limit < 1 ||
 const rom = readFileSync(process.env.SAM_ROM ?? join(import.meta.dirname, '../mcp/.cache/mgt/sam30-plc.rom'));
 const driveCount = values['single-drive'] ? 1 : 2;
 const oneMeg = !!values['one-meg'];
-const model = values['256'] ? 'sam-coupe-256' : 'sam-coupe-512';
+const ramKb = values['256'] ? 256 : 512;
 if (values.screens) mkdirSync(values.screens, { recursive: true });
 const disks = ['.dsk', '.mgt', '.sad', '.sdf', '.td0'];
 
@@ -51,7 +51,7 @@ function* files(path: string): Generator<string> {
 }
 
 async function boot(data: Uint8Array, name: string) {
-  const m = new SamCoupeMachine(model);
+  const m = new SamCoupeMachine('sam-coupe', null, ramKb);
   try {
     m.setDriveCount(driveCount);
     m.memory.setExpansion(oneMeg);
@@ -99,7 +99,7 @@ for (const path of files(resolve(positionals[0]))) {
     for (const entry of entries) {
       if (skip(entry.name)) continue;
       try {
-        console.log(JSON.stringify({ path, name: entry.name, model, oneMeg, driveCount, ...await boot(entry.data, entry.name) }));
+        console.log(JSON.stringify({ path, name: entry.name, ramKb, oneMeg, driveCount, ...await boot(entry.data, entry.name) }));
       } catch (e) {
         console.log(JSON.stringify({ path, name: entry.name, error: String(e) }));
       }

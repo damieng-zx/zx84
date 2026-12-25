@@ -110,7 +110,7 @@ it('keeps a horizontal drawing intact while recognizing a standalone underscore'
 
 const rom = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
 it.skipIf(!existsSync(rom))('inspects real MGT BASIC and its text in all four modes without paging', () => {
-  const m = new SamCoupeMachine('sam-coupe-512');
+  const m = new SamCoupeMachine('sam-coupe', null, 512);
   m.loadROM(new Uint8Array(readFileSync(rom)));
   m.reset();
   m.runUntil(220);

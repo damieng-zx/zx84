@@ -68,6 +68,8 @@ export interface MachineUiContribution {
  */
 const CONTRIBUTIONS = {
   'sam-coupe': {
+    HardwareSection: lazy(() =>
+      import('@/machines/sam-coupe/ui/hardware-section.tsx').then(m => ({ default: m.SamCoupeHardwareSection }))),
     Keyboard: lazy(() =>
       import('@/machines/sam-coupe/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },

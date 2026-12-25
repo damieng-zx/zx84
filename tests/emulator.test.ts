@@ -2404,22 +2404,6 @@ describe('media callback bodies', () => {
     expect(emulator.statusText()).toMatch(/Error|Invalid|SNA/i);
   });
 
-  it('keeps the live board and model selected when target firmware validation fails', async () => {
-    const live = emulator.machine!;
-    const model = currentModel();
-    const original = romData;
-    const target = new Uint8Array(32768).fill(0x7a);
-    getRomManager().restoreROM.mockResolvedValueOnce({ data: target, label: 'SAM' });
-    const check = vi.fn(() => { throw new Error('Wrong snapshot ROM'); });
-    await expect(lastSpectrumStub!.host.requestModel('sam-coupe-512', 'snapshot', check))
-      .rejects.toThrow('Wrong snapshot ROM');
-    expect(check).toHaveBeenCalledWith(target);
-    expect(emulator.machine).toBe(live);
-    expect(currentModel()).toBe(model);
-    expect(romData).toBe(original);
-    expect(localStorage.setItem).not.toHaveBeenCalledWith('zx84-model', 'sam-coupe-512');
-  });
-
   it("host.requestModel('zx128k'): upgrades via the restorable-ROM chain, declines when none", async () => {
     const host = (emulator.machine as any).host;
     expect(host).not.toBeNull();

@@ -10,7 +10,7 @@ import { serializeDSK } from '@/media/floppy/dsk.ts';
 import { expectBasicOutput } from './basic.ts';
 
 function board() {
-  const m = new SamCoupeMachine('sam-coupe-256');
+  const m = new SamCoupeMachine('sam-coupe', null, 256);
   m.reset();
   return m;
 }
@@ -330,7 +330,7 @@ describe('SAM sector containers', () => {
 const rom = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
 const dos = process.env.SAM_DOS_DISK;
 it.skipIf(!existsSync(rom) || !dos)('MGT 3.0 boots SAMDOS 2.0 and saves and reloads a program on drive 2', async () => {
-  const m = new SamCoupeMachine('sam-coupe-512');
+  const m = new SamCoupeMachine('sam-coupe', null, 512);
   const { media, disks, input } = m.services;
   m.loadROM(new Uint8Array(readFileSync(rom)));
   m.reset();

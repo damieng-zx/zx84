@@ -4,7 +4,7 @@ import { readPort, writePort } from '@/machines/sam-coupe/io.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 
 function board() {
-  const m = new SamCoupeMachine('sam-coupe-256');
+  const m = new SamCoupeMachine('sam-coupe', null, 256);
   m.reset();
   const left: number[] = [], right: number[] = [];
   m.audio.pushSample = (l, r) => { left.push(l); right.push(r); };

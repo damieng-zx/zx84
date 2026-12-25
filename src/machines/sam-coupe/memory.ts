@@ -1,6 +1,6 @@
 import type { IMachineMemory } from '@/machines/machine.ts';
 import { crc32 } from '@/utils/crc32.ts';
-import type { SamCoupeModel } from './models.ts';
+import type { SamRamKb } from './models.ts';
 
 const PAGE = 0x4000;
 export const ONE_MEG_PAGES = 64;
@@ -8,7 +8,7 @@ export const EXTERNAL_SLOT = -4;
 
 export class SamMemory implements IMachineMemory {
   readonly rom = [new Uint8Array(PAGE), new Uint8Array(PAGE)];
-  readonly ram: Uint8Array[];
+  readonly ram: Uint8Array[] = [];
   // Keep the ASIC and BASIC inspectors confined to internal pages. Host
   // bank numbers append the pack's pages after the installed internal RAM.
   private external: Uint8Array[] = [];
@@ -27,9 +27,20 @@ export class SamMemory implements IMachineMemory {
   lmpr = 0;
   hmpr = 0;
 
-  constructor(model: SamCoupeModel) {
-    this.ram = Array.from({ length: model === 'sam-coupe-256' ? 16 : 32 }, () => new Uint8Array(PAGE));
+  constructor(ramKb: SamRamKb = 512) {
+    this.setInternalRam(ramKb);
     this.reset();
+  }
+
+  get ramKb(): SamRamKb { return this.ram.length === 16 ? 256 : 512; }
+
+  /** Fit this much internal RAM. The pages that stay keep their contents. */
+  setInternalRam(ramKb: SamRamKb): void {
+    const pages = ramKb / 16;
+    if (pages === this.ram.length) return;
+    while (this.ram.length < pages) this.ram.push(new Uint8Array(PAGE));
+    this.ram.length = pages;
+    this.page(this.lmpr, this.hmpr);
   }
 
   loadROM(data: Uint8Array): void {

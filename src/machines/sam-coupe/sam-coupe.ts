@@ -15,7 +15,7 @@ import { samDescriptor } from './descriptor.ts';
 import { MEMORY_WRITE_T, PORT_WRITE_T, wireBus } from './io.ts';
 import { SamKeyboard } from './keyboard.ts';
 import { ONE_MEG_PAGES, SamMemory } from './memory.ts';
-import type { SamCoupeModel } from './models.ts';
+import { parseSamRam, type SamCoupeModel, type SamRamKb } from './models.ts';
 import { samServices } from './services/index.ts';
 import { SamInspection } from './services/inspect.ts';
 import { loadRaster, saveRaster } from './snapshots/raster.ts';
@@ -55,9 +55,9 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   keyboardRead = false;
   speakerChanged = false;
 
-  constructor(readonly model: SamCoupeModel, public display: IScreenRenderer | null = null) {
+  constructor(readonly model: SamCoupeModel, public display: IScreenRenderer | null = null, ramKb: SamRamKb = 512) {
     super();
-    this.memory = new SamMemory(model);
+    this.memory = new SamMemory(ramKb);
     this.asic = new SamAsic(this.memory);
     this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
     wireBus(this);
@@ -72,6 +72,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
   attachHost(host: MachineHost): void { this.host = host; }
   loadROM(data: Uint8Array): void { this.memory.loadROM(data); }
   applySettings(view: SettingsView): void {
+    this.memory.setInternalRam(parseSamRam(view.get('sam-ram', this.memory.ramKb + 'k')));
     this.memory.setExpansion(view.get('sam-one-meg', false));
     this.audio.setVolume(view.get('volume', 70) / 100);
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
@@ -208,11 +209,14 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
       }
     });
     section('RAM ', s => {
-      // Stock v1 states contain only internal banks. A fitted pack adds
-      // exactly 64 banks followed by the independent C and D selectors.
-      const extra = s.u8() - this.memory.ram.length;
-      if (extra !== 0 && extra !== ONE_MEG_PAGES) throw new Error('Wrong SAM memory size');
+      // Sixteen or 32 internal banks. A fitted pack adds exactly 64 banks
+      // followed by the independent C and D selectors.
+      const banks = s.u8();
+      const extra = banks > ONE_MEG_PAGES ? ONE_MEG_PAGES : 0;
+      const ramKb = (banks - extra) * 16;
+      if (ramKb !== 256 && ramKb !== 512) throw new Error('Wrong SAM memory size');
       const low = s.u8(), high = s.u8();
+      this.memory.setInternalRam(ramKb);
       this.memory.setExpansion(extra !== 0);
       for (let i = 0; i < this.memory.ramBankCount; i++) s.rawInto(this.memory.getRamBank(i));
       if (extra) {

@@ -3,7 +3,7 @@ import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 import { readPort, writePort } from '@/machines/sam-coupe/io.ts';
 
 function board(program: number[]) {
-  const m = new SamCoupeMachine('sam-coupe-512');
+  const m = new SamCoupeMachine('sam-coupe', null, 512);
   const rom = new Uint8Array(32768);
   rom.set(program);
   m.loadROM(rom);

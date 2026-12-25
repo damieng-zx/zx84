@@ -15,7 +15,7 @@ function tzx(...body: number[]) {
 const leader = tzx(0x12, 0x78, 8, 0xff, 0xff); // 65535 pulses at 2168 ticks
 
 async function setup(data: Uint8Array = leader, filename = 'test.tzx') {
-  const m = new SamCoupeMachine('sam-coupe-256');
+  const m = new SamCoupeMachine('sam-coupe', null, 256);
   m.reset();
   const { media, tape, probe } = m.services;
   const mounted = await media.mount(data, filename);
@@ -194,7 +194,7 @@ const rom = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/m
 it.skipIf(!existsSync(rom)).each([112, 35])(
   'MGT 3.0 records BASIC at tape speed %i and loads it on a fresh SAM with F7', async speed => {
     function boot() {
-      const m = new SamCoupeMachine('sam-coupe-256');
+      const m = new SamCoupeMachine('sam-coupe', null, 256);
       m.loadROM(new Uint8Array(readFileSync(rom)));
       m.reset();
       m.runUntil(180);

@@ -73,7 +73,7 @@ export function samDescriptor(model: MachineModel): MachineDescriptor {
 
 export const samCoupeEntry = {
   kind: 'sam-coupe',
-  models: ['sam-coupe-256', 'sam-coupe-512'] as const,
+  models: ['sam-coupe'] as const,
   descriptor: samDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     if (!isSamCoupeModel(model)) throw new Error('Unknown SAM Coupé model');

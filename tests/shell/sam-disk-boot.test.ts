@@ -19,10 +19,10 @@ vi.mock('@/store/persistence.ts', async (original) => ({
 
 const rom = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
 
-describe.each(['sam-coupe-256', 'sam-coupe-512'] as const)('%s disk loading', model => {
+describe.each([256, 512] as const)('SAM %iK disk loading', ramKb => {
   let m: SamCoupeMachine;
   beforeEach(() => {
-    m = new SamCoupeMachine(model);
+    m = new SamCoupeMachine('sam-coupe', null, ramKb);
     setMachine(m);
     m.reset();
   });
@@ -53,7 +53,7 @@ describe.each(['sam-coupe-256', 'sam-coupe-512'] as const)('%s disk loading', mo
     writePort(m, 0xe0, 0xd0, 200);
     const carried = captureBuiltinDisks();
     m.destroy();
-    m = new SamCoupeMachine(model === 'sam-coupe-256' ? 'sam-coupe-512' : 'sam-coupe-256');
+    m = new SamCoupeMachine('sam-coupe', null, ramKb === 256 ? 512 : 256);
     setMachine(m);
     m.reset();
     restoreBuiltinDisks(carried);

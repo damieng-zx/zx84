@@ -6,7 +6,7 @@ import { readPort } from '@/machines/sam-coupe/io.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 
 function board() {
-  const m = new SamCoupeMachine('sam-coupe-512');
+  const m = new SamCoupeMachine('sam-coupe', null, 512);
   m.reset();
   return m;
 }

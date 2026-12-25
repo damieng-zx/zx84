@@ -1,7 +1,7 @@
 # SAM Coupé
 
 ZX84 runs the MGT 3.0 ROM on a 6 MHz Z80 with 256 or 512 KiB of internal RAM.
-Both models default to two 3½-inch drives and run SAM BASIC and disk software.
+It has two 3½-inch drives by default and runs SAM BASIC and disk software.
 
 <p align="center">
   <img src="../images/machines/sam-coupe.png" alt="SAM Coupé colour bars and 512K startup message">
@@ -9,15 +9,21 @@ Both models default to two 3½-inch drives and run SAM BASIC and disk software.
 
 ## Start BASIC
 
-1. In **Hardware → British Obscure**, select **SAM Coupé 256K** or **SAM Coupé 512K**.
-   The URL options are `?model=sam-coupe-256` and `?model=sam-coupe-512`.
+1. In **Hardware → British Obscure**, select **SAM Coupé**.
+   The URL option is `?model=sam-coupe`.
 2. Wait for the RAM check to finish. The colour bars show the installed memory at the bottom.
 3. Press and release **Space** to dismiss the bars. The ROM consumes this first key.
 4. Type `PRINT 2+2` and press **Enter**. Look for `4` at the top and `0 OK` near the bottom.
 
+## Choose 256K or 512K
+
+Set **Hardware → RAM** to **256K** or **512K**. The default is 512K.
+Changing it restarts the machine but keeps the disks mounted, so save
+your work first.
+
 ## Fit the One Meg RAM pack
 
-Enable **Peripherals → 1Mb RAM** on either model. The pack is
+Enable **Peripherals → 1Mb RAM** with either RAM size. The pack is
 off by default. Changing the checkbox restarts the machine, so save your
 work first. The startup bars still report the internal RAM size. With a
 MasterDOS 2.3 disk in drive 1, type `BOOT 1` at the BASIC cursor and look
@@ -32,10 +38,10 @@ Disk 1 and leave it in the drive. Using **Load** for a swap restarts the demo.
 If Top Gun Disk 1 reports `53 No DOS`, the raw DSK copy may lack a
 bootable DOS. Boot MasterDOS 2.3 with `BOOT 1`, use **Drives** to put
 Disk 1 back in drive 1, then type `LOAD "auto"`. Follow the same disk
-swap prompts. This worked on both SAM models.
+swap prompts. This worked with both RAM sizes.
 
 Daton Walker and Metempsychosis (The Wizard) also use the pack. Both
-can create their 160-track RAM disk on either SAM model.
+can create their 160-track RAM disk with either RAM size.
 
 The **Memory** pane offers **External 0** through **External 63** while the
 pack is fitted. A RAM export appends those pages in order after internal
@@ -62,7 +68,7 @@ A brief tip over the screen shows how to load the disk.
 ### Choose one or two drives
 
 Open **Drives → Drive 1 options (⋮) → Drive count** and select **1** or
-**2**. The choice applies to both SAM models. Changing it restarts the
+**2**. Changing it restarts the
 machine and keeps drive 1 mounted. Export any drive 2 edits before removing
 its controller.
 
@@ -77,7 +83,7 @@ its controller.
 - **Prince of Persia** has two different loaders in the Revelation images
   tested here. Use **512K** for the DSK demo. On 256K its loader overwrites
   SAMDOS and the startup bars return. The SDF reached level 1 on **both**
-  models. Try **256K** for a shorter wait. On 512K this dump spends nearly
+  sizes. Try **256K** for a shorter wait. On 512K this dump spends nearly
   two minutes of emulated time at the palace retrying disk reads. Wait
   until the **Prince of Persia** lettering appears, then press **Space**.
   The external RAM pack does not change either loader's behavior.
@@ -222,16 +228,16 @@ produce empty or incomplete results.
 Choose **Save** and select `.samstate`. The file includes RAM, processor
 and peripheral state, mounted disks with edits, the tape and any
 recording. It requires the same ROM, which is excluded from the file.
-If the saved model's ROM is missing or incompatible, the current session stays open.
+If the fitted ROM is a different one, the current session stays open.
 
-Use **Load** on either SAM model to open the file. ZX84 switches to the
-saved 256K or 512K model and restores the drive count, RAM pack setting,
+Use **Load** with the SAM selected to open the file. ZX84 fits the
+saved 256K or 512K of RAM and restores the drive count, RAM pack setting,
 pack contents and both page selectors. Files made before the drive-count
 option restore with two drives.
 Export any current disk edits and tape recording first because loading
 replaces the running session and its media. Saving during a debugger stop finishes the current frame.
 
-Browser refresh can also resume the same model using the locally stored
+Browser refresh can also resume the machine using the locally stored
 media. It depends on browser storage and matching media. Keep a downloaded
 snapshot for sessions you want to keep.
 
@@ -330,7 +336,7 @@ note and the analogue balance still need hardware measurements.
 
 ## ROM and verification
 
-Both models use one [32 KiB MGT 3.0 image](https://zx84files.bitsparse.com/roms/mgt/sam30-plc.rom)
+Both RAM sizes use one [32 KiB MGT 3.0 image](https://zx84files.bitsparse.com/roms/mgt/sam30-plc.rom)
 from the [World of SAM ROM archive](https://www.worldofsam.org/products/rom)
 (`SAM30-PLC.zip`, [distribution permission](https://www.worldofsam.org/index.php/copyrights/sam-coupe-rom-images)).
 The SHA-1 is `58186fd34a8b9c1929913e2b1d7dc4efa507c160`.
@@ -343,7 +349,7 @@ file via `SAM_ROM`. They skip when the file is absent. The synthetic ROM,
 paging, keyboard and raster tests run offline.
 
 Set `SAM_TOP_GUN_DISK` to the first Top Gun 1Mb Demo `.sad` or its ZIP
-to test both models through the Disk 2 prompt. The [expansion tests](../../tests/sam-coupe/expansion.test.ts)
+to test both RAM sizes through the Disk 2 prompt. The [expansion tests](../../tests/sam-coupe/expansion.test.ts)
 also accept `SAM_MASTERDOS_DISK` for a MasterDOS 2.3 RAM disk save and reload.
 
 Set `SAM_MOUSE_DISK` to the extracted SAMCo v1.2 driver disk to include
@@ -371,7 +377,7 @@ With a cached ROM or `SAM_ROM`, run
 `pnpm exec tsx tools/sam-disks.ts "path to disks" --limit 10`. Supply a
 file or a directory containing DSK, MGT, SAD, SDF, TD0 or ZIP files. Each disk
 starts in a fresh 512K guest with an empty second drive. Add `--256` to
-test the smaller model, `--one-meg` to fit the pack or `--single-drive`
+test the smaller size, `--one-meg` to fit the pack or `--single-drive`
 to remove the second controller. For B-DOS try `--single-drive --frames 1350`.
 The tool never writes back to the source files. It skips emulator directories
 and filenames containing `SimCoupe`.

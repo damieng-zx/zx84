@@ -38,7 +38,7 @@ describe('SAM structured disk imports', () => {
   });
 
   it('retains the SDF container in a portable state and falls back to DSK for a deleted mark', async () => {
-    const m = new SamCoupeMachine('sam-coupe-512');
+    const m = new SamCoupeMachine('sam-coupe', null, 512);
     m.reset();
     const { media, disks, snapshots } = m.services;
     expect(media.accepts().map(a => a.ext)).toEqual(expect.arrayContaining(['.sdf', '.td0']));

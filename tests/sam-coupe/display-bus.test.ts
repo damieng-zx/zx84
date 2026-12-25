@@ -5,7 +5,7 @@ import { readPort, writePort } from '@/machines/sam-coupe/io.ts';
 // SAM timing.md and video.md. Exercise the CPU's real bus hooks with a
 // synthetic ROM so the disk, firmware and keyboard cannot change the phase.
 function board(program: number[] | Uint8Array = []) {
-  const m = new SamCoupeMachine('sam-coupe-512');
+  const m = new SamCoupeMachine('sam-coupe', null, 512);
   const rom = new Uint8Array(32768);
   rom.set(program);
   m.loadROM(rom);

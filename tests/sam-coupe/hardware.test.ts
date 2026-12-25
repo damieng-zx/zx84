@@ -7,7 +7,7 @@ import { readPort, writePort } from '@/machines/sam-coupe/io.ts';
 // Board, interfaces, timing and video examples in damieng-zx/sam-coupe-spec.
 describe('SAM paging', () => {
   it('keeps protection local to A, even when C aliases the same bank', () => {
-    const mem = new SamMemory('sam-coupe-512');
+    const mem = new SamMemory(512);
     mem.page(0xbf, 31);
     mem.writeByte(0x8042, 0x23);
     mem.writeByte(0x0042, 0x55);
@@ -21,7 +21,7 @@ describe('SAM paging', () => {
   });
 
   it('banks ROM1 independently and retains DRAM on a warm reset', () => {
-    const mem = new SamMemory('sam-coupe-256');
+    const mem = new SamMemory(256);
     const rom = new Uint8Array(32768);
     rom[0] = 0x12;
     rom[16384] = 0x34;
@@ -38,7 +38,7 @@ describe('SAM paging', () => {
   });
 
   it('does not overwrite internal RAM through an absent external module', () => {
-    const mem = new SamMemory('sam-coupe-256');
+    const mem = new SamMemory(256);
     mem.page(0x20, 0x80);
     mem.writeByte(0x8000, 0x88);
     expect(mem.readByte(0x8000)).toBe(255);
@@ -48,7 +48,7 @@ describe('SAM paging', () => {
 
 describe('SAM raster', () => {
   it('holds FRAME for 128 T, and LINE 0 starts at interval 68', () => {
-    const a = new SamAsic(new SamMemory('sam-coupe-256'));
+    const a = new SamAsic(new SamMemory(256));
     a.beginFrame(0);
     a.setLine(0, 0);
     expect(a.status(127)).toBe(0x17);
@@ -61,7 +61,7 @@ describe('SAM raster', () => {
   });
 
   it('exposes row 192 on HPEN at the first lower border line', () => {
-    const m = new SamCoupeMachine('sam-coupe-512');
+    const m = new SamCoupeMachine('sam-coupe', null, 512);
     // The active rows occupy frame intervals 68–259 at 384 T per line.
     expect(readPort(m, 0x01f8, 99839)).toBe(191);
     expect(readPort(m, 0x01f8, 99840)).toBe(192);
@@ -69,7 +69,7 @@ describe('SAM raster', () => {
   });
 
   it('waits for the next frame when LINE is programmed after its compare point', () => {
-    const a = new SamAsic(new SamMemory('sam-coupe-256'));
+    const a = new SamAsic(new SamMemory(256));
     a.setLine(0, 26120);
     expect(a.status(26121)).toBe(31);
     a.reset();
@@ -77,7 +77,7 @@ describe('SAM raster', () => {
   });
 
   it('decodes CLUT via the high byte and splits Mode 4 output at the write edge', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     m.reset();
     writePort(m, 0x18f8, 0x88, 0);
     writePort(m, 0xfe, 0x28, 0);
@@ -94,7 +94,7 @@ describe('SAM raster', () => {
   });
 
   it('keeps Mode 3 bits fetched four T before output but uses the live HMPR quartet', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     m.reset();
     writePort(m, 0xfc, 0x40, 0);
     m.memory.ram[0].fill(0x1b, 0, 8); // 00 01 10 11 in each byte
@@ -113,7 +113,7 @@ describe('SAM raster', () => {
   });
 
   it('keeps two overlapping Mode 3 fetches stable across short beam advances', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     m.reset();
     writePort(m, 0xfc, 0x40, 0);
     writePort(m, 0x01f8, 0x7f, 0);
@@ -129,7 +129,7 @@ describe('SAM raster', () => {
   });
 
   it('changes the left border at the first fetch and the last picture dots at line wrap', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     m.reset();
     writePort(m, 0xfc, 0x40, 0);
     writePort(m, 0xf8, 0x22, 26240); // T128, four T of border remain
@@ -141,7 +141,7 @@ describe('SAM raster', () => {
   });
 
   it('keeps the outgoing Mode 3 dots when VMPR switches page and resolution', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     m.reset();
     writePort(m, 0xfc, 0x40, 0);
     writePort(m, 0x01f8, 0x22, 0);
@@ -160,7 +160,7 @@ describe('SAM raster', () => {
   });
 
   it('blanks the output during SOFF even with nonblack entry zero', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     m.reset();
     writePort(m, 0xfc, 0x40, 0);
     writePort(m, 0xf8, 0x7f, 0);
@@ -173,7 +173,7 @@ describe('SAM raster', () => {
   });
 
   it('reads both mode 4 pages, ignoring VMPR bit zero and CPU overlays', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     m.reset();
     m.asic.vmpr = 0x6f;
     m.asic.palette[1] = samColour(0x11);
@@ -191,7 +191,7 @@ describe('SAM raster', () => {
 
 describe('split matrix', () => {
   it('combines F9 with frame status and keeps the extra row separate', () => {
-    const m = new SamCoupeMachine('sam-coupe-256');
+    const m = new SamCoupeMachine('sam-coupe', null, 256);
     m.keyboard.charDown('F9');
     m.keyboard.charDown('Control');
     m.keyboard.charDown('ArrowRight');
@@ -201,7 +201,7 @@ describe('split matrix', () => {
   });
 
   it('retains physical Shift across a synthetic uppercase chord and host plus', () => {
-    const k = new SamCoupeMachine('sam-coupe-256').keyboard;
+    const k = new SamCoupeMachine('sam-coupe', null, 256).keyboard;
     const shift = { code: 'ShiftLeft', key: 'Shift', shift: true, ctrl: false, alt: false };
     k.keyDown(shift);
     k.charDown('S');

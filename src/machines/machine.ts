@@ -715,10 +715,8 @@ export interface MachineHost {
   setStatus(msg: string): void;
   /** Ask to be rebuilt as `model` (e.g. a 128K-only snapshot on a 48K, a CPC
    *  .sna for a different CPC). Resolves false if the host declines. The
-   *  current machine instance is destroyed on success — treat as terminal.
-   *  If supplied, call validateRom on the assembled target firmware before
-   *  replacing the live session. A thrown error cancels the switch. */
-  requestModel(model: MachineModel, reason: string, validateRom?: (rom: Uint8Array) => void): Promise<boolean>;
+   *  current machine instance is destroyed on success — treat as terminal. */
+  requestModel(model: MachineModel, reason: string): Promise<boolean>;
   /** Persist (data) or clear (null) a piece of mounted media under a
    *  machine-chosen key, so a reload can restore it. */
   persistMedia(kind: string, data: Uint8Array | null, name: string): void;

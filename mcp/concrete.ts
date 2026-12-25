@@ -15,6 +15,7 @@ import type { CpcMachine } from '../src/machines/cpc/cpc-machine.ts';
 import type { AtariMachine } from '../src/machines/atari/atari-machine.ts';
 import type { MsxMachine } from '../src/machines/msx/msx-machine.ts';
 import type { EinsteinMachine } from '../src/machines/einstein/einstein-machine.ts';
+import type { SamCoupeMachine } from '../src/machines/sam-coupe/sam-coupe.ts';
 import type { MtxMachine } from '../src/machines/mtx/mtx-machine.ts';
 import type { C64Machine } from '../src/machines/c64/c64-machine.ts';
 import type { C128Machine } from '../src/machines/c128/c128-machine.ts';
@@ -32,6 +33,12 @@ function narrow<T>(kind: Machine['kind']): T | null {
 
 export function dragonDosFitted(): boolean {
   return state.spec?.descriptor.ui.requires?.builtinDisk === 'dragon-fdc' && !!state.spec.services.disks?.drives.length;
+}
+
+/** Internal RAM of the active SAM Coupé, or undefined on another machine. */
+export function samRam(): '256k' | '512k' | undefined {
+  const sam = narrow<SamCoupeMachine>('sam-coupe');
+  return sam ? `${sam.memory.ramKb}k` : undefined;
 }
 
 /** The active machine as a Spectrum, or null. Spectrum-only tools use this to
@@ -178,6 +185,7 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
   // defaults — the same ones the browser shell's settings view supplies.
   const view = {
     get<T>(key: string, fallback: T): T {
+      if (key === 'sam-ram') return (options.samRam ?? fallback) as T;
       if (key === 'dragon-fdc') return (options.dragonDos ?? false) as T;
       if (key === 'atari-vbxe') return (options.atariVbxe ?? fallback) as T;
       if (key === 'zx8x-16k-ram') return zx8x16k as T;

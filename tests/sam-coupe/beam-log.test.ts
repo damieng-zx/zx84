@@ -7,7 +7,7 @@ import { beamHeader, lineCycle } from '../../mcp/beam.ts';
 // Repeated four-T HALT fetches from ROM allow an exact start without
 // bypassing the machine's frame loop or its watched bus transactions.
 function at(t: number, program: number[]) {
-  const m = new SamCoupeMachine('sam-coupe-256');
+  const m = new SamCoupeMachine('sam-coupe', null, 256);
   const rom = new Uint8Array(32768);
   rom.set([0x76, ...program, 0x76]);
   m.loadROM(rom);
@@ -23,7 +23,7 @@ function at(t: number, program: number[]) {
 
 describe('SAM beam log timing', () => {
   it('counts display-relative cycles from the first output dot', () => {
-    const m = new SamCoupeMachine('sam-coupe-512');
+    const m = new SamCoupeMachine('sam-coupe', null, 512);
     // Interval 68, first fetch at T128, output at T132.
     const info = m.beamInfo();
     expect(lineCycle(26244, info, true)).toEqual({ line: 0, cycle: 0 });

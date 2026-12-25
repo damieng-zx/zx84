@@ -5,7 +5,7 @@ import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 
 // ROM HALT fetches give an exact four-T grid independent of picture waits.
 function haltedAt(t: number, program: number[] = []) {
-  const m = new SamCoupeMachine('sam-coupe-256');
+  const m = new SamCoupeMachine('sam-coupe', null, 256);
   const rom = new Uint8Array(32768);
   rom.set([0x76, ...program]);
   rom.set([0x14, 0xc9], 0x38); // INC D / RET

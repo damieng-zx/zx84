@@ -3,12 +3,12 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 import { readPort, writePort } from '@/machines/sam-coupe/io.ts';
-import type { SamCoupeModel } from '@/machines/sam-coupe/models.ts';
+import type { SamRamKb } from '@/machines/sam-coupe/models.ts';
 import { crc32 } from '@/machines/shared/state-io.ts';
 import { expectBasicOutput } from './basic.ts';
 
-function board(model: SamCoupeModel = 'sam-coupe-256') {
-  const m = new SamCoupeMachine(model);
+function board(ramKb: SamRamKb = 256) {
+  const m = new SamCoupeMachine('sam-coupe', null, ramKb);
   const rom = new Uint8Array(32768);
   rom.set([0xdb, 0xfe, 0x32, 0x80, 0x40, 0xc3, 0, 0]); // sample EAR, store in B, repeat
   m.loadROM(rom);
@@ -20,8 +20,8 @@ const tape = Uint8Array.of(90, 88, 84, 97, 112, 101, 33, 26, 1, 20, 0x12, 0x78, 
 const file = 'session.samstate';
 
 describe('SAM native snapshots', () => {
-  it.each(['sam-coupe-256', 'sam-coupe-512'] as const)('restores every page and the write gate on %s', async model => {
-    const m = board(model);
+  it.each([256, 512] as const)('restores every page and the write gate on %iK', async ramKb => {
+    const m = board(ramKb);
     m.memory.ram.forEach((page, i) => page.fill(i + 1));
     m.memory.page(0xaf, 5);
     m.cpu.pc = 0x89ab;
@@ -29,7 +29,7 @@ describe('SAM native snapshots', () => {
     m.keyboard.breakPending = true;
     const data = await m.services.snapshots!.save('samstate');
     expect([...data.slice(0, 6)]).toEqual([83, 65, 77, 67, 1, 1]);
-    const n = board(model);
+    const n = board(ramKb);
     n.keyboard.charDown('a');
     expect(await n.services.media.mount(data, file)).toMatchObject({ ok: true, target: 'snapshot' });
     expect(n.cpu.pc).toBe(0x89ab);
@@ -38,7 +38,7 @@ describe('SAM native snapshots', () => {
     expect(n.keyboard.scan(0xfd)).toBe(255);
     n.memory.writeByte(0, 0);
     expect(n.memory.readByte(0)).toBe(16);
-    expect(n.memory.readByte(0x4000)).toBe(model === 'sam-coupe-256' ? 255 : 17);
+    expect(n.memory.readByte(0x4000)).toBe(ramKb === 256 ? 255 : 17);
     expect(n.memory.readByte(0x8000)).toBe(6);
     n.memory.ram.forEach((page, i) => expect(page.every(v => v === i + 1)).toBe(true));
   });
@@ -303,40 +303,52 @@ describe('SAM native snapshots', () => {
     expect(m.keyboard.scan(0xfd) & 1).toBe(0);
   });
 
-  it('rejects a mismatched ROM and asks the host to replay only a validated other-model file', async () => {
+  it('refuses a mismatched ROM and leaves RAM as it was', async () => {
     const m = board();
     m.memory.rom[1][100] = 1;
-    const data = await board().services.snapshots!.save('samstate');
-    expect((await m.services.media.mount(data, file)).ok).toBe(false);
-    const targetROM = new Uint8Array(32768);
-    const requestModel = vi.fn(async (_model, _reason, validateRom) => {
-      validateRom(targetROM);
-      return true;
-    });
-    m.attachHost({ requestModel, setStatus() {}, persistMedia() {} });
-    const other = board('sam-coupe-512');
-    const bytes = await other.services.snapshots!.save('samstate');
-    expect((await m.services.media.mount(bytes.subarray(0, -9), file)).ok).toBe(false);
-    expect(requestModel).not.toHaveBeenCalled();
     m.memory.ram[0][123] = 0xba;
-    const refused = await m.services.media.mount(bytes, file);
+    const refused = await m.services.media.mount(await board(512).services.snapshots!.save('samstate'), file);
     expect(refused.ok).toBe(false);
     expect(refused.message).toContain('different ROM firmware');
+    expect(m.memory.ramKb).toBe(256);
     expect(m.memory.ram[0][123]).toBe(0xba);
-    requestModel.mockClear();
-    targetROM.set(other.memory.rom[0]);
-    targetROM.set(other.memory.rom[1], 16384);
-    expect((await m.services.media.mount(bytes, file)).replay).toBe(true);
-    expect(requestModel).toHaveBeenCalledWith('sam-coupe-512', expect.any(String), expect.any(Function));
-    expect(await m.services.snapshots!.restoreSync!(other.services.snapshots!.saveSync!()!)).toBe(false);
-    expect(requestModel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[256, 512], [512, 256]] as const)('fits the %iK a state was saved with on a %iK machine', async (saved, fitted) => {
+    const source = board(saved);
+    const last = saved / 16 - 1;
+    source.memory.ram[last][16383] = 0x5c;
+    const m = board(fitted);
+    const setTextSetting = vi.fn();
+    const requestModel = vi.fn(async () => false);
+    m.attachHost({ requestModel, setStatus() {}, persistMedia() {}, setTextSetting });
+    const bytes = await source.services.snapshots!.save('samstate');
+    expect((await m.services.media.mount(bytes.subarray(0, -9), file)).ok).toBe(false);
+    expect(m.memory.ramKb).toBe(fitted);
+    expect(setTextSetting).not.toHaveBeenCalled();
+    expect(await m.services.media.mount(bytes, file)).toMatchObject({ ok: true });
+    expect(m.memory.ram.length).toBe(last + 1);
+    expect(m.memory.ram[last][16383]).toBe(0x5c);
+    expect(setTextSetting.mock.calls).toEqual([['sam-ram', saved + 'k']]);
+    expect(requestModel).not.toHaveBeenCalled();
+  });
+
+  it.each([256, 512] as const)('opens a file that names the size as the model (sam-coupe-%i)', async ramKb => {
+    const source = board(ramKb);
+    Object.defineProperty(source, 'model', { value: 'sam-coupe-' + ramKb });
+    source.memory.ram[3][7] = 0x42;
+    const m = board(ramKb === 256 ? 512 : 256);
+    expect((await m.services.media.mount(await source.services.snapshots!.save('samstate'), file)).ok).toBe(true);
+    expect(m.memory.ramKb).toBe(ramKb);
+    expect(m.memory.ram[3][7]).toBe(0x42);
+    expect(m.model).toBe('sam-coupe');
   });
 });
 
 const rom = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
 it.skipIf(!existsSync(rom))('resumes the ROM in BASIC with a stored program', async () => {
   function boot() {
-    const m = board('sam-coupe-512');
+    const m = board(512);
     m.loadROM(new Uint8Array(readFileSync(rom)));
     return m;
   }

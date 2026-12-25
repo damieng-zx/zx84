@@ -9,28 +9,28 @@ guest measurements and hardware checks that informed these decisions.
 
 ## Interactive boot milestone
 
-Both [SAM Coupé models](../machines/sam-coupe.md) now run MGT 3.0 through the
+The [SAM Coupé](../machines/sam-coupe.md) now runs MGT 3.0 through the
 Z80 bus. The ROM checks memory, draws the startup bars, scans the matrix and
 enters BASIC. The [boot tests](../../tests/sam-coupe/boot.test.ts) exercise
 editing and arithmetic on both RAM populations. The first renderer fetches
 eight-T groups. Fine timing and signal readbacks still need measurement.
-Both models default to two drives. The [disk tests](../../tests/sam-coupe/disks.test.ts)
+Two drives are fitted by default. The [disk tests](../../tests/sam-coupe/disks.test.ts)
 cover controller isolation, timing, image validation, SAMDOS boot and a
 two-drive save and reload. The [SAA1099 tests](../../tests/cores/saa1099.test.ts)
 and [board tests](../../tests/sam-coupe/sound.test.ts) cover the first stereo
 implementation. The [cassette tests](../../tests/sam-coupe/tape.test.ts)
 cover pulse timing, transport overrides and MGT 3.0 save and reload.
-Native snapshots and browser refresh are implemented for both RAM models.
+Native snapshots and browser refresh are implemented for both RAM sizes.
 The MGT 3.0 inspectors expose screen text, BASIC programs and variables.
-Both models offer **1Mb RAM** in the Peripherals pane.
+The Hardware pane selects 256K or 512K of RAM and the Peripherals pane offers **1Mb RAM**.
 
 ## Design choices
 
 | Decision | Options | Recommendation and consequence |
 | --- | --- | --- |
-| RAM identity | Two catalogue models or one model with an expansion toggle | Two models for 256 and 512 KiB. Selection, snapshot compatibility and regression coverage become explicit. A toggle would give fewer picker entries but require a rebuild and settings persistence |
+| RAM identity | Two catalogue models or one model with an expansion toggle | One model with a **RAM** setting in the Hardware pane, 512 KiB by default. The two differ only in fitted memory and share a ROM, so one picker entry is enough. Changing the setting rebuilds the machine, and a snapshot fits and records the size it was saved with |
 | First rendering path | Whole line, or ordered fetch groups | Fetch groups. Mixed modes, late palette writes, ATTR and bus contention share one clock. A whole-line preview can help bring-up but cannot qualify raster accuracy |
-| Drive population | Fixed pair, or configurable modules | Both models default to two independent controllers. The drive count menu can remove the second module |
+| Drive population | Fixed pair, or configurable modules | Two independent controllers by default. The drive count menu can remove the second module |
 | Audio | Dedicated SAA1099 core, or a reduced tone-only prototype | Build the dedicated core. Tone-only output cannot validate envelope-driven effects and sampled music |
 | Loading | Execute firmware at pulse/sector level, or add ROM shortcuts | Implement the physical paths first. Reconsider fast loading only with exact firmware identity and equivalence tests |
 | Serial peripherals | Disconnected lines, local loopback or live endpoints | Disconnected by default and loopback for tests. Live devices introduce timing, permissions and replay concerns |
@@ -60,7 +60,7 @@ the guest can still access its existing RAM disk.
 
 ## Ownership
 
-The `sam-coupe` family registers `sam-coupe-256` and `sam-coupe-512` with CPU family `z80` and locale `uk`. The board and its services live under [src/machines/sam-coupe](../../src/machines/sam-coupe/).
+The `sam-coupe` family registers one model, `sam-coupe`, with CPU family `z80` and locale `uk`. The board and its services live under [src/machines/sam-coupe](../../src/machines/sam-coupe/).
 
 | Owner | Responsibility | Existing seam |
 | --- | --- | --- |
@@ -325,9 +325,10 @@ before reflecting its count in the host's drive menu.
 The SAMC v1 `RAM ` section starts with a bank count, LMPR and HMPR.
 Counts of 16 and 32 retain the original internal-only layout. Counts of
 80 and 96 add 64 external banks after the internal banks, followed by
-the C and D selector bytes. Reject any other population for the saved
-model. After validation, synchronize the saved pack setting with the
-host without a second machine rebuild.
+the C and D selector bytes. Reject any other population. After
+validation, synchronize the saved RAM size and pack setting with the
+host without a machine rebuild. Files that name the size as the model
+(`sam-coupe-256`, `sam-coupe-512`) still load.
 
 #### Raster effects on a paused frame
 
@@ -359,17 +360,15 @@ for dot counts and the size of the saved differences.
 Validate version, body length and checksum, model, device bounds, section sizes, ROM identity and media compatibility before replacing live state. Preserve the running machine on invalid input. Restore dependencies before timed devices, then recompute mappings, redraw and refresh indicators. Test both portable saves and browser reload. Do not silently interpret a guest disk snapshot, Spectrum snapshot or screen file as a native save.
 
 Decode the media section and validate the remaining body on a detached
-board. For a portable file from the other RAM model, the host resolves
-the target firmware and the detached board verifies both ROM page CRCs.
-Only then may the host replace the running machine and replay the file.
-A refresh only resumes the current model. Synchronize the fitted drive
+board. Check both ROM page CRCs against the running machine. Only then
+fit the saved RAM size and load the state. Synchronize the fitted drive
 names, tape transport and protection settings after restore.
 
 ## Host acceptance tests
 
-Run both RAM models headless and with the renderer. Compare the boot observations in the [verification plan](https://github.com/damieng-zx/sam-coupe-spec/blob/main/verification.md).
+Run both RAM sizes headless and with the renderer. Compare the boot observations in the [verification plan](https://github.com/damieng-zx/sam-coupe-spec/blob/main/verification.md).
 
-- **State** — stop at a beam position with disk or tape active, request a native save, and compare two runs from the resulting frame boundary. Compare CPU registers, RAM, the next 100 frames of emulated I/O, pixel data, audio samples and media changes. Compare continuous, paused, turbo and headless runs. Reject corrupt files and mismatched refresh states without mutation. Open a portable file from the other RAM model and verify the switch and replay.
+- **State** — stop at a beam position with disk or tape active, request a native save, and compare two runs from the resulting frame boundary. Compare CPU registers, RAM, the next 100 frames of emulated I/O, pixel data, audio samples and media changes. Compare continuous, paused, turbo and headless runs. Reject corrupt files and mismatched refresh states without mutation. Open a portable file saved with the other RAM size and verify that the size is fitted and recorded.
 - **Host** — check model switching, keyboard focus loss, browser reload, write protection, drive LEDs, audio resume, all border crops and no stale telemetry. Inspect through services while running. No extra tape edges, mouse reads, disk bytes consumed or lost interrupt requests are permitted.
 
 ## Delivery sequence

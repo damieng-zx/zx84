@@ -5,7 +5,7 @@ import { writePort } from '@/machines/sam-coupe/io.ts';
 // timing.md, "Timing sanity checks" and verification.md T1/T2. The steady
 // cadence is a comparison target. The absolute grant phase is provisional.
 function ramProgram(bytes: number[]) {
-  const m = new SamCoupeMachine('sam-coupe-512');
+  const m = new SamCoupeMachine('sam-coupe', null, 512);
   m.reset();
   m.memory.page(0x20, 0);
   m.memory.ram[0].set(bytes);

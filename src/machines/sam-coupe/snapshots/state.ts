@@ -6,14 +6,14 @@ import { crc32, type StateReader, type StateWriter } from '@/machines/shared/sta
 import { readDskImage, writeDskImage } from '@/media/floppy/disk-state.ts';
 import { restoreSamDiskFormat, samDiskFormat } from '@/media/floppy/sam-disk.ts';
 import { CLOCK, FRAME } from '../asic.ts';
-import { isSamCoupeModel } from '../models.ts';
 import { SamCoupeMachine } from '../sam-coupe.ts';
 
 export const samState: NativeStateSpec = {
   ext: '.samstate', magic: 'SAMC', version: 1, machineName: 'SAM Coupé',
   maxBody: 256 * 1024 * 1024,
-  modelName: model => model === 'sam-coupe-256' ? 'SAM Coupé 256K'
-    : model === 'sam-coupe-512' ? 'SAM Coupé 512K' : null,
+  // Files saved while the two RAM sizes were separate models name the size
+  // here. The RAM section's bank count says the same.
+  modelName: model => /^sam-coupe(-256|-512)?$/.test(model) ? 'SAM Coupé' : null,
   writeHead(w, m: SamCoupeMachine) {
     w.u32(CLOCK); w.u32(FRAME); w.u8(m.drives.length);
   },
@@ -134,32 +134,16 @@ export class SamSnapshots implements SnapshotService {
     let staged: SamCoupeMachine | undefined;
     try {
       const { body, info } = await decodeNativeState(samState, data);
-      if (!isSamCoupeModel(info.model) || info.media !== file || data[5] > 1) {
-        throw new Error('Invalid SAM snapshot profile');
-      }
-      if (info.romCrcs.length !== 2 || (m.model === info.model && nativeRomMismatch(m, info))) {
-        throw new Error('SAM snapshot requires different ROM firmware');
-      }
-      if (!file && info.model !== m.model) return { ok: false, message: 'Wrong refresh model' };
+      if (info.media !== file || data[5] > 1) throw new Error('Invalid SAM snapshot profile');
+      if (nativeRomMismatch(m, info)) throw new Error('SAM snapshot requires different ROM firmware');
       const driveCount = info.head === 1 ? 1 : 2;
-      staged = new SamCoupeMachine(info.model);
+      staged = new SamCoupeMachine(m.model);
       staged.setDriveCount(driveCount);
       await stageMedia(m, staged, body.section('MEDI'), file);
       staged.loadState(body.fork());
-      if (info.model !== m.model) {
-        // Each model has its own ROM overrides. Check the exact bytes the
-        // host will install while the original session is still running.
-        const target = staged;
-        const validateRom = (rom: Uint8Array) => {
-          target.loadROM(rom);
-          if (nativeRomMismatch(target, info)) throw new Error('SAM snapshot requires different ROM firmware');
-        };
-        if (await m.host?.requestModel(info.model, 'SAM Coupé snapshot ' + name, validateRom)) {
-          return { ok: true, needsReplay: true, message: '' };
-        }
-        throw new Error('Switch to ' + samState.modelName(info.model) + ' to load this snapshot');
-      }
-      const packChanged = m.memory.expanded !== staged.memory.expanded;
+      const { ramKb, expanded } = staged.memory;
+      const ramChanged = m.memory.ramKb !== ramKb;
+      const packChanged = m.memory.expanded !== expanded;
       m.stop();
       const previousCount = m.drives.length;
       if (previousCount !== driveCount) {
@@ -172,9 +156,12 @@ export class SamSnapshots implements SnapshotService {
           m.host?.setFlagSetting?.('write-protect-' + id, protection);
         }
       }
+      // Recording a setting pushes all of them back to the machine, so record
+      // both memory sizes before their contents go in.
+      if (ramChanged) m.host?.setTextSetting?.('sam-ram', ramKb + 'k');
+      if (packChanged) m.host?.setFlagSetting?.('sam-one-meg', expanded);
       installMedia(m, staged);
       m.loadState(body);
-      if (packChanged) m.host?.setFlagSetting?.('sam-one-meg', m.memory.expanded);
       void m.start();
       return { ok: true, message: 'Loaded SAM Coupé snapshot ' + name };
     } catch (error) {

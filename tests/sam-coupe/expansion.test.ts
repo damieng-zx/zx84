@@ -11,7 +11,7 @@ function configure(m: SamCoupeMachine, on: boolean) {
 }
 
 function board() {
-  const m = new SamCoupeMachine('sam-coupe-256');
+  const m = new SamCoupeMachine('sam-coupe', null, 256);
   configure(m, true);
   m.reset();
   return m;
@@ -110,13 +110,13 @@ describe('SAM One Meg external memory', () => {
     expect(m.memory.readByte(0xbfff)).toBe(1);
   });
 
-  it.each(['sam-coupe-256', 'sam-coupe-512'] as const)('restores fitted and stock states on %s', async model => {
-    const m = new SamCoupeMachine(model);
+  it.each([256, 512] as const)('restores fitted and stock states on %iK', async ramKb => {
+    const m = new SamCoupeMachine('sam-coupe', null, ramKb);
     m.reset();
     const stock = m.services.snapshots!.saveSync!()!;
     const setFlagSetting = vi.fn();
     m.attachHost({ requestModel: async () => false, setStatus() {}, persistMedia() {}, setFlagSetting });
-    const source = new SamCoupeMachine(model);
+    const source = new SamCoupeMachine('sam-coupe', null, ramKb);
     configure(source, true);
     source.reset();
     writePort(source, 0x80, 0x7d, 0);
@@ -178,8 +178,8 @@ describe('SAM One Meg external memory', () => {
 const rom = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
 const topGun = process.env.SAM_TOP_GUN_DISK;
 describe.skipIf(!topGun || !existsSync(rom))('Top Gun 1Mb Demo Disk 1', () => {
-  it.each(['sam-coupe-256', 'sam-coupe-512'] as const)('copies to RAM and requests Disk 2 on %s', async model => {
-    const m = new SamCoupeMachine(model);
+  it.each([256, 512] as const)('copies to RAM and requests Disk 2 on %iK', async ramKb => {
+    const m = new SamCoupeMachine('sam-coupe', null, ramKb);
     const data = new Uint8Array(readFileSync(topGun!));
     const disk = /\.zip$/i.test(topGun!) ? (await unzip(data, ['.sad']))[0].data : data;
     m.loadROM(new Uint8Array(readFileSync(rom)));
@@ -198,10 +198,10 @@ describe.skipIf(!topGun || !existsSync(rom))('Top Gun 1Mb Demo Disk 1', () => {
 const masterDos = process.env.SAM_MASTERDOS_DISK;
 describe.skipIf(!masterDos || !existsSync(rom))('MasterDOS 2.3 RAM disk', () => {
   it.each([
-    ['sam-coupe-256', 160],
-    ['sam-coupe-512', 160],
-  ] as const)('detects the pack and saves and reloads BASIC on %s', async (model, tracks) => {
-    const m = new SamCoupeMachine(model);
+    [256, 160],
+    [512, 160],
+  ] as const)('detects the pack and saves and reloads BASIC on %iK', async (ramKb, tracks) => {
+    const m = new SamCoupeMachine('sam-coupe', null, ramKb);
     const data = new Uint8Array(readFileSync(masterDos!));
     const disk = /\.zip$/i.test(masterDos!) ? (await unzip(data, ['.dsk', '.mgt']))[0].data : data;
     m.loadROM(new Uint8Array(readFileSync(rom)));

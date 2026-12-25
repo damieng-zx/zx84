@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BeamLog } from '@/debug/beam-log.ts';
 import { entryForModel } from '@/machines/registry.ts';
+import type { SamRamKb } from '@/machines/sam-coupe/models.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 import {
   attrDisk, beamDisk, blankingDisk, fetchRaceDisk, interruptDisk, linePulseDisk, modeSweepDisk, rasterDisk, registerDisk,
@@ -13,10 +14,10 @@ import {
 const path = process.env.SAM_ROM ?? join(import.meta.dirname, '../../mcp/.cache/mgt/sam30-plc.rom');
 
 describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
-  const models = ['sam-coupe-256', 'sam-coupe-512'] as const;
+  const sizes = [256, 512] as const;
 
-  async function bootDisk(model: typeof models[number], disk: Uint8Array, expectedMode = 3) {
-    const m = new SamCoupeMachine(model);
+  async function bootDisk(ramKb: SamRamKb, disk: Uint8Array, expectedMode = 3) {
+    const m = new SamCoupeMachine('sam-coupe', null, ramKb);
     m.loadROM(new Uint8Array(readFileSync(path)));
     m.reset();
     expect((await m.services.media.mount(disk, 'diagnostic.dsk')).ok).toBe(true);
@@ -44,8 +45,8 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
 
   for (const control of [false, true]) {
     const port = control ? 'CLUT 0' : 'BORDER';
-    it.each(models)(`sweeps ${port} pulses through the right border in Modes 3, 4 and 2 on %s`, async model => {
-      const m = await bootDisk(model, blankingDisk(control), 2);
+    it.each(sizes)(`sweeps ${port} pulses through the right border in Modes 3, 4 and 2 on %iK`, async ramKb => {
+      const m = await bootDisk(ramKb, blankingDisk(control), 2);
       const log = m.beamLog = new BeamLog(256);
       m.portLogPorts.add(control ? 0xf8 : 0xfe);
       const strobes: number[] = [];
@@ -92,8 +93,8 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     }, 15_000);
   }
 
-  it.each(models)('matches the beam readout stripes on consecutive Mode 3 rows on %s', async model => {
-    const m = await bootDisk(model, beamDisk());
+  it.each(sizes)('matches the beam readout stripes on consecutive Mode 3 rows on %iK', async ramKb => {
+    const m = await bootDisk(ramKb, beamDisk());
     // $11 $44 $22 $88. Only pen 0 carries the sample results.
     const pens = [0, 1, 0, 1, 1, 0, 1, 0, 0, 2, 0, 2, 2, 0, 2, 0];
     const reference = new Uint32Array(512);
@@ -113,8 +114,8 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     m.destroy();
   }, 15_000);
 
-  it.each(models)('re-enters LINE across the first Mode 3 fetch on %s', async model => {
-    const m = await bootDisk(model, interruptDisk());
+  it.each(sizes)('re-enters LINE across the first Mode 3 fetch on %iK', async ramKb => {
+    const m = await bootDisk(ramKb, interruptDisk());
     // After EI / NOP the second acknowledge starts at T108 or T112.
     // IM 2 pushes two bytes and reads two vector bytes. The ASIC owns
     // T128, so the final vector byte gets T132 or T140. Handler fetch
@@ -136,8 +137,8 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     m.destroy();
   }, 15_000);
 
-  it.each(models)('samples LINE around the trailing edge on every Mode 3 row on %s', async model => {
-    const m = await bootDisk(model, linePulseDisk());
+  it.each(sizes)('samples LINE around the trailing edge on every Mode 3 row on %iK', async ramKb => {
+    const m = await bootDisk(ramKb, linePulseDisk());
     // Red marks a released second sample. Green marks an active first
     // sample. The two paths straddle T128 at T119/135 and T127/151.
     const rows = [200, 216, 200].map(strobe => {
@@ -156,8 +157,8 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     m.destroy();
   }, 15_000);
 
-  it.each(models)('separates output and fetch timing at the same Mode 3 strobe on %s', async model => {
-    const m = await bootDisk(model, registerDisk());
+  it.each(sizes)('separates output and fetch timing at the same Mode 3 strobe on %iK', async ramKb => {
+    const m = await bootDisk(ramKb, registerDisk());
     const rows = Array.from({ length: 6 }, (_, band) => {
       const row = new Uint32Array(512);
       for (let x = 0; x < 512; x++) row[x] = x & 1 ? 0xff00db00 : 0xff0000db;
@@ -178,8 +179,8 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
 
   for (const extraNop of [false, true]) {
     const last = extraNop ? 384 : 376;
-    it.each(models)('sweeps VMPR through T' + last + ' in three mode pairs on %s', async model => {
-      const m = await bootDisk(model, modeSweepDisk(extraNop));
+    it.each(sizes)('sweeps VMPR through T' + last + ' in three mode pairs on %iK', async ramKb => {
+      const m = await bootDisk(ramKb, modeSweepDisk(extraNop));
       const black = 0xff000000, red = 0xff0000db, green = 0xff00db00, white = 0xffffffff;
       const blue = 0xffdb0000, yellow = 0xff00dbdb, cyan = 0xffdbdb00;
       // $1B gives single dots 0,1,2,3 in Mode 3 and doubled 1,B in
@@ -204,8 +205,8 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     }, 15_000);
   }
 
-  it.each(models)('copies ATTR into the Mode 3 row between fetches on %s', async model => {
-    const m = await bootDisk(model, attrDisk());
+  it.each(sizes)('copies ATTR into the Mode 3 row between fetches on %iK', async ramKb => {
+    const m = await bootDisk(ramKb, attrDisk());
     // T143 samples byte 6. INI writes at T151 and LD (HL),D restores
     // at T175. Only groups 3, 4 and 5 fetch inside that interval.
     const rows = Array.from({ length: 192 }, (_, y) => {
@@ -230,8 +231,8 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     m.destroy();
   }, 15_000);
 
-  it.each(models)('preserves short Mode 3 screen writes only at fetch time on %s', async model => {
-    const m = await bootDisk(model, fetchRaceDisk());
+  it.each(sizes)('preserves short Mode 3 screen writes only at fetch time on %iK', async ramKb => {
+    const m = await bootDisk(ramKb, fetchRaceDisk());
     // For each band the fetch advances by 8 T, from T144 through T184.
     // White lasts from T143 to T175 and green from T151 to T183.
     const rows = Array.from({ length: 6 }, (_, band) => {
@@ -250,8 +251,8 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     m.destroy();
   }, 15_000);
 
-  it.each(models)('boots the Mode 3 raster disk on %s', async model => {
-    const m = await bootDisk(model, rasterDisk());
+  it.each(sizes)('boots the Mode 3 raster disk on %iK', async ramKb => {
+    const m = await bootDisk(ramKb, rasterDisk());
     // First colour strobe at T144, twelve T after picture output begins.
     // Eight 24-T stripes are followed by black. The odd dots stay grey.
     const row = new Uint32Array(512);
@@ -266,9 +267,10 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
     m.destroy();
   }, 15_000);
 
-  for (const [model, screenPage] of [['sam-coupe-256', 14], ['sam-coupe-512', 30]] as const) {
-    it(model + ' sizes RAM, scans the matrix and evaluates PRINT in BASIC', () => {
-      const m = entryForModel(model).create(model, null);
+  for (const [ramKb, screenPage] of [[256, 14], [512, 30]] as const) {
+    it(ramKb + 'K sizes RAM, scans the matrix and evaluates PRINT in BASIC', () => {
+      const m = entryForModel('sam-coupe').create('sam-coupe', null);
+      m.applySettings({ get: <T>(key: string, fallback: T) => key === 'sam-ram' ? ramKb + 'k' as T : fallback });
       m.services.roms.installSystemRom(new Uint8Array(readFileSync(path)));
       m.reset();
       m.runUntil(200);
@@ -310,7 +312,7 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
 });
 
 it('runs a synthetic ROM through both sockets and a frame interrupt', () => {
-  const m = new SamCoupeMachine('sam-coupe-256');
+  const m = new SamCoupeMachine('sam-coupe', null, 256);
   const rom = new Uint8Array(32768);
   rom.set([
     0x31, 0x00, 0x80, // LD SP,8000
