@@ -14,13 +14,9 @@
  *
  * I/O snooping (recordOut): the Gate Array, CRTC, upper-ROM-select and PPI
  * control registers are WRITE-ONLY, so the MF2 cannot read the machine state
- * back when you stop a program. Instead its PAL continuously records every OUT
- * into fixed offsets of its RAM, and the toolkit's "Return" reprograms the chips
- * from that shadow. Without this, Return restores garbage (wrong video mode /
- * RAM config) and the CPC crashes. Offsets match the real hardware (as used by
- * Caprice32): pen-select 0x3FCF, colour 0x3F90|pen (border 0x3FD0), mode/RMR
- * 0x3FEF, RAM config 0x3FFF, CRTC select 0x3CFF, CRTC data 0x3DB0|reg, upper-ROM
- * 0x3AAC, PPI control 0x37FF — all within the 8KB RAM half (>= 0x2000).
+ * back when you stop a program. Instead it copies every OUT to them into fixed
+ * bytes of its RAM, and the toolkit's "Return" reprograms the chips from that
+ * shadow. The bytes are listed at `SHADOW`.
  */
 
 import type { Z80 } from '@/cores/z80.ts';
@@ -28,6 +24,50 @@ import type { CpcMemory } from '@/machines/cpc/cpc-memory.ts';
 import { cpcMemCycleStart } from '@/machines/cpc/wait-states.ts';
 
 const ROM_SIZE = 8192;
+
+/**
+ * Where each register's last written byte is kept, as CPU addresses with the
+ * cartridge paged in. The byte is stored just as it was written.
+ *
+ * The addresses follow from the board (schematic and PAL equations of IC4 and
+ * IC5, J. Leandro, on CPCWiki "Multiface II"): the RAM takes A8-A12 from the
+ * port address, bits 4 and 5 from data bits 6 and 7 of a Gate Array command,
+ * and the low bits from a latch holding the pen or CRTC register last selected.
+ * Lines nobody drives are pulled high. The toolkit ROM reads the same bytes
+ * when it opens (0x0154-0x0246).
+ */
+const SHADOW = {
+  /** Gate Array pen select (%00xxxxxx). */
+  penSelect: 0x3FCF,
+  /** Gate Array colours (%01xxxxxx), one byte per pen 0-15. */
+  penColours: 0x3F90,
+  /**
+   * The border's colour. The board leaves the low four address bits undefined
+   * here, so the toolkit searches 0x3FDF down to 0x3FD0 for a byte of the form
+   * %010xxxxx. Any of the 16 will do; 0x3FDF is the one CPCWiki reports.
+   */
+  borderColour: 0x3FDF,
+  /** Gate Array screen mode and ROM enables (%10xxxxxx). */
+  modeAndRoms: 0x3FEF,
+  /** RAM configuration (%11xxxxxx). */
+  ramConfig: 0x3FFF,
+  /** CRTC register select. */
+  crtcSelect: 0x3CFF,
+  /** CRTC register values, one byte per register 0-15. */
+  crtcValues: 0x3DB0,
+  /**
+   * Upper ROM number, kept where the toolkit reads it: on Return it sends this
+   * byte to &DFxx (0x0BCD). The board does not record &DFxx, whose A13 = 0
+   * leaves the RAM unselected, so a real Multiface does not send the program's
+   * number. It is recorded here so that the program gets its ROM back.
+   */
+  upperRom: 0x3AAC,
+  /** 8255 control port. */
+  ppiControl: 0x37FF,
+} as const;
+
+/** CRTC registers that have a byte in the shadow. */
+const CRTC_SHADOWED = 16;
 
 /** Live chip state used to seed the I/O shadow when the cartridge is enabled
  *  mid-session (see {@link CpcMultiface.seedShadow}). */
@@ -65,13 +105,17 @@ export class CpcMultiface {
    *  The RAM half (0x2000-0x3FFF) is persistent — it holds both the toolkit's
    *  scratch RAM and the recorded I/O shadow. */
   private readonly buf = new Uint8Array(16384);
-  /** Gate-Array pen currently selected, tracked for the colour shadow offset. */
-  private mfPen = 0;
+
+  /** Shadow byte that the next Gate Array colour belongs to. */
+  private colourAddr: number = SHADOW.penColours;
+  /** CRTC register that the next CRTC data byte belongs to (0-31). */
+  private crtcRegister = 0;
 
   reset(): void {
     this.pagedIn = false;
+    this.colourAddr = SHADOW.penColours;
+    this.crtcRegister = 0;
     this.buf.fill(0, 0x2000); // clear the RAM/shadow half; keep the ROM half
-    this.mfPen = 0;
   }
 
   loadROM(data: Uint8Array): void {
@@ -118,51 +162,52 @@ export class CpcMultiface {
    * Snoop an OUT, recording write-only chip registers into the RAM shadow so the
    * toolkit's "Return" can reconstruct the machine state.
    *
-   * Recording is frozen while the cartridge is paged in: the captured shadow is
-   * the *interrupted program's* chip state, taken at the moment of STOP. Once the
-   * toolkit is active it programs the chips itself (its own video mode, colours,
-   * ROM paging); if those OUTs were recorded they would clobber the shadow and
-   * Return would restore the toolkit's state instead of the program's — wrong
-   * mode / RAM config, and the CPC crashes. The real MF2 PAL gates capture the
-   * same way (cf. Caprice32, which records only while the MF2 is inactive).
+   * Ports are decoded by the address lines the CPC's own chips look at (CPCWiki,
+   * "Default I/O Port Summary"), so the shadow follows what the chips received;
+   * one OUT can reach several of them. The board itself only recognises the
+   * usual high bytes &7F, &BC, &BD and &F7.
+   *
+   * Recording goes on while the cartridge is paged in: the board's PALs do not
+   * look at the paging state. The toolkit copies the shadow elsewhere before its
+   * first OUT, and its OUTs on Return put the program's values back. It relies
+   * on that for the border, whose bytes it clears when it opens.
    */
   recordOut(port: number, val: number): void {
-    if (this.pagedIn) return;
-    port &= 0xFFFF;
-    val &= 0xFF;
-    const buf = this.buf;
-
-    // Gate Array / RAM banking: A15=0, A14=1 (&7Fxx). Sub-function in bits 7-6.
-    if ((port & 0xC000) === 0x4000) {
-      switch (val & 0xC0) {
-        case 0x00: // pen select
-          this.mfPen = (val & 0x10) ? 0x10 : (val & 0x0f);
-          buf[0x3fcf] = val;
-          break;
-        case 0x40: // pen / border colour (for the currently selected pen)
-          buf[0x3f90 | ((this.mfPen & 0x10) << 2) | (this.mfPen & 0x0f)] = val;
-          break;
-        case 0x80: // screen mode + ROM enable (RMR)
-          buf[0x3fef] = val;
-          break;
-        case 0xC0: // RAM configuration
-          buf[0x3fff] = val;
-          break;
-      }
+    // Gate Array and RAM configuration: A15 = 0, A14 = 1.
+    if ((port & 0xC000) === 0x4000) this.recordGateArray(val);
+    // CRTC: A14 = 0, with A9-A8 = 00 for select and 01 for data.
+    if ((port & 0x4300) === 0x0000) {
+      this.buf[SHADOW.crtcSelect] = val;
+      this.crtcRegister = val & 0x1F;
+    } else if ((port & 0x4300) === 0x0100) {
+      // Registers 16 up are not settings and have no byte in the shadow.
+      if (this.crtcRegister < CRTC_SHADOWED) this.buf[SHADOW.crtcValues + this.crtcRegister] = val;
     }
+    // Upper ROM number: A13 = 0. Only the program's: the board does not keep
+    // this one (see `SHADOW`), so the toolkit takes no copy of it.
+    if ((port & 0x2000) === 0 && !this.pagedIn) this.buf[SHADOW.upperRom] = val;
+    // 8255: A11 = 0, with A9-A8 = 11 for the control port.
+    if ((port & 0x0B00) === 0x0300) this.buf[SHADOW.ppiControl] = val;
+  }
 
-    // CRTC: A14=0, A13=1 (&BCxx select / &BDxx data).
-    if ((port & 0x6000) === 0x2000) {
-      const fn = (port >> 8) & 3;
-      if (fn === 0) buf[0x3cff] = val;                       // register select
-      else if (fn === 1) buf[0x3db0 | (buf[0x3cff] & 0x0f)] = val; // register data
+  /** Record a Gate Array command byte; its top two bits name the register. */
+  private recordGateArray(val: number): void {
+    switch (val & 0xC0) {
+      case 0x00:
+        this.buf[SHADOW.penSelect] = val;
+        // Bit 4 selects the border, whatever bits 3-0 say.
+        this.colourAddr = (val & 0x10) !== 0 ? SHADOW.borderColour : SHADOW.penColours + (val & 0x0F);
+        break;
+      case 0x40:
+        this.buf[this.colourAddr] = val;
+        break;
+      case 0x80:
+        this.buf[SHADOW.modeAndRoms] = val;
+        break;
+      case 0xC0:
+        this.buf[SHADOW.ramConfig] = val;
+        break;
     }
-
-    // Upper ROM select: A13=0 (&DFxx).
-    if ((port & 0x2000) === 0) buf[0x3aac] = val;
-
-    // PPI control: A11=0, function 3 (&F7xx).
-    if ((port & 0x0800) === 0 && ((port >> 8) & 3) === 3) buf[0x37ff] = val;
   }
 
   /**
