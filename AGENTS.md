@@ -75,7 +75,7 @@ depcheck`, zero exceptions).
   `Uint8Array`, not `ByteReader`.
 - `src/ocr/` — machine-specific screen OCR engines, each returning neutral text
   and styling data from display memory.
-- `src/display/` — Canvas and WebGL renderers with upscaling shaders (HQx, xBR, ScaleFX/MMPX, Depixelize, Contour).
+- `src/display/` — Canvas and WebGL renderers with upscaling shaders (xBR, ScaleFX/MMPX, Depixelize, Contour).
 - `src/emulator.ts` — a thin **compatibility shim** (re-exports shell + state),
   retained only because `frame-bridge.ts` and its module-mock tests still import
   from it. New code imports from `@/shell/*` and `@/state/*` directly.

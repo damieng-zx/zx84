@@ -29,10 +29,6 @@ import { Depixelizer } from '@/display/depixelizer.ts';
 import { MmpxScaleFx } from '@/display/chain-scaler.ts';
 import type { PassScaler } from '@/display/pass-scaler.ts';
 import { pixelFold, type PixelFold } from '@/display/pixel-fold.ts';
-import hq2xLutUrl from '@/display/shaders/hq2x-lut.png';  // 256×64 RGBA LUT for HQ2x blend weights
-import hq3xLutUrl from '@/display/shaders/hq3x-lut.png';  // 256×144 RGBA LUT for HQ3x blend weights
-import hq4xLutUrl from '@/display/shaders/hq4x-lut.png';  // 256×256 RGBA LUT for HQ4x blend weights
-import { FRAG_HQ2X, FRAG_HQ3X, FRAG_HQ4X } from '@/display/shaders/hqx.ts';
 import { FRAG_XBR_LV2, FRAG_XBR_LV3 } from '@/display/shaders/xbr.ts';
 import { FULLSCREEN_VERT } from '@/display/shaders/common.ts';
 import {
@@ -61,20 +57,11 @@ const UPSCALE_VERT = `
   }
 `;
 
-interface Upscaler { readonly frag: string; readonly lut?: string }
-
-/** HQx has a table of the pixels to put in each block, so one for each scale. */
-const HQX = 1;
-const HQX_BY_SCALE: Readonly<Record<number, Upscaler>> = {
-  2: { frag: FRAG_HQ2X, lut: hq2xLutUrl },
-  3: { frag: FRAG_HQ3X, lut: hq3xLutUrl },
-  4: { frag: FRAG_HQ4X, lut: hq4xLutUrl },
-};
-/** The other upscalers by scaling mode, for any scale. */
+/** The upscalers that are one shader, by scaling mode. */
 const XBR_LV2 = 4;
-const UPSCALERS: Readonly<Record<number, Upscaler>> = {
-  [XBR_LV2]: { frag: FRAG_XBR_LV2 },
-  5: { frag: FRAG_XBR_LV3 },
+const UPSCALERS: Readonly<Record<number, string>> = {
+  [XBR_LV2]: FRAG_XBR_LV2,
+  5: FRAG_XBR_LV3,
 };
 /** And those that run their own passes. */
 const CONTOUR = 9;
@@ -135,8 +122,7 @@ export class WebGLRenderer implements IScreenRenderer {
   private readonly blurProg: Program;
   private readonly tubeProg: Program;
   /** Built when first chosen: they are large, and most people use none. */
-  private readonly upscaleProgs = new Map<Upscaler, Program | null>();
-  private readonly luts = new Map<Upscaler, Target>();
+  private readonly upscaleProgs = new Map<string, Program | null>();
   private readonly passScalers = new Map<number, PassScaler | null>();
 
   private frameCount = 0;
@@ -214,37 +200,17 @@ export class WebGLRenderer implements IScreenRenderer {
   // ── Upscalers ───────────────────────────────────────────────────────────
 
   /** The program for an upscaler, or null to go without. */
-  private upscaleProg(def: Upscaler): Program | null {
-    const known = this.upscaleProgs.get(def);
+  private upscaleProg(frag: string): Program | null {
+    const known = this.upscaleProgs.get(frag);
     if (known !== undefined) return known;
     let prog: Program | null = null;
     try {
-      prog = new Program(this.gl, UPSCALE_VERT, def.frag);
-      if (def.lut) this.loadLut(def, def.lut);
+      prog = new Program(this.gl, UPSCALE_VERT, frag);
     } catch (err) {
       console.warn(`Upscaler ${this.look.scalingMode} unavailable:`, err);
     }
-    this.upscaleProgs.set(def, prog);
+    this.upscaleProgs.set(frag, prog);
     return prog;
-  }
-
-  private loadLut(def: Upscaler, url: string): void {
-    const gl = this.gl;
-    const lut = this.createTexture(gl.NEAREST);
-    // Defined (black) until the image arrives.
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
-      new Uint8Array([0, 0, 0, 255]));
-    this.luts.set(def, lut);
-    const img = new Image();
-    img.onload = () => {
-      if (this.disposed) return;
-      gl.bindTexture(gl.TEXTURE_2D, lut.tex);
-      // They are weights, not colours: HQ2x's has a colour profile in it.
-      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
-    };
-    img.src = url;
   }
 
   /** The upscalers' quad: the whole target, sampling the shown sub-rectangle
@@ -363,16 +329,10 @@ export class WebGLRenderer implements IScreenRenderer {
     }, this.pixelAspectX, this.oversample);
     if (PASS_SCALERS[mode]) return this.drawPasses(mode, fold);
     const gl = this.gl;
-    const [cols, rows] = [this.viewW / fold.x, this.viewH / fold.y];
-    // Smaller than the display's for pixels already drawn finer, such as the
-    // BBC's mode 7 text.
-    const scale = this.canvas.height / rows;
-    const block = Math.round(scale);
-    const def: Upscaler | undefined = mode === HQX ? HQX_BY_SCALE[block] : UPSCALERS[mode];
-    const prog = def && this.upscaleProg(def);
+    const frag = UPSCALERS[mode];
+    const prog = frag && this.upscaleProg(frag);
     if (!prog) return false;
-    if (mode === HQX) this.sizeTarget(this.upscaled, cols * block, rows * block, false);
-    else this.sizeTarget(this.upscaled, this.canvas.width, this.canvas.height, false);
+    this.sizeTarget(this.upscaled, this.canvas.width, this.canvas.height, false);
     this.begin(prog, this.upscaled);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     const pos = gl.getAttribLocation(prog.handle, 'a_pos');
@@ -384,12 +344,9 @@ export class WebGLRenderer implements IScreenRenderer {
     this.bind(0, this.source);
     prog.int('u_tex', 0);
     prog.vec2('u_texSize', this.width / fold.x, this.height / fold.y);
-    if (mode === XBR_LV2) prog.float('u_scale', scale);
-    const lut = this.luts.get(def);
-    if (lut) {
-      this.bind(1, lut);
-      prog.int('u_lut', 1);
-    }
+    // Smaller than the display's for pixels already drawn finer, such as the
+    // BBC's mode 7 text.
+    if (mode === XBR_LV2) prog.float('u_scale', this.canvas.height * fold.y / this.viewH);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return true;
   }
@@ -586,7 +543,7 @@ export class WebGLRenderer implements IScreenRenderer {
     for (const p of this.passScalers.values()) p?.dispose();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     for (const t of [
-      this.source, this.upscaled, this.signal, ...this.phosphor, ...this.glow, this.maskTex, ...this.luts.values(),
+      this.source, this.upscaled, this.signal, ...this.phosphor, ...this.glow, this.maskTex,
     ]) {
       gl.deleteTexture(t.tex);
       if (t.fbo) gl.deleteFramebuffer(t.fbo);

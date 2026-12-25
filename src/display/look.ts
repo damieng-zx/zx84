@@ -50,7 +50,7 @@ export interface ColourCarrier {
 }
 
 export interface ScreenLook {
-  /** Upscaler: 0 none, 1 HQx, 4 xBR-lv2, 5 xBR-lv3, 7 Depixelize, 8 ScaleFX/MMPX, 9 Contour. */
+  /** Upscaler: 0 none, 4 xBR-lv2, 5 xBR-lv3, 7 Depixelize, 8 ScaleFX/MMPX, 9 Contour. */
   scalingMode: number;
   /** The machine's blocks of two colours, which Contour needs; null for none. */
   colorBlock: readonly [width: number, height: number] | null;

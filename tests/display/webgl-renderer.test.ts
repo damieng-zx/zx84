@@ -24,7 +24,6 @@ class MockTexture {
   height = 0;
   filterMin: number | null = null;
   filterMag: number | null = null;
-  uploadedFromImage = false;
   internalFormat = 0;
 }
 
@@ -137,15 +136,8 @@ function makeMockGL(opts: MockGLOptions = {}) {
       if (!t) return;
       if (args.length === 9) {
         t.width = args[3]; t.height = args[4]; t.internalFormat = args[2];
-      } else if (args.length === 6) {
-        // texImage2D(target, level, internalformat, format, type, image)
-        const img = args[5];
-        t.width = img?.width ?? 0;
-        t.height = img?.height ?? 0;
-        t.uploadedFromImage = true;
       }
     },
-    pixelStorei(_pname: number, _value: number) {},
     texSubImage2D(...args: any[]) { record('texSubImage2D', args); },
 
     // ── framebuffer ──
@@ -193,27 +185,12 @@ class StubCanvas {
   getContext(kind: string, _opts: any): any { this.kinds.push(kind); return this.contextReturn; }
 }
 
-class StubImage {
-  static instances: StubImage[] = [];
-  onload: (() => void) | null = null;
-  width = 256; height = 64;
-  private _src = '';
-  constructor() { StubImage.instances.push(this); }
-  set src(v: string) { this._src = v; }
-  get src() { return this._src; }
-  fire() { this.onload?.(); }
-}
-
 function installEnv(dpr: number): { restore: () => void } {
   const prevWin = (globalThis as any).window;
-  const prevImg = (globalThis as any).Image;
   (globalThis as any).window = { devicePixelRatio: dpr };
-  (globalThis as any).Image = StubImage;
-  StubImage.instances = [];
   return {
     restore() {
       (globalThis as any).window = prevWin;
-      (globalThis as any).Image = prevImg;
     },
   };
 }
@@ -265,17 +242,15 @@ describe('WebGLRenderer construction', () => {
     expect(() => makeRenderer(16, 16, { linkProgram: () => false })).toThrow(/Shader link failed/);
   });
 
-  it('does not compile an upscaler or fetch its table until one is chosen', () => {
+  it('does not compile an upscaler until one is chosen', () => {
     const { mock, frame, look } = makeRenderer();
     const built = mock.programs.length;
     frame();
     expect(mock.programs).toHaveLength(built);
-    expect(StubImage.instances).toHaveLength(0);
-    look({ scalingMode: 1 });
+    look({ scalingMode: 5 });
     frame();
     frame();
     expect(mock.programs).toHaveLength(built + 1);
-    expect(StubImage.instances).toHaveLength(1);
   });
 });
 
@@ -388,23 +363,12 @@ describe('WebGLRenderer upscalers', () => {
   it('draws at the display scale and hands the signal that image, flipped back', () => {
     const { r, frame, look } = makeRenderer(100, 50);
     r.setScale(4);
-    look({ scalingMode: 1 });
+    look({ scalingMode: 5 });
     const draws = frame();
     expect(draws[0].viewport).toEqual([0, 0, 400, 200]);
     expect(value(draws[1], 'u_view')).toEqual([0, 0, 400, 200]);
     expect(value(draws[1], 'u_flip')).toBe(1);
     expect(value(draws[1], 'u_rowsPerLine')).toBe(4);
-  });
-
-  it('binds the HQ table on unit 1, a placeholder until its image arrives', () => {
-    const { mock, frame, look } = makeRenderer();
-    look({ scalingMode: 1 });
-    const before = frame()[0].boundTextureOnUnit1!;
-    expect(before.uploadedFromImage).toBe(false);
-    StubImage.instances[0].fire();
-    const after = frame()[0].boundTextureOnUnit1!;
-    expect(after.uploadedFromImage).toBe(true);
-    expect(mock.activeUnit).toBe(0x84C0);
   });
 
   it('gives an upscaler the machine\'s pixels, not the dots they are drawn with', () => {
@@ -424,12 +388,12 @@ describe('WebGLRenderer upscalers', () => {
     expect(value(frame()[0], 'u_scale')).toBe(3);
   });
 
-  it('leaves out HQx when a line is not the size its table is for', () => {
+  it('leaves out ScaleFX/MMPX when a line is not a size it can draw', () => {
     // Mode 7 text: two different rows to a line, so 1 output row each at 2x.
     const { r, mock, look } = makeRenderer(100, 4);
     r.setOversample(2);
     r.setScale(2);
-    look({ scalingMode: 1 });
+    look({ scalingMode: 8 });
     const rowsDiffer = new Uint8Array(100 * 4 * 4);
     rowsDiffer[100 * 4] = 255;
     mock.drawCalls.length = 0;
@@ -469,15 +433,14 @@ describe('WebGLRenderer upscalers', () => {
     return frame().filter(d => passName(d) === 'upscale').map(d => d.viewport.slice(2));
   };
 
-  it('HQx draws at 2x to 4x, and comes back after a scale it cannot do', () => {
+  it('one that cannot draw at a scale comes back at the next it can', () => {
     const { r, frame, look } = makeRenderer(100, 50);
-    look({ scalingMode: 1 });
-    const sizes = [2, 5, 3, 1, 4].map(scale => {
+    look({ scalingMode: 8 });
+    const last = [2, 5, 3, 1, 4].map(scale => {
       r.setScale(scale);
-      return frame().filter(d => passName(d) === 'upscale').map(d => d.viewport.slice(2));
+      return frame().filter(d => passName(d) === 'upscale').at(-1)?.viewport.slice(2);
     });
-    expect(sizes).toEqual([[[200, 100]], [], [[300, 150]], [], [[400, 200]]]);
-    expect(StubImage.instances).toHaveLength(3);    // a table each, and no more
+    expect(last).toEqual([[200, 100], undefined, [300, 150], undefined, [400, 200]]);
   });
 
   it('ScaleFX/MMPX doubles with MMPX, trebles with ScaleFX, and makes the rest of both', () => {
@@ -627,7 +590,7 @@ describe('WebGLRenderer signal controls', () => {
 describe('WebGLRenderer dispose', () => {
   it('deletes everything it created', () => {
     const { r, mock, frame, look } = makeRenderer();
-    look({ scalingMode: 1, persistence: 1, glow: 1, mask: MASK_APERTURE, maskStrength: 1 });
+    look({ scalingMode: 5, persistence: 1, glow: 1, mask: MASK_APERTURE, maskStrength: 1 });
     frame();
     r.dispose();
     expect(new Set(mock.deleted.programs)).toEqual(new Set(mock.programs));
@@ -646,14 +609,5 @@ describe('WebGLRenderer dispose', () => {
     r.dispose();
     expect(mock.isContextLost()).toBe(true);
     expect(mock.deleted.programs).toHaveLength(mock.programs.length);
-  });
-
-  it('ignores an upscaler table that arrives afterwards', () => {
-    const { r, mock, frame, look } = makeRenderer();
-    look({ scalingMode: 1 });
-    frame();
-    r.dispose();
-    StubImage.instances[0].fire();
-    expect(mock.textures.some(t => t.uploadedFromImage)).toBe(false);
   });
 });

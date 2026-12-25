@@ -23,7 +23,6 @@ import { machineCaps, machineDescriptor, machineScreen } from '@/state/machine-c
 // picture, so that it comes back with a scale it can.
 const SCALING_ALGOS: { mode: number; label: string; scales?: readonly number[]; at?: string }[] = [
   { mode: 0, label: 'None' },
-  { mode: 1, label: 'HQx',          scales: [2, 3, 4], at: '2x to 4x' },
   { mode: 4, label: 'xBR-lv2' },
   { mode: 5, label: 'xBR-lv3' },
   { mode: 8, label: 'ScaleFX/MMPX', scales: [2, 3, 4, 6], at: '2x to 4x, 6x' },
