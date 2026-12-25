@@ -1,56 +1,41 @@
 /**
  * Dave — the Enterprise's sound, timer and interrupt chip.
  *
- * Sound: three tone channels (12-bit dividers, each of which can be distorted
- * through a 4/5/7-bit polynomial counter, high-pass filtered by its neighbour
- * and ring-modulated) and a noise channel clocked from a 31.25kHz oscillator
- * or one of the tones, with 6-bit left and right volumes per channel and a
- * DAC mode that turns channel 0's volumes into a sample output.
+ * Sources, named by their short forms in the comments below:
  *
- * Timers: a 1kHz/50Hz/tone-driven "sound" interrupt and a 1Hz interrupt,
- * plus two external inputs — INT1 is Nick's VINT, INT2 is unused here. Each
- * source has an enable and a latch (port 0xB4); the Z80's /INT is low while
- * any latch is set.
+ *  - "Specification": Intelligent Software, "DPC Sound Chip, DPC/Dave/1",
+ *    issues 4 (1983) and 5 (1984), the chip maker's register description. It
+ *    is also the Dave chapter of the EXOS 2.1 technical manual.
+ *  - "Additions": the notes added to that chapter in the Hungarian edition of
+ *    the EXOS 2.1 technical manual ("Néhány kiegészítés a DAVE
+ *    dokumentációjához", ep128.hu), which give the counters' feedback taps,
+ *    the edges things happen on and the order of the effects.
  *
- * Dave counts at 250kHz (its 8MHz input / 32; /48 when port 0xBF says the
- * input is 12MHz), which with the 4MHz Z80 is one tick per 16 T-states. The
- * channel network follows ep128emu's `dave.cpp`, the most complete public
- * description of the chip; the code is not derived from it.
+ * Everything in the chip runs from one clock, the 8 MHz input divided by 32
+ * (250 kHz: every 16 T-states of a 4 MHz Z80), called a tick here. The four
+ * channels feed each other in rings (tone 0 can be filtered by tone 1, tone 1
+ * by tone 2, tone 2 by the noise, and the noise clocked by tone 0), so
+ * something has to be a step behind. The documents do not say what; this
+ * takes all four outputs to be registers that change together, so that:
+ *
+ *  1. the edges and levels a channel sees from another in a tick are those of
+ *     the tick before;
+ *  2. the free-running polynomial counters step;
+ *  3. each tone's divider counts, and when it runs out its flip-flop toggles or
+ *     samples a polynomial counter; then its high pass filter may clear the
+ *     flip-flop; then its ring modulator combines the result;
+ *  4. the noise counter steps if its clock fell, and its output goes through
+ *     the low pass filter, the high pass filter and the ring modulator;
+ *  5. the 1 kHz, 50 Hz and 1 Hz timers count.
+ *
+ * Memory paging (ports 0xB0-0xB3) is in memory.ts. Bit 0 of port 0xBF (16K of
+ * on-board RAM instead of 64K, "normally always 0" in the Additions) has no
+ * effect.
  */
 
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StereoAudioSource } from '@/machines/shared/audio-mixer.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
-
-/** A maximal-length polynomial counter's output sequence, read backwards as
- *  Dave's counters run: `bits` long, taps at `tap` and the top bit. */
-function polyTable(bits: number, tap: number): Uint8Array {
-  const top = 1 << (bits - 1);
-  const second = 1 << (tap - 1);
-  const len = (1 << bits) - 1;
-  const out = new Uint8Array(len);
-  let sr = 0xFFFFFFFF;
-  for (let n = len - 1; n >= 0; n--) {
-    const b0 = (sr & top) ? 1 : 0;
-    const b1 = (sr & second) ? 1 : 0;
-    out[n] = b0;
-    sr = ((sr << 1) | (b0 ^ b1)) >>> 0;
-  }
-  return out;
-}
-
-const POLY4 = polyTable(4, 3);
-const POLY5 = polyTable(5, 3);
-const POLY7 = polyTable(7, 6);
-const POLY9 = polyTable(9, 5);
-const POLY11 = polyTable(11, 9);
-const POLY15 = polyTable(15, 14);
-const POLY17 = polyTable(17, 14);
-/** The variable-length counter's choices, as port 0xA6 bits 3-2 pick them. */
-const VL_TABLES = [POLY17, POLY15, POLY11, POLY9];
-
-/** Tone distortion source (port 0xA1/A3/A5 bits 5-4). */
-const SRC_SQUARE = 0, SRC_POLY4 = 1, SRC_POLY5 = 2, SRC_POLY7 = 3;
 
 /** One interrupt source: its input level, enable and latch. */
 export interface DaveIntSource { state: boolean; enable: boolean; latch: boolean }
@@ -72,162 +57,195 @@ export interface DaveDebugState {
   tPerTick: number;
 }
 
-/** Peak level of one Dave output: four channels of 63 plus tape feedback. */
+/** Peak level of one Dave output: four channels of 63. */
 const FULL_SCALE = 4 * 63;
 
+/** The noise channel's bit in a word of channel outputs; tone n has bit n. */
+const NOISE = 3;
+
+/** Which channel clocks each tone's high pass filter, and which is the other
+ *  input of its ring modulator (Specification, R1, R3 and R5). */
+const HIGH_PASS_BY = [1, 2, NOISE] as const;
+const RING_WITH = [2, NOISE, 0] as const;
+
+/** Register bits shared by the tones' high bytes and the noise's register. */
+const HIGH_PASS = 0x40, RING_MOD = 0x80;
+/** Noise register (R6). */
+const SWAP = 0x10, LOW_PASS = 0x20;
+/** Sound configuration register (R7). */
+const DAC_LEFT = 0x08, DAC_RIGHT = 0x10;
+
+/** The variable-length counter by R6 bits 3-2: its length and the second bit
+ *  of its feedback (the first is always the top one). */
+const LONG_BITS = [17, 15, 11, 9] as const;
+const LONG_TAP = [13, 13, 8, 4] as const;
+
+/** Port 0xB4 bits. A read has inputs on the even bits and latches on the odd
+ *  ones; a write has enables on the even bits and latch resets on the odd. */
+const INPUTS = 0x55;
+const SOUND = 0x01, SECOND = 0x04, INT1 = 0x10, INT2 = 0x40;
+
+/** Timer periods, each counting the one before: 250 kHz / 250 = 1 kHz,
+ *  / 20 = 50 Hz, / 50 = 1 Hz. */
+const TICKS_PER_MS = 250, MS_PER_FIFTIETH = 20, FIFTIETHS_PER_SECOND = 50;
+
+/** Length of the state section written by the first version of this chip, which
+ *  had no version number, and the version written now. */
+const UNVERSIONED_STATE_LENGTH = 128;
+const STATE_VERSION = 2;
+
+/**
+ * One step of an n-bit polynomial counter (Additions, "Polinom számlálók"):
+ * shift left, the new bit 0 being the exclusive-or of the top bit and one other.
+ * Bit 0 is the output. The sequence is 2^n-1 long.
+ */
+function stepCounter(state: number, bits: number, tap: number): number {
+  return ((state << 1) & ((1 << bits) - 1)) | (((state >> (bits - 1)) ^ (state >> tap)) & 1);
+}
+
+/** `state` cut to `bits` bits. All zeros would never leave zero, so that
+ *  becomes all ones. */
+function counterState(state: number, bits: number): number {
+  const mask = (1 << bits) - 1;
+  return (state & mask) || mask;
+}
+
 export class Dave implements StereoAudioSource {
-  // ── Polynomial counters ─────────────────────────────────────────────────
-  private p4 = 0; private p5 = 0; private p7 = 0; private pVL = 0;
-  private s4 = 0; private s5 = 0; private s7 = 0; private sVL = 0;
-  private vlTable: Uint8Array = POLY17;
-  /** Port 0xA6 bit 4: the noise channel takes the 7-bit counter and the
-   *  tones' "7-bit" distortion takes the variable-length one instead. */
-  private noiseIs7bit = false;
-
-  // ── Timebase ────────────────────────────────────────────────────────────
-  private clk31k = 0; private clk31kState = 0;
-  private clk1k = 0; private clk50 = 0; private clk1 = 0;
-  /** Dave ticks per Z80 T-state run so far, as a remainder. */
-  private tRemainder = 0;
-  /** T-states per Dave tick: 16, or 24 when port 0xBF bit 1 says 12MHz. */
-  private tPerTick = 16;
-
-  // ── Tone channels 0-2 ───────────────────────────────────────────────────
-  private readonly freq = new Int32Array(3);
-  private readonly phase = new Int32Array(3);
-  private readonly run = new Uint8Array([1, 1, 1]);
-  private readonly osc = new Uint8Array(3);
-  private readonly src = new Uint8Array(3);
-  private readonly highPass = new Uint8Array(3);
-  private readonly ringMod = new Uint8Array(3);
-  /** Channel outputs this tick and last tick, 0-3 (3 = noise). */
-  private readonly out = new Uint8Array(4);
-  private readonly prev = new Uint8Array(4);
-
-  // ── Noise channel 3 ─────────────────────────────────────────────────────
-  /** Port 0xA6 bits 1-0: 0 = 31.25kHz, 1-3 = tone channel 0-2's output. */
-  private noiseClock = 0;
-  private noiseClockPrev = 0;
-  private noiseIn = 0;
-  private noiseHeld = 0;
-  private noiseLowPass = false;
-  private noiseHighPass = false;
-  private noiseRingMod = false;
-
-  // ── Mixer ───────────────────────────────────────────────────────────────
+  /** Volumes 0-63 per channel: tone 0, 1, 2, noise. */
   readonly left = new Uint8Array(4);
   readonly right = new Uint8Array(4);
+  /** Per-channel levels for the analyzer pane (see `ChannelQueue`). */
   readonly channels = new ChannelQueue(['TONE 0', 'TONE 1', 'TONE 2', 'NOISE']);
-  private dacLeft = false;
-  private dacRight = false;
-  private sumL = 0; private sumR = 0; private sumN = 0;
-  /** Last sample produced (0..1 per side), for the sound activity LED. */
+  /** Last sample produced (0..1, the louder side), for the sound activity LED. */
   level = 0;
-
-  // ── Interrupts ──────────────────────────────────────────────────────────
-  /** Port 0xA7 bits 6-5: the sound interrupt's source. */
-  private sndSource = 0;
-  private sndState = 0; private secState = 0; private int1State = 0; private int2State = 0;
-  private sndEnable = false; private secEnable = false; private int1Enable = false; private int2Enable = false;
-  private sndLatch = false; private secLatch = false; private int1Latch = false; private int2Latch = false;
-
-  /** The Z80's /INT: low while any latch is set. */
-  get irq(): boolean { return this.sndLatch || this.secLatch || this.int1Latch || this.int2Latch; }
-
-  // ── Other Dave I/O ──────────────────────────────────────────────────────
   /** Port 0xB5 bits 3-0: keyboard row. */
   keyboardRow = 0;
   /** Port 0xB5 bits 7-6: cassette remote relays. */
   remote = 0;
   /** Port 0xBF bits 3-2: memory wait states (0 all, 1 M1 only, 2/3 none). */
   waitMode = 0;
-
   /** Raised when port 0xBF changes the wait mode. */
   onWaitModeChange: ((mode: number) => void) | null = null;
 
+  // ── Registers ────────────────────────────────────────────────────────────
+
+  /** R0-R5: each tone's 12-bit divider, and its high byte's other bits. */
+  private readonly divider = new Uint16Array(3);
+  private readonly toneControl = new Uint8Array(3);
+  /** R6 and R7 as written. */
+  private noiseControl = 0;
+  private soundConfig = 0;
+  /** R20 as written: the enables, on the even bits. */
+  private enables = 0;
+  /** R31 bit 1: 16 T-states a tick, or 24 for a 12 MHz input. */
+  private tPerTick = 16;
+
+  // ── Sound state ──────────────────────────────────────────────────────────
+
+  /** T-states until the next tick. */
+  private untilTick = 16;
+  /** Each tone's 12-bit down counter and flip-flop. */
+  private readonly count = new Uint16Array(3);
+  private readonly flipFlop = new Uint8Array(3);
+  /** The polynomial counters. What they hold at power-on is not known, and
+   *  only their place in the sequence depends on it. */
+  private poly4 = 0xF;
+  private poly5 = 0x1F;
+  private poly7 = 0x7F;
+  private polyLong = 0x1FFFF;
+  /** Ticks into the 31.25 kHz clock's cycle of eight; it falls at 0. */
+  private noisePhase = 0;
+  /** The noise bit being held for output, after the filters. */
+  private noiseBit = 0;
+  /** The four channels' outputs, a bit each, and those of the tick before. */
+  private out = 0;
+  private lastOut = 0;
+
+  // ── Timers and interrupts ────────────────────────────────────────────────
+
+  /** What each timer has left to count before it runs out (0: next time). */
+  private msCount = TICKS_PER_MS - 1;
+  private fiftiethCount = MS_PER_FIFTIETH - 1;
+  private secondCount = FIFTIETHS_PER_SECOND - 1;
+  /** Port 0xB4 as read: the input levels, and the latches. */
+  private inputs = INT1 | INT2;
+  private latches = 0;
+
+  // ── Sample being made ────────────────────────────────────────────────────
+
+  /** What each side puts out now, 0 to FULL_SCALE. */
+  private leftNow = 0;
+  private rightNow = 0;
+  /** Those times the T-states they lasted, and the T-states. */
+  private leftArea = 0;
+  private rightArea = 0;
+  private duration = 0;
+  private readonly sample = { left: 0, right: 0 };
+
+  /** The Z80's /INT: asserted while any source's latch is set. */
+  get irq(): boolean { return this.latches !== 0; }
+
+  /** "Reset clears all 22 internal registers" (Specification). */
   reset(): void {
-    this.p4 = this.p5 = this.p7 = this.pVL = 0;
-    this.s4 = this.s5 = this.s7 = this.sVL = 0;
-    this.clk31k = this.clk31kState = 0;
-    this.clk1k = this.clk50 = this.clk1 = 0;
-    this.tRemainder = 0;
-    this.phase.fill(0);
-    this.osc.fill(0);
-    this.out.fill(0);
-    this.prev.fill(0);
-    this.noiseClockPrev = this.noiseIn = this.noiseHeld = 0;
-    this.sumL = this.sumR = this.sumN = 0;
+    this.untilTick = 16;
+    this.flipFlop.fill(0);
+    this.poly4 = 0xF;
+    this.poly5 = 0x1F;
+    this.poly7 = 0x7F;
+    this.polyLong = 0x1FFFF;
+    this.noisePhase = this.noiseBit = 0;
+    this.out = this.lastOut = 0;
+    this.msCount = TICKS_PER_MS - 1;
+    this.fiftiethCount = MS_PER_FIFTIETH - 1;
+    this.secondCount = FIFTIETHS_PER_SECOND - 1;
+    this.inputs = INT1 | INT2;
+    for (let reg = 0; reg < 0x20; reg++) this.write(reg, 0);
+    this.count.fill(0);
+    this.discardSample();
     this.level = 0;
-    this.sndState = this.secState = 0;
-    this.int1State = this.int2State = 1;
-    for (let r = 0; r < 0x20; r++) this.write(r, 0);
-    this.write(0x14, 0xAA);    // clear every latch
   }
 
-  /** A write to Dave's register `reg` (port 0xA0 + reg). Paging (0x10-0x13)
-   *  is handled by the machine; everything else lands here. */
+  /** A write to register `reg` (port 0xA0 + reg). Paging (0x10-0x13) is
+   *  handled by the machine; everything else lands here. */
   write(reg: number, value: number): void {
-    switch (reg & 0x1F) {
-      case 0x00: case 0x02: case 0x04: {
-        const ch = reg >> 1;
-        this.freq[ch] = (this.freq[ch] & 0xF00) | value;
+    switch (reg) {
+      case 0x00: case 0x02: case 0x04:
+        this.setDivider(reg >> 1, (this.divider[reg >> 1] & 0xF00) | value);
         break;
-      }
-      case 0x01: case 0x03: case 0x05: {
-        const ch = reg >> 1;
-        this.freq[ch] = (this.freq[ch] & 0xFF) | ((value & 0x0F) << 8);
-        this.src[ch] = (value >> 4) & 3;
-        this.highPass[ch] = (value >> 6) & 1;
-        this.ringMod[ch] = (value >> 7) & 1;
+      case 0x01: case 0x03: case 0x05:
+        this.toneControl[reg >> 1] = value & 0xF0;
+        this.setDivider(reg >> 1, (this.divider[reg >> 1] & 0x0FF) | ((value & 0x0F) << 8));
         break;
-      }
-      case 0x06: {
-        this.noiseClock = value & 3;
-        const vl = (value >> 2) & 3;
-        this.vlTable = vl === 0 ? POLY17 : vl === 1 ? POLY15 : vl === 2 ? POLY11 : POLY9;
-        this.pVL %= this.vlTable.length;
-        this.noiseIs7bit = (value & 0x10) !== 0;
-        this.noiseLowPass = (value & 0x20) !== 0;
-        this.noiseHighPass = (value & 0x40) !== 0;
-        this.noiseRingMod = (value & 0x80) !== 0;
+      case 0x06:
+        this.noiseControl = value;
+        this.polyLong = counterState(this.polyLong, LONG_BITS[(value >> 2) & 3]);
         break;
-      }
       case 0x07:
-        // Bits 0-2 hold a tone channel in sync (stopped, output low); on
-        // release it restarts from a full period.
-        for (let ch = 0; ch < 3; ch++) {
-          if (value & (1 << ch)) { this.run[ch] = 0; this.osc[ch] = 0; }
-          else if (!this.run[ch]) { this.phase[ch] = this.freq[ch]; this.run[ch] = 1; }
-        }
-        this.dacLeft = (value & 0x08) !== 0;
-        this.dacRight = (value & 0x10) !== 0;
-        this.sndSource = (value >> 5) & 3;
+        this.soundConfig = value;
+        for (let ch = 0; ch < 3; ch++) if (value & (1 << ch)) this.hold(ch);
+        this.updateLevels();
         break;
       case 0x08: case 0x09: case 0x0A: case 0x0B:
         this.left[reg & 3] = value & 0x3F;
+        this.updateLevels();
         break;
       case 0x0C: case 0x0D: case 0x0E: case 0x0F:
         this.right[reg & 3] = value & 0x3F;
+        this.updateLevels();
         break;
-      case 0x14: {
-        // Even bits enable a source, odd bits clear its latch. A disabled
-        // source cannot hold its latch either.
-        this.sndEnable = (value & 0x01) !== 0;
-        if (!this.sndEnable || (value & 0x02)) this.sndLatch = false;
-        this.secEnable = (value & 0x04) !== 0;
-        if (!this.secEnable || (value & 0x08)) this.secLatch = false;
-        this.int1Enable = (value & 0x10) !== 0;
-        if (!this.int1Enable || (value & 0x20)) this.int1Latch = false;
-        this.int2Enable = (value & 0x40) !== 0;
-        if (!this.int2Enable || (value & 0x80)) this.int2Latch = false;
+      case 0x14:
+        // A latch goes out when its reset bit is written, and stays out while
+        // its source is disabled (Additions, "B4h port").
+        this.enables = value & INPUTS;
+        this.latches &= ~value & (this.enables << 1);
         break;
-      }
       case 0x15:
         this.keyboardRow = value & 0x0F;
         this.remote = (value >> 6) & 3;
         break;
       case 0x1F: {
-        this.tPerTick = (value & 0x02) ? 24 : 16;
+        // The tick under way keeps its length; the next has the new one.
+        this.tPerTick = value & 0x02 ? 24 : 16;
         const mode = (value >> 2) & 3;
         if (mode !== this.waitMode) {
           this.waitMode = mode;
@@ -238,232 +256,388 @@ export class Dave implements StereoAudioSource {
     }
   }
 
-  /** Port 0xB4: each source's current state in the even bit and its latch
-   *  in the odd one. */
-  readInterrupts(): number {
-    return (this.sndState | (this.sndLatch ? 2 : 0))
-      | ((this.secState | (this.secLatch ? 2 : 0)) << 2)
-      | ((this.int1State | (this.int1Latch ? 2 : 0)) << 4)
-      | ((this.int2State | (this.int2Latch ? 2 : 0)) << 6);
+  /** The counter takes a new divider when it next runs out, or at once if the
+   *  channel is being held at its preset. */
+  private setDivider(ch: number, divider: number): void {
+    this.divider[ch] = divider;
+    if (this.soundConfig & (1 << ch)) this.count[ch] = divider;
   }
 
-  /** Dave's settings and interrupt sources as written, for the debugger's
+  /** R7 bits 2-0 keep a tone's counter at its preset and its flip-flop at 0
+   *  (Additions, "A7h port"). */
+  private hold(ch: number): void {
+    this.count[ch] = this.divider[ch];
+    this.flipFlop[ch] = 0;
+  }
+
+  /** Port 0xB4 as the CPU reads it. */
+  readInterrupts(): number { return this.inputs | this.latches; }
+
+  /** The settings and interrupt sources as written, for the debugger's
    *  `chip_state`. Reads nothing that a port read would change. */
   debugState(): DaveDebugState {
-    const tone = [0, 1, 2].map(ch => ({
-      divider: this.freq[ch], source: this.src[ch], highPass: this.highPass[ch] !== 0,
-      ringMod: this.ringMod[ch] !== 0, held: this.run[ch] === 0,
-    }));
-    const src = (state: number, enable: boolean, latch: boolean) => ({ state: state !== 0, enable, latch });
+    const noise = this.noiseControl;
+    const source = (bit: number): DaveIntSource => ({
+      state: (this.inputs & bit) !== 0,
+      enable: (this.enables & bit) !== 0,
+      latch: (this.latches & (bit << 1)) !== 0,
+    });
     return {
-      tone,
+      tone: Array.from(this.divider, (divider, ch) => ({
+        divider,
+        source: (this.toneControl[ch] >> 4) & 3,
+        highPass: (this.toneControl[ch] & HIGH_PASS) !== 0,
+        ringMod: (this.toneControl[ch] & RING_MOD) !== 0,
+        held: (this.soundConfig & (1 << ch)) !== 0,
+      })),
       noise: {
-        clock: this.noiseClock, vlBits: [17, 15, 11, 9][VL_TABLES.indexOf(this.vlTable)],
-        swapped: this.noiseIs7bit, lowPass: this.noiseLowPass, highPass: this.noiseHighPass, ringMod: this.noiseRingMod,
+        clock: noise & 3,
+        vlBits: LONG_BITS[(noise >> 2) & 3],
+        swapped: (noise & SWAP) !== 0,
+        lowPass: (noise & LOW_PASS) !== 0,
+        highPass: (noise & HIGH_PASS) !== 0,
+        ringMod: (noise & RING_MOD) !== 0,
       },
-      left: [...this.left], right: [...this.right], dacLeft: this.dacLeft, dacRight: this.dacRight,
-      soundSource: this.sndSource,
-      sound: src(this.sndState, this.sndEnable, this.sndLatch),
-      second: src(this.secState, this.secEnable, this.secLatch),
-      int1: src(this.int1State, this.int1Enable, this.int1Latch),
-      int2: src(this.int2State, this.int2Enable, this.int2Latch),
+      left: [...this.left],
+      right: [...this.right],
+      dacLeft: (this.soundConfig & DAC_LEFT) !== 0,
+      dacRight: (this.soundConfig & DAC_RIGHT) !== 0,
+      soundSource: (this.soundConfig >> 5) & 3,
+      sound: source(SOUND),
+      second: source(SECOND),
+      int1: source(INT1),
+      int2: source(INT2),
       tPerTick: this.tPerTick,
     };
   }
 
-  /** INT1 (Nick's VINT). Dave latches the falling edge of its input — the
-   *  line goes low at the end of a block that had VINT set. */
+  /** The level of INT1, which Nick's VINT drives. The external inputs are
+   *  "negative edge triggered" (Specification). */
   setInt1(high: boolean): void {
-    const prev = this.int1State;
-    this.int1State = high ? 1 : 0;
-    if (this.int1Enable && prev && !high) this.int1Latch = true;
+    if (high) {
+      this.inputs |= INT1;
+    } else if (this.inputs & INT1) {
+      this.inputs &= ~INT1;
+      this.latch(INT1);
+    }
   }
 
-  /** Advance Dave by `t` Z80 T-states. `mixAudio` false skips sample
-   *  accumulation (turbo) but keeps the timers and interrupts running. */
+  /** Set a source's latch, which only works while it is enabled. */
+  private latch(source: number): void { this.latches |= (this.enables & source) << 1; }
+
+  /** A timer source ran out: its flip-flop, which port 0xB4 shows, toggles, and
+   *  either edge of it sets the latch. */
+  private toggleTimer(source: number): void {
+    this.inputs ^= source;
+    this.latch(source);
+  }
+
+  /** Advance by `t` Z80 T-states. `mixAudio` false skips sample accumulation
+   *  (turbo) but keeps the sound state, timers and interrupts running. */
   advance(t: number, mixAudio: boolean): void {
-    this.tRemainder += t;
-    const per = this.tPerTick;
-    while (this.tRemainder >= per) {
-      this.tRemainder -= per;
-      this.tick(mixAudio);
+    while (t >= this.untilTick) {
+      if (mixAudio) this.accumulate(this.untilTick);
+      t -= this.untilTick;
+      this.untilTick = this.tPerTick;
+      this.tick();
     }
+    this.untilTick -= t;
+    if (mixAudio && t > 0) this.accumulate(t);
   }
 
-  /** One 250kHz Dave cycle. */
-  private tick(mixAudio: boolean): void {
-    // Polynomial counters run free; whichever one the noise channel uses is
-    // instead clocked by the noise channel's clock source (below).
-    if (--this.p4 < 0) this.p4 = POLY4.length - 1;
-    this.s4 = POLY4[this.p4];
-    if (--this.p5 < 0) this.p5 = POLY5.length - 1;
-    this.s5 = POLY5[this.p5];
-    const clockSrc = this.noiseClock === 0 ? this.clk31kState : this.out[this.noiseClock - 1];
-    const noiseEdge = clockSrc < this.noiseClockPrev;
-    this.noiseClockPrev = clockSrc;
-    if (!this.noiseIs7bit) {
-      if (--this.p7 < 0) this.p7 = POLY7.length - 1;
-      this.s7 = POLY7[this.p7];
-      if (noiseEdge) {
-        if (--this.pVL < 0) this.pVL = this.vlTable.length - 1;
-        this.sVL = this.vlTable[this.pVL];
-        this.noiseIn = this.sVL;
-        if (!this.noiseLowPass) this.noiseHeld = this.sVL;
-      }
-    } else {
-      if (noiseEdge) {
-        if (--this.p7 < 0) this.p7 = POLY7.length - 1;
-        this.s7 = POLY7[this.p7];
-        this.noiseIn = this.s7;
-        if (!this.noiseLowPass) this.noiseHeld = this.s7;
-      }
-      if (--this.pVL < 0) this.pVL = this.vlTable.length - 1;
-      this.sVL = this.vlTable[this.pVL];
-    }
+  /** One period of the 250 kHz clock, in the order the file's header gives. */
+  private tick(): void {
+    const { out, noiseControl, soundConfig, count, flipFlop } = this;
+    const fell = this.lastOut & ~out;
 
-    // Timebase and the tone dividers.
-    this.clk31k--;
-    this.clk1k--;
-    for (let ch = 0; ch < 3; ch++) this.phase[ch] -= this.run[ch];
+    // The 4- and 5-bit counters always run at 250 kHz. So does the 7-bit one,
+    // unless R6 bit 4 has given it to the noise channel in exchange for the
+    // variable-length one.
+    const swapped = (noiseControl & SWAP) !== 0;
+    this.poly4 = stepCounter(this.poly4, 4, 2);
+    this.poly5 = stepCounter(this.poly5, 5, 2);
+    if (swapped) this.stepLong();
+    else this.poly7 = stepCounter(this.poly7, 7, 5);
 
-    // The sound interrupt's source is read before anything reloads: the 1kHz
-    // or 50Hz divider, or a tone channel's divider, running out.
-    const kHz = this.clk1k < 0;
-    if (kHz) this.clk50--;
-    const src = this.sndSource;
-    const sndEvent = src === 0 ? kHz : src === 1 ? kHz && this.clk50 < 0 : this.phase[src - 2] < 0;
-    if (kHz) {
-      this.clk1k = 249;
-      if (this.clk50 < 0) {
-        this.clk50 = 19;
-        if (--this.clk1 < 0) {
-          this.clk1 = 49;
-          this.secState ^= 1;
-          if (this.secEnable) this.secLatch = true;
+    const soundSource = (soundConfig >> 5) & 3;
+    let next = 0;
+    for (let ch = 0; ch < 3; ch++) {
+      const control = this.toneControl[ch];
+      if (!(soundConfig & (1 << ch))) {
+        if (count[ch] > 0) {
+          count[ch]--;
+        } else {
+          // The specification has a divider of 0 giving 125 kHz, and it does
+          // here. The Additions report that real chips do not do it reliably.
+          count[ch] = this.divider[ch];
+          switch ((control >> 4) & 3) {
+            case 0: flipFlop[ch] ^= 1; break;
+            case 1: flipFlop[ch] = this.poly4 & 1; break;
+            case 2: flipFlop[ch] = this.poly5 & 1; break;
+            case 3: flipFlop[ch] = (swapped ? this.polyLong : this.poly7) & 1; break;
+          }
+          // The interrupt comes from the divider itself, before any effect.
+          if (soundSource === ch + 2) this.toggleTimer(SOUND);
         }
       }
+      // The filter clears the flip-flop itself, so a square wave filtered by a
+      // faster one starts each half cycle high: twice the frequency.
+      if ((control & HIGH_PASS) && (fell >> HIGH_PASS_BY[ch]) & 1) flipFlop[ch] = 0;
+      let bit = flipFlop[ch];
+      if (control & RING_MOD) bit ^= ((out >> RING_WITH[ch]) & 1) ^ 1;
+      next |= bit << ch;
     }
-    if (sndEvent) {
-      this.sndState ^= 1;
-      if (this.sndEnable) this.sndLatch = true;
+
+    // The noise counter steps on falling edges: of the 31.25 kHz clock, which is
+    // a square wave of eight ticks, or of a tone channel's output.
+    this.noisePhase = (this.noisePhase + 1) & 7;
+    const clock = noiseControl & 3;
+    const clocked = clock === 0 ? this.noisePhase === 0 : ((fell >> (clock - 1)) & 1) !== 0;
+    if (clocked) {
+      if (swapped) this.poly7 = stepCounter(this.poly7, 7, 5);
+      else this.stepLong();
     }
-    if (this.clk31k < 0) { this.clk31k = 3; this.clk31kState ^= 1; }
-
-    // The channel network, evaluated 3, 2, 1, 0 so each filter and ring
-    // modulator sees its source channel's state as ep128emu orders them.
-    const out = this.out, prev = this.prev;
-    prev[3] = out[3];
-    if (this.noiseLowPass && out[2] < prev[2]) this.noiseHeld = this.noiseIn;
-    if (this.noiseHighPass && out[0] < prev[0]) this.noiseHeld = 0;
-    out[3] = this.noiseRingMod ? this.noiseHeld ^ (out[1] ^ 1) : this.noiseHeld;
-
-    this.toneChannel(2, 3, 0);
-    this.toneChannel(1, 2, 3);
-    this.toneChannel(0, 1, 2);
-
-    if (!mixAudio) return;
-    let l = 0, r = 0;
-    if (this.dacLeft) l = this.left[0] << 2;
-    else for (let ch = 0; ch < 4; ch++) if (out[ch]) l += this.left[ch];
-    if (this.dacRight) r = this.right[0] << 2;
-    else for (let ch = 0; ch < 4; ch++) if (out[ch]) r += this.right[ch];
-    if (this.channels.on) {
-      // Each at its louder side; channel 0's volumes are the sample in DAC mode.
-      for (let ch = 0; ch < 4; ch++) {
-        const left = this.dacLeft ? (ch === 0 ? l : 0) : out[ch] ? this.left[ch] : 0;
-        const right = this.dacRight ? (ch === 0 ? r : 0) : out[ch] ? this.right[ch] : 0;
-        this.channels.add(ch, Math.max(left, right));
-      }
-      this.channels.weigh(1);
+    // The low pass filter takes the counter's output when tone 2 falls, instead
+    // of whenever the counter steps; the high pass one clears what was taken.
+    if (noiseControl & LOW_PASS ? (fell & 0x04) !== 0 : clocked) {
+      this.noiseBit = (swapped ? this.poly7 : this.polyLong) & 1;
     }
-    this.sumL += l;
-    this.sumR += r;
-    this.sumN++;
+    if ((noiseControl & HIGH_PASS) && (fell & 0x01)) this.noiseBit = 0;
+    let noise = this.noiseBit;
+    if (noiseControl & RING_MOD) noise ^= ((out >> 1) & 1) ^ 1;
+    next |= noise << NOISE;
+
+    this.lastOut = out;
+    if (next !== out) {
+      this.out = next;
+      this.updateLevels();
+    }
+    this.tickTimers(soundSource);
   }
 
-  /** Tone channel `ch`: its divider, distortion, a high-pass reset on the
-   *  falling edge of channel `hpFrom` and ring modulation by `rmFrom`. */
-  private toneChannel(ch: number, hpFrom: number, rmFrom: number): void {
-    const out = this.out, prev = this.prev;
-    prev[ch] = out[ch];
-    if (this.phase[ch] < 0) {
-      this.phase[ch] = this.freq[ch];
-      switch (this.src[ch]) {
-        case SRC_SQUARE: this.osc[ch] ^= 1; break;
-        case SRC_POLY4: this.osc[ch] = this.s4; break;
-        case SRC_POLY5: this.osc[ch] = this.s5; break;
-        case SRC_POLY7: this.osc[ch] = this.noiseIs7bit ? this.sVL : this.s7; break;
-      }
-    }
-    if (this.highPass[ch] && out[hpFrom] < prev[hpFrom]) this.osc[ch] = 0;
-    out[ch] = this.ringMod[ch] ? this.osc[ch] ^ (out[rmFrom] ^ 1) : this.osc[ch];
+  private stepLong(): void {
+    const length = (this.noiseControl >> 2) & 3;
+    this.polyLong = stepCounter(this.polyLong, LONG_BITS[length], LONG_TAP[length]);
   }
 
-  /** The mixer's PSG hook: the average output since the last sample, DC
-   *  blocked so a parked channel at full volume does not hold a level. */
+  private tickTimers(soundSource: number): void {
+    if (this.msCount-- > 0) return;
+    this.msCount = TICKS_PER_MS - 1;
+    if (soundSource === 0) this.toggleTimer(SOUND);
+    if (this.fiftiethCount-- > 0) return;
+    this.fiftiethCount = MS_PER_FIFTIETH - 1;
+    if (soundSource === 1) this.toggleTimer(SOUND);
+    if (this.secondCount-- > 0) return;
+    this.secondCount = FIFTIETHS_PER_SECOND - 1;
+    this.toggleTimer(SECOND);
+  }
+
+  // ── Output ───────────────────────────────────────────────────────────────
+
+  /**
+   * One side's contribution from channel `ch`. The channels take turns at the
+   * side's D/A converter, each giving its volume while its output is high and
+   * nothing while it is low. In D/A mode channel 0's volume is there for all
+   * four turns (Specification, R7-R15; Additions, "A7h port").
+   */
+  private sideLevel(volumes: Uint8Array, dac: boolean, ch: number): number {
+    if (dac) return ch === 0 ? volumes[0] * 4 : 0;
+    return (this.out >> ch) & 1 ? volumes[ch] : 0;
+  }
+
+  /** Work out both sides again after an output, volume or D/A mode changes. */
+  private updateLevels(): void {
+    const dacLeft = (this.soundConfig & DAC_LEFT) !== 0, dacRight = (this.soundConfig & DAC_RIGHT) !== 0;
+    let left = 0, right = 0;
+    for (let ch = 0; ch < 4; ch++) {
+      left += this.sideLevel(this.left, dacLeft, ch);
+      right += this.sideLevel(this.right, dacRight, ch);
+    }
+    this.leftNow = left;
+    this.rightNow = right;
+  }
+
+  /** The outputs stay as they are for `t` T-states. */
+  private accumulate(t: number): void {
+    this.leftArea += this.leftNow * t;
+    this.rightArea += this.rightNow * t;
+    this.duration += t;
+    const { channels } = this;
+    if (!channels.on) return;
+    const dacLeft = (this.soundConfig & DAC_LEFT) !== 0, dacRight = (this.soundConfig & DAC_RIGHT) !== 0;
+    for (let ch = 0; ch < 4; ch++) {
+      const both = this.sideLevel(this.left, dacLeft, ch) + this.sideLevel(this.right, dacRight, ch);
+      channels.add(ch, both / 2 * t);
+    }
+    channels.weigh(t);
+  }
+
+  private discardSample(): void {
+    this.leftArea = this.rightArea = this.duration = 0;
+    this.channels.discard();
+  }
+
+  /** The mixer's hook, once per host sample: the average output since the last.
+   *  The object returned is reused by the next call. */
   generateSampleStereo(): { left: number; right: number } {
-    const n = this.sumN || 1;
-    const l = this.sumL / (n * FULL_SCALE);
-    const r = this.sumR / (n * FULL_SCALE);
-    this.sumL = this.sumR = this.sumN = 0;
+    // No time since the last sample: the average is what is being put out now.
+    if (this.duration === 0) this.accumulate(1);
+    const { sample } = this;
+    const scale = 1 / (this.duration * FULL_SCALE);
+    sample.left = this.leftArea * scale;
+    sample.right = this.rightArea * scale;
+    this.level = Math.max(sample.left, sample.right);
     if (this.channels.on) this.channels.store(0, 1 / FULL_SCALE);
-    this.level = l > r ? l : r;
-    // Raw: the mixer's DC blocker centres it.
-    return { left: l, right: r };
+    this.discardSample();
+    return sample;
   }
 
-  // ── Snapshot state ──────────────────────────────────────────────────────
+  // ── Saved state ──────────────────────────────────────────────────────────
 
-  /** The counters, timebase, channel network, mixer settings, interrupt
-   *  sources and latches, and the I/O latches. Paging is the memory's. */
   saveState(w: StateWriter): void {
-    w.u32(this.p4); w.u32(this.p5); w.u32(this.p7); w.u32(this.pVL);
-    w.u8(this.s4); w.u8(this.s5); w.u8(this.s7); w.u8(this.sVL);
-    w.u8(VL_TABLES.indexOf(this.vlTable)); w.bool(this.noiseIs7bit);
-    w.i32(this.clk31k); w.u8(this.clk31kState); w.i32(this.clk1k); w.i32(this.clk50); w.i32(this.clk1);
-    w.f64(this.tRemainder); w.u8(this.tPerTick);
+    w.u8(STATE_VERSION);
     for (let ch = 0; ch < 3; ch++) {
-      w.i32(this.freq[ch]); w.i32(this.phase[ch]); w.u8(this.run[ch]); w.u8(this.osc[ch]);
-      w.u8(this.src[ch]); w.u8(this.highPass[ch]); w.u8(this.ringMod[ch]);
+      w.u16(this.divider[ch]);
+      w.u8(this.toneControl[ch]);
+      w.u16(this.count[ch]);
+      w.u8(this.flipFlop[ch]);
     }
-    w.raw(this.out); w.raw(this.prev);
-    w.u8(this.noiseClock); w.u8(this.noiseClockPrev); w.u8(this.noiseIn); w.u8(this.noiseHeld);
-    w.bool(this.noiseLowPass); w.bool(this.noiseHighPass); w.bool(this.noiseRingMod);
-    w.raw(this.left); w.raw(this.right); w.bool(this.dacLeft); w.bool(this.dacRight);
-    w.u8(this.sndSource);
-    w.u8(this.sndState); w.u8(this.secState); w.u8(this.int1State); w.u8(this.int2State);
-    w.bool(this.sndEnable); w.bool(this.secEnable); w.bool(this.int1Enable); w.bool(this.int2Enable);
-    w.bool(this.sndLatch); w.bool(this.secLatch); w.bool(this.int1Latch); w.bool(this.int2Latch);
-    w.u8(this.keyboardRow); w.u8(this.remote); w.u8(this.waitMode);
+    w.u8(this.noiseControl);
+    w.u8(this.soundConfig);
+    w.raw(this.left);
+    w.raw(this.right);
+    w.u8(this.poly4);
+    w.u8(this.poly5);
+    w.u8(this.poly7);
+    w.u32(this.polyLong);
+    w.u8(this.noisePhase);
+    w.u8(this.noiseBit);
+    w.u8(this.out);
+    w.u8(this.lastOut);
+    w.f64(this.untilTick);
+    w.u8(this.tPerTick);
+    w.u8(this.msCount);
+    w.u8(this.fiftiethCount);
+    w.u8(this.secondCount);
+    w.u8(this.enables);
+    w.u8(this.inputs);
+    w.u8(this.latches);
+    w.u8(this.keyboardRow);
+    w.u8(this.remote);
+    w.u8(this.waitMode);
   }
 
-  /** Restore {@link saveState}. The machine re-reads `waitMode` itself. */
   loadState(r: StateReader): void {
-    this.p4 = r.u32(); this.p5 = r.u32(); this.p7 = r.u32(); this.pVL = r.u32();
-    this.s4 = r.u8(); this.s5 = r.u8(); this.s7 = r.u8(); this.sVL = r.u8();
-    const vl = VL_TABLES[r.u8()];
-    if (!vl) throw new Error('Snapshot is corrupt (Dave noise counter)');
-    this.vlTable = vl; this.noiseIs7bit = r.bool();
-    this.clk31k = r.i32(); this.clk31kState = r.u8(); this.clk1k = r.i32(); this.clk50 = r.i32(); this.clk1 = r.i32();
-    this.tRemainder = r.f64(); this.tPerTick = r.u8() === 24 ? 24 : 16;
-    for (let ch = 0; ch < 3; ch++) {
-      this.freq[ch] = r.i32(); this.phase[ch] = r.i32(); this.run[ch] = r.u8(); this.osc[ch] = r.u8();
-      this.src[ch] = r.u8() & 3; this.highPass[ch] = r.u8(); this.ringMod[ch] = r.u8();
+    if (r.remaining === UNVERSIONED_STATE_LENGTH) {
+      this.loadUnversioned(r);
+    } else {
+      const version = r.u8();
+      if (version !== STATE_VERSION) throw new Error(`Unknown Dave state version ${version}`);
+      for (let ch = 0; ch < 3; ch++) {
+        this.divider[ch] = r.u16() & 0xFFF;
+        this.toneControl[ch] = r.u8() & 0xF0;
+        this.count[ch] = r.u16() & 0xFFF;
+        this.flipFlop[ch] = r.u8() & 1;
+      }
+      this.noiseControl = r.u8();
+      this.soundConfig = r.u8();
+      r.rawInto(this.left);
+      r.rawInto(this.right);
+      this.poly4 = r.u8();
+      this.poly5 = r.u8();
+      this.poly7 = r.u8();
+      this.polyLong = r.u32();
+      this.noisePhase = r.u8() & 7;
+      this.noiseBit = r.u8() & 1;
+      this.out = r.u8() & 0x0F;
+      this.lastOut = r.u8() & 0x0F;
+      this.untilTick = r.f64();
+      this.tPerTick = r.u8();
+      this.msCount = r.u8();
+      this.fiftiethCount = r.u8();
+      this.secondCount = r.u8();
+      this.enables = r.u8() & INPUTS;
+      this.inputs = r.u8() & INPUTS;
+      this.latches = r.u8();
+      this.keyboardRow = r.u8() & 0x0F;
+      this.remote = r.u8() & 3;
+      this.waitMode = r.u8() & 3;
     }
-    r.rawInto(this.out); r.rawInto(this.prev);
-    this.noiseClock = r.u8() & 3; this.noiseClockPrev = r.u8(); this.noiseIn = r.u8(); this.noiseHeld = r.u8();
-    this.noiseLowPass = r.bool(); this.noiseHighPass = r.bool(); this.noiseRingMod = r.bool();
-    r.rawInto(this.left); r.rawInto(this.right); this.dacLeft = r.bool(); this.dacRight = r.bool();
-    this.sndSource = r.u8() & 3;
-    this.sndState = r.u8(); this.secState = r.u8(); this.int1State = r.u8(); this.int2State = r.u8();
-    this.sndEnable = r.bool(); this.secEnable = r.bool(); this.int1Enable = r.bool(); this.int2Enable = r.bool();
-    this.sndLatch = r.bool(); this.secLatch = r.bool(); this.int1Latch = r.bool(); this.int2Latch = r.bool();
-    this.keyboardRow = r.u8() & 0x0F; this.remote = r.u8() & 3; this.waitMode = r.u8() & 3;
-    this.pVL %= this.vlTable.length;
-    this.sumL = this.sumR = this.sumN = 0;
-    this.level = 0;
+    this.settleLoadedState();
   }
 
-  /** The mixer's sample-rate hook — Dave's averaging needs nothing. */
+  /** The section older snapshots have. It kept places in tables of noise in
+   *  place of the counters, so the counters start again. */
+  private loadUnversioned(r: StateReader): void {
+    for (let i = 0; i < 20; i++) r.u8();                   // noise table places and outputs
+    this.poly4 = this.poly5 = this.poly7 = this.polyLong = -1;
+    let noise = (r.u8() & 3) << 2;
+    if (r.bool()) noise |= SWAP;
+    const clockLeft = r.i32() & 3;                         // ticks before the 31.25 kHz clock toggles
+    this.noisePhase = (r.bool() ? 7 : 3) - clockLeft;
+    this.msCount = r.i32();
+    this.fiftiethCount = r.i32();
+    this.secondCount = r.i32();
+    const partTick = r.f64();
+    this.tPerTick = r.u8();
+    this.untilTick = this.tPerTick - partTick;
+    let config = 0;
+    for (let ch = 0; ch < 3; ch++) {
+      this.divider[ch] = r.i32() & 0xFFF;
+      this.count[ch] = r.i32();
+      if (!r.bool()) config |= 1 << ch;
+      this.flipFlop[ch] = r.u8() & 1;
+      let control = (r.u8() & 3) << 4;
+      if (r.bool()) control |= HIGH_PASS;
+      if (r.bool()) control |= RING_MOD;
+      this.toneControl[ch] = control;
+    }
+    this.out = this.lastOut = 0;
+    for (let ch = 0; ch < 4; ch++) if (r.bool()) this.out |= 1 << ch;
+    for (let ch = 0; ch < 4; ch++) if (r.bool()) this.lastOut |= 1 << ch;
+    noise |= r.u8() & 3;
+    r.u8();                                                // the noise clock's last level
+    r.u8();                                                // the counter's output
+    this.noiseBit = r.u8() & 1;
+    if (r.bool()) noise |= LOW_PASS;
+    if (r.bool()) noise |= HIGH_PASS;
+    if (r.bool()) noise |= RING_MOD;
+    this.noiseControl = noise;
+    r.rawInto(this.left);
+    r.rawInto(this.right);
+    if (r.bool()) config |= DAC_LEFT;
+    if (r.bool()) config |= DAC_RIGHT;
+    this.soundConfig = config | ((r.u8() & 3) << 5);
+    this.inputs = this.enables = this.latches = 0;
+    for (let i = 0; i < 4; i++) if (r.bool()) this.inputs |= 1 << (i * 2);
+    for (let i = 0; i < 4; i++) if (r.bool()) this.enables |= 1 << (i * 2);
+    for (let i = 0; i < 4; i++) if (r.bool()) this.latches |= 2 << (i * 2);
+    this.keyboardRow = r.u8() & 0x0F;
+    this.remote = r.u8() & 3;
+    this.waitMode = r.u8() & 3;
+  }
+
+  /** Bring what was loaded within what the chip can hold, so a damaged file
+   *  cannot stop a counter, and work out what follows from it. */
+  private settleLoadedState(): void {
+    this.tPerTick = this.tPerTick === 24 ? 24 : 16;
+    if (!(this.untilTick > 0 && this.untilTick <= 24)) this.untilTick = this.tPerTick;
+    this.poly4 = counterState(this.poly4, 4);
+    this.poly5 = counterState(this.poly5, 5);
+    this.poly7 = counterState(this.poly7, 7);
+    this.polyLong = counterState(this.polyLong, LONG_BITS[(this.noiseControl >> 2) & 3]);
+    this.msCount = Math.min(Math.max(this.msCount, 0), TICKS_PER_MS - 1);
+    this.fiftiethCount = Math.min(Math.max(this.fiftiethCount, 0), MS_PER_FIFTIETH - 1);
+    this.secondCount = Math.min(Math.max(this.secondCount, 0), FIFTIETHS_PER_SECOND - 1);
+    this.latches &= this.enables << 1;
+    for (let ch = 0; ch < 4; ch++) {
+      this.left[ch] &= 0x3F;
+      this.right[ch] &= 0x3F;
+    }
+    this.updateLevels();
+    this.discardSample();
+  }
+
+  /** The mixer's sample-rate hook: the averaging needs nothing. */
   setSampleRate(_rate: number): void { /* sample-rate independent */ }
 }
