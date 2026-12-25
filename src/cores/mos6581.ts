@@ -25,24 +25,33 @@
  * voice 3's oscillator and envelope moving for readback, cheaply.
  *
  * The filter follows envyplayer's 6581 model: a trapezoidal state-variable
- * filter run twice per output sample, its cutoff taken from a measured 6581
- * curve (sigmoid, with the DAC discontinuity at FC 1024) and pushed up by the
- * filter's own input (the 6581's VCR nonlinearity), resonance as 1/Q =
- * (15 - res) / 8, and the integrators soft-clipped as the op-amps saturate.
- * The voices carry a DC level that the volume register scales, so writing the
+ * filter run twice per output sample, its cutoff taken from the average curve
+ * of 22 measured 6581s (sigmoid; see `F0_POINTS`) and pushed up by the
+ * filter's own input (the 6581's VCR nonlinearity), its resonance taken from
+ * the chip's die (see `DAMPING_6581`), and the integrators soft-clipped as the
+ * op-amps saturate, at a rate that follows the cutoff. Every voice, silent or
+ * not, adds a constant DC level that the volume register scales, so writing the
  * volume alone is audible — the 6581 effect sampled-sound players rely on.
+ * Through the filter it takes up headroom, so silent voices routed there quieten
+ * the playing one, as on the real chip.
  */
 
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
-/** Measured 6581 filter cutoff (FC register value → Hz), interpolated below. */
+/**
+ * The 6581's filter cutoff (FC register value → Hz), interpolated below: the
+ * average of 22 real chips, measured by grue's SID chip test
+ * (https://voidhole.com/~grue/sidtest/vsid.html, "6581 average (22 chips)").
+ * White noise goes through the low-pass and the high-pass at one FC, and the
+ * cutoff is where the two spectra cross. The published points stop at FC 1408
+ * because the curve passes 20 kHz before the next one, so it is held there.
+ * Real chips differ widely: 1 kHz takes anything from FC 45 to FC 1165.
+ */
 const F0_POINTS: readonly [number, number][] = [
-  [0, 220], [128, 230], [256, 250], [384, 300], [512, 420], [640, 780], [768, 1600],
-  [832, 2300], [896, 3200], [960, 4300], [992, 5000], [1008, 5400], [1016, 5700],
-  [1023, 6000], [1024, 4600], [1032, 4800], [1056, 5300], [1088, 5800], [1120, 6600],
-  [1152, 7600], [1280, 11000], [1408, 14000], [1536, 16000], [1664, 17000], [1792, 18000],
-  [2047, 18000],
+  [0, 391], [128, 446], [256, 564], [384, 718], [512, 787], [640, 1612], [768, 2912],
+  [896, 5757], [1024, 7679], [1152, 11520], [1280, 15737], [1408, 18794], [1536, 20000],
+  [2047, 20000],
 ];
 
 const F0_TABLE = new Float64Array(2048);
@@ -57,15 +66,31 @@ const F0_TABLE = new Float64Array(2048);
 }
 
 /**
- * The 8580's filter cutoff: close to a straight line from nothing to about
- * 12.5 kHz (the later chip's integrators are not the 6581's voltage-controlled
- * resistors, so no sigmoid, no break at FC 1024), after reSID's curve for it.
+ * The 8580's filter cutoff: a straight line (the later chip's integrators are
+ * not the 6581's voltage-controlled resistors, so no sigmoid). It runs through
+ * the average of the ten 8580R5s that grue's SID chip test gives figures for
+ * (https://voidhole.com/~grue/sidtest/chips.html): 881 Hz at FC 128 and
+ * 13.55 kHz at FC 2047. FC 0 turns every cutoff transistor off, so the filter all
+ * but stops there; what a real chip still lets through is `LEAK_8580`.
  */
 const F0_POINTS_8580: readonly [number, number][] = [
-  [0, 0], [128, 800], [256, 1600], [384, 2500], [512, 3300], [640, 4100], [768, 4800],
-  [896, 5600], [1024, 6500], [1152, 7500], [1280, 8400], [1408, 9200], [1536, 9800],
-  [1664, 10500], [1792, 11000], [1920, 11700], [2047, 12500],
+  [0, 1], [128, 881], [2047, 13550],
 ];
+
+/**
+ * The 8580's filter damping (1/Q) at each resonance setting, from the sizes of
+ * the resonance transistors on its die, as measured by the same site
+ * (https://voidhole.com/~grue/sidtest/circuit8580.html).
+ */
+const DAMPING_8580: readonly number[] = [
+  1.59, 1.45, 1.28, 1.22, 1.15, 1.05, 0.93, 0.88,
+  0.81, 0.74, 0.66, 0.62, 0.57, 0.52, 0.46, 0.44,
+];
+
+/** What the 8580's low-pass lets through however low the cutoff, as a share of
+ *  its input. Set against a recording of a real 8580R5 playing a bass through
+ *  the filter at FC 0. */
+const LEAK_8580 = -0.03;
 
 const F0_TABLE_8580 = new Float64Array(2048);
 {
@@ -78,11 +103,32 @@ const F0_TABLE_8580 = new Float64Array(2048);
   }
 }
 
+/**
+ * The 6581's filter damping (1/Q) at each resonance setting. Each bit of the
+ * register that is off lets in one feedback transistor; these are their sizes
+ * against the summer's own, measured on the die by the same site
+ * (https://voidhole.com/~grue/sidtest/circuit.html).
+ *
+ * With every bit on that leaves no damping at all, but the op-amps' gain is
+ * finite and the real filter does not ring for ever. `LEAST_DAMPING` is what is
+ * left, set against recordings of three real 6581s playing at resonance 15; the
+ * settings between are spread over the rest of the range.
+ */
+const LEAST_DAMPING = 0.6;
+const FEEDBACK_6581 = [0.13, 0.25, 0.48, 0.95];
+const DAMPING_6581: readonly number[] = Array.from({ length: 16 }, (_, res) => {
+  const all = FEEDBACK_6581.reduce((sum, size) => sum + size, 0);
+  const on = FEEDBACK_6581.reduce((sum, size, bit) => (res >> bit & 1 ? sum : sum + size), 0);
+  return LEAST_DAMPING + (all - LEAST_DAMPING) * on / all;
+});
+
 /** How far the filter input moves the cutoff, in FC steps per unit of input
- *  (one voice at full swing). */
+ *  (one voice at full swing). The figure is from cRSID by Hermit (Mihaly
+ *  Horvath), who allows any use of it and asks to be named. */
 const CUTOFF_MODULATION = 52.5;
-/** Where the filter integrators saturate, in the same units. */
-const FILTER_SAT = 1;
+/** Where the filter integrators saturate, in the same units, set against the
+ *  same recordings. */
+const FILTER_SAT = 0.5;
 
 /** Envelope rate periods in clocks, indexed by the 4-bit ADSR value. Attack
  *  steps once per period; decay and release once per period times the
@@ -104,10 +150,12 @@ function expPeriodFor(level: number): number {
 }
 
 const SAMPLE_BUFFER = 4096;
-/** The voices' DC level, in waveform units, scaled by envelope and volume. */
-const VOICE_DC = -0x380;
-/** A fixed DC level at the mixer input, scaled only by the volume. */
-const MIXER_DC = 0.18;
+/** The 6581's DC level: a constant every connected voice adds, silent or not,
+ *  as a share of one voice's full swing. Set by what silent voices cost: two of
+ *  them routed into the filter take 1.0, 2.8 and 3.6 dB off a playing one on the
+ *  three real chips measured (https://voidhole.com/~grue/sidtest/model.html),
+ *  and 2 to 3 dB here. */
+const VOICE_DC = 0.3;
 /** Mixer output per unit of voice swing: three loud voices stay inside ±1. */
 const OUTPUT_GAIN = 0.32;
 /** One voice at full envelope and full waveform swing. */
@@ -117,32 +165,33 @@ const VOICE_FULL = 2048 * 255;
 export type SidModel = '6581' | '8580';
 
 /**
- * What differs between the two chips here. The 6581's voices sit on a large
- * DC level and its mixer adds more, which the volume register scales (so a
- * program can play samples through volume alone); its filter's cutoff is a
- * measured S-curve that the filter's own input pushes up, its resonance runs
- * out to self-oscillation, and its op-amps saturate. The 8580 is centred,
- * linear and quieter in the volume register: no DC, a straight cutoff curve,
- * no input dependence, and a gentle resonance (1/Q from 1.41 to 0.59).
+ * What differs between the two chips here. The 6581's voices each add a large
+ * DC level, which the volume register scales (so a program can play samples
+ * through volume alone); its filter's cutoff is a measured S-curve that never
+ * goes below a few hundred Hz and that the filter's own input pushes up, its
+ * 1/Q runs from 1.81 to 0.6, and its op-amps saturate. The 8580 is centred,
+ * linear and quieter in the volume register: no DC, a straight cutoff curve
+ * from zero, no input dependence, and 1/Q from 1.59 to 0.44.
  */
 interface SidTuning {
   readonly f0: Float64Array;
   readonly voiceDc: number;
-  readonly mixerDc: number;
   readonly cutoffMod: number;
   /** Where the integrators soft-clip; 0 leaves them linear. */
   readonly sat: number;
+  /** How much of its input the low-pass lets straight through. */
+  readonly leak: number;
   readonly damping: (res: number) => number;
 }
 
 const TUNING: Readonly<Record<SidModel, SidTuning>> = {
   '6581': {
-    f0: F0_TABLE, voiceDc: VOICE_DC, mixerDc: MIXER_DC, cutoffMod: CUTOFF_MODULATION, sat: FILTER_SAT,
-    damping: res => (15 - res) / 8,
+    f0: F0_TABLE, voiceDc: VOICE_DC, cutoffMod: CUTOFF_MODULATION, sat: FILTER_SAT, leak: 0,
+    damping: res => DAMPING_6581[res],
   },
   '8580': {
-    f0: F0_TABLE_8580, voiceDc: 0, mixerDc: 0, cutoffMod: 0, sat: 0,
-    damping: res => 1 / (0.707 + res / 15),
+    f0: F0_TABLE_8580, voiceDc: 0, cutoffMod: 0, sat: 0, leak: LEAK_8580,
+    damping: res => DAMPING_8580[res],
   },
 };
 
@@ -468,10 +517,9 @@ export class Mos6581 {
       if ((v1.control & 0x02) !== 0 && v0.msbRose) v1.acc = 0;
       if ((v2.control & 0x02) !== 0 && v1.msbRose) v2.acc = 0;
 
-      const dc = this.tune.voiceDc;
-      const o0 = (v0.wave(v2.acc) - 0x800 + dc) * e0;
-      const o1 = (v1.wave(v0.acc) - 0x800 + dc) * e1;
-      const o2 = (v2.wave(v1.acc) - 0x800 + dc) * e2;
+      const o0 = (v0.wave(v2.acc) - 0x800) * e0;
+      const o1 = (v1.wave(v0.acc) - 0x800) * e1;
+      const o2 = (v2.wave(v1.acc) - 0x800) * e2;
       if ((route & 1) !== 0) filt += o0; else direct += o0;
       if ((route & 2) !== 0) filt += o1; else direct += o1;
       if ((route & 4) !== 0) filt += o2; else if (!voice3Off) direct += o2;
@@ -488,6 +536,10 @@ export class Mos6581 {
     const count = this.sumCount || 1;
     const filtIn = this.sumFilt / count / VOICE_FULL;
     const direct = this.sumDirect / count / VOICE_FULL;
+    const dc = this.tune.voiceDc;
+    const route = this.resFilt & 7;
+    const voice3Off = (this.modeVol & 0x80) !== 0 && (route & 4) === 0;
+    const routed = (route & 1) + (route >> 1 & 1) + (route >> 2);
     this.sumFilt = this.sumDirect = 0;
     this.sumCount = 0;
 
@@ -501,10 +553,12 @@ export class Mos6581 {
     const a1 = 1 / (1 + g * (g + k));
     const a2 = g * a1;
     const a3 = g * a2;
-    const filtered = this.filter(this.main, filtIn, a1, a2, a3);
+    // How far an integrator moves in one step at this cutoff (see `filter`).
+    const pull = 2 * g / (1 + g);
+    const filtered = this.filter(this.main, filtIn + routed * dc, a1, a2, a3, pull);
 
     const volume = (this.modeVol & 0x0F) / 15;
-    const out = (filtered + direct + tune.mixerDc) * volume * OUTPUT_GAIN;
+    const out = (filtered + direct + (3 - routed - (voice3Off ? 1 : 0)) * dc) * volume * OUTPUT_GAIN;
     if (this.sampleCount === SAMPLE_BUFFER) {
       this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
       this.sampleCount--;
@@ -514,38 +568,41 @@ export class Mos6581 {
     this.sampleCount++;
 
     if (!this.channels.on) return;
-    const voice3Off = (this.modeVol & 0x80) !== 0 && (this.resFilt & 4) === 0;
     for (let i = 0; i < 3; i++) {
-      const level = this.voiceSum[i] / count / VOICE_FULL;
-      const heard = (this.resFilt & (1 << i)) !== 0 ? this.filter(this.voiceFilter[i], level, a1, a2, a3)
+      const level = this.voiceSum[i] / count / VOICE_FULL + dc;
+      const heard = (this.resFilt & (1 << i)) !== 0 ? this.filter(this.voiceFilter[i], level, a1, a2, a3, pull)
         : i === 2 && voice3Off ? 0 : level;
-      // The mixer's DC is shared out, so sound played on the volume shows too.
-      this.channels.add(i, (heard + tune.mixerDc / 3) * volume);
+      this.channels.add(i, heard * volume);
     }
     this.channels.weigh(1);
     this.channels.store(slot, OUTPUT_GAIN);
     this.voiceSum.fill(0);
   }
 
-  /** Run one sample through a filter, twice over, and mix the modes selected. */
-  private filter(state: FilterState, input: number, a1: number, a2: number, a3: number): number {
-    const { sat } = this.tune;
+  /** Run one sample through a filter, twice over, and mix the modes selected.
+   *  An overdriven integrator is drawn back to the level its op-amp can reach at
+   *  the speed the cutoff sets (`pull`), as it charges. Clipping it outright on
+   *  every step would drain it faster than a low cutoff fills it, and take the
+   *  bass away. */
+  private filter(state: FilterState, input: number, a1: number, a2: number, a3: number, pull: number): number {
+    const { sat, leak } = this.tune;
     let v1 = 0, v2 = 0;
     for (let os = 0; os < 2; os++) {
       const v3 = input - state.ic2;
       v1 = a1 * state.ic1 + a2 * v3;
       v2 = state.ic2 + a2 * state.ic1 + a3 * v3;
+      let x = 2 * v1 - state.ic1;
+      let y = 2 * v2 - state.ic2;
       if (sat > 0) {
-        state.ic1 = sat * Math.tanh((2 * v1 - state.ic1) / sat);
-        state.ic2 = sat * Math.tanh((2 * v2 - state.ic2) / sat);
-      } else {
-        state.ic1 = 2 * v1 - state.ic1;
-        state.ic2 = 2 * v2 - state.ic2;
+        x -= pull * (x - sat * Math.tanh(x / sat));
+        y -= pull * (y - sat * Math.tanh(y / sat));
       }
+      state.ic1 = x;
+      state.ic2 = y;
     }
     const mode = this.modeVol;
     let filtered = 0;
-    if ((mode & 0x10) !== 0) filtered += v2;
+    if ((mode & 0x10) !== 0) filtered += v2 + leak * input;
     if ((mode & 0x20) !== 0) filtered += v1;
     if ((mode & 0x40) !== 0) filtered += input - this.filterK * v1 - v2;
     return filtered;
