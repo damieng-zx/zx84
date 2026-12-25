@@ -64,6 +64,12 @@ interface TapeRomMap {
   readonly eLine: number;
   /** ZX81 programs carry a name; the ZX80 LOADs whatever comes next. */
   readonly named: boolean;
+  /** The page of the character set, which start-up puts in I for the ULA. */
+  readonly charPage: number;
+  /** The machine stack while LOAD, typed at the prompt, runs: the words from
+   *  the top of RAM down. The first is start-up's end marker for the GOSUB
+   *  stack, whose high byte RETURN looks for. */
+  readonly stack: readonly number[];
   /** Byte sequences identifying the stock routines, so a replaced ROM is
    *  never trapped. */
   readonly signature: readonly (readonly [number, readonly number[]])[];
@@ -78,6 +84,8 @@ const ZX81_TAPE: TapeRomMap = {
   base: 0x4009,      // VERSN
   eLine: 0x4014,
   named: true,
+  charPage: 0x1e,           // LD I,A at $03F4
+  stack: [0x3e00, 0x0676],  // marker ($03E9); the return from CALL LINE-RUN at $0673
   signature: [
     [0x0340, [0xcd, 0xa8, 0x03, 0xcb, 0x12, 0xcb, 0x0a, 0xcd, 0x4c, 0x03]],
     [0x0364, [0x62, 0x6b, 0xcd, 0x4c, 0x03]],
@@ -95,6 +103,8 @@ const ZX80_TAPE: TapeRomMap = {
   base: 0x4000,
   eLine: 0x400a,
   named: false,
+  charPage: 0x0e,           // LD I,A at $026F
+  stack: [0x3f00],          // marker (PUSH AF at $026C); LOAD has dropped its return address
   signature: [
     [0x01b6, [0xd1, 0x11, 0xcb, 0x12]],
     [0x01f8, [0x23, 0xeb, 0x2a, 0x0a, 0x40, 0x37, 0xed, 0x52, 0xeb, 0xd0, 0xe1, 0xc3, 0x83, 0x02]],
@@ -330,10 +340,12 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
 
   loadROM(data: Uint8Array): void {
     this.memory.loadROM(data);
-    const map = this.zx81Class ? ZX81_TAPE : ZX80_TAPE;
+    const map = this.romMap;
     const stock = map.signature.every(([addr, bytes]) => bytes.every((b, i) => data[addr + i] === b));
     this.tapeRom = stock ? map : null;
   }
+
+  private get romMap(): TapeRomMap { return this.zx81Class ? ZX81_TAPE : ZX80_TAPE; }
 
   /** True while the ROM's LOAD is waiting for a tape signal: a program mounted
    *  now is what the user is playing into it. */
@@ -392,11 +404,43 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
       this.tapeStatus(`${program.name || 'Program'} needs 16KB RAM`);
       return false;
     }
-    for (let i = 0; i < program.data.length; i++) this.memory.writeByte(map.base + i, program.data[i]);
-    this.cpu.pc = map.resume;
+    this.finishLoad(map, program.data, map.base);
     this.lastTapeStatus = '';
     this.tapeStatus(map.named ? `Loaded "${program.name}" (${program.data.length} bytes)` : `Loaded program (${program.data.length} bytes)`);
     return true;
+  }
+
+  /** The end of LOAD: the image is in RAM and the end test goes to `resume`. */
+  private finishLoad(map: TapeRomMap, data: Uint8Array, address: number): void {
+    this.memory.loadRamImage(data, address);
+    this.cpu.pc = map.resume;
+  }
+
+  /**
+   * Take the machine from reset to where a LOAD typed at the prompt stands:
+   * what the ROM's start-up and the command line have set by then and later
+   * code reads. The rest is as reset leaves it: interrupts and the NMI
+   * generator off (LOAD runs in FAST) and RAM zero, as after the RAM test.
+   */
+  private enterLoad(map: TapeRomMap): void {
+    const { cpu, memory } = this;
+    const ramTop = 0x4000 + memory.ramSize;   // where the ROM's RAM test ends
+    cpu.i = map.charPage;
+    cpu.im = 1;
+    cpu.iy = 0x4000;                          // the system variables, as (IY+n)
+    cpu.sp = ramTop;
+    for (const word of map.stack) {
+      cpu.sp -= 2;
+      this.write16(cpu.sp, word);
+    }
+    // The ZX80's system variables are all in the tape image. The ZX81's image
+    // starts at VERSN, so those below it are the running machine's own.
+    if (!this.zx81Class) return;
+    memory.writeByte(0x4000, 0xff);           // ERR_NR: no error, carry on
+    memory.writeByte(0x4001, 0x80);           // FLAGS: bit 7, running not checking syntax
+    this.write16(0x4002, cpu.sp);             // ERR_SP: where an error report unwinds to
+    this.write16(0x4004, ramTop);             // RAMTOP
+    this.write16(0x4007, 0xfffe);             // PPC: -2, a line typed without a number
   }
 
   /**
@@ -508,6 +552,8 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
     };
   }
 
+  /** Start a program image as if the ROM's own LOAD had just read it. Nothing
+   *  here depends on the ROM being the stock one the tape traps need. */
   loadProgram(data: Uint8Array, address: number): void {
     this.stop();
     // Mounting a program is not a power cycle from the user's point of view:
@@ -515,15 +561,10 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
     const saved = this.lastSave;
     this.reset();
     this.lastSave = saved;
-    this.memory.loadRamImage(data, address);
-    this.cpu.iy = 0x4000;
-    this.cpu.i = this.model === 'zx80' ? 0x0e : 0x1e;
-    if (this.zx81Class) {
-      this.prepareZx81LoadedProgram();
-    } else {
-      this.cpu.sp = this.memory.has16kExpansion ? 0x7ffc : 0x43fc;
-      this.cpu.pc = 0x0283;
-    }
+    this.enterLoad(this.romMap);
+    // The image goes in last, as from tape: one that reaches the top of RAM
+    // replaces the stack, and the ROM returns through the program's own words.
+    this.finishLoad(this.romMap, data, address);
     this.renderCurrentVideo();
     this.needsDisplay = true;
     // Browser loads resume the live frame loop; the headless MCP deliberately
@@ -531,57 +572,13 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
     if (this.display) void this.start();
   }
 
-  /** Restore the CPU and the nine RAM bytes omitted from a ZX81 .p image.
-   *
-   * A real LOAD resumes at SLOW/FAST ($0207) after LOAD/SAVE has discarded its
-   * own return address. The remaining stack returns through $0676 into the
-   * BASIC next-line path. These values are the stable post-LOAD state recorded
-   * by sz81; without them the first RET lands at $0000 and RAM-CHECK erases the
-   * program a few frames later. */
-  private prepareZx81LoadedProgram(): void {
-    const expanded = this.memory.has16kExpansion;
-    const ramTop = expanded ? 0x8000 : 0x4400;
-    const sp = ramTop - 4;
-
-    this.cpu.a = 0x0b; this.cpu.f = 0x00;
-    this.cpu.b = 0x00; this.cpu.c = 0x02;
-    this.cpu.d = expanded ? 0x43 : 0x40; this.cpu.e = 0x9b;
-    this.cpu.h = expanded ? 0x43 : 0x40; this.cpu.l = 0x99;
-    this.cpu.a_ = expanded ? 0xec : 0xf8; this.cpu.f_ = 0xa9;
-    this.cpu.b_ = expanded ? 0x81 : 0x00; this.cpu.c_ = expanded ? 0x02 : 0x00;
-    this.cpu.d_ = 0x00; this.cpu.e_ = 0x2b;
-    this.cpu.h_ = 0x00; this.cpu.l_ = 0x00;
-    this.cpu.ix = 0x0281;
-    this.cpu.iy = 0x4000;
-    this.cpu.i = 0x1e;
-    this.cpu.r = 0xdd;
-    this.cpu.sp = sp;
-    this.cpu.pc = 0x0207;
-    this.cpu.iff1 = false;
-    this.cpu.iff2 = false;
-    // sz81's internal value 2 denotes Z80 interrupt mode 1. Our Z80 core
-    // uses the conventional 0/1/2 values, so translate it rather than
-    // copying the emulator-internal representation literally.
-    this.cpu.im = 1;
-
-    // ERR_NR, FLAGS, ERR_SP, RAMTOP, MODE, PPC — not present in .p files,
-    // whose first byte maps to VERSN at $4009.
-    const prefix = [0xff, 0x80, sp & 0xff, sp >> 8, ramTop & 0xff, ramTop >> 8, 0x00, 0xfe, 0xff];
-    for (let i = 0; i < prefix.length; i++) this.memory.writeByte(0x4000 + i, prefix[i]);
-
-    // Return to the ROM's post-command next-line path, followed by its normal
-    // stack sentinel. Little-endian words: $0676, $3E00.
-    this.memory.writeByte(sp + 0, 0x76);
-    this.memory.writeByte(sp + 1, 0x06);
-    this.memory.writeByte(sp + 2, 0x00);
-    this.memory.writeByte(sp + 3, 0x3e);
-    this.nmiEnabled = false;
-    this.memotechMode = 0;
-    this.quickSilvaMode = false;
-  }
-
   private read16(addr: number): number {
     return this.memory.readByte(addr) | (this.memory.readByte(addr + 1) << 8);
+  }
+
+  private write16(addr: number, value: number): void {
+    this.memory.writeByte(addr, value & 0xff);
+    this.memory.writeByte(addr + 1, value >> 8);
   }
 
   reset(): void {
@@ -591,6 +588,10 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
     this.keyboard.reset();
     this.lastSave = null;
     this.nmiEnabled = false;
+    // Neither hi-res board shows its picture until software selects it.
+    this.memotechMode = 0;
+    this.quickSilvaMode = false;
+    this.displayFetched = false;
     this.vsync = false;
     this.micRecorder.reset();
     this.ay.reset();
