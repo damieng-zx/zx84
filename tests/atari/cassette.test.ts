@@ -325,8 +325,9 @@ describe('atari disk drive models', () => {
     try {
       setDcb(xf, 0x31, 1, 0x4e, 0x4000, 12);
       expect(callSio(xf)).toBe(0x01);
-      // The XF551 always reports a zero step rate and an active drive.
-      expect([...xf.memory.readBlock(0x4000, 12)]).toEqual([40, 0, 0, 18, 0, 4, 1, 0, 1, 0, 0, 0]);
+      // Altirra Hardware Reference Manual, table 80. The drive cannot tell how
+      // many sides a double-density disk uses and says two (its table 47).
+      expect([...xf.memory.readBlock(0x4000, 12)]).toEqual([40, 0, 0, 18, 1, 4, 1, 0, 0x01, 0x41, 0, 0]);
       setDcb(d1050, 0x31, 1, 0x4e, 0x4000, 12);
       expect(callSio(d1050)).toBe(0x8b);
     } finally {
@@ -353,11 +354,49 @@ describe('atari disk drive models', () => {
     return [...m.memory.readBlock(0x4000, 12)];
   }
 
-  it('keeps any valid PERCOM block it is given and reports it back', () => {
+  it('the XF551 reports single and enhanced density disks from its own table', () => {
+    // Altirra Hardware Reference Manual, table 80.
+    for (const [size, block] of [
+      [SD, [40, 0, 0, 18, 0, 0, 0, 128, 0x01, 0x41, 0, 0]],
+      [ED, [40, 0, 0, 26, 0, 4, 0, 128, 0x01, 0x41, 0, 0]],
+    ] as const) {
+      const m = machineWith(size, 'xf551');
+      try {
+        expect(readPercom(m)).toEqual(block);
+      } finally {
+        m.destroy();
+      }
+    }
+  });
+
+  it('the XF551 takes any PERCOM block as the nearest of its four formats', () => {
+    // The manual's Write PERCOM checks, in order: 26 sectors a track, under
+    // 256 bytes a sector, one side. Tracks, step, density and status (80, 3,
+    // 0 and $FF here) are ignored.
+    const m = machineWith(SD, 'xf551');
+    try {
+      const tail = [0x01, 0x41, 0, 0];
+      for (const [perTrack, sides, bytes, kept] of [
+        [[0, 26], 1, [1, 0], [40, 0, 0, 26, 0, 4, 0, 128, ...tail]],
+        [[0, 18], 1, [0, 255], [40, 0, 0, 18, 0, 0, 0, 128, ...tail]],
+        [[0, 18], 0, [1, 0], [40, 0, 0, 18, 0, 4, 1, 0, ...tail]],
+        [[0, 18], 1, [1, 0], [40, 0, 0, 18, 1, 4, 1, 0, ...tail]],
+        [[1, 26], 2, [2, 0], [40, 0, 0, 18, 1, 4, 1, 0, ...tail]], // 282 a track is not 26
+      ] as const) {
+        expect(writePercom(m, [80, 3, ...perTrack, sides, 0, ...bytes, 0xff, 9, 9, 9])).toBe(0x01);
+        expect(readPercom(m)).toEqual(kept);
+      }
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('SIO2PC gives back the PERCOM block it was sent', () => {
+    // A block is read back to see what a drive accepted (the manual, chapter
+    // 10.3); this one holds a disk of any shape.
     const m = machineWith(SD, 'sio2pc');
     try {
-      // 77 tracks of 8 sectors of 512 bytes, one side: nothing like the disk in it.
-      const block = [77, 3, 0, 8, 0, 4, 2, 0, 0xff, 0, 0, 0];
+      const block = [80, 1, 0, 36, 1, 4, 2, 0, 0xff, 0, 0, 0];
       expect(writePercom(m, block)).toBe(0x01);
       expect(readPercom(m)).toEqual(block);
     } finally {
@@ -365,55 +404,10 @@ describe('atari disk drive models', () => {
     }
   });
 
-  it('refuses a PERCOM block that describes no possible disk', () => {
-    const m = machineWith(SD, 'sio2pc');
+  it('a drive without PERCOM refuses to be sent a block', () => {
+    const m = machineWith(SD, '1050');
     try {
-      const before = readPercom(m);
-      for (const block of [
-        [0, 1, 0, 18, 0, 0, 0, 128, 0xff, 0, 0, 0],    // no tracks
-        [40, 1, 0, 0, 0, 0, 0, 128, 0xff, 0, 0, 0],    // no sectors a track
-        [40, 1, 0, 18, 2, 0, 0, 128, 0xff, 0, 0, 0],   // three sides
-        [40, 1, 0, 18, 0, 0, 0, 100, 0xff, 0, 0, 0],   // a sector size no drive uses
-        [255, 1, 1, 0, 1, 4, 1, 0, 0xff, 0, 0, 0],     // more sectors than SIO can number
-      ]) {
-        expect(writePercom(m, block)).toBe(0x90);
-      }
-      expect(readPercom(m)).toEqual(before);
-    } finally {
-      m.destroy();
-    }
-  });
-
-  it('has the XF551 sort a PERCOM block into single, enhanced or double density', () => {
-    const m = machineWith(SD, 'xf551');
-    try {
-      // Garbage in the step rate, tracks and the rest is ignored.
-      expect(writePercom(m, [99, 7, 9, 26, 1, 9, 9, 9, 0, 5, 5, 5])).toBe(0x01);
-      expect(readPercom(m)).toEqual([40, 0, 0, 26, 0, 4, 0, 128, 1, 0x41, 0, 0]);
-      expect(writePercom(m, [40, 1, 0, 18, 0, 0, 0, 128, 0xff, 0, 0, 0])).toBe(0x01);
-      expect(readPercom(m)).toEqual([40, 0, 0, 18, 0, 0, 0, 128, 1, 0x41, 0, 0]);
-      expect(writePercom(m, [40, 1, 0, 18, 1, 4, 1, 0, 0xff, 0, 0, 0])).toBe(0x01);
-      expect(readPercom(m)).toEqual([40, 0, 0, 18, 1, 4, 1, 0, 1, 0x41, 0, 0]);
-    } finally {
-      m.destroy();
-    }
-  });
-
-  it('shows the density a program configured in the drive status, until the disk changes', () => {
-    const m = machineWith(SD, 'xf551');
-    try {
-      const status = (): number => {
-        setDcb(m, 0x31, 1, 0x53, 0x4000, 4);
-        callSio(m);
-        return m.memory.readByte(0x4000);
-      };
-      expect(status() & 0xa0).toBe(0);
-      writePercom(m, [40, 1, 0, 18, 0, 4, 1, 0, 0xff, 0, 0, 0]);
-      expect(status() & 0xa0).toBe(0x20);
-      writePercom(m, [40, 1, 0, 26, 0, 4, 0, 128, 0xff, 0, 0, 0]);
-      expect(status() & 0xa0).toBe(0x80);
-      m.services.disks.insert('a', new Uint8Array(SD), 'again.xfd');
-      expect(status() & 0xa0).toBe(0);
+      expect(writePercom(m, [40, 1, 0, 18, 0, 4, 1, 0, 0xff, 0, 0, 0])).toBe(0x8b);
     } finally {
       m.destroy();
     }

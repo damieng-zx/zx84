@@ -287,6 +287,88 @@ describe('atari Williams 32K, DB 32K and the $A000 control-page boards', () => {
   });
 });
 
+describe('atari OSS two-chip cartridges', () => {
+  /**
+   * The boards latch A0-A3: A0 set enables the ROM holding the $x3 bank and
+   * the fixed one, A1 clear the ROM holding the $x0 and $x4 banks, A2 picks
+   * between those two and A3 turns the cartridge off (the board's 74LS175 and
+   * gates, as traced at jindroush.atari.org/acarts.html). With both enabled
+   * each data line is low if either ROM pulls it low.
+   */
+  const X0 = 0b1111_0000;
+  const X4 = 0b1100_1100;
+  const X3 = 0b1010_1010;
+  const FIXED = 0x5e;
+
+  /** The image with each 4K bank filled with one value. */
+  function image(...banks: number[]): Uint8Array {
+    const rom = new Uint8Array(0x4000);
+    banks.forEach((v, b) => rom.fill(v, b * 0x1000, (b + 1) * 0x1000));
+    return rom;
+  }
+
+  for (const [type, rom] of [
+    ['oss-034m', image(X0, X3, X4, FIXED)],
+    ['oss-043m', image(X0, X4, X3, FIXED)],
+  ] as const) {
+    it(`${type}: $x1 and $x5 read both ROMs at once`, () => {
+      const cart = new AtariCartridge(type, rom);
+      const seen = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => {
+        cart.control(0xd500 + n, false, 0);
+        expect(cart.read(0xb000)).toBe(FIXED);
+        return cart.read(0xa000);
+      });
+      expect(seen).toEqual([X0, 0b1010_0000, 0xff, X3, X4, 0b1000_1000, 0xff, X3]);
+    });
+  }
+
+  it('a snapshot holds $x1 and $x5 as bank $10000 and $11000', () => {
+    const banks = [[0x10000, 0xd501, 0b1010_0000], [0x11000, 0xd505, 0b1000_1000]] as const;
+    for (const [type, rom] of [
+      ['oss-034m', image(X0, X3, X4, FIXED)],
+      ['oss-043m', image(X0, X4, X3, FIXED)],
+    ] as const) {
+      for (const [state, addr, both] of banks) {
+        const saved = new AtariCartridge(type, rom);
+        saved.control(addr, false, 0);
+        expect(saved.bankState).toBe(state);
+        const restored = new AtariCartridge(type, rom);
+        restored.bankState = state;
+        expect([restored.read(0xa000), restored.read(0xafff), restored.read(0xb000)]).toEqual([both, both, FIXED]);
+      }
+    }
+  });
+
+  it('a whole machine saved on a double bank comes back on it', async () => {
+    const src = new AtariMachine('atari800xl', null);
+    const dst = new AtariMachine('atari800xl', null);
+    try {
+      src.memory.insertCart(car(3, image(X0, X3, X4, FIXED)));
+      src.memory.readByte(0xd505);
+      expect(src.memory.readByte(0xa000)).toBe(0b1000_1000);
+      const file = await src.services.snapshots!.save('.a8state');
+      expect((await dst.services.snapshots!.apply(file, 'x.a8state')).ok).toBe(true);
+      expect(dst.memory.cart!.bankState).toBe(0x11000);
+      expect(dst.memory.readByte(0xa000)).toBe(0b1000_1000);
+    } finally {
+      src.destroy();
+      dst.destroy();
+    }
+  });
+
+  it('ANDs the two ROMs address by address', () => {
+    const rom = image(0xff, 0xff, 0xff, 0xff);
+    rom[0x0123] = 0x3c;
+    rom[0x1123] = 0x0f;
+    rom[0x2fff] = 0x77;
+    const cart = new AtariCartridge('oss-034m', rom);
+    cart.control(0xd501, false, 0);
+    expect([cart.read(0xa122), cart.read(0xa123), cart.read(0xafff)]).toEqual([0xff, 0x0c, 0xff]);
+    cart.control(0xd505, false, 0);
+    expect([cart.read(0xa123), cart.read(0xafff)]).toEqual([0x0f, 0x77]);
+  });
+});
+
 describe('atari MegaCart', () => {
   it('holds 16K banks at $8000; the written value picks the bank', () => {
     const cart = new AtariCartridge('mega64', megaImage(4));

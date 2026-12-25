@@ -93,19 +93,23 @@ const CART_SIZE: Readonly<Record<AtariCartType, number>> = {
 
 const OFF = -1;
 const FF = -2;
-/** Banks that are two chips driving the bus at once, read as their wired-AND.
- *  They sit in a table above any image offset, in `AtariCartridge.synth`. */
-const AND_X1 = 0x10000;
-const AND_X5 = 0x11000;
+/**
+ * The two-chip boards' double banks. ROM A holds the $x3 bank and the fixed
+ * one, ROM B the $x0 and $x4 banks; address bit 0 enables A and bit 1 clear
+ * enables B, so $x1 and $x5 enable both and the bus reads the AND of the two.
+ * The markers lie past any image offset, and are what snapshots hold.
+ */
+const BOTH_X1 = 0x10000;
+const BOTH_X5 = 0x11000;
 
-/** $A000-$AFFF source per $D5xx low nibble: an image offset, OFF or FF. */
+/** $A000-$AFFF source per $D5xx low nibble: a ROM offset, OFF or FF. */
 const BANK_TABLES: Readonly<Partial<Record<AtariCartType, readonly number[]>>> = {
   'oss-m091': [
     0x1000, 0x3000, 0x1000, 0x3000, 0x1000, 0x3000, 0x1000, 0x3000,
     OFF, 0x2000, OFF, 0x2000, OFF, 0x2000, OFF, 0x2000,
   ],
-  'oss-034m': [0x0000, AND_X1, FF, 0x1000, 0x2000, AND_X5, FF, 0x1000, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF],
-  'oss-043m': [0x0000, AND_X1, FF, 0x2000, 0x1000, AND_X5, FF, 0x2000, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF],
+  'oss-034m': [0x0000, BOTH_X1, FF, 0x1000, 0x2000, BOTH_X5, FF, 0x1000, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF],
+  'oss-043m': [0x0000, BOTH_X1, FF, 0x2000, 0x1000, BOTH_X5, FF, 0x2000, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF],
   oss8: [
     0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000,
     OFF, 0x0000, OFF, 0x0000, OFF, 0x0000, OFF, 0x0000,
@@ -258,8 +262,8 @@ export class AtariCartridge {
   private readonly kind: CartKind;
   private readonly table: readonly number[] | null;
   private readonly fixed: number;
-  /** The current bank: an image bank number, or OFF / FF / a wired-AND
-   *  marker for the OSS boards. */
+  /** The current bank: an image bank number, or for the OSS boards an offset
+   *  into the image, a double bank, OFF or FF. */
   private aBank = 0;
   /** 8K banks for the XEGS / $A000 / SDX boards, 16K banks for MegaCart. */
   private readonly romBanks: number;
@@ -270,9 +274,6 @@ export class AtariCartridge {
   /** Bounty Bob 40K: the 4K bank at $8000 and the one at $9000. */
   private bbLo = 0;
   private bbHi = 4;
-  /** The two wired-AND banks of the 034M and 043M, 4K each, built from the
-   *  chips of `image`. */
-  private readonly synth: Uint8Array | null;
 
   constructor(readonly type: AtariCartType, readonly image: Uint8Array) {
     this.kind = kindOf(type);
@@ -285,18 +286,6 @@ export class AtariCartridge {
     this.romBanks = CART_SIZE[type] / (this.kind === 'mega' ? 0x4000 : 0x2000);
     this.controlPage = CONTROL_PAGE[type] ?? 0;
     this.reverse = type === 'express64' || type === 'diamond64' || type === 'sdx64';
-    this.synth = null;
-    if (type === 'oss-034m' || type === 'oss-043m') {
-      // $x1 reads chips 0 and 1 (034M) or 0 and 2 (043M) together, $x5 chips
-      // 2 and 1.
-      const synth = new Uint8Array(0x2000);
-      const second = type === 'oss-034m' ? 0x1000 : 0x2000;
-      for (let i = 0; i < 0x1000; i++) {
-        synth[i] = image[i] & image[second + i];
-        synth[0x1000 + i] = image[0x2000 + i] & image[0x1000 + i];
-      }
-      this.synth = synth;
-    }
     this.reset();
   }
 
@@ -406,7 +395,10 @@ export class AtariCartridge {
         if (this.aBank === OFF) return -1;
         if (addr >= 0xB000) return this.image[this.fixed + (addr - 0xB000)];
         if (this.aBank === FF) return 0xFF;
-        if (this.aBank >= AND_X1) return this.synth![this.aBank - AND_X1 + (addr - 0xA000)];
+        if (this.aBank >= BOTH_X1) {
+          const b = this.aBank === BOTH_X1 ? this.table[0] : this.table[4];
+          return this.image[this.table[3] + (addr - 0xA000)] & this.image[b + (addr - 0xA000)];
+        }
         return this.image[this.aBank + (addr - 0xA000)];
       }
       default:

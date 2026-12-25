@@ -10,14 +10,12 @@
  *   PRIOR bits 0-5             2N
  *   GRAFPn / GRAFM             2N + 1
  *   PRIOR bits 6-7             2N + 2
- *   SIZE / HITCLR              2N + 1
- *   HPOS                       2N + 3
+ *   HITCLR                     2N + 1
+ *   HPOS, SIZE                 2N + 3
  *
  * An object's image, once it has started shifting out, runs on whatever is
  * written next (a GRAF write only changes the latch the next image takes); an
- * image that starts on the same object ends the one before it. (SIZE and
- * HITCLR follow Altirra's GTIA, which delays them three clocks, not the
- * manual's five for SIZE.)
+ * image that starts on the same object ends the one before it.
  *
  * and colour clock 48 is buffer x 8 (a clock is two buffer pixels), so
  * x = 2 * clock - 88. The visible window runs from clock 44 (x 0) to 212.
@@ -84,8 +82,8 @@ describe('mid-line cut positions', () => {
     expect(writeCutX(GRAFP0, 65)).toBe(xOfClock(0x83));
     expect(writeCutX(0x1e, 65)).toBe(xOfClock(0x84)); // PRIOR bits 6-7
     expect(writeCutX(HPOSP0, 65)).toBe(xOfClock(0x85));
-    expect(writeCutX(0x08, 65)).toBe(xOfClock(0x83)); // SIZEP0
-    expect(writeCutX(0x0c, 65)).toBe(xOfClock(0x83)); // SIZEM
+    expect(writeCutX(0x08, 65)).toBe(xOfClock(0x85)); // SIZEP0
+    expect(writeCutX(0x0c, 65)).toBe(xOfClock(0x85)); // SIZEM
     expect(writeCutX(0x1f, 65)).toBe(xOfClock(0x83)); // HITCLR (logged under id $1F)
   });
 });

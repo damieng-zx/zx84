@@ -142,6 +142,12 @@ export class AtariCassette {
 
   getData(): Uint8Array | null { return this.data; }
 
+  /** CPU cycles a bit of the last record read took on tape. */
+  get lastBitCycles(): number {
+    const span = this.lastRead < 0 ? undefined : this.spans[this.recordSpan[this.lastRead]];
+    return span?.bitCycles ?? this.clockHz / STANDARD_BAUD;
+  }
+
   /** Snapshot: the mounted image, where the tape is, and what has been
    *  recorded since the last reset. */
   saveState(w: StateWriter): void {
