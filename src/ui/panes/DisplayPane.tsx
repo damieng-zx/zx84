@@ -14,18 +14,12 @@ import type { DisplayChoice } from '@/machines/machine.ts';
 import { machineCaps, machineScreen } from '@/state/machine-caps.ts';
 import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
 
-// Scaling algorithms and their native scale factors.
-// The algorithm IS the scaler — it takes 1x source pixels and produces
-// NxN output blocks directly.  Only algorithms matching the current
-// display scale are shown in the dropdown.
-const SCALING_ALGOS: { mode: number; label: string; nativeScale: number }[] = [
-  { mode: 0,  label: 'None',            nativeScale: 0 },  // 0 = any scale
-  { mode: 1,  label: 'HQ2x',            nativeScale: 2 },
-  { mode: 2,  label: 'HQ3x',            nativeScale: 3 },
-  { mode: 3,  label: 'HQ4x',            nativeScale: 4 },
-  { mode: 4,  label: 'xBR-lv2',         nativeScale: 0 },  // any scale
-  { mode: 5,  label: 'xBR-lv3',         nativeScale: 0 },  // any scale
-  { mode: SCALING_MODE_SAA5050, label: 'SAA5050 rounding', nativeScale: 0 },  // any scale
+// The upscalers. Each takes the 1x source pixels and works at any display scale.
+const SCALING_ALGOS: { mode: number; label: string }[] = [
+  { mode: 0, label: 'None' },
+  { mode: 4, label: 'xBR-lv2' },
+  { mode: 5, label: 'xBR-lv3' },
+  { mode: SCALING_MODE_SAA5050, label: 'SAA5050 rounding' },
 ];
 
 function DisplaySelect(props: { choice: DisplayChoice }) {
@@ -59,11 +53,6 @@ function DisplaySelect(props: { choice: DisplayChoice }) {
 }
 
 export function DisplayPane() {
-  // Filter algorithms to those compatible with the current display scale
-  const availableAlgos = () => SCALING_ALGOS.filter(
-    a => a.nativeScale === 0 || a.nativeScale === scale()
-  );
-
   return (
     <Pane id="display-pane" label="Display" onResetSettings={() => { resetSettingsGroup('display'); applyDisplaySettings(); }}>
       <div id="display-controls">
@@ -74,14 +63,6 @@ export function DisplayPane() {
             setScale(v);
             if (machine) machine.display!.setScale(v);
             persistSetting('scale', v);
-            // Reset scaling algorithm if it doesn't match the new scale
-            const cur = scalingMode();
-            const algo = SCALING_ALGOS.find(a => a.mode === cur);
-            if (algo && algo.nativeScale !== 0 && algo.nativeScale !== v) {
-              setScalingMode(0);
-              if (machine) machine.display!.setScalingMode(0);
-              persistSetting('scaling-mode', 0);
-            }
           }}>
             <option value="1">1x</option>
             <option value="2">2x</option>
@@ -192,7 +173,7 @@ export function DisplayPane() {
           // Machines that supply the raw source for this upscaler need to know.
           applyDisplaySettings();
         }}>
-          <For each={availableAlgos()}>
+          <For each={SCALING_ALGOS}>
             {(a) => <option value={a.mode}>{a.label}</option>}
           </For>
         </select>

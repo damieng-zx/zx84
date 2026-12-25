@@ -26,12 +26,7 @@
  *
  *   - Frame counter — increments every draw, wraps at 0x7FFFFFFF.
  *
- *   - LUT async load — HQ2x/3x/4x each load a LUT image; nothing else
- *     should. The Image.onload path must end with activeTexture(TEXTURE0)
- *     restored so the next draw's source-texture bind goes to the right
- *     unit.
- *
- *   - setScalingMode out-of-range / non-integer / no-op-when-unchanged.
+ *   - setScalingMode unknown / no-op-when-unchanged.
  *
  *   - Constructor failure paths: no WebGL, shader compile/link failure.
  */
@@ -53,7 +48,6 @@ class MockTexture {
   height = 0;
   filterMin: number | null = null;
   filterMag: number | null = null;
-  uploadedFromImage = false;
 }
 
 class MockBuffer { data: Float32Array | null = null; }
@@ -81,7 +75,7 @@ function makeMockGL(opts: MockGLOptions = {}) {
   const buffers: MockBuffer[] = [];
   const framebuffers: MockFramebuffer[] = [];
 
-  const drawCalls: { mode: number; first: number; count: number; viewport: [number, number, number, number]; program: MockProgram | null; framebuffer: MockFramebuffer | null; activeUnit: number; boundTextureOnUnit0: MockTexture | null; boundTextureOnUnit1: MockTexture | null }[] = [];
+  const drawCalls: { mode: number; first: number; count: number; viewport: [number, number, number, number]; program: MockProgram | null; framebuffer: MockFramebuffer | null; activeUnit: number; boundTextureOnUnit0: MockTexture | null }[] = [];
   let viewport: [number, number, number, number] = [0, 0, 0, 0];
 
   const deleted = {
@@ -158,15 +152,7 @@ function makeMockGL(opts: MockGLOptions = {}) {
     texImage2D(...args: any[]) {
       const t = boundTextures.get(activeUnit);
       if (!t) return;
-      if (args.length === 9) {
-        t.width = args[3]; t.height = args[4];
-      } else if (args.length === 6) {
-        // texImage2D(target, level, internalformat, format, type, image)
-        const img = args[5];
-        t.width = img?.width ?? 0;
-        t.height = img?.height ?? 0;
-        t.uploadedFromImage = true;
-      }
+      t.width = args[3]; t.height = args[4];
     },
     texSubImage2D(...args: any[]) { record('texSubImage2D', args); },
 
@@ -197,7 +183,6 @@ function makeMockGL(opts: MockGLOptions = {}) {
         framebuffer: boundFramebuffer,
         activeUnit,
         boundTextureOnUnit0: boundTextures.get(gl.TEXTURE0) ?? null,
-        boundTextureOnUnit1: boundTextures.get(gl.TEXTURE1) ?? null,
       });
     },
   };
@@ -214,27 +199,12 @@ class StubCanvas {
   getContext(_kind: string, _opts: any): any { return this.contextReturn; }
 }
 
-class StubImage {
-  static instances: StubImage[] = [];
-  onload: (() => void) | null = null;
-  width = 256; height = 64;
-  private _src = '';
-  constructor() { StubImage.instances.push(this); }
-  set src(v: string) { this._src = v; }
-  get src() { return this._src; }
-  fire() { this.onload?.(); }
-}
-
 function installEnv(dpr: number): { restore: () => void } {
   const prevWin = (globalThis as any).window;
-  const prevImg = (globalThis as any).Image;
   (globalThis as any).window = { devicePixelRatio: dpr };
-  (globalThis as any).Image = StubImage;
-  StubImage.instances = [];
   return {
     restore() {
       (globalThis as any).window = prevWin;
-      (globalThis as any).Image = prevImg;
     },
   };
 }
@@ -257,9 +227,9 @@ function makeRenderer(w = 352, h = 288, glOpts?: MockGLOptions) {
 // ── Construction ─────────────────────────────────────────────────────────
 
 describe('WebGLRenderer construction', () => {
-  it('builds 8 programs (7 upscale + 1 CRT)', () => {
+  it('builds 5 programs (4 upscale + 1 CRT)', () => {
     const { mock } = makeRenderer();
-    expect(mock.programs).toHaveLength(8);
+    expect(mock.programs).toHaveLength(5);
   });
 
   it('sets default state: scale=2, nearest mode, all CRT effects off/neutral', () => {
@@ -326,7 +296,7 @@ describe('WebGLRenderer setters — clamping', () => {
     const { r, mock } = makeRenderer();
     r.setCurvature(-1);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    const u = mock.programs[7].uniforms.get('u_curvature')!;
+    const u = mock.programs[4].uniforms.get('u_curvature')!;
     expect(u.lastValue).toBe(0);
     r.setCurvature(99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
@@ -337,119 +307,119 @@ describe('WebGLRenderer setters — clamping', () => {
     const { r, mock } = makeRenderer();
     r.setScanlines(2);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_scanlines')!.lastValue).toBe(1);
+    expect(mock.programs[4].uniforms.get('u_scanlines')!.lastValue).toBe(1);
   });
 
   it('setDotPitch clamps to 1..4', () => {
     const { r, mock } = makeRenderer();
     r.setDotPitch(0);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_dotPitch')!.lastValue).toBe(1);
+    expect(mock.programs[4].uniforms.get('u_dotPitch')!.lastValue).toBe(1);
     r.setDotPitch(99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_dotPitch')!.lastValue).toBe(4);
+    expect(mock.programs[4].uniforms.get('u_dotPitch')!.lastValue).toBe(4);
   });
 
   it('setBrightness clamps to -1..1', () => {
     const { r, mock } = makeRenderer();
     r.setBrightness(-99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_brightness')!.lastValue).toBe(-1);
+    expect(mock.programs[4].uniforms.get('u_brightness')!.lastValue).toBe(-1);
     r.setBrightness(99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_brightness')!.lastValue).toBe(1);
+    expect(mock.programs[4].uniforms.get('u_brightness')!.lastValue).toBe(1);
   });
 
   it('setContrast clamps to 0..2', () => {
     const { r, mock } = makeRenderer();
     r.setContrast(-1);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_contrast')!.lastValue).toBe(0);
+    expect(mock.programs[4].uniforms.get('u_contrast')!.lastValue).toBe(0);
     r.setContrast(99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_contrast')!.lastValue).toBe(2);
+    expect(mock.programs[4].uniforms.get('u_contrast')!.lastValue).toBe(2);
   });
 
   it('setPhosphor switches the shader to luminance-only in that colour, and back', () => {
     const { r, mock } = makeRenderer();
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_mono')!.lastValue).toBe(0);
+    expect(mock.programs[4].uniforms.get('u_mono')!.lastValue).toBe(0);
     r.setPhosphor([1, 0.69, 0]);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_mono')!.lastValue).toBe(1);
-    expect(mock.programs[7].uniforms.get('u_phosphor')!.lastValue).toEqual([1, 0.69, 0]);
+    expect(mock.programs[4].uniforms.get('u_mono')!.lastValue).toBe(1);
+    expect(mock.programs[4].uniforms.get('u_phosphor')!.lastValue).toEqual([1, 0.69, 0]);
     r.setPhosphor(null);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_mono')!.lastValue).toBe(0);
+    expect(mock.programs[4].uniforms.get('u_mono')!.lastValue).toBe(0);
   });
 
   it('setSaturation clamps to 0..2', () => {
     const { r, mock } = makeRenderer();
     r.setSaturation(-1);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_saturation')!.lastValue).toBe(0);
+    expect(mock.programs[4].uniforms.get('u_saturation')!.lastValue).toBe(0);
     r.setSaturation(99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_saturation')!.lastValue).toBe(2);
+    expect(mock.programs[4].uniforms.get('u_saturation')!.lastValue).toBe(2);
   });
 
   it('setGamma clamps to 0.25..4', () => {
     const { r, mock } = makeRenderer();
     r.setGamma(-1);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_gamma')!.lastValue).toBe(0.25);
+    expect(mock.programs[4].uniforms.get('u_gamma')!.lastValue).toBe(0.25);
     r.setGamma(99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_gamma')!.lastValue).toBe(4);
+    expect(mock.programs[4].uniforms.get('u_gamma')!.lastValue).toBe(4);
   });
 
   it('setNoise clamps to 0..1', () => {
     const { r, mock } = makeRenderer();
     r.setNoise(99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_noise')!.lastValue).toBe(1);
+    expect(mock.programs[4].uniforms.get('u_noise')!.lastValue).toBe(1);
   });
 
   it('setMaskType clamps to 0..5 and coerces to integer', () => {
     const { r, mock } = makeRenderer();
     r.setMaskType(99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_maskType')!.lastValue).toBe(5);
+    expect(mock.programs[4].uniforms.get('u_maskType')!.lastValue).toBe(5);
     r.setMaskType(-3);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_maskType')!.lastValue).toBe(0);
+    expect(mock.programs[4].uniforms.get('u_maskType')!.lastValue).toBe(0);
     r.setMaskType(2.9);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_maskType')!.lastValue).toBe(2);
+    expect(mock.programs[4].uniforms.get('u_maskType')!.lastValue).toBe(2);
   });
 
   it('setCurvatureMode clamps to 0..1 and coerces to integer', () => {
     const { r, mock } = makeRenderer();
     r.setCurvatureMode(99);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_curvatureMode')!.lastValue).toBe(1);
+    expect(mock.programs[4].uniforms.get('u_curvatureMode')!.lastValue).toBe(1);
     r.setCurvatureMode(-5);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniforms.get('u_curvatureMode')!.lastValue).toBe(0);
+    expect(mock.programs[4].uniforms.get('u_curvatureMode')!.lastValue).toBe(0);
   });
 });
 
 // ── setScalingMode behaviour ─────────────────────────────────────────────
 
 describe('WebGLRenderer setScalingMode', () => {
-  it('clamps to valid range and coerces to integer', () => {
+  it.each([[0, 0], [4, 1], [5, 2], [6, 3]])('mode %i draws with its own program', (mode, program) => {
     const { r, mock } = makeRenderer();
-    r.setScalingMode(-1);
+    r.setScalingMode(mode);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.drawCalls[0].program).toBe(mock.programs[0]); // upscale 0
+    expect(mock.drawCalls[0].program).toBe(mock.programs[program]);
+  });
 
-    r.setScalingMode(99);
+  it.each([-1, 1, 2, 3, 2.9, 99, NaN])('a number that is not an upscaler (%d) gives the plain picture', mode => {
+    const { r, mock } = makeRenderer();
+    r.setScalingMode(4);
+    r.setScalingMode(mode);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.drawCalls[2].program).toBe(mock.programs[6]); // last upscale
-
-    r.setScalingMode(2.9);
-    r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.drawCalls[4].program).toBe(mock.programs[2]); // int-coerced to 2
+    expect(mock.drawCalls[0].program).toBe(mock.programs[0]);
   });
 
   it('SAA5050 mode (6) is its own program and is told how many source rows an output pixel covers', () => {
@@ -457,8 +427,8 @@ describe('WebGLRenderer setScalingMode', () => {
     r.setScale(3);
     r.setScalingMode(6);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.drawCalls[0].program).toBe(mock.programs[6]);
-    const writes = mock.programs[6].uniformLog.filter(u => u.name === 'u_rowsPerPx');
+    expect(mock.drawCalls[0].program).toBe(mock.programs[3]);
+    const writes = mock.programs[3].uniformLog.filter(u => u.name === 'u_rowsPerPx');
     expect(writes.at(-1)!.value).toBeCloseTo(1 / 3, 6);   // 3 output rows per source row
     // The other upscalers have no such uniform and are left alone.
     expect(mock.programs[0].uniformLog.some(u => u.name === 'u_rowsPerPx')).toBe(false);
@@ -468,22 +438,22 @@ describe('WebGLRenderer setScalingMode', () => {
     const { r, mock } = makeRenderer();
     // First draw consumes the initial dirty flag
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    const beforeCount = mock.programs[7].uniformLog.length;
+    const beforeCount = mock.programs[4].uniformLog.length;
     // Same mode (0) — should NOT re-mark dirty
     r.setScalingMode(0);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
     // CRT program should not have received another bulk uniform write
-    const afterCount = mock.programs[7].uniformLog.length;
+    const afterCount = mock.programs[4].uniformLog.length;
     expect(afterCount).toBe(beforeCount); // no extra uniforms (noise was 0, not re-pushed)
   });
 
   it('marks dirty when mode actually changes', () => {
     const { r, mock } = makeRenderer();
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    const before = mock.programs[7].uniformLog.length;
-    r.setScalingMode(2);
+    const before = mock.programs[4].uniformLog.length;
+    r.setScalingMode(5);
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    expect(mock.programs[7].uniformLog.length).toBeGreaterThan(before);
+    expect(mock.programs[4].uniformLog.length).toBeGreaterThan(before);
   });
 });
 
@@ -499,7 +469,7 @@ describe('WebGLRenderer updateTexture pipeline', () => {
     r.updateTexture(new Uint8Array(672 * 240 * 4));
     expect(mock.drawCalls.map(call => call.viewport)).toEqual([[0, 0, 656, 216], [0, 0, 262, 216]]);
     expect(canvas.style.width).toBe('209.6px');
-    expect(mock.programs[7].uniformLog).toContainEqual({ name: 'u_fboWidth', value: 656 });
+    expect(mock.programs[4].uniformLog).toContainEqual({ name: 'u_fboWidth', value: 656 });
   });
 
   it('performs two draws per frame: pass 1 → FBO, pass 2 → screen', () => {
@@ -511,7 +481,7 @@ describe('WebGLRenderer updateTexture pipeline', () => {
     expect(mock.drawCalls[0].program).toBe(mock.programs[0]);
     // Pass 2: null framebuffer (screen), program is CRT
     expect(mock.drawCalls[1].framebuffer).toBeNull();
-    expect(mock.drawCalls[1].program).toBe(mock.programs[7]);
+    expect(mock.drawCalls[1].program).toBe(mock.programs[4]);
     // Both viewports cover the full backing buffer (704×576 at scale=2)
     expect(mock.drawCalls[0].viewport).toEqual([0, 0, 704, 576]);
     expect(mock.drawCalls[1].viewport).toEqual([0, 0, 704, 576]);
@@ -530,11 +500,11 @@ describe('WebGLRenderer updateTexture pipeline', () => {
   it('writes pass-2 bulk uniforms only when dirty', () => {
     const { r, mock } = makeRenderer();
     r.updateTexture(new Uint8Array(352 * 288 * 4)); // dirty
-    const first = mock.programs[7].uniformLog.filter(u => u.name === 'u_resolution').length;
+    const first = mock.programs[4].uniformLog.filter(u => u.name === 'u_resolution').length;
     expect(first).toBe(1);
     r.updateTexture(new Uint8Array(352 * 288 * 4)); // not dirty
     r.updateTexture(new Uint8Array(352 * 288 * 4)); // not dirty
-    const second = mock.programs[7].uniformLog.filter(u => u.name === 'u_resolution').length;
+    const second = mock.programs[4].uniformLog.filter(u => u.name === 'u_resolution').length;
     expect(second).toBe(1); // still 1
   });
 });
@@ -548,8 +518,8 @@ describe('WebGLRenderer noise uniform — leakage check', () => {
     r.updateTexture(new Uint8Array(352 * 288 * 4));
     r.updateTexture(new Uint8Array(352 * 288 * 4));
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    const noiseWrites = mock.programs[7].uniformLog.filter(u => u.name === 'u_noise');
-    const frameWrites = mock.programs[7].uniformLog.filter(u => u.name === 'u_frame');
+    const noiseWrites = mock.programs[4].uniformLog.filter(u => u.name === 'u_noise');
+    const frameWrites = mock.programs[4].uniformLog.filter(u => u.name === 'u_frame');
     expect(noiseWrites.length).toBe(3);
     expect(frameWrites.length).toBe(3);
     expect(noiseWrites.every(w => w.value === 0.5)).toBe(true);
@@ -565,7 +535,7 @@ describe('WebGLRenderer noise uniform — leakage check', () => {
     r.updateTexture(new Uint8Array(352 * 288 * 4));
     r.setNoise(0); // re-arms dirty
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    const writes = mock.programs[7].uniformLog.filter(u => u.name === 'u_noise');
+    const writes = mock.programs[4].uniformLog.filter(u => u.name === 'u_noise');
     // Last write must be 0, not 0.7
     expect(writes[writes.length - 1].value).toBe(0);
   });
@@ -575,7 +545,7 @@ describe('WebGLRenderer noise uniform — leakage check', () => {
     r.updateTexture(new Uint8Array(352 * 288 * 4)); // dirty: u_noise=0 written
     r.updateTexture(new Uint8Array(352 * 288 * 4)); // clean: no write
     r.updateTexture(new Uint8Array(352 * 288 * 4)); // clean: no write
-    const writes = mock.programs[7].uniformLog.filter(u => u.name === 'u_noise');
+    const writes = mock.programs[4].uniformLog.filter(u => u.name === 'u_noise');
     expect(writes.length).toBe(1);
   });
 });
@@ -643,52 +613,6 @@ describe('WebGLRenderer resize / setScale', () => {
   });
 });
 
-// ── LUT async loading ───────────────────────────────────────────────────
-
-describe('WebGLRenderer LUT loading', () => {
-  it('creates exactly 3 Image() loads — one per HQ2x/3x/4x mode', () => {
-    makeRenderer();
-    expect(StubImage.instances.length).toBe(3);
-    for (const img of StubImage.instances) {
-      expect(typeof img.onload).toBe('function');
-    }
-  });
-
-  it('after a LUT image loads, the next draw under that mode binds the LUT on TEXTURE1', () => {
-    const { r, mock } = makeRenderer();
-    // Fire all LUT onloads
-    for (const img of StubImage.instances) img.fire();
-    r.setScalingMode(1); // HQ2x
-    r.updateTexture(new Uint8Array(352 * 288 * 4));
-    // Look at the upscale draw call (first of the pair) under HQ2x
-    const pass1 = mock.drawCalls[mock.drawCalls.length - 2];
-    expect(pass1.program).toBe(mock.programs[1]);
-    expect(pass1.boundTextureOnUnit1).not.toBeNull();
-    // ...and active unit must be TEXTURE0 by draw time so CRT pass 2 binds correctly
-    expect(pass1.activeUnit).toBe(0x84C0);
-  });
-
-  it('does not bind a LUT for the bilinear (mode 0) or xBR (mode 4/5) shaders', () => {
-    const { r, mock } = makeRenderer();
-    for (const img of StubImage.instances) img.fire();
-    r.setScalingMode(0);
-    r.updateTexture(new Uint8Array(352 * 288 * 4));
-    const pass1 = mock.drawCalls[mock.drawCalls.length - 2];
-    expect(pass1.boundTextureOnUnit1).toBeNull();
-
-    r.setScalingMode(4);
-    r.updateTexture(new Uint8Array(352 * 288 * 4));
-    const pass1b = mock.drawCalls[mock.drawCalls.length - 2];
-    expect(pass1b.boundTextureOnUnit1).toBeNull();
-  });
-
-  it('does not crash if the renderer draws while LUTs are still loading', () => {
-    const { r } = makeRenderer();
-    r.setScalingMode(2); // HQ3x; LUT not loaded yet
-    expect(() => r.updateTexture(new Uint8Array(352 * 288 * 4))).not.toThrow();
-  });
-});
-
 // ── Frame counter ────────────────────────────────────────────────────────
 
 describe('WebGLRenderer frame counter', () => {
@@ -699,7 +623,7 @@ describe('WebGLRenderer frame counter', () => {
     (r as any).frameCount = 0x7FFFFFFE;
     r.updateTexture(new Uint8Array(352 * 288 * 4));
     r.updateTexture(new Uint8Array(352 * 288 * 4));
-    const frameWrites = mock.programs[7].uniformLog.filter(u => u.name === 'u_frame');
+    const frameWrites = mock.programs[4].uniformLog.filter(u => u.name === 'u_frame');
     const last = frameWrites[frameWrites.length - 1].value as number;
     // After two increments from 0x7FFFFFFE: 0x7FFFFFFF, then wrap to 0
     // The renderer pushes the PRE-increment frame counter, so:
@@ -718,8 +642,6 @@ describe('WebGLRenderer frame counter', () => {
 describe('WebGLRenderer dispose', () => {
   it('deletes every program, shader, texture, buffer, and framebuffer it created', () => {
     const { r, mock } = makeRenderer();
-    // Load a LUT so an async-created texture exists too.
-    StubImage.instances.forEach((img) => img.fire());
     r.dispose();
     expect(mock.deleted.programs).toHaveLength(mock.programs.length);
     expect(mock.deleted.shaders).toHaveLength(mock.shaders.length);
@@ -747,13 +669,5 @@ describe('WebGLRenderer dispose', () => {
     // Second call must not double-delete or resurrect the context loss path.
     expect(mock.isContextLost()).toBe(true);
     expect(mock.deleted.programs).toHaveLength(mock.programs.length);
-  });
-
-  it('ignores a LUT image that arrives after dispose', () => {
-    const { r, mock } = makeRenderer();
-    const texturesAtDispose = mock.textures.length;
-    r.dispose();
-    StubImage.instances.forEach((img) => img.fire());
-    expect(mock.textures.length).toBe(texturesAtDispose);
   });
 });
