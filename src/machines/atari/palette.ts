@@ -5,23 +5,19 @@
  * sets the phase step between hues, the display's tint control rotates them
  * all, and each model's video circuit has its own luma and chroma levels.
  *
- * NTSC follows the Atari800 emulator's generator (src/colours_ntsc.c), so the
- * palette is the one a long line of emulators and their users have tuned
- * software against. Hue 0 carries no chroma. Hues 1-15 are the colour
- * subcarrier delayed by 1-15 equal steps, hue 1 sitting at the NTSC burst
- * angle, 303 degrees in I-Q (270 in YUV plus the 33 degree YIQ rotation):
- *
- *     angle(hue) = 303 + 26.8 x (hue - 1)
- *
- * The 26.8 degree step is what makes the hue names in the Atari hardware
- * manual (GTIA.PDF) come out right, and it carries hue 15 about 15 degrees
- * past hue 1, as it does on many real machines. Chroma has the same
- * amplitude for every hue, 0.175 of the luma range. Luma is the 16-entry table
- * from the CGIA specification, normalised to black-to-white. I and Q become
- * gamma-encoded RGB with the standard NTSC matrix, which is linearised at the
- * 2.35 gamma of a typical CRT and re-encoded as sRGB. Unlike the emulator,
- * which leaves black at 16/255 and white at 235/255, the range here is
- * stretched to 0-255 so white reads as white.
+ * NTSC follows the analogue video model of the Altirra Hardware Reference Manual
+ * (section 6.3 and appendix D.2). Hue 0 has no chroma. Hues 1-15 are the colour
+ * subcarrier through a chain of equal delays, so they sit at evenly spaced
+ * angles; hue 1 has the phase of the colour burst, which a TV decodes to the
+ * -U axis. The colour pot sets the spacing. The 400/800 Field Service Manual
+ * (colour bar test, R309) has it turned until hues 1 and 15 are the same gold,
+ * which makes the 14 steps between them a full circle: 25.7 degrees each.
+ * Luma (table 116) and saturation (table 117) are the levels measured on each
+ * model. The GTIA puts luma 0 at blanking level, 7.5 IRE below NTSC black; the
+ * palette takes the set's brightness as turned up to show it as just black, and
+ * the contrast as set to make luma 15 white. The RGB is clamped, linearised
+ * (gamma 2.2, the exponent the manual gives for NTSC), moved from the SMPTE 170M
+ * primaries to sRGB and re-encoded, as the PAL path does with the EBU ones.
  *
  * PAL is computed from the analogue video model in the Altirra Hardware
  * Reference Manual (section 6.3 and appendix D). The PAL GTIA uses different
@@ -42,7 +38,7 @@
 
 export type AtariPaletteId = 'tv' | 'monitor' | 'uncorrected';
 
-/** Which machine's video circuit the measured PAL levels come from. */
+/** Which machine's video circuit the measured levels come from. */
 export type AtariVideoBoard = '400' | '800' | 'xl';
 
 export interface AtariPaletteOption {
@@ -54,15 +50,14 @@ export interface AtariPaletteOption {
 const NTSC_OPTIONS: readonly AtariPaletteOption[] = [
   {
     value: 'tv',
-    label: 'Atari800 NTSC',
-    title: 'The Atari800 emulator\'s NTSC palette: CGIA luma table, 26.8° per hue from the NTSC '
-      + 'burst, gamma 2.35.',
+    label: 'NTSC TV',
+    title: 'Hue 1 at the colour burst phase and the colour pot set as in Atari\'s service manual, '
+      + 'SMPTE 170M primaries corrected to sRGB.',
   },
   {
     value: 'monitor',
     label: 'Commodore 1702',
-    title: 'The same palette with every hue about 24° redder, where a 1702 monitor\'s tint control '
-      + 'centres: the look many NTSC games were developed on.',
+    title: 'The same signal on a Commodore 1702, whose centred tint control turns the hues 24°, making gold redder.',
   },
 ];
 
@@ -91,26 +86,10 @@ export function resolveAtariPalette(pal: boolean, id: string): AtariPaletteId {
   return options.find(option => option.value === id)?.value ?? options[0].value;
 }
 
-// ── NTSC (Atari800 colours_ntsc.c) ─────────────────────────────────────────
+// ── Measured figures (Altirra Hardware Reference Manual, appendix D) ───────
 
-/** Hue 1 at the NTSC colour burst, in I-Q degrees. */
-const NTSC_BURST_IQ = 303;
-/** Degrees between hues; Atari800's choice to match the GTIA.PDF colour names. */
-const NTSC_STEP = 26.8;
-/** A 1702 monitor\'s tint control centres hue 1 this far round from the burst. */
-const MONITOR_TINT = 24;
-const NTSC_SATURATION = 0.175;
-const NTSC_GAMMA = 2.35;
-/** Luma 0-15 multipliers from the CGIA specification. */
-const NTSC_LUMA: readonly number[] = [
-  0.6941, 0.7091, 0.7241, 0.7401, 0.7560, 0.7741, 0.7931, 0.8121,
-  0.8260, 0.8470, 0.8700, 0.8930, 0.9160, 0.9420, 0.9690, 1.0000,
-];
-
-// ── PAL: measured figures (Altirra Hardware Reference Manual, appendix D) ──
-
-/** PAL luma 0-15 output voltages (table 116). The 600XL/1200XL share the
- *  800XL's circuit. */
+/** Luma 0-15 output voltages (table 116), measured on NTSC machines and used
+ *  for PAL too. The 600XL/1200XL share the 800XL's circuit. */
 const LUMA_VOLTS: Readonly<Record<AtariVideoBoard, readonly number[]>> = {
   '400': [3.736, 3.752, 3.768, 3.780, 3.792, 3.808, 3.820, 3.836,
     3.848, 3.864, 3.876, 3.892, 3.904, 3.920, 3.936, 3.952],
@@ -126,6 +105,14 @@ const SATURATION: Readonly<Record<AtariVideoBoard, number>> = {
   '800': 0.350,
   xl: 0.239,
 };
+
+/** Degrees of subcarrier delay per hue with the colour pot set by the service
+ *  manual: hue 15 comes round to hue 1. The usual range is 23.5 to 27.5. */
+const NTSC_STEP = 360 / 14;
+/** Where hue 1, the burst phase, decodes in U-V. On a TV it is the -U axis, as
+ *  NTSC defines it. The 1702 puts it 33 degrees behind the I axis (at 123)
+ *  instead of 57 (appendix D.2). */
+const NTSC_BURST_UV: Readonly<Record<'tv' | 'monitor', number>> = { tv: 180, monitor: 156 };
 
 /** PAL GTIA delays per hue, on even and odd lines, with whether that line's
  *  subcarrier is inverted (table 14). Index 0 is hue 1. */
@@ -203,6 +190,9 @@ const XYZ_TO_SRGB = inverse(rgbToXyz([0.64, 0.33], [0.30, 0.60], [0.15, 0.06], D
 /** EBU primaries (D65) to linear sRGB. */
 const EBU_TO_SRGB = mul(XYZ_TO_SRGB, rgbToXyz([0.64, 0.33], [0.29, 0.60], [0.15, 0.06], D65));
 
+/** SMPTE 170M primaries (D65) to linear sRGB. */
+const SMPTE_C_TO_SRGB = mul(XYZ_TO_SRGB, rgbToXyz([0.630, 0.340], [0.310, 0.595], [0.155, 0.070], D65));
+
 const DISPLAY_GAMMA = 2.2;
 
 function srgbEncode(v: number): number {
@@ -212,32 +202,45 @@ function srgbEncode(v: number): number {
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
 const toByte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
 
+/** Measured luma levels as 0 (luma 0) to 1 (luma 15). */
+function measuredLuma(board: AtariVideoBoard): number[] {
+  const volts = LUMA_VOLTS[board];
+  return volts.map(v => (v - volts[0]) / (volts[15] - volts[0]));
+}
+
+/** YUV to gamma-encoded RGB, hard-clamped at zero as a CRT clamps it. */
+function yuvToRgb(y: number, u: number, v: number): [number, number, number] {
+  return [
+    Math.max(0, y + 1.140 * v),
+    Math.max(0, y - 0.395 * u - 0.581 * v),
+    Math.max(0, y + 2.032 * u),
+  ];
+}
+
+/** A TV's gamma-encoded RGB to sRGB, given its primaries' matrix. */
+function toSrgb(rgb: readonly [number, number, number], primaries: Mat3): [number, number, number] {
+  const linear = rgb.map(c => Math.pow(c, DISPLAY_GAMMA)) as [number, number, number];
+  return apply(primaries, linear)
+    .map(c => srgbEncode(Math.min(1, Math.max(0, c)))) as [number, number, number];
+}
+
 function pack(r: number, g: number, b: number): number {
   return (0xFF000000 | (toByte(b) << 16) | (toByte(g) << 8) | toByte(r)) >>> 0;
 }
 
 // ── NTSC palette ───────────────────────────────────────────────────────────
 
-function buildNtsc(id: AtariPaletteId): Uint32Array {
-  const burst = NTSC_BURST_IQ + (id === 'monitor' ? MONITOR_TINT : 0);
+function buildNtsc(id: AtariPaletteId, board: AtariVideoBoard): Uint32Array {
+  const burst = NTSC_BURST_UV[id === 'monitor' ? 'monitor' : 'tv'];
+  const luma = measuredLuma(board);
   const palette = new Uint32Array(256);
-  const lo = NTSC_LUMA[0];
-  const span = NTSC_LUMA[15] - lo;
-  for (let hue = 0; hue < 16; hue++) {
-    const angle = rad(burst + NTSC_STEP * (hue - 1));
-    const i = hue ? Math.cos(angle) * NTSC_SATURATION : 0;
-    const q = hue ? Math.sin(angle) * NTSC_SATURATION : 0;
-    for (let luma = 0; luma < 16; luma++) {
-      const y = (NTSC_LUMA[luma] - lo) / span;
-      // YIQ to gamma-encoded RGB; a CRT can't show a negative, so clamp it,
-      // then linearise at the CRT's gamma and re-encode as sRGB.
-      const rgb = [
-        y + 0.9563 * i + 0.6210 * q,
-        y - 0.2721 * i - 0.6474 * q,
-        y - 1.1070 * i + 1.7046 * q,
-      ].map(c => srgbEncode(Math.pow(Math.max(0, c), NTSC_GAMMA)));
-      palette[hue << 4 | luma] = pack(rgb[0], rgb[1], rgb[2]);
-    }
+  for (let value = 0; value < 256; value++) {
+    const hue = value >> 4;
+    const chroma = hue === 0 ? 0 : SATURATION[board];
+    // Delay turns the phase clockwise in U-V: gold, red, purple, blue, green.
+    const angle = rad(burst - NTSC_STEP * (hue - 1));
+    const rgb = yuvToRgb(luma[value & 0x0F], chroma * Math.cos(angle), chroma * Math.sin(angle));
+    palette[value] = pack(...toSrgb(rgb, SMPTE_C_TO_SRGB));
   }
   return palette;
 }
@@ -256,14 +259,8 @@ function palHueVector(hue: number): [number, number] {
 
 function buildPal(id: AtariPaletteId, board: AtariVideoBoard): Uint32Array {
   const corrected = id !== 'uncorrected';
-  let luma: number[];
-  if (corrected) {
-    // The DAC is the motherboard's; PAL has no black pedestal to sit under.
-    const volts = LUMA_VOLTS[board];
-    luma = volts.map(v => (v - volts[0]) / (volts[15] - volts[0]));
-  } else {
-    luma = Array.from({ length: 16 }, (_, b) => b / 15);
-  }
+  // The DAC is the motherboard's; PAL has no black pedestal to sit under.
+  const luma = corrected ? measuredLuma(board) : Array.from({ length: 16 }, (_, b) => b / 15);
   const chroma = SATURATION[board];
   const palette = new Uint32Array(256);
   for (let value = 0; value < 256; value++) {
@@ -276,17 +273,8 @@ function buildPal(id: AtariPaletteId, board: AtariVideoBoard): Uint32Array {
       u *= chroma;
       v *= chroma;
     }
-    // YUV to gamma-encoded RGB, hard-clamped at zero as a CRT clamps it.
-    let rgb: [number, number, number] = [
-      Math.max(0, y + 1.140 * v),
-      Math.max(0, y - 0.395 * u - 0.581 * v),
-      Math.max(0, y + 2.032 * u),
-    ];
-    if (corrected) {
-      const linear = rgb.map(c => Math.pow(c, DISPLAY_GAMMA)) as [number, number, number];
-      rgb = apply(EBU_TO_SRGB, linear)
-        .map(c => srgbEncode(Math.min(1, Math.max(0, c)))) as [number, number, number];
-    }
+    const decoded = yuvToRgb(y, u, v);
+    const rgb = corrected ? toSrgb(decoded, EBU_TO_SRGB) : decoded;
     palette[value] = pack(rgb[0], rgb[1], rgb[2]);
   }
   return palette;
@@ -294,8 +282,7 @@ function buildPal(id: AtariPaletteId, board: AtariVideoBoard): Uint32Array {
 
 /**
  * The 256-entry GTIA palette as ABGR words (the renderer's byte order).
- * `board` picks the measured PAL luma and saturation (default the XL's); the
- * NTSC palette does not depend on it.
+ * `board` picks the measured luma and saturation (default the XL's).
  */
 export function buildAtariPalette(
   pal: boolean,
@@ -303,5 +290,5 @@ export function buildAtariPalette(
   board: AtariVideoBoard = 'xl',
 ): Uint32Array {
   const resolved = resolveAtariPalette(pal, id);
-  return pal ? buildPal(resolved, board) : buildNtsc(resolved);
+  return pal ? buildPal(resolved, board) : buildNtsc(resolved, board);
 }
