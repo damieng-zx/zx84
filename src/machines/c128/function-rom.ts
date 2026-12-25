@@ -17,8 +17,8 @@
  * 64 cartridge. A short image is mirrored, as the boards' address decoding
  * does: an 8K chip fills its 16K half twice, and a bare 16K file shows at both
  * $8000 and $C000 (the KERNAL scans both, and with the ROM in the $C000 slot
- * the vectors at $FFFA come from it). The boards, from VICE's source, MAME's
- * drivers and the real KERNAL (none of them run against a real banked image):
+ * the vectors at $FFFA come from it). The boards (none of them
+ * run against a real banked image):
  *
  *   0 generic      16K at $8000 and 16K at $C000, no banks
  *   1 Warpspeed128 16K at $8000, copied to $C000; the part at $9E00-$9FFF shows
@@ -28,8 +28,8 @@
  *                  $DE80-$DEFF; $DE80-$DEFF shows the ROM's $9E80-$9EFF. (The real
  *                  board also snoops the VDC and can freeze the vectors: not here.)
  *   3 Comal 80     96K as six 16K banks on ROMH only ($C000-$FFFF, $8000 is
- *                  empty); a write to $DE00-$DEFF picks one, a read gives the
- *                  register back
+ *                  empty); a write to $DE00-$DEFF picks one (see `COMAL_SOCKETS`),
+ *                  a read gives the register back
  *   4 Magic Desk   16K banks at $8000, up to 64: the low bits of a write to
  *                  anywhere in $DE00-$DEFF pick the bank (the mask is the next
  *                  power of two of the banks loaded, so a short image mirrors)
@@ -45,6 +45,17 @@ const HALF = 0x4000;
 const QUARTER = 0x2000;
 const BANKS = 64;
 const COMAL_BANKS = 6;
+/** A bank number with no ROM behind it: the bus floats and reads $FF. */
+const COMAL_NO_BANK = COMAL_BANKS;
+
+/**
+ * The Comal 80 board's register latches D7-D4 of a write to I/O 1. D6 and D5 go
+ * to a 2-to-4 decoder that enables one 32K EPROM, and D4 is the EPROMs' A14, the
+ * 16K half. The decoder's outputs 0, 2 and 3 go to EPROMs 1, 2 and 3; output 1
+ * goes nowhere (schematic "Commodore 128 Unicomal Cartridge", cbmhardware.de).
+ * This is the first bank of each output's EPROM.
+ */
+const COMAL_SOCKETS: readonly number[] = [0, COMAL_NO_BANK, 2, 4];
 
 export type C128CartType = 'generic' | 'warpspeed' | 'partner' | 'magicdesk' | 'comal';
 
@@ -82,7 +93,7 @@ export class C128FunctionRom {
   /** Partner 128's 8K of RAM, as 64 blocks of 128 bytes. */
   readonly ram = new Uint8Array(0x2000).fill(0xFF);
   /** The bank at $8000, the bank at $C000 (Comal), Partner's block in the $DE00 window and
-   *  Comal's register as it was written. */
+   *  Comal's register as it reads back (bits 7-4; bit 7 picks nothing). */
   bank = 0;
   highBank = 0;
   ramBlock = 0;
@@ -168,7 +179,8 @@ export class C128FunctionRom {
     if (this.type === 'magicdesk' && addr >= 0xDE00 && addr <= 0xDEFF) this.bank = v & this.deskMask;
     else if (this.type === 'comal' && addr >= 0xDE00 && addr <= 0xDEFF) {
       this.comalReg = v & 0xF0;
-      this.highBank = [0, 0, 2, 4][(v >> 5) & 3] | ((v >> 4) & 1);
+      const first = COMAL_SOCKETS[(v >> 5) & 3];
+      this.highBank = first === COMAL_NO_BANK ? COMAL_NO_BANK : first + ((v >> 4) & 1);
     } else if (this.type === 'partner') {
       if (addr >= 0xDE00 && addr <= 0xDE7F) this.ram[(this.ramBlock << 7) | (addr & 0x7F)] = v;
       else if (addr >= 0xDE80 && addr <= 0xDEFF) this.ramBlock = v & 0x3F;
@@ -180,7 +192,7 @@ export class C128FunctionRom {
     const used = (a: Uint8Array | undefined): string => (a && a.some(b => b !== 0xFF) ? '16K' : 'empty');
     const out = [`${C128_CART_TYPE_NAMES[this.type]}: $8000-$BFFF ${used(this.lowBanks[this.bank])}   $C000-$FFFF ${used(this.highBanks[this.highBank])}`];
     if (this.type === 'magicdesk') out.push(`bank ${this.bank} (of ${this.lowBanks.reduce((n, b, i) => (b ? i + 1 : n), 0)})`);
-    if (this.type === 'comal') out.push(`bank ${this.highBank} of ${COMAL_BANKS} at $C000, register $${this.comalReg.toString(16).toUpperCase().padStart(2, '0')}`);
+    if (this.type === 'comal') out.push(`${this.highBank === COMAL_NO_BANK ? 'no bank' : `bank ${this.highBank} of ${COMAL_BANKS}`} at $C000, register $${this.comalReg.toString(16).toUpperCase().padStart(2, '0')}`);
     if (this.type === 'partner') out.push(`RAM block ${this.ramBlock} (of 64) in $DE00-$DE7F`);
     return out;
   }
