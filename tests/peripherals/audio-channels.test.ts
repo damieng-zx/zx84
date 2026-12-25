@@ -10,6 +10,7 @@ import type { Audio } from '@/audio.ts';
 import type { ChannelTap } from '@/cores/channel-tap.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { Mos6581 } from '@/cores/mos6581.ts';
+import { SAA1099 } from '@/cores/saa1099.ts';
 import { Sn76489 } from '@/cores/sn76489.ts';
 import { Mockingboard } from '@/machines/apple2/peripherals/mockingboard.ts';
 import { Pokey } from '@/machines/atari/pokey.ts';
@@ -90,10 +91,22 @@ function scc(): Playing {
   return { channels: chip.channels, next: () => chip.generateSampleMono() };
 }
 
+function saa(): Playing {
+  const chip = new SAA1099();
+  chip.setClockScale(RATE);
+  const set = (r: number, v: number) => { chip.select(r); chip.write(v); };
+  // Tones on 0 and 1, an envelope on 2, noise on 3, tone and noise on 4; the
+  // same volume on both sides, so the mix is mono.
+  [[0, 0xFF], [1, 0xBB], [2, 0xEE], [3, 0x99], [4, 0x77], [8, 40], [9, 90], [10, 140], [12, 200],
+    [0x10, 0x54], [0x11, 0x05], [0x12, 0x04], [0x14, 0b010111], [0x15, 0b011000], [0x18, 0x86], [0x1C, 1]]
+    .forEach(([r, v]) => set(r, v));
+  return { channels: chip.channels, next: () => { chip.advance(8_000_000); return chip.generateSampleStereo().left; } };
+}
+
 const CHIPS: Record<string, () => Playing> = {
   'AY-3-8910': () => ay(), 'AY-3-8910, box filter': () => ay('box'),
   'SN76489': () => sn('none'), 'SN76489, box filter': () => sn('box'),
-  'SID': sid, 'TED': ted, 'VIC': vic, 'Dave': () => dave(), 'Dave as a DAC': () => dave(true), 'SCC': scc,
+  'SID': sid, 'TED': ted, 'VIC': vic, 'Dave': () => dave(), 'Dave as a DAC': () => dave(true), 'SCC': scc, 'SAA1099': saa,
 };
 
 /** The AY's three channels at half scale make a mono mix of a quarter each. */
@@ -193,6 +206,47 @@ describe('POKEY channels', () => {
       plain.advance(37); split.advance(37);
       expect(split.generateSampleStereo().left).toBe(plain.generateSampleStereo().left);
     }
+  });
+});
+
+describe('SAA1099 channels', () => {
+  /** Channel `ch` held high by its envelope at the volumes given, for one sample. */
+  const held = (ch: 2 | 5, volumes: number, prepare?: (chip: SAA1099) => void) => {
+    const chip = new SAA1099();
+    chip.channels.on = true;
+    for (const [r, v] of [[ch, volumes], [ch === 2 ? 0x18 : 0x19, 0x82], [0x1C, 1]]) { chip.select(r); chip.write(v); }
+    prepare?.(chip);
+    chip.advance(100);
+    chip.generateSampleStereo();
+    const levels = new Float32Array(6);
+    chip.channels.read(levels, 0);
+    return [...levels];
+  };
+  // Volume 14 of 15 (an envelope drops bit 0) at envelope level 15 of 16, over six channels.
+  const LEVEL = 14 * 15 / 16 / 90;
+
+  it('show a sound panned to either side, in its own channel alone', () => {
+    for (const volumes of [0x0F, 0xF0]) {
+      held(5, volumes).forEach((v, ch) => expect(v, `channel ${ch}`).toBeCloseTo(ch === 5 ? LEVEL : 0, 6));
+    }
+  });
+
+  it('weigh a level by how long it lasted', () => {
+    const quarter = held(2, 0x0F, chip => {
+      chip.advance(100);
+      chip.select(2); chip.write(0);
+      chip.advance(200);
+    });
+    expect(quarter[2]).toBeCloseTo(LEVEL / 4, 6);
+  });
+
+  it('leave out a sample that was thrown away', () => {
+    const after = held(2, 0x0F, chip => {
+      chip.advance(100);
+      chip.discardSample();
+      chip.select(2); chip.write(0);
+    });
+    expect(after[2]).toBe(0);
   });
 });
 

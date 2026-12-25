@@ -1,3 +1,4 @@
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
 /**
@@ -81,6 +82,9 @@ export class SAA1099 {
   private rightArea = 0;
   private duration = 0;
   private readonly sample = { left: 0, right: 0 };
+  readonly channels = new ChannelQueue(['CH 0', 'CH 1', 'CH 2', 'CH 3', 'CH 4', 'CH 5']);
+  /** What each channel is putting out now, at its louder side. */
+  private readonly levels = new Float64Array(6);
 
   /** An integer subdivision of a chip clock lets the board represent both
    *  bus writes and sample edges exactly. Changing rates retains chip phase. */
@@ -149,6 +153,7 @@ export class SAA1099 {
 
   private mix(): void {
     this.left = this.right = 0;
+    this.levels.fill(0);
     if ((this.registers[0x1c] & 3) !== 1) return;
     for (let i = 0; i < 6; i++) {
       const amplitude = this.registers[i];
@@ -167,8 +172,11 @@ export class SAA1099 {
       if (!level) continue;
       const l = amplitude & 15;
       const r = amplitude >> 4;
-      this.left += level * (modulated ? (l & 14) * env.level(false) / 16 : l);
-      this.right += level * (modulated ? (r & 14) * env.level(true) / 16 : r);
+      const left = level * (modulated ? (l & 14) * env.level(false) / 16 : l);
+      const right = level * (modulated ? (r & 14) * env.level(true) / 16 : r);
+      this.left += left;
+      this.right += right;
+      this.levels[i] = Math.max(left, right);
     }
   }
 
@@ -176,6 +184,8 @@ export class SAA1099 {
    *  the argument counts input clocks. Mute leaves every divider running. */
   advance(units: number): void {
     this.duration += units;
+    const { channels, levels } = this;
+    if (channels.on) channels.weigh(units);
     if (this.registers[0x1c] & 2) return;
     while (units > 0) {
       let span = units;
@@ -185,6 +195,7 @@ export class SAA1099 {
       }
       this.leftArea += span * this.left;
       this.rightArea += span * this.right;
+      if (channels.on) for (let i = 0; i < 6; i++) channels.add(i, span * levels[i]);
       units -= span;
       let changed = false;
       for (let i = 0; i < 6; i++) {
@@ -216,6 +227,7 @@ export class SAA1099 {
     const divisor = this.duration * 90;
     this.sample.left = divisor ? this.leftArea / divisor : 0;
     this.sample.right = divisor ? this.rightArea / divisor : 0;
+    if (this.channels.on) this.channels.store(0, 1 / 90);
     this.discardSample();
     return this.sample;
   }
@@ -263,5 +275,6 @@ export class SAA1099 {
 
   discardSample(): void {
     this.leftArea = this.rightArea = this.duration = 0;
+    this.channels.discard();
   }
 }

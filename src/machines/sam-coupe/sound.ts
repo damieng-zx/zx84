@@ -10,6 +10,7 @@ const MASTER = CLOCK * 4;
 
 export class SamSound implements StereoAudioSource {
   readonly saa = new SAA1099();
+  readonly channels = this.saa.channels;
   active = false;
   private rate = 0;
   private cursor = 0;

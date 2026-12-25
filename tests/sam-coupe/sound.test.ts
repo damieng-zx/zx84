@@ -43,6 +43,17 @@ describe('SAM audio wiring (sam-coupe-spec/audio.md)', () => {
     expect(out.beeper).toBe(0);
   });
 
+  it('gives the analyzer the six channels, then the speaker', () => {
+    const { m } = note();
+    let taken: number[] = [];
+    m.audio.pushSample = (_l, _r, channels) => { if (channels) taken = [...channels.slice(0, 7)]; };
+    m.splitAudioChannels(true);
+    m.advanceSound(60000);
+    expect(m.mixer.channelList(true).map(c => c.name))
+      .toEqual(['CH 0', 'CH 1', 'CH 2', 'CH 3', 'CH 4', 'CH 5', 'BEEPER']);
+    expect(taken.map(v => v !== 0)).toEqual([true, false, false, false, false, false, false]);
+  });
+
   it.each(['chip', 'speaker'])('weights a %s edge inside a 125-T sample', source => {
     function step(t: number) {
       const { m, reg, left, right } = board();
