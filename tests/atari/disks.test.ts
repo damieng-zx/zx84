@@ -50,6 +50,22 @@ describe('atari disk service', () => {
     expect(parseAtr(saved.data)!.readSector(5)![0]).toBe(0x99);
   });
 
+  it('an XF551 calls every double-density disk double-sided, in its status byte as in its PERCOM block', () => {
+    // Altirra Hardware Reference Manual, table 47 (detected formats): status
+    // byte 0 is $00 for single, $80 for enhanced and $60 for double density,
+    // of which its note 64 says the drive cannot tell the number of sides.
+    const statusOf = (model: 'xf551' | 'sio2pc', disk: Uint8Array) => {
+      const svc = new AtariDiskService();
+      svc.setDriveModel(0, model);
+      svc.insert('a', disk, 'disk.atr');
+      return svc.statusBytes(0x31)[0];
+    };
+    expect(statusOf('xf551', makeAtr())).toBe(0x00);
+    expect(statusOf('xf551', makeAtr(128, 1040))).toBe(0x80);
+    expect(statusOf('xf551', makeAtr(256, 720))).toBe(0x60);
+    expect(statusOf('sio2pc', makeAtr(256, 720))).toBe(0x20); // describes the image itself
+  });
+
   it('refuses writes to a protected disk', () => {
     const svc = new AtariDiskService();
     svc.insert('a', makeAtr(), 'game.atr');

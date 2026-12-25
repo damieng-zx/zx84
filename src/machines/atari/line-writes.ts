@@ -50,10 +50,10 @@ export const NEVER = 0x7fffffff;
  *   colour registers      1 clock later    (a write on cycle 65 shows at $81)
  *   PRIOR bits 0-5        2 clocks later
  *   GRAFPn / GRAFM        3 clocks later
- *   SIZEPn / SIZEM        3 clocks later
  *   HITCLR                3 clocks later
  *   PRIOR bits 6-7        4 clocks later   (3-5 on the real chip)
  *   HPOSPn / HPOSMn       5 clocks later
+ *   SIZEPn / SIZEM        5 clocks later
  *
  * A buffer pixel is half a colour clock and colour clock 48 sits at buffer x
  * 8, so x = 8 + 2 * (clock - 48).
@@ -66,8 +66,8 @@ export const NEVER = 0x7fffffff;
  */
 export function writeCutX(reg: number, cycle: number): number {
   let clock: number;
-  if (reg <= 0x07) clock = 2 * cycle + 3; // HPOSP, HPOSM
-  else if (reg <= 0x11) clock = 2 * cycle + 1; // SIZEP, SIZEM, GRAFP, GRAFM
+  if (reg <= 0x0c) clock = 2 * cycle + 3; // HPOSP, HPOSM, SIZEP, SIZEM
+  else if (reg <= 0x11) clock = 2 * cycle + 1; // GRAFP, GRAFM
   else if (reg <= 0x1a) clock = 2 * cycle - 1; // COLPM, COLPF, COLBK
   else if (reg === REG_PRIOR) clock = 2 * cycle;
   else if (reg === REG_PRIOR_MODE) clock = 2 * cycle + 2;
