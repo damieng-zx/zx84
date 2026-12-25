@@ -4,7 +4,7 @@
  * daisy-chained Microdrives. This build implements the microdrives; the RS-232
  * serial port and ZX Net are decoded but stubbed.
  *
- * Paging (verified against Fuse `z80_ops.c`):
+ * Paging:
  *   • the 8KB IF1 ROM maps into 0x0000-0x1FFF on an M1 opcode fetch at 0x0008
  *     (error restart) or 0x1708 (channel handler), and unmaps on a fetch at
  *     0x0700. Only the bottom 8KB is overlaid — 0x2000-0x3FFF stays the
@@ -19,15 +19,23 @@
  *           read  bits: b0 WRITE-PROT, b1 SYNC, b2 GAP, b3 DTR, b4 BUSY
  *   0xF7  RS-232 / ZX Net — stubbed (returns idle-line values)
  *
- * Drive select: a COMMS CLK falling edge shifts an 8-stage motor-on chain,
- * loading the inverted COMMS DATA bit into stage 0 (Fuse `if1.c` port_ctr_out).
+ *   (Service Manual, section 1.4.6. The control lines ERASE, R/W and WAIT are
+ *   active when 0.)
+ *
+ * Drive select: each drive holds one stage of a shift register. COMMS CLK goes to
+ * all of them and COMMS OUT to the first, which hands its own state on to the
+ * next (Service Manual, sections 2.4 and 2.5). The drive with a 1 in its stage
+ * runs its motor and uses the bus. The port bit is upside down: the ROM writes
+ * COMMS DATA as 0 for "on" (disassembly, SW_MOTOR).
  *
  * Note: the IF1 shares ports 0xE7/0xEF with the MGT +D. They are not used
  * together; io-ports.ts gates each on its own `enabled` flag.
  */
 
 import type { SpectrumMemory } from '@/machines/spectrum/memory.ts';
-import { Microdrive } from '@/machines/spectrum/peripherals/microdrive.ts';
+import {
+  Microdrive, STATUS_GAP, STATUS_SYNC, STATUS_WRITABLE,
+} from '@/machines/spectrum/peripherals/microdrive.ts';
 
 // Low-byte port addresses.
 const PORT_DATA    = 0xE7;
@@ -35,6 +43,22 @@ const PORT_CONTROL = 0xEF; // control (write) / status (read)
 const PORT_RS232   = 0xF7;
 /** Idle value of port 0xF7: RXD (b7) and ZX Net (b0) low, other bits high. */
 const IDLE_RS232   = 0x7E;
+
+// Control port bits (write).
+const CTL_COMMS_DATA = 0x01;
+const CTL_COMMS_CLK  = 0x02;
+const CTL_READ       = 0x04; // R/W: 0 to write
+const CTL_NO_ERASE   = 0x08; // ERASE: 0 to erase
+/** Clock high, reading, nothing erased: what the ROM leaves there at rest. */
+const CONTROL_REST   = 0xEE;
+
+/**
+ * The status bits that are not from the drives, all high. DTR (b3) high says that
+ * the other end of the RS-232 cable is ready: an assumption, so that printing to
+ * the stubbed port ends (the ROM's TEST_DTR waits for it). BUSY (b4) and the
+ * unused bits 5-7 are assumed high; the ROM does not look at them.
+ */
+const STATUS_OTHER = 0xF8;
 
 export class Interface1 {
   enabled = false;
@@ -49,18 +73,18 @@ export class Interface1 {
   /** The eight daisy-chained microdrives (index 0 = drive 1). */
   readonly drives: Microdrive[] = Array.from({ length: 8 }, () => new Microdrive());
 
-  /** Previous COMMS CLK latch state (for falling-edge detection). */
-  private commsClk = false;
-
   /** Bumped on every microdrive byte transfer — drives the activity LED. */
   accesses = 0;
 
+  /** Last value written to the control port. */
+  private control = CONTROL_REST;
+
   reset(): void {
     this.pagedIn = false;
-    this.commsClk = false;
+    this.control = CONTROL_REST;
     for (const d of this.drives) {
+      d.setHeads(false, false);
       d.motorOn = false;
-      d.restart();
     }
   }
 
@@ -139,50 +163,64 @@ export class Interface1 {
     }
   }
 
-  // ── Microdrive data port (0xE7) ─────────────────────────────────────────
-  /** Read one byte from the loop — the AND of every active drive's output. */
+  /** Read of the data port (0xE7). With no drive running, the bus stays high. */
   readData(): number {
-    let ret = 0xFF;
-    for (const d of this.drives) ret &= d.dataIn();
-    this.accesses++;
-    return ret;
+    let val = 0xFF;
+    for (const d of this.drives) {
+      if (!d.motorOn) continue;
+      val &= d.readByte();
+      this.accesses++;
+    }
+    return val;
   }
 
-  /** Write one byte to the loop (broadcast to every active drive). */
+  /** Write to the data port (0xE7). */
   writeData(val: number): void {
-    for (const d of this.drives) d.dataOut(val & 0xFF);
-    this.accesses++;
+    for (const d of this.drives) {
+      if (!d.motorOn) continue;
+      d.writeByte(val);
+      this.accesses++;
+    }
   }
 
-  // ── Control / status port (0xEF) ────────────────────────────────────────
   /**
-   * Status read: AND of every active drive's GAP/SYNC/WRITE-PROT contribution,
-   * then re-align all heads (Fuse calls microdrives_restart at the end). The
-   * RS-232 DTR/BUSY bits are left high (no serial line).
+   * Read of the status port (0xEF). GAP and SYNC are high unless a running drive
+   * pulls them low. WR PROT is the other way round: it is low, meaning "do not
+   * write", unless a running drive holds a cartridge with its tab in place
+   * (Service Manual, section 2.7).
    */
   readStatus(): number {
-    let ret = 0xFF;
-    for (const d of this.drives) ret &= d.statusIn();
-    for (const d of this.drives) d.restart();
-    return ret;
+    let signal = STATUS_GAP | STATUS_SYNC;
+    let writable = 0;
+    for (const d of this.drives) {
+      if (!d.motorOn) continue;
+      const status = d.readStatus();
+      signal &= status;
+      writable |= status & STATUS_WRITABLE;
+    }
+    return STATUS_OTHER | signal | writable;
   }
 
   /**
-   * Control write: a COMMS CLK falling edge shifts the motor-on chain. Then
-   * re-align all heads.
+   * Write to the control port (0xEF). The drives shift when COMMS CLK falls: the
+   * ROM changes COMMS DATA as it raises the clock, and keeps it steady as it
+   * lowers it.
    */
   writeControl(val: number): void {
-    const clk = (val & 0x02) !== 0;
-
-    if (!clk && this.commsClk) {                 // ~~\__ falling edge
-      for (let m = 7; m > 0; m--) {
-        this.drives[m].motorOn = this.drives[m - 1].motorOn;
+    const clockFell = (this.control & ~val & CTL_COMMS_CLK) !== 0;
+    this.control = val;
+    const writing = (val & CTL_READ) === 0;
+    const erasing = (val & CTL_NO_ERASE) === 0;
+    for (const d of this.drives) d.setHeads(writing, erasing);
+    if (clockFell) {
+      // COMMS DATA low selects. Each drive passes on what it had.
+      let select = (val & CTL_COMMS_DATA) === 0;
+      for (const drive of this.drives) {
+        const had = drive.motorOn;
+        drive.motorOn = select;
+        select = had;
       }
-      this.drives[0].motorOn = (val & 0x01) ? false : true; // inverted COMMS DATA
     }
-
-    this.commsClk = clk;
-    for (const d of this.drives) d.restart();
   }
 
   /** True while any drive's motor is selected (for the activity indicator). */

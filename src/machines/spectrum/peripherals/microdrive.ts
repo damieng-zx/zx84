@@ -3,14 +3,26 @@
  *
  * A Microdrive is NOT a sectored disk: the cartridge is a continuous loop of
  * tape holding a fixed number of equal-length sectors that stream past the head
- * as the motor turns. The IF1 reads/writes one byte at a time through port 0xE7
- * and polls block boundaries (GAP / SYNC) through port 0xEF. This class models
- * one drive: the cartridge bytes plus the per-drive transfer state machine.
- * The Interface1 peripheral owns eight of these and the drive-select chain.
+ * as the motor turns.
  *
- * Model verified against Fuse `peripherals/if1.c` (the `microdrive_t` FSM:
- * head_pos / transfered / max_bytes / pream[] / gap / sync) and the MDR
- * on-disk format + checksum from libspectrum `microdrive.c`.
+ * How the tape is modelled
+ * ------------------------
+ * The loop is a ring of blocks, two to a sector: a header, then its record. A
+ * stretch of silence (a gap) comes before each one. A recorded block is a
+ * preamble of ten 00 bytes and two FF bytes, which the Interface 1 uses to find
+ * the start, and then its bytes. The CPU sees three things (ZX Interface 1
+ * disassembly, GET_M_BLK and OUT_M_BLK; the two tape tracks are interleaved by
+ * the hardware, so software sees one: Service Manual, section 2.9):
+ *
+ *   GAP   1 while there is silence under the head, 0 while there is a signal
+ *   SYNC  0 once the preamble has passed and data bytes are coming
+ *   data  one byte for each access to the data port, which holds the CPU
+ *         until the byte has passed the head
+ *
+ * There is no clock here: the tape moves when the CPU uses the ports. A data
+ * access moves it one byte. A status read moves it a little way through a gap,
+ * a preamble, or a block that nobody is reading. So a program that waits for a
+ * block always gets to it, and never waits longer than it has to.
  *
  * MDR cartridge file layout (see https://sinclair.wiki.zxnet.co.uk):
  *   N sectors × 543 bytes, then 1 write-protect flag byte (non-zero = WP).
@@ -39,15 +51,60 @@ export const DATA_LEN = 512;
 /** Default sectors laid down by FORMAT / a full cartridge. */
 export const MAX_SECTORS = 254;
 
-/** max_bytes for the 528-byte record sub-block (descriptor + data + checksum). */
-const RECORD_MAX = HEAD_LEN + DATA_LEN + 1;
-/** pream[] marker meaning "this block is formatted" (Fuse SYNC_OK). */
-const SYNC_OK = 0xff;
+/** Bytes of a record block that an MDR file keeps: descriptor, data and sum. */
+const RECORD_LEN = BLOCK_LEN - HEAD_LEN;
+/**
+ * Room for each block on the tape. Blocks are written longer than they are read:
+ * the ROM sends three extra bytes after each (OUT_M_HD, OUT_M_BUF), and FORMAT's
+ * test records are 629 bytes long (WR_BLK) and are read back to byte 627
+ * (READ_BLK). An MDR file has no place for the excess, which matters only until
+ * the block is written again.
+ */
+const HEADER_ROOM = 32;
+const RECORD_ROOM = 640;
+const SECTOR_ROOM = HEADER_ROOM + RECORD_ROOM;
+
+/** Zero bytes in a preamble, before its two FF bytes (ROM table PREAMBLE). */
+const PREAMBLE_ZEROS = 10;
+
+/**
+ * How many status reads each part of the tape lasts. These are assumptions; the
+ * ROM's loops set the limits. It wants GAP high 8 times running, then low 6
+ * times running, then SYNC low within 60 reads (GET_M_BLK).
+ */
+const GAP_READS = 12;
+const PREAMBLE_READS = 8;
+/** A block that is not being read, or the rest of one that was left early. */
+const SKIP_READS = 16;
+/** A block with a damaged preamble: longer than the ROM looks for SYNC. */
+const NO_SYNC_READS = 80;
+
+/** Status bits, as they appear at port 0xEF. */
+export const STATUS_WRITABLE = 0x01;
+export const STATUS_SYNC = 0x02;
+export const STATUS_GAP = 0x04;
+
+/** What is recorded in a block's place on the tape. */
+const enum Recording {
+  /** Silence. */
+  Blank,
+  /** A signal, but no preamble that the hardware can lock on to. */
+  NoSync,
+  /** A preamble and data. */
+  Good,
+}
+
+/** Where the head is, relative to the current block. */
+const enum Head {
+  Gap,
+  Preamble,
+  Data,
+}
 
 /**
  * The IF1 microdrive checksum: the 8-bit sum of the covered bytes modulo 255.
  * Yields 0..254 and never 255 (the value the IF1 reports for a blank or corrupt
- * block). Equivalent to libspectrum's end-around-carry `DO_CHECK` macro.
+ * block).
  */
 export function microdriveChecksum(data: Uint8Array, start = 0, len = data.length - start): number {
   let sum = 0;
@@ -63,170 +120,266 @@ function writeName(buf: Uint8Array, off: number, name: string): void {
 }
 
 export class Microdrive {
-  /** Cartridge image: `numSectors × BLOCK_LEN` bytes, or null when empty. */
-  private cartridge: Uint8Array | null = null;
+  /** The tape: SECTOR_ROOM bytes for each sector, or null when empty. */
+  private tape: Uint8Array | null = null;
+  /** What each block holds: header, record, header, record... */
+  private recording = new Uint8Array(0);
+  /** Data bytes recorded in each block, after the preamble. */
+  private length = new Uint16Array(0);
+
+  /** Block under the head, or next to reach it. */
+  private block = 0;
+  private head: Head = Head.Gap;
+  /** Data bytes of the block that have passed the head. */
+  private pos = 0;
+  /** Status reads since the head last reached something new. */
+  private reads = 0;
+
+  private running = false;
+  /** Write amplifier on (R/W low). */
+  private writing = false;
+  /** Erase current on. */
+  private erasing = false;
+  /** A block has been started since the write amplifier came on. */
+  private burst = false;
+  /** Zero bytes, then FF bytes, seen so far in the preamble being written. */
+  private zeros = 0;
+  private marks = 0;
+
   /** Number of sectors on the loop (≤ MAX_SECTORS). */
   numSectors = 0;
-  /** Write-protect tab (trailing MDR flag byte; honoured by the IF1 status read). */
+  /**
+   * The cartridge's tab has been broken off. The switch it presses then stays
+   * open, which cuts off the erase current and tells the Interface 1 not to
+   * write (Service Manual, sections 2.6 and 2.7).
+   */
   writeProtected = false;
   /** Set whenever the IF1 writes to the cartridge — drives the "save?" prompt. */
   modified = false;
 
-  // ── Transfer state machine (mirrors Fuse `microdrive_t`) ────────────────
-  /** True while this drive's motor is selected by the IF1 drive-select chain. */
-  motorOn = false;
-  /** Byte offset of the head into the cartridge loop. */
-  headPos = 0;
-  /** Bytes transferred since the last restart() (the current block pass). */
-  transfered = 0;
-  /** Bytes to transfer in the current sub-block: HEAD_LEN or RECORD_MAX. */
-  maxBytes = HEAD_LEN;
-  /** Last byte read (returned again once the block is exhausted). */
-  private last = 0xff;
-  /** GAP / SYNC countdown timers driving the status-port block pattern. */
-  private gap = 0;
-  private sync = 0;
-  /** Per-block "formatted" markers: headers at 0.., records at 256.. (Fuse). */
-  private readonly pream = new Uint8Array(512);
+  get inserted(): boolean { return this.tape !== null; }
 
-  get inserted(): boolean { return this.cartridge !== null; }
+  /** True while this drive's motor is on. */
+  get motorOn(): boolean { return this.running; }
+  set motorOn(on: boolean) {
+    if (on === this.running) return;
+    this.endBurst();
+    this.running = on;
+    // The tape runs on while it stops and starts, so a drive always comes up to
+    // speed in the gap before a header. Which one is an assumption: the next.
+    // FORMAT needs a header's place first, as it starts to write without
+    // looking at the tape.
+    if (on && (this.block & 1 || this.head !== Head.Gap)) this.moveTo((this.block | 1) + 1);
+  }
+
   /** Physical sector currently under the read/write head, or -1 while idle. */
   get currentSector(): number {
-    return this.motorOn && this.cartridge !== null ? Math.floor(this.headPos / BLOCK_LEN) : -1;
+    return this.running && this.numSectors > 0 ? this.block >> 1 : -1;
+  }
+
+  // ── The Interface 1's side of the cable ─────────────────────────────────
+
+  /** The R/W and ERASE lines, which go to every drive. */
+  setHeads(writing: boolean, erasing: boolean): void {
+    if (!writing) this.endBurst();
+    this.writing = writing;
+    this.erasing = erasing;
+  }
+
+  /** The drive's status bits; the tape moves on a little. */
+  readStatus(): number {
+    if (!this.running) return STATUS_GAP | STATUS_SYNC;
+    const tab = this.tape && !this.writeProtected ? STATUS_WRITABLE : 0;
+    // The drive cannot listen while it writes.
+    if (this.numSectors === 0 || this.writing) return tab | STATUS_GAP | STATUS_SYNC;
+    return tab | this.pollTape();
+  }
+
+  /**
+   * The next byte of data. The hardware holds the CPU until one arrives, so a
+   * read in a gap gets the first byte of the next block. Where a real machine
+   * would wait for ever (motor off, blank tape), this returns FF.
+   */
+  readByte(): number {
+    if (!this.running || this.writing || !this.tape) return 0xff;
+    if (this.head !== Head.Data && !this.findData()) return 0xff;
+    const val = this.tape[this.start(this.block) + this.pos];
+    this.pos++;
+    this.reads = 0;
+    if (this.pos >= this.length[this.block]) this.moveTo(this.block + 1);
+    return val;
+  }
+
+  /** Record one byte: the preamble first, then the data. */
+  writeByte(val: number): void {
+    if (!this.running || !this.writing || !this.tape || this.numSectors === 0) return;
+    if (!this.burst) this.startBurst();
+    if (this.writeProtected) return;
+    const b = this.block;
+    if (this.recording[b] === Recording.Good) {
+      if (this.pos < this.room(b)) {
+        this.tape[this.start(b) + this.pos++] = val;
+        this.length[b] = this.pos;
+      }
+      return;
+    }
+    this.recording[b] = Recording.NoSync;
+    this.modified = true;
+    // At least ten 00 bytes and then two FF bytes mark the start of the data.
+    if (val === 0) {
+      this.zeros = this.marks > 0 ? 1 : this.zeros + 1;
+      this.marks = 0;
+    } else if (val === 0xff && this.zeros >= PREAMBLE_ZEROS) {
+      if (++this.marks === 2) this.recording[b] = Recording.Good;
+    } else {
+      this.zeros = this.marks = 0;
+    }
+  }
+
+  // ── The tape ────────────────────────────────────────────────────────────
+
+  private start(block: number): number {
+    return (block >> 1) * SECTOR_ROOM + (block & 1 ? HEADER_ROOM : 0);
+  }
+
+  private room(block: number): number {
+    return block & 1 ? RECORD_ROOM : HEADER_ROOM;
+  }
+
+  /** Put the head at the start of the gap before a block, round the loop. */
+  private moveTo(block: number): void {
+    this.block = this.numSectors > 0 ? block % (this.numSectors * 2) : 0;
+    this.head = Head.Gap;
+    this.pos = 0;
+    this.reads = 0;
+  }
+
+  /** One status read: the signal under the head, then move on. */
+  private pollTape(): number {
+    this.reads++;
+    switch (this.head) {
+      case Head.Gap:
+        if (this.reads >= GAP_READS) {
+          if (this.erasing && !this.writeProtected) this.blank(this.block);
+          if (this.recording[this.block] === Recording.Blank) this.moveTo(this.block + 1);
+          else { this.head = Head.Preamble; this.reads = 0; }
+        }
+        return STATUS_GAP | STATUS_SYNC;
+      case Head.Preamble:
+        if (this.recording[this.block] === Recording.Good) {
+          if (this.reads >= PREAMBLE_READS) { this.head = Head.Data; this.reads = 0; }
+        } else if (this.reads >= NO_SYNC_READS) {
+          this.moveTo(this.block + 1);
+        }
+        return STATUS_SYNC;
+      case Head.Data:
+        // SYNC stays low to the end of the block: an assumption, as the ROM
+        // does not look.
+        if (this.reads >= SKIP_READS) this.moveTo(this.block + 1);
+        return 0;
+    }
+  }
+
+  /** Run on to the next block with data in it. False if there is none. */
+  private findData(): boolean {
+    for (let n = this.numSectors * 2; n > 0; n--) {
+      if (this.recording[this.block] === Recording.Good && this.length[this.block] > 0) {
+        this.head = Head.Data;
+        return true;
+      }
+      this.moveTo(this.block + 1);
+    }
+    return false;
+  }
+
+  /**
+   * The first byte written since the write amplifier came on. The ROM reads a
+   * header, waits about 2.7 ms and then writes the record, so a block that the
+   * head has already entered has gone by, and the next one is written over.
+   */
+  private startBurst(): void {
+    if (this.head !== Head.Gap) this.moveTo(this.block + 1);
+    this.burst = true;
+    this.zeros = this.marks = 0;
+    if (!this.writeProtected) this.blank(this.block);
+  }
+
+  private endBurst(): void {
+    if (!this.burst) return;
+    this.burst = false;
+    this.moveTo(this.block + 1);
+  }
+
+  /**
+   * Take the recording off a block. Its bytes become FF, so that in an MDR file,
+   * which cannot say that a block is blank, its checksum is wrong.
+   */
+  private blank(block: number): void {
+    if (this.recording[block] === Recording.Blank) return;
+    const start = this.start(block);
+    this.tape!.fill(0xff, start, start + this.room(block));
+    this.recording[block] = Recording.Blank;
+    this.length[block] = 0;
+    this.modified = true;
+  }
+
+  // ── Cartridges ──────────────────────────────────────────────────────────
+
+  /** Put in a cartridge whose sectors are in MDR layout, all of them recorded. */
+  private insert(image: Uint8Array, sectors: number): void {
+    const tape = new Uint8Array(sectors * SECTOR_ROOM);
+    this.recording = new Uint8Array(sectors * 2).fill(Recording.Good);
+    this.length = new Uint16Array(sectors * 2);
+    for (let s = 0; s < sectors; s++) {
+      const from = s * BLOCK_LEN;
+      tape.set(image.subarray(from, from + HEAD_LEN), s * SECTOR_ROOM);
+      tape.set(image.subarray(from + HEAD_LEN, from + BLOCK_LEN), s * SECTOR_ROOM + HEADER_ROOM);
+      this.length[s * 2] = HEAD_LEN;
+      this.length[s * 2 + 1] = RECORD_LEN;
+    }
+    this.tape = tape;
+    this.numSectors = sectors;
+    this.modified = false;
+    this.burst = false;
+    this.moveTo(0);
   }
 
   /** Eject the cartridge and clear all transfer state. */
   eject(): void {
-    this.cartridge = null;
+    this.tape = null;
+    this.recording = new Uint8Array(0);
+    this.length = new Uint16Array(0);
     this.numSectors = 0;
     this.writeProtected = false;
     this.modified = false;
-    this.pream.fill(0);
-    this.headPos = 0;
-    this.transfered = 0;
-    this.maxBytes = HEAD_LEN;
-  }
-
-  /** Mark every block of the inserted cartridge as formatted (Fuse if1_mdr_insert). */
-  private markFormatted(): void {
-    this.pream.fill(0);
-    for (let i = this.numSectors; i > 0; i--) {
-      this.pream[255 + i] = SYNC_OK; // record block i-1 → index 256..
-      this.pream[i - 1] = SYNC_OK;   // header block i-1 → index 0..
-    }
-  }
-
-  /** pream[] index for the block currently under the head (Fuse block formula). */
-  private currentBlock(): number {
-    return Math.floor(this.headPos / BLOCK_LEN) + (this.maxBytes === HEAD_LEN ? 0 : 256);
-  }
-
-  private cartLen(): number {
-    return this.cartridge !== null ? this.cartridge.length : 0;
-  }
-
-  private incrementHead(): void {
-    this.headPos++;
-    if (this.headPos >= this.cartLen()) this.headPos = 0;
-  }
-
-  /**
-   * Re-align the head to the start of a sub-block (offset 0 = header, offset
-   * HEAD_LEN = record) and arm the byte counter for that sub-block. The IF1
-   * calls this after every control-port write and status read.
-   */
-  restart(): void {
-    const len = this.cartLen();
-    if (len > 0) {
-      while (this.headPos % BLOCK_LEN !== 0 && this.headPos % BLOCK_LEN !== HEAD_LEN) {
-        this.incrementHead();
-      }
-    }
-    this.transfered = 0;
-    this.maxBytes = this.headPos % BLOCK_LEN === 0 ? HEAD_LEN : RECORD_MAX;
-  }
-
-  /** One drive's contribution to a data-port (0xE7) read: the byte under the head. */
-  dataIn(): number {
-    if (!this.motorOn || this.cartridge === null) return 0xff;
-    if (this.transfered < this.maxBytes) {
-      this.last = this.cartridge[this.headPos];
-      this.incrementHead();
-    }
-    this.transfered++;
-    return this.last;
-  }
-
-  /** One drive's contribution to a data-port (0xE7) write (preamble + payload). */
-  dataOut(val: number): void {
-    if (!this.motorOn || this.cartridge === null) return;
-    const block = this.currentBlock();
-    // The 12-byte preamble (10 × 0x00, 2 × 0xFF) marks the block formatted.
-    if (this.transfered === 0 && val === 0x00) {
-      this.pream[block] = 1;
-    } else if (this.transfered > 0 && this.transfered < 10 && val === 0x00) {
-      this.pream[block]++;
-    } else if (this.transfered > 9 && this.transfered < 12 && val === 0xff) {
-      this.pream[block]++;
-    } else if (this.transfered === 12 && this.pream[block] === 12) {
-      this.pream[block] = SYNC_OK;
-    }
-    // Bytes after the 12-byte preamble are the actual block payload.
-    if (this.transfered > 11 && this.transfered < this.maxBytes + 12) {
-      this.cartridge[this.headPos] = val & 0xff;
-      this.incrementHead();
-      this.modified = true;
-    }
-    this.transfered++;
-  }
-
-  /**
-   * One drive's contribution (AND-mask) to a status-port (0xEF) read: pulls the
-   * GAP/SYNC bits low while a formatted block passes the head, and the
-   * write-protect bit low for a protected cartridge.
-   */
-  statusIn(): number {
-    let ret = 0xff;
-    if (!this.motorOn || this.cartridge === null) return ret;
-    const block = this.currentBlock();
-    if (this.pream[block] === SYNC_OK) {
-      if (this.gap) {
-        this.gap--;
-      } else {
-        ret &= 0xf9; // GAP (bit 2) and SYNC (bit 1) low
-        if (this.sync) {
-          this.sync--;
-        } else {
-          this.gap = 15;
-          this.sync = 15;
-        }
-      }
-    }
-    if (this.writeProtected) ret &= 0xfe; // WP (bit 0) low
-    return ret;
+    this.burst = false;
+    this.moveTo(0);
   }
 
   /**
    * Insert an MDR image: `sectors × BLOCK_LEN` bytes plus an optional trailing
-   * write-protect flag byte. All blocks are assumed already formatted (matching
-   * Fuse: the IF1 ROM revalidates checksums itself when it reads them).
+   * write-protect flag byte. All blocks are taken as already formatted: the IF1
+   * ROM checks the checksums itself when it reads them.
    */
   loadMDR(data: Uint8Array): void {
     const sectors = Math.floor(data.length / BLOCK_LEN);
-    this.numSectors = sectors;
-    this.cartridge = data.slice(0, sectors * BLOCK_LEN);
+    this.insert(data, sectors);
     // A trailing byte beyond the sector data is the write-protect flag.
     this.writeProtected = data.length > sectors * BLOCK_LEN && data[sectors * BLOCK_LEN] !== 0;
-    this.modified = false;
-    this.markFormatted();
   }
 
   /** Export the cartridge as an MDR image (sectors + write-protect flag byte). */
   toMDR(): Uint8Array {
-    const sectors = this.cartridge ?? new Uint8Array(0);
-    const out = new Uint8Array(sectors.length + 1);
-    out.set(sectors, 0);
-    out[sectors.length] = this.writeProtected ? 1 : 0;
+    const out = new Uint8Array(this.numSectors * BLOCK_LEN + 1);
+    if (this.tape) {
+      for (let s = 0; s < this.numSectors; s++) {
+        const header = s * SECTOR_ROOM;
+        const record = header + HEADER_ROOM;
+        out.set(this.tape.subarray(header, header + HEAD_LEN), s * BLOCK_LEN);
+        out.set(this.tape.subarray(record, record + RECORD_LEN), s * BLOCK_LEN + HEAD_LEN);
+      }
+    }
+    out[out.length - 1] = this.writeProtected ? 1 : 0;
     return out;
   }
 
@@ -250,10 +403,7 @@ export class Microdrive {
       cart[rec + HEAD_LEN - 1] = microdriveChecksum(cart, rec, HEAD_LEN - 1); // DESCHK
       // Data block is all zero; DCHK of 512 zero bytes is 0.
     }
-    this.cartridge = cart;
-    this.numSectors = MAX_SECTORS;
+    this.insert(cart, MAX_SECTORS);
     this.writeProtected = false;
-    this.modified = false;
-    this.markFormatted();
   }
 }
