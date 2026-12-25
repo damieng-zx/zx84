@@ -12,14 +12,12 @@ import { switchRenderer } from '@/shell/media.ts';
 import { applyDisplaySettings, buildSettingsView } from '@/shell/settings.ts';
 import type { DisplayChoice } from '@/machines/machine.ts';
 import { machineCaps, machineScreen } from '@/state/machine-caps.ts';
-import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
 
 // The upscalers. Each takes the 1x source pixels and works at any display scale.
 const SCALING_ALGOS: { mode: number; label: string }[] = [
   { mode: 0, label: 'None' },
   { mode: 4, label: 'xBR-lv2' },
   { mode: 5, label: 'xBR-lv3' },
-  { mode: SCALING_MODE_SAA5050, label: 'SAA5050 rounding' },
 ];
 
 function DisplaySelect(props: { choice: DisplayChoice }) {
@@ -170,8 +168,6 @@ export function DisplayPane() {
           setScalingMode(v);
           if (machine) machine.display!.setScalingMode(v);
           persistSetting('scaling-mode', v);
-          // Machines that supply the raw source for this upscaler need to know.
-          applyDisplaySettings();
         }}>
           <For each={SCALING_ALGOS}>
             {(a) => <option value={a.mode}>{a.label}</option>}

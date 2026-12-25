@@ -207,7 +207,6 @@ Drives pane; RS423 output from the Hardware pane.
 | Tape transport | ✅ | A mounted tape is armed to play and only moves while the OS switches the cassette motor relay on; play, pause, stop, rewind and seek by block are available |
 | Tape recording | ✅ | `SAVE` to tape is captured and exported as UEF; verified by a SAVE then LOAD round trip in the tests |
 | Palette family | ✅ | Display pane: fully saturated `pal`, or muted `measured` levels (`bbc-color-map`) |
-| SAA5050 upscaler | ✅ | When the display scaling mode is the SAA5050 upscaler, Mode 7 is emitted as plain unrounded dots at the 1× layout and the display stage does the rounding |
 | Border size | ✅ | None / small / normal; the border is always black and fully rendered, the setting crops it |
 | Resolution layout | ✅ | 1× layout at 1× and odd scales; hi-res 512-line layout at even scales from 2× |
 | Flashing colours | ✅ | Logical colours 8–15 flash between a colour and its inverse. The MOS toggles bit 0 of the Video ULA control register on its flash timer; the renderer swaps the flashing entries whenever it is set |

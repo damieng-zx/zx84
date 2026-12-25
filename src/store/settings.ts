@@ -260,8 +260,9 @@ export const [maskType, setMaskType] = setting('mask-type', savedNumber('mask-ty
 export const [dotPitch, setDotPitch] = setting('dot-pitch', savedNumber('dot-pitch'));
 export const [curvatureMode, setCurvatureMode] = setting('curvature-mode', savedNumber('curvature-mode'));
 export const [noise, setNoise] = setting('noise', savedNumber('noise'));
-// Browsers may have saved an upscaler that is no longer offered: HQ2x to HQ4x.
-const DROPPED_UPSCALERS = [1, 2, 3];
+// Browsers may have saved an upscaler that is no longer offered: HQ2x to
+// HQ4x (1 to 3) and the SAA5050 rounding (6).
+const DROPPED_UPSCALERS = [1, 2, 3, 6];
 const savedScalingMode = savedNumber('scaling-mode');
 export const [scalingMode, setScalingMode] = setting('scaling-mode', DROPPED_UPSCALERS.includes(savedScalingMode) ? 0 : savedScalingMode);
 

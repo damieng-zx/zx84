@@ -13,8 +13,6 @@ import { backingWidth } from './horizontal-filter.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { PhosphorTint } from '@/display/phosphor.ts';
 import { FRAG_XBR_LV2, FRAG_XBR_LV3 } from '@/display/shaders/xbr.ts';
-import { FRAG_SAA5050 } from '@/display/shaders/saa5050.ts';
-import { SCALING_MODE_SAA5050 } from '@/display/scaling-modes.ts';
 import { UPSCALE_HEAD } from '@/display/shaders/upscale-head.ts';
 
 const VERT_SRC = `
@@ -58,12 +56,11 @@ const FRAG_UPSCALE = UPSCALE_HEAD + `
 
 
 // The upscale fragment shaders by scaling mode. Browsers save these numbers, so
-// 1 to 3, which are no longer used, stay unused.
+// 1 to 3 and 6, which are no longer used, stay unused.
 const UPSCALE_SHADERS: ReadonlyMap<number, string> = new Map([
   [0, FRAG_UPSCALE],   // Nearest / Bilinear
   [4, FRAG_XBR_LV2],
   [5, FRAG_XBR_LV3],
-  [SCALING_MODE_SAA5050, FRAG_SAA5050],
 ]);
 
 /** One upscaler's program, with the uniforms pass 1 sets. */
@@ -71,7 +68,6 @@ interface UpscalePass {
   readonly prog: WebGLProgram;
   readonly texSize: WebGLUniformLocation | null;
   readonly smoothing: WebGLUniformLocation | null;
-  readonly rowsPerPx: WebGLUniformLocation | null;
 }
 
 // ── Pass 2: CRT effects (curvature, scanlines, dot mask, brightness) ──
@@ -404,7 +400,6 @@ export class WebGLRenderer implements IScreenRenderer {
         prog,
         texSize: gl.getUniformLocation(prog, 'u_texSize'),
         smoothing: gl.getUniformLocation(prog, 'u_smoothing'),
-        rowsPerPx: gl.getUniformLocation(prog, 'u_rowsPerPx'),
       });
     }
 
@@ -711,7 +706,6 @@ export class WebGLRenderer implements IScreenRenderer {
       gl.uniform2f(upscaler.texSize, this.width, this.height);
     }
     gl.uniform1f(upscaler.smoothing, this.smoothing);
-    if (upscaler.rowsPerPx !== null) gl.uniform1f(upscaler.rowsPerPx, this.viewH / h);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // ── Pass 2: CRT effects to screen ──

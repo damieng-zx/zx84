@@ -48,9 +48,6 @@ export class Saa5050 {
   private holdChar = 0x20;
   private concealed = false;
   private height: Saa5050Height = 'normal';
-  /** Apply the character rounding. Off emits the plain doubled dots, for a
-   *  display stage that does the rounding itself (the SAA5050 upscaler). */
-  rounding = true;
   /** Reused 6x10 mosaic scratch (6-bit rows). */
   private readonly mosaic6 = new Uint8Array(10);
 
@@ -124,7 +121,7 @@ export class Saa5050 {
     for (let ra = 0; ra < 20; ra++) {
       const a = Saa5050.expand5(row(ra >> 1));
       const b = Saa5050.expand5(row((ra + ((ra & 1) ? 1 : -1)) >> 1));
-      pixels[ra] = (this.rounding ? Saa5050.characterRounding(a, b) : a) & 0xFFF;
+      pixels[ra] = Saa5050.characterRounding(a, b) & 0xFFF;
     }
   }
 
