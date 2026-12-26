@@ -1,7 +1,7 @@
 import { createMemo, createSignal, createEffect, onMount, onCleanup, Show, For } from 'solid-js';
 import { HiOutlineFunnel, HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
-import { loadFile, ejectDisk } from '@/shell/media.ts';
+import { loadFile, ejectDisk, ejectCartridge } from '@/shell/media.ts';
 import { switchModel, autoBootLoad } from '@/shell/lifecycle.ts';
 import { setStatus } from '@/shell/context.ts';
 import * as settings from '@/store/settings.ts';
@@ -43,13 +43,15 @@ const MACHINE_OPTIONS: { machine: LibraryMachine; label: string }[] = [
 ];
 
 /** The Machine filter options on offer: the four Sinclair ones always, plus
- *  Pentagon / Scorpion / TC2048 while running that machine (or while one is still
- *  ticked, so a persisted choice can always be unticked after switching away). */
+ *  Pentagon / Scorpion while running that machine and both Timexes on either (or
+ *  while one is still ticked, so a persisted choice can always be unticked after
+ *  switching away). */
 function machineOptions(model: MachineModel, selected: ReadonlySet<LibraryMachine>): { machine: LibraryMachine; label: string }[] {
   const options = [...MACHINE_OPTIONS];
   if (isPentagonClass(model) || selected.has('pentagon')) options.push({ machine: 'pentagon', label: 'Pentagon' });
   if (isScorpionClass(model) || selected.has('scorpion')) options.push({ machine: 'scorpion', label: 'Scorpion' });
   if (isTimexClass(model) || selected.has('tc2048')) options.push({ machine: 'tc2048', label: 'TC2048' });
+  if (isTimexClass(model) || selected.has('ts2068')) options.push({ machine: 'ts2068', label: 'Timex 2068' });
   return options;
 }
 
@@ -438,6 +440,9 @@ export function LibraryBrowser() {
       // machine running. (An active game already runs on the right model, so
       // the model-switch guard below never trips in the remount case.)
       if (plan.target !== currentModel() || plan.peripheral) await switchModel(plan.target);
+      // A cartridge left in the slot starts instead of the new title: take it out. (A new
+      // cartridge replaces it.)
+      if (!remountOnly && plan.boot !== 'rom' && cartridgeName()) ejectCartridge();
       await loadFile(data, basename(plan.link));
       // A snapshot restores running state itself, and a ROM cartridge self-boots
       // on insert (loadFile's .rom routing already resets+starts the machine) —

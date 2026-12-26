@@ -64,6 +64,14 @@ function buildZip(entries: RawEntry[]): Uint8Array {
 }
 
 describe('unzip — encrypted entries', () => {
+  it('finds a Timex dock cartridge without being told the extension', async () => {
+    const files = await unzip(buildZip([
+      { name: ascii('README.TXT'), data: ascii('no') },
+      { name: ascii('Game.DCK'), data: ascii('yes') },
+    ]));
+    expect(files.map((f) => f.name)).toEqual(['Game.DCK']);
+  });
+
   it('skips an encrypted entry and still returns the others', async () => {
     const zip = buildZip([
       { name: ascii('SECRET.TAP'), data: new Uint8Array([0xDE, 0xAD]), gpFlag: 0x0001 },

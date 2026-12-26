@@ -103,6 +103,13 @@ describe('Timex 2068 — models and timing', () => {
     expect(make('pal').cpuClockHz).toBe(3_528_000);
   });
 
+  it('puts the first NTSC pixel at T 9169, where Fuse has it, and contends from the T before', () => {
+    expect(TIMING_TS2068.displayOrigin).toBe(9169);
+    expect(TIMING_TS2068.contentionStart).toBe(9168);
+    // Room for 192 lines of picture in the 262: 29 lines are left below it.
+    expect(262 - Math.ceil(9169 / 224) - 192).toBe(29);
+  });
+
   it('is built in the TV standard its locale names, by the registry entry the shell uses', () => {
     const ntsc = spectrumEntry.create('ts2068', null, 'us') as Spectrum;
     const pal = spectrumEntry.create('ts2068', null, 'uk') as Spectrum;
@@ -489,7 +496,7 @@ describe('Timex 2068 — the AY on ports 0xF5 and 0xF6', () => {
     expect(s.ay.regs[9]).toBe(0x0C);
   });
 
-  it('is not there on a TC2048, nor is any of the 2068\'s ports', () => {
+  it('is not there on a TC2048, nor is any of the 2068\'s own ports', () => {
     const t = new Spectrum('tc2048', null);
     t.start = async () => {};
     t.loadROM(new Uint8Array(16384));
@@ -497,7 +504,8 @@ describe('Timex 2068 — the AY on ports 0xF5 and 0xF6', () => {
     out(t, 0x00F5, 8);
     out(t, 0x00F6, 0x0F);
     expect(t.ay.regs[8]).toBe(0);
-    expect(inp(t, 0x00F4)).toBe(0xFF);
+    expect(inp(t, 0x00F5)).toBe(0xFF);
+    expect(inp(t, 0x00F6)).toBe(0xFF);
   });
 });
 
@@ -663,6 +671,28 @@ describe('Timex 2068 — snapshots', () => {
     const tc2048Szx = await service(Object.assign(new Spectrum('tc2048', null), { start: async () => {} })).save('szx');
     await service(make('ntsc'), fromTc2048.host).apply(tc2048Szx, 'c.szx');
     expect(fromTc2048.asked).toEqual([['tc2048', 'TC2048 .szx: c.szx']]);
+  });
+
+  it('takes the mapper from byte 35 of a .z80 (hardware mode 15), and leaves an empty dock out', async () => {
+    const tc = new Spectrum('tc2048', null);
+    tc.start = async () => {};
+    tc.loadROM(new Uint8Array(16384));
+    tc.reset();
+    poke(tc, 0xE000, 0x77);
+    const z80 = await service(tc).save('z80');
+    z80[34] = 15;
+    z80[35] = 0x80;
+    z80[36] = 0x80;
+    const exrom = make();
+    expect((await service(exrom).apply(z80, 'a.z80')).ok).toBe(true);
+    expect(inp(exrom, 0x00F4)).toBe(0x80);
+    expect(peek(exrom, 0xE000)).toBe(EXROM[0]);
+    out(exrom, 0x00F4, 0x00);
+    expect(peek(exrom, 0xE000)).toBe(0x77);
+    z80[36] = 0x00;   // the DOCK, with no cartridge fitted
+    const dock = make();
+    await service(dock).apply(z80, 'b.z80');
+    expect(peek(dock, 0xE000)).toBe(0x77);
   });
 
   it('offers no .z80 for a 2068, and refuses to write one', async () => {

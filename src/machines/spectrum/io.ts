@@ -120,7 +120,7 @@ export function installMemoryHooks(s: Spectrum): void {
     if (s.memWatchpoints.length > 0 && s.memWatchHit === null) s.recordMemWatch(addr, val & 0xFF, 'write');
   };
 
-  // The Timex 2068's memory is swapped in 8K chunks (see timex-mmu.ts): whether a
+  // A Timex's memory is swapped in 8K chunks (see timex-mmu.ts): whether a
   // write lands depends on the chunk, not on whether the address is below 0x4000.
   // Its own write path keeps that test off every other machine's.
   const mmu = memory.timexMmu;
@@ -274,11 +274,13 @@ export function wirePortIO(s: Spectrum): void {
   }
 
   const mmu = s.memory.timexMmu;
+  /** The 2068's own parts: the AY, its joystick ports, and no Kempston. */
+  const is2068 = mmu !== null && mmu.hasExrom;
 
   /** Timex SCLD: only its own ports answer, each decoded on the low eight address
-   *  bits - 0xFE (the ULA), 0xFF (screen mode, hi-res colour, interrupt disable;
-   *  on a 2068 also the dock / EXROM select) and the SpecDrum's 0xDF. A 2068 adds
-   *  0xF4 (which 8K chunks come from the dock or EXROM) and the AY at 0xF5 / 0xF6.
+   *  bits - 0xFE (the ULA), 0xFF (screen mode, hi-res colour, interrupt disable,
+   *  dock / EXROM select), 0xF4 (which 8K chunks come from the dock or EXROM) and the
+   *  SpecDrum's 0xDF. A 2068 adds the AY at 0xF5 / 0xF6.
    *  Nothing else on the board listens to an OUT. */
   function timexOut(port: number, val: number): void {
     const low = port & 0xFF;
@@ -297,9 +299,9 @@ export function wirePortIO(s: Spectrum): void {
       if (mmu !== null) mmu.select(mmu.f4, timex.exRom);
     } else if (mmu !== null && low === 0xF4) {
       mmu.select(val, s.timex!.exRom);
-    } else if (mmu !== null && low === 0xF5) {
+    } else if (is2068 && low === 0xF5) {
       s.ay.selectRegister(val);
-    } else if (mmu !== null && low === 0xF6) {
+    } else if (is2068 && low === 0xF6) {
       s.ay.writeRegister(s.ay.selectedReg, val);
       s.activity.ayWrites++;
     } else if (s.specdrum.enabled && s.specdrum.matchPort(port)) {
@@ -308,21 +310,17 @@ export function wirePortIO(s: Spectrum): void {
     }
   }
 
-  /** Timex SCLD reads: 0xFE is the ULA with bits 5 and 7 always clear, 0xFF
-   *  returns the last byte written to it, the Kempston joystick answers any
-   *  port with A5 low, and there is no floating bus - an unattached port is 0xFF.
-   *  A 2068 has no Kempston port: its joysticks and the AY answer at 0xF6, and 0xF4
-   *  returns the last byte written. */
+  /** Timex SCLD reads: 0xFE is the ULA with bits 5 and 7 always clear, 0xFF and 0xF4
+   *  return the last byte written to them, the Kempston joystick answers any port with
+   *  A5 low, and there is no floating bus - an unattached port is 0xFF. A 2068 has no
+   *  Kempston port: its joysticks and the AY answer at 0xF6. */
   function timexIn(port: number): number {
     const low = port & 0xFF;
     if (low === 0xFE) return readUla(port) & 0x5F;
     if (plus.fitted && (port & 0xFFFF) === ULAPLUS_DATA_PORT) return plus.readData();
     if (low === 0xFF) return s.timex!.dec;
-    if (mmu !== null) {
-      if (low === 0xF4) return mmu.f4;
-      if (low === 0xF6) return readAyData(port);
-      return 0xFF;
-    }
+    if (mmu !== null && low === 0xF4) return mmu.f4;
+    if (is2068) return low === 0xF6 ? readAyData(port) : 0xFF;
     if ((port & 0x20) === 0) {
       s.activity.kempstonReads++;
       return s.joystick.state;

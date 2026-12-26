@@ -62,9 +62,20 @@ a TC2048 is the current machine keeps the TC2048.
 | 0–2 | Screen mode (below) |
 | 3–5 | Hi-res colour: the ink is this value, the paper its complement; both bright |
 | 6 | Set: the frame interrupt is disabled, whatever `EI` says |
-| 7 | Dock / EX-ROM select; remembered, but nothing on a TC2048 uses it |
+| 7 | Dock / EX-ROM select for the memory mapper; a TC2048 has neither, so it changes nothing |
 
-Reading the port returns the last byte written. Ports 0xFE and 0xFF are decoded
+Reading the port returns the last byte written.
+
+### Port 0xF4
+
+The SCLD's horizontal memory mapper: bit n set takes the 8K chunk n (bit 0 is
+0x0000–0x1FFF, bit 7 is 0xE000–0xFFFF) away from the ROM and RAM and gives it to the
+dock or EX-ROM. A TC2048 has neither, so the chunk reads 0xFF and ignores writes; the
+memory behind it is kept, and the ULA goes on displaying it. Reading the port returns
+the last byte written; it is 0 at reset. This follows the published descriptions of the
+machine and Fuse, and is not checked on hardware.
+
+Ports 0xF4, 0xFE and 0xFF are decoded
 on the low eight address bits, so an `OUT` to any other even port does not reach
 the ULA.
 
@@ -104,8 +115,8 @@ The Spectrum's: `.tap`, `.tzx`, `.csw`, `.wav`, `.zip`, and snapshots.
 
 | Extension | Kind | Device | Load | Save | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `.szx` | snapshot | RAM, CPU, screen mode | ✅ | ✅ | Machine id 8; an `SCLD` block carries port 0xFF. Offered to a non-Timex machine, a TC2048 file asks for a TC2048 |
-| `.z80` | snapshot | RAM, CPU, screen mode | ✅ | ✅ | Hardware mode 14; byte 36 carries port 0xFF |
+| `.szx` | snapshot | RAM, CPU, screen mode | ✅ | ✅ | Machine id 8; an `SCLD` block carries ports 0xF4 and 0xFF. Offered to a non-Timex machine, a TC2048 file asks for a TC2048 |
+| `.z80` | snapshot | RAM, CPU, screen mode | ✅ | ✅ | Hardware mode 14; byte 35 carries port 0xF4 and byte 36 port 0xFF |
 | `.sna`, `.sp` | snapshot | RAM, CPU | ✅ | ✗ | Load onto the current machine; no screen mode in either format |
 
 **Save menu exports:** screenshot (at the live 704-wide size in hi-res), RAM dump,
@@ -138,7 +149,7 @@ shows these formats too: Timex hi-res and hi-colour screens, and the multicolour
 | --- | --- | --- |
 | Debugger, trace | ✅ | The Spectrum's Z80 debugger |
 | Screen OCR / TEXT overlay | ✅ | Reads screen 0, or screen 1 when it is shown. In hi-res it reads the 512-pixel picture as three grids, found automatically: 64×24 (8-pixel cells, the usual 64-column text), 85×24 (6 pixels) and 128×24 (4 pixels); the MCP `ocr` tool takes `64x24h`, `85x24h` and `128x24h`. Hi-res has no attributes, so the text is drawn in the hi-res ink. The font is found as on any Spectrum (the CHARS pointer, the ROM, or a scan of memory); a font that only exists in a program's own memory is not available to OCR of a saved screen dump |
-| Software library | ✅ | The Spectrum's, plus the 64 titles ZXDB tags for the TC2048 (tape or snapshot): they play on a TC2048 from any machine, which the library switches to; on a TC2048 the filter "TC2048" lists them with the plain 48K software it also runs |
+| Software library | ✅ | The Spectrum's, plus the 29 titles with a tape or snapshot for the TC2048: they play on a TC2048 from any machine, which the library switches to; on a TC2048 the filter "TC2048" lists them with the plain 48K software it also runs |
 
 ---
 
@@ -151,7 +162,7 @@ shows these formats too: Timex hi-res and hi-colour screens, and the multicolour
 
 ## Not emulated
 
-- The horizontal MMU, dock and EX-ROM (port 0xF4) — the TC2048 has no dock (the [TS2068 and TC2068](timex-sinclair-2068.md) do, and emulate it); the 128K upgrades (TC2128, TC2144) are not emulated.
+- The 128K upgrades (TC2128, TC2144). The dock and EX-ROM are the [TS2068 and TC2068](timex-sinclair-2068.md)'s; a TC2048 has only the mapper for them (port 0xF4).
 - The Timex FDD disk system.
 
 ## Faithful quirks
@@ -166,4 +177,4 @@ shows these formats too: Timex hi-res and hi-colour screens, and the multicolour
 
 | Reference | Result | Last checked |
 | --- | --- | --- |
-| `tests/machines/spectrum/tc2048.test.ts` (ports, all eight screen modes, display resizing, interrupt disable, snapshots; boots the real ROM when `tc2048.rom` is to hand) | Passing | 2026-11-21 |
+| `tests/machines/spectrum/tc2048.test.ts` (ports, the empty memory mapper, all eight screen modes, display resizing, interrupt disable, snapshots; boots the real ROM when `tc2048.rom` is to hand) | Passing | 2026-12-26 |

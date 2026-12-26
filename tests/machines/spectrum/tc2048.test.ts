@@ -12,6 +12,13 @@
  *   - Ports 0xFE and 0xFF are decoded on the low eight address bits. IN 0xFE has
  *     bits 5 and 7 clear; unattached ports read 0xFF (no floating bus); the
  *     Kempston joystick answers any port with A5 low.
+ *   - The horizontal MMU of port 0xF4 is in the TC2048's SCLD too (Timex Reference:
+ *     "present in the TC2048 but there is no direct way to connect anything to it"),
+ *     so a set bit takes its 8K chunk away from HOME and leaves the bus open (0xFF).
+ *     Reading the port returns the last byte written. The ULA keeps reading the RAM
+ *     behind a chunk that is paged out.
+ *   - .z80 files (WoS format description): in Timex mode byte 35 is the last OUT to
+ *     0xF4 and byte 36 the last OUT to 0xFF.
  *   - Modes: 0 screen 0; 1 screen 1 (same layout at 0x6000); 2 screen 0 bitmap
  *     with one attribute per 8x1 taken from screen 1's bitmap layout; 3 as 2 on
  *     screen 1, the bitmap byte being its own attribute; 4-7 are 512 pixels
@@ -182,6 +189,96 @@ describe('Timex Computer 2048 — ports', () => {
     const plain = new Spectrum('zx48k', null);
     plain.cpu.portOutHandler!(0x00FC, 0x05);
     expect(plain.ula.borderColor).toBe(5);      // on a Ferranti ULA any even port is the ULA
+  });
+});
+
+describe('Timex Computer 2048 — the memory mapper of port 0xF4, with nothing behind it', () => {
+  it('reads back the last byte written, on the low eight address bits, and 0 after power-up and reset', () => {
+    const s = tc2048();
+    expect(inp(s, 0x00F4)).toBe(0);
+    out(s, 0x12F4, 0xA4);
+    expect(inp(s, 0x99F4)).toBe(0xA4);
+    s.reset();
+    expect(inp(s, 0x00F4)).toBe(0);
+  });
+
+  it('opens the bus in chunk n alone for bit n, whichever bank port 0xFF selects', () => {
+    for (const dec of [0x00, 0x80]) {
+      for (let n = 0; n < 8; n++) {
+        const s = tc2048();
+        for (let c = 2; c < 8; c++) s.cpu.write8(c * 0x2000, 0x10 + c);
+        out(s, 0x00FF, dec);
+        out(s, 0x00F4, 1 << n);
+        const home = (c: number) => (c < 2 ? 0x00 : 0x10 + c);
+        const seen = Array.from({ length: 8 }, (_, c) => s.cpu.read8(c * 0x2000));
+        expect(seen).toEqual(seen.map((_, c) => (c === n ? 0xFF : home(c))));
+        expect(s.cpu.read8(n * 0x2000 + 0x1FFF)).toBe(0xFF);
+      }
+    }
+  });
+
+  it('drops writes to a paged-out chunk and gives the RAM back unchanged', () => {
+    const s = tc2048();
+    s.cpu.write8(0xC123, 0x5A);
+    out(s, 0x00F4, 0x40);
+    s.cpu.write8(0xC123, 0x99);
+    expect(s.cpu.read8(0xC123)).toBe(0xFF);
+    out(s, 0x00F4, 0x00);
+    expect(s.cpu.read8(0xC123)).toBe(0x5A);
+  });
+
+  it('leaves the picture alone when the screen is paged out', () => {
+    const s = tc2048();
+    s.cpu.write8(0x4000, 0x80);
+    s.cpu.write8(0x5800, 0x07);
+    out(s, 0x00F4, 0x04);
+    render(s, 0x00);
+    expect(pixel(s, 0, 0)).toBe(pal(s)[7]);
+    expect(pixel(s, 1, 0)).toBe(pal(s)[0]);
+  });
+
+  it('still has its Kempston joystick, and no AY', () => {
+    const s = tc2048();
+    out(s, 0x00F4, 0x40);
+    expect(inp(s, 0x001F)).toBe(0);
+    out(s, 0x00F5, 8);
+    out(s, 0x00F6, 0x0F);
+    expect(inp(s, 0x00F6)).toBe(0xFF);
+  });
+
+  it('keeps the instant tape loader to when the ROM and RAM are all there', () => {
+    const s = tc2048();
+    expect(s.memory.isBasicRomActive()).toBe(true);
+    for (const mask of [0x01, 0x04, 0x80]) {
+      out(s, 0x00F4, mask);
+      expect(s.memory.isBasicRomActive()).toBe(false);
+    }
+    out(s, 0x00F4, 0x00);
+    expect(s.memory.isBasicRomActive()).toBe(true);
+  });
+
+  it('comes back from an .szx, a .z80 and a refresh, with the RAM behind it', async () => {
+    const save = (s: Spectrum) => new SpectrumSnapshotService(s, () => null);
+    const src = tc2048();
+    src.cpu.write8(0xE000, 0x77);
+    out(src, 0x00FF, 0x06);
+    out(src, 0x00F4, 0x80);
+    const z80 = await save(src).save('z80');
+    expect([z80[34], z80[35], z80[36]]).toEqual([14, 0x80, 0x06]);
+    const szx = await save(src).save('szx');
+    const blob = save(src).saveSync();
+    for (const load of [
+      (d: Spectrum) => save(d).apply(z80, 'a.z80'),
+      (d: Spectrum) => save(d).apply(szx, 'a.szx'),
+      (d: Spectrum) => save(d).restoreSync(blob),
+    ]) {
+      const dst = tc2048();
+      await load(dst);
+      expect(inp(dst, 0x00F4)).toBe(0x80);
+      expect(dst.cpu.read8(0xE000)).toBe(0xFF);
+      out(dst, 0x00F4, 0x00);
+      expect(dst.cpu.read8(0xE000)).toBe(0x77);
+    }
   });
 });
 
