@@ -19,8 +19,8 @@ function bareMachine(): Plus4Machine {
   return m;
 }
 
-/** A plain .crt whose two chips are `low` and `high`. */
-function crt(low: Uint8Array, high: Uint8Array): Uint8Array {
+/** A plain .crt whose two chips are `low` and `high`, both on C1. */
+function crt(low: Uint8Array, high: Uint8Array, signature = 'PLUS4 CARTRIDGE '): Uint8Array {
   const header = 0x40;
   const chipLen = 0x10 + 0x4000;
   const out = new Uint8Array(header + chipLen * 2);
@@ -28,19 +28,20 @@ function crt(low: Uint8Array, high: Uint8Array): Uint8Array {
     out[at] = (v >>> 24) & 0xFF; out[at + 1] = (v >>> 16) & 0xFF; out[at + 2] = (v >>> 8) & 0xFF; out[at + 3] = v & 0xFF;
   };
   const be16 = (at: number, v: number): void => { out[at] = (v >> 8) & 0xFF; out[at + 1] = v & 0xFF; };
-  out.set(new Uint8Array([...'C64 CARTRIDGE '].map(c => c.charCodeAt(0))), 0);
+  out.set(new Uint8Array([...signature].map(c => c.charCodeAt(0))), 0);
   be32(0x10, header);       // header length
   be16(0x16, 0);            // hardware type: a plain ROM cartridge
   const chip = (at: number, bank: number, addr: number, rom: Uint8Array): void => {
     out.set(new Uint8Array([...'CHIP'].map(c => c.charCodeAt(0))), at);
     be32(at + 4, chipLen);
-    be16(at + 8, bank);
+    be16(at + 8, 0);        // chip type: ROM
+    be16(at + 0x0A, bank);
     be16(at + 0x0C, addr);
     be16(at + 0x0E, rom.length);
     out.set(rom, at + 0x10);
   };
   chip(header, 0, 0x8000, low);
-  chip(header + chipLen, 1, 0xC000, high);
+  chip(header + chipLen, 0, 0xC000, high);
   return out;
 }
 
@@ -54,14 +55,15 @@ describe('Plus/4 cartridges', () => {
       out[at] = (v >>> 24) & 0xFF; out[at + 1] = (v >>> 16) & 0xFF; out[at + 2] = (v >>> 8) & 0xFF; out[at + 3] = v & 0xFF;
     };
     const be16 = (at: number, v: number): void => { out[at] = (v >> 8) & 0xFF; out[at + 1] = v & 0xFF; };
-    out.set(new Uint8Array([...'C64 CARTRIDGE '].map(c => c.charCodeAt(0))), 0);
+    out.set(new Uint8Array([...'PLUS4 CARTRIDGE '].map(c => c.charCodeAt(0))), 0);
     be32(0x10, header);
     be16(0x16, type);
     chips.forEach((c, i) => {
       const at = header + i * chipLen;
       out.set(new Uint8Array([...'CHIP'].map(ch => ch.charCodeAt(0))), at);
       be32(at + 4, chipLen);
-      be16(at + 8, c.bank);
+      be16(at + 8, 2);                          // chip type: Flash
+      be16(at + 0x0A, c.bank);
       be16(at + 0x0C, c.addr);
       be16(at + 0x0E, 0x4000);
       out.fill(c.fill, at + 0x10, at + 0x10 + 0x4000);
@@ -86,6 +88,72 @@ describe('Plus/4 cartridges', () => {
     // With the ROMs banked out the cartridge is gone with them.
     m.memory.setRomVisible(false);
     expect(m.memory.readByte(0x8000)).not.toBe(0x11);
+  });
+
+  it.each(['PLUS4 CARTRIDGE ', 'C64 CARTRIDGE   '])('knows a .crt by its contents: %s', (signature) => {
+    const parsed = parsePlus4Cartridge(crt(new Uint8Array(0x4000).fill(1), new Uint8Array(0x4000).fill(2), signature), 'game.bin');
+    if ('error' in parsed) throw new Error(parsed.error);
+    expect([parsed.cart.low?.[0], parsed.cart.high?.[0]]).toEqual([1, 2]);
+  });
+
+  // $FDD0-$FDDF: A0-A1 pick the low ROM and A2-A3 the high one. 2 is C1, 3 is C2.
+  const windows = (m: Plus4Machine, bank: number): number[] => {
+    m.memory.setBank(bank);
+    return [m.memory.readByte(0x8000), m.memory.readByte(0xBFFF), m.memory.readByte(0xC000), m.memory.readByte(0xFFFF)];
+  };
+
+  it('puts a plain .crt\'s bank 1 on C2', () => {
+    const parsed = parsePlus4Cartridge(bankedCrt(0, [
+      { bank: 0, addr: 0x8000, fill: 1 }, { bank: 0, addr: 0xC000, fill: 2 },
+      { bank: 1, addr: 0x8000, fill: 3 }, { bank: 1, addr: 0xC000, fill: 4 },
+    ]), 'two.crt');
+    if ('error' in parsed) throw new Error(parsed.error);
+    const m = bareMachine();
+    m.setCartridge(parsed.cart);
+    expect(windows(m, 0b1010)).toEqual([1, 1, 2, 2]);
+    expect(windows(m, 0b1111)).toEqual([3, 3, 4, 4]);
+    expect(windows(m, 0b1011)).toEqual([3, 3, 2, 2]);
+  });
+
+  it('takes a 64K raw image as C1 low, C1 high, C2 low and C2 high', () => {
+    const image = new Uint8Array(0x10000);
+    for (let i = 0; i < 4; i++) image.fill(i + 1, i * 0x4000, (i + 1) * 0x4000);
+    const parsed = parsePlus4Cartridge(image, 'four.bin');
+    if ('error' in parsed) throw new Error(parsed.error);
+    const m = bareMachine();
+    m.setCartridge(parsed.cart);
+    expect(windows(m, 0b1010)).toEqual([1, 1, 2, 2]);
+    expect(windows(m, 0b1111)).toEqual([3, 3, 4, 4]);
+  });
+
+  it('refuses a banked .crt whose bank number is past its last bank', () => {
+    const magic = Array.from({ length: 8 }, (_, i) => ({ bank: i === 7 ? 8 : i, addr: 0x8000, fill: i }));
+    expect(parsePlus4Cartridge(bankedCrt(1, magic), 'magic.crt')).toHaveProperty('error');
+    const multi = Array.from({ length: 128 }, (_, i) => ({ bank: i === 5 ? 64 : i & 63, addr: i < 64 ? 0x8000 : 0xC000, fill: i }));
+    expect(parsePlus4Cartridge(bankedCrt(2, multi), 'multi.crt')).toHaveProperty('error');
+  });
+
+  it.each([
+    { name: 'plain', type: 0, chips: [{ bank: 0, addr: 0x8000, fill: 1 }, { bank: 0, addr: 0xC000, fill: 2 }], register: 0, value: 0, bank: 0b1010, shows: [1, 2] },
+    { name: 'plain with C2', type: 0, chips: [{ bank: 0, addr: 0x8000, fill: 1 }, { bank: 1, addr: 0x8000, fill: 3 }, { bank: 1, addr: 0xC000, fill: 4 }], register: 0, value: 0, bank: 0b1111, shows: [3, 4] },
+    { name: 'magic cart', type: 1, chips: Array.from({ length: 128 }, (_, i) => ({ bank: i, addr: 0x8000, fill: i })), register: 0xFDFE, value: 90, bank: 0b1010, shows: [90, 0xFF] },
+    { name: 'multi cart', type: 2, chips: Array.from({ length: 256 }, (_, i) => ({ bank: i & 127, addr: i < 128 ? 0x8000 : 0xC000, fill: i })), register: 0xFDA0, value: 100, bank: 0b1010, shows: [100, 228] },
+    { name: 'JACINT', type: 3, chips: Array.from({ length: 64 }, (_, i) => ({ bank: i, addr: 0x8000, fill: i })), register: 0xFE00, value: 33, bank: 0b1010, shows: [33, 0xFF] },
+  ])('keeps the cartridge and its bank in a snapshot: $name', async ({ type, chips, register, value, bank, shows }) => {
+    const parsed = parsePlus4Cartridge(bankedCrt(type, chips), 'cart.crt');
+    if ('error' in parsed) throw new Error(parsed.error);
+    const from = bareMachine();
+    from.setCartridge(parsed.cart);
+    from.memory.setBank(bank);
+    if (register) from.memory.writeByte(register, value);
+    const file = await from.services.snapshots!.save('.plus4state');
+
+    const m = bareMachine();
+    expect(await m.services.snapshots!.apply(file, 'cart.plus4state')).toMatchObject({ ok: true });
+    m.stop();
+    expect([m.memory.readByte(0x8000), m.memory.readByte(0xC000)]).toEqual(shows);
+    // Compared as buffers: element by element, 4MB takes seconds.
+    expect(Buffer.compare(m.cartridge!.mapper.rom, parsed.cart.mapper.rom)).toBe(0);
   });
 
   it('banks the 1MB cartridge at $FE00', () => {
@@ -182,7 +250,7 @@ describe('Plus/4 cartridges', () => {
   });
 
   it('refuses a ROM of the wrong size, and one whose chips do not fit', () => {
-    const tooBig = parsePlus4Cartridge(new Uint8Array(0x10000), 'big.bin');
+    const tooBig = parsePlus4Cartridge(new Uint8Array(0x10001), 'big.bin');
     expect('error' in tooBig).toBe(true);
     const short = parsePlus4Cartridge(new Uint8Array(0x1000), 'short.bin');
     expect('short' in short, 'a 4K image is taken and padded').toBe(false);

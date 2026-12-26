@@ -15,7 +15,7 @@ function plus4MemoryMap(m: Plus4Machine): MemoryMapSnapshot {
       case 0: return 'BASIC ROM';
       case 1: return '3+1 function ROM';
       case 2: return 'Cartridge ROM';
-      default: return 'Empty';
+      default: return m.cartridge?.mapper.readSecond(0x8000) != null ? 'Cartridge ROM (C2)' : 'Empty';
     }
   };
   const low = bankName(mem.bankSelect & 3);

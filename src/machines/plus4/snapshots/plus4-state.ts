@@ -8,7 +8,8 @@
  *   MACH  f64 frame start, f64 frame end, f64 frame number
  *   TV    bool NTSC (a restore refuses the other standard before changing
  *         anything)
- *   CART  the cartridge: bool fitted, its name and its two 16K banks
+ *   CART  the cartridge: bool fitted, its name, board and bank register, then its
+ *         image where it has one (banked, or ROMs on C2) and its two 16K windows
  *   MEM   the 64K RAM array, the ROM/RAM mode and the bank select
  *   TED   the register file, the raster counter, the interrupt flags, the
  *         cursor and keyboard latches, the three timers
@@ -30,6 +31,6 @@ export const PLUS4_STATE: NativeStateSpec = {
   magic: 'ZX4P',
   version: 1,
   machineName: 'Commodore Plus/4',
-  maxBody: 1 << 20,
+  maxBody: 16 << 20,                    // a 4MB cartridge and the disks
   modelName: model => (isPlus4Model(model) ? (model === 'c16' ? 'Commodore 16' : 'Commodore Plus/4') : null),
 };

@@ -36,6 +36,7 @@
 
 import type { IMachineMemory } from '@/machines/machine.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
+import type { Plus4CartSource } from './cartridge.ts';
 import type { Plus4Model } from './models.ts';
 import { plus4RamSize } from './models.ts';
 
@@ -43,9 +44,11 @@ import { plus4RamSize } from './models.ts';
 export const ROM_LOW_BASIC = 0;
 export const ROM_LOW_FUNC = 1;
 export const ROM_LOW_CART = 2;
+export const ROM_LOW_CART2 = 3;
 export const ROM_HIGH_KERNAL = 0;
 export const ROM_HIGH_FUNC = 1;
 export const ROM_HIGH_CART = 2;
+export const ROM_HIGH_CART2 = 3;
 
 export type IoRead = (addr: number) => number;
 export type IoWrite = (addr: number, value: number) => void;
@@ -67,7 +70,7 @@ export class Plus4Memory implements IMachineMemory {
   readonly cartHigh = new Uint8Array(0x4000);
   cartFitted = false;
   /** The fitted cartridge's ROM (a banked board maps a window of it). */
-  private cartSource: { readLow(addr: number): number; readHigh(addr: number): number } | null = null;
+  private cartSource: Plus4CartSource | null = null;
   /** Which system ROMs are actually installed. An uninstalled one does not
    *  answer, so a write to its address shows the RAM beneath. */
   private readonly romLoaded = { kernal: false, basic: false, funcLow: false, funcHigh: false };
@@ -150,8 +153,14 @@ export class Plus4Memory implements IMachineMemory {
   /** The cartridge's answer for `addr`, when the bank select names it. */
   private cartByte(addr: number): number | null {
     if (!this.romVisible || !this.cartSource) return null;
-    if (addr < 0xC000) return (this.bankSelect & 3) === ROM_LOW_CART ? this.cartSource.readLow(addr) : null;
-    return ((this.bankSelect >> 2) & 3) === ROM_HIGH_CART ? this.cartSource.readHigh(addr) : null;
+    if (addr < 0xC000) {
+      const low = this.bankSelect & 3;
+      if (low === ROM_LOW_CART) return this.cartSource.readLow(addr);
+      return low === ROM_LOW_CART2 ? this.cartSource.readSecond(addr) : null;
+    }
+    const high = (this.bankSelect >> 2) & 3;
+    if (high === ROM_HIGH_CART) return this.cartSource.readHigh(addr);
+    return high === ROM_HIGH_CART2 ? this.cartSource.readSecond(addr) : null;
   }
 
   /** Install the system ROM: KERNAL, BASIC and (on the Plus/4) the 3+1 ROMs,
@@ -170,6 +179,7 @@ export class Plus4Memory implements IMachineMemory {
       ? {
         readLow: (addr: number) => low ? low[addr & 0x3FFF] : 0xFF,
         readHigh: (addr: number) => high ? high[addr & 0x3FFF] : 0xFF,
+        readSecond: () => null,
       }
       : null;
     this.setCartridgeMapper(source, low, high);
@@ -178,7 +188,7 @@ export class Plus4Memory implements IMachineMemory {
   /** Fit a banked cartridge: `source` answers the two windows, and `low`/`high`
    *  are the banks the debugger's memory view shows. */
   setCartridgeMapper(
-    source: { readLow(addr: number): number; readHigh(addr: number): number } | null,
+    source: Plus4CartSource | null,
     low: Uint8Array | null, high: Uint8Array | null,
   ): void {
     this.cartSource = source;

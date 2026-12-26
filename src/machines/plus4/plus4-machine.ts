@@ -867,7 +867,9 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     }
     if (r.peekSection('CART')) {
       const cart = loadCartridge(r.section('CART'));
+      const bank = cart?.mapper.bank ?? 0;
       if (cart || this._cart) this.setCartridge(cart);
+      cart?.mapper.select(bank);
       this.cartridgeFile = '';
     }
     this.memory.loadState(r.section('MEM '));
