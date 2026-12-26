@@ -20,7 +20,7 @@ import {
 } from '@/media/floppy/apple2.ts';
 import {
   Apple2BitWriter, bitAt, bitTrackToNib, decodeBitTrack, encodeTrackBits, nibToBitTrack,
-  nibblesFromBits, standardTmap,
+  nibblesFromBits, standardTmap, type Apple2BitTrack,
 } from '@/media/floppy/apple2-bitstream.ts';
 import { fluxToBits, isWoz, parseWoz, serializeWoz } from '@/media/floppy/apple2-woz.ts';
 import { parseApple2Media, serializeApple2Media } from '@/media/floppy/apple2-media.ts';
@@ -335,6 +335,51 @@ describe('nibblized bit tracks', () => {
     expect(t.bitCount).toBeLessThanOrEqual(51136);
     expect(t.bitCount).toBeGreaterThan(51136 - 10);
     expect(Array.from({ length: 20 }, (_, i) => bitAt(t, i))).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]);
+  });
+
+  /** Self-sync bytes between each field and the next, once round the track. */
+  function gaps(t: Apple2BitTrack, sectors: 13 | 16): { gap1: number; gap2: number[]; gap3: number[] } {
+    const addressBytes = 3 + 8 + 3;                          // prologue, 4-and-4 fields, epilogue
+    const dataBytes = 3 + (sectors === 13 ? 411 : 343) + 3;
+    const fields: { start: number; end: number; data: boolean }[] = [];
+    let bits = 0;
+    for (let i = 0; i < t.bitCount; i++) {
+      bits = ((bits << 1) | bitAt(t, i)) & 0xFFFFFF;
+      const data = bits === 0xD5AAAD;
+      if (!data && bits !== (sectors === 13 ? 0xD5AAB5 : 0xD5AA96)) continue;
+      const start = i - 23;
+      fields.push({ start, end: start + 8 * (data ? dataBytes : addressBytes), data });
+    }
+    expect(fields).toHaveLength(2 * sectors);
+    const gap = (i: number): number => (fields[i].start - fields[i - 1].end) / 10;
+    const all = fields.slice(1).map((_, i) => gap(i + 1));
+    const last = fields[fields.length - 1];
+    return {
+      gap1: (fields[0].start + t.bitCount - last.end) / 10,  // across the end of the track
+      gap2: all.filter((_, i) => i % 2 === 0),
+      gap3: all.filter((_, i) => i % 2 === 1),
+    };
+  }
+
+  it('have the gaps *Beneath Apple DOS* gives for DOS 3.3', () => {
+    // Chapter 3: gap 2 is 5 to 10 self-sync bytes, gap 3 is 14 to 24, and gap 1
+    // is at least as long as gap 3 and usually more than 40.
+    const { gap1, gap2, gap3 } = gaps(encodeTrackBits(new Array(16).fill(new Uint8Array(256)), 0, 254, 16), 16);
+    for (const g of gap2) { expect(g).toBeGreaterThanOrEqual(5); expect(g).toBeLessThanOrEqual(10); }
+    for (const g of gap3) { expect(g).toBeGreaterThanOrEqual(14); expect(g).toBeLessThanOrEqual(24); }
+    expect(gap1).toBeGreaterThan(40);
+  });
+
+  it('spread 13 sectors round the track as DOS 3.2 does', () => {
+    // A disk that DOS 3.2's INIT formats has 12.2 and 36.7 self-sync bytes in gaps
+    // 2 and 3, and at least 5 are needed anywhere for a reader to fall into step.
+    const track = encodeTrackBits(new Array(13).fill(new Uint8Array(256)), 0, 254, 13);
+    const { gap1, gap2, gap3 } = gaps(track, 13);
+    for (const g of gap2) expect(Math.abs(g - 12.2)).toBeLessThan(1);
+    for (const g of gap3) expect(Math.abs(g - 36.7)).toBeLessThan(1);
+    expect(gap1).toBeGreaterThan(30);
+    expect(track.bitCount).toBeLessThanOrEqual(51136);
+    expect(track.bitCount).toBeGreaterThan(51136 - 10);
   });
 
   it('decode back to the sectors a 16-sector DOS image holds', () => {

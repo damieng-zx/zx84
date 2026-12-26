@@ -270,18 +270,30 @@ export interface Apple2TrackSink {
   sync(count: number): void;
 }
 
-/** Gap lengths, in self-sync bytes, of a synthesised track. */
-export interface Apple2TrackGaps {
-  /** Before the first sector. */
-  gap1: number;
-  /** Between a sector's address field and its data field. */
-  gap2: number;
-  /** After each data field. */
-  gap3: number;
-}
-
-/** The gaps the nibble encoder has always used (6656-nibble tracks). */
-export const APPLE2_NIBBLE_GAPS: Apple2TrackGaps = { gap1: 48, gap2: 6, gap3: 27 };
+/**
+ * Gap lengths, in self-sync bytes: gap 1 comes before the first sector, gap 2
+ * between a sector's address field and its data field, gap 3 after each data
+ * field. The last gap 3 runs on into gap 1 as the disk turns.
+ *
+ * *Beneath Apple DOS* (chapter 3) puts gap 2 at 5 to 10 bytes and gap 3 at 14
+ * to 24 on a 16-sector disk, and gap 1 usually at more than 40 once the last
+ * sector has overwritten part of it. Within that, these are what DOS 3.3 and
+ * DOS 3.2 leave on a drive turning at 300 RPM, measured from disks each of them
+ * formatted here with INIT:
+ *
+ *   DOS 3.3   gap 2 about 5.8   gap 3 about 20.6   gap 1 about 66
+ *   DOS 3.2   gap 2 about 12.2  gap 3 about 36.7   gap 1 about 32
+ *
+ * Gap 1 takes up what is left of a revolution, which is 51,136 bit cells of
+ * 4 µs. A disk byte is 8 cells and a self-sync byte 10:
+ *
+ *   16 sectors × (363 × 8 + (6 + 20) × 10)  = 50,624, leaving  512 cells
+ *   13 sectors × (431 × 8 + (12 + 36) × 10) = 51,064, leaving   72 cells
+ */
+const TRACK_GAPS = {
+  16: { gap1: 51, gap2: 6, gap3: 20 },
+  13: { gap1: 7, gap2: 12, gap3: 36 },
+} as const;
 
 /**
  * Lay out one formatted track (physical sector order, r = 0..n-1) the way
@@ -300,8 +312,8 @@ export function layoutTrack(
   track: number,
   volume: number,
   sectorsPerTrack: 13 | 16,
-  gaps: Apple2TrackGaps,
 ): void {
+  const gaps = TRACK_GAPS[sectorsPerTrack];
   const thirteen = sectorsPerTrack === APPLE2_SECTORS_PER_TRACK_13;
   sink.sync(gaps.gap1);
   for (let phys = 0; phys < sectorsPerTrack; phys++) {
@@ -342,7 +354,7 @@ export function encodeTrack(
   layoutTrack({
     byte: (b) => { out.push(b & 0xFF); },
     sync: (n) => { for (let i = 0; i < n; i++) out.push(0xFF); },
-  }, sectors, track, volume, 16, APPLE2_NIBBLE_GAPS);
+  }, sectors, track, volume, 16);
   // Pad (or trim) to a uniform track length.
   while (out.length < APPLE2_TRACK_NIBBLES) out.push(0xFF);
   return Uint8Array.from(out.slice(0, APPLE2_TRACK_NIBBLES));
