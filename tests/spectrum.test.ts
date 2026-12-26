@@ -1803,6 +1803,37 @@ describe('Spectrum — border colour changes land on 8-pixel (4T) boundaries', (
     expect(px[9]).toBe(cyan);
     expect(px[10]).toBe(cyan);
   });
+
+  // Which T-states share a cell, from sources outside this code:
+  //  - 48K: the comp.sys.sinclair 48K reference has an OUT to 0xFE ending
+  //    14339-14342 T after INT change the border at the byte column of 0x4000,
+  //    that is x = 48 here. Row 20 is 28 lines (6272 T) higher: 8067-8070.
+  //  - 128K: Woodmass's "IR Contention 128" draws its first bar with OUTs that
+  //    end at T8196 and T8217. The bar is on screen from x = 16 to x = 64, which
+  //    pins both ends of a cell: 8196 is the last T of x = 16's, 8217 the first
+  //    of x = 64's.
+  /** First red pixel of `row` when an OUT (0xFE),A ending at `endT` turns a
+   *  black border red. */
+  function firstRedX(model: SpectrumModel, row: number, endT: number): number {
+    const s = makeMachine(model);
+    s.scanlineAccuracy = 'high';
+    loadProgram(s, 0xD3, 0xFE, 0x18, 0xFE); // OUT (0xFE),A (11T); JR $
+    s.cpu.a = 2;
+    s.ula.borderColor = 0;
+    s.cpu.tStates = endT - 11;
+    s.resumeAtFrameOffset(endT - 11);
+    s.tick();
+    const { ula } = s;
+    const line = new Uint32Array(s.pixels.buffer, s.pixels.byteOffset + row * ula.screenWidth * 4, ula.screenWidth);
+    return line.indexOf(ula.palette[2]);
+  }
+
+  it.each([
+    ['zx48k', 20, 8066, 40], ['zx48k', 20, 8067, 48], ['zx48k', 20, 8070, 48], ['zx48k', 20, 8071, 56],
+    ['zx128k', 21, 8196, 16], ['zx128k', 21, 8197, 24], ['zx128k', 21, 8216, 56], ['zx128k', 21, 8217, 64],
+  ] as const)('%s: row %i, an OUT ending at T%i changes the border from x = %i', (model, row, endT, x) => {
+    expect(firstRedX(model, row, endT)).toBe(x);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────

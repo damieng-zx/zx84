@@ -251,6 +251,15 @@ describe('contentionDelay — +2A/+3 Amstrad', () => {
     const { c } = newContention('zx128kplus2a');
     expect(c.contentionDelay(14361 + 228)).toBe(1);
   });
+
+  // Sinclair Wiki: the +2A/+3 pattern repeats until T14490, then nothing until
+  // T14589. That is 129 T-states, one more than the Ferranti ULA, and the +3
+  // reference screen for Rak's Timing Test shows the last one as a 5T NOP.
+  it.each([0, 191])('display line %i: the last contended T-state is the 129th', (line) => {
+    const { c } = newContention('zx128kplus2a');
+    const at = (t: number) => c.contentionDelay(t + line * 228);
+    expect([14486, 14487, 14488, 14489, 14490, 14491, 14588].map(at)).toEqual([4, 3, 2, 1, 0, 0, 0]);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────
