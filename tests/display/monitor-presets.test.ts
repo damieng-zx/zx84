@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  legacyMonitorSettings, matches, MONITOR_PRESETS, MONITOR_RANGES, PRESET_KEYS, type MonitorSettingKey, type NumericMonitorKey,
+  legacyAttributeMask, legacyMonitorSettings, matches, MONITOR_PRESETS, MONITOR_RANGES, PRESET_KEYS, type MonitorSettingKey, type NumericMonitorKey,
 } from '@/display/monitor-presets.ts';
-import { isTubeMask, MASK_NONE, parseSignal } from '@/display/look.ts';
+import { isTubeMask, MASK_LCD, MASK_NONE, parseSignal } from '@/display/look.ts';
+import { parsePanel } from '@/display/lcd.ts';
 import { parsePhosphor } from '@/display/phosphor.ts';
 
 /** Every preset the settings `read` gives amount to. */
@@ -24,6 +25,7 @@ describe('monitor presets', () => {
       }
       expect(parseSignal(s.signal)).toBe(s.signal);
       expect(parsePhosphor(s.phosphor)).toBe(s.phosphor);
+      expect(parsePanel(s.panel)).toBe(s.panel);
     }
   });
 
@@ -44,6 +46,17 @@ describe('monitor presets', () => {
     }
   });
 
+  it('a panel has nothing set that only a tube has, nor a tube anything of a panel', () => {
+    const TUBE = ['scanlines', 'glow', 'persistence', 'convergence', 'roll', 'curvature'] as const;
+    const PANEL = ['invert', 'subpixels', 'response', 'view-angle', 'edge-light', 'uneven', 'unlit', 'shadow', 'grain'] as const;
+    expect(MONITOR_PRESETS.filter(p => p.settings['mask-type'] === MASK_LCD).length).toBeGreaterThan(1);
+    for (const { id, settings: s } of MONITOR_PRESETS) {
+      const lcd = s['mask-type'] === MASK_LCD;
+      for (const k of lcd ? TUBE : PANEL) expect(s[k], `${id} ${k}`).toBe(0);
+      expect(lcd ? s.phosphor : s.panel, id).toBe('color');
+    }
+  });
+
   it('matches a saved value only when it is exactly the preset', () => {
     const cub = MONITOR_PRESETS.find(p => p.id === 'cub-1431')!.settings;
     expect(matching(k => cub[k])).toEqual(['cub-1431']);
@@ -54,6 +67,14 @@ describe('monitor presets', () => {
     const c64 = MONITOR_PRESETS.find(p => p.id === 'commodore-1702')!.settings;
     expect(c64.signal).toBe('svideo');
     expect(matching(k => (k === 'signal' ? 'composite' : c64[k]))).toEqual(['commodore-1702']);
+  });
+});
+
+describe('legacyAttributeMask', () => {
+  it('turns the old mask into the grid at the same strength, and leaves the rest alone', () => {
+    expect(legacyAttributeMask(5, 35)).toEqual({ 'mask-type': 0, 'attr-grid': 35 });
+    expect(legacyAttributeMask(5, undefined)).toEqual({ 'mask-type': 0, 'attr-grid': 60 });
+    for (const mask of [0, 1, 4, 99, undefined]) expect(legacyAttributeMask(mask, 35)).toBeNull();
   });
 });
 

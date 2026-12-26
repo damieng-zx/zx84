@@ -2308,7 +2308,8 @@ canvas {
 }
 
 /* Line up with the rows that are not labels. */
-#display-pane label.slider-row { gap: 8px; }
+#display-pane label.slider-row,
+#monitor-pane label.slider-row { flex-direction: row; align-items: center; gap: 8px; }
 
 #display-pane select {
   width: auto;

@@ -19,16 +19,19 @@ import {
   maskType, setMaskType, maskStrength, setMaskStrength, maskPitch, setMaskPitch, wires, setWires, wireCount, setWireCount,
   curvatureMode, setCurvatureMode, glow, setGlow, persistence, setPersistence,
   lightOutput, setLightOutput, whitePoint, setWhitePoint, blackLevel, setBlackLevel,
+  attrGrid, setAttrGrid, panel, setPanel, subpixels, setSubpixels, response, setResponse, viewAngle, setViewAngle,
+  edgeLight, setEdgeLight, invert, setInvert, uneven, setUneven, unlit, setUnlit, shadow, setShadow, grain, setGrain,
   monitorOpen, setMonitorOpen, convergence, setConvergence, roll, setRoll, signalType, setSignalType,
   noise, setNoise, crossTalk, setCrossTalk, chromaNoise, setChromaNoise, ghosting, setGhosting, detune, setDetune, phosphor, setPhosphor, renderer,
   persistSetting, resetSettingsGroup,
 } from '@/store/settings.ts';
-import { applyDisplaySettings, applyScreenLook } from '@/shell/settings.ts';
+import { applyDisplaySettings, applyScreenLook, lcdSelected } from '@/shell/settings.ts';
 import {
-  isTubeMask, MASK_APERTURE, MASK_ATTR, MASK_LCD, MASK_NONE, MASK_SHADOW, MASK_SLOT,
+  isTubeMask, MASK_APERTURE, MASK_NONE, MASK_SHADOW, MASK_SLOT,
   parseSignal, SIGNALS, TUBE_CYLINDRICAL, TUBE_FLAT, TUBE_SPHERICAL,
 } from '@/display/look.ts';
 import { CUSTOM_PRESET, MONITOR_PRESETS, MONITOR_RANGES, type NumericMonitorKey } from '@/display/monitor-presets.ts';
+import { PANELS, parsePanel, SUBPIXELS_BGR, SUBPIXELS_NONE, SUBPIXELS_RGB } from '@/display/lcd.ts';
 import { PHOSPHORS, parsePhosphor } from '@/display/phosphor.ts';
 
 const PRESET_GROUPS = [...new Set(MONITOR_PRESETS.map(p => p.group))]
@@ -39,14 +42,18 @@ const MASKS = [
   { value: MASK_SHADOW, label: 'Shadow mask' },
   { value: MASK_SLOT, label: 'Slot mask' },
   { value: MASK_APERTURE, label: 'Aperture grille' },
-  { value: MASK_LCD, label: 'LCD grid' },
-  { value: MASK_ATTR, label: 'Attribute cells' },
 ];
 
 const TUBES = [
   { value: TUBE_FLAT, label: 'Flat' },
   { value: TUBE_SPHERICAL, label: 'Spherical' },
   { value: TUBE_CYLINDRICAL, label: 'Cylindrical' },
+];
+
+const SUBPIXELS = [
+  { value: SUBPIXELS_NONE, label: 'None' },
+  { value: SUBPIXELS_RGB, label: 'RGB' },
+  { value: SUBPIXELS_BGR, label: 'BGR' },
 ];
 
 /** A slider for one Monitor setting: store it, save it, show it. */
@@ -61,7 +68,7 @@ function LookSlider(props: {
   );
 }
 
-/** Also offered with the Canvas renderer, which can do nothing else here. */
+/** For a tube. Also offered with the Canvas renderer, which can do nothing else here. */
 function PhosphorRow() {
   return (
     <div class="slider-row">
@@ -75,6 +82,62 @@ function PhosphorRow() {
         <For each={PHOSPHORS}>{(p) => <option value={p.id}>{p.label}</option>}</For>
       </select>
     </div>
+  );
+}
+
+/** The controls of a flat panel, in place of those of a tube. */
+function PanelGroup() {
+  return (
+    <Group name="Panel">
+    <div class="slider-row">
+      <span class="slider-label">Type</span>
+      <select id="panel-select" value={panel()} onChange={(e) => {
+        const v = parsePanel((e.target as HTMLSelectElement).value);
+        setPanel(v);
+        persistSetting('panel', v);
+        applyScreenLook();
+      }}>
+        <For each={PANELS}>{(p) => <option value={p.id}>{p.label}</option>}</For>
+      </select>
+    </div>
+    <label class="slider-row" title="Swap light and dark, so that a program's paper is ink and its ink is paper.">
+      <span class="slider-label">Invert</span>
+      <input type="checkbox" id="invert" checked={invert() === 1} onChange={(e) => {
+        const v = e.currentTarget.checked ? 1 : 0;
+        setInvert(v);
+        persistSetting('invert', v);
+        applyScreenLook();
+      }} />
+    </label>
+    <LookSlider label="Backlight" id="light-output" value={lightOutput} set={setLightOutput} />
+    <LookSlider label="White" id="white-point" value={whitePoint} set={setWhitePoint}
+      format={v => `${v * 100}K`} />
+    <LookSlider label="Edge light" id="edge-light" value={edgeLight} set={setEdgeLight} />
+    <LookSlider label="Uneven light" id="uneven" value={uneven} set={setUneven} />
+    <LookSlider label="Light leak" id="black-level" value={blackLevel} set={setBlackLevel} />
+    <LookSlider label="Response" id="response" value={response} set={setResponse}
+      format={v => `${v}ms`} />
+    <LookSlider label="View angle" id="view-angle" value={viewAngle} set={setViewAngle} />
+    <LookSlider label="Pixel grid" id="mask-strength" value={maskStrength} set={setMaskStrength} />
+    <Show when={panel() === 'color'} fallback={<>
+      <LookSlider label="Unlit pixels" id="unlit" value={unlit} set={setUnlit} />
+      <LookSlider label="Shadow" id="shadow" value={shadow} set={setShadow} />
+      <LookSlider label="Grain" id="grain" value={grain} set={setGrain} />
+    </>}>
+    <div class="slider-row" title="The red, green and blue stripes that make up each pixel. They need a scale of 2x or more.">
+      <span class="slider-label">Subpixels</span>
+      <select id="subpixels-select" value={subpixels()} onChange={(e) => {
+        const v = Number((e.target as HTMLSelectElement).value);
+        setSubpixels(v);
+        persistSetting('subpixels', v);
+        applyScreenLook();
+      }}>
+        <For each={SUBPIXELS}>{(s) => <option value={s.value}>{s.label}</option>}</For>
+      </select>
+    </div>
+    </Show>
+    <LookSlider label="Softness" id="smoothing" value={smoothing} set={setSmoothing} />
+    </Group>
   );
 }
 
@@ -167,13 +230,14 @@ export function MonitorPane() {
    *  while someone tries one after another; only the tick is redrawn, as a new
    *  menu would close the submenu under the pointer. */
   const monitors = createMemo(() => {
-    const group = (label: string, list: readonly { id: string; label: string }[]) => ({
-      value: label, label,
-      children: list.map(m => ({ value: m.id, label: m.label, get checked() { return m.id === currentMonitor(); } })),
-    });
+    const item = (m: { id: string; label: string }) =>
+      ({ value: m.id, label: m.label, get checked() { return m.id === currentMonitor(); } });
+    const group = (label: string, list: readonly { id: string; label: string }[]) =>
+      ({ value: label, label, children: list.map(item) });
     const mine = myMonitors().map(m => ({ id: myMonitorId(m.name), label: m.name }));
     return [
-      ...PRESET_GROUPS.map(g => group(g.label, g.presets)),
+      // A group of one needs no submenu.
+      ...PRESET_GROUPS.map(g => (g.presets.length === 1 ? item(g.presets[0]) : group(g.label, g.presets))),
       ...(mine.length ? [group('My monitors', mine)] : []),
     ];
   });
@@ -220,6 +284,9 @@ export function MonitorPane() {
       <Show when={saving()}>
         <SaveForm name={pickedMonitor()?.name ?? ''} done={() => setSaving(false)} />
       </Show>
+      </Show>
+      <Show when={!lcdSelected()}><PhosphorRow /></Show>
+      <Show when={renderer() === 'webgl'}>
       <div class="slider-row">
         <span class="slider-label">Signal</span>
         <select id="signal-select" value={signalType()}
@@ -233,8 +300,6 @@ export function MonitorPane() {
           <For each={SIGNALS}>{(s) => <option value={s.id} title={s.title}>{s.label}</option>}</For>
         </select>
       </div>
-      </Show>
-      <Show when={renderer() === 'webgl'} fallback={<PhosphorRow />}>
       <LookSlider label="Noise" id="noise" value={noise} set={setNoise} />
       <Show when={signalType() !== 'rgb'}>
       <LookSlider label="Chroma noise" id="chroma-noise" value={chromaNoise} set={setChromaNoise} />
@@ -252,9 +317,10 @@ export function MonitorPane() {
       <LookSlider label="Saturation" id="saturation" value={saturation} set={setSaturation} />
       <LookSlider label="Gamma" id="gamma" value={gamma} set={setGamma}
         format={v => (2 ** (v / 50)).toFixed(2)} />
+      <LookSlider label="Attr. grid" id="attr-grid" value={attrGrid} set={setAttrGrid} />
       </Group>
+      <Show when={!lcdSelected()} fallback={<PanelGroup />}>
       <Group name="Tube">
-      <PhosphorRow />
       <LookSlider label="Light" id="light-output" value={lightOutput} set={setLightOutput} />
       <LookSlider label="White" id="white-point" value={whitePoint} set={setWhitePoint}
         format={v => `${v * 100}K`} />
@@ -317,6 +383,7 @@ export function MonitorPane() {
       <LookSlider label="Wire shadow" id="wires" value={wires} set={setWires} />
       </Show>
       </Group>
+      </Show>
       </Show>
     </Pane>
   );

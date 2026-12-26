@@ -338,6 +338,7 @@ vi.mock('@/store/settings.ts', () => {
   curvature:          vi.fn(() => 0),
   scanlines:          vi.fn(() => 0),
   maskType:           vi.fn(() => 0),
+  attrGrid:           vi.fn(() => 0),
   maskStrength:       vi.fn(() => 60),
   lightOutput:        vi.fn(() => 100),
   whitePoint:         vi.fn(() => 65),

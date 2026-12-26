@@ -198,7 +198,8 @@ function installEnv(dpr: number): { restore: () => void } {
 // ── Module under test ────────────────────────────────────────────────────
 
 import { WebGLRenderer } from '@/display/webgl-renderer.ts';
-import { MASK_APERTURE, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
+import { MASK_APERTURE, MASK_LCD, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
+import { panelColors, SUBPIXELS_BGR, SUBPIXELS_RGB } from '@/display/lcd.ts';
 
 let env: { restore: () => void };
 beforeEach(() => { env = installEnv(1); });
@@ -225,7 +226,9 @@ const passName = (d: Draw): string =>
   value(d, 'u_outWidth') !== undefined ? 'signal'
     : value(d, 'u_decay') !== undefined ? 'persist'
       : value(d, 'u_sigma') !== undefined ? 'blur'
-        : value(d, 'u_scanlines') !== undefined ? 'tube' : 'upscale';
+        : value(d, 'u_lag') !== undefined ? 'response'
+          : value(d, 'u_leak') !== undefined ? 'panel'
+            : value(d, 'u_scanlines') !== undefined ? 'tube' : 'upscale';
 const names = (ds: Draw[]) => ds.map(passName);
 const tubeOf = (ds: Draw[]) => ds.find(d => passName(d) === 'tube')!;
 const signalOf = (ds: Draw[]) => ds.find(d => passName(d) === 'signal')!;
@@ -573,6 +576,90 @@ describe('WebGLRenderer look', () => {
       expect(value(tube, 'u_maskSize')[0], `${scale}x`).toBe(2);
       expect(value(tube, 'u_maskStrength'), `${scale}x`).toBeCloseTo(0.5, 6);
     }
+  });
+});
+
+describe('WebGLRenderer flat panel', () => {
+  const panelOf = (ds: Draw[]) => ds.find(d => passName(d) === 'panel')!;
+
+  it('takes the place of the tube, and of all that only a tube does', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_LCD, persistence: 0.5, glow: 0.5, scanlines: 1 });
+    expect(names(frame())).toEqual(['signal', 'panel']);
+    look({ mask: MASK_APERTURE });
+    expect(names(frame())).toEqual(['signal', 'tube']);
+  });
+
+  it('a slow one starts each frame from where the last one got to', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_LCD, lag: 0.5 });
+    const first = frame();
+    expect(names(first)).toEqual(['signal', 'response', 'panel']);
+    const second = frame();
+    expect(second[1].boundTextureOnUnit1).toBe(first[1].framebuffer!.attachment);
+    expect(second[1].framebuffer!.attachment).not.toBe(second[1].boundTextureOnUnit1);
+    expect(second[2].boundTextureOnUnit0).toBe(second[1].framebuffer!.attachment);
+  });
+
+  it('counts its pixels in the machine\'s, over the part shown', () => {
+    const { r, frame, look } = makeRenderer(352, 288);
+    r.setViewport(16, 24, 320, 240);
+    look({ mask: MASK_LCD });
+    expect(value(panelOf(frame()), 'u_cells')).toEqual([320, 240]);
+  });
+
+  it('a monochrome one is sent greys and has no colour stripes', () => {
+    const { r, frame, look } = makeRenderer();
+    r.setScale(4);
+    look({ mask: MASK_LCD, subpixels: SUBPIXELS_BGR });
+    let draws = frame();
+    expect([value(signalOf(draws), 'u_mono'), value(panelOf(draws), 'u_mono'), value(panelOf(draws), 'u_bgr')]).toEqual([0, 0, 1]);
+    expect(value(panelOf(draws), 'u_stripes')).toBeGreaterThan(0);
+    look({ mask: MASK_LCD, subpixels: SUBPIXELS_RGB, grain: 0.5, panel: panelColors('green') });
+    draws = frame();
+    expect([value(signalOf(draws), 'u_mono'), value(signalOf(draws), 'u_phosphor')]).toEqual([1, [1, 1, 1]]);
+    expect([value(panelOf(draws), 'u_mono'), value(panelOf(draws), 'u_stripes')]).toEqual([1, 0]);
+    expect(value(panelOf(draws), 'u_grain')).toBe(0.5);
+    look({ mask: MASK_LCD, grain: 0.5 });
+    expect(value(panelOf(frame()), 'u_grain')).toBe(0);
+  });
+
+  it('the gaps of a monochrome one are there for unlit pixels to show against, with the grid off', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_LCD, maskStrength: 0, unlit: 0.2, panel: panelColors('blue') });
+    const panel = panelOf(frame());
+    expect([value(panel, 'u_strength'), value(panel, 'u_gap')]).toEqual([0, 0.2]);
+  });
+
+  it('inverts the picture before it reaches the panel, so that the pixels that are on swap too', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_LCD });
+    expect(value(signalOf(frame()), 'u_invert')).toBe(0);
+    look({ mask: MASK_LCD, invert: true });
+    expect(value(signalOf(frame()), 'u_invert')).toBe(1);
+  });
+
+  it('the pixels of a monochrome panel cast a shadow on the ground behind them', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_LCD, shadow: 0.4, panel: panelColors('green') });
+    expect(value(panelOf(frame()), 'u_shadow')).toBe(0.4);
+  });
+
+  it('light that varies over a panel is dithered, and even light is left exact', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_LCD });
+    expect([value(panelOf(frame()), 'u_uneven'), value(panelOf(frame()), 'u_dither')]).toEqual([0, 0]);
+    look({ mask: MASK_LCD, uneven: 0.5 });
+    expect([value(panelOf(frame()), 'u_uneven'), value(panelOf(frame()), 'u_dither')]).toEqual([0.5, 1]);
+  });
+
+  it('the attribute grid lies over a panel and over any tube', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_LCD, attrGrid: 0.4 });
+    expect(value(panelOf(frame()), 'u_attrGrid')).toBe(0.4);
+    look({ mask: MASK_APERTURE, maskStrength: 0.5, attrGrid: 0.4 });
+    const tube = tubeOf(frame());
+    expect([value(tube, 'u_mask'), value(tube, 'u_attrGrid')]).toEqual([MASK_APERTURE, 0.4]);
   });
 });
 

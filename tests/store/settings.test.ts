@@ -259,6 +259,14 @@ describe('settings — a monitor saved by an earlier version', () => {
     expect((await load()).scanlines()).toBe(20);
   });
 
+  it('moves the old attribute-cell mask to its own slider, where it stays moved', async () => {
+    storage.store.set('zx84-mask-type', '5');
+    storage.store.set('zx84-mask-strength', '35');
+    const s = await load();
+    expect([s.maskType(), s.attrGrid()]).toEqual([0, 35]);
+    expect([storage.store.get('zx84-mask-type'), storage.store.get('zx84-attr-grid')]).toEqual(['0', '35']);
+  });
+
   it('leaves the sliders of someone with no monitor chosen as they were', async () => {
     storage.store.set('zx84-monitor', 'raw');
     storage.store.set('zx84-scanlines', '35');

@@ -15,9 +15,10 @@
 
 import { batch, createSignal, createMemo, createRoot, type Signal } from 'solid-js';
 import { getSaved, setSaved } from '@/store/persistence.ts';
+import { parsePanel } from '@/display/lcd.ts';
 import { parsePhosphor } from '@/display/phosphor.ts';
 import { parseSignal } from '@/display/look.ts';
-import { legacyMonitorSettings, type MonitorSettings } from '@/display/monitor-presets.ts';
+import { legacyAttributeMask, legacyMonitorSettings, type MonitorSettings } from '@/display/monitor-presets.ts';
 
 /**
  * One persisted setting:
@@ -64,6 +65,7 @@ export const SETTINGS = {
   'contrast': { def: '50', pane: 'monitor', kind: 'number' },
   'saturation': { def: '50', pane: 'monitor', kind: 'number' },
   'gamma': { def: '0', pane: 'monitor', kind: 'number' },
+  'attr-grid': { def: '0', pane: 'monitor', kind: 'number' },
   'smoothing': { def: '0', pane: 'monitor', kind: 'number' },
   'curvature': { def: '0', pane: 'monitor', kind: 'number' },
   'scanlines': { def: '0', pane: 'monitor', kind: 'number' },
@@ -89,6 +91,17 @@ export const SETTINGS = {
   'ghosting': { def: '20', pane: 'monitor', kind: 'number' },
   'detune': { def: '0', pane: 'monitor', kind: 'number' },
   'phosphor': { def: 'color', pane: 'monitor', kind: 'string' },
+  'panel': { def: 'color', pane: 'monitor', kind: 'string' },
+  'invert': { def: '0', pane: 'monitor', kind: 'number' },
+  'subpixels': { def: '0', pane: 'monitor', kind: 'number' },
+  // Milliseconds.
+  'response': { def: '0', pane: 'monitor', kind: 'number' },
+  'view-angle': { def: '0', pane: 'monitor', kind: 'number' },
+  'edge-light': { def: '0', pane: 'monitor', kind: 'number' },
+  'uneven': { def: '0', pane: 'monitor', kind: 'number' },
+  'unlit': { def: '0', pane: 'monitor', kind: 'number' },
+  'shadow': { def: '0', pane: 'monitor', kind: 'number' },
+  'grain': { def: '0', pane: 'monitor', kind: 'number' },
   // The monitor last picked (store/monitors.ts); the settings above decide.
   'monitor-choice': { def: '', pane: 'monitor', kind: 'string' },
 
@@ -283,11 +296,15 @@ if (legacyMonitor) {
   }
 }
 
+const legacyMask = legacyAttributeMask(savedNumber('mask-type'), savedNumber('mask-strength'));
+for (const [key, value] of Object.entries(legacyMask ?? {})) setSaved(key, String(value));
+
 export const [scale, setScale] = setting('scale', savedNumber('scale'));
 export const [brightness, setBrightness] = setting('brightness', savedNumber('brightness'));
 export const [contrast, setContrast] = setting('contrast', savedNumber('contrast'));
 export const [saturation, setSaturation] = setting('saturation', savedNumber('saturation'));
 export const [gamma, setGamma] = setting('gamma', savedNumber('gamma'));
+export const [attrGrid, setAttrGrid] = setting('attr-grid', savedNumber('attr-grid'));
 export const [smoothing, setSmoothing] = setting('smoothing', savedNumber('smoothing'));
 export const [curvature, setCurvature] = setting('curvature', savedNumber('curvature'));
 export const [scanlines, setScanlines] = setting('scanlines', savedNumber('scanlines'));
@@ -328,6 +345,16 @@ if (legacyApple2Green) {
 export const [monitorOpen, setMonitorOpen] = setting('monitor-open', savedText('monitor-open'));
 export const [monitorChoice, setMonitorChoice] = setting('monitor-choice', savedText('monitor-choice'));
 export const [phosphor, setPhosphor] = setting('phosphor', parsePhosphor(savedText('phosphor')));
+export const [panel, setPanel] = setting('panel', parsePanel(savedText('panel')));
+export const [subpixels, setSubpixels] = setting('subpixels', savedNumber('subpixels'));
+export const [response, setResponse] = setting('response', savedNumber('response'));
+export const [viewAngle, setViewAngle] = setting('view-angle', savedNumber('view-angle'));
+export const [edgeLight, setEdgeLight] = setting('edge-light', savedNumber('edge-light'));
+export const [invert, setInvert] = setting('invert', savedNumber('invert'));
+export const [uneven, setUneven] = setting('uneven', savedNumber('uneven'));
+export const [unlit, setUnlit] = setting('unlit', savedNumber('unlit'));
+export const [shadow, setShadow] = setting('shadow', savedNumber('shadow'));
+export const [grain, setGrain] = setting('grain', savedNumber('grain'));
 export const [borderSize, setBorderSize] = setting('border-size', savedNumber('border-size'));
 export const [renderer, setRenderer] = setting('renderer', savedText('renderer') as 'webgl' | 'canvas');
 

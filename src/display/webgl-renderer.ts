@@ -7,10 +7,12 @@
  *                          display scale.
  *   2. Signal              each row is resampled to the output width through
  *                          the chosen cable, and the picture controls applied.
- *   3. Persistence         what the phosphor still holds of earlier frames.
+ *   3. Persistence         what the phosphor still holds of earlier frames, or
+ *                          how far a slow panel has got with this one.
  *   4. Glow                a wide blur of that, for light scattered in the glass.
  *   5. Tube                the beam draws the rows as scanlines through the
  *                          mask, on a curved face, onto the canvas.
+ *      or panel            the rows as a grid of flat pixels, lit from behind.
  *
  * Steps 1, 3 and 4 run only when the look asks for them, and with every effect
  * off the pixels come through unchanged. The canvas is always at the size it is
@@ -20,7 +22,8 @@
 
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { Recolor } from '@/display/recolor.ts';
-import { clampLook, isTubeMask, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
+import { clampLook, isTubeMask, MASK_LCD, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
+import { PIXEL_GAP, pixelPattern, SUBPIXELS_BGR } from '@/display/lcd.ts';
 import { buildMaskTile, fittedTriad, PAIRED_TRIAD_PX, pairedStrength } from '@/display/mask-tile.ts';
 import { whitePointGain } from '@/display/white-point.ts';
 import { Program } from '@/display/gl-program.ts';
@@ -35,6 +38,7 @@ import {
   FRAG_SIGNAL, NTSC_CARRIER, PAL_CARRIER, SIGNAL_CODES,
 } from '@/display/shaders/signal.ts';
 import { FRAG_BLUR, FRAG_PERSIST } from '@/display/shaders/afterglow.ts';
+import { FRAG_PANEL, FRAG_RESPONSE } from '@/display/shaders/panel.ts';
 import { FRAG_TUBE } from '@/display/shaders/tube.ts';
 
 /** The aerial's reflection at its strongest, as a share of the picture. */
@@ -78,6 +82,8 @@ const GLOW_SPREAD = 0.014;
 
 /** Light a pale tube face reflects at full black level, against white at 1. */
 const BLACK_LIFT = 0.04;
+/** Light a panel leaks at full black level, before the corners add to it. */
+const PANEL_LEAK = 0.05;
 /** Time the rolling band takes to go down the picture. */
 const ROLL_MS = 8000;
 
@@ -121,6 +127,8 @@ export class WebGLRenderer implements IScreenRenderer {
   private readonly persistProg: Program;
   private readonly blurProg: Program;
   private readonly tubeProg: Program;
+  private readonly responseProg: Program;
+  private readonly panelProg: Program;
   /** Built when first chosen: they are large, and most people use none. */
   private readonly upscaleProgs = new Map<string, Program | null>();
   private readonly passScalers = new Map<number, PassScaler | null>();
@@ -142,6 +150,8 @@ export class WebGLRenderer implements IScreenRenderer {
     this.persistProg = new Program(gl, FULLSCREEN_VERT, FRAG_PERSIST);
     this.blurProg = new Program(gl, FULLSCREEN_VERT, FRAG_BLUR);
     this.tubeProg = new Program(gl, FULLSCREEN_VERT, FRAG_TUBE);
+    this.responseProg = new Program(gl, FULLSCREEN_VERT, FRAG_RESPONSE);
+    this.panelProg = new Program(gl, FULLSCREEN_VERT, FRAG_PANEL);
     this.quad = gl.createBuffer()!;
 
     this.source = this.createTexture(gl.NEAREST);
@@ -315,7 +325,14 @@ export class WebGLRenderer implements IScreenRenderer {
 
     const upscaled = this.drawUpscale(pixels);
     const rows = this.drawSignal(upscaled);
-    const image = this.look.persistence > 0 ? this.drawPersistence(rows) : this.signal;
+    if (this.look.mask === MASK_LCD) {
+      const { lag } = this.look;
+      this.drawPanel(lag > 0 ? this.drawHeld(this.responseProg, 'u_lag', lag, rows) : this.signal, rows);
+      return;
+    }
+    const { persistence } = this.look;
+    const image = persistence > 0
+      ? this.drawHeld(this.persistProg, 'u_decay', 0.92 * Math.sqrt(persistence), rows) : this.signal;
     if (this.look.glow > 0) this.drawGlow(image);
     this.drawTube(image, rows);
   }
@@ -422,16 +439,18 @@ export class WebGLRenderer implements IScreenRenderer {
     p.float('u_contrast', l.contrast);
     p.float('u_saturation', l.saturation);
     p.float('u_gamma', l.gamma);
-    p.int('u_mono', l.phosphor ? 1 : 0);
+    p.int('u_invert', l.invert ? 1 : 0);
+    // A monochrome panel wants the plain greys, to colour itself.
+    p.int('u_mono', l.phosphor || l.panel ? 1 : 0);
     const [r, g, b] = l.phosphor ?? [1, 1, 1];
     gl.uniform3f(p.at('u_phosphor'), r, g, b);
     this.fill();
     return rows;
   }
 
-  private drawPersistence(rows: number): Target {
+  /** Draw this frame with what is left on the face of the last one. */
+  private drawHeld(p: Program, uniform: string, amount: number, rows: number): Target {
     const [next, last] = this.phosphor;
-    const p = this.persistProg;
     this.sizeTarget(next, this.signal.width, rows);
     this.sizeTarget(last, this.signal.width, rows);
     this.begin(p, next);
@@ -439,7 +458,7 @@ export class WebGLRenderer implements IScreenRenderer {
     this.bind(1, last);
     p.int('u_now', 0);
     p.int('u_before', 1);
-    p.float('u_decay', 0.92 * Math.sqrt(this.look.persistence));
+    p.float(uniform, amount);
     this.fill();
     this.phosphor = [last, next];
     return next;
@@ -502,7 +521,6 @@ export class WebGLRenderer implements IScreenRenderer {
     p.vec2('u_out', this.canvas.width, this.canvas.height);
     p.float('u_rows', rows);
     p.float('u_lines', this.lines);
-    p.vec2('u_cells', this.viewW, this.viewH);
     const [r, g, b] = whitePointGain(l.whitePoint);
     gl.uniform3f(p.at('u_white'), r, g, b);
     p.float('u_drive', l.drive);
@@ -523,6 +541,48 @@ export class WebGLRenderer implements IScreenRenderer {
     p.int('u_tubeShape', l.tubeShape);
     p.int('u_dither', l.glow > 0 || l.curvature > 0 || l.roll > 0 ? 1 : 0);
     p.float('u_frame', this.frameCount);
+    p.float('u_attrGrid', l.attrGrid);
+    this.fill();
+  }
+
+  private drawPanel(image: Target, rows: number): void {
+    const gl = this.gl;
+    const l = this.look;
+    const p = this.panelProg;
+    const pattern = l.panel ? { strength: l.maskStrength, gap: PIXEL_GAP, stripes: 0 }
+      : pixelPattern(l.maskStrength, l.subpixels, this.canvas.width / this.viewW);
+    this.begin(p, null);
+    this.bind(0, image);
+    p.int('u_image', 0);
+    p.vec2('u_out', this.canvas.width, this.canvas.height);
+    p.float('u_rows', rows);
+    p.float('u_lines', this.lines);
+    p.vec2('u_cells', this.viewW, this.viewH);
+    const [r, g, b] = whitePointGain(l.whitePoint);
+    gl.uniform3f(p.at('u_white'), r, g, b);
+    p.float('u_drive', l.drive);
+    p.float('u_leak', l.blackLevel * PANEL_LEAK);
+    p.float('u_softness', l.softness);
+    p.float('u_strength', pattern.strength);
+    p.float('u_gap', pattern.gap);
+    p.float('u_stripes', pattern.stripes);
+    p.int('u_bgr', l.subpixels === SUBPIXELS_BGR ? 1 : 0);
+    p.float('u_viewAngle', l.viewAngle);
+    p.float('u_edgeLight', l.edgeLight);
+    p.float('u_uneven', l.uneven);
+    p.float('u_unlit', l.unlit);
+    p.float('u_shadow', l.shadow);
+    p.float('u_grain', l.panel ? l.grain : 0);
+    p.int('u_mono', l.panel ? 1 : 0);
+    if (l.panel) {
+      const { ground, ink, darkInk } = l.panel;
+      p.int('u_darkInk', darkInk ? 1 : 0);
+      gl.uniform3f(p.at('u_ground'), ground[0], ground[1], ground[2]);
+      gl.uniform3f(p.at('u_ink'), ink[0], ink[1], ink[2]);
+    }
+    p.int('u_dither', l.viewAngle > 0 || l.blackLevel > 0 || l.edgeLight !== 0 || l.uneven > 0 ? 1 : 0);
+    p.float('u_frame', this.frameCount);
+    p.float('u_attrGrid', l.attrGrid);
     this.fill();
   }
 
@@ -537,7 +597,10 @@ export class WebGLRenderer implements IScreenRenderer {
     if (this.disposed) return;
     this.disposed = true;
     const gl = this.gl;
-    for (const p of [this.signalProg, this.persistProg, this.blurProg, this.tubeProg, ...this.upscaleProgs.values()]) {
+    for (const p of [
+      this.signalProg, this.persistProg, this.blurProg, this.tubeProg, this.responseProg, this.panelProg,
+      ...this.upscaleProgs.values(),
+    ]) {
       p?.dispose();
     }
     for (const p of this.passScalers.values()) p?.dispose();

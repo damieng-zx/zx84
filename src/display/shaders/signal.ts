@@ -52,6 +52,7 @@ export const FRAG_SIGNAL = FRAG_HEAD + `
   uniform float u_contrast;
   uniform float u_saturation;
   uniform float u_gamma;
+  uniform bool u_invert;
   uniform bool u_mono;
   uniform vec3 u_phosphor;
 
@@ -222,6 +223,7 @@ export const FRAG_SIGNAL = FRAG_HEAD + `
     c = (c - 0.5) * u_contrast + 0.5 + u_brightness;
     c = clamp(c, 0.0, 1.0);
     c = pow(c, vec3(1.0 / u_gamma));
+    if (u_invert) c = 1.0 - c;
     if (u_mono) c = dot(c, LUMA) * u_phosphor;
 
     // The target converts to sRGB on the way in.
