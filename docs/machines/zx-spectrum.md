@@ -47,6 +47,9 @@ non-UK locale falls back to the UK set when no ROM exists for it.
 | +2 | `plus2-0/1.rom` | ✅ | ✅ |
 | +2A / +3 | `plus3-41-0…3.rom` | ✅ | — |
 
+The Spanish 128K has no boot menu: it starts in 128 BASIC, so library tapes are
+started by typing `LOAD ""` there.
+
 Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 64 KB → +2A (the current model is kept when it is already that class).
 

@@ -8,6 +8,9 @@
  *   plus3-41-0.rom (v4.1)          0x1876 → 0x187A
  *   plus3-0-es.rom (Spanish, also loaded by '+2A-es')  0x188D → 0x1891
  * The Sinclair 128K and +2 menus use the same loop (0x3683 and 0x36A9).
+ * The Spanish 128K has no menu. It starts in the 128 BASIC editor, which waits on
+ *   21 08 5C 3E FF 77 BE 28 FD   LD HL,LAST_K; LD A,FF; LD (HL),A; CP (HL); JR Z,-3
+ * spinning on CP (HL) at 0x259F.
  * The ROM-backed cases need the images under mcp/.cache/sinclair/ (not
  * redistributable) and are skipped per file when absent.
  */
@@ -28,6 +31,8 @@ const romSet = (names: string[]): Uint8Array => {
 };
 
 const MENU_WAIT = [0xE5, 0x21, 0x3B, 0x5C, 0xCB, 0x6E, 0x28, 0xFC];
+/** LD HL,0x5C08; LD A,0xFF; LD (HL),A; CP (HL); JR Z,-3 */
+const EDITOR_WAIT = [0x21, 0x08, 0x5C, 0x3E, 0xFF, 0x77, 0xBE, 0x28, 0xFD];
 
 
 describe('findMenuWait', () => {
@@ -55,6 +60,14 @@ describe('bootWaitPc', () => {
     rom0.set(MENU_WAIT, 0x36A5);
     expect(bootWaitPc('zx128kplus2', rom0)).toBe(0x36A9);
     expect(bootWaitPc('zx128k', rom0)).toBe(0x36A9);
+  });
+
+  it('finds the editor wait of a 128K ROM 0 without a menu, and prefers the menu', () => {
+    const rom0 = new Uint8Array(0x4000);
+    rom0.set(EDITOR_WAIT, 0x2599);
+    expect(bootWaitPc('zx128k', rom0)).toBe(0x259F);
+    rom0.set(MENU_WAIT, 0x367F);
+    expect(bootWaitPc('zx128k', rom0)).toBe(0x3683);
   });
 
   it('falls back to the English 128K menu wait, and keeps the 48K WAIT-KEY', () => {
@@ -141,6 +154,56 @@ describe('armBootTrap("menu")', () => {
   });
 });
 
+describe('armBootTrap("menu") on a 128K that starts in the BASIC editor', () => {
+  it('types LOAD "" letter by letter, then ENTER, with every key let go in between', () => {
+    // 128 BASIC has no keyword entry: LOAD is spelled out. A stand-in ROM 0 that
+    // only runs the editor's wait loop shows what reaches the keyboard matrix.
+    const roms = new Uint8Array(0x8000);
+    roms.set(EDITOR_WAIT, 0x2599);
+    const spec = new Spectrum('zx128k', null);
+    spec.loadROM(roms);
+    spec.reset();
+    spec.armBootTrap('menu');
+    spec.cpu.iff1 = false;
+    spec.cpu.pc = 0x2599;
+
+    const LAYOUT = [
+      ['caps', 'Z', 'X', 'C', 'V'], ['A', 'S', 'D', 'F', 'G'], ['Q', 'W', 'E', 'R', 'T'], ['1', '2', '3', '4', '5'],
+      ['0', '9', '8', '7', '6'], ['P', 'O', 'I', 'U', 'Y'], ['enter', 'L', 'K', 'J', 'H'], ['space', 'sym', 'M', 'N', 'B'],
+    ];
+    const typed: string[] = [];
+    let last = '';
+    for (let f = 0; f < 200; f++) {
+      spec.runUntil(1);
+      const down: string[] = [];
+      LAYOUT.forEach((row, r) => {
+        const bits = spec.cpu.portIn(((0xFF ^ (1 << r)) << 8) | 0xFE);
+        row.forEach((key, b) => { if (!((bits >> b) & 1)) down.push(key); });
+      });
+      const now = down.join('+');
+      if (now !== last) typed.push(now || '-');
+      last = now;
+    }
+    // SYMBOL SHIFT + P is the quote.
+    expect(typed.join(' ')).toBe('L - O - A - D - P+sym - P+sym - enter -');
+  });
+});
+
+describe.skipIf(!have(['128-0-es.rom', '128-1-es.rom', 'trdos.rom']))('TR-DOS auto-boot on the Spanish 128K ROMs', () => {
+  it('leaves the 128 BASIC editor for 48 BASIC and reaches TR-DOS', () => {
+    const spec = new Spectrum('zx128k', null);
+    spec.loadROM(romSet(['128-0-es.rom', '128-1-es.rom']));
+    spec.betaDisk.loadROM(new Uint8Array(readFileSync(resolve(CACHE, 'trdos.rom'))));
+    spec.betaDisk.enabled = true;
+    spec.loadBetaDiskDisk(blankTrdDisk(80, 2), 0);
+    spec.reset();
+    spec.armBootTrap('trdos');
+    for (let f = 0; f < 600; f++) spec.runUntil(1);
+    expect(spec.bootTrapKind).toBe('trdos-ready');
+    expect(spec.bootTrapPc).toBe(-1);
+  });
+});
+
 describe.skipIf(!have(['128-0.rom', '128-1.rom', 'trdos.rom']))('TR-DOS auto-boot against the real ROMs', () => {
   it('Pentagon: selects 48 BASIC unlocked, calls TR-DOS at 0x3D00 and types RUN', () => {
     const spec = new Spectrum('pentagon128', null);
@@ -177,6 +240,10 @@ describe.skipIf(!have(['128-0.rom', '128-1.rom', 'trdos.rom']))('TR-DOS auto-boo
 
 const SETS: { name: string; model: 'zx128k' | 'zx128kplus2' | 'zx128kplus2a' | 'zx128kplus3'; roms: string[]; pc: number }[] = [
   { name: '128K (128-*.rom)', model: 'zx128k', roms: ['128-0.rom', '128-1.rom'], pc: 0x3683 },
+  { name: 'Spanish 128K, which has no menu (128-*-es.rom)', model: 'zx128k',
+    roms: ['128-0-es.rom', '128-1-es.rom'], pc: 0x259F },
+  { name: 'Spanish +2 (plus2-*-es.rom)', model: 'zx128kplus2', roms: ['plus2-0-es.rom', 'plus2-1-es.rom'], pc: 0x36BB },
+  { name: 'French +2 (plus2-*-fr.rom)', model: 'zx128kplus2', roms: ['plus2-0-fr.rom', 'plus2-1-fr.rom'], pc: 0x36BE },
   { name: '+2 (plus2-*.rom)', model: 'zx128kplus2', roms: ['plus2-0.rom', 'plus2-1.rom'], pc: 0x36A9 },
   { name: 'v4.0 (plus3-*.rom)', model: 'zx128kplus3',
     roms: ['plus3-0.rom', 'plus3-1.rom', 'plus3-2.rom', 'plus3-3.rom'], pc: 0x1875 },
@@ -191,13 +258,13 @@ const SETS: { name: string; model: 'zx128k' | 'zx128kplus2' | 'zx128kplus2a' | '
 describe('menu auto-boot trap against real ROMs', () => {
   for (const s of SETS) {
     describe.skipIf(!have(s.roms))(s.name, () => {
-      it(`arms at ${s.pc.toString(16)} and the boot menu reaches it`, () => {
+      it(`arms at ${s.pc.toString(16)} and the start-up reaches it`, () => {
         const spec = new Spectrum(s.model, null);
         spec.loadROM(romSet(s.roms));
         spec.reset();
         spec.armBootTrap('menu');
         expect(spec.bootTrapPc).toBe(s.pc);
-        // The trap is one-shot: it disarms (-1) once the menu's key-wait runs.
+        // The trap is one-shot: it disarms (-1) once the ROM's key-wait runs.
         for (let f = 0; f < 300 && spec.bootTrapPc >= 0; f++) spec.runUntil(1);
         expect(spec.bootTrapPc).toBe(-1);
         expect(spec.memory.currentROM).toBe(0);
