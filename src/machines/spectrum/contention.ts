@@ -34,11 +34,20 @@ export interface MachineTiming {
   tStatesPerLine: number;
   /** Frame-relative T-state at which contention begins (first ULA fetch). */
   contentionStart: number;
+  /** T-states per display line, from contentionStart, in which the CPU can be
+   *  held: the 128T of fetches on the Ferranti ULAs. The +2A/+3 gate array starts
+   *  2T into its pattern (1,0,7,...) and still has 1T to give at the 129th. */
+  contentionLength: number;
   /** Frame-relative T-state of the first display pixel output.
    *  For 48K: 16 vertical-retrace + 48 top-border lines = 64 × 224 = 14336.
    *  May differ from contentionStart because the ULA fetch starts before
    *  pixel output on some models. */
   displayOrigin: number;
+  /** How many T-states before a character cell reaches the screen the ULA latches
+   *  the border colour for it. On the 48K an OUT ending at T14339-14342 (its I/O
+   *  cycle starts at T14335-14338) colours the cell shown from T14336. The 128K
+   *  is the same in its own frame. 0 where no test has shown a lead. */
+  borderLatchLead: number;
   /** How many T-states INT is held LOW at frame start. */
   intLength: number;
   /** Added to T − contentionStart to give the position in the ULA's fetch
@@ -53,7 +62,9 @@ export const TIMING_48K: MachineTiming = {
   tStatesPerFrame: TSTATES_PER_FRAME_48K,   // 224 × 312
   tStatesPerLine: 224,
   contentionStart: 14335,
+  contentionLength: 128,
   displayOrigin: 14336,     // 64 lines × 224 (16 vertical-retrace + 48 top-border)
+  borderLatchLead: 1,
   intLength: 32,
   floatingBusAdjust: -3,
 };
@@ -74,7 +85,9 @@ export const TIMING_TC2048: MachineTiming = {
   tStatesPerFrame: TSTATES_PER_FRAME_48K,   // 224 x 312
   tStatesPerLine: 224,
   contentionStart: 14320,
+  contentionLength: 128,
   displayOrigin: 14321,
+  borderLatchLead: 0,
   intLength: 32,
   // Unattached ports read 0xFF: there is no floating bus on the Timex ULA.
   floatingBusAdjust: 0,
@@ -100,7 +113,9 @@ export const TIMING_TS2068: MachineTiming = {
   tStatesPerFrame: TSTATES_PER_FRAME_TS2068,   // 224 x 262
   tStatesPerLine: 224,
   contentionStart: 40 * 224 - 16,
+  contentionLength: 128,
   displayOrigin: 40 * 224 - 15,
+  borderLatchLead: 0,
   intLength: 32,
   floatingBusAdjust: 0,
 };
@@ -110,12 +125,14 @@ export const TIMING_128K: MachineTiming = {
   tStatesPerFrame: TSTATES_PER_FRAME_128K,  // 228 × 311
   tStatesPerLine: 228,
   contentionStart: 14361,
+  contentionLength: 128,
   // First pixel: contentionStart + 1T, same lead as the 48K's 14335→14336.
   // The Sinclair wiki claims 14364 (63 lines × 228), but azesmbog's
   // real-hardware ULA128 timing test is calibrated to 14361/14362 — emulators
   // tuned to pass it (ESPectrum TS_SCREEN_128=14361 vs TS_SCREEN_48=14335,
   // a +26 model delta) confirm the +1 relationship, not +3.
   displayOrigin: 14362,
+  borderLatchLead: 1,
   intLength: 36,
   floatingBusAdjust: -3,
 };
@@ -125,7 +142,9 @@ export const TIMING_PLUS2A: MachineTiming = {
   tStatesPerFrame: TSTATES_PER_FRAME_128K,  // 228 × 311
   tStatesPerLine: 228,
   contentionStart: 14361,   // Amstrad ASIC ULA fetch starts here
+  contentionLength: 129,
   displayOrigin: 14364,     // first pixel output (contentionStart + 3T pipeline)
+  borderLatchLead: 0,
   intLength: 32,
   floatingBusAdjust: -6,
 };
@@ -143,7 +162,9 @@ export const TIMING_PENTAGON: MachineTiming = {
   tStatesPerFrame: TSTATES_PER_FRAME_PENTAGON,  // 224 � 320
   tStatesPerLine: 224,
   contentionStart: 17988,   // nothing is contended; kept for the shared maths
+  contentionLength: 128,
   displayOrigin: 17988,
+  borderLatchLead: 0,
   intLength: 32,
   floatingBusAdjust: 0,
 };
@@ -162,7 +183,9 @@ export const TIMING_SCORPION: MachineTiming = {
   tStatesPerFrame: TSTATES_PER_FRAME_48K,   // 224 x 312
   tStatesPerLine: 224,
   contentionStart: 14344,   // nothing is contended; kept for the shared maths
+  contentionLength: 128,
   displayOrigin: 14344,
+  borderLatchLead: 0,
   intLength: 32,
   floatingBusAdjust: 0,
 };
@@ -224,7 +247,7 @@ export class Contention {
     const line = (offset / t.tStatesPerLine) | 0;
     if (line >= DISPLAY_HEIGHT) return 0;
     const col = offset - line * t.tStatesPerLine;
-    if (col >= 128) return 0;
+    if (col >= t.contentionLength) return 0;
     return this.variant.contentionPattern[col & 7];
   }
 

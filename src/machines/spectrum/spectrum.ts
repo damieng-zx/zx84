@@ -1135,10 +1135,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
       this.nextPixelX = 0;
       this.nextDisplayCol = 0;
       // displayOrigin = T-state of the first display pixel (varies by model).
-      // Left border starts borderLeft/2 T-states before that on each line.
+      // Left border starts borderLeft/2 T-states before that on each line. On the
+      // Ferranti ULAs the whole grid runs borderLatchLead early.
       this.nextRenderT = this.contention.frameStartTStates
                         + this.contention.timing.displayOrigin
                         - borderTop * this.contention.timing.tStatesPerLine
+                        - this.contention.timing.borderLatchLead
                         - (borderLeft >> 1);
     }
 
@@ -1537,9 +1539,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // 2 pixels per T-state, floored to an 8-pixel (4T) boundary: the ULA
       // / gate array latches the border colour once per 8-pixel character
       // period, so a border OUT takes effect at a character boundary, never
-      // mid-character. Line start is displayOrigin - borderLeft/2 and
-      // borderLeft is a multiple of 8, so these boundaries line up with the
-      // display cells. Display-cell emission is unaffected (it uses >> 3).
+      // mid-character. Line start is displayOrigin - borderLatchLead -
+      // borderLeft/2 and borderLeft is a multiple of 8, so these boundaries
+      // line up with the display cells. Display-cell emission is unaffected (it uses >> 3).
       const beamX = Math.min(w, (lineRelT << 1) & ~7);
       if (beamX <= this.nextPixelX) break;
 
