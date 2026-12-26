@@ -5,7 +5,7 @@
 import type { MachineInspection, MemoryMapSnapshot } from '@/machines/machine.ts';
 import { hex8 } from '@/utils/hex.ts';
 import type { EnterpriseMachine } from '../enterprise-machine.ts';
-import { SEG_CARTRIDGE, SEG_EXDOS, SEG_HOSTFS } from '../constants.ts';
+import { EXDOS_SEGMENTS, SEG_CARTRIDGE, SEG_EXDOS, SEG_HOSTFS } from '../constants.ts';
 
 /** What a 16K segment holds, as the Memory pane and `chip_state` name it. */
 export function segmentName(m: EnterpriseMachine, seg: number): string {
@@ -14,7 +14,7 @@ export function segmentName(m: EnterpriseMachine, seg: number): string {
   if (seg < SEG_CARTRIDGE) return `EXOS ${seg}`;
   if (seg < SEG_CARTRIDGE + 4) return `Cartridge ${seg - SEG_CARTRIDGE}`;
   if (seg === SEG_HOSTFS) return 'FILE: ROM';
-  if (seg >= SEG_EXDOS && seg < SEG_EXDOS + 2) return `EXDOS ${seg - SEG_EXDOS}`;
+  if (seg >= SEG_EXDOS && seg < SEG_EXDOS + EXDOS_SEGMENTS) return `EXDOS ${(seg - SEG_EXDOS) % m.exdosRomSegments}`;
   return `ROM ${hex8(seg)}`;
 }
 

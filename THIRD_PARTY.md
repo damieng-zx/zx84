@@ -115,9 +115,9 @@ matrix agrees with MAME's, verified against the real ROMs).
 ## ep128emu (GPL-2.0+) and Clock Signal (MIT) — studied for behaviour only
 
 Nick and Dave (`src/machines/enterprise/`) are written from Intelligent
-Software's chip documentation. The EXDOS card and EXOS's device interface follow
-what ep128emu (István Varga) and Clock Signal (Thomas Harte) show of their
-behaviour; no code from either is used. The FILE:
+Software's chip documentation. EXOS's device interface follows what ep128emu
+(István Varga) and Clock Signal (Thomas Harte) show of its behaviour; no code
+from either is used. The FILE:
 device ROM in `hostfs.ts` is zx84's own, laid out per the EXOS 2.1 technical
 manual's ROM-extension and device-descriptor chapters.
 

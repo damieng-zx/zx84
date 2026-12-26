@@ -11,10 +11,10 @@
  * description with notes from users of the real machine (English translation).
  */
 
-/** Z80A clock. Dave's 8MHz input divided by two. */
-/** Floppy drives the EXDOS card takes (the WD1770's four select lines). */
+/** Floppy drives the EXDOS card takes (its control latch has four selects). */
 export const EP_MAX_DRIVES = 4;
 
+/** Z80A clock. Dave's 8MHz input divided by two. */
 export const EP_CPU_CLOCK = 4_000_000;
 
 /**
@@ -63,9 +63,11 @@ export const EP_VIDEO_FIRST_SEGMENT = 0xFC;
 /**
  * Where each ROM sits in the segment space. EXOS is the internal ROM at
  * segment 0 (32K for 2.0/2.1, 64K for 2.3); the cartridge slot is segments 4
- * to 7, and BASIC is a cartridge. EXDOS and the emulator's FILE: device go in
- * slots EXOS scans for extension ROMs, at the segments ep128emu's default
- * configurations use.
+ * to 7, and BASIC is a cartridge. The EXDOS card decodes A18 low and its slot
+ * number on A19-A21 (circuit diagram), so in slot 1 it is at segment 0x20. A14-
+ * A17 are not decoded (a 32K ROM takes A14), so its ROM repeats across the 256K
+ * from there: PER-18, "the ROM echoes across the lower 256K". The
+ * emulator's FILE: device is at another segment EXOS scans for extension ROMs.
  */
 export const SEG_EXOS = 0x00;
 export const SEG_CARTRIDGE = 0x04;
@@ -82,11 +84,13 @@ export const EXTENSION_MAX_SIZE = 2 * EP_SEGMENT_SIZE;
 export const EXOS_MAX_SIZE = 4 * EP_SEGMENT_SIZE;
 export const CARTRIDGE_MAX_SIZE = 4 * EP_SEGMENT_SIZE;
 export const EXDOS_MAX_SIZE = 2 * EP_SEGMENT_SIZE;
+/** The segments the EXDOS card answers at. */
+export const EXDOS_SEGMENTS = 16;
 
 /**
  * I/O ports. Nick decodes 0x80-0x8F (four registers, mirrored), Dave 0xA0-0xBF,
  * and the EXDOS card 0x10-0x1F (the WD1770 at 0x10-0x13 mirrored to 0x17, its
- * control/status latch at 0x18-0x1F).
+ * control latch and status buffer at 0x18-0x1F).
  */
 export const PORT_NICK_BASE = 0x80;
 export const PORT_DAVE_SOUND = 0xA0;

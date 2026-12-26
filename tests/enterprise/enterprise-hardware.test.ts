@@ -199,6 +199,38 @@ describe('Dave paging', () => {
   });
 });
 
+// PER-18 (Intelligent Software, September 1985), page 2: the card's ROM is at
+// 080000H, echoes across the lower 256K of the card's 512K and is inhibited
+// from the higher part. 080000H is segment 0x20, 0C0000H segment 0x30.
+describe('EXDOS card ROM', () => {
+  /** What each of segments 0x1F-0x3F starts with, -1 for nothing there. */
+  function starts(rom: Uint8Array | null): number[] {
+    const m = new EnterpriseMachine('ep128', null);
+    m.prepare({ get: <T>(key: string, fallback: T): T => (key === 'enterprise-exdos' ? (rom !== null) as unknown as T : fallback) });
+    if (rom) m.installExdosRom(rom);
+    return Array.from({ length: 0x21 }, (_, i) => m.memory.segment(0x1F + i)?.[0] ?? -1);
+  }
+  const nothing = (n: number): number[] => new Array<number>(n).fill(-1);
+  const rom = (segments: number): Uint8Array => {
+    const data = new Uint8Array(segments * 0x4000);
+    for (let i = 0; i < segments; i++) data.fill(0xE0 + i, i * 0x4000, (i + 1) * 0x4000);
+    return data;
+  };
+
+  it('repeats a 32K ROM eight times from segment 0x20 to 0x2F', () => {
+    const pairs = Array.from({ length: 16 }, (_, i) => 0xE0 + (i & 1));
+    expect(starts(rom(2))).toEqual([...nothing(1), ...pairs, ...nothing(16)]);
+  });
+
+  it('repeats a 16K ROM sixteen times', () => {
+    expect(starts(rom(1))).toEqual([...nothing(1), ...new Array<number>(16).fill(0xE0), ...nothing(16)]);
+  });
+
+  it('has nothing there without the card', () => {
+    expect(starts(null)).toEqual(nothing(33));
+  });
+});
+
 describe('Enterprise keyboard ports', () => {
   it('reads the row selected through port B5 back from B5, active low', () => {
     const m = new EnterpriseMachine('ep128', null);
