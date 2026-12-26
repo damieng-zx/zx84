@@ -30,6 +30,7 @@ export const CREDITS_HEADING: Readonly<Record<MachineKind, string>> = {
   lynx: 'Camputers Lynx',
   msx: 'MSX',
   mtx: 'Memotech MTX',
+  nc100: 'Amstrad',
   oric: 'Oric',
   pcw: 'Amstrad',
   plus4: 'Commodore',
