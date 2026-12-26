@@ -17,6 +17,8 @@
 
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
+import type { ColourCarrier } from '@/display/look.ts';
+import type { HardwareColors, Recolor } from '@/display/recolor.ts';
 import type { BeamInfo, BeamLog, BeamPos } from '@/debug/beam-log.ts';
 import type { StopReason } from '@/debug/stop-reason.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
@@ -129,6 +131,11 @@ export interface Machine {
   readonly tStatesPerFrame: number;
   /** Nominal CPU clock in Hz (drives the speed readout). */
   readonly cpuClockHz: number;
+  /** Video frames per second (tells a 50 Hz PAL picture from a 60 Hz NTSC one). */
+  readonly refreshHz: number;
+  /** How the picture falls against the colour subcarrier, on a machine that
+   *  makes both from one crystal. Absent where they drift, or it is not known. */
+  readonly colourCarrier?: ColourCarrier;
 
   // ── Lifecycle / driver ───────────────────────────────────────────────
   start(): Promise<void>;
@@ -143,6 +150,21 @@ export interface Machine {
    *  for pictures that flip between two frames (the Display pane's Frame
    *  blend). What the machine draws, and the debug tools see, is unchanged. */
   setFrameBlend(on: boolean): void;
+  /**
+   * The colours the hardware can show, as they appear in `pixels` (ABGR words)
+   * and in the order its software numbers them; 0 for a number that is never
+   * drawn, and a list for one that can appear as several. A palette file with
+   * as many colours replaces them one for one. Absent on a machine whose
+   * palette is programmable.
+   */
+  readonly hardwareColors?: HardwareColors;
+  /** Show the picture in the colours of a loaded palette, or null for the
+   *  machine's own. As with frame blend, what the machine draws is unchanged. */
+  setRecolor(recolor: Recolor | null): void;
+  /** Show the picture held on screen in the colours the Color map setting now
+   *  gives. Call it after `applySettings`: pixels are only made as a frame
+   *  runs, and a paused machine runs none. Returns whether they changed. */
+  refreshColors(): boolean;
   /** Run one frame (headless / test harness). */
   tick(): void;
   /** Run up to maxFrames, stopping early on a breakpoint/watchpoint hit. */
@@ -268,6 +290,10 @@ export interface MachineDescriptor {
     /** Buffer lines per displayed line at scale 1 (default 1); see
      *  `IScreenRenderer.setOversample`. */
     readonly oversample?: number;
+    /** The blocks of pixels that share two colours, on a machine that colours
+     *  its picture that way. They line up with the buffer's top left at every
+     *  border size. */
+    readonly colorBlock?: readonly [width: number, height: number];
     /** Active display area (the 256×192 Spectrum window, 640×200 CPC, …). */
     readonly activeWidth: number;
     readonly activeHeight: number;

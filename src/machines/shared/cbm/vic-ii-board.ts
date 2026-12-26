@@ -11,6 +11,7 @@
  */
 
 import { VIC_FIRST_X, VIC_SCREEN_WIDTH } from '@/cores/vic-ii.ts';
+import type { DisplayChoice, SettingsView } from '@/machines/machine.ts';
 
 /** CPU (phi2) clock of a PAL machine: 17.734475 MHz / 18. */
 export const VIC_PAL_CPU_CLOCK = 985_248;
@@ -79,29 +80,64 @@ export function vicBoardTiming(ntsc: boolean): VicBoardTiming {
   };
 }
 
+export type VicColorMap = 'colodore' | 'lemon64' | 'c64hq' | 'frodo' | 'magazine';
+
+/** RGB values as 32-bit pixels for a little-endian RGBA frame buffer. */
+const pack = (rgb: readonly number[]): Uint32Array => Uint32Array.from(rgb,
+  c => (0xFF000000 | ((c & 0xFF) << 16) | (c & 0xFF00) | (c >> 16)) >>> 0);
+
 /**
  * The VIC-II's sixteen colours.
  *
- * The chip makes them as luminance and chroma, so any RGB set is a measurement
- * of one chip on one display. This is the "Colodore" set (Philip Timmermann's
- * 2017 measurements of a PAL 6569), which most C64 people now regard as the
- * closest to a real machine on a real TV.
+ * The chip makes them as luminance and chroma, so any RGB set is one person's
+ * measurement or taste. Each is credited to its maker below.
  */
-const COLODORE: readonly number[] = [
-  0x000000, 0xFFFFFF, 0x813338, 0x75CEC8, 0x8E3C97, 0x56AC4D, 0x2E2C9B, 0xEDF171,
-  0x8E5029, 0x553800, 0xC46C71, 0x4A4A4A, 0x7B7B7B, 0xA9FF9F, 0x706DEB, 0xB2B2B2,
-];
+export const VIC_PALETTES: Readonly<Record<VicColorMap, Uint32Array>> = {
+  // By Philip Timmermann, from measurements of a PAL chip (colodore.com).
+  colodore: pack([
+    0x000000, 0xFFFFFF, 0x96282E, 0x5BD6CE, 0x9F2DAD, 0x41B936, 0x2724C4, 0xEFF347,
+    0x9F4815, 0x5E3500, 0xDA5F66, 0x474747, 0x787878, 0x91FF84, 0x6864FF, 0xAEAEAE,
+  ]),
+  // By Kim Lemon of lemon64.com, for the screenshots there.
+  lemon64: pack([
+    0x000000, 0xFFFFFF, 0x8B3E42, 0x7CD3CD, 0x9746A0, 0x5CB254, 0x3C39A9, 0xE3E76E,
+    0x945731, 0x593C07, 0xCD777C, 0x505050, 0x838383, 0xAFF8A6, 0x7F7DF4, 0xBABABA,
+  ]),
+  // Named for C64HQ, probably the web site.
+  c64hq: pack([
+    0x0A0A0A, 0xFFF8FF, 0x851F02, 0x65CDA8, 0xA73B9F, 0x4DAB19, 0x1A0C92, 0xEBE353,
+    0xA94B02, 0x441E00, 0xD28074, 0x464646, 0x8B8B8B, 0x8EF68E, 0x4D91D1, 0xBABABA,
+  ]),
+  // Named for Frodo, the emulator by Christian Bauer.
+  frodo: pack([
+    0x000000, 0xFFFFFF, 0xCC0000, 0x00FFCC, 0xFF00FF, 0x00CC00, 0x0000CC, 0xFFFF00,
+    0xFF8800, 0x884400, 0xFF8888, 0x444444, 0x888888, 0x88FF88, 0x8888FF, 0xCCCCCC,
+  ]),
+  // ZX84's own, with the feel of the Spectrum's palette of that name.
+  magazine: pack([
+    0x1C121B, 0xCED3D9, 0x9A4732, 0x87B0C7, 0xA55274, 0x70A078, 0x415A8C, 0xD9BB68,
+    0x975E3A, 0x734933, 0xBB8559, 0x61584D, 0x82796E, 0xA9C9A2, 0x5E80B4, 0xA69C92,
+  ]),
+};
 
-/** The palette as 32-bit pixels for a little-endian RGBA frame buffer. */
-export const VIC_PALETTE: Uint32Array = (() => {
-  const out = new Uint32Array(16);
-  for (let i = 0; i < 16; i++) {
-    const rgb = COLODORE[i];
-    const r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
-    out[i] = (0xFF000000 | (b << 16) | (g << 8) | r) >>> 0;
-  }
-  return out;
-})();
+/** The default colours, before any setting is read. */
+export const VIC_PALETTE: Uint32Array = VIC_PALETTES.colodore;
+
+/** The Display pane's choice of them, for every machine with a VIC-II. */
+export const VIC_COLOR_MAP_CHOICE: DisplayChoice = {
+  setting: 'c64-color-map',
+  options: [
+    { value: 'colodore', label: 'Colodore', title: 'Measured from a PAL C64' },
+    { value: 'lemon64', label: 'Lemon64', title: 'Softer, from the screenshots on lemon64.com' },
+    { value: 'c64hq', label: 'C64HQ', title: 'Warm browns and a sky blue' },
+    { value: 'frodo', label: 'Frodo', title: 'Bright, from the Frodo emulator' },
+    { value: 'magazine', label: 'Magazine', title: 'Muted and dusky, softened towards purple' },
+  ],
+};
+
+/** The colours the Color map setting picks. */
+export const vicPalette = (view: SettingsView): Uint32Array =>
+  VIC_PALETTES[view.get<VicColorMap>('c64-color-map', 'colodore')] ?? VIC_PALETTE;
 
 /** Colour names, for the debugger. */
 export const VIC_COLOUR_NAMES: readonly string[] = [

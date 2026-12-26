@@ -1,21 +1,53 @@
 /**
- * WebGL display renderer — two-pass pipeline.
+ * WebGL2 display renderer.
  *
- * Pass 1 (upscale): Renders the emulator pixel buffer to an FBO at display
- *   resolution with nearest-neighbor (or user-controlled smoothing).
+ * The picture is worked out in the order a real set does it, in linear light:
  *
- * Pass 2 (CRT): Samples the upscaled FBO with barrel distortion (LINEAR
- *   filtering for smooth curves), then applies scanlines, dot mask,
- *   brightness/contrast, and vignette.
+ *   1. Upscale (optional)  an upscaler redraws the machine's pixels at the
+ *                          display scale.
+ *   2. Signal              each row is resampled to the output width through
+ *                          the chosen cable, and the picture controls applied.
+ *   3. Persistence         what the phosphor still holds of earlier frames.
+ *   4. Glow                a wide blur of that, for light scattered in the glass.
+ *   5. Tube                the beam draws the rows as scanlines through the
+ *                          mask, on a curved face, onto the canvas.
+ *
+ * Steps 1, 3 and 4 run only when the look asks for them, and with every effect
+ * off the pixels come through unchanged. The canvas is always at the size it is
+ * shown at, whatever the shape of the machine's pixels, so nothing rescales the
+ * mask or the scanlines afterwards.
  */
 
-import { backingWidth } from './horizontal-filter.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
-import type { PhosphorTint } from '@/display/phosphor.ts';
+import type { Recolor } from '@/display/recolor.ts';
+import { clampLook, isTubeMask, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
+import { buildMaskTile, fittedTriad, PAIRED_TRIAD_PX, pairedStrength } from '@/display/mask-tile.ts';
+import { whitePointGain } from '@/display/white-point.ts';
+import { Program } from '@/display/gl-program.ts';
+import { Contour } from '@/display/contour-scaler.ts';
+import { Depixelizer } from '@/display/depixelizer.ts';
+import { MmpxScaleFx } from '@/display/chain-scaler.ts';
+import type { PassScaler } from '@/display/pass-scaler.ts';
+import { pixelFold, type PixelFold } from '@/display/pixel-fold.ts';
 import { FRAG_XBR_LV2, FRAG_XBR_LV3 } from '@/display/shaders/xbr.ts';
-import { UPSCALE_HEAD } from '@/display/shaders/upscale-head.ts';
+import { FULLSCREEN_VERT } from '@/display/shaders/common.ts';
+import {
+  FRAG_SIGNAL, NTSC_CARRIER, PAL_CARRIER, SIGNAL_CODES,
+} from '@/display/shaders/signal.ts';
+import { FRAG_BLUR, FRAG_PERSIST } from '@/display/shaders/afterglow.ts';
+import { FRAG_TUBE } from '@/display/shaders/tube.ts';
 
-const VERT_SRC = `
+/** The aerial's reflection at its strongest, as a share of the picture. */
+const GHOST_MAX = 0.35;
+
+/** How much of a tube mask is drawn at 1x, unless it is fine enough to pair up.
+ *  Three or more pixels wide, it covers several of the picture's, and at full
+ *  strength tints and dims every letter stroke differently. */
+const MASK_AT_1X = 1 / 3;
+
+/** The upscalers are GLSL ES 1.00 and draw a quad covering the shown part of
+ *  the source. */
+const UPSCALE_VERT = `
   attribute vec2 a_pos;
   attribute vec2 a_uv;
   varying vec2 v_uv;
@@ -25,516 +57,197 @@ const VERT_SRC = `
   }
 `;
 
-// ── Pass 1 shaders: pixel upscaling algorithms ──
-//
-// Each shader reads from the emulator source texture (NEAREST filtered)
-// and writes to the FBO at display resolution. All shaders receive:
-//   u_tex      — source texture
-//   u_texSize  — source dimensions (e.g. 352, 288)
-//   u_smoothing — 0..1 blending parameter (used by mode 0)
+/** The upscalers that are one shader, by scaling mode. */
+const XBR_LV2 = 4;
+const UPSCALERS: Readonly<Record<number, string>> = {
+  [XBR_LV2]: FRAG_XBR_LV2,
+  5: FRAG_XBR_LV3,
+};
+/** And those that run their own passes. */
+const CONTOUR = 9;
+const PASS_SCALERS: Readonly<Record<number, (gl: WebGL2RenderingContext) => PassScaler>> = {
+  7: gl => new Depixelizer(gl),
+  8: gl => new MmpxScaleFx(gl),
+  [CONTOUR]: gl => new Contour(gl),
+};
 
-// 0: Nearest / Bilinear (original shader, controlled by smoothing slider)
-const FRAG_UPSCALE = UPSCALE_HEAD + `
-  void main() {
-    if (u_smoothing <= 0.0) {
-      gl_FragColor = texture2D(u_tex, v_uv);
-      return;
-    }
-    vec2 texel = v_uv * u_texSize - 0.5;
-    vec2 f = fract(texel);
-    vec2 base = (floor(texel) + 0.5) / u_texSize;
-    vec2 step = 1.0 / u_texSize;
-    vec4 tl = texture2D(u_tex, base);
-    vec4 tr = texture2D(u_tex, base + vec2(step.x, 0.0));
-    vec4 bl = texture2D(u_tex, base + vec2(0.0, step.y));
-    vec4 br = texture2D(u_tex, base + step);
-    vec4 bilinear = mix(mix(tl, tr, f.x), mix(bl, br, f.x), f.y);
-    vec4 nearest = texture2D(u_tex, v_uv);
-    gl_FragColor = mix(nearest, bilinear, u_smoothing);
-  }
-`;
+/** The glow is blurred at a quarter of the output size. */
+const GLOW_SHRINK = 4;
+/** Spread of the glow as a share of the picture's height. */
+const GLOW_SPREAD = 0.014;
 
+/** Light a pale tube face reflects at full black level, against white at 1. */
+const BLACK_LIFT = 0.04;
+/** Time the rolling band takes to go down the picture. */
+const ROLL_MS = 8000;
 
-// The upscale fragment shaders by scaling mode. Browsers save these numbers, so
-// 1 to 3 and 6, which are no longer used, stay unused.
-const UPSCALE_SHADERS: ReadonlyMap<number, string> = new Map([
-  [0, FRAG_UPSCALE],   // Nearest / Bilinear
-  [4, FRAG_XBR_LV2],
-  [5, FRAG_XBR_LV3],
-]);
-
-/** One upscaler's program, with the uniforms pass 1 sets. */
-interface UpscalePass {
-  readonly prog: WebGLProgram;
-  readonly texSize: WebGLUniformLocation | null;
-  readonly smoothing: WebGLUniformLocation | null;
+/** A texture and, for one that is drawn into, its framebuffer. */
+interface Target {
+  tex: WebGLTexture;
+  fbo: WebGLFramebuffer | null;
+  width: number;
+  height: number;
 }
-
-// ── Pass 2: CRT effects (curvature, scanlines, dot mask, brightness) ──
-const FRAG_CRT = `
-  #ifdef GL_FRAGMENT_PRECISION_HIGH
-  precision highp float;
-  #else
-  precision mediump float;
-  #endif
-  varying vec2 v_uv;
-  uniform sampler2D u_tex;       // upscaled FBO (LINEAR filtering)
-  uniform vec2 u_resolution;
-  uniform float u_fboWidth;
-  uniform vec2 u_texSize;        // original emulator resolution (for scanline scale)
-  uniform float u_curvature;     // 0 = flat, up to 0.15
-  uniform float u_scanlines;     // 0 = off, 1 = full gap
-  uniform int   u_maskType;      // 0=none, 1=shadow mask, 2=aperture grille, 3=slot mask
-  uniform float u_dotPitch;      // mask cell size in pixels (3-8)
-  uniform int   u_curvatureMode; // 0=spherical, 1=cylindrical
-  uniform float u_brightness;    // -1 to 1, default 0
-  uniform float u_contrast;      // 0 to 2, default 1
-  uniform float u_saturation;    // 0 = grayscale, 1 = normal, 2 = oversaturated
-  uniform float u_gamma;         // display gamma, default 1.0
-  uniform float u_noise;         // 0 = off, up to 1 = heavy noise
-  uniform vec3  u_phosphor;      // monochrome tube colour (when u_mono is set)
-  uniform float u_mono;          // 1 = show luminance only, in the phosphor colour
-  uniform float u_frame;         // frame counter for varying noise
-  uniform float u_scale;         // integer device-pixel scale (passed from CPU)
-
-  // Hash-based pseudo-random noise (returns 0..1)
-  float hash(vec3 p) {
-    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
-  }
-
-  vec2 barrel(vec2 uv, float k) {
-    vec2 c = uv - 0.5;
-    if (u_curvatureMode == 1) {
-      // Cylindrical: curve X only (Trinitron-style)
-      float r2 = c.x * c.x;
-      return uv + vec2(c.x * r2 * k, 0.0);
-    }
-    float r2 = dot(c, c);
-    return uv + c * r2 * k;
-  }
-
-  void main() {
-    vec2 uv = v_uv;
-
-    // Barrel distortion
-    if (u_curvature > 0.0) {
-      uv = barrel(uv, u_curvature);
-    }
-
-    // Soft edge: fade to black over 1 pixel at the curved boundary
-    vec2 px = 1.0 / u_resolution;
-    float edgeAlpha = smoothstep(0.0, px.x, uv.x) * smoothstep(0.0, px.x, 1.0 - uv.x)
-                    * smoothstep(0.0, px.y, uv.y) * smoothstep(0.0, px.y, 1.0 - uv.y);
-
-    if (edgeAlpha <= 0.0) {
-      gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-      return;
-    }
-
-    // For widths squeezed by more than 2:1 a single LINEAR sample
-    // skips columns. Integrate each output pixel's horizontal footprint.
-    // At 2-3 texels across there are at most four contributing columns.
-    // Two LINEAR reads combine the left and right pairs by coverage.
-    vec3 col;
-    if (u_fboWidth > u_resolution.x) {
-      float span = u_fboWidth / u_resolution.x;
-      float start = uv.x * u_fboWidth - 0.5 * span;
-      float first = floor(start) + 0.5;
-      float left = 2.0 - fract(start);
-      float right = span - left;
-      float a = first + 1.0 / left;
-      float b = first + 2.0 + (1.0 - 1.0 / max(right, 1.0));
-      col = mix(texture2D(u_tex, vec2(a / u_fboWidth, uv.y)).rgb,
-                texture2D(u_tex, vec2(b / u_fboWidth, uv.y)).rgb, right / span);
-    } else {
-      col = texture2D(u_tex, uv).rgb;
-    }
-    col *= edgeAlpha;
-
-    // -- Scanlines: darken every Nth physical pixel row (pure counting) --
-    float scanFactor = 0.0;
-    if (u_scanlines > 0.0) {
-      float scale = u_scale;
-      if (scale > 1.0) {
-        float row = mod(floor(gl_FragCoord.y), scale);
-        float isGap = step(scale - 1.0, row);
-        scanFactor = isGap * u_scanlines;
-        col *= 1.0 - scanFactor;
-      }
-    }
-
-    // -- Parameterized dot mask --
-    float maskFactor = 0.0;
-    if (u_maskType > 0) {
-      col = max(col, vec3(0.03));  // CRT phosphors always glow faintly
-      float pitch = u_dotPitch;
-      // pitch 1 = fine (1px per channel, 3px triad), pitch 4 = coarse screen-door
-      float base = mix(0.75, 0.45, (pitch - 1.0) / 3.0);
-      float highlight = 1.0 - base;
-      float fpx = floor(gl_FragCoord.x);
-      float fpy = floor(gl_FragCoord.y);
-      float triad = pitch * 3.0;
-
-      if (u_maskType == 1) {
-        // Shadow mask: round phosphor dots in delta/triangular arrangement
-        float rowH = pitch * 1.5;
-        float row = floor(fpy / rowH);
-        // 3-phase stagger (0, pitch, 2*pitch) gives true triangular layout
-        float stagger = mod(row, 3.0) * pitch;
-        float lx = mod(fpx + stagger, triad);
-        float ly = mod(fpy, rowH);
-        float cy = rowH * 0.5;
-
-        // Wrapped horizontal distance to each phosphor dot centre
-        float dxR = abs(lx - 0.5 * pitch); dxR = min(dxR, triad - dxR);
-        float dxG = abs(lx - 1.5 * pitch); dxG = min(dxG, triad - dxG);
-        float dxB = abs(lx - 2.5 * pitch); dxB = min(dxB, triad - dxB);
-        float dy = ly - cy;
-
-        // Euclidean distance to each dot centre
-        float distR = length(vec2(dxR, dy));
-        float distG = length(vec2(dxG, dy));
-        float distB = length(vec2(dxB, dy));
-
-        // Soft circular phosphor profile
-        float r = pitch * 0.55;
-        float edge = max(0.7, pitch * 0.25);
-        vec3 dots = vec3(
-          smoothstep(r, r - edge, distR),
-          smoothstep(r, r - edge, distG),
-          smoothstep(r, r - edge, distB)
-        );
-        col *= base + highlight * dots;
-      } else if (u_maskType == 2) {
-        // Aperture grille: vertical RGB stripes (Trinitron-style), no horizontal gaps
-        float ch = floor(mod(fpx, triad) / pitch);
-        vec3 mask = vec3(base);
-        mask += highlight * vec3(1.0 - min(ch, 1.0), 1.0 - abs(ch - 1.0), max(ch - 1.0, 0.0));
-        col *= mask;
-      } else if (u_maskType == 3) {
-        // Slot mask: vertical RGB slots with horizontal gap every few rows
-        float stagger = mod(fpy, 2.0) * (triad * 0.5);
-        float ch = floor(mod(fpx + stagger, triad) / pitch);
-        vec3 mask = vec3(base);
-        mask += highlight * vec3(1.0 - min(ch, 1.0), 1.0 - abs(ch - 1.0), max(ch - 1.0, 0.0));
-        // Horizontal slot gap every 3 rows
-        float slotGap = step(2.0, mod(fpy, 3.0));
-        mask *= 1.0 - slotGap * 0.3;
-        col *= mask;
-      } else if (u_maskType == 4) {
-        // LCD grid: darken 1px gap at cell boundaries in both axes
-        float sc = u_scale;
-        float gapX = step(sc - 1.0, mod(fpx, sc));
-        float gapY = step(sc - 1.0, mod(fpy, sc));
-        float grid = max(gapX, gapY);
-        col *= 1.0 - grid * 0.55;
-      } else if (u_maskType == 5) {
-        // Attr mask: LCD pixel grid + checkerboard tint on 8x8 attribute cells
-        float sc = u_scale;
-        // Per-pixel LCD grid lines
-        float gapX = step(sc - 1.0, mod(fpx, sc));
-        float gapY = step(sc - 1.0, mod(fpy, sc));
-        float grid = max(gapX, gapY);
-        col *= 1.0 - grid * 0.45;
-        // Checkerboard on 8x8 attr cells
-        float borderX = (u_texSize.x - 256.0) / 2.0;
-        float borderY = (u_texSize.y - 192.0) / 2.0;
-        float srcX = uv.x * u_texSize.x - borderX;
-        float srcY = uv.y * u_texSize.y - borderY;
-        if (srcX >= 0.0 && srcX < 256.0 && srcY >= 0.0 && srcY < 192.0) {
-          float cellX = floor(srcX / 8.0);
-          float cellY = floor(srcY / 8.0);
-          float checker = mod(cellX + cellY, 2.0);
-          col *= 0.55 + checker * 0.45;
-        }
-      }
-      maskFactor = u_maskType == 4 || u_maskType == 5 ? 0.25 : highlight;
-    }
-
-    // -- Brightness compensation --
-    if (maskFactor > 0.0 || scanFactor > 0.0) {
-      col *= 1.0 + (maskFactor + scanFactor) * 1.5;
-    }
-
-    // -- Vignette (scales with curvature) --
-    if (u_curvature > 0.0) {
-      vec2 vig = uv - 0.5;
-      col *= 1.0 - dot(vig, vig) * u_curvature * 3.0;
-    }
-
-    // -- Noise (brightness perturbation) --
-    if (u_noise > 0.0) {
-      float n = hash(vec3(gl_FragCoord.xy, u_frame)) * 2.0 - 1.0; // -1..1
-      col += n * u_noise * 0.15;
-    }
-
-    // -- Saturation --
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(luma), col, u_saturation);
-
-    // -- Brightness / Contrast --
-    col = (col - 0.5) * u_contrast + 0.5 + u_brightness;
-    col = clamp(col, 0.0, 1.0);
-
-    // -- Gamma --
-    col = pow(col, vec3(1.0 / u_gamma));
-
-    // -- Monochrome phosphor: a single-phosphor tube shows luminance only --
-    if (u_mono > 0.5) {
-      col = vec3(dot(col, vec3(0.299, 0.587, 0.114))) * u_phosphor;
-    }
-
-    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-  }
-`;
 
 export class WebGLRenderer implements IScreenRenderer {
   canvas: HTMLCanvasElement;
-  gl: WebGLRenderingContext;
-  texture: WebGLTexture;
-  width: number;
-  height: number;
+  scale = 2;
 
+  private readonly gl: WebGL2RenderingContext;
+  private width: number;
+  private height: number;
   // Displayed sub-rectangle of the source buffer (border crop). Defaults to the
   // whole buffer; the CPC uses it to trim its fixed-size frame buffer.
   private viewX = 0;
   private viewY = 0;
   private viewW: number;
   private viewH: number;
-
-  // Pass 1 preserves every source column even when pass 2 must downsample.
-  private fboWidth = 0;
   private pixelAspectX: number;
   private oversample = 1;
+  private look: ScreenLook = RAW_LOOK;
 
-  // Pass 1 (upscale) — one program per scaling algorithm
-  private readonly upscalers = new Map<number, UpscalePass>();
-  private scalingMode = 0;
-  private fbo: WebGLFramebuffer;
-  private fboTex: WebGLTexture;
+  private readonly source: Target;
+  private readonly upscaled: Target;
+  private readonly signal: Target;
+  /** This frame's phosphor and the last one's, swapped every frame. */
+  private phosphor: [Target, Target];
+  private readonly glow: [Target, Target];
+  private readonly maskTex: Target;
+  private maskMean = 1;
+  private maskKey = '';
 
-  // Pass 2 (CRT)
-  private progCRT: WebGLProgram;
+  private readonly quad: WebGLBuffer;
+  private readonly signalProg: Program;
+  private readonly persistProg: Program;
+  private readonly blurProg: Program;
+  private readonly tubeProg: Program;
+  /** Built when first chosen: they are large, and most people use none. */
+  private readonly upscaleProgs = new Map<string, Program | null>();
+  private readonly passScalers = new Map<number, PassScaler | null>();
 
-  scale = 2;
-  private buffer: WebGLBuffer;     // quad with flipped UVs (for source texture)
-  private bufferFBO: WebGLBuffer;  // quad with standard UVs (for FBO)
-  private glDirty = true;
-
-  // Shaders created for our programs — tracked so dispose() can delete them.
-  private shaders: WebGLShader[] = [];
-  // Every texture this renderer created (source, FBO) — likewise.
-  private ownedTextures: WebGLTexture[] = [];
-  private disposed = false;
-
-  // Effect parameters
-  private smoothing = 0;
-  private curvature = 0;
-  private scanlines = 0;
-  private maskType = 0;
-  private dotPitch = 1;
-  private curvatureMode = 0;
-  private brightness = 0;
-  private contrast = 1;
-  private saturation = 1;
-  private gamma = 1;
-  private noise = 0;
-  private phosphor: PhosphorTint = null;
   private frameCount = 0;
-
-  // Cached uniform locations — pass 2
-  private u2FboWidth: WebGLUniformLocation | null = null;
-  private u2Resolution: WebGLUniformLocation | null = null;
-  private u2TexSize: WebGLUniformLocation | null = null;
-  private u2Curvature: WebGLUniformLocation | null = null;
-  private u2Scanlines: WebGLUniformLocation | null = null;
-  private u2MaskType: WebGLUniformLocation | null = null;
-  private u2DotPitch: WebGLUniformLocation | null = null;
-  private u2CurvatureMode: WebGLUniformLocation | null = null;
-  private u2Brightness: WebGLUniformLocation | null = null;
-  private u2Contrast: WebGLUniformLocation | null = null;
-  private u2Saturation: WebGLUniformLocation | null = null;
-  private u2Gamma: WebGLUniformLocation | null = null;
-  private u2Noise: WebGLUniformLocation | null = null;
-  private u2Phosphor: WebGLUniformLocation | null = null;
-  private u2Mono: WebGLUniformLocation | null = null;
-  private u2Frame: WebGLUniformLocation | null = null;
-  private u2Scale: WebGLUniformLocation | null = null;
-  private deviceScale = 2;
+  private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number, pixelAspectX = 1) {
     this.canvas = canvas;
-    this.width = width;
-    this.height = height;
-    this.viewW = width;
-    this.viewH = height;
+    this.width = this.viewW = width;
+    this.height = this.viewH = height;
     this.pixelAspectX = pixelAspectX;
 
-    const gl = canvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true });
-    if (!gl) throw new Error('WebGL not supported');
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+    if (!gl) throw new Error('WebGL2 not supported');
     this.gl = gl;
 
-    // Quad with flipped UVs for pass 1 (source texture is top-down pixel data).
-    // UVs cover the current viewport sub-rectangle; rebuilt when it changes.
-    this.buffer = gl.createBuffer()!;
-    this.rebuildSourceQuad();
+    this.signalProg = new Program(gl, FULLSCREEN_VERT, FRAG_SIGNAL);
+    this.persistProg = new Program(gl, FULLSCREEN_VERT, FRAG_PERSIST);
+    this.blurProg = new Program(gl, FULLSCREEN_VERT, FRAG_BLUR);
+    this.tubeProg = new Program(gl, FULLSCREEN_VERT, FRAG_TUBE);
+    this.quad = gl.createBuffer()!;
 
-    // Quad with standard UVs for pass 2 (FBO is already in GL orientation)
-    const vertsFBO = new Float32Array([
-      // pos       uv
-      -1, -1,     0, 0,
-       1, -1,     1, 0,
-      -1,  1,     0, 1,
-       1,  1,     1, 1,
-    ]);
-    this.bufferFBO = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.bufferFBO);
-    gl.bufferData(gl.ARRAY_BUFFER, vertsFBO, gl.STATIC_DRAW);
+    this.source = this.createTexture(gl.NEAREST);
+    this.upscaled = this.createTarget(gl.NEAREST);
+    this.signal = this.createTarget(gl.LINEAR);
+    this.phosphor = [this.createTarget(gl.LINEAR), this.createTarget(gl.LINEAR)];
+    this.glow = [this.createTarget(gl.LINEAR), this.createTarget(gl.LINEAR)];
+    this.maskTex = this.createTexture(gl.NEAREST);
 
-    // ── Pass 1 programs (one per scaling algorithm) ──
-    for (const [mode, src] of UPSCALE_SHADERS) {
-      const prog = this.buildProgram(VERT_SRC, src);
-      this.upscalers.set(mode, {
-        prog,
-        texSize: gl.getUniformLocation(prog, 'u_texSize'),
-        smoothing: gl.getUniformLocation(prog, 'u_smoothing'),
-      });
-    }
+    this.resize(width, height);
+  }
 
-    // ── Pass 2 program (CRT) ──
-    this.progCRT = this.buildProgram(VERT_SRC, FRAG_CRT);
-    this.u2FboWidth = gl.getUniformLocation(this.progCRT, 'u_fboWidth');
-    this.u2Resolution = gl.getUniformLocation(this.progCRT, 'u_resolution');
-    this.u2TexSize = gl.getUniformLocation(this.progCRT, 'u_texSize');
-    this.u2Curvature = gl.getUniformLocation(this.progCRT, 'u_curvature');
-    this.u2Scanlines = gl.getUniformLocation(this.progCRT, 'u_scanlines');
-    this.u2MaskType = gl.getUniformLocation(this.progCRT, 'u_maskType');
-    this.u2DotPitch = gl.getUniformLocation(this.progCRT, 'u_dotPitch');
-    this.u2CurvatureMode = gl.getUniformLocation(this.progCRT, 'u_curvatureMode');
-    this.u2Brightness = gl.getUniformLocation(this.progCRT, 'u_brightness');
-    this.u2Contrast = gl.getUniformLocation(this.progCRT, 'u_contrast');
-    this.u2Saturation = gl.getUniformLocation(this.progCRT, 'u_saturation');
-    this.u2Gamma = gl.getUniformLocation(this.progCRT, 'u_gamma');
-    this.u2Noise = gl.getUniformLocation(this.progCRT, 'u_noise');
-    this.u2Phosphor = gl.getUniformLocation(this.progCRT, 'u_phosphor');
-    this.u2Mono = gl.getUniformLocation(this.progCRT, 'u_mono');
-    this.u2Frame = gl.getUniformLocation(this.progCRT, 'u_frame');
-    this.u2Scale = gl.getUniformLocation(this.progCRT, 'u_scale');
+  // ── Textures ────────────────────────────────────────────────────────────
 
-    // ── Source texture (emulator pixels, NEAREST) ──
-    this.texture = gl.createTexture()!;
-    this.ownedTextures.push(this.texture);
-    gl.bindTexture(gl.TEXTURE_2D, this.texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  private createTexture(filter: number): Target {
+    const gl = this.gl;
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-
-    // ── FBO texture (upscaled, LINEAR for smooth barrel sampling) ──
-    this.fboTex = gl.createTexture()!;
-    this.ownedTextures.push(this.fboTex);
-    gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-    // ── Framebuffer ──
-    this.fbo = gl.createFramebuffer()!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.fboTex, 0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-
-    // Apply default 2x scale (also sizes the FBO texture)
-    this.applyScale();
+    return { tex, fbo: null, width: 0, height: 0 };
   }
 
-  private buildProgram(vertSrc: string, fragSrc: string): WebGLProgram {
-    const gl = this.gl;
-    const vert = this.compileShader(gl.VERTEX_SHADER, vertSrc);
-    const frag = this.compileShader(gl.FRAGMENT_SHADER, fragSrc);
-    const program = gl.createProgram()!;
-    gl.attachShader(program, vert);
-    gl.attachShader(program, frag);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      throw new Error('Shader link failed: ' + gl.getProgramInfoLog(program));
-    }
-    return program;
+  private createTarget(filter: number): Target {
+    const t = this.createTexture(filter);
+    t.fbo = this.gl.createFramebuffer()!;
+    return t;
   }
 
-  private compileShader(type: number, src: string): WebGLShader {
+  /** Give a target storage of this size, cleared, if it has not got it. The
+   *  later passes store linear light as sRGB, which the GPU converts (and
+   *  filters correctly) both ways. */
+  private sizeTarget(t: Target, width: number, height: number, srgb = true): void {
+    if (t.width === width && t.height === height) return;
     const gl = this.gl;
-    const shader = gl.createShader(type)!;
-    this.shaders.push(shader);
-    gl.shaderSource(shader, src);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      throw new Error('Shader compile failed: ' + gl.getShaderInfoLog(shader));
-    }
-    return shader;
-  }
-
-  /**
-   * Release every GPU resource this renderer owns. Call when replacing the
-   * renderer (settings toggle, model switch) or tearing the machine down.
-   * Pass `{ loseContext: true }` only if the canvas itself is going away —
-   * forcing the context lost on a canvas that stays in the DOM would also
-   * kill the context any successor obtains from it.
-   */
-  dispose(options?: { loseContext?: boolean }): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    const gl = this.gl;
-    for (const u of this.upscalers.values()) gl.deleteProgram(u.prog);
-    this.upscalers.clear();
-    gl.deleteProgram(this.progCRT);
-    for (const s of this.shaders) gl.deleteShader(s);
-    this.shaders = [];
-    for (const t of this.ownedTextures) gl.deleteTexture(t);
-    this.ownedTextures = [];
-    gl.deleteBuffer(this.buffer);
-    gl.deleteBuffer(this.bufferFBO);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.deleteFramebuffer(this.fbo);
-    if (options?.loseContext) {
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    t.width = width;
+    t.height = height;
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA, width, height, 0,
+      gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (t.fbo) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
     }
   }
 
-  private bindAttributes(program: WebGLProgram, buf?: WebGLBuffer): void {
+  private bind(unit: number, t: Target): void {
     const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf || this.buffer);
-
-    const aPos = gl.getAttribLocation(program, 'a_pos');
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 16, 0);
-
-    const aUV = gl.getAttribLocation(program, 'a_uv');
-    gl.enableVertexAttribArray(aUV);
-    gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, 16, 8);
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
-  /** Rebuild the pass-1 quad so its UVs sample only the viewport sub-rect of
-   *  the source texture (vertically flipped, top-down). */
-  private rebuildSourceQuad(): void {
+  // ── Upscalers ───────────────────────────────────────────────────────────
+
+  /** The program for an upscaler, or null to go without. */
+  private upscaleProg(frag: string): Program | null {
+    const known = this.upscaleProgs.get(frag);
+    if (known !== undefined) return known;
+    let prog: Program | null = null;
+    try {
+      prog = new Program(this.gl, UPSCALE_VERT, frag);
+    } catch (err) {
+      console.warn(`Upscaler ${this.look.scalingMode} unavailable:`, err);
+    }
+    this.upscaleProgs.set(frag, prog);
+    return prog;
+  }
+
+  /** The upscalers' quad: the whole target, sampling the shown sub-rectangle
+   *  of the source (top-down, so flipped). */
+  private rebuildQuad(): void {
     const gl = this.gl;
     const uMin = this.viewX / this.width;
     const uMax = (this.viewX + this.viewW) / this.width;
     const vTop = this.viewY / this.height;
     const vBot = (this.viewY + this.viewH) / this.height;
-    const verts = new Float32Array([
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
       // pos       uv
       -1, -1,     uMin, vBot,
        1, -1,     uMax, vBot,
       -1,  1,     uMin, vTop,
        1,  1,     uMax, vTop,
-    ]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    ]), gl.STATIC_DRAW);
+  }
+
+  // ── Geometry ────────────────────────────────────────────────────────────
+
+  private applyScale(): void {
+    const dpr = window.devicePixelRatio || 1;
+    // "scale" is an integer device-pixel multiple: each emulator line is
+    // exactly `scale` physical pixels tall (and each square pixel as wide), so
+    // the steps are even. DPR is used ONLY to size the CSS box so that backing
+    // pixels map 1:1 onto physical ones. Pixels that are not square are
+    // resampled to their true width here, not by the browser.
+    const s = this.scale / this.oversample;
+    const w = Math.max(1, Math.round(this.viewW * s * this.pixelAspectX));
+    const h = Math.max(1, Math.round(this.viewH * s));
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.canvas.style.width = (w / dpr) + 'px';
+    this.canvas.style.height = (h / dpr) + 'px';
+    this.canvas.style.imageRendering = 'pixelated';
   }
 
   setViewport(x: number, y: number, w: number, h: number): void {
@@ -542,40 +255,8 @@ export class WebGLRenderer implements IScreenRenderer {
     this.viewY = y;
     this.viewW = w;
     this.viewH = h;
-    this.rebuildSourceQuad();
+    this.rebuildQuad();
     this.applyScale();
-  }
-
-  private applyScale(): void {
-    const gl = this.gl;
-    const dpr = window.devicePixelRatio || 1;
-    // "scale" is an integer device-pixel multiple: each emulator pixel maps to
-    // exactly `scale` physical pixels, so the image is always pixel-perfect and
-    // the steps are even (1,2,3,4). DPR is used ONLY to size the CSS box so that
-    // backing device pixels map 1:1 onto physical pixels. Folding DPR into the
-    // multiple (the old `round(scale·dpr)`) broke this — at 125% it made the
-    // steps jump 1,3,4,5 and any non-integer result blurred the pixels. The CRT
-    // scanline/mask shader's period (u_scale) is exactly this integer multiple.
-    this.deviceScale = this.scale / this.oversample;
-    const w = Math.round(this.viewW * this.deviceScale);
-    const h = Math.round(this.viewH * this.deviceScale);
-
-    this.fboWidth = w;
-    const output = backingWidth(w, this.pixelAspectX);
-    this.canvas.width = output;
-    this.canvas.height = h;
-    this.canvas.style.width = ((output !== w ? output : w * this.pixelAspectX) / dpr) + 'px';
-    this.canvas.style.height = (h / dpr) + 'px';
-    // Use CSS filtering only when the compositor still has to correct
-    // the aspect. Pass 2 already handles the narrower pixel formats.
-    this.canvas.style.imageRendering = output !== w || this.pixelAspectX === 1 ? 'pixelated' : 'auto';
-
-    // The source upscaler always works at its full integer multiple.
-    gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-
-    // Canvas resize invalidates GL state; defer full restore to next draw
-    this.glDirty = true;
   }
 
   setOversample(n: number): void {
@@ -593,157 +274,281 @@ export class WebGLRenderer implements IScreenRenderer {
     this.applyScale();
   }
 
-  setSmoothing(v: number): void {
-    this.smoothing = Math.max(0, Math.min(1, v));
-    this.glDirty = true;
-  }
-
-  setCurvature(v: number): void {
-    this.curvature = Math.max(0, Math.min(0.15, v));
-    this.glDirty = true;
-  }
-
-  setScanlines(v: number): void {
-    this.scanlines = Math.max(0, Math.min(1, v));
-    this.glDirty = true;
-  }
-
-  setMaskType(v: number): void {
-    this.maskType = Math.max(0, Math.min(5, v | 0));
-    this.glDirty = true;
-  }
-
-  setDotPitch(v: number): void {
-    this.dotPitch = Math.max(1, Math.min(4, v));
-    this.glDirty = true;
-  }
-
-  setCurvatureMode(v: number): void {
-    this.curvatureMode = Math.max(0, Math.min(1, v | 0));
-    this.glDirty = true;
-  }
-
-  setBrightness(v: number): void {
-    this.brightness = Math.max(-1, Math.min(1, v));
-    this.glDirty = true;
-  }
-
-  setContrast(v: number): void {
-    this.contrast = Math.max(0, Math.min(2, v));
-    this.glDirty = true;
-  }
-
-  setSaturation(v: number): void {
-    this.saturation = Math.max(0, Math.min(2, v));
-    this.glDirty = true;
-  }
-
-  setPhosphor(rgb: PhosphorTint): void {
-    this.phosphor = rgb;
-    this.glDirty = true;
-  }
-
-  setGamma(v: number): void {
-    this.gamma = Math.max(0.25, Math.min(4, v));
-    this.glDirty = true;
-  }
-
-  setNoise(v: number): void {
-    this.noise = Math.max(0, Math.min(1, v));
-    this.glDirty = true;
-  }
-
-  /** Choose an upscaler; a number that is not one gives the plain picture. */
-  setScalingMode(v: number): void {
-    const mode = UPSCALE_SHADERS.has(v) ? v : 0;
-    if (mode !== this.scalingMode) {
-      this.scalingMode = mode;
-      this.glDirty = true;
-    }
-  }
-
   resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
+    this.sizeTarget(this.source, width, height, false);
     // A buffer-size change resets the viewport to the whole buffer; callers that
     // want a crop re-apply it via setViewport afterwards.
-    this.viewX = 0;
-    this.viewY = 0;
-    this.viewW = width;
-    this.viewH = height;
+    this.setViewport(0, 0, width, height);
+  }
+
+  setLook(look: ScreenLook): void {
+    this.look = clampLook(look);
+  }
+
+  private recolor: Recolor | null = null;
+
+  setRecolor(recolor: Recolor | null): void {
+    this.recolor = recolor;
+  }
+
+  // ── Drawing ─────────────────────────────────────────────────────────────
+
+  private begin(prog: Program, target: Target | null): void {
     const gl = this.gl;
-    gl.bindTexture(gl.TEXTURE_2D, this.texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    this.rebuildSourceQuad();
-    this.applyScale();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fbo ?? null);
+    gl.viewport(0, 0, target?.width ?? this.canvas.width, target?.height ?? this.canvas.height);
+    gl.useProgram(prog.handle);
+  }
+
+  private fill(): void {
+    this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
+  }
+
+  updateTexture(pixels: Uint8Array, recolored = false): void {
+    if (this.recolor && !recolored) pixels = this.recolor.apply(pixels);
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.source.tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    this.frameCount = (this.frameCount + 1) & 0xFFFFF;
+
+    const upscaled = this.drawUpscale(pixels);
+    const rows = this.drawSignal(upscaled);
+    const image = this.look.persistence > 0 ? this.drawPersistence(rows) : this.signal;
+    if (this.look.glow > 0) this.drawGlow(image);
+    this.drawTube(image, rows);
+  }
+
+  /** Redraw the source with the chosen upscaler; false when there is none. */
+  private drawUpscale(pixels: Uint8Array): boolean {
+    const mode = this.look.scalingMode;
+    if (mode === 0 || (mode === CONTOUR && !this.look.colorBlock)) return false;
+    const fold = pixelFold(pixels, {
+      width: this.width, x: this.viewX, y: this.viewY, w: this.viewW, h: this.viewH,
+    }, this.pixelAspectX, this.oversample);
+    if (PASS_SCALERS[mode]) return this.drawPasses(mode, fold);
+    const gl = this.gl;
+    const frag = UPSCALERS[mode];
+    const prog = frag && this.upscaleProg(frag);
+    if (!prog) return false;
+    this.sizeTarget(this.upscaled, this.canvas.width, this.canvas.height, false);
+    this.begin(prog, this.upscaled);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    const pos = gl.getAttribLocation(prog.handle, 'a_pos');
+    const uv = gl.getAttribLocation(prog.handle, 'a_uv');
+    gl.enableVertexAttribArray(pos);
+    gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(uv);
+    gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 16, 8);
+    this.bind(0, this.source);
+    prog.int('u_tex', 0);
+    prog.vec2('u_texSize', this.width / fold.x, this.height / fold.y);
+    // Smaller than the display's for pixels already drawn finer, such as the
+    // BBC's mode 7 text.
+    if (mode === XBR_LV2) prog.float('u_scale', this.canvas.height * fold.y / this.viewH);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return true;
+  }
+
+  private passScaler(mode: number): PassScaler | null {
+    let scaler = this.passScalers.get(mode);
+    if (scaler === undefined) {
+      scaler = null;
+      try {
+        scaler = PASS_SCALERS[mode](this.gl);
+      } catch (err) {
+        console.warn(`Upscaler ${mode} unavailable:`, err);
+      }
+      this.passScalers.set(mode, scaler);
+    }
+    return scaler;
+  }
+
+  private drawPasses(mode: number, fold: PixelFold): boolean {
+    const scaler = this.passScaler(mode);
+    if (!scaler) return false;
+    const [cols, rows] = [this.viewW / fold.x, this.viewH / fold.y];
+    const factor = scaler.factor(Math.round(this.canvas.height / rows));
+    if (factor === 0) return false;
+    const [width, height] = factor === null
+      ? [this.canvas.width, this.canvas.height] : [cols * factor, rows * factor];
+    this.sizeTarget(this.upscaled, width, height, false);
+    scaler.draw({
+      tex: this.source.tex, fold, size: [this.width / fold.x, this.height / fold.y],
+      block: this.look.colorBlock,
+      view: [this.viewX / fold.x, this.viewY / fold.y, cols, rows],
+    }, this.upscaled.fbo, width, height, true);
+    return true;
+  }
+
+  /** Scanlines in the picture: an oversampled buffer has several rows to each. */
+  private get lines(): number { return this.viewH / this.oversample; }
+
+  /** Carry the picture to the tube. Returns the number of rows it has. */
+  private drawSignal(upscaled: boolean): number {
+    const gl = this.gl;
+    const l = this.look;
+    const p = this.signalProg;
+    const src = upscaled ? this.upscaled : this.source;
+    const viewW = upscaled ? src.width : this.viewW;
+    const rows = upscaled ? src.height : this.viewH;
+    const outW = this.canvas.width;
+
+    this.sizeTarget(this.signal, outW, rows);
+    this.begin(p, this.signal);
+    this.bind(0, src);
+    p.int('u_src', 0);
+    if (upscaled) gl.uniform4i(p.at('u_view'), 0, 0, viewW, rows);
+    else gl.uniform4i(p.at('u_view'), this.viewX, this.viewY, viewW, rows);
+    p.int('u_flip', upscaled ? 1 : 0);
+    p.float('u_outWidth', outW);
+    p.float('u_squareWidth', viewW / outW * this.canvas.height / this.lines);
+    p.float('u_rowsPerLine', rows / this.lines);
+    p.int('u_signal', SIGNAL_CODES[l.signal]);
+    p.int('u_ntsc', l.ntsc ? 1 : 0);
+    const carrier = l.carrier ?? (l.ntsc ? NTSC_CARRIER : PAL_CARRIER);
+    p.float('u_cycles', carrier.perPixel);
+    p.float('u_lineStep', carrier.perLine % 1);
+    p.float('u_phase', (this.frameCount * carrier.perFrame) % 1);
+    p.float('u_softness', l.softness);
+    p.float('u_noise', l.noise);
+    p.float('u_crossTalk', l.crossTalk);
+    p.float('u_chromaNoise', l.chromaNoise);
+    p.float('u_ghost', l.ghost * GHOST_MAX);
+    p.float('u_detune', l.signal === 'rf' ? l.detune : 0);
+    p.float('u_frame', this.frameCount);
+    p.float('u_brightness', l.brightness);
+    p.float('u_contrast', l.contrast);
+    p.float('u_saturation', l.saturation);
+    p.float('u_gamma', l.gamma);
+    p.int('u_mono', l.phosphor ? 1 : 0);
+    const [r, g, b] = l.phosphor ?? [1, 1, 1];
+    gl.uniform3f(p.at('u_phosphor'), r, g, b);
+    this.fill();
+    return rows;
+  }
+
+  private drawPersistence(rows: number): Target {
+    const [next, last] = this.phosphor;
+    const p = this.persistProg;
+    this.sizeTarget(next, this.signal.width, rows);
+    this.sizeTarget(last, this.signal.width, rows);
+    this.begin(p, next);
+    this.bind(0, this.signal);
+    this.bind(1, last);
+    p.int('u_now', 0);
+    p.int('u_before', 1);
+    p.float('u_decay', 0.92 * Math.sqrt(this.look.persistence));
+    this.fill();
+    this.phosphor = [last, next];
+    return next;
+  }
+
+  private drawGlow(image: Target): void {
+    const w = Math.ceil(this.canvas.width / GLOW_SHRINK);
+    const h = Math.ceil(this.canvas.height / GLOW_SHRINK);
+    const [across, down] = this.glow;
+    const p = this.blurProg;
+    const pass = (from: Target, to: Target, stepX: number, stepY: number) => {
+      this.sizeTarget(to, w, h);
+      this.begin(p, to);
+      this.bind(0, from);
+      p.int('u_tex', 0);
+      p.vec2('u_size', w, h);
+      p.vec2('u_step', stepX, stepY);
+      p.float('u_sigma', Math.max(0.8, h * GLOW_SPREAD));
+      this.fill();
+    };
+    pass(image, across, 1 / w, 0);
+    pass(across, down, 0, 1 / h);
+  }
+
+  /** Rebuild the mask tile when the mask or its size in pixels has changed.
+   *  Returns the triad, in pixels. */
+  private updateMask(linePx: number): number {
+    const triad = fittedTriad(this.look.mask, this.look.maskPitch, linePx);
+    const key = `${this.look.mask}:${triad}`;
+    if (key === this.maskKey) return triad;
+    this.maskKey = key;
+    const tile = buildMaskTile(this.look.mask, triad);
+    if (!tile) return triad;
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.maskTex.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tile.width, tile.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, tile.data);
+    this.maskTex.width = tile.width;
+    this.maskTex.height = tile.height;
+    this.maskMean = tile.mean;
+    return triad;
+  }
+
+  private drawTube(image: Target, rows: number): void {
+    const gl = this.gl;
+    const l = this.look;
+    const p = this.tubeProg;
+    let maskStrength = l.maskStrength;
+    if (isTubeMask(l.mask)) {
+      const linePx = this.canvas.height / this.lines;
+      if (this.updateMask(linePx) === PAIRED_TRIAD_PX) maskStrength = pairedStrength(maskStrength);
+      else if (linePx < 1.5) maskStrength *= MASK_AT_1X;
+    }
+    this.begin(p, null);
+    this.bind(0, image);
+    this.bind(1, this.glow[1]);
+    this.bind(2, this.maskTex);
+    p.int('u_image', 0);
+    p.int('u_glowTex', 1);
+    p.int('u_maskTex', 2);
+    p.vec2('u_out', this.canvas.width, this.canvas.height);
+    p.float('u_rows', rows);
+    p.float('u_lines', this.lines);
+    p.vec2('u_cells', this.viewW, this.viewH);
+    const [r, g, b] = whitePointGain(l.whitePoint);
+    gl.uniform3f(p.at('u_white'), r, g, b);
+    p.float('u_drive', l.drive);
+    p.float('u_black', l.blackLevel * BLACK_LIFT);
+    p.float('u_scanlines', l.scanlines);
+    p.float('u_softness', l.softness);
+    p.int('u_mask', maskStrength > 0 ? l.mask : 0);
+    p.float('u_maskStrength', maskStrength);
+    p.float('u_maskMean', this.maskMean);
+    p.float('u_wires', l.wires);
+    p.int('u_wireCount', l.wireCount);
+    p.vec2('u_maskSize', this.maskTex.width || 1, this.maskTex.height || 1);
+    p.float('u_glow', l.glow);
+    p.float('u_convergence', l.phosphor ? 0 : l.convergence);
+    p.float('u_roll', l.roll);
+    p.float('u_rollAt', (performance.now() / ROLL_MS) % 1);
+    p.float('u_curvature', l.curvature);
+    p.int('u_tubeShape', l.tubeShape);
+    p.int('u_dither', l.glow > 0 || l.curvature > 0 || l.roll > 0 ? 1 : 0);
+    p.float('u_frame', this.frameCount);
+    this.fill();
   }
 
   /**
-   * Upload pixel buffer and draw (two-pass).
+   * Release every GPU resource this renderer owns. Call when replacing the
+   * renderer (settings toggle, model switch) or tearing the machine down.
+   * Pass `{ loseContext: true }` only if the canvas itself is going away —
+   * forcing the context lost on a canvas that stays in the DOM would also
+   * kill the context any successor obtains from it.
    */
-  updateTexture(pixels: Uint8Array): void {
+  dispose(options?: { loseContext?: boolean }): void {
+    if (this.disposed) return;
+    this.disposed = true;
     const gl = this.gl;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-    const dirty = this.glDirty;
-
-    // Upload emulator pixels to source texture
-    gl.bindTexture(gl.TEXTURE_2D, this.texture);
-    if (dirty) {
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    for (const p of [this.signalProg, this.persistProg, this.blurProg, this.tubeProg, ...this.upscaleProgs.values()]) {
+      p?.dispose();
     }
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-
-    // ── Pass 1: upscale to FBO ──
-    const upscaler = this.upscalers.get(this.scalingMode)!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.viewport(0, 0, this.fboWidth, h);
-    gl.useProgram(upscaler.prog);
-    this.bindAttributes(upscaler.prog);
-    // Source texture is already bound
-    if (dirty) {
-      gl.uniform2f(upscaler.texSize, this.width, this.height);
-    }
-    gl.uniform1f(upscaler.smoothing, this.smoothing);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-    // ── Pass 2: CRT effects to screen ──
+    for (const p of this.passScalers.values()) p?.dispose();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, w, h);
-    gl.useProgram(this.progCRT);
-    this.bindAttributes(this.progCRT, this.bufferFBO);
-    gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
-    if (dirty) {
-      gl.uniform2f(this.u2Resolution, w, h);
-      gl.uniform1f(this.u2FboWidth, this.fboWidth);
-      // Pass 2 effects (scanlines/mask) are spaced by the displayed source
-      // resolution — the cropped viewport, not the full buffer.
-      gl.uniform2f(this.u2TexSize, this.viewW, this.viewH);
-      gl.uniform1f(this.u2Curvature, this.curvature);
-      gl.uniform1f(this.u2Scanlines, this.scanlines);
-      gl.uniform1i(this.u2MaskType, this.maskType);
-      gl.uniform1f(this.u2DotPitch, this.dotPitch);
-      gl.uniform1i(this.u2CurvatureMode, this.curvatureMode);
-      gl.uniform1f(this.u2Brightness, this.brightness);
-      gl.uniform1f(this.u2Contrast, this.contrast);
-      gl.uniform1f(this.u2Saturation, this.saturation);
-      gl.uniform1f(this.u2Gamma, this.gamma);
-      gl.uniform3f(this.u2Phosphor, ...(this.phosphor ?? [1, 1, 1]));
-      gl.uniform1f(this.u2Mono, this.phosphor ? 1 : 0);
-      gl.uniform1f(this.u2Scale, this.deviceScale);
+    for (const t of [
+      this.source, this.upscaled, this.signal, ...this.phosphor, ...this.glow, this.maskTex,
+    ]) {
+      gl.deleteTexture(t.tex);
+      if (t.fbo) gl.deleteFramebuffer(t.fbo);
     }
-    // u_noise and u_frame must stay in sync every frame when noise is active:
-    // u_frame drives per-frame variation; u_noise must be current when it changes.
-    this.frameCount = (this.frameCount + 1) & 0x7FFFFFFF;
-    if (this.noise > 0) {
-      gl.uniform1f(this.u2Noise, this.noise);
-      gl.uniform1f(this.u2Frame, this.frameCount);
-    } else if (dirty) {
-      gl.uniform1f(this.u2Noise, 0.0);
-    }
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-    this.glDirty = false;
+    gl.deleteBuffer(this.quad);
+    if (options?.loseContext) gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }

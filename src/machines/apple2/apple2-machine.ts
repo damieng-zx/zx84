@@ -8,6 +8,7 @@
  * advances the disk bit clock off the cycle count.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { M65C02 } from '@/cores/m65c02.ts';
 import { Audio } from '@/audio.ts';
@@ -37,7 +38,7 @@ import { Apple2eMemory } from './apple2e-memory.ts';
 import { Apple2Keyboard } from './apple2-keyboard.ts';
 import { Apple2Paddles } from './apple2-paddles.ts';
 import { Apple2Charset, Apple2eCharset, type Apple2Font } from './apple2-charset.ts';
-import { Apple2Video, type Apple2VideoMode, type Apple2VideoState } from './apple2-video.ts';
+import { Apple2Video, type Apple2VideoMode, type Apple2VideoState, LORES } from './apple2-video.ts';
 import { scannerAddress } from './apple2-scanner.ts';
 import { apple2Chips } from './apple2-chips.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
@@ -303,7 +304,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
       this.videoState.mode = mode;
       // A frame may be paused; repaint so the change shows immediately.
       this.video.render(this.videoState);
-      this.needsDisplay = true;
+      this.pictureChanged();
     }
   }
 
@@ -520,6 +521,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
     this.needsDisplay = true;
   }
 
+  get hardwareColors(): HardwareColors | undefined { return LORES; }
   protected framePixels(): Uint8Array { return this.video.pixels; }
   protected inTurbo(): boolean { return this.turbo; }
 

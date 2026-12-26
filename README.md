@@ -106,10 +106,12 @@ Known models:
 
 ### Display And Audio
 
-- WebGL CRT shader renderer with a Canvas fallback.
-- Integer scaling plus xBR upscalers.
+- WebGL2 CRT renderer that models the signal, beam, mask, phosphor and glass in linear light, with a Canvas fallback.
+- Integer scaling plus xBR and ScaleFX/MMPX upscalers, and Depixelize, which redraws pixels as smooth outlines. Contour, for the Spectrum, follows shapes across colour clash and turns dithering into shading.
 - Scanline accuracy controls, Spectrum rainbow rendering, selectable palettes, border cropping, and CPC pixel-aspect correction.
-- CRT controls for brightness, contrast, saturation, gamma, scanlines, softness, noise, dot pitch, curvature, masks, and monitor presets.
+- RGB, S-Video, composite and aerial connections, with PAL or NTSC dot crawl and colour bleed computed from the encoded signal.
+- CRT controls for brightness, contrast, saturation, gamma, noise, scanlines, softness, glow, afterglow, gun alignment, masks and dot pitch, grille wires, a rolling bar, and curvature.
+- Presets for period colour monitors, televisions and monochrome screens, plus your own, which can be shared as JSON files.
 - Shadow-mask, aperture-grille, slot-mask, LCD-grid, and attribute-mask options.
 - Web Audio output with AudioWorklet and SharedArrayBuffer paths where available, plus a ScriptProcessor fallback.
 - Master volume, beeper-to-AY mix, AY stereo placement, and anti-aliasing filter.
@@ -138,7 +140,7 @@ ZX84 is written in TypeScript with SolidJS and Vite, and runs entirely in the br
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), apart from the third-party work listed in [THIRD_PARTY.md](./THIRD_PARTY.md). The app shows the same notices under **Licences** in its menu.
 
 The emulated machines, their names and associated trademarks, and their ROMs are copyright of their respective owners. The ROMs are not included in this repository and are not covered by the MIT licence.
 
@@ -153,6 +155,9 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 - **Ben Harris**, for the Bedstead font, which carries the SAA5050 teletext glyphs.
 - **Einar Saukas** and the contributors to [ZXDB](https://github.com/zxdb/ZXDB), the open database that powers the software library. The catalogs zx84 builds from it are derived from ZXDB and are meant to stay open.
 - **Hyllian**, for the xBR scaling shaders.
+- **Morgan McGuire** and **Mara Gagiu**, for MMPX, and **Sp00kyFox**, for ScaleFX.
+- **Johannes Kopf** and **Dani Lischinski**, whose paper [Depixelizing Pixel Art](https://johanneskopf.de/publications/pixelart) describes the method behind Depixelize.
+- **r-lyeh**, for the [4bit-palettes](https://github.com/r-lyeh/4bit-palettes) collection, from the Spectral emulator, which the extra Spectrum colour palettes come from.
 - **The MAME team**, **the openMSX team** and the authors of Arnold, Caprice32, BeebEm, beebjit, HxC and the other open-source emulators and tools whose published behaviour and documentation taught us how the hardware works.
 - **Sean Young**, **Cliff Lawson**, **Jacob Nevins**, the **Grimware** and **CPCWiki** contributors, and the many people who wrote hardware references, ROM disassemblies and technical notes.
 - **István Varga** for ep128emu and **Thomas Harte** for Clock Signal, whose Enterprise emulation showed how Nick, Dave and EXOS behave.

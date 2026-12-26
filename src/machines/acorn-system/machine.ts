@@ -12,6 +12,7 @@
  * per-frame device state is the CRTC cursor's blink phase.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { Ins8154 } from '@/cores/ins8154.ts';
 import { M6522 } from '@/cores/m6522.ts';
@@ -323,6 +324,7 @@ export class AcornSystemMachine extends M6502MachineBase implements Machine {
     this.setStatus('Reset');
   }
 
+  get hardwareColors(): HardwareColors | undefined { return this.video.hardwareColors; }
   protected framePixels(): Uint8Array { return this.video.pixels; }
   protected inTurbo(): boolean { return this.turbo || this.cassette.turboActive; }
 

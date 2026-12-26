@@ -9,6 +9,7 @@
  * the 100 Hz system clock, both feeding the CPU's IRQ line.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { M6522 } from '@/cores/m6522.ts';
 import { Crtc6845 } from '@/cores/crtc-6845.ts';
@@ -419,6 +420,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.needsDisplay = true;
   }
 
+  get hardwareColors(): HardwareColors | undefined { return this.video.hardwareColors; }
   protected framePixels(): Uint8Array { return this.video.pixels; }
   protected inTurbo(): boolean { return this.turbo || this.cassette.turboActive; }
 

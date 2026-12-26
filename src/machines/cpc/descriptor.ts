@@ -31,6 +31,8 @@ function cpcUi(model: MachineModel): MachineUiCapabilities {
         { value: 'basic', label: 'Basic' },
         { value: 'gate-array', label: 'Gate Array' },
         { value: 'asic', label: 'ASIC' },
+        { value: 'cpcec', label: 'CPCEC', title: 'Brighter half-level colours, as in the CPCEC emulator' },
+        { value: 'magazine', label: 'Magazine', title: 'Muted and dusky, softened towards purple' },
       ],
     },
     accuracy: false,

@@ -15,13 +15,14 @@ import { Vic20Machine } from './vic20-machine.ts';
 import { VIC20_JOY_PORT, VIC20_MOUSE_PADDLES } from './services/input.ts';
 import { VIC20_ROM_SIZE, vic20PixelAspect, vic20Screen, vic20Timing } from './constants.ts';
 import { VIC20_ADD_ONS } from './add-ons.ts';
+import { VIC20_COLOR_MAP_CHOICE } from './palette.ts';
 
 const VIC20_UI: MachineUiCapabilities = {
   hiddenPanes: ['microdrive-panel', 'sysvar-panel', 'font-panel'],
   memoryLayout: true,
   trace: true,
   traceModes: ['full', 'portio'],
-  // The VIC's sixteen colours are fixed (palette.ts).
+  colorMapChoice: VIC20_COLOR_MAP_CHOICE,
   accuracy: false,
   // The drives are on the serial bus, as on the C64; the Hardware pane plugs
   // them in or out and the Drives pane's "..." menu adds, removes and picks

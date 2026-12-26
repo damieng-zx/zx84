@@ -9,6 +9,7 @@
  * emulator locked to real-time without drift.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import type { DisasmLine } from '@/debug/z80/disasm.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
@@ -22,7 +23,8 @@ import { TapeDeck } from '@/media/tape/tap.ts';
 import { UPD765A } from '@/cores/upd765a.ts';
 import { CF2_40, DD35_80 } from '@/cores/floppy-drive.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
-import { Contention } from '@/machines/spectrum/contention.ts';
+import type { ColourCarrier } from '@/display/look.ts';
+import { COLOUR_CARRIER_128K, Contention } from '@/machines/spectrum/contention.ts';
 import { ScreenText, OCR_GRIDS, HIRES_GRID_KEYS, detectGrid } from '@/ocr/spectrum.ts';
 import type { FontSource, OcrResult, OcrGridName, SpectrumOcrGrid } from '@/ocr/ocr.ts';
 import { trapTapeLoad } from '@/machines/spectrum/tape-loader.ts';
@@ -74,7 +76,7 @@ const UNVERIFIED_DISPLAY_START: ReadonlySet<string> = new Set([
 ]);
 
 import type { SpectrumModel } from '@/models.ts';
-import { betaRomInSystemRom, hasBoardIssueOption, isPentagonClass, isPlus2AClass, isScorpionClass, isTimex2068Class, isTimexClass, timex2068IsNtsc } from '@/machines/spectrum/models.ts';
+import { betaRomInSystemRom, hasBoardIssueOption, isPentagonClass, isPlus2AClass, isScorpionClass, isSingleCrystal, isTimex2068Class, isTimexClass, timex2068IsNtsc } from '@/machines/spectrum/models.ts';
 import { withTrdosMenuEntry } from '@/machines/spectrum/pentagon-menu.ts';
 import { ScorpionBoard } from '@/machines/spectrum/scorpion.ts';
 import { Scld } from '@/machines/spectrum/scld.ts';
@@ -507,6 +509,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
   /** Nominal CPU clock (48K 3.5 MHz, 128K family 3.5469 MHz). */
   get cpuClockHz(): number { return this.tape.cpuClock; }
 
+  get colourCarrier(): ColourCarrier | undefined { return isSingleCrystal(this.model) ? COLOUR_CARRIER_128K : undefined; }
+
   /**
    * The screen on show as a file. `scr` is the 6912-byte dump, or the Timex /
    * multicolour size that holds the whole picture: 12288 bytes for an attribute
@@ -566,7 +570,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
    * here reads keys the Spectrum alone cares about.
    */
   applySettings(view: SettingsView): void {
-    this.ula.palette = PALETTES[view.get('color-map', 'measured') as keyof typeof PALETTES];
+    // A saved name that is no longer offered shows as the first in the list.
+    this.ula.palette = PALETTES[view.get('color-map', 'measured') as keyof typeof PALETTES] ?? PALETTES.basic;
     this.audio.setVolume(view.get('volume', 70) / 100);
     // One volume per sound device, from the descriptor's soundDevices.
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
@@ -742,8 +747,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
   get pixels(): Uint8Array { return this.ula.pixels; }
 
   setBorderSize(mode: BorderMode): void {
+    const { pixels } = this.ula;
     this.ula.setBorderMode(mode);
-    this.ula.renderFrame(this.memory.screenBank, 0x4000);
+    // Only a new, empty buffer needs drawing. Every settings change comes
+    // through here, and drawing a paused picture again would lose what the beam
+    // drew part-way through the frame, such as border stripes.
+    if (this.ula.pixels !== pixels) this.ula.renderFrame(this.memory.screenBank, 0x4000);
     if (this.display) this.display.resize(this.ula.screenWidth, this.ula.screenHeight);
   }
 
@@ -867,6 +876,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
   get tapeTurboActive(): boolean { return this._tapeTurboActive; }
 
   /** The RGBA frame buffer the rAF driver uploads to the display. */
+  get hardwareColors(): HardwareColors | undefined { return this.ula.palette; }
+  protected override get drawnInMappedColors(): boolean { return this.ula.plus === null; }
   protected framePixels(): Uint8Array { return this.ula.pixels; }
 
   /** Turbo engaged for UI fast-forward, or while a tape is fast-loading. */

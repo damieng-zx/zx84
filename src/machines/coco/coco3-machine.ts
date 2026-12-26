@@ -22,6 +22,7 @@
  * few clocks into it the GIME may take.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { BeamInfo } from '@/debug/beam-log.ts';
@@ -79,6 +80,7 @@ export class Coco3Machine extends CocoMachine {
   protected override get frameHz(): number { return COCO3_FRAME_HZ; }
 
   override get pixels(): Uint8Array { return this.video3.pixels; }
+  override get hardwareColors(): HardwareColors | undefined { return this.video3.monitorColors; }
   protected override framePixels(): Uint8Array { return this.video3.pixels; }
   override get frameWidth(): number { return COCO3_SCREEN_WIDTH; }
   override get frameHeight(): number { return COCO3_SCREEN_HEIGHT; }

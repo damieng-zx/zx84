@@ -4,9 +4,10 @@
  * A TED colour is seven bits: luminance (bits 4-6) and chroma (bits 0-3), so
  * the palette is indexed `(luminance << 4) | chroma`. The sixteen chromas are
  * the same hues at eight luminances, the top one nearly white and the bottom
- * nearly black. There are three more tables in the literature; these are
- * VICE's "Colodore" TED set (Philip Timmermann's measurements), which match the
- * C64's Colodore palette hue for hue and are what most Plus/4 people use now.
+ * nearly black. There are three more tables in the literature; this is the
+ * "Colodore" TED set by Philip Timmermann, from measurements (colodore.com),
+ * which is what most Plus/4 people use now. It is less saturated than the
+ * Colodore set for the C64, though both are from the same work.
  */
 
 /** 128 RGB values, 8 luminance groups of 16 chromas. */

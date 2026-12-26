@@ -16,6 +16,7 @@
  * `loadState` below.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
@@ -47,7 +48,7 @@ const STATE_ROMS: readonly (readonly [number, number])[] = [
 ];
 import type { EnterpriseModel } from './models.ts';
 import { EnterpriseMemory } from './memory.ts';
-import { Nick, nickScreenText } from './nick.ts';
+import { Nick, nickScreenText, NICK_COLOURS } from './nick.ts';
 import { Dave } from './dave.ts';
 import { EnterpriseKeyboard } from './keyboard.ts';
 import { ExdosCard } from './exdos.ts';
@@ -518,6 +519,7 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
   // ── Frame ──────────────────────────────────────────────────────────────
 
   protected get audioChip() { return this.dave; }
+  get hardwareColors(): HardwareColors | undefined { return NICK_COLOURS; }
   protected framePixels(): Uint8Array { return this._pixels; }
   protected inTurbo(): boolean { return this.turbo || this.bootTurboActive; }
 

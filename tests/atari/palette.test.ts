@@ -16,9 +16,9 @@ const grey = (p: Uint32Array, l: number) => p[l] & 0xff;
 const spread = (c: number) => Math.max(...rgb(c)) - Math.min(...rgb(c));
 
 describe('atari palette options', () => {
-  it('offers NTSC a TV palette and a 1702 tint, PAL its two', () => {
-    expect(atariPaletteOptions(false).map(o => o.value)).toEqual(['tv', 'monitor']);
-    expect(atariPaletteOptions(true).map(o => o.value)).toEqual(['tv', 'uncorrected']);
+  it('offers NTSC a TV palette and a 1702 tint, PAL its two, and both XFormer\'s', () => {
+    expect(atariPaletteOptions(false).map(o => o.value)).toEqual(['tv', 'monitor', 'xformer']);
+    expect(atariPaletteOptions(true).map(o => o.value)).toEqual(['tv', 'uncorrected', 'xformer']);
   });
 
   it('falls back to the region default for a palette the region lacks', () => {
@@ -29,6 +29,20 @@ describe('atari palette options', () => {
     // Ids of maps that no longer exist.
     expect(resolveAtariPalette(false, 'nominal')).toBe('tv');
     expect(resolveAtariPalette(false, 'uncorrected')).toBe('tv');
+  });
+});
+
+describe('XFormer palette', () => {
+  it('has the same colours in either region', () => {
+    for (const pal of [false, true]) {
+      const p = buildAtariPalette(pal, 'xformer');
+      // Read from the file at byte 3 x the GTIA value: greys, the OS blue, the last hue.
+      expect(p.length).toBe(256);
+      expect(rgb(p[0x00])).toEqual([0, 0, 0]);
+      expect(rgb(p[0x0f])).toEqual([0xfc, 0xfc, 0xfc]);
+      expect(rgb(p[0x94])).toEqual([0x20, 0x50, 0x98]);
+      expect(rgb(p[0xff])).toEqual([0xec, 0xd8, 0xa0]);
+    }
   });
 });
 
@@ -53,7 +67,7 @@ describe('atari NTSC palette', () => {
   });
 
   it('brings hue 15 round to hue 1, as the service manual sets the colour pot', () => {
-    for (const { value } of atariPaletteOptions(false)) {
+    for (const value of ['tv', 'monitor'] as const) {   // XFormer's is a fixed table
       const p = buildAtariPalette(false, value);
       for (let l = 0; l < 16; l++) near(p[0xf0 | l], rgb(p[0x10 | l]));
     }

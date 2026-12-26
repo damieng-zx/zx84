@@ -11,6 +11,7 @@
  * the BASIC ROM, which a Microdisc uses to load a DOS.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { M6522 } from '@/cores/m6522.ts';
 import { Audio } from '@/audio.ts';
@@ -35,6 +36,7 @@ import {
   ORIC_SCREEN_HEIGHT, ORIC_SCREEN_WIDTH, ORIC_TEXT_COLS, ORIC_TEXT_ROWS,
   ORIC_TSTATES_PER_FRAME, ORIC_IO_BASE, ORIC_IO_END, ORIC_VIA_MASK,
   ORIC_TAPE_MOTOR, ORIC_TAPE_OUT,
+  ORIC_PALETTE,
 } from './constants.ts';
 import { OricKeyboard } from './oric-keyboard.ts';
 import { OricMemory } from './oric-memory.ts';
@@ -329,6 +331,7 @@ export class OricMachine extends M6502MachineBase implements Machine {
     this.drawFrame();
   }
 
+  get hardwareColors(): HardwareColors | undefined { return ORIC_PALETTE; }
   protected framePixels(): Uint8Array { return this.pixels; }
   protected inTurbo(): boolean { return this.turbo; }
   protected override exitTurbo(): void { this.mixer.reset(); }

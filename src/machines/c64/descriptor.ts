@@ -14,6 +14,7 @@ import { C64_ROM_SOURCES, type C64Model } from './models.ts';
 import { C64Machine } from './c64-machine.ts';
 import { C64_JOY_PORT1, C64_JOY_PORT2, C64_MOUSE_PORT1, C64_MOUSE_PORT2 } from './services/input.ts';
 import { C64_ADD_ONS } from './add-ons.ts';
+import { VIC_COLOR_MAP_CHOICE } from '@/machines/shared/cbm/vic-ii-board.ts';
 import {
   C64_ACTIVE_HEIGHT, C64_ACTIVE_WIDTH, C64_BORDER_LEFT, C64_KERNAL_SIZE,
   C64_ROM_SIZE, C64_SCREEN_WIDTH, c64Timing,
@@ -24,7 +25,7 @@ const C64_UI: MachineUiCapabilities = {
   memoryLayout: true,
   trace: true,
   traceModes: ['full', 'portio'],
-  // The VIC-II's sixteen colours are fixed (palette.ts).
+  colorMapChoice: VIC_COLOR_MAP_CHOICE,
   accuracy: false,
   frameBlendHint: 'interlace pictures and demos',
   // The drive is on the serial bus; the Hardware pane plugs it in or out.

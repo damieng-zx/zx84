@@ -59,7 +59,7 @@ const BLACK = 0xFF000000;
 const WHITE = 0xFFFFFFFF;
 
 /** The 16 lores colours (Apple II NTSC), packed. */
-const LORES = Uint32Array.from([
+export const LORES = Uint32Array.from([
   0xFF000000, 0xFFAA22DD, 0xFFCC3366, 0xFFFF44FF,
   0xFF227700, 0xFF888888, 0xFFFFAA22, 0xFFFFDD66,
   0xFF004488, 0xFF0066FF, 0xFFAAAAAA, 0xFF99AAFF,

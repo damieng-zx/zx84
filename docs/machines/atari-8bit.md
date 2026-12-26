@@ -153,7 +153,7 @@ screenshot, RAM dump.
 | ANTIC cycle stealing | ✅ | refresh, display-list, playfield and player/missile DMA are charged, so the CPU's effective clock drops the way it does on hardware |
 | Mid-line register writes | ✅ | colour, character-set and display-list changes take effect from the cycle they land on, not from the next line |
 | GTIA modes | ✅ | the ten special modes, over the hi-res ANTIC modes |
-| Region palettes | ✅ | NTSC and PAL GTIA colour tables, chosen from the model's locale |
+| Region palettes | ✅ | NTSC and PAL GTIA colour tables, chosen from the model's locale, and XFormer's in both |
 | Drive models | ✅ | the Drives pane fits 810 / 1050 / XF551 / SIO2PC per drive; a disk the model cannot read mounts and then fails as error 144 |
 | Autostart | ✅ | reads the DOS directory or the first tape record and types what a person would — boot with or without BASIC, `RUN "D:NAME.BAS"`, `CLOAD` + `RUN`, or hold START for a boot tape; every wait has a limit, so a plan that misses its prompt is dropped quietly |
 | BASIC listing and variables | ✅ | read from Atari BASIC's tables when BASIC is resident |

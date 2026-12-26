@@ -36,6 +36,7 @@ interface Props {
 export function DropDownMenuButton(props: Props) {
   const [open, setOpen] = createSignal(false);
   const [pos, setPos] = createSignal({ top: 0, left: 0 });
+  const [flip, setFlip] = createSignal(false);
   let btnRef!: HTMLButtonElement;
   let menuRef!: HTMLDivElement;
 
@@ -44,7 +45,7 @@ export function DropDownMenuButton(props: Props) {
   // Close on click outside or Escape
   createEffect(() => {
     if (!open()) return;
-    function onMouseDown(e: MouseEvent) {
+    function onPointerDown(e: PointerEvent) {
       if (
         menuRef && !menuRef.contains(e.target as Node) &&
         btnRef && !btnRef.contains(e.target as Node)
@@ -53,10 +54,11 @@ export function DropDownMenuButton(props: Props) {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') close();
     }
-    document.addEventListener('mousedown', onMouseDown);
+    // Captured, as the on-screen keyboard keeps presses to itself.
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKey);
     onCleanup(() => {
-      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKey);
     });
   });
@@ -65,7 +67,19 @@ export function DropDownMenuButton(props: Props) {
   createEffect(() => {
     if (!open() || !btnRef) return;
     const rect = btnRef.getBoundingClientRect();
-    setPos({ top: rect.bottom + 2, left: rect.left });
+    // Slide left rather than run off the edge, for a button near the right.
+    const edge = document.documentElement.clientWidth - 4;
+    const width = menuRef?.offsetWidth ?? 0;
+    const left = Math.max(4, Math.min(rect.left, edge - width));
+    setPos({ top: rect.bottom + 2, left });
+    // Likewise open the flyouts leftwards where the widest has no room.
+    let widest = 0;
+    for (const sub of menuRef?.querySelectorAll<HTMLElement>('.ddmenu-sub') ?? []) {
+      sub.style.display = 'block';
+      widest = Math.max(widest, sub.offsetWidth);
+      sub.style.display = '';
+    }
+    setFlip(left + width + widest > edge && left > widest);
   });
 
   function handleClick(item: MenuItem) {
@@ -150,6 +164,7 @@ export function DropDownMenuButton(props: Props) {
         <div
           ref={menuRef}
           class="ddmenu"
+          classList={{ 'ddmenu-flip': flip() }}
           style={{ top: `${pos().top}px`, left: `${pos().left}px` }}
         >
           {props.items.map((item) => renderItem(item))}

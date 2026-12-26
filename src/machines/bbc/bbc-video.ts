@@ -103,6 +103,9 @@ export class BbcVideo {
   /** Palette family from the display setting. */
   paletteMode: 'pal' | 'measured' = 'pal';
 
+  /** The eight colours as they are drawn. */
+  get hardwareColors(): Uint32Array { return this.paletteMode === 'measured' ? MEASURED_PALETTE32 : PAL_PALETTE32; }
+
   private pal(): Uint32Array {
     return this.paletteMode === 'measured' ? MEASURED_PALETTE32 : PAL_PALETTE32;
   }

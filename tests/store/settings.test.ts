@@ -44,8 +44,8 @@ describe('settings — initial defaults from getSaved fallbacks', () => {
     // ever return NaN. Asserting Number.isFinite catches accidental NaN
     // contamination across all numeric paths.
     for (const v of [s.scale(), s.brightness(), s.contrast(), s.saturation(), s.gamma(), s.smoothing(),
-                     s.curvature(), s.scanlines(), s.maskType(), s.dotPitch(),
-                     s.curvatureMode(), s.noise(), s.scalingMode(), s.borderSize()]) {
+                     s.curvature(), s.scanlines(), s.maskType(), s.maskStrength(), s.maskPitch(), s.glow(),
+                     s.persistence(), s.convergence(), s.curvatureMode(), s.noise(), s.scalingMode(), s.borderSize()]) {
       expect(Number.isFinite(v)).toBe(true);
     }
   });
@@ -63,7 +63,8 @@ describe('settings — initial defaults from getSaved fallbacks', () => {
     const s = await load();
     expect(s.joyP1()).toBe('kempston');
     expect(s.joyP2()).toBe('sinclair2');
-    expect(s.monitor()).toBe('raw');
+    expect(s.signalType()).toBe('rgb');
+    expect(s.monitorChoice()).toBe('');
     expect(s.renderer()).toBe('webgl');
     expect(s.colorMap()).toBe('measured');
     expect(s.cpcColorMap()).toBe('gate-array');
@@ -97,7 +98,7 @@ describe('settings — saved upscaler', () => {
     expect((await load()).scalingMode()).toBe(0);
   });
 
-  it.each(['4', '5'])('one that is still offered (%s) is kept', async saved => {
+  it.each(['4', '5', '7', '8', '9'])('one that is still offered (%s) is kept', async saved => {
     storage.store.set('zx84-scaling-mode', saved);
     expect((await load()).scalingMode()).toBe(Number(saved));
   });
@@ -117,9 +118,9 @@ describe('settings — stored on/off and text values', () => {
   });
 
   it('reads a stored string setting verbatim', async () => {
-    storage.store.set('zx84-monitor', 'green');
+    storage.store.set('zx84-color-map', 'vivid');
     const s = await load();
-    expect(s.monitor()).toBe('green');
+    expect(s.colorMap()).toBe('vivid');
   });
 
   it('keeps a setter bound to its own signal', async () => {
@@ -240,6 +241,32 @@ describe('settings — the catalogue matches the signals', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
+// Monitor presets
+// ─────────────────────────────────────────────────────────────────────────
+
+describe('settings — a monitor saved by an earlier version', () => {
+  it('is given its new settings, once', async () => {
+    storage.store.set('zx84-monitor', 'commodore-1080');
+    storage.store.set('zx84-scanlines', '45');
+    storage.store.set('zx84-contrast', '62');
+    const s = await load();
+    expect((await import('@/store/monitors.ts')).currentMonitor()).toBe('philips-cm8833');
+    expect(s.contrast()).toBe(62);
+    // A change made since must not be undone by the next load.
+    s.setScanlines(20);
+    s.persistSetting('scanlines', 20);
+    vi.resetModules();
+    expect((await load()).scanlines()).toBe(20);
+  });
+
+  it('leaves the sliders of someone with no monitor chosen as they were', async () => {
+    storage.store.set('zx84-monitor', 'raw');
+    storage.store.set('zx84-scanlines', '35');
+    expect((await load()).scanlines()).toBe(35);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
 // resetSettingsGroup — the dual-source-of-truth audit
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -279,11 +306,11 @@ describe('settings — reset defaults vs initial defaults consistency', () => {
       brightness: s.brightness(), contrast: s.contrast(),
       saturation: s.saturation(), gamma: s.gamma(),
       smoothing: s.smoothing(), curvature: s.curvature(), scanlines: s.scanlines(),
-      maskType: s.maskType(), dotPitch: s.dotPitch(), curvatureMode: s.curvatureMode(),
-      noise: s.noise(), monitor: s.monitor(),
+      maskType: s.maskType(), maskPitch: s.maskPitch(), glow: s.glow(), curvatureMode: s.curvatureMode(),
+      noise: s.noise(), signal: s.signalType(), monitor: s.monitorChoice(),
     };
     // Dirty a few so reset has something to do.
-    s.setBrightness(25); s.setContrast(90); s.setMonitor('greenscreen');
+    s.setBrightness(25); s.setContrast(90); s.setSignalType('rf'); s.setGlow(70); s.setMonitorChoice('arcade');
     s.setSaturation(80); s.setGamma(-20);
     s.setMaskType(3); s.setCurvatureMode(1);
     s.resetSettingsGroup('monitor');
@@ -291,8 +318,8 @@ describe('settings — reset defaults vs initial defaults consistency', () => {
       brightness: s.brightness(), contrast: s.contrast(),
       saturation: s.saturation(), gamma: s.gamma(),
       smoothing: s.smoothing(), curvature: s.curvature(), scanlines: s.scanlines(),
-      maskType: s.maskType(), dotPitch: s.dotPitch(), curvatureMode: s.curvatureMode(),
-      noise: s.noise(), monitor: s.monitor(),
+      maskType: s.maskType(), maskPitch: s.maskPitch(), glow: s.glow(), curvatureMode: s.curvatureMode(),
+      noise: s.noise(), signal: s.signalType(), monitor: s.monitorChoice(),
     };
     expect(after).toEqual(before);
   });

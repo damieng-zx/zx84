@@ -2307,9 +2307,47 @@ canvas {
   gap: 4px;
 }
 
+/* Line up with the rows that are not labels. */
+#display-pane label.slider-row { gap: 8px; }
+
 #display-pane select {
   width: auto;
   padding: 3px 6px;
+  font-size: 0.8rem;
+}
+
+/* Controls most people never need, folded away inside a pane. */
+.pane-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 0.8rem;
+  color: #555;
+  cursor: pointer;
+  list-style: none;
+}
+
+.pane-details > summary::-webkit-details-marker { display: none; }
+.pane-details:not([open]) > summary .twisty { transform: rotate(-90deg); }
+.pane-details > .slider-row { margin-top: 4px; }
+.monitor-row .ddmenu-btn-labeled { flex: 1 1 0; min-width: 0; height: 24px; }
+.monitor-row .btn.btn-sm:not(.ddmenu-btn-labeled) {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.monitor-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.monitor-save .btn { flex: 1 1 0; width: auto; }
+.monitor-save input {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 3px 4px;
   font-size: 0.8rem;
 }
 
@@ -3569,6 +3607,10 @@ input[type="range"]::-moz-range-thumb {
   max-height: none;
   overflow: visible;
 }
+.ddmenu-flip .ddmenu-sub {
+  left: auto;
+  right: 100%;
+}
 .ddmenu-parent:hover > .ddmenu-sub {
   display: block;
 }
@@ -3784,6 +3826,62 @@ input[type="range"]::-moz-range-thumb {
   padding: 0;
   font-size: 0.75rem;
   line-height: 1.6;
+}
+
+.licences-overlay {
+  position: fixed;
+  inset: 5vh 0;
+  margin: auto;
+  width: min(46rem, 94vw);
+  height: fit-content;
+  max-height: 90vh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 12px 20px;
+  background: #1a1a1a;
+  border: 1px solid #444;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  z-index: 1000;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  user-select: text;
+}
+.licences-overlay h2 {
+  margin: 8px 0;
+  font-size: 1rem;
+}
+.licences-overlay h3 {
+  margin: 16px 0 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.licences-overlay :is(p, pre, ul) { margin: 0 0 8px; }
+.licences-overlay ul { padding-left: 1.2em; }
+.licences-overlay details { border-top: 1px solid #333; }
+.licences-overlay details > :not(summary) { margin-left: 1.1em; }
+.licences-overlay summary {
+  padding: 5px 0;
+  cursor: pointer;
+}
+.licences-kind {
+  float: right;
+  margin-left: 1em;
+  color: #aaa;
+}
+.licences-overlay a { color: inherit; }
+.licences-overlay pre {
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.licences-close {
+  float: right;
+  padding: 0 6px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
 }
 
 /* Amstrad CPC 464: a fixed 74-key scene with high-profile caps, coloured
