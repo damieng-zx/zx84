@@ -19,6 +19,10 @@
  *     drives a 12-pole lattice filter built from six 2-pole sections.
  *   • the filter runs at clock/312 — 10 kHz with the nominal 3.12 MHz crystal.
  *
+ * The instruction formats, the coefficient table, the sequencer and the filter
+ * are adapted from MAME's sp0256.cpp by Joseph Zbiciak and Tim Lindner
+ * (BSD-3-Clause; see THIRD_PARTY.md).
+ *
  * The ROM is the chip's only data. It is mask-programmed and copyrighted, so it is
  * supplied from outside (see `loadRom`); nothing in this file contains speech data.
  *

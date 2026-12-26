@@ -21,7 +21,8 @@
  * is — a 1 is twice as wide as a 0 — which the shared pulse deck expresses
  * directly as a pure-data block with no pilot or sync of its own.
  *
- * Structure and sizes are MAME's `formats/camplynx_cas.cpp`, checked against
+ * Structure, sizes and the reader's steps are MAME's `formats/camplynx_cas.cpp`
+ * by Robbbert and Nigel Barnes (BSD-3-Clause; see THIRD_PARTY.md), checked against
  * the TOSEC images: "Lynx Invaders" is a 10-byte name entry plus a 12299-byte
  * 'M' entry, which is exactly its 12309 bytes.
  */
