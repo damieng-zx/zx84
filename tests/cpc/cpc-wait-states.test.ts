@@ -1,159 +1,181 @@
 /**
  * CPC Z80 instruction timing on the Gate Array's 1µs /WAIT grid.
  *
- * Every expectation below is transcribed from an external source, not derived
- * from the implementation:
+ * Nothing below is derived from the implementation. There are two independent
+ * sets of expectations:
  *
- *  1. CPCWiki "Z80" page, the CPC µs ("NOP") timing table
+ *  1. Every opcode, worked out from Zilog's machine cycles. The Z80 CPU User
+ *     Manual (UM008005-0205) lists the T states of each machine cycle of each
+ *     instruction, e.g. LD (nn),A "4, 3, 3, 3", and says where a cycle samples
+ *     /WAIT: in T2 of an opcode fetch, memory read or memory write (page 11), in
+ *     the one automatic wait state of an I/O cycle (page 14), and after the two
+ *     automatic wait states of an interrupt acknowledge begin (figure 9). The
+ *     Gate Array lets one clock in four through, so each of those samples waits
+ *     for it. {@link microseconds} adds that up.
+ *  2. CPCWiki "Z80" page, the CPC µs ("NOP") timing table
  *     (https://www.cpcwiki.eu/index.php/Z80, section "Instruction timings on
  *     the CPC" — the `Instruction | µs | Size` table), for every documented
  *     mnemonic group. Row text is quoted in each case's label.
- *  2. Caprice32 src/z80.cpp (github.com/ColinPitrat/caprice32, commit 082eb57),
- *     the `cc_op / cc_cb / cc_ed / cc_xy / cc_xycb / cc_ex` tables, copied
- *     verbatim, for exhaustive per-opcode coverage (every main, CB, ED, DD/FD
- *     and DDCB/FDCB opcode, documented or not). These are T-states on the 1µs
- *     grid; Caprice32 adds `cc_ex` when a conditional branch is taken / a block
- *     instruction repeats, and the `Oa_ / Ia_ / Ox_ / Ix_ / Oy_ / Iy_` I/O tails
- *     separately — both reproduced in `capriceT` below.
- *  3. cpctech "Instruction timings" (cpctech.cpcwiki.de/docs/instrtim.html,
- *     Kevin Thacker, measured) for the interrupt response: "Mode 1: 5".
  *
- * Where the sources disagree: cpctech lists POP IX/IY = 5, CPI/CPD = 5,
- * CPIR/CPDR final = 5 and IM 2 = 19; CPCWiki and Caprice32 both give POP IX = 4,
- * CPI/CPD = 4, CPIR/CPDR = 6/4 and IM 2 = 7 (19 is the Zilog T-state figure).
- * The CPCWiki/Caprice32 values are used — they are also what the Z80's cycle
- * breakdown gives under the /WAIT rule (e.g. POP IX = 4T M1 + 4T M1 + 3T + 3T
- * with no internal cycles, so nothing to stretch it to a 5th µs).
+ * The manual leaves out the undocumented opcodes. They follow from how the chip
+ * decodes: DD or FD before an instruction that does not use HL is one more
+ * opcode fetch, the gaps in the ED page are two fetches, and the DDCB forms
+ * that also load a register take as long as those that do not.
+ *
+ * cpctech "Instruction timings" (cpctech.cpcwiki.de/docs/instrtim.html, Kevin
+ * Thacker, measured) gives 5µs for an IM 1 interrupt response. It also lists
+ * POP IX/IY = 5, CPI/CPD = 5 and CPIR/CPDR final = 5, where both sets here give
+ * 4, and IM 2 = 19, which is Zilog's figure in T states.
  */
 
 import { describe, it, expect } from 'vitest';
 import { CpcMachine } from '@/machines/cpc/cpc-machine.ts';
 import { cpcAcknowledgeInterrupt } from '@/machines/cpc/wait-states.ts';
 
-// ── Caprice32 src/z80.cpp tables (verbatim) ──────────────────────────────
+// ── Machine cycles to microseconds ───────────────────────────────────────
 
-const Oa = 8, Oa_ = 4, Ia = 12, Ia_ = 0;
-const Ox = 8, Ox_ = 4, Oy = 12, Oy_ = 4, Ix = 12, Ix_ = 0, Iy = 16, Iy_ = 0;
+/**
+ * Machine cycles are written as a letter and Zilog's number of T states:
+ *   f opcode fetch, r memory read, w memory write, p port (I/O) cycle,
+ *   a interrupt acknowledge, i internal (no bus, so /WAIT is never sampled).
+ * The value is the clock of the cycle, from 0, that samples /WAIT.
+ */
+const WAIT_SAMPLE: Readonly<Record<string, number>> = { f: 1, r: 1, w: 1, p: 2, a: 3 };
 
-// prettier-ignore
-const CC_OP: readonly number[] = [
-  4, 12,  8,  8,  4,  4,  8,  4,  4, 12,  8,  8,  4,  4,  8,  4,
-  12, 12,  8,  8,  4,  4,  8,  4, 12, 12,  8,  8,  4,  4,  8,  4,
-  8, 12, 20,  8,  4,  4,  8,  4,  8, 12, 20,  8,  4,  4,  8,  4,
-  8, 12, 16,  8, 12, 12, 12,  4,  8, 12, 16,  8,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  8,  8,  8,  8,  8,  8,  4,  8,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  8, 12, 12, 12, 12, 16,  8, 16,  8, 12, 12,  4, 12, 20,  8, 16,
-  8, 12, 12, Oa, 12, 16,  8, 16,  8,  4, 12, Ia, 12,  4,  8, 16,
-  8, 12, 12, 24, 12, 16,  8, 16,  8,  4, 12,  4, 12,  4,  8, 16,
-  8, 12, 12,  4, 12, 16,  8, 16,  8,  8, 12,  4, 12,  4,  8, 16,
+/** µs from where the next opcode fetch could have started to where the one after
+ *  `cycles` does. The first cycle can start at `start`, counted from the first
+ *  clock of a fetch that did not have to wait. */
+function microseconds(cycles: string, start = 0): number {
+  let clock = start;
+  for (const cycle of cycles.split(' ')) {
+    const sample = WAIT_SAMPLE[cycle[0]];
+    // That fetch sampled on its clock 1, and the Gate Array lets one in four through.
+    if (sample !== undefined) while ((clock + sample) % 4 !== 1) clock++;
+    clock += Number(cycle[1]);
+  }
+  return Math.ceil(clock / 4) - Math.ceil(start / 4);
+}
+
+// ── Zilog's machine cycles, by opcode bits ───────────────────────────────
+
+/** Opcode bits (a letter is either value), its machine cycles, and those when a
+ *  condition holds or a block instruction repeats. */
+type Row = readonly [bits: string, cycles: string, taken?: string];
+
+/** Unprefixed opcodes. The first row that fits an opcode is its row. */
+const MAIN: readonly Row[] = [
+  // 8-bit loads
+  ['01110110', 'f4'],                             // HALT
+  ['01rrr110', 'f4 r3'],                          // LD r,(HL)
+  ['01110rrr', 'f4 w3'],                          // LD (HL),r
+  ['01rrrsss', 'f4'],                             // LD r,s
+  ['00110110', 'f4 r3 w3'],                       // LD (HL),n
+  ['00rrr110', 'f4 r3'],                          // LD r,n
+  ['000d0010', 'f4 w3'],                          // LD (BC),A  LD (DE),A
+  ['000d1010', 'f4 r3'],                          // LD A,(BC)  LD A,(DE)
+  ['00110010', 'f4 r3 r3 w3'],                    // LD (nn),A
+  ['00111010', 'f4 r3 r3 r3'],                    // LD A,(nn)
+  // 16-bit loads and exchanges
+  ['00dd0001', 'f4 r3 r3'],                       // LD dd,nn
+  ['00100010', 'f4 r3 r3 w3 w3'],                 // LD (nn),HL
+  ['00101010', 'f4 r3 r3 r3 r3'],                 // LD HL,(nn)
+  ['11111001', 'f6'],                             // LD SP,HL
+  ['11qq0101', 'f5 w3 w3'],                       // PUSH qq
+  ['11qq0001', 'f4 r3 r3'],                       // POP qq
+  ['00001000', 'f4'],                             // EX AF,AF'
+  ['11101011', 'f4'],                             // EX DE,HL
+  ['11100011', 'f4 r3 r4 w3 w5'],                 // EX (SP),HL
+  // Arithmetic
+  ['10ooo110', 'f4 r3'],                          // ADD..CP A,(HL)
+  ['10ooorrr', 'f4'],                             // ADD..CP A,r
+  ['11ooo110', 'f4 r3'],                          // ADD..CP A,n
+  ['0011010x', 'f4 r4 w3'],                       // INC (HL)  DEC (HL)
+  ['00rrr10x', 'f4'],                             // INC r  DEC r
+  ['00ss1001', 'f4 i4 i3'],                       // ADD HL,ss
+  ['00ssx011', 'f6'],                             // INC ss  DEC ss
+  ['00xxx111', 'f4'],                             // RLCA RRCA RLA RRA DAA CPL SCF CCF
+  ['00000000', 'f4'],                             // NOP
+  ['1111x011', 'f4'],                             // DI  EI
+  // Jumps, calls and ports
+  ['00010000', 'f5 r3', 'f5 r3 i5'],              // DJNZ e
+  ['00011000', 'f4 r3 i5'],                       // JR e
+  ['001cc000', 'f4 r3', 'f4 r3 i5'],              // JR cc,e
+  ['11000011', 'f4 r3 r3'],                       // JP nn
+  ['11ccc010', 'f4 r3 r3', 'f4 r3 r3'],           // JP cc,nn
+  ['11101001', 'f4'],                             // JP (HL)
+  ['11001101', 'f4 r3 r4 w3 w3'],                 // CALL nn
+  ['11ccc100', 'f4 r3 r3', 'f4 r3 r4 w3 w3'],     // CALL cc,nn
+  ['11001001', 'f4 r3 r3'],                       // RET
+  ['11ccc000', 'f5', 'f5 r3 r3'],                 // RET cc
+  ['11ttt111', 'f5 w3 w3'],                       // RST p
+  ['11011001', 'f4'],                             // EXX
+  ['11010011', 'f4 r3 p4'],                       // OUT (n),A
+  ['11011011', 'f4 r3 p4'],                       // IN A,(n)
 ];
 
-// prettier-ignore
-const CC_CB: readonly number[] = [
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
-  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,  4,  4,  4,  4, 12,  4,
+/** After DD or FD, the instructions that take (IX+d) in place of (HL). The
+ *  rest are the unprefixed instruction after one more fetch. */
+const INDEXED: readonly Row[] = [
+  ['01110110', 'f4 f4'],                          // HALT
+  ['01rrr110', 'f4 f4 r3 i5 r3'],                 // LD r,(IX+d)
+  ['01110rrr', 'f4 f4 r3 i5 w3'],                 // LD (IX+d),r
+  ['00110110', 'f4 f4 r3 r5 w3'],                 // LD (IX+d),n
+  ['10ooo110', 'f4 f4 r3 i5 r3'],                 // ADD..CP A,(IX+d)
+  ['0011010x', 'f4 f4 r3 i5 r4 w3'],              // INC (IX+d)  DEC (IX+d)
 ];
 
-// prettier-ignore
-const CC_ED: readonly number[] = [
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
-  Ix, Ox, 12, 20,  4, 12,  4,  8, Ix, Ox, 12, 20,  4, 12,  4,  8,
-  Ix, Ox, 12, 20,  4, 12,  4,  8, Ix, Ox, 12, 20,  4, 12,  4,  8,
-  Ix, Ox, 12, 20,  4, 12,  4, 16, Ix, Ox, 12, 20,  4, 12,  4, 16,
-  Ix, Ox, 12, 20,  4, 12,  4,  4, Ix, Ox, 12, 20,  4, 12,  4,  4,
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
-  16, 12, Iy, Oy,  4,  4,  4,  4, 16, 12, Iy, Oy,  4,  4,  4,  4,
-  16, 12, Iy, Oy,  4,  4,  4,  4, 16, 12, Iy, Oy,  4,  4,  4,  4,
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
-  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
+const CB: readonly Row[] = [
+  ['01bbb110', 'f4 f4 r4'],                       // BIT b,(HL)
+  ['xxxxx110', 'f4 f4 r4 w3'],                    // rotates, RES and SET on (HL)
+  ['xxxxxrrr', 'f4 f4'],                          // the same on r
 ];
 
-// prettier-ignore
-const CC_XY: readonly number[] = [
-  4, 12,  8,  8,  4,  4,  8,  4,  4, 12,  8,  8,  4,  4,  8,  4,
-  12, 12,  8,  8,  4,  4,  8,  4, 12, 12,  8,  8,  4,  4,  8,  4,
-  8, 12, 20,  8,  4,  4,  8,  4,  8, 12, 20,  8,  4,  4,  8,  4,
-  8, 12, 16,  8, 20, 20, 20,  4,  8, 12, 16,  8,  4,  4,  8,  4,
-  4,  4,  4,  4,  4,  4, 16,  4,  4,  4,  4,  4,  4,  4, 16,  4,
-  4,  4,  4,  4,  4,  4, 16,  4,  4,  4,  4,  4,  4,  4, 16,  4,
-  4,  4,  4,  4,  4,  4, 16,  4,  4,  4,  4,  4,  4,  4, 16,  4,
-  16, 16, 16, 16, 16, 16,  4, 16,  4,  4,  4,  4,  4,  4, 16,  4,
-  4,  4,  4,  4,  4,  4, 16,  4,  4,  4,  4,  4,  4,  4, 16,  4,
-  4,  4,  4,  4,  4,  4, 16,  4,  4,  4,  4,  4,  4,  4, 16,  4,
-  4,  4,  4,  4,  4,  4, 16,  4,  4,  4,  4,  4,  4,  4, 16,  4,
-  4,  4,  4,  4,  4,  4, 16,  4,  4,  4,  4,  4,  4,  4, 16,  4,
-  8, 12, 12, 12, 12, 16,  8, 16,  8, 12, 12,  4, 12, 20,  8, 16,
-  8, 12, 12, Oa, 12, 16,  8, 16,  8,  4, 12, Ia, 12,  4,  8, 16,
-  8, 12, 12, 24, 12, 16,  8, 16,  8,  4, 12,  4, 12,  4,  8, 16,
-  8, 12, 12,  4, 12, 16,  8, 16,  8,  8, 12,  4, 12,  4,  8, 16,
+/** DD CB d op. The last byte is read, not fetched as an opcode. */
+const INDEXED_CB: readonly Row[] = [
+  ['01bbbxxx', 'f4 f4 r3 r5 r4'],                 // BIT b,(IX+d)
+  ['xxxxxxxx', 'f4 f4 r3 r5 r4 w3'],              // rotates, RES and SET on (IX+d)
 ];
 
-// prettier-ignore
-const CC_XYCB: readonly number[] = [
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
-  16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
-  16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
-  16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
-  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+const ED: readonly Row[] = [
+  ['01rrr00x', 'f4 f4 p4'],                       // IN r,(C)  OUT (C),r
+  ['01ssx010', 'f4 f4 i4 i3'],                    // SBC HL,ss  ADC HL,ss
+  ['01dd0011', 'f4 f4 r3 r3 w3 w3'],              // LD (nn),dd
+  ['01dd1011', 'f4 f4 r3 r3 r3 r3'],              // LD dd,(nn)
+  ['01xxx100', 'f4 f4'],                          // NEG
+  ['01xxx101', 'f4 f4 r3 r3'],                    // RETN  RETI
+  ['01xxx110', 'f4 f4'],                          // IM 0  IM 1  IM 2
+  ['010xx111', 'f4 f5'],                          // LD I,A  LD R,A  LD A,I  LD A,R
+  ['0110x111', 'f4 f4 r3 i4 w3'],                 // RRD  RLD
+  ['1010x000', 'f4 f4 r3 w5'],                    // LDI  LDD
+  ['1010x001', 'f4 f4 r3 i5'],                    // CPI  CPD
+  // The manual prints 4, 5, 3, 4 for all of these; its text for INI has the port
+  // read before the memory write, and for OUTI the memory read before the port.
+  ['1010x010', 'f4 f5 p4 w3'],                    // INI  IND
+  ['1010x011', 'f4 f5 r3 p4'],                    // OUTI  OUTD
+  ['1011x000', 'f4 f4 r3 w5', 'f4 f4 r3 w5 i5'],  // LDIR  LDDR
+  ['1011x001', 'f4 f4 r3 i5', 'f4 f4 r3 i5 i5'],  // CPIR  CPDR
+  ['1011x010', 'f4 f5 p4 w3', 'f4 f5 p4 w3 i5'],  // INIR  INDR
+  ['1011x011', 'f4 f5 r3 p4', 'f4 f5 r3 p4 i5'],  // OTIR  OTDR
+  ['xxxxxxxx', 'f4 f4'],                          // no such instruction
 ];
 
-// prettier-ignore
-const CC_EX: readonly number[] = [
-  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-  4,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-  4,  0,  0,  0,  0,  0,  0,  0,  4,  0,  0,  0,  0,  0,  0,  0,
-  4,  0,  0,  0,  0,  0,  0,  0,  4,  0,  0,  0,  0,  0,  0,  0,
-  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-  4,  8,  4,  4,  0,  0,  0,  0,  4,  8,  4,  4,  0,  0,  0,  0,
-  8,  0,  0,  0,  8,  0,  0,  0,  8,  0,  0,  0,  8,  0,  0,  0,
-  8,  0,  0,  0,  8,  0,  0,  0,  8,  0,  0,  0,  8,  0,  0,  0,
-  8,  0,  0,  0,  8,  0,  0,  0,  8,  0,  0,  0,  8,  0,  0,  0,
-  8,  0,  0,  0,  8,  0,  0,  0,  8,  0,  0,  0,  8,  0,  0,  0,
-];
+function rowFor(table: readonly Row[], op: number): Row | undefined {
+  const bits = op.toString(2).padStart(8, '0');
+  return table.find(([pattern]) => [...pattern].every((c, i) => (c !== '0' && c !== '1') || c === bits[i]));
+}
+
+function mainRow(op: number): Row {
+  const row = rowFor(MAIN, op);
+  if (!row) throw new Error(`no row for opcode ${op.toString(16)}`);
+  return row;
+}
+
+function indexedRow(op: number): Row {
+  const row = rowFor(INDEXED, op);
+  if (row) return row;
+  const [bits, cycles, taken] = mainRow(op);
+  return [bits, `f4 ${cycles}`, taken === undefined ? undefined : `f4 ${taken}`];
+}
 
 // ── Harness ──────────────────────────────────────────────────────────────
 
@@ -193,103 +215,68 @@ function nops(bytes: readonly number[], s: Scenario = SCENARIOS[0]): number {
   return Math.ceil((cpu.tStates - T0) / 4);
 }
 
-// ── Expectations from the Caprice32 tables ───────────────────────────────
+// ── Which way a conditional instruction goes ─────────────────────────────
 
-function cond(y: number, f: number): boolean {
-  switch (y) {
-    case 0: return (f & 0x40) === 0;  // NZ
-    case 1: return (f & 0x40) !== 0;  // Z
-    case 2: return (f & 0x01) === 0;  // NC
-    case 3: return (f & 0x01) !== 0;  // C
-    case 4: return (f & 0x04) === 0;  // PO
-    case 5: return (f & 0x04) !== 0;  // PE
-    case 6: return (f & 0x80) === 0;  // P
-    default: return (f & 0x80) !== 0; // M
-  }
+/** JR, JP, CALL and RET cc, and DJNZ. Condition codes come in pairs, false then
+ *  true, and a scenario's flags are all clear or all set. */
+function branches(op: number, s: Scenario): boolean {
+  if (op === 0x10) return s.bc >> 8 !== 1;              // DJNZ stops as B reaches 0
+  return ((op >> 3) & 1) === (s.f === 0xFF ? 1 : 0);
 }
 
-/** Extra T for an unprefixed (or DD/FD-prefixed) opcode: Caprice32 adds
- *  cc_ex on a taken DJNZ / JR cc / RET cc / CALL cc, and the I/O tails. */
-function mainExtra(op: number, s: Scenario): number {
-  const b = s.bc >> 8;
-  if (op === 0x10) return ((b - 1) & 0xFF) !== 0 ? CC_EX[op] : 0;
-  if (op === 0x20 || op === 0x28 || op === 0x30 || op === 0x38) return cond((op >> 3) - 4, s.f) ? CC_EX[op] : 0;
-  if ((op & 0xC7) === 0xC0 || (op & 0xC7) === 0xC4) return cond((op >> 3) & 7, s.f) ? CC_EX[op] : 0;
-  if (op === 0xD3) return Oa_;
-  if (op === 0xDB) return Ia_;
-  return 0;
+/** LDIR and CPIR stop as BC reaches 0, INIR and OTIR as B does. CPIR never
+ *  finds its byte here: A is 00 and memory is 55. */
+function repeats(op: number, s: Scenario): boolean {
+  return op & 2 ? s.bc >> 8 !== 1 : s.bc !== 1;
 }
 
-function edExtra(op: number, s: Scenario): number {
-  const b = s.bc >> 8;
-  if ((op & 0xC7) === 0x40) return Ix_;
-  if ((op & 0xC7) === 0x41) return Ox_;
-  let t = 0;
-  if ((op & 0xE7) === 0xA2) t += Iy_;   // INI IND INIR INDR
-  if ((op & 0xE7) === 0xA3) t += Oy_;   // OUTI OUTD OTIR OTDR
-  if ((op & 0xF4) === 0xB0) {           // LDIR CPIR INIR OTIR / LDDR CPDR INDR OTDR
-    // A=00 never matches (HL)=55, so CPIR/CPDR repeat exactly when BC-1 ≠ 0.
-    const repeats = (op & 3) <= 1 ? s.bc !== 1 : b !== 1;
-    if (repeats) t += CC_EX[op];
-  }
-  return t;
-}
-
-const main = (op: number, s: Scenario): number => (CC_OP[op] + mainExtra(op, s)) / 4;
-const cb = (op: number): number => (CC_OP[0xCB] + CC_CB[op]) / 4;
-const ed = (op: number, s: Scenario): number => (CC_OP[0xED] + CC_ED[op] + edExtra(op, s)) / 4;
-const xy = (op: number, s: Scenario): number => (CC_OP[0xDD] + CC_XY[op] + mainExtra(op, s)) / 4;
-const xycb = (op: number): number => (CC_OP[0xDD] + CC_XY[0xCB] + CC_XYCB[op]) / 4;
-
-/** Run every scenario over one opcode space; collect disagreements so a
+/** Run every scenario over one opcode page; collect disagreements so a
  *  failure lists every wrong opcode at once. */
 function sweep(
-  name: string,
-  encode: (op: number) => number[],
-  expected: (op: number, s: Scenario) => number,
-  skip: (op: number) => boolean = () => false,
+  prefix: readonly number[],
+  row: (op: number) => Row,
+  taken: (op: number, s: Scenario) => boolean = () => false,
+  skip: readonly number[] = [],
 ): string[] {
   const bad: string[] = [];
   for (let op = 0; op < 256; op++) {
-    if (skip(op)) continue;
+    if (skip.includes(op)) continue;
+    const [, cycles, ifTaken] = row(op);
     for (const s of SCENARIOS) {
-      const want = expected(op, s);
-      const got = nops(encode(op), s);
+      const want = microseconds(ifTaken !== undefined && taken(op, s) ? ifTaken : cycles);
+      const bytes = [...prefix, op, 0x05, 0x05];
+      const got = nops(bytes, s);
       if (got !== want) {
-        bad.push(`${name} ${op.toString(16).padStart(2, '0')} F=${s.f.toString(16)} BC=${s.bc.toString(16)}: ${got}µs, want ${want}`);
+        const hex = bytes.slice(0, prefix.length + 1).map((b) => b.toString(16).padStart(2, '0')).join(' ');
+        bad.push(`${hex} F=${s.f.toString(16)} BC=${s.bc.toString(16)}: ${got}µs, want ${want}`);
       }
     }
   }
   return bad;
 }
 
-const isPrefix = (op: number): boolean => op === 0xCB || op === 0xDD || op === 0xED || op === 0xFD;
+const PREFIXES = [0xCB, 0xDD, 0xED, 0xFD];
 
-describe('CPC /WAIT grid — every opcode vs Caprice32 cycle tables', () => {
+describe('CPC /WAIT grid — every opcode, from Zilog\'s machine cycles', () => {
   it('unprefixed', () => {
-    expect(sweep('', (op) => [op, 0x05, 0x05], main, isPrefix)).toEqual([]);
+    expect(sweep([], mainRow, branches, PREFIXES)).toEqual([]);
   });
   it('CB', () => {
-    expect(sweep('CB', (op) => [0xCB, op], (op) => cb(op))).toEqual([]);
+    expect(sweep([0xCB], (op) => rowFor(CB, op)!)).toEqual([]);
   });
   it('ED', () => {
-    expect(sweep('ED', (op) => [0xED, op, 0x05, 0x05], ed)).toEqual([]);
+    expect(sweep([0xED], (op) => rowFor(ED, op)!, repeats)).toEqual([]);
   });
-  it('DD and FD', () => {
-    expect(sweep('DD', (op) => [0xDD, op, 0x05, 0x05], xy, isPrefix)).toEqual([]);
-    expect(sweep('FD', (op) => [0xFD, op, 0x05, 0x05], xy, isPrefix)).toEqual([]);
+  it.each([['DD', 0xDD], ['FD', 0xFD]])('%s', (_name, prefix) => {
+    expect(sweep([prefix], indexedRow, branches, PREFIXES)).toEqual([]);
   });
-  it('DDCB and FDCB', () => {
-    expect(sweep('DDCB', (op) => [0xDD, 0xCB, 0x05, op], (op) => xycb(op))).toEqual([]);
-    expect(sweep('FDCB', (op) => [0xFD, 0xCB, 0x05, op], (op) => xycb(op))).toEqual([]);
+  it.each([['DDCB', 0xDD], ['FDCB', 0xFD]])('%s', (_name, prefix) => {
+    expect(sweep([prefix, 0xCB, 0x05], (op) => rowFor(INDEXED_CB, op)!)).toEqual([]);
   });
-  it('prefix chains cost one µs per extra DD/FD (cpctech note 1)', () => {
-    // DD DD NOP: 4 (DD) + cc_xy[DD]=4 + cc_xy[00]=4 → 3µs.
-    expect(nops([0xDD, 0xDD, 0x00])).toBe((CC_OP[0xDD] + CC_XY[0xDD] + CC_XY[0x00]) / 4);
-    // FD DD LD A,(IX+5): 1µs + 5µs.
-    expect(nops([0xFD, 0xDD, 0x7E, 0x05])).toBe((CC_OP[0xFD] + CC_XY[0xDD] + CC_XY[0x7E]) / 4);
-    // DD ED LDI: 4 + cc_xy[ED]=4 + cc_ed[A0]=16 → 6µs.
-    expect(nops([0xDD, 0xED, 0xA0])).toBe((CC_OP[0xDD] + CC_XY[0xED] + CC_ED[0xA0]) / 4);
+  it('a further DD or FD costs 1µs, being one more 4T fetch', () => {
+    expect(nops([0xDD, 0xDD, 0x00])).toBe(3);         // DD DD NOP
+    expect(nops([0xFD, 0xDD, 0x7E, 0x05])).toBe(6);   // FD, then LD A,(IX+5) in 5
+    expect(nops([0xDD, 0xED, 0xA0])).toBe(6);         // DD, then LDI in 5
   });
 });
 
@@ -435,21 +422,33 @@ function intAckNops(bytes: readonly number[], im: number, vector = -1): number {
   return (Math.ceil(cpu.tStates / 4) * 4 - slot) / 4;
 }
 
+/** Mode 1 is a restart, two clocks longer than RST's 5, 3, 3 for the automatic
+ *  wait states (manual page 25). Mode 2 takes 19: seven for the acknowledge, six
+ *  to save PC and six to read the address from the table (page 26). */
+const IM1_RESPONSE = 'a7 w3 w3', IM2_RESPONSE = 'a7 w3 w3 r3 r3';
+
 describe('CPC /WAIT grid — interrupt acknowledge and HALT', () => {
-  it('IM 1 takes 5µs (cpctech "Mode 1: 5"; Caprice32 iCycleCount = 20)', () => {
+  it('is what the machine cycles come to', () => {
+    // The acknowledge samples /WAIT two clocks later than a fetch does, so after
+    // a 5T or 6T instruction it starts before the next µs.
+    const after = [4, 5, 6, 7];   // the T states of the instruction before
+    expect(after.map(t => microseconds(IM1_RESPONSE, t))).toEqual([5, 4, 4, 5]);
+    expect(after.map(t => microseconds(IM2_RESPONSE, t))).toEqual([7, 6, 6, 7]);
+  });
+
+  it('IM 1 takes 5µs (cpctech "Mode 1: 5")', () => {
     expect(intAckNops([0x00], 1)).toBe(5);        // after NOP (ends on a boundary)
     expect(intAckNops([0x3E, 0x05], 1)).toBe(5);  // after LD A,n (ends 1T short)
   });
 
-  it('IM 1 takes 4µs straight after an instruction ending in internal cycles (Caprice32 iWSAdjust)', () => {
-    // Caprice32 sets iWSAdjust after INC/DEC rr, LD SP,HL, EX (SP),HL and a
-    // not-taken RET cc, and then charges the interrupt 16 instead of 20.
+  it('IM 1 takes 4µs after an instruction that leaves two or three T states of its last µs', () => {
     expect(intAckNops([0x03], 1)).toBe(4);        // INC BC
     expect(intAckNops([0xF9], 1)).toBe(4);        // LD SP,HL
     expect(intAckNops([0xE3], 1)).toBe(4);        // EX (SP),HL
+    expect(intAckNops([0xC8], 1)).toBe(4);        // RET Z, not taken
   });
 
-  it('IM 2 takes 7µs (Caprice32 iCycleCount = 28), 6µs after internal cycles', () => {
+  it('IM 2 takes 7µs, and 6µs after the same instructions', () => {
     expect(intAckNops([0x00], 2)).toBe(7);
     expect(cpu.pc).toBe(0x5000);
     expect(intAckNops([0x03], 2)).toBe(6);
