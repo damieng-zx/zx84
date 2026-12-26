@@ -84,8 +84,8 @@ function seedState(m: CpcMachine): void {
     asic.cpuWrite(0x2C0F, 0x01);     // DCSR: enable ch0
     // Dynamic DMA state not stored in registerPage:
     const dma = (asic as unknown as { dma: { pauseLeft: number; loopCounter: number; loopStart: number }[] }).dma;
-    dma[0].pauseLeft = 5;
-    dma[0].loopCounter = 3;
+    dma[0].pauseLeft = 4095 * 256;     // the longest pause: PAUSE 4095, prescaler 255
+    dma[0].loopCounter = 4095;
     dma[0].loopStart = 0x1234;
   }
 }
@@ -441,6 +441,52 @@ describe('CPC .SNA v3 "CPC+" chunk (Plus ASIC state)', () => {
     expect(dma[0].enabled).toBe(true);
     expect(dma[0].pauseLeft).toBe(3 * 3);   // pause count × (prescaler + 1)
     expect(dma[1].enabled).toBe(false);
+  });
+
+  it('restores the channels\' waiting interrupts, a 12-bit loop count and a long pause', () => {
+    const body = plusChunkBody();
+    body[0x8DF] = 0xC1;              // channel 0 enabled and interrupting, the last interrupt was raster
+    body[0x8D2] = 0xFF;              // DMA0 prescaler 255
+    body[0x8E0] = 0xFF; body[0x8E1] = 0x0F;       // DMA0 loop count 4095
+    body[0x8E0 + 4] = 0xFF; body[0x8E0 + 5] = 0x0F; // DMA0 pause count 4095
+    const m = new CpcMachine('cpc6128plus', null);
+    applyCpcSna(join([v3Header(4, 0), chunk('CPC+', body)]), m);
+    const asic = m.gateArray as Asic;
+    expect(asic.debugDma().channels.map(c => c.interruptPending)).toEqual([true, false, false]);
+    expect(asic.debugDma().channels[0].loopCounter).toBe(4095);
+    expect(asic.debugDma().channels[0].pauseLeft).toBe(4095 * 256);
+    expect(asic.registerPage[0x2C0F]).toBe(0xC1);
+    expect(asic.interruptRequested).toBe(true);
+  });
+
+  it('keeps a waiting DMA interrupt apart from a raster one', () => {
+    const ref = new CpcMachine('cpc6128plus', null);
+    const from = ref.gateArray as Asic;
+    from.locked = false;
+    from.readRam16 = () => 0x4010;                // INT
+    from.cpuWrite(0x2C0F, 0x01);
+    from.stepDma();
+    const m = new CpcMachine('cpc6128plus', null);
+    applyCpcSna(saveCpcSna(ref, 3), m);
+    const asic = m.gateArray as Asic;
+    expect(asic.interruptRequested).toBe(true);
+    expect(asic.rasterInterruptRequested).toBe(false);
+    asic.cpuWrite(0x2C0F, 0x40);
+    expect(asic.interruptRequested).toBe(false);
+  });
+
+  it('does not clear DMA interrupts by itself after an older snapshot', () => {
+    // Before the vector register's bit 0 was kept, a register that was never
+    // written was saved as 0, with 21 bytes of DMA state.
+    const body = new Uint8Array(0x4096);
+    const m = new CpcMachine('cpc6128plus', null);
+    applyCpcSna(join([v3Header(4, 0), chunk('ASIC', body)]), m);
+    const asic = m.gateArray as Asic;
+    asic.readRam16 = () => 0x4010;
+    asic.cpuWrite(0x2C0F, 0x01);
+    asic.stepDma();
+    asic.acknowledgeInterrupt();
+    expect(asic.interruptRequested).toBe(true);
   });
 
   it('ignores a CPC+ chunk on a non-Plus machine', () => {

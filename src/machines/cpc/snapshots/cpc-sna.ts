@@ -25,7 +25,7 @@
 
 import type { CpcMachine } from '@/machines/cpc/cpc-machine.ts';
 import type { CpcModel } from '@/models.ts';
-import type { Asic } from '@/machines/cpc/asic.ts';
+import { ASIC_DMA_STATE_BYTES, type Asic } from '@/machines/cpc/asic.ts';
 import { cpcIsPlusClass } from '@/machines/cpc/models.ts';
 import { R_HSYNC_POS, R_SYNC_WIDTHS, R_VERT_ADJUST, type CrtcType } from '@/cores/crtc-6845.ts';
 
@@ -261,15 +261,17 @@ function applyChunks(m: CpcMachine, data: Uint8Array, start: number): void {
  *    [0]     locked (1 byte)
  *    [1..0x4000]  registerPage (16 KB)
  *    [0x4001..0x4080]  asicPalette (32 × 4-byte ABGR = 128 bytes)
- *    [0x4081..0x4095]  DMA dynamic state (21 bytes, captureDmaState())
- *  Total: 0x4096 bytes. */
+ *    [0x4081..0x409B]  DMA dynamic state (captureDmaState(); 21 bytes in older files)
+ *  Total: 0x409C bytes. */
 const ASIC_CHUNK_LOCKED_OFF = 0;
 const ASIC_CHUNK_PAGE_OFF = 1;
 const ASIC_CHUNK_PAGE_BYTES = 0x4000;
 const ASIC_CHUNK_PAL_OFF = ASIC_CHUNK_PAGE_OFF + ASIC_CHUNK_PAGE_BYTES;
 const ASIC_CHUNK_PAL_BYTES = 32 * 4;
 const ASIC_CHUNK_DMA_OFF = ASIC_CHUNK_PAL_OFF + ASIC_CHUNK_PAL_BYTES;
-const ASIC_CHUNK_DMA_BYTES = 21;
+const ASIC_CHUNK_OLD_DMA_BYTES = 21;
+/** The interrupt vector register's place in the register page. */
+const ASIC_IVR = 0x2805;
 
 function applyAsicChunk(asic: Asic, body: Uint8Array): void {
   if (body.length < ASIC_CHUNK_DMA_OFF) return;
@@ -281,8 +283,12 @@ function applyAsicChunk(asic: Asic, body: Uint8Array): void {
     pal[i] = (body[o] | (body[o + 1] << 8) | (body[o + 2] << 16) | (body[o + 3] << 24)) >>> 0;
   }
   asic.restoreCoreState(locked, page, pal);
-  if (body.length >= ASIC_CHUNK_DMA_OFF + ASIC_CHUNK_DMA_BYTES) {
-    asic.restoreDmaState(body.subarray(ASIC_CHUNK_DMA_OFF, ASIC_CHUNK_DMA_OFF + ASIC_CHUNK_DMA_BYTES));
+  if (body.length >= ASIC_CHUNK_DMA_OFF + ASIC_CHUNK_OLD_DMA_BYTES) {
+    asic.restoreDmaState(body.subarray(ASIC_CHUNK_DMA_OFF, ASIC_CHUNK_DMA_OFF + ASIC_DMA_STATE_BYTES));
+    // An older file has 0 in an interrupt vector register that was never written.
+    // It powers on with bit 0 set, which is what software in IM 1 relies on.
+    const old = body.length < ASIC_CHUNK_DMA_OFF + ASIC_DMA_STATE_BYTES;
+    if (old && page[ASIC_IVR] === 0) asic.cpuWrite(ASIC_IVR, 1);
   }
 }
 
@@ -314,6 +320,7 @@ function applyCpcPlusChunk(asic: Asic, body: Uint8Array): void {
     for (let k = 0; k < 5; k++) page[0x2000 + spr * 8 + k] = body[0x800 + spr * 8 + k];
   }
   for (let i = 0; i < 8; i++) page[0x2808 + i] = body[0x8C8 + i];
+  page[0x2C0F] = body[0x8DF];
   asic.restoreCoreState(!unlocked, page, asic.asicPalette);
 
   for (let i = 0; i < 64; i++) asic.cpuWrite(0x2400 + i, body[0x880 + i]);
@@ -323,10 +330,12 @@ function applyCpcPlusChunk(asic: Asic, body: Uint8Array): void {
   }
 
   // DMA dynamic state, in captureDmaState() layout (pause ticks 2, loops 1,
-  // loop address 2, enabled 1, int pending 1). The pause is kept as a count
-  // of HSYNC ticks, so the spec's pause count scales by the prescaler.
+  // loop address 2, enabled 1, int pending 1, then the high parts of the pause and
+  // the loops). The pause is kept as a count of HSYNC ticks, so the spec's pause
+  // count scales by the prescaler. The DCSR's interrupt bits are channel 0 in bit
+  // 6 down to channel 2 in bit 4.
   const dcsr = body[0x8DF];
-  const dma = new Uint8Array(21);
+  const dma = new Uint8Array(ASIC_DMA_STATE_BYTES);
   for (let c = 0; c < 3; c++) {
     const src = 0x8E0 + c * 7;
     const prescaler = body[0x8D0 + c * 4 + 2];
@@ -335,11 +344,13 @@ function applyCpcPlusChunk(asic: Asic, body: Uint8Array): void {
     const o = c * 7;
     dma[o] = ticks & 0xFF;
     dma[o + 1] = (ticks >> 8) & 0xFF;
-    dma[o + 2] = body[src];                       // loop count (≤ 0x7FF, low byte kept)
+    dma[o + 2] = body[src];
     dma[o + 3] = body[src + 2];
     dma[o + 4] = body[src + 3];
     dma[o + 5] = (dcsr >> c) & 1;
-    dma[o + 6] = (dcsr >> (4 + c)) & 1;
+    dma[o + 6] = (dcsr >> (6 - c)) & 1;
+    dma[21 + c * 2] = (ticks >> 16) & 0xFF;
+    dma[21 + c * 2 + 1] = body[src + 1] & 0x0F;
   }
   asic.restoreDmaState(dma);
 
@@ -350,9 +361,9 @@ function applyCpcPlusChunk(asic: Asic, body: Uint8Array): void {
 
 /** Serialise the ASIC chunk body for saveCpcSna. */
 function buildAsicChunk(asic: Asic): Uint8Array {
-  const out = new Uint8Array(ASIC_CHUNK_DMA_OFF + ASIC_CHUNK_DMA_BYTES);
+  const out = new Uint8Array(ASIC_CHUNK_DMA_OFF + ASIC_DMA_STATE_BYTES);
   out[ASIC_CHUNK_LOCKED_OFF] = asic.locked ? 1 : 0;
-  out.set(asic.registerPage, ASIC_CHUNK_PAGE_OFF);
+  out.set(asic.captureRegisterPage(), ASIC_CHUNK_PAGE_OFF);
   for (let i = 0; i < 32; i++) {
     const v = asic.asicPalette[i] >>> 0;
     const o = ASIC_CHUNK_PAL_OFF + i * 4;
@@ -447,7 +458,7 @@ export function applyCpcSna(data: Uint8Array, m: CpcMachine): void {
   // the snapshot was taken.
   if (version >= 3) {
     m.gateArray.rasterCount = Math.min(data[0xB3], 51);
-    m.gateArray.interruptRequested = data[0xB4] !== 0;
+    m.gateArray.restoreInterruptRequest(data[0xB4] !== 0);
     m.vsyncResyncCountdown = resyncCountdownOf(data[0xB2]);
     applyCrtcCounters(data, m);
   }
@@ -609,7 +620,7 @@ export function saveCpcSna(m: CpcMachine, version: 2 | 3): Uint8Array {
     writeCrtcCounters(header, m);
     header[0xB2] = snaResyncCountOf(m.vsyncResyncCountdown);
     header[0xB3] = m.gateArray.rasterCount & 0x3F;
-    header[0xB4] = m.gateArray.interruptRequested ? 1 : 0;
+    header[0xB4] = m.gateArray.rasterInterruptRequested ? 1 : 0;
     // v3: memory size 0 in the header; memory follows as MEM chunks.
     header[0x6B] = 0; header[0x6C] = 0;
     const parts: Uint8Array[] = [header];

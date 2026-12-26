@@ -86,6 +86,22 @@ const ANALOGUE_DEFAULTS = [0x20, 0x20, 0x20, 0x20, 0x3F, 0x00, 0x3F, 0x00] as co
 const ASIC_DMA_CHAN_OFFSET = 0x2C00;        // &6C00 — 3 channels × 4 bytes
 const ASIC_DMA_DCSR_OFFSET = 0x2C0F;        // &6C0F — DMA control/status
 
+/** DCSR interrupt bits for DMA channels 0, 1 and 2: D6, D5 and D4, the other way
+ *  round from the enables in D0-D2 (revised "Arnold V" specification; measured
+ *  too, cpctech "Furthur ASIC Information"). */
+const DCSR_CHANNEL_INTERRUPT = [0x40, 0x20, 0x10] as const;
+/** DCSR D7: the last interrupt acknowledged was the raster one. */
+const DCSR_RASTER = 0x80;
+
+/** Bits 2-0 of the interrupt vector: the source being acknowledged. */
+const VECTOR_RASTER = 0x06;
+const VECTOR_CHANNEL = [0x04, 0x02, 0x00] as const;
+/** IVR at power-on: D0 is set and the rest is undefined. */
+const IVR_RESET = 0xF9;
+
+/** Bytes `captureDmaState` gives. */
+export const ASIC_DMA_STATE_BYTES = 27;
+
 /** One DMA sound channel as the debugger sees it. */
 export interface DmaDebug {
   readonly source: number;
@@ -145,6 +161,7 @@ export class Asic extends GateArray {
 
   constructor() {
     super();
+    this.registerPage[ASIC_VECTOR_OFFSET] = IVR_RESET;
     this.syncAnalogue();
   }
 
@@ -178,8 +195,10 @@ export class Asic extends GateArray {
   scrollLines = 0;
   /** SSCR bit 7: the border covers the first 16 px of each display line. */
   leftBorderExtended = false;
-  /** Top 5 bits of the IM 2 interrupt vector. Phase 5 (DMA) consumes this. */
+  /** Interrupt vector register (IVR, &6805): the top 5 bits of the IM 2 vector. */
   interruptVectorBase = 0xF8;
+  /** IVR bit 0 clear: an acknowledge clears the DMA interrupt it answers. */
+  private dmaAutoClear = false;
 
   /** Scanline counter from frame start, used by the raster IRQ + split. Reset
    *  in `beginFrame`. Separate from the inherited `rasterCount` (which wraps
@@ -192,7 +211,7 @@ export class Asic extends GateArray {
 
   /** Byte-address offset for the current scanline's vertical soft scroll,
    *  computed by `applyScrollAndSplit` and consumed by `videoAddress`. Zero
-   *  whenever scroll doesn't apply (locked, scrollLines=0, or a split line). */
+   *  whenever scroll doesn't apply (locked, or scrollLines=0). */
   private scrollAddressOffset = 0;
 
   // ── Phase 5: DMA sound (3 channels feeding the AY-3-8912) ─────────────
@@ -204,8 +223,11 @@ export class Asic extends GateArray {
     { source: 0, pausePrescaler: 0, pauseLeft: 0, loopCounter: 0, loopStart: 0, enabled: false, interruptPending: false },
     { source: 0, pausePrescaler: 0, pauseLeft: 0, loopCounter: 0, loopStart: 0, enabled: false, interruptPending: false },
   ];
-  /** Raster-interrupt pending bit, mirrored into DCSR bit 7 for the CPU. */
+  /** The raster interrupt, from the 52-line counter or PRI, is waiting. It and the
+   *  channels' own flags together make `interruptRequested`. */
   private rasterInterruptPending = false;
+  /** DCSR D7: the last interrupt acknowledged was the raster one. */
+  private rasterAcknowledged = false;
   /** Wired by the machine: read a 16-bit little-endian word from base 64 KB
    *  RAM (used by the DMA engine to fetch instructions). */
   readRam16: (addr: number) => number = () => 0;
@@ -228,6 +250,11 @@ export class Asic extends GateArray {
       return;
     }
     super.write(val);
+    // Bit 4 of the mode and ROM enable register clears the raster interrupt.
+    if ((val & 0xC0) === FN_RMR && (val & 0x10) !== 0) {
+      this.rasterInterruptPending = false;
+      this.updateInterruptLine();
+    }
   }
 
   /**
@@ -316,6 +343,10 @@ export class Asic extends GateArray {
   cpuWrite(offset: number, val: number): void {
     // The analogue inputs are read-only: a write leaves the channel's value.
     if (offset >= ASIC_ANALOGUE_OFFSET && offset < ASIC_ANALOGUE_OFFSET + ASIC_ANALOGUE_CHANNELS) return;
+    if (offset >= ASIC_DMA_CHAN_OFFSET && offset <= ASIC_DMA_DCSR_OFFSET) {
+      this.writeDma(offset - ASIC_DMA_CHAN_OFFSET, val & 0xFF);
+      return;
+    }
     this.registerPage[offset] = val & 0xFF;
     if (offset >= ASIC_PALETTE_OFFSET &&
         offset < ASIC_PALETTE_OFFSET + ASIC_PALETTE_BYTES) {
@@ -347,37 +378,34 @@ export class Asic extends GateArray {
         return;
       case ASIC_VECTOR_OFFSET:
         this.interruptVectorBase = val & 0xF8;
+        this.dmaAutoClear = (val & 0x01) === 0;
         return;
     }
+  }
 
-    // DMA channel registers: 3 channels × 4 bytes at offset 0x2C00.
-    // Per channel: +0 src LSB, +1 src MSB, +2 prescaler, +3 unused.
-    if (offset >= ASIC_DMA_CHAN_OFFSET && offset < ASIC_DMA_CHAN_OFFSET + 12) {
-      const chan = (offset - ASIC_DMA_CHAN_OFFSET) >> 2;
-      const field = (offset - ASIC_DMA_CHAN_OFFSET) & 3;
-      const ch = this.dma[chan];
-      if (field === 0) ch.source = (ch.source & 0xFF00) | (val & 0xFF);
-      else if (field === 1) ch.source = (ch.source & 0x00FF) | ((val & 0xFF) << 8);
-      else if (field === 2) ch.pausePrescaler = val & 0xFF;
-      return;
-    }
-
-    // DCSR (DMA Control/Status Register): writes set channel enables (bits
-    // 0-2) and clear interrupt-pending bits — bits 4-6 = ch0/1/2, bit 7 =
-    // raster (Arnold V). Writing a 1 to any of bits 4-7 clears that source's
-    // pending flag; bit 7 is the only way IM1 code (which never fetches a
-    // vector, so consumeInterruptVector's ack never runs) can clear the
-    // raster-pending flag at all.
-    if (offset === ASIC_DMA_DCSR_OFFSET) {
+  /**
+   * A write to the DMA registers, &6C00-&6C0F. Each channel has four bytes: the
+   * source address low and high, the prescaler, and one that does nothing. &6C0F
+   * is the control and status register (DCSR): bits 0-2 enable channels 0-2, and
+   * a 1 in a channel's interrupt bit clears its interrupt. Bit 7 is read only.
+   *
+   * None of these can be read back: every address here reads the DCSR (revised
+   * "Arnold V" specification; cpctech, "Furthur ASIC Information").
+   */
+  private writeDma(reg: number, val: number): void {
+    if (reg < 12) {
+      const ch = this.dma[reg >> 2];
+      switch (reg & 3) {
+        case 0: ch.source = (ch.source & 0xFF00) | val; break;
+        case 1: ch.source = (ch.source & 0x00FF) | (val << 8); break;
+        case 2: ch.pausePrescaler = val; break;
+      }
+    } else if (reg === ASIC_DMA_DCSR_OFFSET - ASIC_DMA_CHAN_OFFSET) {
       for (let c = 0; c < 3; c++) {
         this.dma[c].enabled = (val & (1 << c)) !== 0;
+        if (val & DCSR_CHANNEL_INTERRUPT[c]) this.dma[c].interruptPending = false;
       }
-      for (let c = 0; c < 3; c++) {
-        if (val & (1 << (4 + c))) this.dma[c].interruptPending = false;
-      }
-      if (val & 0x80) this.rasterInterruptPending = false;
-      this.writeDcsr();
-      return;
+      this.updateInterruptLine();
     }
   }
 
@@ -406,35 +434,39 @@ export class Asic extends GateArray {
     };
   }
 
-  /** Recompute the DCSR byte (enables + int-pending bits) and write it back
-   *  into the register page so a CPU read sees the live state. */
+  /** Recompute the DCSR and put it at every address that reads it. */
   private writeDcsr(): void {
-    let v = 0;
+    let v = this.rasterAcknowledged ? DCSR_RASTER : 0;
     for (let c = 0; c < 3; c++) {
       if (this.dma[c].enabled) v |= 1 << c;
-      if (this.dma[c].interruptPending) v |= 1 << (4 + c);
+      if (this.dma[c].interruptPending) v |= DCSR_CHANNEL_INTERRUPT[c];
     }
-    if (this.rasterInterruptPending) v |= 0x80;
-    this.registerPage[ASIC_DMA_DCSR_OFFSET] = v;
+    this.registerPage.fill(v, ASIC_DMA_CHAN_OFFSET, ASIC_DMA_DCSR_OFFSET + 1);
+  }
+
+  /** The interrupt line is active while any of the four sources is waiting. */
+  private updateInterruptLine(): void {
+    this.interruptRequested = this.rasterInterruptPending
+      || this.dma[0].interruptPending || this.dma[1].interruptPending || this.dma[2].interruptPending;
+    this.writeDcsr();
   }
 
   /**
    * Advance one DMA tick — called once per HSYNC after the GA's own per-line
    * work. Each enabled, non-paused channel fetches one 16-bit instruction
-   * from base 64 KB RAM at its source address and executes it. The top 4
-   * bits (15:12) encode the opcode:
+   * from base 64 KB RAM at its source address and executes it. Bits 14-12
+   * say what it does, and bit 15 is not looked at:
    *
    *   0x0 (0x0RDD) — LOAD R,DD: write DD to PSG register R (R in bits 11:8).
    *   0x1 (0x1NNN) — PAUSE N: pause for N ticks (N in bits 11:0, 0 < N ≤ 4095).
-   *   0x2 (0x2NNN) — REPEAT N: set loop counter to N, loop body starts at
-   *                    the next instruction.
-   *   0x3          — Reserved (do not use).
+   *   0x2 (0x2NNN) — REPEAT N: set loop counter to N (0 < N ≤ 4095), loop body
+   *                    starts at the next instruction.
+   *   0x3          — Reserved (do not use): it does both.
    *   0x4 (0x400x) — Control group: bit 0 = LOOP, bit 4 = INT, bit 5 = STOP.
    *                   Sub-bits can be OR'd (e.g. 0x4030 = INT|STOP).
    *
-   * Source: Arnold V spec (Issue 1.4) + CPCWiki DMA sound.
-   * The prescaler would divide the tick rate further on real hardware;
-   * Phase 5 leaves it unused (treat each tick as one HSYNC).
+   * PAUSE 0 and REPEAT 0 do nothing. Source: "Arnold V" specification, section
+   * 2.6; the way the opcode bits are decoded, cpctech, "Furthur ASIC Information".
    */
   stepDma(): void {
     if (this.locked) return;
@@ -444,81 +476,73 @@ export class Asic extends GateArray {
       if (ch.pauseLeft > 0) { ch.pauseLeft--; continue; }
       const instr = this.readRam16(ch.source & 0xFFFF);
       ch.source = (ch.source + 2) & 0xFFFF;
-      // Mirror the advanced source back into the register page so software
-      // reading &6C00/&6C01 after a DMA tick sees the live position.
-      const base = ASIC_DMA_CHAN_OFFSET + (chanIdx << 2);
-      this.registerPage[base] = ch.source & 0xFF;
-      this.registerPage[base + 1] = (ch.source >>> 8) & 0xFF;
       this.executeDma(ch, instr);
     }
   }
 
-  /** Decode and execute one DMA instruction. Top 4 bits (15:12) select the
-   *  opcode class; sub-bits within each class select the specific operation. */
+  /** Execute one DMA instruction: a LOAD, or whatever bits 12-14 ask for. */
   private executeDma(ch: { source: number; pausePrescaler: number; pauseLeft: number; loopCounter: number; loopStart: number; enabled: boolean; interruptPending: boolean; }, instr: number): void {
-    switch ((instr >>> 12) & 0x0F) {
-      case 0x0:
-        // LOAD R,DD — write data byte DD to PSG register R.
-        this.writeAy((instr >>> 8) & 0x0F, instr & 0xFF);
-        return;
-      case 0x1:
-        // PAUSE N — stall the channel for N × (PPR+1) HSYNC periods, where
-        // PPR is the channel's own prescaler register (0-255). N is a
-        // 12-bit count (bits 11:0); PAUSE 0 is treated as a NOP.
-        ch.pauseLeft = (instr & 0x0FFF) * (ch.pausePrescaler + 1);
-        return;
-      case 0x2:
-        // REPEAT N — set loop counter to N and mark the next instruction
-        // as the loop body. N is an 11-bit count (bits 10:0).
-        ch.loopCounter = instr & 0x07FF;
-        ch.loopStart = ch.source;
-        return;
-      case 0x4:
-        // Control group (NOP / LOOP / INT / STOP). Sub-bits can be OR'd.
-        if (instr & 0x01) {
-          if (ch.loopCounter > 0) { ch.loopCounter--; ch.source = ch.loopStart; }
-        }
-        if (instr & 0x10) {
-          if (!ch.interruptPending) {
-            ch.interruptPending = true;
-            this.interruptRequested = true;
-            this.writeDcsr();
-          }
-        }
-        if (instr & 0x20) {
-          ch.enabled = false;
-          this.writeDcsr();
-        }
-        return;
+    const n = instr & 0x0FFF;
+    if ((instr & 0x7000) === 0) {
+      // LOAD R,DD — write data byte DD to PSG register R.
+      this.writeAy(n >>> 8, instr & 0xFF);
+      return;
+    }
+    // PAUSE N — stall the channel for N × (PPR+1) HSYNC periods, where PPR is
+    // the channel's own prescaler register (0-255).
+    if (instr & 0x1000) ch.pauseLeft = n * (ch.pausePrescaler + 1);
+    // REPEAT N — take the LOOP that follows N times, back to the next instruction.
+    if ((instr & 0x2000) && n !== 0) {
+      ch.loopCounter = n;
+      ch.loopStart = ch.source;
+    }
+    // Control group (NOP / LOOP / INT / STOP). Sub-bits can be OR'd.
+    if (instr & 0x4000) {
+      if ((instr & 0x01) && ch.loopCounter > 0) {
+        ch.loopCounter--;
+        ch.source = ch.loopStart;
+      }
+      if (instr & 0x10) ch.interruptPending = true;
+      if (instr & 0x20) ch.enabled = false;
+      if (instr & 0x30) this.updateInterruptLine();
     }
   }
 
+  /** The channel an acknowledge answers when the raster interrupt is not waiting:
+   *  2 comes before 1, and 1 before 0. */
+  private interruptingChannel(): number {
+    return this.dma[2].interruptPending ? 2 : this.dma[1].interruptPending ? 1 : 0;
+  }
+
   /**
-   * Compute the IM 2 vector byte for the highest-priority pending interrupt
-   * source. Priority order: raster (6) > DMA2 (4) > DMA1 (2) > DMA0 (0). The
-   * raster source is implicit (any time the raster IRQ fires). DMA sources
-   * are gated by their channel's interruptPending bit.
-   *
-   * Called by the machine when it services a Plus interrupt in IM 2. Clears
-   * the raster pending bit (the CPU's ack is implicit); DMA pending bits
-   * clear only on a write to DCSR.
+   * The vector the ASIC puts on the bus for the interrupt about to be
+   * acknowledged, which only IM 2 looks at. The raster interrupt comes first,
+   * then DMA channels 2, 1 and 0 (revised "Arnold V" specification, "Interrupt
+   * service").
    */
-  consumeInterruptVector(): number {
-    const base = this.interruptVectorBase;
-    if (this.rasterInterruptPending) {
-      this.rasterInterruptPending = false;
-      this.writeDcsr();
-      return base | 0x06;
-    }
-    for (let c = 2; c >= 0; c--) {
-      if (this.dma[c].interruptPending) {
-        // DMA sources stay pending until DCSR clears them — multiple
-        // services in a row return the same vector. Real hardware behaves
-        // identically (the bit clears on a DCSR write, not on ack).
-        return base | (c << 1);
-      }
-    }
-    return base;   // no DMA source — fall back to base (e.g. legacy flyback)
+  interruptVector(): number {
+    return this.interruptVectorBase
+      | (this.rasterInterruptPending ? VECTOR_RASTER : VECTOR_CHANNEL[this.interruptingChannel()]);
+  }
+
+  /**
+   * The CPU has taken an interrupt, in any interrupt mode. The raster interrupt is
+   * always cleared by this. A DMA one waits for a write to the DCSR, unless IVR bit
+   * 0 is clear; until then it keeps the line active and interrupts again.
+   */
+  acknowledgeInterrupt(): void {
+    super.acknowledgeInterrupt();
+    this.rasterAcknowledged = this.rasterInterruptPending;
+    if (this.rasterInterruptPending) this.rasterInterruptPending = false;
+    else if (this.dmaAutoClear) this.dma[this.interruptingChannel()].interruptPending = false;
+    this.updateInterruptLine();
+  }
+
+  get rasterInterruptRequested(): boolean { return this.rasterInterruptPending; }
+
+  restoreInterruptRequest(requested: boolean): void {
+    this.rasterInterruptPending = requested;
+    this.updateInterruptLine();
   }
 
   /**
@@ -644,16 +668,11 @@ export class Asic extends GateArray {
    * whatever its width; here it comes with the end of the HSYNC.
    */
   onHSync(): void {
-    const requested = this.interruptRequested;
+    this.interruptRequested = false;
     super.onHSync();
-    if (!this.countsLinesForInterrupt) {
-      this.interruptRequested = requested;
-      if ((this.frameLine & 0xFF) === this.rasterInterruptLine) {
-        this.interruptRequested = true;
-        this.rasterInterruptPending = true;
-        this.writeDcsr();
-      }
-    }
+    this.takeRasterRequest(this.countsLinesForInterrupt
+      ? this.interruptRequested
+      : (this.frameLine & 0xFF) === this.rasterInterruptLine);
     this.frameLine++;
   }
 
@@ -664,9 +683,15 @@ export class Asic extends GateArray {
    * the CPC+").
    */
   onVSyncResync(): void {
-    const requested = this.interruptRequested;
+    this.interruptRequested = false;
     super.onVSyncResync();
-    if (!this.countsLinesForInterrupt) this.interruptRequested = requested;
+    this.takeRasterRequest(this.countsLinesForInterrupt && this.interruptRequested);
+  }
+
+  /** Add a new raster interrupt, if there is one, to what is already waiting. */
+  private takeRasterRequest(requested: boolean): void {
+    if (requested) this.rasterInterruptPending = true;
+    this.updateInterruptLine();
   }
 
   /**
@@ -689,10 +714,12 @@ export class Asic extends GateArray {
    * after which the address follows the CRTC's own progression. We reproduce
    * that by offsetting `splitStartAddress` by the CRTC's natural `maRow` delta since
    * the split line — so the address advances one char-row per (R9+1) scanlines
-   * exactly as the CRTC does, with no assumption about the row height.
+   * exactly as the CRTC does, with no assumption about the row height. The soft
+   * scroll acts on the whole screen, below the split too ("Arnold V"
+   * specification, sections 2.3 and 2.5).
    */
   applyScrollAndSplit(line: CrtcLine): CrtcLine {
-    this.scrollAddressOffset = 0;
+    this.scrollAddressOffset = this.locked ? 0 : this.scrollLines << 11;
     if (this.locked) return line;
     let maRow = line.maRow;
     if (this.splitLine > 0 && this.frameLine > this.splitLine) {
@@ -700,8 +727,6 @@ export class Asic extends GateArray {
       // the split region follows the same per-character-row advancement.
       if (this.frameLine === this.splitLine + 1) this.splitCrtcAddress = line.maRow;
       maRow = (this.splitStartAddress + line.maRow - this.splitCrtcAddress) & 0x3FFF;
-    } else if (this.scrollLines !== 0) {
-      this.scrollAddressOffset = this.scrollLines << 11;
     }
     if (maRow === line.maRow) return line;
     return { ...line, maRow };
@@ -801,6 +826,7 @@ export class Asic extends GateArray {
     this.scrollLines = (sc >>> 4) & 0x07;
     this.scrollPixels = sc & 0x0F;
     this.interruptVectorBase = this.registerPage[ASIC_VECTOR_OFFSET] & 0xF8;
+    this.dmaAutoClear = (this.registerPage[ASIC_VECTOR_OFFSET] & 0x01) === 0;
     this.frameLine = 0;
     // Restore DMA channel state from the register page.
     for (let c = 0; c < 3; c++) {
@@ -809,19 +835,29 @@ export class Asic extends GateArray {
       this.dma[c].source = src;
       this.dma[c].pausePrescaler = this.registerPage[base + 2];
     }
-    this.rasterInterruptPending = false;
-    this.writeDcsr();
+    this.rasterAcknowledged = (this.registerPage[ASIC_DMA_DCSR_OFFSET] & DCSR_RASTER) !== 0;
+    this.updateInterruptLine();
+  }
+
+  /** Snapshot helper: a copy of the register page with each channel's source
+   *  address and prescaler where they are written, which the CPU cannot read. */
+  captureRegisterPage(): Uint8Array {
+    const page = this.registerPage.slice();
+    this.dma.forEach((ch, c) => {
+      page.set([ch.source & 0xFF, ch.source >>> 8, ch.pausePrescaler], ASIC_DMA_CHAN_OFFSET + (c << 2));
+    });
+    return page;
   }
 
   /**
    * Snapshot helper: capture the dynamic DMA channel state that isn't stored
-   * in `registerPage` (pauseLeft, loops, loopStart, enabled, interruptPending).
-   * Returns 21 bytes (3 channels × 7 fields). The register-page bytes carry
-   * everything else. pauseLeft is stored as a 16-bit LE value to hold the
-   * full 12-bit range (0–4095).
+   * in the register page (pauseLeft, loopCounter, loopStart, enabled,
+   * interruptPending). Returns 27 bytes: 7 for each channel, then 2 more for each
+   * with the high parts of the pause (up to 4095 × 256 ticks) and the loop
+   * counter (12 bits), which older snapshots leave out.
    */
   captureDmaState(): Uint8Array {
-    const out = new Uint8Array(3 * 7);
+    const out = new Uint8Array(ASIC_DMA_STATE_BYTES);
     for (let c = 0; c < 3; c++) {
       const ch = this.dma[c];
       const base = c * 7;
@@ -832,23 +868,28 @@ export class Asic extends GateArray {
       out[base + 4] = (ch.loopStart >>> 8) & 0xFF;
       out[base + 5] = ch.enabled ? 1 : 0;
       out[base + 6] = ch.interruptPending ? 1 : 0;
+      const more = 21 + c * 2;
+      out[more] = (ch.pauseLeft >>> 16) & 0xFF;
+      out[more + 1] = ch.loopCounter >>> 8;
     }
     return out;
   }
 
   /** Snapshot helper: restore the dynamic DMA state from a `captureDmaState`
-   *  byte array. Complements `restoreCoreState` — call after it. */
+   *  byte array, or the first 21 bytes of one. Complements `restoreCoreState` —
+   *  call after it. */
   restoreDmaState(state: ArrayLike<number>): void {
     for (let c = 0; c < 3; c++) {
       const base = c * 7;
       const ch = this.dma[c];
-      ch.pauseLeft = state[base] | ((state[base + 1] || 0) << 8);
-      ch.loopCounter = state[base + 2] & 0xFF;
+      const more = 21 + c * 2;
+      ch.pauseLeft = state[base] | ((state[base + 1] || 0) << 8) | ((state[more] || 0) << 16);
+      ch.loopCounter = state[base + 2] | ((state[more + 1] || 0) << 8);
       ch.loopStart = state[base + 3] | ((state[base + 4] || 0) << 8);
       ch.enabled = state[base + 5] !== 0;
       ch.interruptPending = state[base + 6] !== 0;
     }
-    this.writeDcsr();
+    this.updateInterruptLine();
   }
 
   reset(): void {
@@ -857,6 +898,7 @@ export class Asic extends GateArray {
     this.unlockKeyPosition = 0;
     this.asicPageVisible = false;
     this.registerPage.fill(0);
+    this.registerPage[ASIC_VECTOR_OFFSET] = IVR_RESET;
     this.syncAnalogue();
     // GateArray.reset() sets every pen to hardware colour 0 directly (not via
     // FN_COLOUR, so onPenColourChanged never fires) — mirror that baseline
@@ -871,7 +913,8 @@ export class Asic extends GateArray {
     this.scrollPixels = 0;
     this.scrollLines = 0;
     this.leftBorderExtended = false;
-    this.interruptVectorBase = 0xF8;
+    this.interruptVectorBase = IVR_RESET & 0xF8;
+    this.dmaAutoClear = false;
     this.frameLine = 0;
     this.scrollAddressOffset = 0;
     for (const ch of this.dma) {
@@ -884,6 +927,7 @@ export class Asic extends GateArray {
       ch.interruptPending = false;
     }
     this.rasterInterruptPending = false;
+    this.rasterAcknowledged = false;
   }
 }
 
