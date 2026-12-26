@@ -427,6 +427,31 @@ describe('Floating bus — Amstrad gate array (+2A, +3)', () => {
     expect(seen).toEqual([0x81, 0x41, 0x83, 0x41, 0x41, 0x41, 0x41, 0x41, 0x85]);
   });
 
+  it('gives way to a CPU access in the idle half, until the next fetch', () => {
+    // Fetches are on the bus at T14367-14370 and T14375-14378. The gate array
+    // lets the CPU in at T14362 and T14370, so those bytes cross in the gaps.
+    const { c, bank } = newContention('zx128kplus3');
+    const screen = bank(5);
+    fillLine(screen, 0);
+    c.holdCpuByte(14362, 0x10);
+    expect(c.floatingBusRead(FIRST - 1, screen, true)).toBe(0x11);
+    expect(c.floatingBusRead(FIRST, screen, true)).toBe(0x81);
+    c.holdCpuByte(14370, 0x20);
+    expect(c.floatingBusRead(FIRST + 7, screen, true)).toBe(0x21);
+    expect(c.floatingBusRead(FIRST + 8, screen, true)).toBe(0x85);
+  });
+
+  it("keeps a CPU byte from the bottom border into the next frame's top border", () => {
+    const { c, bank } = newContention('zx128kplus3');
+    const screen = bank(5);
+    screen[0x1AFF] = 0x38;                     // the picture's last fetch
+    c.holdCpuByte(14361 + 191 * 228 + 60, 0x10); // during the last line: overtaken
+    c.frameStartTStates = 70908;
+    expect(c.floatingBusRead(70908 + 100, screen, true)).toBe(0x39);
+    c.holdCpuByte(70000, 0x20);                // in the bottom border: still there
+    expect(c.floatingBusRead(70908 + 100, screen, true)).toBe(0x21);
+  });
+
   it('holds the last attribute of a line until the next line starts', () => {
     // On the real +2A the test reads 0x41 for as long as it looks past the
     // line's end, where a Ferranti ULA would read 0xFF.

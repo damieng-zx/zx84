@@ -25,11 +25,14 @@ export function installMemoryHooks(s: Spectrum): void {
   const flat = memory.flat;
   const slotContended = contention.slotContended;
   const slotAlias = memory.slotAlias;
+  // The +2A/+3 floating bus also holds bytes the CPU moves (see holdCpuByte).
+  const busHoldsCpuByte = v.hasGateArrayFloatingBus;
 
   cpu.read8 = (addr: number): number => {
     addr &= 0xFFFF;
     if (cpu.accurateTiming && slotContended[addr >>> 14] !== 0) {
       cpu.tStates += contention.contentionDelay(cpu.tStates);
+      if (busHoldsCpuByte) contention.holdCpuByte(cpu.tStates, flat[addr]);
     }
     const val = flat[addr];
     if (s.memWatchpoints.length > 0 && s.memWatchHit === null) s.recordMemWatch(addr, val, 'read');
@@ -64,6 +67,7 @@ export function installMemoryHooks(s: Spectrum): void {
     addr &= 0xFFFF;
     if (cpu.accurateTiming && slotContended[addr >>> 14] !== 0) {
       cpu.tStates += contention.contentionDelay(cpu.tStates);
+      if (busHoldsCpuByte) contention.holdCpuByte(cpu.tStates, val & 0xFF);
     }
     if (addr < 0x4000) {
       if (s.multiface.pagedIn) {
@@ -522,7 +526,7 @@ export function wirePortIO(s: Spectrum): void {
       return s.contention.floatingBusRead(s.cpu.tStates, s.memory.screenBank);
     }
     // Amstrad gate array (+2A/+3): only ports of the form 0000 xxxx xxxx xx01
-    // see the gate array's last-fetched byte, and only while 7FFD paging is
+    // see the last byte moved through contended memory, and only while 7FFD paging is
     // unlocked; everything else is pulled up to 0xFF. (Arkanoid's IN 0xFF is
     // outside that decode, hence its hang on a real +3.)
     if (v.hasGateArrayFloatingBus && (port & 0xF003) === 0x0001 && !s.memory.pagingLocked) {

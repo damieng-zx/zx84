@@ -325,6 +325,70 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
   });
 });
 
+// The +2A/+3 bus keeps the last byte moved to or from contended memory (pages
+// 4-7), whoever moved it: the gate array's fetches, or a Z80 opcode fetch, read
+// or write. Sources: the notes to Hikaru's +2A/+3 Floating Bus Test, Woodmass and
+// the WoS measurements in Fuse bug 360, and Ast A. Moore's floating bus guide,
+// whose padding read of an attribute relies on it.
+describe('+2A/+3 floating bus — bytes the CPU moves through contended memory', () => {
+  const LAST_ATTR = 0x38;  // the picture's last fetch, held through the border
+  const IN_A_C = [0xED, 0x78];
+
+  /** Run `code` at `org`, starting `startT` into the frame with BC = 0x0FFD, and
+   *  return A after its last instruction. */
+  function run(code: number[], steps: number, opts: { org?: number; startT?: number; a?: number; page?: number } = {}): number {
+    const { org = 0x8000, startT = 1000, a = 0, page = 0 } = opts;
+    const s = makeMachine('zx128kplus3');
+    s.contention.frameStartTStates = 0;
+    s.memory.getRamBank(5)[0x1AFF] = LAST_ATTR;
+    s.memory.getRamBank(5)[0x1800] = 0x46;   // attribute at 0x5800
+    s.memory.getRamBank(4)[0] = 0x64;        // 0xC000 with page 4 in
+    s.memory.getRamBank(3)[0] = 0x62;        // 0xC000 with page 3 in
+    s.memory.getRamBank(2)[0x1000] = 0x60;   // 0x9000
+    s.cpu.portOut(0x7FFD, page);
+    code.forEach((b, i) => s.memory.writeByte(org + i, b));
+    s.cpu.pc = org;
+    s.cpu.sp = 0xBF00;
+    s.cpu.bc = 0x0FFD;
+    s.cpu.a = a;
+    s.cpu.tStates = startT;
+    for (let i = 0; i < steps; i++) s.cpu.step();
+    return s.cpu.a;
+  }
+
+  it('a read of an attribute replaces the held byte in the border', () => {
+    expect(run([0x3A, 0x00, 0x58, ...IN_A_C], 2)).toBe(0x47);              // LD A,(0x5800)
+  });
+
+  it('a write replaces it too, with bit 0 reading 1', () => {
+    expect(run([0x32, 0x00, 0x60, ...IN_A_C], 2, { a: 0x22 })).toBe(0x23); // LD (0x6000),A
+  });
+
+  it('code running in contended memory reads back its own last opcode byte', () => {
+    // The second byte of IN A,(C) is the last contended fetch before the IN.
+    expect(run(IN_A_C, 1, { org: 0x6000 })).toBe(0x79);
+  });
+
+  it('pages 4-7 count wherever they are paged; page 3 does not', () => {
+    expect(run([0x3A, 0x00, 0xC0, ...IN_A_C], 2, { page: 4 })).toBe(0x65); // LD A,(0xC000)
+    expect(run([0x3A, 0x00, 0xC0, ...IN_A_C], 2, { page: 3 })).toBe(LAST_ATTR | 1);
+  });
+
+  it('ROM and uncontended RAM leave the held byte alone', () => {
+    expect(run([0x3A, 0x00, 0x00, ...IN_A_C], 2)).toBe(LAST_ATTR | 1);     // LD A,(0)
+    expect(run([0x3A, 0x00, 0x90, ...IN_A_C], 2)).toBe(LAST_ATTR | 1);     // LD A,(0x9000)
+  });
+
+  it('the gate array takes the bus back with its next fetch', () => {
+    // The read ends at T14359, before the picture. IN A,(C) samples 11T into
+    // itself: at T14370, the 4th fetch of line 0, which is attribute 1.
+    const s = [0x3A, 0x00, 0x60, ...IN_A_C];
+    expect(run(s, 2, { startT: 14346 })).toBe(0x01);
+    // One T earlier in the frame than the first fetch, the CPU's byte still shows.
+    expect(run([0x32, 0x00, 0x60, ...IN_A_C], 2, { startT: 14342, a: 0x22 })).toBe(0x23);
+  });
+});
+
 // ─────────────────────────────────────────────────────────────────────────
 // FDC routing (+3 only)
 // ─────────────────────────────────────────────────────────────────────────
