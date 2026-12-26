@@ -300,15 +300,25 @@ describe('13-sector 5-and-3', () => {
     expect(fiveAndThreeChecksumOk(values)).toBe(false);
   });
 
-  it('keeps each byte\'s top five bits whole in one value', () => {
+  // Where DOS 3.2 puts each byte, as [value number, five bits], found by reading
+  // a DOS 3.2 disk's fields back into its known text. Bytes 0-4 are the first
+  // group of five and 250-254 the last; byte 255 is on its own.
+  it.each([
+    { byte: 0, value: 0xFF, at: [[103, 0b11100], [204, 0x1F]] },
+    { byte: 1, value: 0xFF, at: [[52, 0b11100], [255, 0x1F]] },
+    { byte: 2, value: 0xFF, at: [[1, 0b11100], [306, 0x1F]] },
+    { byte: 3, value: 0xFF, at: [[1, 0b00010], [52, 0b00010], [103, 0b00010], [357, 0x1F]] },
+    { byte: 4, value: 0xFF, at: [[1, 0b00001], [52, 0b00001], [103, 0b00001], [408, 0x1F]] },
+    { byte: 3, value: 0x04, at: [[103, 0b00010]] },
+    { byte: 250, value: 0xFF, at: [[153, 0b11100], [154, 0x1F]] },
+    { byte: 255, value: 0xFF, at: [[0, 0b00111], [409, 0x1F]] },
+  ])('puts byte $byte ($value) where DOS 3.2 does', ({ byte, value, at }) => {
     const sector = new Uint8Array(256);
-    sector[0] = 0xF8;                       // top five bits 11111, low three 000
-    const values = encodeSector5and3(sector);
-    // The running XOR of the values recovers the raw ones; the first primary
-    // value (index 154) is byte 0's top five bits.
+    sector[byte] = value;
+    // The running XOR of the disk's values recovers the raw ones.
     let acc = 0;
-    for (let k = 0; k <= 154; k++) acc ^= values[k];
-    expect(acc).toBe(0x1F);
+    const raw = [...encodeSector5and3(sector)].slice(0, 410).map(v => (acc ^= v));
+    expect(raw.flatMap((v, i) => (v !== 0 ? [[i, v]] : []))).toEqual(at);
   });
 
   it('parses a .d13 in physical order and nibblizes it with D5 AA B5 address marks', () => {

@@ -192,6 +192,18 @@ const FIVE_AND_THREE_VALUES = 410;
 /** Groups of five bytes in a sector (the 256th byte is carried on its own). */
 const GROUPS_53 = 51;
 
+/** Where the top five bits of byte `k` of group `g` go in the data field: after
+ *  the 154 secondaries, all the A bytes and then all the B bytes and so on, each
+ *  run starting from the last group. */
+const primaryAt = (k: number, g: number): number => 154 + k * GROUPS_53 + (GROUPS_53 - 1 - g);
+/** Where group `g`'s secondary value `n` goes: after the odd byte's, all the
+ *  third ones, then the second and the first, each run from the first group. */
+const secondaryAt = (n: number, g: number): number => 1 + (2 - n) * GROUPS_53 + g;
+/** The odd 256th byte: its secondary is the first value of the field, and its
+ *  primary the last before the checksum. */
+const ODD_SECONDARY = 0;
+const ODD_PRIMARY = FIVE_AND_THREE_VALUES - 1;
+
 /**
  * 5-and-3 encode a 256-byte sector into the 411 five-bit values a 13-sector
  * data field carries (410 plus the checksum).
@@ -203,23 +215,26 @@ const GROUPS_53 = 51;
  * the first, second and third. The final byte's low three bits are a 154th
  * secondary. The 154 secondaries go first, then the 256 primaries, and as in
  * 6-and-2 the disk holds the running XOR with a closing checksum value.
+ *
+ * *Beneath Apple DOS* (chapter 3) describes the split. The order of the values
+ * within the field is the one on a DOS 3.2 disk, which is also the order the
+ * 13-sector boot PROM reads them in.
  */
 export function encodeSector5and3(sector: Uint8Array): Uint8Array {
   if (sector.length !== APPLE2_SECTOR_SIZE) {
     throw new Error(`Apple II sector must be 256 bytes, got ${sector.length}`);
   }
   const raw = new Uint8Array(FIVE_AND_THREE_VALUES);
-  const second = 0, primary = 154;
   for (let g = 0; g < GROUPS_53; g++) {
     const at = g * 5;
     const [a, b, c, d, e] = [sector[at], sector[at + 1], sector[at + 2], sector[at + 3], sector[at + 4]];
-    for (let k = 0; k < 5; k++) raw[primary + k * GROUPS_53 + g] = sector[at + k] >> 3;
-    raw[second + g] = ((a & 7) << 2) | (((d >> 2) & 1) << 1) | ((e >> 2) & 1);
-    raw[second + GROUPS_53 + g] = ((b & 7) << 2) | (((d >> 1) & 1) << 1) | ((e >> 1) & 1);
-    raw[second + 2 * GROUPS_53 + g] = ((c & 7) << 2) | ((d & 1) << 1) | (e & 1);
+    for (let k = 0; k < 5; k++) raw[primaryAt(k, g)] = sector[at + k] >> 3;
+    raw[secondaryAt(0, g)] = ((a & 7) << 2) | (((d >> 2) & 1) << 1) | ((e >> 2) & 1);
+    raw[secondaryAt(1, g)] = ((b & 7) << 2) | (((d >> 1) & 1) << 1) | ((e >> 1) & 1);
+    raw[secondaryAt(2, g)] = ((c & 7) << 2) | ((d & 1) << 1) | (e & 1);
   }
-  raw[primary + 255] = sector[255] >> 3;
-  raw[second + 153] = sector[255] & 7;
+  raw[ODD_PRIMARY] = sector[255] >> 3;
+  raw[ODD_SECONDARY] = sector[255] & 7;
 
   const out = new Uint8Array(FIVE_AND_THREE_VALUES + 1);
   let prev = 0;
@@ -237,19 +252,18 @@ export function decodeSector5and3(values: Uint8Array): Uint8Array {
   let acc = 0;
   for (let k = 0; k < FIVE_AND_THREE_VALUES; k++) { acc ^= values[k]; raw[k] = acc & 0x1F; }
   const out = new Uint8Array(APPLE2_SECTOR_SIZE);
-  const primary = 154;
   for (let g = 0; g < GROUPS_53; g++) {
-    const s0 = raw[g], s1 = raw[GROUPS_53 + g], s2 = raw[2 * GROUPS_53 + g];
+    const s0 = raw[secondaryAt(0, g)], s1 = raw[secondaryAt(1, g)], s2 = raw[secondaryAt(2, g)];
     const at = g * 5;
-    out[at] = (raw[primary + g] << 3) | (s0 >> 2);
-    out[at + 1] = (raw[primary + GROUPS_53 + g] << 3) | (s1 >> 2);
-    out[at + 2] = (raw[primary + 2 * GROUPS_53 + g] << 3) | (s2 >> 2);
-    out[at + 3] = (raw[primary + 3 * GROUPS_53 + g] << 3)
+    out[at] = (raw[primaryAt(0, g)] << 3) | (s0 >> 2);
+    out[at + 1] = (raw[primaryAt(1, g)] << 3) | (s1 >> 2);
+    out[at + 2] = (raw[primaryAt(2, g)] << 3) | (s2 >> 2);
+    out[at + 3] = (raw[primaryAt(3, g)] << 3)
       | (((s0 >> 1) & 1) << 2) | (((s1 >> 1) & 1) << 1) | ((s2 >> 1) & 1);
-    out[at + 4] = (raw[primary + 4 * GROUPS_53 + g] << 3)
+    out[at + 4] = (raw[primaryAt(4, g)] << 3)
       | ((s0 & 1) << 2) | ((s1 & 1) << 1) | (s2 & 1);
   }
-  out[255] = (raw[primary + 255] << 3) | (raw[153] & 7);
+  out[255] = (raw[ODD_PRIMARY] << 3) | (raw[ODD_SECONDARY] & 7);
   return out;
 }
 
