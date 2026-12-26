@@ -21,8 +21,8 @@
  *   0-7   graphics/semigraphic colours (CSS bank 0, then CSS bank 1)
  *   8-11  two-colour graphics (CSS 0: 8/9, CSS 1: 10/11)
  *   12-15 alphanumeric (CSS 0: 12/13, CSS 1: 14/15)
- * The default table is the Motorola part's colours. Packed words are the
- * renderer's little-endian RGBA (A<<24 | B<<16 | G<<8 | R).
+ * The default table is MAME's rendering of the chip's colours. Packed words
+ * are the renderer's little-endian RGBA (A<<24 | B<<16 | G<<8 | R).
  */
 
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
@@ -43,7 +43,8 @@ export function mc6847Colour(r: number, g: number, b: number): number {
   return (0xFF000000 | (b << 16) | (g << 8) | r) >>> 0;
 }
 
-/** The Motorola MC6847's own sixteen-entry palette. */
+/** The chip's sixteen colours, from MAME's mc6847.cpp by Nathan Woods
+ *  (BSD-3-Clause). */
 export const MC6847_PALETTE: readonly number[] = [
   // 0-7: green, yellow, blue, red, buff, cyan, magenta, orange
   mc6847Colour(0x30, 0xd2, 0x00), mc6847Colour(0xc1, 0xe5, 0x00),
