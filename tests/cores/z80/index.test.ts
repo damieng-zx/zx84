@@ -489,6 +489,44 @@ describe('Z80 — FD chained prefixes', () => {
     expect(h.cpu.iy).toBe(0x2000);
   });
 
+  /** Step until PC reaches `pc`. A long chain takes several step() calls, and no
+   *  interrupt may be taken between them. */
+  function stepTo(h: Harness, pc: number): void {
+    for (let i = 0; i < 0x10000 && h.cpu.pc !== pc; i++) {
+      h.cpu.step();
+      if (h.cpu.pc !== pc) expect(h.cpu.eiDelay).toBe(true);
+    }
+    expect(h.cpu.pc).toBe(pc);
+    expect(h.cpu.eiDelay).toBe(false);
+  }
+
+  it('memory holding nothing but prefixes does not trap step()', () => {
+    const h = newCpu();
+    for (let i = 0; i < 0x10000; i++) h.mem[i] = i & 1 ? 0xFD : 0xDD;
+    step(h, 2000);
+    // More than once round memory, and every fetch was 4T and one R count.
+    expect(h.cpu.fetches).toBeGreaterThan(0x10000);
+    expect(h.cpu.tStates).toBe(h.cpu.fetches * 4);
+    expect(h.cpu.pc).toBe(h.cpu.fetches & 0xFFFF);
+    expect(h.cpu.r).toBe(h.cpu.fetches & 0x7F);
+  });
+
+  it('SCF after a long chain sees the flags of the instruction before the chain', () => {
+    // SCF copies bits 5 and 3 from A alone if the last instruction set the
+    // flags, else from A | F (Zilog NMOS). A prefix is not an instruction.
+    for (const chain of [1, 1000]) {
+      const h = newCpu();
+      h.cpu.a = 0x00; h.cpu.b = 0x28;
+      h.mem[0] = 0xB8;                                    // CP B: F gets bits 5 and 3 of B
+      for (let i = 1; i <= chain; i++) h.mem[i] = 0xDD;
+      h.mem[chain + 1] = 0x37;                            // SCF
+      step(h);
+      expect(h.cpu.f & 0x28).toBe(0x28);
+      stepTo(h, chain + 2);
+      expect(h.cpu.f & 0x28).toBe(0);
+    }
+  });
+
   it('a very long run of redundant DD bytes does not overflow the JS call stack', () => {
     // Regression: executeDD used to recurse into itself for each redundant
     // DD byte, so a long run in RAM threw "Maximum call stack size
@@ -500,9 +538,11 @@ describe('Z80 — FD chained prefixes', () => {
     for (let i = 0; i < n; i++) h.mem[i] = 0xDD;
     h.mem[n] = 0x23; // INC IX
     h.cpu.ix = 0x1000;
-    expect(() => step(h)).not.toThrow();
+    stepTo(h, n + 1);
     expect(h.cpu.ix).toBe(0x1001);
-    expect(h.cpu.pc).toBe(n + 1);
+    expect(h.cpu.tStates).toBe(n * 4 + 6);        // 4T a prefix, 6T for INC rr
+    expect(h.cpu.fetches).toBe(n + 1);
+    expect(h.cpu.r).toBe((n + 1) & 0x7F);
   });
 
   it('a very long alternating DD/FD run does not overflow the JS call stack either', () => {
@@ -513,7 +553,7 @@ describe('Z80 — FD chained prefixes', () => {
     for (let i = 0; i < n; i++) h.mem[i] = (i % 2 === 0) ? 0xDD : 0xFD;
     h.mem[n] = 0x23; // INC IX or IY, whichever prefix won
     h.cpu.ix = 0x1000; h.cpu.iy = 0x2000;
-    expect(() => step(h)).not.toThrow();
+    stepTo(h, n + 1);
     expect(h.cpu.iy).toBe(0x2001); // last prefix (index n-1) was FD
     expect(h.cpu.ix).toBe(0x1000); // untouched
   });

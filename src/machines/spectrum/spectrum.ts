@@ -25,7 +25,7 @@ import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { Contention } from '@/machines/spectrum/contention.ts';
 import { ScreenText, OCR_GRIDS, HIRES_GRID_KEYS, detectGrid } from '@/ocr/spectrum.ts';
 import type { FontSource, OcrResult, OcrGridName, SpectrumOcrGrid } from '@/ocr/ocr.ts';
-import { trapTapeLoad } from '@/machines/spectrum/tape-loader.ts';
+import { tapeBytesRead, trapTapeLoad } from '@/machines/spectrum/tape-loader.ts';
 import { LoaderDetector } from '@/media/tape/loader-detector.ts';
 import { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import { installMemoryHooks, wirePortIO } from '@/machines/spectrum/io.ts';
@@ -41,7 +41,7 @@ import { Interface2 } from '@/machines/spectrum/peripherals/interface2.ts';
 import { MgtPlusD } from '@/machines/spectrum/peripherals/mgt-plusd.ts';
 import { Interface1 } from '@/machines/spectrum/peripherals/interface1.ts';
 import { BetaDisk } from '@/machines/spectrum/peripherals/beta-disk.ts';
-import { CurrahUSpeech, USPEECH_TOGGLE_ADDR } from '@/machines/spectrum/peripherals/currah-uspeech.ts';
+import { CurrahUSpeech } from '@/machines/spectrum/peripherals/currah-uspeech.ts';
 import { DISPLAY_WIDTH, DISPLAY_HEIGHT } from '@/machines/spectrum/ula.ts';
 import { createVariant, type MachineVariant } from '@/machines/spectrum/variants/index.ts';
 import type { Machine, MachineKind, MachineHost, MachineDescriptor, MachineLocale, SettingsView, AuxRomRequest } from '@/machines/machine.ts';
@@ -425,20 +425,32 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  cleared (so no G+DOS system is left from an earlier disk, and RUN does the
    *  full boot), 48 BASIC is selected on the 128K/+2, and RUN is typed at the
    *  editor. G+DOS then loads the disk's system file (or the supplied one) and
-   *  its AUTO file. */
+   *  its AUTO file.
+   *  With a µSpeech fitted the 128K/+2 menu is never usable: the unit's ROM
+   *  drops into the 48K ROM's editor as the menu comes up, with the 128 editor's
+   *  flags still set, where LOAD "" types wrongly or crashes. The machine is
+   *  then started in 48 BASIC, paging unlocked, and every kind goes on from there
+   *  as on a 48K. Call right after reset(). */
   armBootTrap(kind: 'menu' | 'rom48k' | 'trdos' | 'plusd'): void {
+    const skipMenu = !this.variant.is48K && this.currah.fitted;
+    const hasMenu = !this.variant.is48K && !skipMenu;
     if (kind === 'plusd') {
       if (!this.mgtPlusD.enabled) return;
       this.mgtPlusD.clearRam(this.memory);
-      const hasMenu = !this.variant.is48K;
+      if (skipMenu) this.coldStart48Basic();
       this.bootTrapKind = hasMenu ? 'plusd-menu' : 'plusd-run';
       this.bootTrapPc = hasMenu ? bootWaitPc(this.model, this.memory.romPages[0]) : EDITOR_KEY_WAIT;
       return;
     }
+    if (skipMenu) this.coldStart48Basic();
     if (kind === 'trdos') {
-      const hasMenu = !this.variant.is48K;
       this.bootTrapKind = hasMenu ? 'trdos-menu' : 'trdos-run';
       this.bootTrapPc = hasMenu ? bootWaitPc(this.model, this.memory.romPages[0]) : EDITOR_KEY_WAIT;
+      return;
+    }
+    if (skipMenu) {
+      this.bootTrapKind = 'rom48k';
+      this.bootTrapPc = EDITOR_KEY_WAIT;
       return;
     }
     this.bootTrapKind = kind;
@@ -783,7 +795,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.bootKeySteps = [];
     this.bootStepKeys = [];
     this.bootStepFrames = 0;
-    this.cpu.reset();
+    this.cpu.powerOn();
     this.ay.reset();
     this.ula.reset();
     this.micRecorder.reset();
@@ -847,7 +859,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  may well want the banks): select the 48K ROM and cold-start it. Only for
    *  machines whose ROM is chosen by 7FFD bit 4 alone, not the +2A/+3. */
   private coldStart48Basic(): void {
-    this.memory.bankSwitch(0x10);
+    this.memory.bankSwitch(0x10, this.hasSlot0Overlay);   // the +D is paged in at reset
     this.cpu.pc = 0x0000;
   }
 
@@ -871,8 +883,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  the same address in another ROM (128 BASIC, or the +D's own ROM, which
    *  overlays slot 0 when paged in) is a different routine. */
   private bootTrapReady(): boolean {
+    // The µSpeech restarts the editor shortly after it first appears, which
+    // would wipe what had been typed.
+    if (this.bootTrapPc === EDITOR_KEY_WAIT && this.currah.startupPending(this.memory)) return false;
     switch (this.bootTrapKind) {
       case 'trdos-run': case 'trdos-ready': return this.memory.isBasicRomActive();
+      case 'rom48k': return !this.memory.is128K || this.memory.isBasicRomActive();
       case 'plusd-run': return this.memory.isBasicRomActive() && !this.mgtPlusD.pagedIn;
       // The 128K ROMs run 48K ROM code before their menu is up, and that ROM
       // has other code at the menu's address.
@@ -1197,7 +1213,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // instruction (before any branch) so the +D maps itself in at its RST/
       // entry-point traps and can intercept G+DOS commands (and supply the
       // system file to a disk booted without one). See mgt-plusd.ts.
-      if (this.mgtPlusD.enabled) this.mgtPlusD.checkM1Page(this.cpu, this.memory);
+      // While the µSpeech has slot 0 the +D waits. Both want the IM 1 routine: the
+      // µSpeech from the fetch at 0x0038, the +D at 0x003A, two bytes into the
+      // µSpeech's own code. That ends by jumping back to 0x0038 and paging itself
+      // out, so the +D then gets its turn. We know of no real pairing to match:
+      // both units answering at once would clash on the bus.
+      if (this.mgtPlusD.enabled && !this.currah.pagedIn) this.mgtPlusD.checkM1Page(this.cpu, this.memory);
 
       // Interface 1 shadow-ROM paging: page IN before the instruction at
       // 0x0008 / 0x1708 (so it runs from the IF1 ROM). Page OUT is deferred to
@@ -1214,11 +1235,6 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // fetch in 0x3Dxx (48K BASIC live), out on a fetch at >= 0x4000. See
       // beta-disk.ts.
       if (this.betaDisk.enabled) this.betaDisk.checkPage(this.cpu.pc, this.memory);
-
-      // Currah µSpeech: an opcode fetch at 0x0038 (the IM 1 interrupt routine, or
-      // the ROM's own JP 0038) flips its ROM in or out AFTER that fetch, so the
-      // toggle is applied once the instruction has run. See currah-uspeech.ts.
-      const uspeechToggle = this.cpu.pc === USPEECH_TOGGLE_ADDR && this.currah.togglesAt(USPEECH_TOGGLE_ADDR);
 
       // One-shot auto-boot trap (software-library play): the ROM has reached its
       // menu / 48K editor key-wait loop, so queue the loader keystrokes and
@@ -1277,8 +1293,10 @@ export class Spectrum extends Z80MachineBase implements Machine {
           this.tape.paused = false;
           this.tape.startPlayback();
         }
+        const read = tapeBytesRead(this.cpu.de);
         if (trapTapeLoad(this.cpu, this.tape)) {
-          this.tape.skipBlock(); // advance player past the consumed block
+          this.tape.skipBlock(read); // play on from what the ROM left unread
+          this.resetTapeAdvance();   // from this T-state, not from the last poll
           trapHandled = true;
         }
         // Trap declined → fall through to normal CPU step so the real ROM
@@ -1332,8 +1350,6 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // IF1 page-out: now that the RET at 0x0700 has executed (fetched from the
       // IF1 ROM), map the IF1 ROM back out so the return lands in normal memory.
       if (if1PageOut) this.interface1.pageOut(this.memory);
-
-      if (uspeechToggle) this.currah.toggle(this.memory, this.hasSlot0Overlay);
 
       // Clear EI delay one instruction after EI set it, for the trapHandled /
       // halted fast paths that bypass core.ts's step() (see the comment at

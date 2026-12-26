@@ -275,7 +275,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
-    this.cpu.reset();
+    this.cpu.powerOn();
     this.cpu.im = 2;              // the Einstein runs in interrupt mode 2
     this.ay.reset();
     this.fdc.reset();

@@ -39,6 +39,9 @@ export function newCpu(): Harness {
   cpu.write8 = (a, v) => { mem[a & 0xFFFF] = v & 0xFF; };
   cpu.portInHandler = (port) => { portReads.push(port); return ports.get(port & 0xFFFF) ?? 0xFF; };
   cpu.portOutHandler = (port, val) => { portWrites.push({ port, val }); ports.set(port & 0xFFFF, val & 0xFF); };
+  // Known values, not the power-on FFFF: a test sets only the registers it uses.
+  cpu.af = cpu.bc = cpu.de = cpu.hl = cpu.ix = cpu.iy = 0;
+  cpu.a_ = cpu.f_ = cpu.b_ = cpu.c_ = cpu.d_ = cpu.e_ = cpu.h_ = cpu.l_ = 0;
   cpu.pc = 0;
   cpu.sp = 0xFFFF;
   return { cpu, mem, ports, portReads, portWrites };

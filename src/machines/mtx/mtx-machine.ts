@@ -268,7 +268,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
-    this.cpu.reset();
+    this.cpu.powerOn();
     this.memory.reset();
     this.vdp.reset();
     this.ctc.reset();

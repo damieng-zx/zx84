@@ -178,7 +178,7 @@ function extractDataBlock(
   usedBits: number,
   source: DataBlock['source'],
 ): DataBlock | null {
-  if (raw.length < 2) return null;
+  if (raw.length === 0) return null;   // one byte is a flag alone: it still plays
   return {
     kind: 'data',
     flag: raw[0],

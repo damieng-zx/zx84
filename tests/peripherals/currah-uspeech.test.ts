@@ -2,17 +2,20 @@
  * Currah µSpeech — paging latch, memory-mapped SP0256 interface and sample clock.
  *
  * Documented behaviour (Currah µSpeech ROM disassembly + the unit's address decode):
- *   • an opcode fetch at 0x0038 toggles the unit's 2 KB ROM in and out of
- *     0x0000-0x3FFF; the flip lands after that fetch;
+ *   • any access to 0x0038 — fetch, read, write, IN, OUT — toggles the unit's
+ *     2 KB ROM in and out of 0x0000-0x3FFF; the flip lands after that access;
  *   • 0x0000-0x07FF is the ROM, mirrored at 0x0800-0x0FFF;
  *   • 0x1000 reads with bit 0 set while the SP0256 is busy (LRQ deasserted) and
  *     takes an allophone number (bits 0-5) on writes;
- *   • 0x3000 / 0x3001 select the low / high pitch.
+ *   • writes to 0x3000-0x3FFF select the low (even) or high (odd) pitch;
+ *   • the registers answer port cycles as well as memory ones.
+ * The access kinds and mirrors are T. Busse's measurements of a real unit.
  */
 
 import { describe, it, expect } from 'vitest';
-import { CurrahUSpeech, USPEECH_TOGGLE_ADDR } from '@/machines/spectrum/peripherals/currah-uspeech.ts';
+import { CurrahUSpeech } from '@/machines/spectrum/peripherals/currah-uspeech.ts';
 import { SpectrumMemory } from '@/machines/spectrum/memory.ts';
+import { Spectrum } from '@/machines/spectrum/spectrum.ts';
 
 /** A 2 KB µSpeech ROM whose byte at offset n is (n & 0xFF) ^ 0x5A, so mirrors are visible. */
 function patternRom(): Uint8Array {
@@ -30,18 +33,15 @@ function setup(): { u: CurrahUSpeech; mem: SpectrumMemory } {
 }
 
 describe('currah µSpeech — paging latch', () => {
-  it('toggles only on a fetch at 0x0038, and only when fitted with its ROM', () => {
-    const { u } = setup();
-    expect(USPEECH_TOGGLE_ADDR).toBe(0x0038);
-    expect(u.togglesAt(0x0038)).toBe(true);
-    expect(u.togglesAt(0x0037)).toBe(false);
-    expect(u.togglesAt(0x0039)).toBe(false);
-    expect(u.togglesAt(0x0066)).toBe(false);
+  it('does not toggle unless it is fitted and has its ROM', () => {
+    const { u, mem } = setup();
     u.enabled = false;
-    expect(u.togglesAt(0x0038)).toBe(false);
+    u.toggle(mem, false);
+    expect(u.pagedIn).toBe(false);
     const bare = new CurrahUSpeech();
     bare.enabled = true;                       // no ROM image loaded
-    expect(bare.togglesAt(0x0038)).toBe(false);
+    bare.toggle(mem, false);
+    expect(bare.pagedIn).toBe(false);
   });
 
   it('maps its ROM at 0x0000 and mirrors it at 0x0800', () => {
@@ -152,10 +152,14 @@ describe('currah µSpeech — SP0256 interface at 0x1000', () => {
     expect(u.highPitch).toBe(true);
     u.write(0x3000, 0x00, mem);
     expect(u.highPitch).toBe(false);
-    u.write(0x3002, 0x00, mem);      // not a pitch address
-    u.write(0x3001, 0x00, mem);
-    u.write(0x3002, 0x00, mem);
+    // Mirrored through the page, on bit 0 alone; 0x2000 and 0x1000 are not in it.
+    u.write(0x3ABD, 0x00, mem);
     expect(u.highPitch).toBe(true);
+    u.write(0x2000, 0x00, mem);
+    u.write(0x1000, 0x00, mem);
+    expect(u.highPitch).toBe(true);
+    u.write(0x3FFE, 0xFF, mem);
+    expect(u.highPitch).toBe(false);
   });
 });
 
@@ -164,5 +168,109 @@ describe('currah µSpeech — output', () => {
     const { u, mem } = setup();
     u.configure(3_500_000, 44100);
     for (let i = 0; i < 100; i++) { u.advance(80, mem); expect(u.generateSampleMono()).toBe(0); }
+  });
+});
+
+describe('currah µSpeech — on a running Spectrum\'s bus', () => {
+  /** A 48K with the unit fitted and a program at 0x8000. The Spectrum ROM is all
+   *  NOPs except for a C9 at 0x0038. */
+  function fitted(...program: number[]): Spectrum {
+    const s = new Spectrum('zx48k', null);
+    const rom = new Uint8Array(16384);
+    rom[0x0038] = 0xC9;
+    s.loadROM(rom);
+    s.currah.enabled = true;
+    s.currah.loadROM(patternRom());
+    program.forEach((b, i) => s.memory.writeByte(0x8000 + i, b));
+    s.cpu.pc = 0x8000;
+    s.cpu.sp = 0xFF00;
+    return s;
+  }
+  const UNIT_38 = 0x38 ^ 0x5A;                 // what the unit's own ROM holds at 0x0038
+
+  it('LD A,(0038) toggles after the read, so it reads the ROM that was there', () => {
+    const s = fitted(0x3A, 0x38, 0x00, 0x3A, 0x38, 0x00);
+    s.cpu.step();
+    expect([s.cpu.a, s.currah.pagedIn]).toEqual([0xC9, true]);
+    s.cpu.step();
+    expect([s.cpu.a, s.currah.pagedIn]).toEqual([UNIT_38, false]);
+  });
+
+  it('LD (0038),A, IN and OUT toggle too, whatever the value', () => {
+    // LD BC,0038 ; LD (0038),A ; IN A,(C) ; OUT (C),A ; IN A,(C)
+    const s = fitted(0x01, 0x38, 0x00, 0x32, 0x38, 0x00, 0xED, 0x78, 0xED, 0x79, 0xED, 0x78);
+    const seen = [0, 0, 0, 0, 0].map(() => { s.cpu.step(); return s.currah.pagedIn; });
+    expect(seen).toEqual([false, true, false, true, false]);
+  });
+
+  it('the opcode fetch at 0x0038 toggles once', () => {
+    const s = fitted(0xCD, 0x38, 0x00);        // CALL 0038, a RET
+    s.cpu.step();
+    expect(s.currah.pagedIn).toBe(false);
+    s.cpu.step();
+    expect([s.currah.pagedIn, s.cpu.pc]).toEqual([true, 0x8003]);
+  });
+
+  it('its neighbours do not toggle: 0037, 0039, port 0138', () => {
+    // LD A,(0037) ; LD A,(0039) ; LD BC,0138 ; IN A,(C)
+    const s = fitted(0x3A, 0x37, 0x00, 0x3A, 0x39, 0x00, 0x01, 0x38, 0x01, 0xED, 0x78);
+    for (let i = 0; i < 4; i++) s.cpu.step();
+    expect(s.currah.pagedIn).toBe(false);
+  });
+
+  it('OUT to 1xxx speaks, IN from it gives the busy bit, and OUT to 3xxx sets the pitch', () => {
+    const s = fitted();
+    const { cpu, currah } = s;
+    cpu.portOut(0x1001, 0x05);                 // not paged in: nobody listens
+    expect(currah.accepted).toBe(0);
+    cpu.read8(0x0038);
+    expect(cpu.portIn(0x1000) & 1).toBe(0);
+    cpu.portOut(0x1ABD, 0x05);
+    expect(currah.lastCommand).toBe(0x05);
+    expect(cpu.portIn(0x1000) & 1).toBe(1);
+    cpu.portOut(0x3FFF, 0);
+    expect(currah.highPitch).toBe(true);
+    cpu.portIn(0x3000);                        // reads there do nothing
+    cpu.read8(0x3000);
+    expect(currah.highPitch).toBe(true);
+    cpu.portOut(0x3000, 0);
+    expect(currah.highPitch).toBe(false);
+  });
+
+  it('taking the unit off gives the CPU its own bus back', () => {
+    const s = fitted();
+    s.currah.enabled = false;
+    s.cpu.read8(0x0038);
+    s.cpu.portIn(0x0038);
+    expect(s.currah.pagedIn).toBe(false);
+    s.currah.enabled = true;
+    s.cpu.read8(0x0038);
+    expect(s.currah.pagedIn).toBe(true);
+  });
+});
+
+/* Both units want the IM 1 routine: the µSpeech from 0x0038, the +D at 0x003A.
+ * The µSpeech ROM hands back with a JP 0038, whose fetch pages it out. */
+describe('currah µSpeech — sharing the interrupt routine with a +D', () => {
+  it('the +D stays out until the µSpeech has handed back, then pages in', () => {
+    const s = new Spectrum('zx48k', null);
+    s.loadROM(new Uint8Array(0x4000));          // NOPs
+    const speech = new Uint8Array(2048);
+    speech.set([0xC3, 0x38, 0x00], 0x3B);       // 003B: JP 0038
+    s.currah.loadROM(speech);
+    s.currah.enabled = true;
+    s.mgtPlusD.loadROM(new Uint8Array(0x2000));
+    s.mgtPlusD.enabled = true;
+    s.reset();
+    s.mgtPlusD.pageOut(s.memory);               // it holds slot 0 from reset
+    s.cpu.pc = 0x0038;
+
+    const at3B: string[] = [];
+    s.onTrap = (pc) => {
+      if (pc === 0x003B) at3B.push(s.currah.pagedIn ? 'uspeech' : s.mgtPlusD.pagedIn ? '+D' : 'spectrum');
+      return false;
+    };
+    s.tick();
+    expect(at3B.slice(0, 2)).toEqual(['uspeech', '+D']);
   });
 });

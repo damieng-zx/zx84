@@ -132,27 +132,23 @@ export class Z80 {
     this.portOutHandler = null;
     this.portInHandler = null;
     this.trapHandler = null;
+    this.powerOn();
+  }
+
+  /** Power applied: every general register comes up as FFFF, then the reset a
+   *  machine's power-on circuit gives. Measured on a real Spectrum by the "Z80
+   *  Initial Condition Retriever" ROM (Rodríguez Jódar, 2011). */
+  powerOn(): void {
+    this.af = this.bc = this.de = this.hl = 0xFFFF;
+    this.a_ = this.f_ = this.b_ = this.c_ = 0xFF;
+    this.d_ = this.e_ = this.h_ = this.l_ = 0xFF;
+    this.ix = this.iy = this.sp = 0xFFFF;
     this.reset();
   }
 
+  /** The RESET pin: PC, I and R go to 0, interrupts are off in IM 0. The other
+   *  registers, SP included, keep what they held (same ROM, after a reset). */
   reset(): void {
-    this.a = 0; this.f = 0;
-    this.b = 0; this.c = 0;
-    this.d = 0; this.e = 0;
-    this.h = 0; this.l = 0;
-
-    this.a_ = 0; this.f_ = 0;
-    this.b_ = 0; this.c_ = 0;
-    this.d_ = 0; this.e_ = 0;
-    this.h_ = 0; this.l_ = 0;
-
-    this.ix = 0;
-    this.iy = 0;
-
-    // RESET leaves SP undefined on real silicon, but the universal power-on
-    // convention (and FUSE) is 0xFFFF — some test ROMs assume it. (AF/AF' are
-    // 0xFFFF on real power-on too; left at 0 here for now.)
-    this.sp = 0xFFFF;
     this.pc = 0;
     this.i = 0;
     this.r = 0;

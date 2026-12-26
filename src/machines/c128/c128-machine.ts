@@ -655,7 +655,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.memory.pinsChanged();
     this.memory.mmu.displayKeyUp = !this.keyboard.display80;
     this.cpu.reset();
-    this.z80.reset();
+    this.z80.powerOn();
     // The cartridge starts over with the clock it keeps time by.
     this.memory.resetCartridge();
     this.iec.reset();

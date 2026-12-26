@@ -3,6 +3,10 @@ import { ddfdUsesHL } from './tables.ts';
 import { contendN } from './contention.ts';
 import { signed8 } from '@/utils/signed.ts';
 
+/** The most prefix bytes one step() runs through: far past any real chain, and
+ *  still only a few hundred T-states. */
+const MAX_CHAIN = 64;
+
 /**
  * Consume a chain of redundant DD/FD prefix bytes iteratively rather than by
  * recursing (executeDD calling executeDD, or executeDD/executeFD calling
@@ -12,13 +16,23 @@ import { signed8 } from '@/utils/signed.ts';
  * byte costs its own 4T M1 cycle exactly as a real recursive fetch would;
  * only the LAST prefix before a non-prefix opcode determines IX vs IY.
  *
+ * A chain has no end if every byte of memory is a prefix, so step() takes at
+ * most MAX_CHAIN of them and then hands back to the machine. It stops in front
+ * of a prefix, which it has not yet run: only the last prefix of a chain counts,
+ * so starting again from there loses nothing. No interrupt is taken inside a
+ * chain (the Z80 samples INT at the end of an instruction), so the stop blocks
+ * INT the way EI does; a program that never leaves the chain never sees one.
+ *
  * Returns the final opcode byte and which register won (false=IX/DD,
- * true=IY/FD), or null if the chain ended in a CB-suffixed instruction —
- * fully executed by this helper, since DDCB/FDCB fetch their own d/opcode
- * bytes and don't fit the {op, useIY} shape.
+ * true=IY/FD), or null if there is nothing left to run: the chain ended in a
+ * CB-suffixed instruction — fully executed by this helper, since DDCB/FDCB
+ * fetch their own d/opcode bytes and don't fit the {op, useIY} shape — or it
+ * stopped part-way.
  */
 Z80.prototype._resolveDdFdChain = function (this: Z80, useIY: boolean): { op: number; useIY: boolean } | null {
-  for (;;) {
+  for (let left = MAX_CHAIN; ; left--) {
+    const t = this.tStates;
+    const r = this.r;
     // Inlined fetch8 (+3T M1 read)
     const op = this.read8(this.pc);
     this.pc = (this.pc + 1) & 0xFFFF;
@@ -31,9 +45,18 @@ Z80.prototype._resolveDdFdChain = function (this: Z80, useIY: boolean): { op: nu
       if (useIY) this.executeFDCB(); else this.executeDDCB();
       return null;
     }
-    if (op === 0xDD) { useIY = false; continue; }
-    if (op === 0xFD) { useIY = true; continue; }
-    return { op, useIY };
+    if (op !== 0xDD && op !== 0xFD) return { op, useIY };
+    if (left === 0) {
+      // Take this fetch back; the next step() makes it again.
+      this.pc = (this.pc - 1) & 0xFFFF;
+      this.tStates = t;
+      this.r = r;
+      this.fetches--;
+      this.eiDelay = true;
+      this._qReg = this._prevQ;   // the chain is still one instruction to SCF/CCF
+      return null;
+    }
+    useIY = op === 0xFD;
   }
 };
 

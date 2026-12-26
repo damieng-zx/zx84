@@ -386,7 +386,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
-    this.cpu.reset();
+    this.cpu.powerOn();
     // The MSX runs in interrupt mode 1 (VDP INT → RST 38h). Z80.reset() already
     // defaults im=1, so — unlike the Einstein — we must NOT force im=2 here.
     this.ay.reset();
