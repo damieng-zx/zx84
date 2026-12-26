@@ -123,7 +123,7 @@ ZIP archives are unpacked; the first loadable entry is mounted, with a picker wh
 | Trace | ✅ | Full and port-I/O modes, of whichever CPU is running |
 | Beam debugging | ✅ | `beam_log`, `interrupt_log` and `run` with `until_line`: 312 lines × 63 cycles per frame |
 | Screen OCR / TEXT overlay | ✅ | Both screens. The 40-column screen is read from the VIC-IIe's video matrix as on the 64, matching glyphs against the 128's own 4K set (the 64's in C64 mode). The 80-column screen is read from VDC RAM against the font the KERNAL copied there, with the cell size its registers give rather than an assumed 8 × 8, and the attribute bits (alternate set, reverse, inverse glyphs). A glyph is matched by its shape against the character ROM's 128 set, so CP/M's font (lower case at the ASCII codes) reads as well as the KERNAL's. Bitmap modes read as nothing |
-| BASIC Listing / Variables panes | ✗ | BASIC 7.0's token table and variable layout are not written yet, so both panes sit at "(no BASIC program)" in every mode. The 64's BASIC V2 parser does not apply to BASIC 7.0 |
+| BASIC Listing / Variables panes | ✅ | BASIC 7.0 in C128 mode: the program from block 0 with the BASIC ROM's own keyword table (its `$CE` and `$FE` two-byte tokens included), and from block 1 the simple variables and arrays, with the FOR, GOSUB and DO frames in progress. In C64 mode, the 64's BASIC V2 |
 | Machine-specific panes | ✅ | Memory map (the MMU's map, RAM block, common RAM, page relocation, the VIC-IIe bank, the display chip), Memory regions (all six ROMs, colour RAM, VDC RAM), Tape, Drives, Joystick, Mouse, ROM / Carts, Keyboard, Hardware. Microdrive, system-variable and font panes are hidden |
 | MCP tools | ✅ | The generic tools (`registers`, `step`, `disassemble`, `memory`, `trace`, `beam_log`, `ocr`, `screenshot`, `type`, `key`, `load`, `eject`) plus `chip_state` (`vic`, `vdc`, `sid`, `cia1`, `cia2`, `mmu`, `drive` with a drive fitted) and the shared Commodore tools: `c64sid` and `c64drive` work on a 128, `load` takes `.d71`/`.d81`/`.c128state`, and `type` enters the character the key makes, as on the 64 |
 
@@ -145,7 +145,6 @@ ZIP archives are unpacked; the first loadable entry is mounted, with a picker wh
 - **Gmod2-C128** (512K flash and an EEPROM), the Partner 128's VDC snoop and freeze logic, and a media slot for the internal function ROM socket.
 - **VDC interlace**, the display-enable window (R34/R35), the light pen, and a block operation's timing.
 - The Z80's DMA and bus holds by bad lines, and the 1571's MFM mode (so CP/M disks in 1571 format).
-- **BASIC 7.0's detokenised listing and variables**: the panes are shown but stay empty, because the 128 has no parser of its own yet and BASIC 7.0's tokens are not BASIC V2's.
 - The 6567R56A and other NTSC VIC-II revisions, and the 128DCR's other differences (6526A, 8580, the combined KERNAL).
 - User port, RS-232, printer, the 1902/1084 monitor details, paddles and other analogue devices beyond the 1351 mouse, and REU/GeoRAM.
 - Other drives: the 1541-II, 1570 and 1571CR, the IEEE-488 drives and third-party ones; `.x64`/`.g71`, and device numbers changed in software.
