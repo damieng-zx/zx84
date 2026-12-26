@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { isTd0, parseTd0, lzhufDecode, td0Crc } from '@/media/floppy/td0.ts';
+import { isTd0, parseTd0, td0Crc } from '@/media/floppy/td0.ts';
+import { decompressTd0 } from '@/media/floppy/td0-compression.ts';
 import { parseFloppyImage } from '@/media/floppy/hfe.ts';
 import { parsePlusDMedia, parseBetaMedia } from '@/media/floppy/addon-images.ts';
 
 // ── Synthetic TD0 builder ───────────────────────────────────────────────────
 //
-// Teledisk's own encoder is not reimplemented here, so these build the plain
-// 'TD' variant byte by byte — enough to drive every part of the parser except
-// the decompressor, which is covered separately against a real captured image.
+// These build the plain 'TD' variant byte by byte. The compressed 'td' variant
+// is made from it by the compressor further down.
 
 interface SectorSpec {
   c?: number; h?: number; r: number; n?: number;
@@ -133,9 +133,94 @@ describe('td0Crc', () => {
   });
 });
 
-// ── LZHUF ───────────────────────────────────────────────────────────────────
+// ── Advanced compression ────────────────────────────────────────────────────
 
-describe('lzhufDecode', () => {
+/** A plain byte, or a copy of `length` bytes from `distance` back. */
+type Token = number | { length: number; distance: number };
+
+interface CodeNode { weight: number; symbol: number; children: CodeNode[]; parent?: CodeNode }
+
+/**
+ * A compressor for the tests, by the steps in Vitter's paper rather than the
+ * combined ones the decompressor takes: Huffman's algorithm on a sorted list,
+ * then FGK's two phases, exchanging all the way up before adding any weight.
+ */
+function compress(tokens: readonly Token[]): Uint8Array {
+  let nodes: CodeNode[] = [];     // in Vitter's numbering, lightest first
+  const huffman = (list: CodeNode[]): void => {
+    nodes = [];
+    while (list.length > 1) {
+      const children = list.splice(0, 2);
+      nodes.push(...children);
+      const parent: CodeNode = { weight: children[0].weight + children[1].weight, symbol: -1, children };
+      for (const child of children) child.parent = parent;
+      const heavier = list.findIndex(n => n.weight > parent.weight);
+      list.splice(heavier < 0 ? list.length : heavier, 0, parent);
+    }
+    nodes.push(list[0]);
+    list[0].parent = undefined;
+  };
+  huffman(Array.from({ length: 314 }, (_, symbol) => ({ weight: 1, symbol, children: [] })));
+  const leaves = [...nodes].filter(n => n.symbol >= 0).sort((x, y) => x.symbol - y.symbol);
+
+  const bits: number[] = [];
+  const put = (value: number, length: number): void => {
+    for (let i = length - 1; i >= 0; i--) bits.push((value >> i) & 1);
+  };
+  const putSymbol = (symbol: number): void => {
+    const leaf = leaves[symbol];
+    const code: number[] = [];
+    for (let n = leaf; n.parent; n = n.parent) code.unshift(n.parent.children.indexOf(n));
+    bits.push(...code);
+
+    if (nodes[nodes.length - 1].weight === 32768) {
+      const left = nodes.filter(n => n.symbol >= 0);
+      for (const n of left) n.weight = (n.weight + 1) >> 1;
+      huffman(left);
+    }
+    for (let n: CodeNode | undefined = leaf; n; n = n.parent) {
+      const from = nodes.indexOf(n);
+      const to = nodes.map(m => m.weight).lastIndexOf(n.weight);
+      if (from === to) continue;
+      const other = nodes[to], p = n.parent!, q = other.parent!;
+      const pi = p.children.indexOf(n), qi = q.children.indexOf(other);
+      p.children[pi] = other; q.children[qi] = n;
+      other.parent = p; n.parent = q;
+      nodes[from] = other; nodes[to] = n;
+    }
+    for (let n: CodeNode | undefined = leaf; n; n = n.parent) n.weight++;
+  };
+  // The distance code, as [codes of this length, length, first code].
+  const distanceCodes = [
+    [1, 3, 0b000], [3, 4, 0b0010], [8, 5, 0b01010], [12, 6, 0b100100], [24, 7, 0b1100000], [16, 8, 0b11110000],
+  ];
+
+  for (const token of tokens) {
+    if (typeof token === 'number') { putSymbol(token); continue; }
+    putSymbol(256 + token.length - 3);
+    let top = (token.distance - 1) >> 6;
+    for (const [count, length, first] of distanceCodes) {
+      if (top < count) { put(first + top, length); break; }
+      top -= count;
+    }
+    put((token.distance - 1) & 63, 6);
+  }
+  const out = new Uint8Array(Math.ceil(bits.length / 8));
+  bits.forEach((bit, i) => { out[i >> 3] |= bit << (7 - (i & 7)); });
+  return out;
+}
+
+/** What the tokens stand for, with 4096 spaces before the start. */
+function expand(tokens: readonly Token[]): number[] {
+  const out: number[] = new Array(4096).fill(0x20);
+  for (const token of tokens) {
+    if (typeof token === 'number') out.push(token);
+    else for (let i = 0; i < token.length; i++) out.push(out[out.length - token.distance]);
+  }
+  return out.slice(4096);
+}
+
+describe('decompressTd0', () => {
   // The opening 128 compressed bytes of a real Teledisk 2.1 image (an Amstrad
   // PCW CP/M-3 boot disc). Decoding stops when the input runs out, so a prefix
   // of the stream decodes to a prefix of the output — which keeps the fixture
@@ -150,8 +235,8 @@ describe('lzhufDecode', () => {
     return Uint8Array.from(bin, ch => ch.charCodeAt(0));
   }
 
-  it('decodes a real Teledisk LZHUF stream', () => {
-    const out = lzhufDecode(fromBase64(SLICE));
+  it('decodes the start of a real Teledisk image', () => {
+    const out = decompressTd0(fromBase64(SLICE));
 
     // What the stream opens with is the image's comment block: a CRC, the
     // text length, a six-byte timestamp, then the text itself.
@@ -163,9 +248,78 @@ describe('lzhufDecode', () => {
   });
 
   it('stops cleanly at the end of the input rather than looping', () => {
-    const out = lzhufDecode(fromBase64(SLICE));
+    const out = decompressTd0(fromBase64(SLICE));
     expect(out.length).toBeGreaterThan(64);
     expect(out.length).toBeLessThan(4096);
+  });
+
+  // Worked by hand. All 314 symbols start with a weight of 1, so Huffman's
+  // algorithm pairs them in order: node n's parent is node 314 + n/2, and the
+  // odd one of a pair is the 1 branch. The root is node 626.
+  it('starts from the tree of 314 equal symbols', () => {
+    // 'A': nodes 65, 346, 487, 557, 592, 610, 619, 623, 625 = 1 1100 1101.
+    expect([...decompressTd0(Uint8Array.of(0xE6, 0x80))]).toEqual([0x41]);
+    // 200: nodes 200, 414, 521, 574, 601, 614, 621, 624 = 0101 0100.
+    expect([...decompressTd0(Uint8Array.of(0x54))]).toEqual([200]);
+  });
+
+  it('moves a symbol to the highest place of its weight when it is used', () => {
+    // 200 moves to where symbol 313 was: nodes 313, 470, 549, 588, 608, 618,
+    // 623, 625 = 1100 0101.
+    expect([...decompressTd0(Uint8Array.of(0x54, 0xC5))]).toEqual([200, 200]);
+  });
+
+  it('has 4096 spaces before the start for copies to reach', () => {
+    // Symbol 313 (copy 60) = 1100 0101, then the first distance, 000 000000,
+    // and the last, 11111111 111111.
+    expect([...decompressTd0(Uint8Array.of(0xC5, 0x00, 0x00))]).toEqual(new Array(60).fill(0x20));
+    expect([...decompressTd0(Uint8Array.of(0xC5, 0xFF, 0xFC))]).toEqual(new Array(60).fill(0x20));
+  });
+
+  it('gives nothing for a symbol that is cut short', () => {
+    expect(decompressTd0(new Uint8Array(0))).toHaveLength(0);
+    expect(decompressTd0(Uint8Array.of(0xE6))).toHaveLength(0);         // 8 of the 9 bits of 'A'
+    expect(decompressTd0(Uint8Array.of(0xC5, 0x00))).toHaveLength(0);   // a copy with no distance
+  });
+
+  it('reads every copy length and every distance code', () => {
+    const tokens: Token[] = Array.from({ length: 5000 }, (_, i) => (i * 31 + (i >> 3)) & 0xFF);
+    for (let length = 3; length <= 60; length++) tokens.push({ length, distance: length * 7 });
+    for (let distance = 1; distance <= 4096; distance += 21) tokens.push({ length: 5, distance });
+    tokens.push({ length: 60, distance: 4096 }, { length: 60, distance: 1 });
+    expect([...decompressTd0(compress(tokens))]).toEqual(expand(tokens));
+  });
+
+  it('halves the weights each time they reach 32768', () => {
+    // The weights start at 314, so they reach 32768 after 32,454 symbols, and
+    // about every 16,300 after that. Odd and even counts, some of them equal.
+    const tokens: Token[] = [];
+    for (let i = 0; i < 70_000; i++) tokens.push(i % 7 === 0 ? (i / 7) & 0xFF : (i * i) & 0x3F);
+    const out = decompressTd0(compress(tokens));
+    const wrong = tokens.findIndex((token, i) => out[i] !== token);
+    expect(wrong).toBe(-1);
+  });
+
+  it('reads the last symbol however few bits it has', () => {
+    // After 3000 of one byte its code is a single bit, so several share a byte.
+    for (let extra = 0; extra < 8; extra++) {
+      const tokens: Token[] = [...new Array(3000 + extra).fill(0x11), 0xFF];
+      const out = decompressTd0(compress(tokens));
+      expect(out[3000 + extra]).toBe(0xFF);
+    }
+    const run: Token[] = [0xFF, ...new Array(3000).fill(0x11)];
+    expect(decompressTd0(compress(run)).length).toBeGreaterThanOrEqual(run.length);
+  });
+
+  it('is applied to everything after the header of a td file', () => {
+    const plain = buildTd0([pcwTrack(0), pcwTrack(1, 0x40)], { comment: 'compressed' });
+    const head = plain.slice(0, 12);
+    head[0] = 0x74; head[1] = 0x64;
+    const crc = td0Crc(head.subarray(0, 10));
+    head[10] = crc & 0xFF; head[11] = crc >> 8;
+    const image = parseTd0(Uint8Array.of(...head, ...compress([...plain.subarray(12)])));
+    expect(image).toEqual(parseTd0(plain));
+    expect(image.tracks[1][0]!.sectors[8].data[511]).toBe(0x48);
   });
 });
 
