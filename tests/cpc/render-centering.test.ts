@@ -48,7 +48,7 @@ describe('Gate Array — horizontal centring', () => {
   });
 });
 
-describe('ASIC — horizontal centring composes with hscroll/extendBorder', () => {
+describe('ASIC — horizontal centring composes with scrollPixels/leftBorderExtended', () => {
   it('locked ASIC centres by width like the plain Gate Array', () => {
     const a = new TestAsic();            // locked at construction
     expect(a.startX(40)).toBe(64);
@@ -59,8 +59,8 @@ describe('ASIC — horizontal centring composes with hscroll/extendBorder', () =
     // CPCWiki "ASIC", SSCR: both act on the pixels inside the window.
     const a = new TestAsic();
     a.locked = false;
-    a.hscroll = 5;
-    a.extendBorder = true;
+    a.scrollPixels = 5;
+    a.leftBorderExtended = true;
     expect(a.startX(40)).toBe(64);
   });
 });
@@ -75,13 +75,13 @@ describe('ASIC soft scroll register (&6804) on the rendered line', () => {
   const PEN0 = 0xFF000010;
   const PEN1 = 0xFF000020;
 
-  function render(hscroll: number, extend: boolean, readVideo: (addr: number) => number): Uint32Array {
+  function render(scrollPixels: number, extend: boolean, readVideo: (addr: number) => number): Uint32Array {
     const a = new Asic();
     a.locked = false;
     a.asicPalette[0] = PEN0;
     a.asicPalette[1] = PEN1;
     a.asicPalette[16] = BORDER;
-    a.cpuWrite(0x2804, (extend ? 0x80 : 0) | hscroll);
+    a.cpuWrite(0x2804, (extend ? 0x80 : 0) | scrollPixels);
     a.write(0x80 | 0x02);                 // RMR: mode 2
     a.onHSync();                          // latch the mode
     const px = new Uint32Array(CPC_SCREEN_WIDTH * CPC_SCREEN_HEIGHT);

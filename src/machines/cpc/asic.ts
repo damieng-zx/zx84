@@ -44,14 +44,14 @@ import type { CrtcLine } from '@/cores/crtc-6845.ts';
  * FF 00 FF 77 … CD EE), so the ASIC would never unlock and every ASIC game
  * hangs waiting for it.
  */
-const LOCK_SEQUENCE: readonly number[] = [
+const UNLOCK_KEY: readonly number[] = [
   0xFF, 0x00, 0xFF, 0x77, 0xB3, 0x51, 0xA8, 0xD4,
   0x62, 0x39, 0x9C, 0x46, 0x2B, 0x15, 0x8A, 0xCD,
 ];
 
 /** The 17th byte's value, following the 16-byte key, that unlocks the ASIC.
  *  Any other value locks it — independent of the current lock state (see
- *  pokeLockSequence). */
+ *  snoopRegisterSelect). */
 const UNLOCK_BYTE = 0xEE;
 
 /** Mask selecting the top three bits — %101xxxxx = RMR2 escape in the GA
@@ -89,12 +89,12 @@ const ASIC_DMA_DCSR_OFFSET = 0x2C0F;        // &6C0F — DMA control/status
 /** One DMA sound channel as the debugger sees it. */
 export interface DmaDebug {
   readonly source: number;
-  readonly prescaler: number;
-  readonly pauseTicks: number;
-  readonly loops: number;
-  readonly loopAddr: number;
+  readonly pausePrescaler: number;
+  readonly pauseLeft: number;
+  readonly loopCounter: number;
+  readonly loopStart: number;
   readonly enabled: boolean;
-  readonly intPending: boolean;
+  readonly interruptPending: boolean;
 }
 
 /** Number of hardware sprites the ASIC renders (fixed in hardware). */
@@ -129,7 +129,7 @@ export class Asic extends GateArray {
 
   /** Current position in the unlock-sequence matcher (0..16). 16 means the
    *  full sequence has been seen and the next poke toggles lock state. */
-  private lockSeqPos = 0;
+  private unlockKeyPosition = 0;
 
   /**
    * The 16 KB ASIC register window that software sees at CPU &4000–&7FFF when
@@ -161,22 +161,25 @@ export class Asic extends GateArray {
   asicPageVisible = false;
 
   // ── Phase 3: sprites, scroll, split, raster IRQ ────────────────────────
+  // The register names in brackets are the ones in the "Arnold V" specification.
 
-  /** Programmable raster interrupt scanline (0 = legacy 52-line flyback). */
-  interruptSl = 0;
-  /** Scanline (from frame start) at which the CRTC's MA is force-loaded from
-   *  `splitAddr`. 0 disables the split. */
-  splitSl = 0;
-  /** Forced memory address for split-screen rendering. */
-  splitAddr = 0;
-  /** Horizontal soft scroll: delay of the display, in mode-2 pixels (0–15). */
-  hscroll = 0;
-  /** Sub-row vertical scroll, in scanlines (0–7). */
-  vscroll = 0;
-  /** When set, the border covers the first 16 px of each display line. */
-  extendBorder = false;
+  /** Programmable raster interrupt scan line (PRI, &6800). 0 = legacy 52-line
+   *  flyback. */
+  rasterInterruptLine = 0;
+  /** Screen split scan line (SPLT, &6801), from frame start, at which the
+   *  CRTC's MA is force-loaded from `splitStartAddress`. 0 disables the split. */
+  splitLine = 0;
+  /** Screen split secondary start address (SSA, &6802-&6803). */
+  splitStartAddress = 0;
+  /** Soft scroll control (SSCR, &6804) bits 3-0: horizontal delay of the
+   *  display, in mode-2 pixels (0–15). */
+  scrollPixels = 0;
+  /** SSCR bits 6-4: sub-row vertical scroll, in scanlines (0–7). */
+  scrollLines = 0;
+  /** SSCR bit 7: the border covers the first 16 px of each display line. */
+  leftBorderExtended = false;
   /** Top 5 bits of the IM 2 interrupt vector. Phase 5 (DMA) consumes this. */
-  interruptVector = 0xF8;
+  interruptVectorBase = 0xF8;
 
   /** Scanline counter from frame start, used by the raster IRQ + split. Reset
    *  in `beginFrame`. Separate from the inherited `rasterCount` (which wraps
@@ -184,24 +187,25 @@ export class Asic extends GateArray {
   private frameLine = 0;
 
   /** The CRTC's natural `maRow` captured at the split line, so the split region
-   *  can track the CRTC's address progression as an offset from `splitAddr`. */
-  private splitBaseMa = 0;
+   *  can track the CRTC's address progression as an offset from `splitStartAddress`. */
+  private splitCrtcAddress = 0;
 
   /** Byte-address offset for the current scanline's vertical soft scroll,
    *  computed by `applyScrollAndSplit` and consumed by `videoAddress`. Zero
-   *  whenever scroll doesn't apply (locked, vscroll=0, or a split line). */
-  private vscrollAddrOffset = 0;
+   *  whenever scroll doesn't apply (locked, scrollLines=0, or a split line). */
+  private scrollAddressOffset = 0;
 
   // ── Phase 5: DMA sound (3 channels feeding the AY-3-8912) ─────────────
-  /** Per-channel DMA state. Each channel executes one instruction per HSYNC
+  /** Per-channel DMA state: the source address (SAR), the pause prescaler
+   *  (PPR), and the counters the instructions work on. Each channel executes one instruction per HSYNC
    *  while enabled and not paused. Source addresses target base 64 KB RAM. */
   private readonly dma = [
-    { source: 0, prescaler: 0, pauseTicks: 0, loops: 0, loopAddr: 0, enabled: false, intPending: false },
-    { source: 0, prescaler: 0, pauseTicks: 0, loops: 0, loopAddr: 0, enabled: false, intPending: false },
-    { source: 0, prescaler: 0, pauseTicks: 0, loops: 0, loopAddr: 0, enabled: false, intPending: false },
+    { source: 0, pausePrescaler: 0, pauseLeft: 0, loopCounter: 0, loopStart: 0, enabled: false, interruptPending: false },
+    { source: 0, pausePrescaler: 0, pauseLeft: 0, loopCounter: 0, loopStart: 0, enabled: false, interruptPending: false },
+    { source: 0, pausePrescaler: 0, pauseLeft: 0, loopCounter: 0, loopStart: 0, enabled: false, interruptPending: false },
   ];
   /** Raster-interrupt pending bit, mirrored into DCSR bit 7 for the CPU. */
-  private rasterIntPending = false;
+  private rasterInterruptPending = false;
   /** Wired by the machine: read a 16-bit little-endian word from base 64 KB
    *  RAM (used by the DMA engine to fetch instructions). */
   readRam16: (addr: number) => number = () => 0;
@@ -264,7 +268,7 @@ export class Asic extends GateArray {
    * the regular CRTC select so both chips always see the byte.
    *
    * State machine:
-   *   - state 0..15: expect LOCK_SEQUENCE[state]. Match → advance. Mismatch
+   *   - state 0..15: expect UNLOCK_KEY[state]. Match → advance. Mismatch
    *     restarts, but if the byte itself matches SEQ[0] it counts as the new
    *     start of the sequence (otherwise a real byte 0 in the middle would
    *     force two writes to recover).
@@ -277,18 +281,18 @@ export class Asic extends GateArray {
    *     examining the 17th at all, so re-sending the key while unlocked
    *     always re-locked immediately regardless of what followed it.
    */
-  pokeLockSequence(val: number): void {
-    if (this.lockSeqPos >= LOCK_SEQUENCE.length) {
+  snoopRegisterSelect(val: number): void {
+    if (this.unlockKeyPosition >= UNLOCK_KEY.length) {
       this.setLocked(val !== UNLOCK_BYTE);
-      this.lockSeqPos = 0;
+      this.unlockKeyPosition = 0;
       return;
     }
-    if (val === LOCK_SEQUENCE[this.lockSeqPos]) {
-      this.lockSeqPos++;
+    if (val === UNLOCK_KEY[this.unlockKeyPosition]) {
+      this.unlockKeyPosition++;
       return;
     }
     // Mismatch: restart, but credit this byte if it itself matches SEQ[0].
-    this.lockSeqPos = (val === LOCK_SEQUENCE[0]) ? 1 : 0;
+    this.unlockKeyPosition = (val === UNLOCK_KEY[0]) ? 1 : 0;
   }
 
   /** Centralised lock-state mutator — leaves room for side-effects (clearing
@@ -321,28 +325,28 @@ export class Asic extends GateArray {
     // Phase 3 control registers — each is a single byte with side-effects.
     switch (offset) {
       case ASIC_RASTER_IRQ_OFFSET:
-        this.interruptSl = val & 0xFF;
+        this.rasterInterruptLine = val & 0xFF;
         return;
       case ASIC_SPLIT_SCANLINE_OFFSET:
-        this.splitSl = val & 0xFF;
+        this.splitLine = val & 0xFF;
         // Nothing else happens on the write. The register is only an input to
         // the ASIC's comparison with the CRTC's row and raster counters, and
         // may be rewritten at any time (cpctech, "Furthur ASIC Information",
         // "Screen Split").
         return;
       case ASIC_SPLIT_ADDR_HI_OFFSET:
-        this.splitAddr = (this.splitAddr & 0x00FF) | ((val & 0x3F) << 8);
+        this.splitStartAddress = (this.splitStartAddress & 0x00FF) | ((val & 0x3F) << 8);
         return;
       case ASIC_SPLIT_ADDR_LO_OFFSET:
-        this.splitAddr = (this.splitAddr & 0xFF00) | (val & 0xFF);
+        this.splitStartAddress = (this.splitStartAddress & 0xFF00) | (val & 0xFF);
         return;
       case ASIC_SCROLL_OFFSET:
-        this.extendBorder = (val & 0x80) !== 0;
-        this.vscroll = (val >>> 4) & 0x07;
-        this.hscroll = val & 0x0F;
+        this.leftBorderExtended = (val & 0x80) !== 0;
+        this.scrollLines = (val >>> 4) & 0x07;
+        this.scrollPixels = val & 0x0F;
         return;
       case ASIC_VECTOR_OFFSET:
-        this.interruptVector = val & 0xF8;
+        this.interruptVectorBase = val & 0xF8;
         return;
     }
 
@@ -354,7 +358,7 @@ export class Asic extends GateArray {
       const ch = this.dma[chan];
       if (field === 0) ch.source = (ch.source & 0xFF00) | (val & 0xFF);
       else if (field === 1) ch.source = (ch.source & 0x00FF) | ((val & 0xFF) << 8);
-      else if (field === 2) ch.prescaler = val & 0xFF;
+      else if (field === 2) ch.pausePrescaler = val & 0xFF;
       return;
     }
 
@@ -369,9 +373,9 @@ export class Asic extends GateArray {
         this.dma[c].enabled = (val & (1 << c)) !== 0;
       }
       for (let c = 0; c < 3; c++) {
-        if (val & (1 << (4 + c))) this.dma[c].intPending = false;
+        if (val & (1 << (4 + c))) this.dma[c].interruptPending = false;
       }
-      if (val & 0x80) this.rasterIntPending = false;
+      if (val & 0x80) this.rasterInterruptPending = false;
       this.writeDcsr();
       return;
     }
@@ -392,13 +396,13 @@ export class Asic extends GateArray {
   }
 
   /** The three DMA channels and the raster interrupt, for the debugger. */
-  debugDma(): { readonly channels: readonly DmaDebug[]; readonly rasterIntPending: boolean } {
+  debugDma(): { readonly channels: readonly DmaDebug[]; readonly rasterInterruptPending: boolean } {
     return {
       channels: this.dma.map(c => ({
-        source: c.source, prescaler: c.prescaler, pauseTicks: c.pauseTicks,
-        loops: c.loops, loopAddr: c.loopAddr, enabled: c.enabled, intPending: c.intPending,
+        source: c.source, pausePrescaler: c.pausePrescaler, pauseLeft: c.pauseLeft,
+        loopCounter: c.loopCounter, loopStart: c.loopStart, enabled: c.enabled, interruptPending: c.interruptPending,
       })),
-      rasterIntPending: this.rasterIntPending,
+      rasterInterruptPending: this.rasterInterruptPending,
     };
   }
 
@@ -408,9 +412,9 @@ export class Asic extends GateArray {
     let v = 0;
     for (let c = 0; c < 3; c++) {
       if (this.dma[c].enabled) v |= 1 << c;
-      if (this.dma[c].intPending) v |= 1 << (4 + c);
+      if (this.dma[c].interruptPending) v |= 1 << (4 + c);
     }
-    if (this.rasterIntPending) v |= 0x80;
+    if (this.rasterInterruptPending) v |= 0x80;
     this.registerPage[ASIC_DMA_DCSR_OFFSET] = v;
   }
 
@@ -432,12 +436,12 @@ export class Asic extends GateArray {
    * The prescaler would divide the tick rate further on real hardware;
    * Phase 5 leaves it unused (treat each tick as one HSYNC).
    */
-  dmaCycle(): void {
+  stepDma(): void {
     if (this.locked) return;
     for (let chanIdx = 0; chanIdx < this.dma.length; chanIdx++) {
       const ch = this.dma[chanIdx];
       if (!ch.enabled) continue;
-      if (ch.pauseTicks > 0) { ch.pauseTicks--; continue; }
+      if (ch.pauseLeft > 0) { ch.pauseLeft--; continue; }
       const instr = this.readRam16(ch.source & 0xFFFF);
       ch.source = (ch.source + 2) & 0xFFFF;
       // Mirror the advanced source back into the register page so software
@@ -451,7 +455,7 @@ export class Asic extends GateArray {
 
   /** Decode and execute one DMA instruction. Top 4 bits (15:12) select the
    *  opcode class; sub-bits within each class select the specific operation. */
-  private executeDma(ch: { source: number; prescaler: number; pauseTicks: number; loops: number; loopAddr: number; enabled: boolean; intPending: boolean; }, instr: number): void {
+  private executeDma(ch: { source: number; pausePrescaler: number; pauseLeft: number; loopCounter: number; loopStart: number; enabled: boolean; interruptPending: boolean; }, instr: number): void {
     switch ((instr >>> 12) & 0x0F) {
       case 0x0:
         // LOAD R,DD — write data byte DD to PSG register R.
@@ -461,22 +465,22 @@ export class Asic extends GateArray {
         // PAUSE N — stall the channel for N × (PPR+1) HSYNC periods, where
         // PPR is the channel's own prescaler register (0-255). N is a
         // 12-bit count (bits 11:0); PAUSE 0 is treated as a NOP.
-        ch.pauseTicks = (instr & 0x0FFF) * (ch.prescaler + 1);
+        ch.pauseLeft = (instr & 0x0FFF) * (ch.pausePrescaler + 1);
         return;
       case 0x2:
         // REPEAT N — set loop counter to N and mark the next instruction
         // as the loop body. N is an 11-bit count (bits 10:0).
-        ch.loops = instr & 0x07FF;
-        ch.loopAddr = ch.source;
+        ch.loopCounter = instr & 0x07FF;
+        ch.loopStart = ch.source;
         return;
       case 0x4:
         // Control group (NOP / LOOP / INT / STOP). Sub-bits can be OR'd.
         if (instr & 0x01) {
-          if (ch.loops > 0) { ch.loops--; ch.source = ch.loopAddr; }
+          if (ch.loopCounter > 0) { ch.loopCounter--; ch.source = ch.loopStart; }
         }
         if (instr & 0x10) {
-          if (!ch.intPending) {
-            ch.intPending = true;
+          if (!ch.interruptPending) {
+            ch.interruptPending = true;
             this.interruptRequested = true;
             this.writeDcsr();
           }
@@ -493,21 +497,21 @@ export class Asic extends GateArray {
    * Compute the IM 2 vector byte for the highest-priority pending interrupt
    * source. Priority order: raster (6) > DMA2 (4) > DMA1 (2) > DMA0 (0). The
    * raster source is implicit (any time the raster IRQ fires). DMA sources
-   * are gated by their channel's intPending bit.
+   * are gated by their channel's interruptPending bit.
    *
    * Called by the machine when it services a Plus interrupt in IM 2. Clears
    * the raster pending bit (the CPU's ack is implicit); DMA pending bits
    * clear only on a write to DCSR.
    */
   consumeInterruptVector(): number {
-    const base = this.interruptVector;
-    if (this.rasterIntPending) {
-      this.rasterIntPending = false;
+    const base = this.interruptVectorBase;
+    if (this.rasterInterruptPending) {
+      this.rasterInterruptPending = false;
       this.writeDcsr();
       return base | 0x06;
     }
     for (let c = 2; c >= 0; c--) {
-      if (this.dma[c].intPending) {
+      if (this.dma[c].interruptPending) {
         // DMA sources stay pending until DCSR clears them — multiple
         // services in a row return the same vector. Real hardware behaves
         // identically (the bit clears on a DCSR write, not on ack).
@@ -578,14 +582,14 @@ export class Asic extends GateArray {
    *  0–15 mode-2 pixels inside the display window, so the screen moves right
    *  and its last pixels go behind the right border (CPCWiki "ASIC", SSCR). */
   protected pixelDelay(): number {
-    return this.locked ? 0 : this.hscroll;
+    return this.locked ? 0 : this.scrollPixels;
   }
 
   /** Soft scroll register bit 7: the border covers the first two bytes (16
    *  mode-2 pixels) of every display line, hiding the data a horizontal
    *  scroll exposes at the left (CPCWiki "ASIC", SSCR). */
   protected leftBorderMask(): number {
-    return !this.locked && this.extendBorder ? 16 : 0;
+    return !this.locked && this.leftBorderExtended ? 16 : 0;
   }
 
   // ── Phase 3: per-frame hooks ──────────────────────────────────────────
@@ -607,7 +611,7 @@ export class Asic extends GateArray {
    * "Interrupts in the CPC+"; "Arnold V" specification, section 2.4).
    */
   private get countsLinesForInterrupt(): boolean {
-    return this.locked || this.interruptSl === 0;
+    return this.locked || this.rasterInterruptLine === 0;
   }
 
   /**
@@ -644,9 +648,9 @@ export class Asic extends GateArray {
     super.onHSync();
     if (!this.countsLinesForInterrupt) {
       this.interruptRequested = requested;
-      if ((this.frameLine & 0xFF) === this.interruptSl) {
+      if ((this.frameLine & 0xFF) === this.rasterInterruptLine) {
         this.interruptRequested = true;
-        this.rasterIntPending = true;
+        this.rasterInterruptPending = true;
         this.writeDcsr();
       }
     }
@@ -671,33 +675,33 @@ export class Asic extends GateArray {
    * No-op when locked or when neither feature is active.
    *
    * Soft scroll: hardware offsets the RA-derived component of the *byte*
-   * address (adds `vscroll << 11`, letting the carry ripple naturally into
+   * address (adds `scrollLines << 11`, letting the carry ripple naturally into
    * higher bits) — not the CRTC's MA. MA's bits 10-11 never reach the byte
    * address at all (gate-array.ts masks them out via `ma & 0x3000` /
    * `ma & 0x3FF`), so an offset added there is silently dropped for
-   * vscroll=1 and wraps into the wrong 16K RAM bank for vscroll>=2. The
-   * actual offset is cached in `vscrollAddrOffset` and applied in
+   * scrollLines=1 and wraps into the wrong 16K RAM bank for scrollLines>=2. The
+   * actual offset is cached in `scrollAddressOffset` and applied in
    * `videoAddress`, after the byte address is computed. Horizontal scroll
    * and the border extend act on the pixels, not the address (pixelDelay /
    * leftBorderMask); a coarse step is the CRTC's R12/R13 by a character.
    *
-   * Split screen: from `splitSl` onward the display base becomes `splitAddr`,
+   * Split screen: from `splitLine` onward the display base becomes `splitStartAddress`,
    * after which the address follows the CRTC's own progression. We reproduce
-   * that by offsetting `splitAddr` by the CRTC's natural `maRow` delta since
+   * that by offsetting `splitStartAddress` by the CRTC's natural `maRow` delta since
    * the split line — so the address advances one char-row per (R9+1) scanlines
    * exactly as the CRTC does, with no assumption about the row height.
    */
   applyScrollAndSplit(line: CrtcLine): CrtcLine {
-    this.vscrollAddrOffset = 0;
+    this.scrollAddressOffset = 0;
     if (this.locked) return line;
     let maRow = line.maRow;
-    if (this.splitSl > 0 && this.frameLine > this.splitSl) {
+    if (this.splitLine > 0 && this.frameLine > this.splitLine) {
       // Capture the CRTC's address at the split line, then track its delta so
       // the split region follows the same per-character-row advancement.
-      if (this.frameLine === this.splitSl + 1) this.splitBaseMa = line.maRow;
-      maRow = (this.splitAddr + line.maRow - this.splitBaseMa) & 0x3FFF;
-    } else if (this.vscroll !== 0) {
-      this.vscrollAddrOffset = this.vscroll << 11;
+      if (this.frameLine === this.splitLine + 1) this.splitCrtcAddress = line.maRow;
+      maRow = (this.splitStartAddress + line.maRow - this.splitCrtcAddress) & 0x3FFF;
+    } else if (this.scrollLines !== 0) {
+      this.scrollAddressOffset = this.scrollLines << 11;
     }
     if (maRow === line.maRow) return line;
     return { ...line, maRow };
@@ -706,7 +710,7 @@ export class Asic extends GateArray {
   /** Vertical soft scroll applies to the byte address after MA/RA decode,
    *  not to MA itself — see `applyScrollAndSplit`. */
   protected videoAddress(addr: number): number {
-    return this.vscrollAddrOffset === 0 ? addr : (addr + this.vscrollAddrOffset) & 0xFFFF;
+    return this.scrollAddressOffset === 0 ? addr : (addr + this.scrollAddressOffset) & 0xFFFF;
   }
 
   /**
@@ -777,7 +781,7 @@ export class Asic extends GateArray {
   restoreCoreState(locked: boolean, registerPage: ArrayLike<number>,
                    asicPalette: ArrayLike<number>): void {
     this.locked = locked;
-    this.lockSeqPos = 0;
+    this.unlockKeyPosition = 0;
     this.asicPageVisible = false;
     for (let i = 0; i < this.registerPage.length; i++) {
       this.registerPage[i] = registerPage[i] & 0xFF;
@@ -787,33 +791,33 @@ export class Asic extends GateArray {
       this.asicPalette[i] = asicPalette[i] >>> 0;
     }
     // Re-derive scroll/split/raster state from the restored register page.
-    this.interruptSl = this.registerPage[ASIC_RASTER_IRQ_OFFSET] & 0xFF;
-    this.splitSl = this.registerPage[ASIC_SPLIT_SCANLINE_OFFSET] & 0xFF;
-    this.splitAddr =
+    this.rasterInterruptLine = this.registerPage[ASIC_RASTER_IRQ_OFFSET] & 0xFF;
+    this.splitLine = this.registerPage[ASIC_SPLIT_SCANLINE_OFFSET] & 0xFF;
+    this.splitStartAddress =
       ((this.registerPage[ASIC_SPLIT_ADDR_HI_OFFSET] & 0x3F) << 8) |
       this.registerPage[ASIC_SPLIT_ADDR_LO_OFFSET];
     const sc = this.registerPage[ASIC_SCROLL_OFFSET];
-    this.extendBorder = (sc & 0x80) !== 0;
-    this.vscroll = (sc >>> 4) & 0x07;
-    this.hscroll = sc & 0x0F;
-    this.interruptVector = this.registerPage[ASIC_VECTOR_OFFSET] & 0xF8;
+    this.leftBorderExtended = (sc & 0x80) !== 0;
+    this.scrollLines = (sc >>> 4) & 0x07;
+    this.scrollPixels = sc & 0x0F;
+    this.interruptVectorBase = this.registerPage[ASIC_VECTOR_OFFSET] & 0xF8;
     this.frameLine = 0;
     // Restore DMA channel state from the register page.
     for (let c = 0; c < 3; c++) {
       const base = ASIC_DMA_CHAN_OFFSET + (c << 2);
       const src = this.registerPage[base] | (this.registerPage[base + 1] << 8);
       this.dma[c].source = src;
-      this.dma[c].prescaler = this.registerPage[base + 2];
+      this.dma[c].pausePrescaler = this.registerPage[base + 2];
     }
-    this.rasterIntPending = false;
+    this.rasterInterruptPending = false;
     this.writeDcsr();
   }
 
   /**
    * Snapshot helper: capture the dynamic DMA channel state that isn't stored
-   * in `registerPage` (pauseTicks, loops, loopAddr, enabled, intPending).
+   * in `registerPage` (pauseLeft, loops, loopStart, enabled, interruptPending).
    * Returns 21 bytes (3 channels × 7 fields). The register-page bytes carry
-   * everything else. pauseTicks is stored as a 16-bit LE value to hold the
+   * everything else. pauseLeft is stored as a 16-bit LE value to hold the
    * full 12-bit range (0–4095).
    */
   captureDmaState(): Uint8Array {
@@ -821,13 +825,13 @@ export class Asic extends GateArray {
     for (let c = 0; c < 3; c++) {
       const ch = this.dma[c];
       const base = c * 7;
-      out[base] = ch.pauseTicks & 0xFF;
-      out[base + 1] = (ch.pauseTicks >>> 8) & 0xFF;
-      out[base + 2] = ch.loops & 0xFF;
-      out[base + 3] = ch.loopAddr & 0xFF;
-      out[base + 4] = (ch.loopAddr >>> 8) & 0xFF;
+      out[base] = ch.pauseLeft & 0xFF;
+      out[base + 1] = (ch.pauseLeft >>> 8) & 0xFF;
+      out[base + 2] = ch.loopCounter & 0xFF;
+      out[base + 3] = ch.loopStart & 0xFF;
+      out[base + 4] = (ch.loopStart >>> 8) & 0xFF;
       out[base + 5] = ch.enabled ? 1 : 0;
-      out[base + 6] = ch.intPending ? 1 : 0;
+      out[base + 6] = ch.interruptPending ? 1 : 0;
     }
     return out;
   }
@@ -838,11 +842,11 @@ export class Asic extends GateArray {
     for (let c = 0; c < 3; c++) {
       const base = c * 7;
       const ch = this.dma[c];
-      ch.pauseTicks = state[base] | ((state[base + 1] || 0) << 8);
-      ch.loops = state[base + 2] & 0xFF;
-      ch.loopAddr = state[base + 3] | ((state[base + 4] || 0) << 8);
+      ch.pauseLeft = state[base] | ((state[base + 1] || 0) << 8);
+      ch.loopCounter = state[base + 2] & 0xFF;
+      ch.loopStart = state[base + 3] | ((state[base + 4] || 0) << 8);
       ch.enabled = state[base + 5] !== 0;
-      ch.intPending = state[base + 6] !== 0;
+      ch.interruptPending = state[base + 6] !== 0;
     }
     this.writeDcsr();
   }
@@ -850,7 +854,7 @@ export class Asic extends GateArray {
   reset(): void {
     super.reset();
     this.locked = true;
-    this.lockSeqPos = 0;
+    this.unlockKeyPosition = 0;
     this.asicPageVisible = false;
     this.registerPage.fill(0);
     this.syncAnalogue();
@@ -861,25 +865,25 @@ export class Asic extends GateArray {
     // which is exactly why unlocked-but-uncoloured Plus screens came out
     // blank (see writePaletteReg's comment on forced-opaque alpha).
     this.asicPalette.fill(CPC_PALETTES.basic[0]);
-    this.interruptSl = 0;
-    this.splitSl = 0;
-    this.splitAddr = 0;
-    this.hscroll = 0;
-    this.vscroll = 0;
-    this.extendBorder = false;
-    this.interruptVector = 0xF8;
+    this.rasterInterruptLine = 0;
+    this.splitLine = 0;
+    this.splitStartAddress = 0;
+    this.scrollPixels = 0;
+    this.scrollLines = 0;
+    this.leftBorderExtended = false;
+    this.interruptVectorBase = 0xF8;
     this.frameLine = 0;
-    this.vscrollAddrOffset = 0;
+    this.scrollAddressOffset = 0;
     for (const ch of this.dma) {
       ch.source = 0;
-      ch.prescaler = 0;
-      ch.pauseTicks = 0;
-      ch.loops = 0;
-      ch.loopAddr = 0;
+      ch.pausePrescaler = 0;
+      ch.pauseLeft = 0;
+      ch.loopCounter = 0;
+      ch.loopStart = 0;
       ch.enabled = false;
-      ch.intPending = false;
+      ch.interruptPending = false;
     }
-    this.rasterIntPending = false;
+    this.rasterInterruptPending = false;
   }
 }
 
