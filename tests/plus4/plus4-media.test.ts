@@ -19,7 +19,7 @@ function bareMachine(): Plus4Machine {
   return m;
 }
 
-/** A VICE .crt whose two chips are `low` and `high`. */
+/** A plain .crt whose two chips are `low` and `high`. */
 function crt(low: Uint8Array, high: Uint8Array): Uint8Array {
   const header = 0x40;
   const chipLen = 0x10 + 0x4000;
@@ -127,6 +127,40 @@ describe('Plus/4 cartridges', () => {
     m.memory.writeByte(0xFDA0, 2);
     expect(m.memory.readByte(0x8000), 'the low half').toBe(0x42);
     expect(m.memory.readByte(0xC000), 'the high half').toBe(0xC2);
+  });
+
+  // The register drives the ROM's address lines from A14 up. A ROM of 8 banks has
+  // three of them (A14-A16) and one of 64 has six, so the bits above are ignored.
+  it.each([
+    ['magic, 8 banks', 1, 8, 0xFDFE, [[0x07, 7], [0x08, 0], [0x0B, 3], [0x80, 0], [0xFF, 7]]],
+    ['JACINT, 64 banks', 3, 64, 0xFE00, [[0x3F, 63], [0x40, 0], [0xC5, 5], [0xFF, 63]]],
+  ] as const)('repeats the banks past the end of the ROM: %s', (_name, type, count, register, cases) => {
+    const chips = Array.from({ length: count }, (_, i) => ({ bank: i, addr: 0x8000, fill: 0x40 + i }));
+    const parsed = parsePlus4Cartridge(bankedCrt(type, chips), 'banked.crt');
+    if ('error' in parsed) throw new Error(parsed.error);
+    const m = bareMachine();
+    m.setCartridge(parsed.cart);
+    m.memory.setBank(10);
+    for (const [value, bank] of cases) {
+      m.memory.writeByte(register, value);
+      expect([m.memory.readByte(0x8000), m.memory.readByte(0xBFFF)], `${value}`).toEqual([0x40 + bank, 0x40 + bank]);
+    }
+  });
+
+  it('gives both of the multi cart\'s ROMs the same bank, repeating past their end', () => {
+    const chips = [
+      ...Array.from({ length: 64 }, (_, i) => ({ bank: i, addr: 0x8000, fill: i })),
+      ...Array.from({ length: 64 }, (_, i) => ({ bank: i, addr: 0xC000, fill: 0x80 + i })),
+    ];
+    const parsed = parsePlus4Cartridge(bankedCrt(2, chips), 'multi.crt');
+    if ('error' in parsed) throw new Error(parsed.error);
+    const m = bareMachine();
+    m.setCartridge(parsed.cart);
+    m.memory.setBank(10);
+    for (const [value, bank] of [[63, 63], [64, 0], [0x47, 7], [0xFF, 63]]) {
+      m.memory.writeByte(0xFDA0, value);
+      expect([m.memory.readByte(0xBFFF), m.memory.readByte(0xC000)], `${value}`).toEqual([bank, 0x80 + bank]);
+    }
   });
 
   it('refuses the Speedy freezer with its reason', () => {
