@@ -5,12 +5,14 @@
  *
  * The ADC0844's MUX address (b2 set = single-ended, b1-b0 the channel) starts
  * a conversion; the result is read back once INTR has asserted (ADC0844 data
- * sheet). Channel assignment and axis directions — CH1/CH2 joystick 1 X/Y,
- * CH3/CH4 joystick 2, X 0 at left, Y 255 at up — and the 256's port bits (b0
- * up, b1 down, b2 left, b3 right, b4 fire, all active low) follow MAME's
- * einstein driver, the only wiring description available; neither MOS 1.x
- * nor MOS 2.1 has a joystick routine to run instead (MOS 2.1 touches 0x30
- * and 0x32 only for its printer).
+ * sheet). Two channels go to each analogue socket (TC-01 Hardware Manual, page
+ * C.1). The 256's port bits (b0 up, b1 down, b2 left, b3 right, b4 fire) and
+ * the pseudo-ADC are in Appendix K of the Einstein 256 Owners Manual, page xl,
+ * and its channels again under ADC on page 105. The 256 mimics the TC-01, so
+ * its axis directions stand for both: X 0 at left, Y 255 at up.
+ *
+ * Neither MOS 1.x nor MOS 2.1 has a joystick routine to run instead (MOS 2.1
+ * touches 0x30 and 0x32 only for its printer).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -93,20 +95,49 @@ describe('Einstein 256 joystick ports', () => {
     expect(m.cpu.portIn(0x30) & 0x1F).toBe(0x1F & ~0x02 & ~0x04);
   });
 
-  it('the pseudo-ADC reads X/Y as 0x00, 0x7F or 0xFF for the selected port', () => {
+  /** The pseudo-ADC's data register for each control value, 4 to 7. */
+  function readChannels(m: EinsteinMachine): number[] {
+    return [4, 5, 6, 7].map((selection) => {
+      m.cpu.portOut(0x38, selection);
+      return m.cpu.portIn(0x38);
+    });
+  }
+
+  it('the pseudo-ADC reads 127 on every channel with no joystick moved', () => {
+    expect(readChannels(machine('einstein-256'))).toEqual([127, 127, 127, 127]);
+  });
+
+  // "0 represents left, or down, as appropriate; 127 the centre position; and
+  // 255 right, or up". Left/right is the first of a joystick's two channels.
+  it.each([
+    ['left', 1, [0, 127, 127, 127]],
+    ['right', 1, [255, 127, 127, 127]],
+    ['down', 1, [127, 0, 127, 127]],
+    ['up', 1, [127, 255, 127, 127]],
+    ['left', 2, [127, 127, 0, 127]],
+    ['right', 2, [127, 127, 255, 127]],
+    ['down', 2, [127, 127, 127, 0]],
+    ['up', 2, [127, 127, 127, 255]],
+    ['fire', 1, [127, 127, 127, 127]],
+  ])('the pseudo-ADC with %s held by player %i', (dir, player, expected) => {
+    const m = machine('einstein-256');
+    m.services.input.joystick!.press(dir, true, 'kempston', player - 1);
+    expect(readChannels(m)).toEqual(expected);
+  });
+
+  it('the pseudo-ADC returns only its three values for a proportional stick', () => {
     const m = machine('einstein-256');
     const joy = m.services.input.joystick!;
-    const read = (sel: number): number => { m.cpu.portOut(0x38, sel); return m.cpu.portIn(0x38); };
-    expect(read(0x04)).toBe(0x7F);
-    joy.press('right', true, 'kempston', 0);
-    joy.press('down', true, 'kempston', 0);
-    expect(read(0x04)).toBe(0xFF);                     // X, port B (player 1): right
-    expect(read(0x05)).toBe(0x00);                     // Y: down
-    expect(read(0x06)).toBe(0x7F);                     // port A (player 2): centred
-    joy.press('left', true, 'kempston', 1);
-    joy.press('up', true, 'kempston', 1);
-    expect(read(0x06)).toBe(0x00);
-    expect(read(0x07)).toBe(0xFF);
-    expect(read(0x00)).toBe(0x7F);                     // not an axis selection
+    for (const [x, expected] of [[-1, 0], [-0.5, 0], [-0.4, 127], [0.4, 127], [0.5, 255], [1, 255]]) {
+      joy.analog!('x', x, 0);
+      expect(readChannels(m)[0]).toBe(expected);
+    }
+  });
+
+  it('the pseudo-ADC reads the stick as it is at the time of the read', () => {
+    const m = machine('einstein-256');
+    m.cpu.portOut(0x38, 4);
+    m.services.input.joystick!.press('right', true, 'kempston', 0);
+    expect(m.cpu.portIn(0x38)).toBe(255);
   });
 });
