@@ -1,10 +1,10 @@
 /**
- * The monitors and televisions the Monitor pane offers.
+ * The monitors, televisions and flat panels the Monitor pane offers.
  *
- * A preset is a complete set of tube and signal settings, in the units the
+ * A preset is a complete set of tube, panel and signal settings, in the units the
  * settings are stored in (the sliders' 0-100, the mask pitch in hundredths of a
  * millimetre). It leaves the picture controls (brightness, contrast,
- * saturation, gamma) as the user set them, as swapping the monitor on a desk
+ * saturation, gamma, the attribute grid) as the user set them, as swapping the monitor on a desk
  * would not. Which preset is selected is not stored: it is whichever one the
  * settings match, so moving a slider reads as Custom. The signal is the
  * exception: a preset plugs in the lead that set was mostly used with, but
@@ -18,9 +18,10 @@
  */
 
 import {
-  MASK_APERTURE, MASK_ATTR, MASK_LCD, MASK_NONE, MASK_SHADOW, MASK_SLOT,
+  MASK_APERTURE, MASK_LCD, MASK_NONE, MASK_SHADOW, MASK_SLOT,
   TUBE_CYLINDRICAL, TUBE_FLAT, TUBE_SPHERICAL, type Signal,
 } from '@/display/look.ts';
+import { SUBPIXELS_BGR, SUBPIXELS_NONE, SUBPIXELS_RGB, type Panel } from '@/display/lcd.ts';
 import type { Phosphor } from '@/display/phosphor.ts';
 
 export interface MonitorSettings {
@@ -47,23 +48,37 @@ export interface MonitorSettings {
   readonly 'light-output': number;
   readonly 'white-point': number;
   readonly 'black-level': number;
+  readonly 'panel': Panel;
+  readonly 'invert': number;
+  readonly 'subpixels': number;
+  readonly 'response': number;
+  readonly 'view-angle': number;
+  readonly 'edge-light': number;
+  readonly 'uneven': number;
+  readonly 'unlit': number;
+  readonly 'shadow': number;
+  readonly 'grain': number;
 }
 
 export type MonitorSettingKey = keyof MonitorSettings;
 /** The picture controls: beside the presets, not part of them. */
-export type PictureKey = 'brightness' | 'contrast' | 'saturation' | 'gamma';
-export type NumericMonitorKey = Exclude<MonitorSettingKey, 'phosphor' | 'signal'> | PictureKey;
+export type PictureKey = 'brightness' | 'contrast' | 'saturation' | 'gamma' | 'attr-grid';
+export type NumericMonitorKey = Exclude<MonitorSettingKey, 'phosphor' | 'signal' | 'panel'> | PictureKey;
 
 /** Lowest and highest value of each control. */
 export const MONITOR_RANGES: { readonly [K in NumericMonitorKey]: readonly [min: number, max: number] } = {
   'brightness': [-50, 50], 'contrast': [0, 100], 'saturation': [0, 100], 'gamma': [-50, 50],
+  'attr-grid': [0, 100],
   'light-output': [50, 150], 'white-point': [50, 120], 'black-level': [0, 100],
   'scanlines': [0, 100], 'smoothing': [0, 100], 'glow': [0, 100], 'persistence': [0, 100],
   'convergence': [0, 100], 'roll': [0, 100], 'noise': [0, 100],
   'cross-talk': [0, 100], 'chroma-noise': [0, 100], 'ghosting': [0, 100], 'detune': [-50, 50],
-  'mask-type': [MASK_NONE, MASK_ATTR], 'mask-strength': [0, 100], 'mask-pitch': [25, 150],
+  'mask-type': [MASK_NONE, MASK_LCD], 'mask-strength': [0, 100], 'mask-pitch': [25, 150],
   'wires': [0, 100], 'wire-count': [1, 2],
   'curvature-mode': [TUBE_FLAT, TUBE_CYLINDRICAL], 'curvature': [0, 100],
+  'invert': [0, 1], 'subpixels': [SUBPIXELS_NONE, SUBPIXELS_BGR], 'response': [0, 300], 'view-angle': [0, 100],
+  'edge-light': [-100, 100], 'uneven': [0, 100],
+  'unlit': [0, 100], 'shadow': [0, 100], 'grain': [0, 100],
 };
 
 export interface MonitorPreset {
@@ -81,18 +96,73 @@ export const FLAT: MonitorSettings = {
   'curvature-mode': TUBE_FLAT, 'curvature': 0,
   'noise': 0, 'cross-talk': 50, 'chroma-noise': 0, 'ghosting': 20, 'detune': 0,
   'light-output': 100, 'white-point': 65, 'black-level': 0,
+  'panel': 'color', 'invert': 0, 'subpixels': SUBPIXELS_NONE, 'response': 0, 'view-angle': 0, 'edge-light': 0, 'uneven': 0,
+  'unlit': 0, 'shadow': 0, 'grain': 0,
 };
 
-const FLAT_PANELS = 'No tube';
+const NO_SCREEN = 'No screen';
+const LCD_PANELS = 'LCD panels';
 const MONITORS = 'Colour monitors';
 const TELEVISIONS = 'Televisions';
 const MONO = 'Monochrome monitors';
 
 export const MONITOR_PRESETS: readonly MonitorPreset[] = [
-  { id: 'raw', label: 'Raw pixels', group: FLAT_PANELS, settings: FLAT },
+  { id: 'raw', label: 'Raw pixels', group: NO_SCREEN, settings: FLAT },
+
   {
-    id: 'lcd', label: 'LCD panel', group: FLAT_PANELS,
+    // Nothing but the grid of its pixels.
+    id: 'lcd', label: 'LCD panel', group: LCD_PANELS,
     settings: { ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 50 },
+  },
+  {
+    id: 'desktop-lcd', label: 'Modern desktop LCD', group: LCD_PANELS,
+    settings: {
+      ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 25, 'subpixels': SUBPIXELS_RGB,
+      'response': 8, 'light-output': 150, 'black-level': 6,
+    },
+  },
+  {
+    // The first flat screen on many a desk: 25 ms on the box and more in use,
+    // a bluish light, and a different picture at the top than at the bottom.
+    id: 'tn-lcd', label: 'Early 2000s TN monitor', group: LCD_PANELS,
+    settings: {
+      ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 40, 'subpixels': SUBPIXELS_RGB, 'smoothing': 10,
+      'response': 45, 'view-angle': 45,
+      'light-output': 120, 'white-point': 75, 'black-level': 35,
+    },
+  },
+  {
+    // Supertwist without a transistor to each pixel: anything that moves smears.
+    id: 'stn-laptop', label: 'Early laptop', group: LCD_PANELS,
+    settings: {
+      ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 60, 'panel': 'olive',
+      'response': 250, 'view-angle': 25, 'uneven': 20, 'shadow': 30,
+    },
+  },
+  {
+    // The little text modules in printers and coffee machines, big and close
+    // up. This one has two lamps showing at each end.
+    id: 'module-yellow', label: 'Text module, yellow-green', group: LCD_PANELS,
+    settings: {
+      ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 100, 'panel': 'yellow',
+      'response': 150, 'edge-light': 70, 'uneven': 50, 'unlit': 8, 'shadow': 37, 'grain': 8,
+    },
+  },
+  {
+    // Lit by the room as well, off a grainy reflector behind the glass.
+    id: 'module-green', label: 'Text module, green', group: LCD_PANELS,
+    settings: {
+      ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 100, 'panel': 'green',
+      'response': 150, 'edge-light': -85, 'uneven': 25, 'unlit': 4, 'shadow': 88, 'grain': 50,
+    },
+  },
+  {
+    // White on blue, where the squares of the unlit pixels show.
+    id: 'module-blue', label: 'Text module, blue', group: LCD_PANELS,
+    settings: {
+      ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 80, 'panel': 'blue',
+      'response': 150, 'edge-light': 35, 'uneven': 35, 'unlit': 20, 'shadow': 75,
+    },
   },
 
   {
@@ -258,6 +328,17 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
     },
   },
 ];
+
+/** Attribute cells were once a mask, by this number, with a strength like the
+ *  rest. */
+const OLD_MASK_ATTR = 5;
+
+/** What a saved mask and strength from then are now, or null if not that one. */
+export function legacyAttributeMask(mask: unknown, strength: unknown): { 'mask-type': number; 'attr-grid': number } | null {
+  if (mask !== OLD_MASK_ATTR) return null;
+  const known = typeof strength === 'number' && Number.isFinite(strength);
+  return { 'mask-type': MASK_NONE, 'attr-grid': known ? strength : FLAT['mask-strength'] };
+}
 
 export const CUSTOM_PRESET = 'custom';
 

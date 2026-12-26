@@ -12,16 +12,12 @@
  */
 
 import { FRAG_HEAD } from '@/display/shaders/common.ts';
-import { MASK_APERTURE, MASK_ATTR, MASK_LCD, TUBE_CYLINDRICAL } from '@/display/look.ts';
+import { FACE } from '@/display/shaders/face.ts';
+import { MASK_APERTURE, TUBE_CYLINDRICAL } from '@/display/look.ts';
 
-export const FRAG_TUBE = FRAG_HEAD + `
-  uniform sampler2D u_image;     // the phosphor face, top row first
+export const FRAG_TUBE = FRAG_HEAD + FACE + `
   uniform sampler2D u_glowTex;
   uniform sampler2D u_maskTex;
-  uniform vec2 u_out;            // output size in pixels
-  uniform float u_rows;          // rows in u_image
-  uniform float u_lines;         // scanlines in the picture
-  uniform vec2 u_cells;          // emulator pixels shown, across and down
   uniform vec3 u_white;          // white point
   uniform float u_drive;         // light output
   uniform float u_black;         // room light off the tube face
@@ -115,26 +111,6 @@ export const FRAG_TUBE = FRAG_HEAD + `
     return mix(plain, sum, min(u_scanlines / 0.5, 1.0));
   }
 
-  // Concentrate c onto a pattern of transmission m and mean mu, never passing
-  // 1. The mean is kept for as much of the pattern as there is headroom for;
-  // some of the rest is drawn anyway and paid for in brightness, or a bright
-  // picture would hide the difference between one mask and another.
-  vec3 through(vec3 c, vec3 m, float mu) {
-    vec3 room = (1.0 / max(c, 1e-4) - 1.0) / (1.0 / mu - 1.0);
-    vec3 s = min(vec3(u_maskStrength), mix(room, vec3(u_maskStrength), 0.4));
-    vec3 peak = c * (1.0 + s * (1.0 / mu - 1.0));
-    return c * (1.0 + s * (m / mu - 1.0)) / max(peak, 1.0);
-  }
-
-  // Share of the output pixel at p (in cells, w cells wide) clear of the gap
-  // at each cell's far edge.
-  float cellOpen(float p, float w, float gap) {
-    float a = p - 0.5 * w, b = p + 0.5 * w;
-    float open = (floor(b) - floor(a)) * (1.0 - gap)
-               + min(fract(b), 1.0 - gap) - min(fract(a), 1.0 - gap);
-    return open / w;
-  }
-
   void main() {
     vec2 flatUv = vec2(gl_FragCoord.x, u_out.y - gl_FragCoord.y) / u_out;
     vec2 uv = flatUv;
@@ -161,23 +137,9 @@ export const FRAG_TUBE = FRAG_HEAD + `
       c = imageAt(uv.x, uv.y * u_rows);
     }
 
-    if (u_mask == ${MASK_LCD} || u_mask == ${MASK_ATTR}) {
-      const float GAP = 0.2;
-      vec2 w = u_cells / u_out;
-      float open = cellOpen(uv.x * u_cells.x, w.x, GAP) * cellOpen(uv.y * u_cells.y, w.y, GAP);
-      c = through(c, vec3(open), (1.0 - GAP) * (1.0 - GAP));
-      if (u_mask == ${MASK_ATTR}) {
-        // Chequer the 8x8 attribute cells of a centred 256x192 screen.
-        vec2 square = vec2(u_out.x / u_out.y * u_lines, u_lines);
-        vec2 p = uv * square - 0.5 * (square - vec2(256.0, 192.0));
-        if (all(greaterThanEqual(p, vec2(0.0))) && all(lessThan(p, vec2(256.0, 192.0)))) {
-          vec2 cell = floor(p / 8.0);
-          c *= mix(1.0, 0.3 + 0.7 * mod(cell.x + cell.y, 2.0), u_maskStrength);
-        }
-      }
-    } else if (u_mask > 0) {
+    if (u_mask > 0) {
       vec3 m = texelFetch(u_maskTex, ivec2(mod(gl_FragCoord.xy, u_maskSize)), 0).rgb;
-      c = through(min(c, 1.0), m, u_maskMean);
+      c = through(min(c, 1.0), m, u_maskMean, u_maskStrength);
       if (u_mask == ${MASK_APERTURE}) {
         // The wires that steady the grille throw a faint shadow: one two
         // thirds of the way down, and on a big tube another at one third.
@@ -186,6 +148,7 @@ export const FRAG_TUBE = FRAG_HEAD + `
         c *= 1.0 - u_wires * clamp(1.2 - d * u_out.y, 0.0, 1.0);
       }
     }
+    c *= attributeCells(uv);
 
     if (u_glow > 0.0) c = mix(c, texture(u_glowTex, uv).rgb * u_white, u_glow * 0.35);
     // Driven hard, the brightest parts fill in and hide the mask.

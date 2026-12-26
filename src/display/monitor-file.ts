@@ -8,9 +8,10 @@
  */
 
 import {
-  FLAT, matches, MONITOR_RANGES, type MonitorSettings, type NumericMonitorKey, type PictureKey,
+  FLAT, legacyAttributeMask, matches, MONITOR_RANGES, type MonitorSettings, type NumericMonitorKey, type PictureKey,
 } from '@/display/monitor-presets.ts';
 import { parseSignal } from '@/display/look.ts';
+import { parsePanel } from '@/display/lcd.ts';
 import { parsePhosphor } from '@/display/phosphor.ts';
 
 export type FullMonitorSettings = MonitorSettings & { readonly [K in PictureKey]: number };
@@ -23,7 +24,7 @@ export interface SavedMonitor {
 
 /** The picture controls as the machine sent the picture. */
 export const NEUTRAL_PICTURE: { readonly [K in PictureKey]: number } = {
-  'brightness': 0, 'contrast': 50, 'saturation': 50, 'gamma': 0,
+  'brightness': 0, 'contrast': 50, 'saturation': 50, 'gamma': 0, 'attr-grid': 0,
 };
 
 const DEFAULTS: FullMonitorSettings = { ...FLAT, ...NEUTRAL_PICTURE };
@@ -44,10 +45,13 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 
 /** Settings from anywhere, every one of them made valid. */
 export function cleanSettings(raw: Record<string, unknown>): FullMonitorSettings {
+  const legacy = legacyAttributeMask(raw['mask-type'], raw['mask-strength']);
+  if (legacy) raw = { ...raw, ...legacy };
   const own = (key: string) => (Object.prototype.hasOwnProperty.call(raw, key) ? raw[key] : undefined);
   const out: Record<string, unknown> = {
     'phosphor': parsePhosphor(String(own('phosphor') ?? DEFAULTS.phosphor)),
     'signal': parseSignal(String(own('signal') ?? DEFAULTS.signal)),
+    'panel': parsePanel(String(own('panel') ?? DEFAULTS.panel)),
   };
   for (const key of Object.keys(MONITOR_RANGES) as NumericMonitorKey[]) {
     const v = own(key);

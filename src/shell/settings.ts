@@ -7,7 +7,8 @@
 
 import type { CapabilityGate, SettingsView } from '@/machines/machine.ts';
 import * as settings from '@/store/settings.ts';
-import { TUBE_FLAT, type ScreenLook } from '@/display/look.ts';
+import { MASK_LCD, RAW_LOOK, TUBE_FLAT, type ScreenLook } from '@/display/look.ts';
+import { panelColors, responseLag } from '@/display/lcd.ts';
 import { phosphorTint } from '@/display/phosphor.ts';
 import { packColors, Recolor } from '@/display/recolor.ts';
 import { pickedPalette } from '@/store/palettes.ts';
@@ -76,31 +77,16 @@ export function buildSettingsView(): SettingsView {
   };
 }
 
-/** The look the Display and Monitor settings describe, in the renderer's units. */
-function screenLook(ntsc: boolean): ScreenLook {
+const refreshHz = (): number => machine?.refreshHz ?? 50;
+
+/** Whether the monitor chosen is a flat panel. The Canvas renderer has none. */
+export const lcdSelected = (): boolean => settings.renderer() === 'webgl' && settings.maskType() === MASK_LCD;
+
+/** What only a tube has. */
+function tubeLook(): Partial<ScreenLook> {
   return {
-    scalingMode: settings.scalingMode(),
-    colorBlock: machine?.descriptor.screen.colorBlock ?? null,
-    brightness: settings.brightness() / 50,
-    contrast: settings.contrast() / 50,
-    saturation: settings.saturation() / 50,
-    gamma: 2 ** (settings.gamma() / 50),
     phosphor: phosphorTint(settings.phosphor()),
-    signal: settings.signalType(),
-    ntsc,
-    carrier: machine?.colourCarrier ?? null,
-    noise: settings.noise() / 100,
-    crossTalk: settings.crossTalk() / 50,
-    chromaNoise: settings.chromaNoise() / 100,
-    ghost: settings.ghosting() / 100,
-    detune: settings.detune() / 50,
-    drive: settings.lightOutput() / 100,
-    whitePoint: settings.whitePoint() * 100,
-    blackLevel: settings.blackLevel() / 100,
     scanlines: settings.scanlines() / 100,
-    softness: settings.smoothing() / 100,
-    mask: settings.maskType(),
-    maskStrength: settings.maskStrength() / 100,
     maskPitch: settings.maskPitch() / 100,
     wires: settings.wires() / 100,
     wireCount: settings.wireCount(),
@@ -113,8 +99,54 @@ function screenLook(ntsc: boolean): ScreenLook {
   };
 }
 
+/** What only a flat panel has. */
+function panelLook(): Partial<ScreenLook> {
+  return {
+    panel: panelColors(settings.panel()),
+    invert: settings.invert() === 1,
+    subpixels: settings.subpixels(),
+    lag: responseLag(settings.response(), refreshHz()),
+    viewAngle: settings.viewAngle() / 100,
+    edgeLight: settings.edgeLight() / 100,
+    uneven: settings.uneven() / 100,
+    unlit: settings.unlit() / 100,
+    shadow: settings.shadow() / 100,
+    grain: settings.grain() / 100,
+  };
+}
+
+/** The look the Display and Monitor settings describe, in the renderer's units.
+ *  A setting the pane is not showing has no say in it. */
+function screenLook(ntsc: boolean): ScreenLook {
+  return {
+    ...RAW_LOOK,
+    scalingMode: settings.scalingMode(),
+    colorBlock: machine?.descriptor.screen.colorBlock ?? null,
+    brightness: settings.brightness() / 50,
+    contrast: settings.contrast() / 50,
+    saturation: settings.saturation() / 50,
+    gamma: 2 ** (settings.gamma() / 50),
+    attrGrid: settings.attrGrid() / 100,
+    signal: settings.signalType(),
+    ntsc,
+    carrier: machine?.colourCarrier ?? null,
+    noise: settings.noise() / 100,
+    crossTalk: settings.crossTalk() / 50,
+    chromaNoise: settings.chromaNoise() / 100,
+    ghost: settings.ghosting() / 100,
+    detune: settings.detune() / 50,
+    drive: settings.lightOutput() / 100,
+    whitePoint: settings.whitePoint() * 100,
+    blackLevel: settings.blackLevel() / 100,
+    softness: settings.smoothing() / 100,
+    mask: settings.maskType(),
+    maskStrength: settings.maskStrength() / 100,
+    ...(lcdSelected() ? panelLook() : tubeLook()),
+  };
+}
+
 /** Frame rate separates the two TV systems: 50 Hz PAL, 60 Hz NTSC. */
-const isNtsc = (): boolean => (machine?.refreshHz ?? 50) > 55;
+const isNtsc = (): boolean => refreshHz() > 55;
 
 /** Push the Monitor pane's settings, and nothing else, to the display. */
 export function applyScreenLook(): void {

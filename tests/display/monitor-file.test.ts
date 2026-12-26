@@ -23,7 +23,7 @@ describe('monitor files', () => {
       contrast: '80', noise: null, signal: 'hdmi', phosphor: 'constructor', nonsense: 1,
     } }]));
     expect(m.settings).toMatchObject({
-      scanlines: 100, 'light-output': 50, glow: 13, 'mask-type': 5, 'curvature-mode': -1,
+      scanlines: 100, 'light-output': 50, glow: 13, 'mask-type': 4, 'curvature-mode': -1,
       contrast: 50, noise: 0, signal: 'rgb', phosphor: 'color', 'white-point': 65,
     });
     expect(m.settings).not.toHaveProperty('nonsense');
