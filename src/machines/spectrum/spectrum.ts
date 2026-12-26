@@ -52,7 +52,7 @@ import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
 import { buildSpectrumAuxRoms } from '@/machines/spectrum/aux-roms.ts';
 import { createSpectrumServices, type SpectrumServices } from '@/machines/spectrum/services/index.ts';
 import { SpectrumTrace } from '@/machines/spectrum/trace.ts';
-import { bootWaitPc } from '@/machines/spectrum/boot-trap.ts';
+import { bootWaitPc, findEditorWait } from '@/machines/spectrum/boot-trap.ts';
 import type { RzxPlayer } from '@/machines/spectrum/rzx-player.ts';
 
 // Re-export model type and helpers from their canonical home (models.ts)
@@ -99,6 +99,10 @@ const K_SYM: readonly [number, number] = [7, 1];   // SYMBOL SHIFT
 const K_P: readonly [number, number] = [5, 0];     // P (with SYM = ")
 const K_CAPS: readonly [number, number] = [0, 0];  // CAPS SHIFT (with SYM = extended mode)
 const K_R: readonly [number, number] = [2, 3];     // RUN keyword in K-mode
+const K_L: readonly [number, number] = [6, 1];
+const K_O: readonly [number, number] = [5, 1];
+const K_A: readonly [number, number] = [1, 0];
+const K_D: readonly [number, number] = [1, 2];
 const K_6: readonly [number, number] = [4, 4];     // 6 (with CAPS = cursor down)
 
 /** 128K/+2/+2A/+3 boot menu: ENTER on the default "Loader" option. The trap
@@ -115,15 +119,36 @@ function menuEnterSequence(): BootKeyStep[] {
  *  accepts the second press after KSTATE has cleared and re-debounced, so a short
  *  gap drops it. REPGAP gives that margin before the repeat. */
 function load48kSequence(): BootKeyStep[] {
-  const HOLD = 5, GAP = 5, REPGAP = 12;
+  const HOLD = 5, GAP = 5;
   return [
     { keys: [K_J], frames: HOLD },          // LOAD
     { keys: [], frames: GAP },
+    ...quotesEnterSequence(),
+  ];
+}
+
+/** 128 BASIC editor: `LOAD ""` then ENTER. It has no keyword entry, so LOAD is
+ *  spelled out. The Spanish 128K starts here instead of in a boot menu. */
+function load128Sequence(): BootKeyStep[] {
+  const HOLD = 5, GAP = 5;
+  return [
+    ...[K_L, K_O, K_A, K_D].flatMap((k): BootKeyStep[] =>
+      [{ keys: [k], frames: HOLD }, { keys: [], frames: GAP }]),
+    ...quotesEnterSequence(),
+  ];
+}
+
+/** `""` then ENTER, at either editor. ENTER is a short press for the reason given
+ *  at menuEnterSequence: the ROM takes it on the first frame, and the loader is
+ *  running within two. */
+function quotesEnterSequence(): BootKeyStep[] {
+  const HOLD = 5, GAP = 5, REPGAP = 12, ENTER = 2;
+  return [
     { keys: [K_SYM, K_P], frames: HOLD },   // "
     { keys: [], frames: REPGAP },           // longer gap before the repeated key
     { keys: [K_SYM, K_P], frames: HOLD },   // "
     { keys: [], frames: GAP },
-    { keys: [K_ENTER], frames: HOLD },      // ENTER → run LOAD
+    { keys: [K_ENTER], frames: ENTER },     // ENTER → run LOAD
   ];
 }
 
@@ -389,7 +414,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  trap PC is the ROM's menu/editor key-wait loop — a Spectrum-family address
    *  (see boot-trap.ts; the +2A/+3 one is found in the installed ROM 0), so it
    *  lives here, not the shell.
-   *  'menu' holds Enter on the 128K boot menu; 'rom48k' types LOAD "" on 48K;
+   *  'menu' holds Enter on the 128K boot menu, or types LOAD "" where the ROM
+   *  starts in 128 BASIC; 'rom48k' types LOAD "" on 48K;
    *  'trdos' boots the Beta Disk in drive A: the Scorpion's menu starts TR-DOS
    *  itself and RUN is typed. Elsewhere 48 BASIC is selected (by hardware state
    *  where 7FFD bit 4 picks the ROM, else from the menu), TR-DOS is entered with
@@ -1221,7 +1247,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
             if (this.callTrdos()) { this.bootTrapKind = 'trdos-ready'; this.bootTrapPc = EDITOR_KEY_WAIT; }
             break;
           case 'trdos-ready': this.bootKeySteps = runSequence(); break;
-          default: this.bootKeySteps = menuEnterSequence();
+          default:
+            this.bootKeySteps = findEditorWait(this.memory.romPages[0]) >= 0
+              ? load128Sequence() : menuEnterSequence();
         }
         this.advanceBootStep();        // press the first step now
       }
