@@ -124,7 +124,7 @@ export const LOCALE_LABELS: Record<MachineLocale, string> = {
 /** Models that have locale-specific ROM variants, and which locales. */
 export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   'zx48k': ['es'],
-  'zx128k': ['fr', 'es'],
+  'zx128k': ['es'],
   'zx128kplus2': ['fr', 'es'],
   'zx128kplus2a': ['es'],
   'zx128kplus3': ['es'],

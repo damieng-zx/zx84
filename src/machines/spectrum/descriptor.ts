@@ -178,7 +178,6 @@ const ROM_SOURCES: Record<string, string[]> = {
   'zx128kplus3-es':   ['sinclair/plus3-0-es.rom', 'sinclair/plus3-1-es.rom', 'sinclair/plus3-2-es.rom', 'sinclair/plus3-3-es.rom'],
 
   // ── French ───────────────────────────────────────────────────────────────
-  'zx128k-fr': ['sinclair/128-0-fr.rom', 'sinclair/128-1-fr.rom'],
   'zx128kplus2-fr':   ['sinclair/plus2-0-fr.rom', 'sinclair/plus2-1-fr.rom'],
 };
 
