@@ -19,9 +19,15 @@ export const FRAG_HEAD = `#version 300 es
   vec3 toDisplay(vec3 c) {
     return mix(c * 12.92, 1.055 * pow(max(c, 1e-6), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   }
+  // Noise from 0 to 1 for a whole-numbered place and time (fractions are dropped).
+  // Unsigned products wrap, and each shift folds the well-mixed top bits back
+  // into the bottom ones. The constants are the fractions of the square roots
+  // of 2, 3, 5, 7 and 11, made odd.
   float hash(vec3 p) {
-    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
+    uvec3 n = uvec3(ivec3(floor(p)));
+    uint h = n.x * 0x6A09E667u ^ n.y * 0xBB67AE85u ^ n.z * 0x3C6EF373u;
+    h = (h ^ h >> 16) * 0xA54FF53Bu;
+    h = (h ^ h >> 15) * 0x510E527Fu;
+    return float((h ^ h >> 16) >> 8) / 16777216.0;
   }
 `;
