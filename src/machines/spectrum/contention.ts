@@ -41,7 +41,10 @@ export interface MachineTiming {
   displayOrigin: number;
   /** How many T-states INT is held LOW at frame start. */
   intLength: number;
-  /** Floating bus read offset: −1 for 48K, +1 for 128K+. */
+  /** Added to T − contentionStart to give the position in the ULA's fetch
+   *  sequence. An IN samples the bus after the fetch it lines up with, so the
+   *  first pixel byte is read 3T after contentionStart on the Ferranti ULAs and
+   *  6T after it on the +2A/+3 gate array: T14338, T14364 and T14367. */
   floatingBusAdjust: number;
 }
 
@@ -52,7 +55,7 @@ export const TIMING_48K: MachineTiming = {
   contentionStart: 14335,
   displayOrigin: 14336,     // 64 lines × 224 (16 vertical-retrace + 48 top-border)
   intLength: 32,
-  floatingBusAdjust: -1,
+  floatingBusAdjust: -3,
 };
 
 /** Timex Computer 2048 Z80 clock: 3.528 MHz. */
@@ -114,7 +117,7 @@ export const TIMING_128K: MachineTiming = {
   // a +26 model delta) confirm the +1 relationship, not +3.
   displayOrigin: 14362,
   intLength: 36,
-  floatingBusAdjust: 1,
+  floatingBusAdjust: -3,
 };
 
 export const TIMING_PLUS2A: MachineTiming = {
@@ -124,7 +127,7 @@ export const TIMING_PLUS2A: MachineTiming = {
   contentionStart: 14361,   // Amstrad ASIC ULA fetch starts here
   displayOrigin: 14364,     // first pixel output (contentionStart + 3T pipeline)
   intLength: 32,
-  floatingBusAdjust: 1,
+  floatingBusAdjust: -6,
 };
 
 /**
@@ -287,19 +290,26 @@ export class Contention {
    * During active display, this is a pixel byte or attribute byte.
    * Outside active display, returns 0xFF.
    * @param screenBank 16KB bank array for the current screen (bank 5 or 7).
-   * @param latched Amstrad gate array (+2A/+3) behaviour: the data bus holds
-   *   the last byte the gate array fetched, so the idle half of each 8T block
-   *   reads the preceding attribute byte instead of 0xFF.
+   * @param latched Amstrad gate array (+2A/+3) behaviour: the bus holds the
+   *   last byte the gate array fetched, through the idle half of each 8T block,
+   *   the side borders and the vertical border, and bit 0 always reads 1.
+   *   (Real hardware also latches bytes the CPU moves to or from contended
+   *   memory; that is not modelled.)
    */
   floatingBusRead(cpuTStates: number, screenBank: Uint8Array, latched = false): number {
     const t = this.timing;
     const frameTStates = cpuTStates - this.frameStartTStates;
     const offset = frameTStates - t.contentionStart + t.floatingBusAdjust;
-    if (offset < 0) return 0xFF;
-    const line = (offset / t.tStatesPerLine) | 0;
-    if (line >= DISPLAY_HEIGHT) return 0xFF;
-    const col = offset - line * t.tStatesPerLine;
-    if (col >= 128) return 0xFF;
+    let line = (offset / t.tStatesPerLine) | 0;
+    let col = offset - line * t.tStatesPerLine;
+    if (offset < 0 || line >= DISPLAY_HEIGHT) {
+      if (!latched) return 0xFF;
+      line = DISPLAY_HEIGHT - 1;  // the picture's last fetch is still held
+      col = 127;
+    } else if (col >= 128) {
+      if (!latched) return 0xFF;
+      col = 127;                  // the line's last fetch is still held
+    }
 
     // Measured ULA fetch sequence per 8T block (FUSE / Sinclair Wiki): the
     // ULA fetches two character columns in the first 4 T-states —
@@ -314,10 +324,9 @@ export class Contention {
     }
     const charCol = ((col >> 3) << 1) | (phase >> 1);
 
-    if (phase & 1) {
-      return screenBank[vramAttrAddr(line, charCol) - 0x4000];     // Attribute byte
-    } else {
-      return screenBank[vramBitmapAddr(line) - 0x4000 + charCol];  // Pixel byte
-    }
+    const value = phase & 1
+      ? screenBank[vramAttrAddr(line, charCol) - 0x4000]      // Attribute byte
+      : screenBank[vramBitmapAddr(line) - 0x4000 + charCol];  // Pixel byte
+    return latched ? value | 1 : value;
   }
 }

@@ -270,8 +270,7 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     const s = makeMachine('zx128k');
     s.contention.frameStartTStates = 0;
     s.memory.screenBank[0] = 0x42; // pixel byte at line 0, char col 0
-    // 128K timing: contentionStart=14361, floatingBusAdjust=+1 → offset 0 at T=14360 (phase 0, pixel byte).
-    s.cpu.tStates = 14360;
+    s.cpu.tStates = 14364; // first pixel byte on a 128K (see contention.test.ts)
     const val = s.cpu.portIn(0x00FF) & 0xFF;
     expect(val).toBe(0x42);
   });
@@ -283,7 +282,7 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     expect(s.variant.hasFloatingBus).toBe(false);
     s.contention.frameStartTStates = 0;
     s.memory.screenBank[0] = 0x42;
-    s.cpu.tStates = 14360; // offset 0 of the display fetch (+1 adjust)
+    s.cpu.tStates = 14367; // first pixel byte of the display fetch
     expect(s.cpu.portIn(0x00FF) & 0xFF).toBe(0xFF);
   });
 
@@ -293,10 +292,10 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     s.memory.screenBank[0] = 0x42;       // pixel byte, line 0 col 0
     s.memory.screenBank[0x1800] = 0x47;  // attr col 0
     s.memory.screenBank[0x1801] = 0x48;  // attr col 1
-    // +2A timing: contentionStart=14361, adjust +1 → offset 0 at T=14360.
-    s.cpu.tStates = 14360;
-    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x42);
-    s.cpu.tStates = 14361;
+    // First pixel byte at T14367; the gate array always reads back bit 0 set.
+    s.cpu.tStates = 14367;
+    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x43);
+    s.cpu.tStates = 14368;
     expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x47);
   });
 
@@ -304,15 +303,16 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     const s = makeMachine('zx128kplus2a');
     s.contention.frameStartTStates = 0;
     s.memory.screenBank[0x1801] = 0x48;  // attr col 1 — last fetch of the block
-    s.cpu.tStates = 14360 + 5;           // phase 5: gate array not fetching
-    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x48);
+    s.cpu.tStates = 14367 + 5;           // phase 5: gate array not fetching
+    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x49);
   });
 
-  it('+2A/+3: border time reads 0xFF on the floating-bus port', () => {
+  it('+2A/+3: border time still reads the last fetched byte on the floating-bus port', () => {
     const s = makeMachine('zx128kplus2a');
     s.contention.frameStartTStates = 0;
+    s.memory.screenBank[0x1AFF] = 0x38;  // the picture's last attribute
     s.cpu.tStates = 1000; // top border
-    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0xFF);
+    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x39);
   });
 
   it('+2A/+3: locked paging (7FFD bit 5) disables the floating bus', () => {
@@ -320,7 +320,7 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     s.contention.frameStartTStates = 0;
     s.memory.screenBank[0] = 0x42;
     s.cpu.portOut(0x7FFD, 0x20);         // lock paging
-    s.cpu.tStates = 14360;
+    s.cpu.tStates = 14367;
     expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0xFF);
   });
 });

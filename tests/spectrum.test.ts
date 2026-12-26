@@ -935,6 +935,35 @@ describe('Spectrum — EI / interrupt timing', () => {
     // within the window, which disables IFF1.
     expect(s.cpu.iff1).toBe(false);
   });
+
+  // The ULA holds INT low for a fixed time and does not know the CPU took it,
+  // so a handler that re-enables interrupts and returns before the pulse ends
+  // is entered again. INT is low for 32T on the 48K and +2A/+3, 36T on the
+  // 128K/+2. The handler INC C; NOP x n; EI; RET ends 31 + 4n T into the frame:
+  // 13 for the acknowledge, 4 + 4n + 4 + 10 for the code. EI holds INT off
+  // until RET has run.
+  const PULSE_CASES: { model: SpectrumModel; nops: number; ends: number; entries: number }[] = [
+    { model: 'zx48k', nops: 0, ends: 31, entries: 2 },
+    { model: 'zx48k', nops: 1, ends: 35, entries: 1 },
+    { model: 'zx128k', nops: 1, ends: 35, entries: 2 },
+    { model: 'zx128k', nops: 2, ends: 39, entries: 1 },
+    { model: 'zx128kplus3', nops: 0, ends: 31, entries: 2 },
+    { model: 'zx128kplus3', nops: 1, ends: 35, entries: 1 },
+  ];
+  it.each(PULSE_CASES)('$model: a handler that ends at $ends T is entered $entries time(s)', ({ model, nops, entries }) => {
+    const rom = new Uint8Array(64 * 1024);
+    const handler = [0x0C, ...Array<number>(nops).fill(0x00), 0xFB, 0xC9]; // INC C; NOP...; EI; RET
+    for (let page = 0; page < 4; page++) rom.set(handler, page * 16384 + 0x38);
+    const s = new Spectrum(model, null);
+    s.loadROM(rom);
+    loadProgram(s, 0x18, 0xFE); // JR -2
+    s.cpu.c = 0;
+    s.cpu.im = 1;
+    s.cpu.iff1 = true;
+    s.tick();
+    expect(s.cpu.c).toBe(entries);
+    expect(s.cpu.sp).toBe(0xFF00);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────

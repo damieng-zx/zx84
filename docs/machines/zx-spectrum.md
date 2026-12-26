@@ -60,7 +60,8 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | Ferranti ULA | 16K, 48K, 128K, +2 | ✅ | Display, border, beeper, EAR/MIC, keyboard. Contention pattern 6,5,4,3,2,1,0,0 |
 | Amstrad gate array | +2A, +3 | ✅ | Contention pattern 1,0,7,6,5,4,3,2; banks 4–7 contended |
 | Memory contention | all | ✅ | 48K: 0x4000–0x7FFF. 128K/+2: odd banks. +2A/+3: banks 4–7 |
-| Floating bus | all | ✅ | Ferranti: any unattached port. +2A/+3: only `0000 xxxx xxxx xx01` ports while paging is unlocked |
+| Floating bus | all | ✅ | Ferranti: any unattached port, first pixel byte at T14338 (48K) or T14364 (128K/+2). +2A/+3: only `0000 xxxx xxxx xx01` ports while paging is unlocked, first pixel byte at T14367; bit 0 reads 1 and the last fetched byte is held through the borders |
+| Frame interrupt | all | ✅ | INT stays low for its full pulse (32T; 36T on the 128K/+2) even after the CPU accepts it, so a very short handler is entered twice |
 | 128K paging (7FFD) | 128K-class | ✅ | Bank, screen, ROM select, lock bit |
 | +2A/+3 paging (1FFD) | +2A, +3 | ✅ | 4-page ROM select and the special RAM configurations |
 | AY-3-8912 | 128K-class | ✅ | Stereo placement (ABC by default), anti-aliasing filter, DC block, beeper/AY mix |
