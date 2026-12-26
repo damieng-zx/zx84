@@ -11,6 +11,7 @@ import './rotate.ts';
 import './exec-main.ts';
 import './exec-cb.ts';
 import './exec-ed.ts';
+import './exec-im0.ts';
 import './exec-index.ts';
 
 export { Z80 };

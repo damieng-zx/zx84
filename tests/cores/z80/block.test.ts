@@ -437,8 +437,8 @@ describe('Z80 — block repeat internal cycles contend the address just accessed
     load(h.mem, 0, 0xED, 0xB2); // INIR
     const probes = probe(h);
     step(h);
-    // R has been bumped twice by the ED + B2 M1 fetches when the IR cycle runs.
-    expect(probes).toEqual([0x3F02, 0x4000, 0x4000, 0x4000, 0x4000, 0x4000]);
+    // The B2 fetch refreshed at R = 1 (after ED's at 0); that address is still out.
+    expect(probes).toEqual([0x3F01, 0x4000, 0x4000, 0x4000, 0x4000, 0x4000]);
     expect(h.cpu.tStates).toBe(21);
   });
 

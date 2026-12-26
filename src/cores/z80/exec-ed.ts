@@ -82,10 +82,10 @@ Z80.prototype.executeED = function (this: Z80): void {
       case 2:
         // SBC/ADC HL,rr: 15T. Auto: 8T
         if (q === 0) {
-          contendN(this, this.ir, 7);
+          contendN(this, this.refreshAddress, 7);
           this.hl = this.sbc16(this.hl, this.getReg16(p));
         } else {
-          contendN(this, this.ir, 7);
+          contendN(this, this.refreshAddress, 7);
           this.hl = this.adc16(this.hl, this.getReg16(p));
         }
         break;
@@ -123,7 +123,10 @@ Z80.prototype.executeED = function (this: Z80): void {
       case 5:
         // RETI/RETN: 14T, reads@T+8,T+11. Auto: 8T
         this.memptr = this.pc = this.pop16();  // RETI/RETN: MEMPTR = PC = target
-        this.iff1 = this.iff2;  // Restore interrupt state
+        // Restore interrupt state. Turning IFF1 back on holds INT off for one
+        // more instruction, exactly as EI does.
+        if (this.iff2 && !this.iff1) this.eiDelay = true;
+        this.iff1 = this.iff2;
         this.tStates += 3;
         // ED 4D (y = 1) is RETI; every other ED x5/xD is RETN (Zilog Z80 CPU
         // User Manual / Sean Young "Undocumented Z80"). Zilog-family
@@ -144,18 +147,18 @@ Z80.prototype.executeED = function (this: Z80): void {
         switch (y) {
           case 0:
             // LD I,A: 9T. Auto: 8T
-            this.contend(this.ir); this.tStates += 1;
+            this.contend(this.refreshAddress); this.tStates += 1;
             this.i = this.a;
             break;
           case 1:
             // LD R,A: 9T. Auto: 8T
             // All 8 bits of A are copied to R (including bit 7)
-            this.contend(this.ir); this.tStates += 1;
+            this.contend(this.refreshAddress); this.tStates += 1;
             this.r = this.a;
             break;
           case 2:
             // LD A,I: 9T. Auto: 8T
-            this.contend(this.ir); this.tStates += 1;
+            this.contend(this.refreshAddress); this.tStates += 1;
             this.a = this.i;
             this.f = (this.f & 0x01) | SZ[this.a] | (this.iff2 ? 0x04 : 0);
             this._qReg = this.f;
@@ -163,7 +166,7 @@ Z80.prototype.executeED = function (this: Z80): void {
             break;
           case 3:
             // LD A,R: 9T. Auto: 8T
-            this.contend(this.ir); this.tStates += 1;
+            this.contend(this.refreshAddress); this.tStates += 1;
             this.a = this.r;
             this.f = (this.f & 0x01) | SZ[this.a] | (this.iff2 ? 0x04 : 0);
             this._qReg = this.f;
@@ -286,7 +289,7 @@ Z80.prototype.executeED = function (this: Z80): void {
 
       case 2: {
         // INI/IND/INIR/INDR: I/O@T+9, write@T+13. Auto: 8T
-        this.contend(this.ir); this.tStates += 1;  // internal at IR
+        this.contend(this.refreshAddress); this.tStates += 1;  // internal at IR
         const bcBeforeDec = this.bc;
         const addr = this.hl;
         // IORQ cycle T+9..T+12: tick 3T before portIn so the sample lands
@@ -328,7 +331,7 @@ Z80.prototype.executeED = function (this: Z80): void {
 
       case 3: {
         // OUTI/OUTD/OTIR/OTDR: read@T+9, I/O@T+12. Auto: 8T
-        this.contend(this.ir); this.tStates += 1;  // internal at IR
+        this.contend(this.refreshAddress); this.tStates += 1;  // internal at IR
         const val = this.read8(this.hl);
         this.tStates += 3;  // read cycle
 
