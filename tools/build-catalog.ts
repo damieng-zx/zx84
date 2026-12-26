@@ -16,8 +16,8 @@
  * Scope: ZX-Spectrum, Pentagon 128, Scorpion, Timex TC2048 and Tx2068 entries marked
  * Available that have a playable tape (.tzx/.tap), +3 disk (.dsk), MGT +D disk (.mgt/.img),
  * microdrive (.mdr/.mdv), snapshot, ROM cartridge (.rom, ZX Interface 2,
- * 16K/48K only) or Beta Disk (.trd/.scl) download, excluding x-rated entries
- * (entries.is_xrated). A .trd/.scl is kept only when the entry or the download
+ * 16K/48K only), Timex 2068 dock cartridge (.dck) or Beta Disk (.trd/.scl)
+ * download, excluding x-rated entries (entries.is_xrated). A .trd/.scl is kept only when the entry or the download
  * itself is tagged Pentagon or Scorpion: ZXDB files hundreds of unrelated
  * Russian disk dumps under plain 48K/128K, which are not the clones' titles.
  * Books/hardware/magazines fall out naturally — they have no such download.
@@ -34,7 +34,8 @@
  * a Timex file can neither replace the plain 48K file of the same title nor be
  * mistaken for one: the client plays it on a Timex only. An entry of a Timex type is
  * read for its Timex files only. ZXDB's own tags are not all right: see timexFit.
- * Dock cartridges (.dck) are not listed.
+ * A dock cartridge (.dck, `dk`) is for a 2068 whatever its type says: nothing else
+ * takes one.
  * Languages: a file is in its own ZXDB language, or its title's when it has none. A
  * slot holds one file, English preferred, so a title's files in another language can
  * lose out: `l` lists every language the title can be played in, and `v` holds the
@@ -122,6 +123,7 @@ interface RawMedia {
   tn?: string;                // Timex TC2048 snapshot (.szx > .z80 > .sna)
   tx?: string;                // Timex 2068 tape, the same file as `tf` when it runs on both
   txn?: string;               // Timex 2068 snapshot
+  dk?: string;                // Timex 2068 dock cartridge (.dck)
   n16?: string;               // 16K/16K-48K snapshot (.szx > .z80 > .sna)
   n?: string;                 // 48K snapshot
   nk?: string;                // 128K snapshot
@@ -255,6 +257,7 @@ function main(): void {
             OR LOWER(d.file_link) LIKE '%.mdr.zip' OR LOWER(d.file_link) LIKE '%.mdv.zip'
             OR LOWER(d.file_link) LIKE '%.trd.zip' OR LOWER(d.file_link) LIKE '%.scl.zip'
            OR (d.filetype_id = 17 AND LOWER(d.file_link) LIKE '%.rom.zip')
+           OR LOWER(d.file_link) LIKE '%.dck.zip'
            OR (d.filetype_id IN (1, 2) AND (LOWER(d.file_link) LIKE '%.scr'
                 OR LOWER(d.file_link) LIKE '%.gif' OR LOWER(d.file_link) LIKE '%.png'
                 OR LOWER(d.file_link) LIKE '%.jpg' OR LOWER(d.file_link) LIKE '%.jpeg'
@@ -289,6 +292,7 @@ function main(): void {
     snap16?: Pick; snap48?: Pick; snap128?: Pick; rom?: Pick; beta?: Pick;
     tapeTc?: Pick; snapTc?: Pick;      // Timex TC2048 tape / snapshot
     tapeTx?: Pick; snapTx?: Pick;      // Timex 2068 tape / snapshot
+    dock?: Pick;                       // Timex 2068 dock cartridge
     clones: number;
     screen?: string; screenScore?: number;
     screenMlt?: string; screenMltScore?: number;
@@ -303,6 +307,12 @@ function main(): void {
   const selectFiles = (rows: readonly DownRow[]): Slot => {
     const slot: Slot = { disks: [], clones: 0 };
     for (const d of rows) {
+      if (d.link.toLowerCase().endsWith('.dck.zip')) {
+        // Hot Z also comes as an EXROM cartridge, which does not start by itself.
+        const pick = { link: d.link, en: d.lang === 'en', rel: d.rel ?? 999, rank: /exrom/i.test(basename(d.link)) ? 0 : 1 };
+        if (better(pick.en, pick.rel, pick.rank, slot.dock)) slot.dock = pick;
+        continue;
+      }
       // An entry of a Timex type yields only Timex files.
       const timex = timexFit(d);
       if (isTimexMt(d.emt) && timex === null) continue;
@@ -409,6 +419,7 @@ function main(): void {
     if (f.snapTc) m.tn = f.snapTc.link;
     if (f.tapeTx) m.tx = f.tapeTx.link;
     if (f.snapTx) m.txn = f.snapTx.link;
+    if (f.dock) m.dk = f.dock.link;
     if (f.snap16) m.n16 = f.snap16.link;
     if (f.snap48) m.n = f.snap48.link;
     if (f.snap128) m.nk = f.snap128.link;
@@ -508,7 +519,7 @@ function main(): void {
   console.log(`snapshots 16/48/128: ${games.filter(g => g.n16).length} / ${games.filter(g => g.n).length} / ${games.filter(g => g.nk).length}   multi-side: ${games.filter(g => g.ds).length}`);
   console.log(`ROM cartridges: ${games.filter(g => g.r).length}`);
   console.log(`Timex TC2048 tapes/snapshots: ${games.filter(g => g.tf).length} / ${games.filter(g => g.tn).length}   titles with either: ${games.filter(g => g.tf || g.tn).length}`);
-  console.log(`Timex 2068 tapes/snapshots: ${games.filter(g => g.tx).length} / ${games.filter(g => g.txn).length}   of them also for a TC2048: ${games.filter(g => g.tx && g.tx === g.tf).length}`);
+  console.log(`Timex 2068 tapes/snapshots: ${games.filter(g => g.tx).length} / ${games.filter(g => g.txn).length}   of them also for a TC2048: ${games.filter(g => g.tx && g.tx === g.tf).length}   dock cartridges: ${games.filter(g => g.dk).length}`);
   console.log(`Beta disks: ${games.filter(g => g.b).length}   Pentagon-tagged: ${games.filter(g => (g.c ?? 0) & CLONE_PENTAGON).length}   Scorpion-tagged: ${games.filter(g => (g.c ?? 0) & CLONE_SCORPION).length}`);
   console.log(`genres:     ${genres.length}   publishers: ${publishers.length}`);
   const perLanguage = languages.map((name, i) => ({ name, n: games.filter(g => g.l?.includes(i)).length })).sort((a, b) => b.n - a.n);

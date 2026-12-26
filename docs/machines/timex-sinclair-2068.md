@@ -164,7 +164,7 @@ The Save menu's screen dumps, multicolour `.mlt` and screenshot are the TC2048's
 | --- | --- | --- |
 | Debugger, trace | ✅ | The Spectrum's Z80 debugger; it sees memory as the CPU does, with swapped chunks in place |
 | Screen OCR / TEXT overlay | ✅ | As on the TC2048, including the hi-res grids |
-| Software library | ◐ | The tapes ZXDB lists for the 2068 (154 titles) play on a 2068 from any machine, which the library switches to; the filter "Timex 2068" lists them on either Timex. A title with no 2068 tape plays on a TC2048 instead, as does plain 48K software. ZXDB's dock cartridges (`.dck`) are not in the library. The 2068 titles need a catalog built since 2026-12-26 |
+| Software library | ◐ | The tapes (154 titles) and dock cartridges (39) ZXDB lists for the 2068 play on a 2068 from any machine, which the library switches to; the filter "Timex 2068" lists them on either Timex. A title with no 2068 tape plays on a TC2048 instead, as does plain 48K software. A title with both starts from its cartridge on a 2068. The 2068 titles need a catalog built since 2026-12-26 |
 
 ---
 

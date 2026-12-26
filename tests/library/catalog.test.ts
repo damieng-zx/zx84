@@ -133,7 +133,7 @@ describe('resolveGame', () => {
       id: 7, title: 'Jetpac', year: 1983, genre: 'Arcade: Action', publisher: 'Ultimate',
       tape16: '/pub/a16.tzx.zip', tape48: '/pub/a.tzx.zip', tape128: '/pub/a128.tzx.zip', plus3Disk: '/pub/a.dsk.zip',
       diskSides: [], betaDisk: '', clones: 0, mgt48: '/pub/a.mgt.zip', mgt128: '/pub/a128.mgt.zip', microdrive48: '/pub/a.mdr.zip', microdrive128: '/pub/a128.mdr.zip',
-      tapeTimex: '', snapTimex: '', tape2068: '', snap2068: '',
+      tapeTimex: '', snapTimex: '', tape2068: '', snap2068: '', dock: '',
       snap16: '/pub/a16.szx.zip', snap48: '/pub/a.z80.zip', snap128: '/pub/a128.szx.zip', screen: '/pub/a.scr', screenMlt: '', rom: '', denied: 0,
       languages: [], variants: undefined,
     });
@@ -463,6 +463,37 @@ describe('Timex 2068 titles', () => {
     expect(supportsMachine(only2048, 'ts2068')).toBe(false);
     expect(supportsMachine(plain48, 'ts2068')).toBe(false);
     expect(supportsMachine(mk({ t: 'X', x: 48 }), 'ts2068')).toBe(false);
+  });
+
+  it('start a dock cartridge on a 2068 from every machine: nothing else has a dock', () => {
+    const dock = mk({ t: 'G', dk: '/pub/g.dck.zip' });
+    const plan = { target: 'ts2068', link: '/pub/g.dck.zip', kind: 'rom', boot: 'rom' };
+    for (const current of ['ts2068', 'tc2048', 'zx16k', 'zx48k', 'zx128k', 'zx128kplus3', 'pentagon128'] as const) {
+      expect(planLoad(dock, current)).toEqual(plan);
+      expect(planLoad(dock, current, ['rom'])).toEqual(plan);
+    }
+    expect(availableFormats(dock)).toEqual(['rom']);
+    expect(supportsMachine(dock, 'ts2068')).toBe(true);
+    expect(supportsMachine(dock, 'tc2048')).toBe(false);
+    expect(supportsMachine(dock, '48')).toBe(false);
+  });
+
+  it('prefer the cartridge to a tape on a 2068 only', () => {
+    const both = mk({ t: 'H', dk: '/pub/h.dck.zip', f: '/pub/48.tzx.zip', tx: '/pub/68.tzx.zip' });
+    const dock = { target: 'ts2068', link: '/pub/h.dck.zip', kind: 'rom', boot: 'rom' };
+    expect(planLoad(both, 'ts2068')).toEqual(dock);
+    expect(planLoad(both, 'ts2068', ['tape'])).toEqual(tape('ts2068', '/pub/68.tzx.zip'));
+    expect(planLoad(both, 'tc2048')).toEqual(tape('tc2048', '/pub/48.tzx.zip'));
+    expect(planLoad(both, 'zx48k')).toEqual(tape('zx48k', '/pub/48.tzx.zip'));
+    expect(planLoad(both, 'zx48k', ['rom'])).toEqual(dock);
+  });
+
+  it('take the dock cartridge on a 2068 and the Interface 2 one on a Spectrum', () => {
+    const two = mk({ t: 'I', dk: '/pub/i.dck.zip', r: '/pub/i.rom.zip' });
+    for (const formats of [undefined, ['rom'] as const]) {
+      expect(planLoad(two, 'ts2068', formats)?.link).toBe('/pub/i.dck.zip');
+      expect(planLoad(two, 'zx48k', formats)?.link).toBe('/pub/i.rom.zip');
+    }
   });
 
   it('count as having a tape or snapshot format', () => {

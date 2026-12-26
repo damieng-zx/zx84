@@ -1,7 +1,7 @@
 import { createMemo, createSignal, createEffect, onMount, onCleanup, Show, For } from 'solid-js';
 import { HiOutlineFunnel, HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
-import { loadFile, ejectDisk } from '@/shell/media.ts';
+import { loadFile, ejectDisk, ejectCartridge } from '@/shell/media.ts';
 import { switchModel, autoBootLoad } from '@/shell/lifecycle.ts';
 import { setStatus } from '@/shell/context.ts';
 import * as settings from '@/store/settings.ts';
@@ -440,6 +440,9 @@ export function LibraryBrowser() {
       // machine running. (An active game already runs on the right model, so
       // the model-switch guard below never trips in the remount case.)
       if (plan.target !== currentModel() || plan.peripheral) await switchModel(plan.target);
+      // A cartridge left in the slot starts instead of the new title: take it out. (A new
+      // cartridge replaces it.)
+      if (!remountOnly && plan.boot !== 'rom' && cartridgeName()) ejectCartridge();
       await loadFile(data, basename(plan.link));
       // A snapshot restores running state itself, and a ROM cartridge self-boots
       // on insert (loadFile's .rom routing already resets+starts the machine) —
