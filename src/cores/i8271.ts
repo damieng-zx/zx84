@@ -49,7 +49,8 @@ export const I8271Status = {
   DRQ: 0x04,  // data port needs service (non-DMA mode only)
 } as const;
 
-/** Result codes, exported for tests and the BBC peripheral. */
+/** Result codes, from Table 3 of the data sheet (page 14). Exported for tests and
+ *  the BBC peripheral. */
 export const I8271Result = {
   NONE: 0x00,  // completed without error
   ICRC: 0x0c,  // ID field CRC error
@@ -57,7 +58,7 @@ export const I8271Result = {
   NR: 0x10,    // drive not ready
   WP: 0x12,    // write protected
   T0NF: 0x14,  // track 0 not found
-  NF: 0x1e,    // sector not found
+  NF: 0x18,    // sector not found
   /** Flag OR'd into the completion code: a deleted-data mark was read. */
   DELETED: 0x20,
 } as const;
