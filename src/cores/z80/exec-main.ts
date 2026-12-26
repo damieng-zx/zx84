@@ -27,7 +27,7 @@ Z80.prototype.executeMain = function (this: Z80, opcode: number): void {
             }
             case 2: {
               // DJNZ: 13T/8T. Auto: 4T M1
-              this.contend(this.ir); this.tStates += 1;  // internal cycle at IR
+              this.contend(this.refreshAddress); this.tStates += 1;  // internal cycle at IR
               this.b = (this.b - 1) & 0xFF;
               const offsetAddr2 = this.pc;
               const offset = this.read8(this.pc); this.pc = (this.pc + 1) & 0xFFFF; this.tStates += 3;
@@ -70,7 +70,7 @@ Z80.prototype.executeMain = function (this: Z80, opcode: number): void {
             this.setReg16(p, (__hi << 8) | __lo);
           } else {
             // ADD HL,rr: 11T. Auto: 4T M1
-            contendN(this, this.ir, 7);
+            contendN(this, this.refreshAddress, 7);
             this.hl = this.add16(this.hl, this.getReg16(p));
           }
           break;
@@ -125,7 +125,7 @@ Z80.prototype.executeMain = function (this: Z80, opcode: number): void {
 
         case 3:
           // INC/DEC rr: 6T. Auto: 4T M1
-          contendN(this, this.ir, 2);
+          contendN(this, this.refreshAddress, 2);
           if (q === 0) {
             this.setReg16(p, (this.getReg16(p) + 1) & 0xFFFF);
           } else {
@@ -302,7 +302,7 @@ Z80.prototype.executeMain = function (this: Z80, opcode: number): void {
       switch (z) {
         case 0:
           // RET cc: 11T/5T. Auto: 4T M1
-          this.contend(this.ir); this.tStates += 1;  // internal cycle at IR
+          this.contend(this.refreshAddress); this.tStates += 1;  // internal cycle at IR
           if (this.checkCondition(y)) {
             this.memptr = this.pc = this.pop16();  // RET: MEMPTR = PC = target
             this.tStates += 3;
@@ -338,7 +338,7 @@ Z80.prototype.executeMain = function (this: Z80, opcode: number): void {
                 break;
               case 3:
                 // LD SP,HL: 6T. Auto: 4T M1
-                contendN(this, this.ir, 2);
+                contendN(this, this.refreshAddress, 2);
                 this.sp = this.hl;
                 break;
             }
@@ -457,7 +457,7 @@ Z80.prototype.executeMain = function (this: Z80, opcode: number): void {
         case 5:
           if (q === 0) {
             // PUSH qq: 11T, writes@T+5,T+8. Auto: 4T M1
-            this.contend(this.ir); this.tStates += 1;  // internal at IR
+            this.contend(this.refreshAddress); this.tStates += 1;  // internal at IR
             this.push16(this.getReg16AF(p));
             this.tStates += 3;
           } else {
@@ -495,7 +495,7 @@ Z80.prototype.executeMain = function (this: Z80, opcode: number): void {
 
         case 7:
           // RST: 11T, writes@T+5,T+8. Auto: 4T M1
-          this.contend(this.ir); this.tStates += 1;  // internal at IR
+          this.contend(this.refreshAddress); this.tStates += 1;  // internal at IR
           this.push16(this.pc);
           this.memptr = this.pc = y * 8;
           this.tStates += 3;

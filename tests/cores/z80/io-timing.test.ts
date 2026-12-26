@@ -106,7 +106,55 @@ describe('Z80 — M1 refresh cycle is never contended at IR', () => {
     h.cpu.contend = (addr) => { probes.push(addr); };
     load(h.mem, 0, 0xC5); // PUSH BC: 11T = M1(4+1 internal at IR) + 2 writes
     step(h);
-    expect(probes).toEqual([(0xFE << 8) | 0x01]); // IR after the M1 R increment
+    // The address latched for refresh, from before R steps: the netlist of
+    // the NMOS chip still shows it in every internal T-state that follows.
+    expect(probes).toEqual([0xFE00]);
+  });
+
+  it('the address kept from refresh does not carry R bits 0-6 into bit 7', () => {
+    for (const [r, shown] of [[0x7F, 0x407F], [0xFF, 0x40FF], [0x00, 0x4000], [0x80, 0x4080]]) {
+      const h = newCpu();
+      h.cpu.i = 0x40; h.cpu.r = r;
+      const probes: number[] = [];
+      h.cpu.contend = (addr) => { probes.push(addr); };
+      load(h.mem, 0, 0x03); // INC BC: M1 and two internal T-states
+      step(h);
+      expect(probes).toEqual([shown, shown]);
+    }
+  });
+
+  it('a prefixed instruction shows the refresh address of its last M1', () => {
+    const h = newCpu();
+    h.cpu.i = 0x40; h.cpu.r = 0x10;
+    const probes: number[] = [];
+    h.cpu.contend = (addr) => { probes.push(addr); };
+    load(h.mem, 0, 0xED, 0x4F); // LD R,A
+    step(h);
+    expect(probes).toEqual([0x4011]);
+  });
+});
+
+describe('Z80 — 16-bit accesses wrap at the top of memory', () => {
+  // The chip has 16 address lines, so the byte after FFFF is at 0000.
+  it('POP with SP = FFFF reads its high byte from 0000', () => {
+    const h = newCpu();
+    load(h.mem, 0x8000, 0xC1);
+    h.cpu.pc = 0x8000; h.cpu.sp = 0xFFFF;
+    const reads: number[] = [];
+    const read = h.cpu.read8;
+    h.cpu.read8 = (a) => { reads.push(a); return read(a); };
+    step(h);
+    expect(reads).toEqual([0x8000, 0xFFFF, 0x0000]);
+  });
+
+  it('LD (FFFF),HL writes H to 0000', () => {
+    const h = newCpu();
+    load(h.mem, 0x8000, 0x22, 0xFF, 0xFF);
+    h.cpu.pc = 0x8000; h.cpu.hl = 0x1234;
+    const writes: [number, number][] = [];
+    h.cpu.write8 = (a, v) => { writes.push([a, v]); };
+    step(h);
+    expect(writes).toEqual([[0xFFFF, 0x34], [0x0000, 0x12]]);
   });
 });
 
