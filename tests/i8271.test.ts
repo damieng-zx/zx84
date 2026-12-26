@@ -154,7 +154,8 @@ describe('i8271 read/write', () => {
     const { fdc } = makeReadyDrive0();
     send(fdc, 0x12, 0x00, 0x63, 0x21); // sector 99 does not exist
     done(fdc);
-    expect(fdc.read(1)).toBe(I8271Result.NF);
+    // Data sheet, Table 3: completion type 11, code 00, in bits 4-3 and 2-1.
+    expect(fdc.read(1)).toBe(0x18);
   });
 
   it('returns NOT READY when the drive has no disk', () => {
