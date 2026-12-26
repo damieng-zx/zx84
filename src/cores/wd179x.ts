@@ -73,8 +73,9 @@ export interface WD179xOptions {
    * the status register and leave this unset.
    */
   readonly onInterrupt?: (asserted: boolean) => void;
-  /** Per-byte delay in the host's tick units for interrupt transfers. */
-  readonly byteCycles?: number;
+  /** How many of the units given to `tick` make a second, which paces interrupt
+   *  transfers. Defaults to a 1 MHz clock. */
+  readonly tickHz?: number;
   /** Delay the first DRQ status bit until the byte-ready interrupt edge.
    * The Acorn interface exposes the first byte immediately to polling. */
   readonly deferFirstDrq?: boolean;
@@ -139,13 +140,27 @@ const INDEX_WIDTH = 4;
 const BUSY_PULSE_READS = 4;
 
 /**
- * Cycles (1 MHz disc clock) between successive bytes of an interrupt-driven
- * transfer. A host that reads each byte from its NMI handler (the Acorn 1770
- * DFS) must finish the handler before the next byte is offered, or the next
- * edge would nest inside it — so the byte is offered from `tick`, not
- * synchronously from the data-register read.
+ * Seconds between successive bytes of an interrupt-driven transfer. The WD177X-00
+ * data sheet (page 1-1) gives 125 kbit/s in single density and 250 kbit/s in
+ * double: 8 bits take 64 µs or 32 µs. The FD179x runs at the same rates with the
+ * 1 MHz clock of a 5.25" drive.
+ *
+ * A host that reads each byte from its NMI handler (the Acorn 1770 DFS) must
+ * finish the handler before the next byte is offered, or the next edge would nest
+ * inside it — so the byte is offered from `tick`, not synchronously from the
+ * data-register read.
  */
-const BYTE_CYCLES = 80;
+const BYTE_SECONDS_FM = 64e-6;
+const BYTE_SECONDS_MFM = 32e-6;
+
+/** Byte times from the host taking the last byte of READ SECTOR to INTRQ: the two
+ *  CRC bytes go by first. */
+const READ_TAIL_BYTES = 2;
+/** Byte times from the host giving the last byte of WRITE SECTOR to INTRQ. The
+ *  byte before it is still being written; then come the last byte, two CRC bytes
+ *  and the 24 µs that the data sheet gives for MFM on page 1-13, taken as three
+ *  quarters of a byte so that it doubles in single density like the others. */
+const WRITE_TAIL_BYTES = 1 + 1 + 2 + 24 / 32;
 
 /** What {@link WD179x.debugState} reports. */
 export interface Wd179xDebugState {
@@ -171,7 +186,7 @@ export class WD179x implements FloppyController {
   private readonly statusBit7Mode: WD179xOptions['statusBit7'];
   private formatSectorsPerTrack: number;
   private readonly hasSideCompare: boolean;
-  private readonly byteCycles: number;
+  private readonly tickHz: number;
   private readonly deferFirstDrq: boolean;
   private readonly onInterrupt?: (asserted: boolean) => void;
   private readonly lostDataPolls: number;
@@ -196,7 +211,7 @@ export class WD179x implements FloppyController {
     // The 1771 has no MFM: it reads and writes single density only.
     if (this.is1771) this.singleDensity = true;
     this.onInterrupt = options.onInterrupt;
-    this.byteCycles = options.byteCycles ?? BYTE_CYCLES;
+    this.tickHz = options.tickHz ?? 1_000_000;
     this.deferFirstDrq = options.deferFirstDrq ?? false;
     this.lostDataPolls = options.lostDataPolls ?? 0;
     this.addressCrc = options.addressCrc ?? false;
@@ -506,21 +521,27 @@ export class WD179x implements FloppyController {
     this.onInterrupt?.(level);
   }
 
-  /** Offer a transfer byte (or finish) after a short delay, so the host's NMI
+  /** `count` byte times in the host's tick units, in the density that is set. */
+  private byteTimes(count: number): number {
+    return Math.round(count * this.tickHz * (this.singleDensity ? BYTE_SECONDS_FM : BYTE_SECONDS_MFM));
+  }
+
+  /** Offer a transfer byte (or finish) after `bytes` byte times, so the host's NMI
    *  handler for the previous byte has returned before the next edge. */
-  private scheduleByte(after: 'next' | 'readDone' | 'writeDone' | 'formatDone'): void {
+  private scheduleByte(after: 'next' | 'readDone' | 'writeDone' | 'formatDone', bytes = 1): void {
     this.setDataRequest(false);
     if (this.deferFirstDrq) this.statusReg &= ~ST_DRQ;
-    this.byteDelay = this.byteCycles;
+    this.byteDelay = this.byteTimes(bytes);
     this.afterByte = after;
   }
 
   /** Raise the completion edge after a delay, so the code that issued the
-   *  command finishes before its NMI handler runs — as on real hardware,
-   *  where even an immediately-failing command takes some time to complete. */
+   *  command finishes before its NMI handler runs. The data sheet (page 1-16)
+   *  has the status valid 64 µs after a command in single density and 32 µs in
+   *  double, which is one byte time. */
   private scheduleCompletion(): void {
     this.setDataRequest(false);
-    this.byteDelay = this.byteCycles;
+    this.byteDelay = this.byteTimes(1);
     this.afterByte = 'complete';
   }
 
@@ -565,7 +586,7 @@ export class WD179x implements FloppyController {
     this.searchCmd = cmd;
     this.searchLooks = 0;
     this.statusReg = this.base() | ST_BUSY;
-    this.byteDelay = this.byteCycles;
+    this.byteDelay = this.byteTimes(1);
     this.afterByte = 'search';
     return true;
   }
@@ -954,7 +975,9 @@ export class WD179x implements FloppyController {
   }
 
   private finishRead(): void {
-    if (this.interruptDriven) { this.scheduleByte('readDone'); return; }
+    // READ ADDRESS has handed over its CRC bytes, and READ TRACK checks none.
+    const tail = this.lastCommand >= 0xC0 ? 1 : READ_TAIL_BYTES;
+    if (this.interruptDriven) { this.scheduleByte('readDone', tail); return; }
     this.completeRead();
   }
 
@@ -978,7 +1001,7 @@ export class WD179x implements FloppyController {
   }
 
   private finishWrite(): void {
-    if (this.interruptDriven) { this.scheduleByte('writeDone'); return; }
+    if (this.interruptDriven) { this.scheduleByte('writeDone', WRITE_TAIL_BYTES); return; }
     this.completeWrite();
   }
 

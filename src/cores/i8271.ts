@@ -22,9 +22,8 @@
  * density only (an MFM track has no ID field it can read), a deleted-data mark
  * ends a read with "deleted data found", a bad data CRC with a data CRC error,
  * and a weak sector reads differently each time.
- * Command timing (the busy delay before a result, the pacing of data bytes) and
- * the sector-not-found code are the values Acorn DFS has been observed to work
- * with in other emulators; nothing is copied from them.
+ * Seeks and the wait for a sector to come round take no time. Data bytes and the
+ * end of a transfer are paced from the Intel 8271/8271-6 data sheet (AFN-00223B).
  *
  * Structure: the command set is a table keyed by opcode, each entry giving the
  * parameter count and an action. Time is a single one-shot alarm that the
@@ -100,10 +99,14 @@ const DRIVE_0_READY = 0x04;
 const DRIVE_TRACK_0 = 0x02;
 
 // ── Pacing (1 MHz disc clock) ───────────────────────────────────────────────
-/** Delay between a command finishing and its result/interrupt appearing. */
-const SETTLE_CYCLES = 50;
-/** Spacing between data-port bytes of a transfer. */
-const BYTE_CYCLES = 80;
+/** One byte on a 5.25" disk. The data sheet's waveforms (page 30) give a full bit
+ *  cell of 16 clocks, and a mini-floppy clock of 500 ns: 8 × 16 × 0.5 = 64 µs. */
+const BYTE_CYCLES = 64;
+/** From the end of a command to its result and interrupt. After a read this is
+ *  the second of the data field's two CRC bytes. The data sheet gives no figure
+ *  for a command that moves no data (it says a write-protected one is
+ *  "immediately aborted"), so that takes a byte time as well. */
+const RESULT_CYCLES = BYTE_CYCLES;
 
 /** Byte an erased sector is filled with by FORMAT. */
 const ERASED = 0xe5;
@@ -378,12 +381,12 @@ export class I8271 implements FloppyController {
 
   // ── Completion helpers ────────────────────────────────────────────────────
 
-  /** Finish with a result after the settle delay, raising the interrupt. */
+  /** Finish with a result after RESULT_CYCLES, raising the interrupt. */
   private conclude(code: number): void {
     this.setDataReq(false);
     this.xfer = null;
     this.stage = 'busy';
-    this.alarm = this.makeAlarm(ALARM_PUBLISH, SETTLE_CYCLES, code);
+    this.alarm = this.makeAlarm(ALARM_PUBLISH, RESULT_CYCLES, code);
   }
 
   /** Finish with an immediate result and no interrupt (the "simple" commands). */
@@ -456,8 +459,15 @@ export class I8271 implements FloppyController {
 
   /** After a byte is serviced: ask for the next, or wrap the transfer up. */
   private advanceTransfer(x: Transfer): void {
-    const more = x.at < x.bytes.length;
-    this.alarm = this.makeAlarm(more ? ALARM_DATA_REQUEST : ALARM_END_TRANSFER, BYTE_CYCLES, 0);
+    if (x.at < x.bytes.length) {
+      this.alarm = this.makeAlarm(ALARM_DATA_REQUEST, BYTE_CYCLES, 0);
+      return;
+    }
+    // The data field ends with two CRC bytes, and RESULT_CYCLES is the second. A
+    // write request comes while the byte before is still going to the disk (the
+    // host has nearly a whole byte time to answer, page 4), so a write also has
+    // the end of that byte and then the last byte to wait for.
+    this.alarm = this.makeAlarm(ALARM_END_TRANSFER, x.fromHost ? 3 * BYTE_CYCLES : BYTE_CYCLES, 0);
   }
 
   private endTransfer(x: Transfer): void {
