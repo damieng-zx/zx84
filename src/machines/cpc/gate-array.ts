@@ -95,6 +95,12 @@ export class GateArray {
     this.rasterCount &= 0x1F;
   }
 
+  /** Whether the Gate Array's own interrupt is waiting, for a snapshot. */
+  get rasterInterruptRequested(): boolean { return this.interruptRequested; }
+
+  /** Put back what `rasterInterruptRequested` gave. */
+  restoreInterruptRequest(requested: boolean): void { this.interruptRequested = requested; }
+
   reset(): void {
     this.selectedPen = 0;
     this.pens.fill(0);

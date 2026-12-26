@@ -759,12 +759,12 @@ export class CpcMachine extends Z80MachineBase implements Machine {
 
       if (ga.interruptRequested && this.cpu.iff1 && !this.cpu.eiDelay) {
         // Plus IM 2: the ASIC supplies a vector byte encoding the interrupt
-        // source (raster > DMA2 > DMA1 > DMA0). Non-Plus / non-IM-2 paths
+        // source (raster, then DMA 2, 1, 0). Non-Plus / non-IM-2 paths
         // fall through to the plain INT ack (RST 38h on IM 1). The ack is
         // held by the Gate Array's /WAIT like any bus cycle (IM 1 = 5µs, or
         // 4µs straight after an instruction ending in internal cycles).
         const t = cpcAcknowledgeInterrupt(this.cpu,
-          (plusActive && this.cpu.im === 2) ? asic!.consumeInterruptVector() : -1);
+          (plusActive && this.cpu.im === 2) ? asic!.interruptVector() : -1);
         if (t > 0) ga.acknowledgeInterrupt();
       }
 
