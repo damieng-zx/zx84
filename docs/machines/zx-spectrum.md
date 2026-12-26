@@ -43,7 +43,7 @@ non-UK locale falls back to the UK set when no ROM exists for it.
 | Model | UK | Spanish (`es`) | French (`fr`) |
 | --- | --- | --- | --- |
 | 16K / 48K | `48.rom` | 48K only | — |
-| 128K | `128-0/1.rom` | ✅ | ✅ |
+| 128K | `128-0/1.rom` | ✅ | — |
 | +2 | `plus2-0/1.rom` | ✅ | ✅ |
 | +2A / +3 | `plus3-41-0…3.rom` | ✅ | — |
 
