@@ -4,7 +4,7 @@ import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { isZx81Class, zx8xBuiltinRamKb } from '../../src/machines/zx8x/models.ts';
 import { state, initMachine } from '../state.ts';
 import {
-  atariVbxe, dragonDosFitted, samRam as fittedSamRam, zx8x16kRam, zx81MemotechHrg, zx81QuickSilvaHrg, zx81Udg128Ram, zx81UdgRam, zx81WrxHires,
+  atariFirmwareSet, atariVbxe, dragonDosFitted, samRam as fittedSamRam, zx8x16kRam, zx81MemotechHrg, zx81QuickSilvaHrg, zx81Udg128Ram, zx81UdgRam, zx81WrxHires,
 } from '../concrete.ts';
 import { formatStep, formatRegs, parseAddr, text, checkWatchHit } from '../format.ts';
 import { traps, resetTrap, consumeResetHit } from '../traps.ts';
@@ -135,6 +135,7 @@ export function register(server: McpServer): void {
       target: z.enum(MCP_MODELS).optional().describe('Model to switch to (omit to show current)'),
       tv: z.enum(['pal', 'ntsc']).optional().describe('TV standard for supported machines including both Dragons (default PAL). Switching it builds a fresh machine'),
       vbxe: z.enum(['none', 'd640', 'd740']).optional().describe('Atari XL/XE only: fit VBXE FX 1.26a at the selected address'),
+      firmware: z.enum(['atari', 'altirra']).optional().describe('Atari models only: start with Atari\'s own OS and BASIC (or 5200 BIOS) or Altirra\'s replacements. Default: altirra on the computers, atari on the 5200'),
       dragonDos: z.boolean().optional().describe('Dragon 32 or Dragon 64. Fit the DragonDOS 1.0 cartridge and drives 1–4.'),
       samRam: z.enum(['256k', '512k']).optional().describe('SAM Coupé only: internal RAM (default 512k). Changing it builds a fresh machine'),
       ram16k: z.boolean().optional().describe('ZX80/ZX81 only: enable or disable 16KB RAM'),
@@ -144,9 +145,9 @@ export function register(server: McpServer): void {
       memotechHrg: z.boolean().optional().describe('ZX81 only: enable the Memotech 248x192 HRG board'),
       quickSilvaHrg: z.boolean().optional().describe('ZX81 only: enable the QuickSilva 256x192 HRG board'),
     } },
-    async ({ target, tv, vbxe, dragonDos, samRam, ram16k, udgRam, udg128Ram, wrxHires, memotechHrg, quickSilvaHrg }) => {
+    async ({ target, tv, vbxe, firmware, dragonDos, samRam, ram16k, udgRam, udg128Ram, wrxHires, memotechHrg, quickSilvaHrg }) => {
       const dosFitted = dragonDosFitted();
-      if (!target && dragonDos === undefined && samRam === undefined && vbxe === undefined && tv === undefined && ram16k === undefined && udgRam === undefined && udg128Ram === undefined
+      if (!target && dragonDos === undefined && samRam === undefined && vbxe === undefined && firmware === undefined && tv === undefined && ram16k === undefined && udgRam === undefined && udg128Ram === undefined
           && wrxHires === undefined && memotechHrg === undefined && quickSilvaHrg === undefined) {
         const ram = state.spec.kind === 'zx8x' ? ` (${zx8x16kRam() ? 16 : zx8xBuiltinRamKb(state.model)}KB RAM)`
           : state.spec.kind === 'sam-coupe' ? ` (${fittedSamRam()!.toUpperCase()} RAM)` : '';
@@ -156,7 +157,7 @@ export function register(server: McpServer): void {
           : '';
         const standard = state.locale === 'us' ? ' (NTSC)' : '';
         const board = atariVbxe();
-        return text(`Current model: ${state.model}${standard}${ram}${hires}${dosFitted ? ' DragonDOS 1.0' : ''}${board === 'none' ? '' : ' VBXE $' + board.toUpperCase()}`);
+        return text(`Current model: ${state.model}${standard}${ram}${hires}${dosFitted ? ' DragonDOS 1.0' : ''}${board === 'none' ? '' : ' VBXE $' + board.toUpperCase()}${atariFirmwareSet() ? ` (${atariFirmwareSet() === 'atari' ? 'Atari' : 'Altirra'} firmware)` : ''}`);
       }
       const next = target ?? state.model;
       const sameModel = next === state.model;
@@ -181,6 +182,7 @@ export function register(server: McpServer): void {
         locale,
         dragonDos: dragonDos ?? (sameModel && dosFitted),
         samRam: samRam ?? (sameModel ? fittedSamRam() : undefined),
+        atariFirmware: firmware ?? (sameModel ? atariFirmwareSet() : undefined),
         atariVbxe: vbxe ?? (sameModel ? atariVbxe() : 'none'),
         zx8x16kRam: ram16k ?? (sameModel ? zx8x16kRam() : false),
         ...keep,

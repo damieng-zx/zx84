@@ -138,7 +138,7 @@ class Computer {
 
 function setup(withDisk = true): Computer {
   const m = new AtariMachine('atari800', null, 'ntsc');
-  if (withDisk) m.services.disks.insert('a', makeAtr(), 'test.atr');
+  if (withDisk) m.services.disks!.insert('a', makeAtr(), 'test.atr');
   return new Computer(m);
 }
 
@@ -270,7 +270,7 @@ describe('atari SIO bus: disk drive at bit level', () => {
       c.sendData(data);
       c.ms(30);
       expect(c.received()).toEqual([ACK, COMPLETE]);
-      expect(Array.from(c.m.services.disks.readSector(0x31, 6)!)).toEqual(data);
+      expect(Array.from(c.m.services.disks!.readSector(0x31, 6)!)).toEqual(data);
 
       c.clear();
       c.sendCommand(frame(0x31, 0x52, 6));
@@ -290,15 +290,15 @@ describe('atari SIO bus: disk drive at bit level', () => {
       c.send(checksum(data) ^ 0xff);
       c.ms(40);
       expect(c.received()).toEqual([NAK]);
-      expect(c.m.services.disks.readSector(0x31, 7)![0]).toBe(7);
+      expect(c.m.services.disks!.readSector(0x31, 7)![0]).toBe(7);
     } finally { c.m.destroy(); }
   });
 
   it('still sends a (meaningless) data frame after the ERROR of a read the drive cannot do', () => {
     const c = setup();
     try {
-      c.m.services.disks.setDriveModel(0, '810');
-      c.m.services.disks.insert('a', new Uint8Array(1040 * 128), 'enhanced.xfd'); // the 810 cannot read ED
+      c.m.services.disks!.setDriveModel(0, '810');
+      c.m.services.disks!.insert('a', new Uint8Array(1040 * 128), 'enhanced.xfd'); // the 810 cannot read ED
       c.sendCommand(frame(0x31, 0x52, 5));
       c.ms(100);                                  // 131 bytes at 19200 baud
       expect(c.received()).toEqual([ACK, ERROR, ...new Array(128).fill(0), 0]);
@@ -308,14 +308,14 @@ describe('atari SIO bus: disk drive at bit level', () => {
   it('reports ERROR for a write to a protected disk', () => {
     const c = setup();
     try {
-      c.m.services.disks.setWriteProtect('a', true);
+      c.m.services.disks!.setWriteProtect('a', true);
       c.sendCommand(frame(0x31, 0x57, 8));
       c.ms(5);
       c.clear();
       c.sendData(new Array(128).fill(0x55));
       c.ms(40);
       expect(c.received()).toEqual([ACK, ERROR]);
-      expect(c.m.services.disks.readSector(0x31, 8)![0]).toBe(8);
+      expect(c.m.services.disks!.readSector(0x31, 8)![0]).toBe(8);
     } finally { c.m.destroy(); }
   });
 
@@ -378,7 +378,7 @@ describe('atari SIO bus: a program driving POKEY itself', () => {
   it('reads sector 3 through SEROUT and SERIN', () => {
     const m = new AtariMachine('atari800', null, 'ntsc');
     try {
-      m.services.disks.insert('a', makeAtr(), 'test.atr');
+      m.services.disks!.insert('a', makeAtr(), 'test.atr');
       m.setSpeedMultiplier(0);
       m.reset();
       const done = 0x0600 + code.length - 3;

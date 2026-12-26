@@ -6,6 +6,7 @@ import { HiOutlinePause, HiOutlinePlay, HiOutlinePower } from 'solid-icons/hi';
 import {
   switchModel, resetMachine, togglePause, setEmulationSpeed, SPEED_LABELS,
 } from '@/shell/lifecycle.ts';
+import { selectedFirmware } from '@/shell/context.ts';
 import { applyDisplaySettings } from '@/shell/settings.ts';
 import {
   currentModel, emulationPaused, romStatusText, speedStep, clockSpeedText,
@@ -55,7 +56,10 @@ export function HardwarePane() {
   return (
     <Pane id="hardware-panel" label="Hardware" onResetSettings={() => {
       setEmulationSpeed(4);
+      const firmware = selectedFirmware(currentModel());
       resetSettingsGroup('hardware');
+      // Another firmware set only comes in with a new machine.
+      if (selectedFirmware(currentModel()) !== firmware) void switchModel(currentModel());
       // Re-pump so the machine applies the defaults (each machine's
       // applySettings live-disables peripherals whose setting is now off).
       applyDisplaySettings();

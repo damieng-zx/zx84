@@ -44,8 +44,8 @@ export async function restoreROM(key: string) {
 }
 
 /** Fetch default ROM from CDN (delegates to ROMManager) */
-export async function fetchDefaultROM(model: MachineModel, key: string, locale?: MachineLocale) {
-  return await romManager.fetchDefaultROM(model, key, locale, setStatus);
+export async function fetchDefaultROM(model: MachineModel, key: string, locale?: MachineLocale, firmware?: string) {
+  return await romManager.fetchDefaultROM(model, key, locale, setStatus, firmware);
 }
 
 /** Assemble the ROM installed on every boot path, including browser startup.

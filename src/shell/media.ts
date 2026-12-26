@@ -40,7 +40,7 @@ import {
 } from '@/state/disk-state.ts';
 import { setTranscribeMode, transcribeMode } from '@/state/activity-state.ts';
 import { setViewedPicture } from '@/state/display-state.ts';
-import { machine, romData, setStatus, romManager } from '@/shell/context.ts';
+import { machine, romData, setStatus, romManager, selectedFirmware } from '@/shell/context.ts';
 import { autoBootLoad, unpause } from '@/shell/lifecycle.ts';
 import { downloadFile } from '@/shell/download.ts';
 import { reflectPeripheralMount, restorePeripheralDrives } from '@/shell/peripheral-drives.ts';
@@ -117,6 +117,18 @@ export function loadableExtensions(): string[] {
   if (!machine) return ['.sna', '.z80', '.szx', '.sp', '.rzx', '.tap', '.tzx', '.csw', '.zip'];
   const exts = machine.services.media.accepts().map(t => t.ext);
   if (machine.descriptor.ui.zipPolicy !== 'none') exts.push('.zip');
+  return exts;
+}
+
+/**
+ * File extensions for the cartridge slot's picker: what the machine's
+ * MediaService sends to a cartridge. A slot whose machine names none keeps the
+ * common ones.
+ */
+export function cartridgeExtensions(): string[] {
+  const own = machine?.services.media.accepts().filter(t => t.target === 'cartridge').map(t => t.ext) ?? [];
+  const exts = own.length > 0 ? own : ['.rom', '.cpr', '.crt', '.dck'];
+  if (machine?.descriptor.ui.zipPolicy !== 'none') exts.push('.zip');
   return exts;
 }
 
@@ -837,7 +849,7 @@ export async function applyBootCartridge(): Promise<void> {
   }
 
   // Otherwise hidden-mount the machine's default firmware cartridge.
-  const source = entryForModel(m.model).bootCartridgeSource?.(m.model, m.descriptor.locale);
+  const source = entryForModel(m.model).bootCartridgeSource?.(m.model, m.descriptor.locale, selectedFirmware(m.model));
   if (!source) return;
   const data = await romManager.fetchBootCartridge(source);
   if (data && machine === m && slot.name === '') {

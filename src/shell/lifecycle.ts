@@ -32,7 +32,7 @@ import {
   machine, romData, floppySound, canvasEl,
   romManager, debugManager,
   setMachine, setRomData, setFloppySound, setCanvasEl,
-  setStatus, setRomStatus, effectiveROMModel, effectiveROMKey, createDisplay,
+  setStatus, setRomStatus, effectiveROMModel, effectiveROMKey, selectedFirmware, createDisplay,
 } from '@/shell/context.ts';
 import {
   persistROM, restoreROM, fetchDefaultROM, ensure128kROM, updateRomPaneInfo, fulfillAuxRoms,
@@ -444,9 +444,10 @@ async function selectModel(model: MachineModel): Promise<boolean> {
   const stale = () => generation !== modelSwitchGeneration || currentModel() !== model;
   const romModel = effectiveROMModel(model);
   const locale = currentLocale();
-  const key = effectiveROMKey(model, locale);
+  const firmware = selectedFirmware(model);
+  const key = effectiveROMKey(model, locale, firmware);
   let entry = await restoreROM(key);
-  if (!entry) entry = await fetchDefaultROM(romModel, key, locale);
+  if (!entry) entry = await fetchDefaultROM(romModel, key, locale, firmware);
   if (stale()) return false;
   const data = entry ? await assembleSystemRom(entry.data, romModel, key) : null;
   if (stale()) return false;
@@ -516,9 +517,10 @@ export async function init(): Promise<void> {
   const locale = currentLocale();
 
   const romModel = effectiveROMModel(model);
-  const key = effectiveROMKey(model, locale);
+  const firmware = selectedFirmware(model);
+  const key = effectiveROMKey(model, locale, firmware);
   let entry = await restoreROM(key);
-  if (!entry) entry = await fetchDefaultROM(romModel, key, locale);
+  if (!entry) entry = await fetchDefaultROM(romModel, key, locale, firmware);
 
   if (generation !== modelSwitchGeneration || currentModel() !== model) return;
   if (entry) {

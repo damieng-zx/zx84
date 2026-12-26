@@ -68,6 +68,8 @@ export interface AtariMemoryConfig {
   readonly builtinBasic: boolean;
   /** 130XE: banked 16K extended RAM blocks (0 or 4). */
   readonly extBanks?: number;
+  /** OS ROM size, where it is neither of the computers' (the 5200's 2K). */
+  readonly osSize?: number;
 }
 
 export class AtariMemory implements IMachineMemory {
@@ -107,14 +109,14 @@ export class AtariMemory implements IMachineMemory {
   private anticExt = false;
 
   constructor(config: AtariMemoryConfig | number) {
-    const c = typeof config === 'number'
+    const c: AtariMemoryConfig = typeof config === 'number'
       ? { ramSize: config, xl: false, builtinBasic: false, extBanks: 0 }
       : config;
     this.ramSize = c.ramSize;
     this.extBanks = c.xl ? (c.extBanks ?? 0) : 0;
     this.extRam = new Uint8Array(this.extBanks * EXT_BANK_SIZE);
     this.xl = c.xl;
-    this.osRom = new Uint8Array(c.xl ? ATARI_XL_OS_SIZE : ATARI_OS_SIZE);
+    this.osRom = new Uint8Array(c.osSize ?? (c.xl ? ATARI_XL_OS_SIZE : ATARI_OS_SIZE));
     this.basicRom = c.builtinBasic ? new Uint8Array(ATARI_BASIC_ROM_SIZE).fill(0xFF) : null;
     this.osEnabled = true;
     this.setPortB(0xFF);

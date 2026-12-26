@@ -33,7 +33,7 @@ function makeAtr(): Uint8Array {
 
 function makeMachine(): AtariMachine {
   const m = new AtariMachine('atari800', null);
-  m.services.disks.insert('a', makeAtr(), 'test.atr');
+  m.services.disks!.insert('a', makeAtr(), 'test.atr');
   return m;
 }
 
@@ -109,7 +109,7 @@ describe('atari native SIO', () => {
       setDcb(m, { command: 0x57, buffer: 0x4000, length: 128, sector: 6 });
       callSio(m);
       expect(m.memory.readByte(0x0303)).toBe(0x01);
-      expect(m.services.disks.readSector(0x31, 6)![0]).toBe(0x99);
+      expect(m.services.disks!.readSector(0x31, 6)![0]).toBe(0x99);
     } finally {
       m.destroy();
     }
@@ -136,11 +136,11 @@ describe('atari native SIO', () => {
   it('rejects a write to a protected disk', () => {
     const m = makeMachine();
     try {
-      m.services.disks.setWriteProtect('a', true);
+      m.services.disks!.setWriteProtect('a', true);
       setDcb(m, { command: 0x57, buffer: 0x4000, length: 128, sector: 1 });
       callSio(m);
       expect(m.memory.readByte(0x0303)).toBe(0x90); // device error 144
-      expect(m.services.disks.readSector(0x31, 1)![0]).toBe(1);
+      expect(m.services.disks!.readSector(0x31, 1)![0]).toBe(1);
     } finally {
       m.destroy();
     }
@@ -149,8 +149,8 @@ describe('atari native SIO', () => {
   it('addresses D2: as DDEVIC $31 with DUNIT 2', () => {
     const m = makeMachine();
     try {
-      m.services.disks.insert('b', makeAtr(), 'two.atr');
-      m.services.disks.writeSector(0x32, 5, new Uint8Array(128).fill(0x22));
+      m.services.disks!.insert('b', makeAtr(), 'two.atr');
+      m.services.disks!.writeSector(0x32, 5, new Uint8Array(128).fill(0x22));
       setDcb(m, { unit: 2, command: 0x52, buffer: 0x4000, length: 128, sector: 5 });
       callSio(m);
       expect(m.memory.readByte(0x4000)).toBe(0x22);
@@ -246,7 +246,7 @@ describe('atari native SIO: transfer length and sector numbers', () => {
       setDcb(m, { command: 0x57, buffer: 0x4000, length: 256, sector: 6 });
       callSio(m);
       expect(m.memory.readByte(0x0303)).toBe(0x8a);
-      expect(m.services.disks.readSector(0x31, 6)![0]).toBe(6);
+      expect(m.services.disks!.readSector(0x31, 6)![0]).toBe(6);
     } finally {
       m.destroy();
     }
@@ -273,7 +273,7 @@ function readyMachine(model: AtariModel = 'atari800', at = 0xebec): AtariMachine
   const rom = new Uint8Array(m.memory.osRom.length);
   rom.set(TIMER_ROUTINE, at - m.memory.osBase);
   m.services.roms.installSystemRom(rom);
-  m.services.disks.insert('a', makeAtr(), 'test.atr');
+  m.services.disks!.insert('a', makeAtr(), 'test.atr');
   const w = (addr: number, value: number) => m.memory.writeByte(addr, value);
   w(0x0010, 0xc0);
   w(0x0011, 0xff); // BRKKEY: not pressed
@@ -358,7 +358,7 @@ describe('atari native SIO: what a disk call leaves behind', () => {
     ] as const) {
       const m = readyMachine();
       try {
-        m.services.disks.setWriteProtect('a', protect);
+        m.services.disks!.setWriteProtect('a', protect);
         call(m, { unit, command: 0x57, buffer: 0x4000, length: 128, sector }, 0x80);
         callSio(m);
         expect([m.memory.readByte(0x0031), word(m, 0x0032), word(m, 0x0034)]).toEqual([checksum, bufr, 0x023f]);
@@ -628,7 +628,7 @@ describe.skipIf(!existsSync(OS_B))("atari native SIO against Atari's own routine
     m.services.roms.installSystemRom(new Uint8Array(readFileSync(OS_B)));
     const atr = makeAtr();
     atr.set([0, 1, 0x00, 0x07, 0x06, 0x07, 0x4c, 0x06, 0x07], ATR_HEADER_SIZE);
-    m.services.disks.insert('a', atr, 'test.atr');
+    m.services.disks!.insert('a', atr, 'test.atr');
     m.setSpeedMultiplier(0);
     m.reset();
     for (let f = 0; f < 2500 && (m.cpu.pc < 0x0700 || m.cpu.pc > 0x0710); f++) m.tick();
@@ -724,7 +724,7 @@ describe('atari SIO trap', () => {
     rom[0x27fd] = 0xe0;
     try {
       m.services.roms.installSystemRom(rom);
-      m.services.disks.insert('a', makeAtr(), 'test.atr');
+      m.services.disks!.insert('a', makeAtr(), 'test.atr');
       m.reset();
       m.setSpeedMultiplier(0);
       m.memory.writeByte(0x0011, 1); // BRKKEY: no BREAK pending, as the OS leaves it
@@ -744,7 +744,7 @@ describe('atari SIO trap', () => {
     const m = new AtariMachine('atari800xl', null);
     try {
       m.services.roms.installSystemRom(new Uint8Array(ATARI_XL_OS_SIZE));
-      m.services.disks.insert('a', makeAtr(), 'test.atr');
+      m.services.disks!.insert('a', makeAtr(), 'test.atr');
       m.reset();
       m.setSpeedMultiplier(0);
       m.memory.setPortB(0xfe);

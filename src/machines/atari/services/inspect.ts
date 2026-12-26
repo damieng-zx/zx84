@@ -39,7 +39,41 @@ export class AtariInspection implements MachineInspection {
     return this.basicResident() ? parseAtariBasicVariables(this.m.memory.ram) : [];
   }
 
+  /** The 5200's map, which nothing but a cartridge board can change. */
+  private consoleMap(): MemoryMapSnapshot {
+    const { memory: mem, antic, gtia, pokey } = this.m;
+    const cart = mem.cart;
+    let cartName = 'No cartridge';
+    if (cart) {
+      cartName = `Cartridge (${cart.image.length >> 10}K)`;
+      if (cart.type === 'a52-bb40') cartName += `, banks ${cart.bankState & 0xFF} and ${cart.bankState >> 8}`;
+      else if (cart.bankSwitched) cartName += `, bank ${cart.bankState}`;
+    }
+    return {
+      slots: [
+        { range: 'F800-FFFF', read: 'BIOS' },
+        { range: 'F000-F7FF', read: 'Unmapped' },
+        { range: 'E800-EFFF', read: 'POKEY' },
+        { range: 'D500-E7FF', read: 'Unmapped' },
+        { range: 'D400-D4FF', read: 'ANTIC' },
+        { range: 'D000-D3FF', read: 'Unmapped' },
+        { range: 'C000-CFFF', read: 'GTIA' },
+        { range: '4000-BFFF', read: cartName },
+        { range: '0000-3FFF', read: 'RAM' },
+      ],
+      registers: [
+        { name: 'DMACTL', value: hex(antic.dmactl, 2) },
+        { name: 'DLIST', value: hex(antic.dlist, 4) },
+        { name: 'COLBK', value: hex(gtia.colbk, 2) },
+        { name: 'PRIOR', value: hex(gtia.prior, 2) },
+        { name: 'CONSOL', value: hex(gtia.consolWrite, 2) },
+        { name: 'SKCTL', value: hex(pokey.skctl, 2) },
+      ],
+    };
+  }
+
   memoryMap(): MemoryMapSnapshot {
+    if (this.m.controllers) return this.consoleMap();
     const mem = this.m.memory;
     const cart = mem.cart;
     const slots: MemoryMapSlot[] = [];

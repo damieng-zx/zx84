@@ -171,18 +171,20 @@ export class ROMManager {
    * Fetch default ROM from CDN and cache it. `model` is the base MachineModel
    * (for ROM source lookup), `key` is the cache key (may include locale),
    * `locale` selects the locale-specific ROM source variant.
+   * `firmware` the firmware set, on a machine with a choice of them.
    * Returns null if fetch fails.
    */
   async fetchDefaultROM(
     model: MachineModel,
     key: string,
     locale?: MachineLocale,
-    onStatus?: (msg: string) => void
+    onStatus?: (msg: string) => void,
+    firmware?: string,
   ): Promise<ROMEntry | null> {
     // Each machine's registry entry lists its ROM pages in order; they are
     // fetched and concatenated here (CPC: OS + BASIC [+ AMSDOS], the layout
     // CpcMemory.loadROM() splits on).
-    const urls = entryForModel(model).romSources(model, locale);
+    const urls = entryForModel(model).romSources(model, locale, firmware);
     onStatus?.(`Downloading ${key.toUpperCase()} ROM…`);
 
     try {

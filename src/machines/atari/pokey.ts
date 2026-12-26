@@ -136,6 +136,8 @@ const FIRE_ORDER = [2, 3, 0, 1] as const;
 /** The timer interrupt each channel's fire raises (channel 3 has none). */
 const TIMER_IRQ = [IRQ_TIMER1, IRQ_TIMER2, 0, IRQ_TIMER4];
 
+/** A pot input with nothing charging it: past any count a scan can reach. */
+export const POT_OPEN = 0xFF;
 /** The last count of a pot scan: a slow one stops at 228, a fast one (SKCTL bit
  *  2) at 229. A paddle that never charges past the threshold (none plugged in)
  *  reads that count once the scan is over. */
@@ -248,6 +250,18 @@ export class Pokey {
   private potFast = false;
   /** What an unconnected pot reads once the scan is over: the count it stopped at. */
   private potLatch = 0;
+  /** What each pot charges to (1-228), or POT_OPEN with nothing plugged in. */
+  readonly pots = new Uint8Array(8).fill(POT_OPEN);
+  /** The pots as they stood when POTGO started the scan being read. */
+  private readonly potTargets = new Uint8Array(8).fill(POT_OPEN);
+
+  // The keyboard scan, walked key by key where a controller drives it (see
+  // `scanKeypadLine`): the counter, the latched code and the state machine.
+  private kpCount = 0;
+  private kpCompare = 0;
+  private kpState = 0;
+  private kpControl = false;
+  private kpBreak = false;
   /** When initialisation mode last ended: the polys' and prescaler's zero. */
   private initEnd = 0;
 
@@ -330,6 +344,11 @@ export class Pokey {
     this.irqPending = 0;
     this.skctl = 0;
     this.potScanning = false;
+    this.potTargets.fill(POT_OPEN);
+    this.kpCount = 0;
+    this.kpState = 0;
+    this.kpControl = false;
+    this.kpBreak = false;
     this.potLatch = 0;
     this.kbcode = 0;
     this.keyEvents = 0;
@@ -447,9 +466,9 @@ export class Pokey {
 
   readReg(addr: number): number {
     const a = addr & 0x0F;
-    if (a < 0x08) return this.potCount();
+    if (a < 0x08) return Math.min(this.potCount(), this.potThreshold(a));
     switch (a) {
-      case 0x08: this.potCount(); return this.potScanning ? 0xFF : 0x00; // ALLPOT
+      case 0x08: return this.readAllpot();
       case 0x09: return this.kbcode;
       case 0x0a: return this.random();
       case 0x0d: return this.serin;
@@ -487,8 +506,9 @@ export class Pokey {
   // when its paddle's capacitor has charged past the threshold, leaving the
   // count in POTn; ALLPOT has a bit set for every pot still counting. A slow
   // scan counts once per 15 kHz clock and ends at 228; a fast one (SKCTL bit 2)
-  // counts every cycle and ends at 229. Nothing is plugged into the ports, so
-  // no pot ever stops early: they all count to the end and latch that count.
+  // counts every cycle and ends at 229. The computers have nothing plugged into
+  // their ports, so no pot ever stops early there: they all count to the end and
+  // latch that count. The 5200's sticks set `pots`.
   // (With the 15 kHz clock stopped, as in initialisation mode, a slow scan
   // never moves.)
 
@@ -497,6 +517,23 @@ export class Pokey {
     this.potStart = this.now;
     this.potFast = (this.skctl & 0x04) !== 0;
     this.potLatch = 0;
+    this.potTargets.set(this.pots);
+  }
+
+  /** The count at which pot `i` stops. A pot charges in scanlines, so the fast
+   *  scan's per-cycle count reaches it 114 times later. */
+  private potThreshold(i: number): number {
+    const at = this.potTargets[i];
+    return this.potFast && at !== POT_OPEN ? at * POT_SLOW_PERIOD : at;
+  }
+
+  /** ALLPOT: a bit for every pot still charging, all clear once the scan ends. */
+  private readAllpot(): number {
+    const count = this.potCount();
+    if (!this.potScanning) return 0;
+    let v = 0;
+    for (let i = 0; i < 8; i++) if (count < this.potThreshold(i)) v |= 1 << i;
+    return v;
   }
 
   /** The count a pot scan has reached (settling it, if it is over). */
@@ -626,6 +663,74 @@ export class Pokey {
     }
     this.raise(IRQ_KEYBOARD);
     this.keyEvents++;
+  }
+
+  /**
+   * One line of the keyboard scan with a 5200 controller on the key lines
+   * (Altirra Hardware Reference Manual 5.8 and 13.3). The counter visits one of
+   * 64 codes a line. The keypad's four bits sit on code bits 1-4 with bits 0
+   * and 5 unconnected, so a held key answers at two neighbouring codes, twice a
+   * scan. That is why the 5200 runs with debounce off (SKCTL bit 0 clear): the
+   * scan then confirms a key on the very next code, and reports a held key again
+   * every 32 lines. With debounce on it wants the same code again a whole scan
+   * later and gives up when the neighbour answers first.
+   *
+   * `key` is the pad's code (1-15), 0 for none; `top` is the upper fire button,
+   * which is on the CONTROL, SHIFT and BREAK positions all at once.
+   */
+  scanKeypadLine(key: number, top: boolean): void {
+    if (!this.keyboardScanEnabled) {
+      this.kpCount = 0;
+      this.kpState = 0;
+      this.anyKeyDown = false;
+      return;
+    }
+    const code = this.kpCount;
+    this.kpCount = (code + 1) & 0x3F;
+    if (code === 0x00) this.kpControl = top;
+    else if (code === 0x10) this.shiftDown = top;
+    else if (code === 0x30) {
+      if (top && !this.kpBreak) this.raise(IRQ_BREAK);
+      this.kpBreak = top;
+    }
+    const down = key !== 0 && ((code >> 1) & 0x0F) === key;
+    const match = (this.skctl & 0x01) === 0 || code === this.kpCompare;
+    switch (this.kpState) {
+      case 0:
+        if (down) { this.kpCompare = code; this.kpState = 1; }
+        return;
+      case 1:
+        if (match && down) {
+          this.pressKey(code, this.shiftDown, this.kpControl);
+          this.kpState = 3;
+        } else if (match || down) {
+          this.kpState = 0;
+        }
+        return;
+      case 3:
+        if (match && !down) this.kpState = 2;
+        return;
+      default:
+        if (!match) return;
+        if (down) { this.kpState = 3; return; }
+        this.anyKeyDown = false;
+        this.kpState = 0;
+    }
+  }
+
+  /** Snapshot of the controller side: the pots of the scan being read and the
+   *  keypad scan. Only the 5200 writes it, so the computers' states keep their
+   *  layout. */
+  saveControllerState(w: StateWriter): void {
+    w.raw(this.potTargets);
+    w.u8(this.kpCount); w.u8(this.kpCompare); w.u8(this.kpState);
+    w.bool(this.kpControl); w.bool(this.kpBreak);
+  }
+
+  loadControllerState(r: StateReader): void {
+    r.rawInto(this.potTargets);
+    this.kpCount = r.u8() & 0x3F; this.kpCompare = r.u8() & 0x3F; this.kpState = r.u8() & 0x03;
+    this.kpControl = r.bool(); this.kpBreak = r.bool();
   }
 
   /** The BREAK key is outside the scan matrix but is read by the same scan, so

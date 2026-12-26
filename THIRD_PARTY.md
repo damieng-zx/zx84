@@ -36,10 +36,10 @@ Copyright (c) the copyright-holders named above
 
 ## Atari
 
-### AltirraOS and Altirra BASIC — all-permissive
+### AltirraOS, Altirra BASIC and the Altirra 5200 OS — all-permissive
 
-The Atari models start with Avery Lee's AltirraOS and Altirra BASIC
-(https://www.virtualdub.org/altirra.html).
+The Atari models can run Avery Lee's AltirraOS, Altirra BASIC and 5200 OS
+(https://www.virtualdub.org/altirra.html) in place of Atari's firmware.
 
 Copyright (C) Avery Lee
 

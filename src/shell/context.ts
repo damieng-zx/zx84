@@ -64,14 +64,28 @@ export function effectiveROMModel(model: MachineModel): MachineModel {
  * locale-specific ROM sources, appends the locale suffix (e.g. '48k-es').
  * Falls back to the bare model when the locale is 'uk' or the machine has no
  * locale ROM variant. The +3 → +2A aliasing from effectiveROMModel is applied first.
+ * A firmware set other than the machine's default adds its own suffix
+ * ('atari800-atari'), so the sets, and the user's images over them, stay apart.
  */
-export function effectiveROMKey(model: MachineModel, locale?: MachineLocale): string {
-  const m = effectiveROMModel(model);
-  if (!locale || locale === 'uk') return m;
+export function effectiveROMKey(
+  model: MachineModel, locale?: MachineLocale, firmware = selectedFirmware(model),
+): string {
   const entry = entryForModel(model);
-  const ukSources = entry.romSources(model).join('|');
-  const lcSources = entry.romSources(model, locale).join('|');
-  return lcSources !== ukSources ? `${m}-${locale}` : m;
+  const defaults = entry.romSources(model).join('|');
+  const differs = (sources: readonly string[]) => sources.join('|') !== defaults;
+  let key: string = effectiveROMModel(model);
+  if (locale && locale !== 'uk' && differs(entry.romSources(model, locale))) key += `-${locale}`;
+  if (firmware && differs(entry.romSources(model, undefined, firmware))) key += `-${firmware}`;
+  return key;
+}
+
+/** The firmware set the user has picked for a model, or undefined for a machine
+ *  with only one. */
+export function selectedFirmware(model: MachineModel): string | undefined {
+  const choice = entryForModel(model).firmware?.(model);
+  if (!choice) return undefined;
+  const value = settings.settingValue(choice.setting);
+  return choice.options.find(o => o.value === value)?.value ?? choice.default;
 }
 
 // ── Display ──────────────────────────────────────────────────────────────

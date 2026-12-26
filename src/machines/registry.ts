@@ -77,11 +77,13 @@ const entries = [
   pcwEntry,
   bbcEntry,
   electronEntry,
-  acornSystemEntry,
   apple2Entry,
   apple1Entry,
   enterpriseEntry,
   atariEntry,
+  // After the Atari, whose 5200 BIOS is known by its contents: the System
+  // takes any 2K image.
+  acornSystemEntry,
   c64Entry,
   vic20Entry,
   c128Entry,
