@@ -27,7 +27,7 @@ Acorn's low-cost 6502 home computer, in which one custom chip (the ULA) does the
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Electron (`electron`) | 1983 | 32 KB | 32 KB (16 KB BASIC + 16 KB OS) | ULA, modes 0–6 | 1-bit beeper | Cassette (1200 baud); Plus 3 discs optional | 312 lines × 128 cycles = 39,936 cycles per frame (50.08 Hz) |
 
-Display modes (the ULA treats mode 7 as mode 6):
+Display modes (the ULA treats mode 7 as mode 4):
 
 | Mode | Resolution | Colours per pixel | Text grid | Screen memory |
 | --- | --- | --- | --- | --- |
@@ -199,7 +199,7 @@ SHIFT+BREAK or a head move).
 - **BASIC mirrored in pages 10 and 11.** Both select the BASIC ROM; empty pages read `&FF`.
 - **Small ROMs repeat.** A ROM smaller than 16 KB has its upper address lines unconnected, so it repeats across the window.
 - **Palette registers are inverted.** `&FF` written to a palette register gives black and `&00` gives white.
-- **Mode 7 is mode 6.** The ULA has no mode 7 of its own and displays it as mode 6.
+- **Mode 7 is mode 4.** The ULA has no mode 7 of its own and displays it as mode 4. The OS never asks for it: BASIC's `MODE 7` gives mode 6.
 - **Reading `&FE00` clears the power-on-reset flag.** The first status read after power-on sees it; after BREAK it is not set, which is how the OS tells a cold start from a warm one.
 - **Cartridge and system ROMs ignore writes.**
 - **Type-ahead is lost during disc access.** The boot test records that the OS reads no keys while it owns the disc controller, so keys typed during a catalogue or load do not arrive.

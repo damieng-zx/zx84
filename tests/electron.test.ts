@@ -1,9 +1,10 @@
 /**
- * Acorn Electron tests. Expectations come from the Electron Advanced User Guide
- * and the ULA register behaviour documented there (and by MAME's electron_ula):
- * a 16-byte register block at &FE00, ROM paging through &FE05, the keyboard
- * read through ROM pages 8/9 as a 14 × 4 matrix selected by A0-A13, 1200-baud
- * cassette through &FE04, and the display modes' memory layout.
+ * Acorn Electron tests. Expectations come from "The Advanced User Guide for the
+ * Acorn Electron" (chapter 14, the ULA) and "Electron Technical Information"
+ * (mdfs.net): a 16-byte register block at &FE00, ROM paging through &FE05, the
+ * keyboard read through ROM pages 8/9 as a 14 × 4 matrix selected by A0-A13,
+ * 1200-baud cassette through &FE04, the palette wiring of figures 14.7a-c, and
+ * the display modes' memory layout.
  *
  * The OS is a few hand-assembled bytes, not the copyrighted ROM.
  */
@@ -478,6 +479,174 @@ describe('Electron palette and display', () => {
     expect(m.ula.screenStart).toBe(0x3000 + 0x1C0);
     m.memory.writeByte(0xFE03, 0xFF);                        // bits 7-6 ignored
     expect(m.ula.screenStart).toBe(0x7E00 + 0x1C0);
+    m.destroy();
+  });
+});
+
+/** Draw picture lines `from` up to `to` with the ULA's state as it is. */
+function drawLines(m: ElectronMachine, from: number, to: number): void {
+  const out = new Uint32Array(m.pixels.buffer);
+  for (let y = from; y < to; y++) m.ula.renderLine(y, m.memory.ram, out, ELECTRON_BORDER_TOP + y);
+}
+
+function setStart(m: ElectronMachine, addr: number): void {
+  m.memory.writeByte(0xFE03, addr >> 9);
+  m.memory.writeByte(0xFE02, (addr >> 1) & 0xFF);
+}
+
+describe('Electron palette wiring (Advanced User Guide, figures 14.7a-c)', () => {
+  // Bits 7 to 0 of &FE08 up: the gun and logical colour each sets; X is unused.
+  // `bytes` holds one pixel of every logical colour in order, `width` buffer
+  // pixels apart.
+  const figures = [
+    {
+      name: '2-colour', mode: 0, width: 1, bytes: [0x40],
+      registers: ['X B1 X B0 X G1 X X', 'X X X G0 X R1 X R0'],
+    },
+    {
+      name: '4-colour', mode: 1, width: 2, bytes: [0x35],
+      registers: ['B3 B2 B1 B0 G3 G2 X X', 'X X G1 G0 R3 R2 R1 R0'],
+    },
+    {
+      name: '16-colour', mode: 2, width: 4, bytes: [0x01, 0x0D, 0x31, 0x3D, 0xC1, 0xCD, 0xF1, 0xFD],
+      registers: [
+        'B10 B8 B2 B0 G10 G8 X X', 'X X G2 G0 R10 R8 R2 R0',
+        'B14 B12 B6 B4 G14 G12 X X', 'X X G6 G4 R14 R12 R6 R4',
+        'B15 B13 B7 B5 G15 G13 X X', 'X X G7 G5 R15 R13 R7 R5',
+        'B11 B9 B3 B1 G11 G9 X X', 'X X G3 G1 R11 R9 R3 R1',
+      ],
+    },
+  ];
+  const GUN: Record<string, number> = { R: 0xFF0000FF, G: 0xFF00FF00, B: 0xFFFF0000 };
+
+  for (const f of figures) {
+    it(`lights one gun of one logical colour per register bit in a ${f.name} mode`, () => {
+      const m = machine();
+      setMode(m, f.mode);
+      f.bytes.forEach((b, i) => { m.memory.ram[0x3000 + i * 8] = b; });
+      const colours = f.mode === 0 ? 2 : f.mode === 1 ? 4 : 16;
+      f.registers.forEach((row, reg) => {
+        row.split(' ').forEach((label, i) => {
+          for (let r = 0; r < 8; r++) m.memory.writeByte(0xFE08 + r, 0xFF);      // 1 = gun off: all black
+          m.memory.writeByte(0xFE08 + reg, 0xFF ^ (0x80 >> i));
+          m.ula.startFrame();
+          drawLines(m, 0, 1);
+          const want = new Array<number>(colours).fill(BLACK);
+          if (label !== 'X') want[Number(label.slice(1))] = GUN[label[0]];
+          const got = want.map((_, c) => px(m, c * f.width, 0));
+          expect(got, `&FE0${(8 + reg).toString(16).toUpperCase()} bit ${7 - i} (${label})`).toEqual(want);
+        });
+      });
+      m.destroy();
+    });
+  }
+});
+
+describe('Electron display address', () => {
+  // From the start address to &8000: &200 bytes are 64 cells and &100 are 32,
+  // which is buffer pixel 512 in either width of mode.
+  for (const [mode, start, wrapped] of [
+    [0, 0x7E00, 0x3000], [3, 0x7E00, 0x4000], [4, 0x7F00, 0x5800], [6, 0x7F00, 0x6000],
+  ]) {
+    it(`carries on from &${wrapped.toString(16)} when a mode ${mode} line passes &7FFF`, () => {
+      const m = machine();
+      whiteOnBlack(m);
+      setMode(m, mode);
+      setStart(m, start);
+      m.memory.ram[wrapped + 3] = 0x80;                      // line 3 of the first cell past the wrap
+      m.memory.ram[0x7FF8 + 3] = 0x01;                       // and of the last one before it
+      m.ula.startFrame();
+      drawLines(m, 0, 4);
+      const lit: number[] = [];
+      for (let x = 0; x < 640; x++) if (px(m, x, 3) === WHITE) lit.push(x);
+      expect(lit).toEqual(mode < 4 ? [511, 512] : [510, 511, 512, 513]);
+      m.destroy();
+    });
+  }
+
+  it('starts at the bottom of the mode\'s screen memory when the start address is 0', () => {
+    const m = machine();
+    whiteOnBlack(m);
+    setMode(m, 5);
+    setStart(m, 0);
+    m.memory.ram[0x5800] = 0x80;
+    m.ula.startFrame();
+    drawLines(m, 0, 1);
+    expect(px(m, 0, 0)).toBe(WHITE);
+    m.destroy();
+  });
+
+  for (const [mode, start, rowBytes] of [[3, 0x4000, 640], [6, 0x6000, 320]]) {
+    it(`draws mode ${mode} as 25 ten-line rows whose last two lines are black, not colour 0`, () => {
+      const m = machine();
+      m.memory.writeByte(0xFE08, 0xFF);
+      m.memory.writeByte(0xFE09, 0xEE);                      // colour 0 yellow (G0, R0), colour 1 black
+      setMode(m, mode);
+      setStart(m, start);
+      m.memory.ram[start + 24 * rowBytes + 7] = 0x80;        // line 7 of the last row: picture line 247
+      m.ula.startFrame();
+      drawLines(m, 0, 256);
+      const yellow = 0xFF00FFFF;
+      for (let y = 0; y < 256; y++) {
+        const shown = y < 250 && y % 10 < 8;
+        expect(px(m, 639, y), `line ${y}`).toBe(shown ? yellow : BLACK);
+        expect(px(m, 0, y), `line ${y}, left`).toBe(shown && y !== 247 ? yellow : BLACK);
+      }
+      m.destroy();
+    });
+  }
+
+  it('shows mode 7 as mode 4: 32 rows of eight lines, wrapping to &5800', () => {
+    const m = machine();
+    whiteOnBlack(m);
+    setMode(m, 7);
+    // The first 256 bytes of a row are up to the wrap at &8000; the next row
+    // starts &140 on from &7F00, which is &8040 and so &5840.
+    setStart(m, 0x7F00);
+    m.memory.ram.fill(0xFF, 0x5800, 0x8000);
+    m.memory.ram[0x5840] = 0x00;
+    m.ula.startFrame();
+    drawLines(m, 0, 256);
+    const black: number[] = [];
+    for (let y = 0; y < 256; y++) if (px(m, 0, y) === BLACK) black.push(y);
+    expect(black).toEqual([8]);
+    m.destroy();
+  });
+
+  it('carries the display address on through a mode change half way down', () => {
+    const m = machine();
+    whiteOnBlack(m);
+    setMode(m, 4);
+    setStart(m, 0x5800);
+    // Sixteen 320-byte mode 4 rows end at &5800 + &1400 = &6C00; the mode 0
+    // rows after them are 640 bytes, so the next is at &6E80. The eighth is at
+    // &7D80 and the ninth would be &8000: mode 0 wraps that to &3000.
+    for (const at of [0x5800, 0x6C00, 0x6E80, 0x3000]) m.memory.ram[at] = 0x80;
+    m.ula.startFrame();
+    drawLines(m, 0, 128);
+    setMode(m, 0);
+    drawLines(m, 128, 256);
+    const lit: number[] = [];
+    for (let y = 0; y < 256; y++) if (px(m, 0, y) === WHITE) lit.push(y);
+    expect(lit).toEqual([0, 128, 136, 192]);
+    expect(px(m, 1, 0)).toBe(WHITE);                         // mode 4 pixels are two wide
+    expect(px(m, 1, 128)).toBe(BLACK);                       // mode 0 pixels are one
+    m.destroy();
+  });
+
+  it('takes up ten-line rows from the row where the mode becomes 6', () => {
+    const m = machine();
+    whiteOnBlack(m);
+    setMode(m, 4);
+    setStart(m, 0x5800);
+    m.memory.ram.fill(0xFF, 0x5800, 0x8000);
+    m.ula.startFrame();
+    drawLines(m, 0, 128);
+    setMode(m, 6);
+    drawLines(m, 128, 256);
+    const black: number[] = [];
+    for (let y = 0; y < 160; y++) if (px(m, 0, y) === BLACK) black.push(y);
+    expect(black).toEqual([136, 137, 146, 147, 156, 157]);
     m.destroy();
   });
 });

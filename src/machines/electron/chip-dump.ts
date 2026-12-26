@@ -29,7 +29,7 @@ const INT_BITS = ['IRQ', 'power-on reset', 'display end', 'real-time clock', 're
 
 const COMMS = { [COMMS_TAPE_IN]: 'cassette input', [COMMS_SOUND]: 'sound', [COMMS_TAPE_OUT]: 'cassette output' } as Record<number, string>;
 
-/** Pixels across per mode (the ULA treats 7 as 6). */
+/** Pixels across per mode (the ULA treats 7 as 4). */
 const MODE_WIDTH = [640, 320, 160, 640, 320, 160, 320, 320] as const;
 
 /** The pen a logical colour uses. A 16-colour pixel's four bits are the pen
@@ -50,7 +50,7 @@ function dumpUla(m: ElectronMachine): string {
   const lines = [
     `&FE00 interrupt status ${hx(u.intStatus)}: ${setBits(u.intStatus, INT_BITS)}`,
     `      enabled ${hx(u.intControl)}: ${setBits(u.intControl & 0x7C, INT_BITS)}`,
-    `&FE07 mode ${mode}${mode === 7 ? ' (shown as mode 6)' : ''}: ${MODE_WIDTH[mode]}×${MODE_DISPEND[mode]} pixels, ${colours} colours`,
+    `&FE07 mode ${mode}${mode === 7 ? ' (shown as mode 4)' : ''}: ${MODE_WIDTH[mode]}×${MODE_DISPEND[mode]} pixels, ${colours} colours`,
     `&FE02-3 screen starts at ${hx(u.screenStart, 4)}; the ${size / 1024}K screen wraps ${hx(0x8000 - size, 4)}-&7FFF`,
     `beam: display address ${hx(u.screenAddr, 4)}, line ${u.screenRa} of the character row`,
     `&FE07 comms ${COMMS[u.commsMode] ?? `mode ${u.commsMode}`}, cassette motor ${u.cassMotor ? 'on' : 'off'}, ` +
