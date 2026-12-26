@@ -40,16 +40,33 @@ describe('C64 BASIC listing', () => {
     ]);
   });
 
-  it('leaves REM, DATA and quoted text as typed, and spells control codes like petcat', () => {
+  it('leaves REM, DATA and quoted text as typed, and names control codes', () => {
     const rem = line(0x0801, 1, [0x8F, ...text(' GOTO 5'), 0x80]);                  // a stray $80 after REM is not END
     const data = line(0x0801 + rem.length, 2, [0x83, ...text('1,"A"'), 0x3A, 0x80]);   // DATA 1,"A" : END
-    const str = line(0x0801 + rem.length + data.length, 3, [0x99, 0x22, 0x93, 0x1C, 0x22]); // PRINT"{clr}{red}"
+    const str = line(0x0801 + rem.length + data.length, 3, [0x99, 0x22, 0x93, 0x1C, 0x22]); // PRINT"{clear}{red}"
     const ram = image([...rem, ...data, ...str, 0, 0]);
     expect(parseC64Basic(ram).map(l => l.text)).toEqual([
       'REM GOTO 5{$80}',
       'DATA1,"A":END',
-      'PRINT"{clr}{red}"',
+      'PRINT"{clear}{red}"',
     ]);
+  });
+
+  it('names control codes as the Programmer\'s Reference Guide does', () => {
+    // Appendix C, "ASCII and CHR$ codes". The colours in the order of the keys.
+    const quoted = (codes: number[]): string => {
+      const ram = image([...line(0x0801, 1, [0x22, ...codes, 0x22]), 0, 0]);
+      return parseC64Basic(ram)[0].text;
+    };
+    expect(quoted([144, 5, 28, 159, 156, 30, 31, 158]))
+      .toBe('"{black}{white}{red}{cyan}{purple}{green}{blue}{yellow}"');
+    expect(quoted([129, 149, 150, 151, 152, 153, 154, 155]))
+      .toBe('"{orange}{brown}{lt. red}{grey 1}{grey 2}{lt. green}{lt. blue}{grey 3}"');
+    expect(quoted([19, 147, 20, 148, 17, 145, 29, 157, 18, 146]))
+      .toBe('"{home}{clear}{del}{inst}{down}{up}{right}{left}{rvs on}{rvs off}"');
+    expect(quoted([133, 137, 134, 138, 135, 139, 136, 140]))
+      .toBe('"{f1}{f2}{f3}{f4}{f5}{f6}{f7}{f8}"');
+    expect(quoted([13, 141, 14, 142, 7])).toBe('"{return}{shift return}{lower case}{upper case}{$07}"');
   });
 
   it('prints pi and the pound sign', () => {

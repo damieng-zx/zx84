@@ -51,6 +51,16 @@ describe('BASIC 3.5 listing', () => {
       .toBe('PRINT"DO":REM DO');
   });
 
+  it('names the control codes that differ from the 64', () => {
+    // The KERNAL's colour table at $E133, second half, against the caps of 1-8:
+    // ORNG, BRN, YL GRN, PINK, BL GRN, L BLU, D BLU, L GRN.
+    expect(listing([0x22, 129, 149, 150, 151, 152, 153, 154, 155, 0x22]))
+      .toBe('"{orange}{brown}{yellow-green}{pink}{blue-green}{lt. blue}{dk. blue}{lt. green}"');
+    // CTRL with , and . (FLASH ON and OFF), the HELP key and the ESC key.
+    expect(listing([0x22, 130, 132, 140, 27, 0x22])).toBe('"{flash on}{flash off}{help}{esc}"');
+    expect(listing([0x22, 147, 28, 0x22])).toBe('"{clear}{red}"');
+  });
+
   it('takes the tokens from the ROM, not from a truncation of them', () => {
     // $F8 RENUMBER is the last before $F9 KEY; $FD WHILE ends the table.
     expect(listing([0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD]))
