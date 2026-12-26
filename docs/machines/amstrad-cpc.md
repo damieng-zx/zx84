@@ -213,7 +213,7 @@ beneath the ROM overlays).
 
 | Reference | Result | Last checked |
 | --- | --- | --- |
-| `tests/cpc/cpc-wait-states.test.ts` | Instruction timings on the 1 µs grid compared with the CPCWiki CPC timing table and Caprice32's cycle tables, for every documented mnemonic group | — |
+| `tests/cpc/cpc-wait-states.test.ts` | Instruction timings on the 1 µs grid: every opcode, prefixed and undocumented ones included, against times worked out from the machine cycles in Zilog's Z80 CPU User Manual, and every documented mnemonic group against the CPCWiki CPC timing table; interrupt response in modes 1 and 2 | — |
 | `tests/cpc/cpc-raster-timing.test.ts`, `crtc-6845.test.ts`, `gate-array.test.ts` | VSYNC, HSYNC and interrupt-counter timing through the real frame loop; CRTC sequencing against the 6845 datasheet and standard CPC register values; 52-line interrupt, VSYNC re-sync and address scramble | — |
 | `tests/cpc/asic.test.ts` | Locked-mode parity with the Gate Array; unlock state machine; RMR2; 12-bit palette; sprites; raster interrupt; soft scroll and split; DMA sound | — |
 | `tests/cpc/cpc-boot.test.ts` | Boots to the BASIC 1.1 banner on 19,968 µs frames, then SAVE and CAT on a formatted disk. Skipped when the firmware ROMs are not in `mcp/.cache` | — |
