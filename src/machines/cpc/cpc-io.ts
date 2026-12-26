@@ -255,7 +255,7 @@ export function wireCpcPortIO(m: CpcMachine): void {
         // CRTC register-select writes are snooped by the Plus ASIC for the
         // unlock sequence. The CRTC itself ignores the byte as an out-of-range
         // register select; the ASIC matcher advances/toggles independently.
-        if (asic !== null) asic.pokeLockSequence(val);
+        if (asic !== null) asic.snoopRegisterSelect(val);
         m.crtc.selectRegister(val);
       } else if (fn === 1) {
         m.crtc.writeRegister(val);
@@ -323,7 +323,7 @@ export function wireCpcPortIO(m: CpcMachine): void {
         const fn = (port >> 8) & 3;
         if (fn === 0) {
           const busVal = 0xFF;
-          if (asic !== null) asic.pokeLockSequence(busVal);
+          if (asic !== null) asic.snoopRegisterSelect(busVal);
           m.crtc.selectRegister(busVal);
         } else if (fn === 1) {
           m.crtc.writeRegister(0xFF);

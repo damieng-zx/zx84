@@ -133,20 +133,20 @@ describe('Asic unlock state machine', () => {
   it('unlocks after the full 16-byte sequence plus the 0xEE unlock byte', () => {
     const a = new Asic();
     expect(a.locked).toBe(true);
-    for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
+    for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
     // 16 bytes matched; not yet unlocked.
     expect(a.locked).toBe(true);
-    a.pokeLockSequence(0xEE);
+    a.snoopRegisterSelect(0xEE);
     expect(a.locked).toBe(false);
   });
 
   it('a non-0xEE 17th byte locks (matters when already unlocked)', () => {
     const a = new Asic();
-    for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
-    a.pokeLockSequence(0xEE);
+    for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
+    a.snoopRegisterSelect(0xEE);
     expect(a.locked).toBe(false);
-    for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
-    a.pokeLockSequence(0x00);   // anything but 0xEE locks
+    for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
+    a.snoopRegisterSelect(0x00);   // anything but 0xEE locks
     expect(a.locked).toBe(true);
   });
 
@@ -154,22 +154,22 @@ describe('Asic unlock state machine', () => {
     // The 17th byte's VALUE decides the resulting state, independent of the
     // current one — it does not flip whatever state the ASIC was already in.
     const a = new Asic();
-    for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
-    a.pokeLockSequence(0xEE);
+    for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
+    a.snoopRegisterSelect(0xEE);
     expect(a.locked).toBe(false);
-    for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
-    a.pokeLockSequence(0xEE);
+    for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
+    a.snoopRegisterSelect(0xEE);
     expect(a.locked).toBe(false);
   });
 
   it('ignores a wrong byte in the middle of the sequence (matcher resets)', () => {
     const a = new Asic();
     // First 8 bytes correct, then a wrong byte at position 8 (expects 0x62).
-    for (let i = 0; i < 8; i++) a.pokeLockSequence(UNLOCK_BYTES[i]);
-    a.pokeLockSequence(0xEE);   // wrong — resets to 0
+    for (let i = 0; i < 8; i++) a.snoopRegisterSelect(UNLOCK_BYTES[i]);
+    a.snoopRegisterSelect(0xEE);   // wrong — resets to 0
     // Now feed the rest of the sequence; nothing should unlock.
-    for (let i = 8; i < 16; i++) a.pokeLockSequence(UNLOCK_BYTES[i]);
-    a.pokeLockSequence(0xEE);
+    for (let i = 8; i < 16; i++) a.snoopRegisterSelect(UNLOCK_BYTES[i]);
+    a.snoopRegisterSelect(0xEE);
     expect(a.locked).toBe(true);
   });
 
@@ -178,12 +178,12 @@ describe('Asic unlock state machine', () => {
     // start of the sequence, so software that re-enters the routine mid-stream
     // only needs ONE extra leading 0xFF, not two.
     const a = new Asic();
-    for (let i = 0; i < 5; i++) a.pokeLockSequence(UNLOCK_BYTES[i]);
-    a.pokeLockSequence(0x00);   // mismatch — resets, but 0x00 != SEQ[0]
-    a.pokeLockSequence(0xFF);   // this matches SEQ[0]; matcher should be at 1
+    for (let i = 0; i < 5; i++) a.snoopRegisterSelect(UNLOCK_BYTES[i]);
+    a.snoopRegisterSelect(0x00);   // mismatch — resets, but 0x00 != SEQ[0]
+    a.snoopRegisterSelect(0xFF);   // this matches SEQ[0]; matcher should be at 1
     // Continue with SEQ[1..15] from here.
-    for (let i = 1; i < 16; i++) a.pokeLockSequence(UNLOCK_BYTES[i]);
-    a.pokeLockSequence(0xEE);
+    for (let i = 1; i < 16; i++) a.snoopRegisterSelect(UNLOCK_BYTES[i]);
+    a.snoopRegisterSelect(0xEE);
     expect(a.locked).toBe(false);
   });
 });
@@ -201,8 +201,8 @@ describe('Asic RMR2 escape (Plus banking surface)', () => {
 
   it('enables the ASIC window only when RMR2 D4=D3=1 (not bit 4 alone)', () => {
     const a = new Asic();
-    for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
-    a.pokeLockSequence(0xEE);
+    for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
+    a.snoopRegisterSelect(0xEE);
     expect(a.locked).toBe(false);
 
     // D4=D3=1 (%10111000 = 0xB8): register page on.
@@ -222,8 +222,8 @@ describe('Asic RMR2 escape (Plus banking surface)', () => {
 
   it('drives lower-ROM cartridge banking from RMR2 D2–D0 / D4–D3', () => {
     const a = new Asic();
-    for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
-    a.pokeLockSequence(0xEE);
+    for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
+    a.snoopRegisterSelect(0xEE);
     const banks: Array<[number, number]> = [];
     a.onLowerRomBank = (page, slot) => banks.push([page, slot]);
     a.write(0xA1);   // D4D3=00, page 1 → cartridge page 1 at &0000 (slot 0)
@@ -235,16 +235,16 @@ describe('Asic RMR2 escape (Plus banking surface)', () => {
 
   it('re-locking the ASIC immediately hides the window', () => {
     const a = new Asic();
-    for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
-    a.pokeLockSequence(0xEE);
+    for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
+    a.snoopRegisterSelect(0xEE);
     expect(a.locked).toBe(false);
 
     a.write(0xB8);              // page in (D4=D3=1)
     expect(a.asicPageVisible).toBe(true);
 
     // Re-run the sequence with a non-0xEE 17th byte to lock again.
-    for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
-    a.pokeLockSequence(0x00);
+    for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
+    a.snoopRegisterSelect(0x00);
     expect(a.locked).toBe(true);
     expect(a.asicPageVisible).toBe(false);
   });
@@ -367,8 +367,8 @@ import type { CrtcLine } from '@/cores/crtc-6845.ts';
  *  — so registerPage writes go through the public `cpuWrite` path. */
 function unlockedAsic(): Asic {
   const a = new Asic();
-  for (const b of UNLOCK_BYTES) a.pokeLockSequence(b);
-  a.pokeLockSequence(0xEE);
+  for (const b of UNLOCK_BYTES) a.snoopRegisterSelect(b);
+  a.snoopRegisterSelect(0xEE);
   expect(a.locked).toBe(false);
   return a;
 }
@@ -546,9 +546,9 @@ describe('Asic hardware sprites', () => {
 });
 
 describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
-  it('uses the legacy 52-line flyback while interruptSl === 0', () => {
+  it('uses the legacy 52-line flyback while rasterInterruptLine === 0', () => {
     const a = unlockedAsic();
-    a.interruptSl = 0;
+    a.rasterInterruptLine = 0;
     for (let i = 0; i < 51; i++) a.onHSync();
     expect(a.interruptRequested).toBe(false);
     a.onHSync();
@@ -558,7 +558,7 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
   it('suppresses the 52-line flyback and fires at the programmed scanline', () => {
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptSl = 100;
+    a.rasterInterruptLine = 100;
     // The compared line is the CRTC's (row << 3) | raster, 0 on the frame's
     // first line (cpctech, "Furthur ASIC Information"), and the interrupt comes
     // at the end of that line ("Arnold V" 2.4): line N is the (N+1)th HSYNC.
@@ -574,7 +574,7 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
 
   it('resets the per-frame scanline counter at beginFrame', () => {
     const a = unlockedAsic();
-    a.interruptSl = 50;
+    a.rasterInterruptLine = 50;
     a.beginFrame(new Uint32Array(1));
     for (let i = 0; i < 50; i++) a.onHSync();
     expect(a.interruptRequested).toBe(false);
@@ -589,7 +589,7 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
     // Burnin' Rubber's title screen has its bands flicker when that happens.
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptSl = 51;
+    a.rasterInterruptLine = 51;
     for (let i = 0; i < 52; i++) a.onHSync();
     expect(a.interruptRequested).toBe(true);
     expect(a.rasterCount).toBe(0);
@@ -602,7 +602,7 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
     // acknowledged. After the HSYNC of line 40 the counter is 41 = 32 + 9.
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptSl = 40;
+    a.rasterInterruptLine = 40;
     for (let i = 0; i < 41; i++) a.onHSync();
     expect(a.interruptRequested).toBe(true);
     expect(a.rasterCount).toBe(41);
@@ -616,10 +616,10 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
     // the next 52-line interrupt is still the 52nd HSYNC.
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptSl = 10;
+    a.rasterInterruptLine = 10;
     for (let i = 0; i < 11; i++) a.onHSync();
     a.acknowledgeInterrupt();
-    a.interruptSl = 0;
+    a.rasterInterruptLine = 0;
     for (let i = 11; i < 51; i++) a.onHSync();
     expect(a.interruptRequested).toBe(false);
     a.onHSync();
@@ -630,7 +630,7 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
     // CPCWiki, "ASIC", "Programmable raster interrupt".
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptSl = 10;
+    a.rasterInterruptLine = 10;
     const fired: number[] = [];
     for (let line = 0; line < 312; line++) {
       a.onHSync();
@@ -642,9 +642,9 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
   it('keeps an interrupt that is still waiting when the line is reprogrammed', () => {
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptSl = 5;
+    a.rasterInterruptLine = 5;
     for (let i = 0; i < 6; i++) a.onHSync();
-    a.interruptSl = 200;
+    a.rasterInterruptLine = 200;
     a.onHSync();
     a.onVSyncResync();
     expect(a.interruptRequested).toBe(true);
@@ -656,7 +656,7 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
     for (const [sl, requested] of [[200, false], [0, true]] as const) {
       const a = unlockedAsic();
       a.beginFrame(new Uint32Array(1));
-      a.interruptSl = sl;
+      a.rasterInterruptLine = sl;
       for (let i = 0; i < 40; i++) a.onHSync();
       a.onVSyncResync();
       expect(a.interruptRequested).toBe(requested);
@@ -667,8 +667,8 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
   it('gives the raster vector and shows in DCSR bit 7', () => {
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptVector = 0x40;
-    a.interruptSl = 1;
+    a.interruptVectorBase = 0x40;
+    a.rasterInterruptLine = 1;
     a.onHSync();
     expect(a.registerPage[0x2C0F] & 0x80).toBe(0);
     a.onHSync();
@@ -679,7 +679,7 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
   it('still takes a new screen mode at each HSYNC', () => {
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptSl = 100;
+    a.rasterInterruptLine = 100;
     a.write(0x80 | 2);
     expect(a.mode).toBe(1);
     a.onHSync();
@@ -689,11 +689,11 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
   it('is not disturbed by a write to the split-screen line register', () => {
     const a = unlockedAsic();
     a.beginFrame(new Uint32Array(1));
-    a.interruptSl = 60;
+    a.rasterInterruptLine = 60;
     for (let i = 0; i < 40; i++) a.onHSync();
     a.cpuWrite(0x2801, 60);
-    expect(a.splitSl).toBe(60);
-    expect(a.interruptSl).toBe(60);
+    expect(a.splitLine).toBe(60);
+    expect(a.rasterInterruptLine).toBe(60);
     expect(a.rasterCount).toBe(40);
     expect(a.interruptRequested).toBe(false);
     for (let i = 40; i < 60; i++) a.onHSync();
@@ -704,7 +704,7 @@ describe('Asic raster interrupt (Plus programmable scanline IRQ)', () => {
 
   it('falls back to legacy flyback when locked', () => {
     const a = new Asic();   // locked
-    a.interruptSl = 100;    // would-be raster IRQ
+    a.rasterInterruptLine = 100;    // would-be raster IRQ
     a.beginFrame(new Uint32Array(1));
     // Locked → legacy flyback at 52.
     for (let i = 0; i < 51; i++) a.onHSync();
@@ -726,14 +726,14 @@ describe('Asic soft scroll + split screen (applyScrollAndSplit)', () => {
   });
 
   it('vertical soft scroll offsets the byte address, NOT maRow', () => {
-    // Real hardware adds vscroll<<11 to the byte address computed from
+    // Real hardware adds scrollLines<<11 to the byte address computed from
     // MA/RA, letting the carry ripple naturally into higher bits. MA itself
     // must stay untouched: gate-array.ts's address formula masks away MA
     // bits 10-11 (`ma & 0x3000` / `ma & 0x3FF`), so an offset added to MA
-    // there would be silently dropped for vscroll=1 and wrap into the wrong
-    // 16K bank for vscroll>=2.
+    // there would be silently dropped for scrollLines=1 and wrap into the wrong
+    // 16K bank for scrollLines>=2.
     const a = unlockedAsic();
-    a.vscroll = 3;
+    a.scrollLines = 3;
     const l = lineAt(0x1000);
     const out = a.applyScrollAndSplit(l);
     expect(out.maRow).toBe(0x1000); // unchanged
@@ -741,23 +741,23 @@ describe('Asic soft scroll + split screen (applyScrollAndSplit)', () => {
     const seen: number[] = [];
     a.renderScanline(new Uint32Array(CPC_SCREEN_WIDTH), 100, out, (addr) => { seen.push(addr); return 0; });
     // Base byte address for ma=0x1000, ra=0: (0x1000&0x3000)<<2 = 0x4000.
-    // vscroll 3 adds 3<<11 = 0x1800 to that address (not to MA).
+    // scrollLines 3 adds 3<<11 = 0x1800 to that address (not to MA).
     expect(seen[0]).toBe(0x4000 + 0x1800);
   });
 
-  it('a large vscroll lets the carry ripple into the bank-select bits, like real hardware', () => {
+  it('a large scrollLines lets the carry ripple into the bank-select bits, like real hardware', () => {
     const a = unlockedAsic();
-    a.vscroll = 4; // 4<<11 = 0x2000 — pushes a carry into bit 13
+    a.scrollLines = 4; // 4<<11 = 0x2000 — pushes a carry into bit 13
     const out = a.applyScrollAndSplit(lineAt(0x1000));
     const seen: number[] = [];
     a.renderScanline(new Uint32Array(CPC_SCREEN_WIDTH), 100, out, (addr) => { seen.push(addr); return 0; });
     expect(seen[0]).toBe(0x4000 + 0x2000);
   });
 
-  it('tracks the CRTC address as an offset from splitAddr past the split', () => {
+  it('tracks the CRTC address as an offset from splitStartAddress past the split', () => {
     const a = unlockedAsic();
-    a.splitSl = 50;
-    a.splitAddr = 0x2000;
+    a.splitLine = 50;
+    a.splitStartAddress = 0x2000;
     a.beginFrame(new Uint32Array(1));
     // Drive the render loop's order: apply for the current frameLine, then
     // onHSync advances it. The CRTC's natural maRow grows 0x40 per scanline
@@ -767,19 +767,19 @@ describe('Asic soft scroll + split screen (applyScrollAndSplit)', () => {
       results[fl] = a.applyScrollAndSplit(lineAt(0x1000 + fl * 0x40)).maRow;
       a.onHSync();
     }
-    // The split engages the line after splitSl and starts exactly at splitAddr.
+    // The split engages the line after splitLine and starts exactly at splitStartAddress.
     expect(results[51]).toBe(0x2000);
-    // Later lines follow the CRTC delta: splitAddr + (fl-51)*0x40.
+    // Later lines follow the CRTC delta: splitStartAddress + (fl-51)*0x40.
     expect(results[52]).toBe(0x2000 + 0x40);
     expect(results[55]).toBe(0x2000 + 4 * 0x40);
     // Before the split the address is untouched.
     expect(results[50]).toBe(0x1000 + 50 * 0x40);
   });
 
-  it('does not apply the split before splitSl is reached', () => {
+  it('does not apply the split before splitLine is reached', () => {
     const a = unlockedAsic();
-    a.splitSl = 50;
-    a.splitAddr = 0x2000;
+    a.splitLine = 50;
+    a.splitStartAddress = 0x2000;
     a.beginFrame(new Uint32Array(1));
     for (let i = 0; i < 20; i++) a.onHSync();
     const out = a.applyScrollAndSplit(lineAt(0x1234));
@@ -823,7 +823,7 @@ describe('Asic DMA sound', () => {
     asic.cpuWrite(DMA_CHAN_BASE + 2, 0x00);      // prescaler
     asic.cpuWrite(DMA_DCSR, 0x01);               // enable ch0
 
-    asic.dmaCycle();
+    asic.stepDma();
     expect(ayWrites).toEqual([[5, 0xAB]]);
     // Source advanced past the consumed 2-byte instruction.
     expect(asic.registerPage[DMA_CHAN_BASE]).toBe(0x02);
@@ -840,13 +840,13 @@ describe('Asic DMA sound', () => {
     asic.cpuWrite(DMA_CHAN_BASE + 1, 0x00);
     asic.cpuWrite(DMA_DCSR, 0x01);
 
-    asic.dmaCycle();   // consumes PAUSE 3
+    asic.stepDma();   // consumes PAUSE 3
     expect(ayWrites).toEqual([]);
-    asic.dmaCycle();   // tick 1 of 3
-    asic.dmaCycle();   // tick 2 of 3
-    asic.dmaCycle();   // tick 3 of 3 — channel unpaused, but no instruction yet
+    asic.stepDma();   // tick 1 of 3
+    asic.stepDma();   // tick 2 of 3
+    asic.stepDma();   // tick 3 of 3 — channel unpaused, but no instruction yet
     expect(ayWrites).toEqual([]);
-    asic.dmaCycle();   // LOAD fires
+    asic.stepDma();   // LOAD fires
     expect(ayWrites).toEqual([[0, 0x42]]);
   });
 
@@ -863,12 +863,12 @@ describe('Asic DMA sound', () => {
     asic.cpuWrite(DMA_CHAN_BASE + 2, 0x01);  // prescaler (PPR) = 1
     asic.cpuWrite(DMA_DCSR, 0x01);
 
-    asic.dmaCycle();          // consumes PAUSE 3 -> pauseTicks = 3*(1+1) = 6
-    for (let i = 0; i < 5; i++) asic.dmaCycle();
+    asic.stepDma();          // consumes PAUSE 3 -> pauseLeft = 3*(1+1) = 6
+    for (let i = 0; i < 5; i++) asic.stepDma();
     expect(ayWrites).toEqual([]);   // still paused after 5 of 6 ticks
-    asic.dmaCycle();          // 6th tick — channel unpaused, no instruction yet
+    asic.stepDma();          // 6th tick — channel unpaused, no instruction yet
     expect(ayWrites).toEqual([]);
-    asic.dmaCycle();          // LOAD fires
+    asic.stepDma();          // LOAD fires
     expect(ayWrites).toEqual([[0, 0x42]]);
   });
 
@@ -881,8 +881,8 @@ describe('Asic DMA sound', () => {
     asic.cpuWrite(DMA_CHAN_BASE + 1, 0x00);
     asic.cpuWrite(DMA_DCSR, 0x01);
 
-    asic.dmaCycle();   // STOP — channel disabled
-    asic.dmaCycle();   // channel off — no instruction consumed
+    asic.stepDma();   // STOP — channel disabled
+    asic.stepDma();   // channel off — no instruction consumed
     expect(ayWrites).toEqual([]);
   });
 
@@ -894,7 +894,7 @@ describe('Asic DMA sound', () => {
     asic.cpuWrite(DMA_CHAN_BASE + 1, 0x00);
     asic.cpuWrite(DMA_DCSR, 0x01);
 
-    asic.dmaCycle();
+    asic.stepDma();
     // Channel 0's int-pending bit is bit 4 of DCSR (Arnold V: bits 4-6 =
     // ch0/1/2, bit 7 = raster).
     expect(asic.registerPage[DMA_DCSR] & 0x10).toBe(0x10);
@@ -908,7 +908,7 @@ describe('Asic DMA sound', () => {
     asic.cpuWrite(DMA_CHAN_BASE, 0x00);
     asic.cpuWrite(DMA_CHAN_BASE + 1, 0x00);
     asic.cpuWrite(DMA_DCSR, 0x01);
-    asic.dmaCycle();
+    asic.stepDma();
     expect(asic.registerPage[DMA_DCSR] & 0x10).toBe(0x10);
 
     // Acknowledge by writing bit 4 (ch0 clear).
@@ -921,24 +921,24 @@ describe('Asic DMA sound', () => {
     // only mechanism IM1 code (which never calls consumeInterruptVector,
     // since IM1 doesn't fetch a vector) has to ack the raster interrupt.
     const a = unlockedAsic();
-    (a as unknown as { rasterIntPending: boolean }).rasterIntPending = true;
+    (a as unknown as { rasterInterruptPending: boolean }).rasterInterruptPending = true;
     (a as unknown as { writeDcsr(): void }).writeDcsr();
     expect(a.registerPage[DMA_DCSR] & 0x80).toBe(0x80);
     a.cpuWrite(DMA_DCSR, 0x80);
     expect(a.registerPage[DMA_DCSR] & 0x80).toBe(0);
-    expect((a as unknown as { rasterIntPending: boolean }).rasterIntPending).toBe(false);
+    expect((a as unknown as { rasterInterruptPending: boolean }).rasterInterruptPending).toBe(false);
   });
 
   it('consumeInterruptVector encodes the source priority (raster > DMA2 > DMA1 > DMA0)', () => {
     const a = unlockedAsic();
-    a.interruptVector = 0xF8;
+    a.interruptVectorBase = 0xF8;
     // Force all four sources pending.
     a.interruptRequested = true;
-    (a as unknown as { rasterIntPending: boolean }).rasterIntPending = true;
-    const dma = (a as unknown as { dma: { intPending: boolean }[] }).dma;
-    dma[0].intPending = true;
-    dma[1].intPending = true;
-    dma[2].intPending = true;
+    (a as unknown as { rasterInterruptPending: boolean }).rasterInterruptPending = true;
+    const dma = (a as unknown as { dma: { interruptPending: boolean }[] }).dma;
+    dma[0].interruptPending = true;
+    dma[1].interruptPending = true;
+    dma[2].interruptPending = true;
 
     // Highest priority first: raster (source 6).
     expect(a.consumeInterruptVector()).toBe(0xF8 | 0x06);
@@ -950,13 +950,13 @@ describe('Asic DMA sound', () => {
     expect(a.consumeInterruptVector()).toBe(0xF8 | 0x04);
   });
 
-  it('dmaCycle is a no-op while locked', () => {
+  it('stepDma is a no-op while locked', () => {
     const a = new Asic();   // locked
     const ram = new Uint8Array(0x10000).fill(0xFF);
     const ayWrites: [number, number][] = [];
     a.readRam16 = (addr) => ram[addr & 0xFFFF] | (ram[(addr + 1) & 0xFFFF] << 8);
     a.writeAy = (reg, val) => ayWrites.push([reg, val]);
-    a.dmaCycle();
+    a.stepDma();
     expect(ayWrites).toEqual([]);
   });
 });

@@ -609,7 +609,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
           // Plus DMA sound: each HSYNC, every enabled channel runs one
           // instruction (LOAD/PAUSE/REPEAT/LOOP/INT/STOP) — driving the AY for
           // sample playback without burning CPU time on tight timing loops.
-          if (plusActive) asic!.dmaCycle();
+          if (plusActive) asic!.stepDma();
           // Post-VSYNC interrupt re-sync on the 2nd HSYNC after VSYNC onset
           // (the onset line's own HSYNC is the 1st).
           if (this.vsyncResyncCountdown > 0 && --this.vsyncResyncCountdown === 0) {

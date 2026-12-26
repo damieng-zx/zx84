@@ -76,17 +76,17 @@ function seedState(m: CpcMachine): void {
     asic.cpuWrite(0x2400, 0x12);     // pen 0 even byte (R=1, B=2)
     asic.cpuWrite(0x2401, 0x34);     // pen 0 odd byte (G=4)
     asic.cpuWrite(0x0000, 0x07);     // sprite 0 pixel (0,0) = pen 7
-    asic.cpuWrite(0x2804, 0x85);     // scroll: extendBorder + vscroll 0 + hscroll 5
+    asic.cpuWrite(0x2804, 0x85);     // scroll: leftBorderExtended + scrollLines 0 + scrollPixels 5
     asic.cpuWrite(0x2800, 0x80);     // raster IRQ scanline = 128
     asic.cpuWrite(0x2805, 0xF0);     // interrupt vector = 0xF0
     asic.cpuWrite(0x2C00, 0x10);     // DMA ch0 source lo = 0x10
     asic.cpuWrite(0x2C01, 0x00);     // DMA ch0 source hi = 0x00
     asic.cpuWrite(0x2C0F, 0x01);     // DCSR: enable ch0
     // Dynamic DMA state not stored in registerPage:
-    const dma = (asic as unknown as { dma: { pauseTicks: number; loops: number; loopAddr: number }[] }).dma;
-    dma[0].pauseTicks = 5;
-    dma[0].loops = 3;
-    dma[0].loopAddr = 0x1234;
+    const dma = (asic as unknown as { dma: { pauseLeft: number; loopCounter: number; loopStart: number }[] }).dma;
+    dma[0].pauseLeft = 5;
+    dma[0].loopCounter = 3;
+    dma[0].loopStart = 0x1234;
   }
 }
 
@@ -138,18 +138,18 @@ function expectMatches(loaded: CpcMachine, ref: CpcMachine): void {
     expect(la.locked).toBe(ra.locked);
     expect(la.registerPage).toEqual(ra.registerPage);
     expect(la.asicPalette).toEqual(ra.asicPalette);
-    expect(la.interruptSl).toBe(ra.interruptSl);
-    expect(la.hscroll).toBe(ra.hscroll);
-    expect(la.vscroll).toBe(ra.vscroll);
-    expect(la.extendBorder).toBe(ra.extendBorder);
-    expect(la.interruptVector).toBe(ra.interruptVector);
-    const ld = (la as unknown as { dma: { source: number; pauseTicks: number; loops: number; loopAddr: number; enabled: boolean }[] }).dma;
-    const rd = (ra as unknown as { dma: { source: number; pauseTicks: number; loops: number; loopAddr: number; enabled: boolean }[] }).dma;
+    expect(la.rasterInterruptLine).toBe(ra.rasterInterruptLine);
+    expect(la.scrollPixels).toBe(ra.scrollPixels);
+    expect(la.scrollLines).toBe(ra.scrollLines);
+    expect(la.leftBorderExtended).toBe(ra.leftBorderExtended);
+    expect(la.interruptVectorBase).toBe(ra.interruptVectorBase);
+    const ld = (la as unknown as { dma: { source: number; pauseLeft: number; loopCounter: number; loopStart: number; enabled: boolean }[] }).dma;
+    const rd = (ra as unknown as { dma: { source: number; pauseLeft: number; loopCounter: number; loopStart: number; enabled: boolean }[] }).dma;
     for (let c = 0; c < 3; c++) {
       expect(ld[c].source, `dma${c}.source`).toBe(rd[c].source);
-      expect(ld[c].pauseTicks, `dma${c}.pauseTicks`).toBe(rd[c].pauseTicks);
-      expect(ld[c].loops, `dma${c}.loops`).toBe(rd[c].loops);
-      expect(ld[c].loopAddr, `dma${c}.loopAddr`).toBe(rd[c].loopAddr);
+      expect(ld[c].pauseLeft, `dma${c}.pauseLeft`).toBe(rd[c].pauseLeft);
+      expect(ld[c].loopCounter, `dma${c}.loopCounter`).toBe(rd[c].loopCounter);
+      expect(ld[c].loopStart, `dma${c}.loopStart`).toBe(rd[c].loopStart);
       expect(ld[c].enabled, `dma${c}.enabled`).toBe(rd[c].enabled);
     }
   }
@@ -404,7 +404,7 @@ describe('CPC .SNA v3 "CPC+" chunk (Plus ASIC state)', () => {
     b[0x8C0] = 0x80;                 // PRI scanline 128
     b[0x8C1] = 0x10;                 // split line 16
     b[0x8C2] = 0x30; b[0x8C3] = 0x40; // split address &3040
-    b[0x8C4] = 0x95;                 // extend border, vscroll 1, hscroll 5
+    b[0x8C4] = 0x95;                 // extend border, scrollLines 1, scrollPixels 5
     b[0x8C5] = 0xF1;                 // vector (low 3 bits ignored)
     b[0x8D0] = 0x34; b[0x8D1] = 0x12; // DMA0 address &1234
     b[0x8D2] = 0x02;                 // DMA0 prescaler 2
@@ -428,18 +428,18 @@ describe('CPC .SNA v3 "CPC+" chunk (Plus ASIC state)', () => {
     expect(asic.registerPage[0x2004]).toBe(0x05);
     // 4-bit channels scale ×17 into ABGR: R=0x11, G=0x44, B=0x22.
     expect(asic.asicPalette[0] >>> 0).toBe(0xFF224411);
-    expect(asic.interruptSl).toBe(128);
-    expect(asic.splitSl).toBe(16);
-    expect(asic.splitAddr).toBe(0x3040);
-    expect(asic.extendBorder).toBe(true);
-    expect(asic.vscroll).toBe(1);
-    expect(asic.hscroll).toBe(5);
-    expect(asic.interruptVector).toBe(0xF0);
-    const dma = (asic as unknown as { dma: { source: number; prescaler: number; pauseTicks: number; enabled: boolean }[] }).dma;
+    expect(asic.rasterInterruptLine).toBe(128);
+    expect(asic.splitLine).toBe(16);
+    expect(asic.splitStartAddress).toBe(0x3040);
+    expect(asic.leftBorderExtended).toBe(true);
+    expect(asic.scrollLines).toBe(1);
+    expect(asic.scrollPixels).toBe(5);
+    expect(asic.interruptVectorBase).toBe(0xF0);
+    const dma = (asic as unknown as { dma: { source: number; pausePrescaler: number; pauseLeft: number; enabled: boolean }[] }).dma;
     expect(dma[0].source).toBe(0x1234);
-    expect(dma[0].prescaler).toBe(2);
+    expect(dma[0].pausePrescaler).toBe(2);
     expect(dma[0].enabled).toBe(true);
-    expect(dma[0].pauseTicks).toBe(3 * 3);   // pause count × (prescaler + 1)
+    expect(dma[0].pauseLeft).toBe(3 * 3);   // pause count × (prescaler + 1)
     expect(dma[1].enabled).toBe(false);
   });
 

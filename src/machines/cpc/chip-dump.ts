@@ -113,9 +113,9 @@ function dumpAsic(a: Asic): string {
   const page = a.registerPage;
   const lines = [
     `${a.locked ? 'locked: it answers as a classic gate array' : 'unlocked'}, register page ${a.asicPageVisible ? 'at &4000' : 'not paged in'}`,
-    `raster interrupt ${a.interruptSl === 0 ? 'off (the 52-line counter)' : `at line ${a.interruptSl}`}, vector ${hx(a.interruptVector)}`,
-    `split ${a.splitSl === 0 ? 'off' : `at line ${a.splitSl} to ${hx(a.splitAddr, 4)}`}`,
-    `soft scroll ${a.hscroll} pixels across, ${a.vscroll} lines down${a.extendBorder ? ', border extended' : ''}`,
+    `raster interrupt ${a.rasterInterruptLine === 0 ? 'off (the 52-line counter)' : `at line ${a.rasterInterruptLine}`}, vector ${hx(a.interruptVectorBase)}`,
+    `split ${a.splitLine === 0 ? 'off' : `at line ${a.splitLine} to ${hx(a.splitStartAddress, 4)}`}`,
+    `soft scroll ${a.scrollPixels} pixels across, ${a.scrollLines} lines down${a.leftBorderExtended ? ', border extended' : ''}`,
     'palette as GRB, 4 bits each (pens 0-15, 16 the border, 17-31 the sprites\' colours 1-15):',
   ];
   const grb = (pen: number): string => {
@@ -138,10 +138,10 @@ function dumpAsic(a: Asic): string {
   lines.push(`sprites shown: ${sprites.length}`, ...sprites);
   const dma = a.debugDma();
   dma.channels.forEach((c, i) => lines.push(
-    `DMA ${i}: ${c.enabled ? 'on' : 'off'}, at ${hx(c.source, 4)}, prescaler ${c.prescaler}, ` +
-      `pause ${c.pauseTicks}, loops ${c.loops}${c.intPending ? ', interrupt pending' : ''}`,
+    `DMA ${i}: ${c.enabled ? 'on' : 'off'}, at ${hx(c.source, 4)}, prescaler ${c.pausePrescaler}, ` +
+      `pause ${c.pauseLeft}, loops ${c.loopCounter}${c.interruptPending ? ', interrupt pending' : ''}`,
   ));
-  if (dma.rasterIntPending) lines.push('raster interrupt pending');
+  if (dma.rasterInterruptPending) lines.push('raster interrupt pending');
   return lines.join('\n');
 }
 
