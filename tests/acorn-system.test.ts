@@ -351,15 +351,15 @@ describe('Acorn System 3 disc controller', () => {
 
       const bytes: number[] = [];
       for (let i = 0; i < 256; i++) {
-        m.disk!.tick(80);                        // a data request apiece
+        m.disk!.tick(64);                        // a data request apiece
         bytes.push(m.memory.readByte(0x0A04));
       }
       expect(bytes[0]).toBe(0x42);
       expect(bytes[1]).toBe(0x37);
       expect(bytes[2]).toBe(0x00);
 
-      m.disk!.tick(80);                          // end of transfer
-      m.disk!.tick(60);                          // result settles
+      m.disk!.tick(64);                          // the first CRC byte
+      m.disk!.tick(64);                          // the second, then the result
       expect(m.memory.readByte(0x0A00) & 0x80).toBe(0x00);   // no longer busy
       expect(m.memory.readByte(0x0A01)).toBe(0x00);          // completed, no error
     } finally {

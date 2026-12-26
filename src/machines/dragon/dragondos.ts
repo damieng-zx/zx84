@@ -39,7 +39,7 @@ export class DragonDos {
     this.fdc = new WD179x({
       statusBit7: 'not-ready', formatSectorsPerTrack: 18, sideCompare: false,
       deferFirstDrq: true,
-      byteCycles: Math.round(SAM_CLOCK_HZ * 32e-6), // MFM at 250 kbit/s
+      tickHz: SAM_CLOCK_HZ,
       onInterrupt: high => {
         const done = high && this.fdc.interruptRequest;
         pia.setCB1(high && !done);
