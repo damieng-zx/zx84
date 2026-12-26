@@ -478,6 +478,50 @@ describe('Memory paging — port 0x7FFD (128K)', () => {
     expect(s.memory.port7FFD & 0x07).toBe(1);
   });
 
+  // The 128K's paging latch is decoded from the address alone, so a read clocks
+  // in whatever is on the bus (FloatFFD and Fuse's machine tests, on real 128Ks).
+  describe.each(['zx128k', 'zx128kplus2'] as const)('a read on the %s', (model) => {
+    const display = (): Spectrum => {
+      const m = makeMachine(model);
+      m.memory.screenBank.fill(0x13, 0, 0x1B00);     // bank 3, ROM 1
+      m.cpu.tStates = 14364;                         // the ULA is fetching
+      return m;
+    };
+
+    // Ports the ULA does not contend, so the read lands on a fetch at this T-state.
+    it.each([0x3FFD, 0x1FFD])('of port %i pages in the floating byte', (port) => {
+      const m = display();
+      expect(m.cpu.portIn(port) & 0xFF).toBe(0x13);
+      expect([m.memory.currentBank, m.memory.currentROM, m.memory.pagingLocked]).toEqual([3, 1, false]);
+    });
+
+    it('in the border reads FF: bank 7, the second screen, paging locked', () => {
+      const m = makeMachine(model);
+      m.memory.getRamBank(7)[0] = 0xB7;
+      m.cpu.tStates = 1000;
+      expect(m.cpu.portIn(0x7FFD) & 0xFF).toBe(0xFF);
+      expect([m.memory.currentBank, m.memory.currentROM, m.memory.pagingLocked]).toEqual([7, 1, true]);
+      expect(m.memory.screenBank[0]).toBe(0xB7);
+    });
+
+    it('does nothing once paging is locked, or at a port the latch does not decode', () => {
+      const m = display();
+      m.cpu.portIn(0xFFFD);                          // A15 set: the AY
+      m.cpu.portIn(0x7FFF);                          // A1 set
+      expect(m.memory.port7FFD).toBe(0);
+      m.cpu.portOut(0x7FFD, 0x21);
+      m.cpu.tStates = 14364;
+      expect(m.cpu.portIn(0x3FFD) & 0xFF).toBe(0x13);
+      expect(m.memory.currentBank).toBe(1);
+    });
+  });
+
+  it.each(['zx128kplus2a', 'zx128kplus3', 'pentagon128'] as const)('a read does not page on the %s', (model) => {
+    const m = makeMachine(model as SpectrumModel);
+    m.cpu.portIn(0x7FFD);
+    expect(m.memory.port7FFD).toBe(0);
+  });
+
   it('reset clears the paging lock', () => {
     s.cpu.portOut(0x7FFD, 0x20); // lock
     expect(s.memory.pagingLocked).toBe(true);

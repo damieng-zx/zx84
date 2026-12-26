@@ -291,7 +291,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
    * drive 0 for ever (see expansion.ts), and a Model III asks for a diskette.
    */
   private resetHardware(holdBreak = false): void {
-    this.cpu.reset();
+    this.cpu.powerOn();
     this.memory.reset();
     this.keyboard.reset();
     this.expansion.reset(this.cpu.tStates);

@@ -33,6 +33,8 @@ function harness() {
   const outHandler = (p: number, v: number): void => { outs.push([p, v]); };
   cpu.portInHandler = inHandler;
   cpu.portOutHandler = outHandler;
+  cpu.af = cpu.bc = cpu.de = cpu.hl = cpu.ix = cpu.iy = 0;
+  cpu.a_ = cpu.f_ = cpu.b_ = cpu.c_ = cpu.d_ = cpu.e_ = cpu.h_ = cpu.l_ = 0;
   cpu.pc = 0x8000;
   cpu.sp = 0xFF00;
   const host = { cpu, memory: { readByte: (a: number) => mem[a & 0xFFFF] } };

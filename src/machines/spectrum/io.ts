@@ -7,7 +7,15 @@
  */
 
 import type { Spectrum } from '@/machines/spectrum/spectrum.ts';
+import { USPEECH_TOGGLE_ADDR } from '@/machines/spectrum/peripherals/currah-uspeech.ts';
 import { ULAPLUS_DATA_PORT, ULAPLUS_REGISTER_PORT } from '@/machines/spectrum/ulaplus.ts';
+
+/** Latch `val` into the 128K paging register at port 0x7FFD. */
+function page7FFD(s: Spectrum, val: number): void {
+  // Screen flip (bit 3): render up to the beam with the old screen first.
+  if (((val ^ s.memory.port7FFD) & 0x08) !== 0 && !s.memory.pagingLocked) s.flushBeam();
+  s.memory.bankSwitch(val, s.hasSlot0Overlay);
+}
 
 /**
  * Override Z80 read8/write8 to apply per-access ULA contention and
@@ -81,8 +89,7 @@ export function installMemoryHooks(s: Spectrum): void {
       } else if (s.betaDisk.pagedIn) {
         return; // TR-DOS ROM (0x0000-0x3FFF) — all ROM, discard writes
       } else if (s.currah.pagedIn) {
-        s.currah.write(addr, val, memory); // µSpeech: 0x1000 allophone, 0x3000/1 pitch; rest is ROM
-        return;
+        return; // µSpeech ROM and registers (installCurrahHooks) — nothing to store
       } else if (s.interface2.inserted) {
         return; // IF2 cartridge ROM (0x0000-0x3FFF) — all ROM, no /WR line at the cart slot
       } else if (s.vtx5000.enabled && s.vtx5000.vtxRomPaged && addr >= 0x2000) {
@@ -132,6 +139,12 @@ export function installMemoryHooks(s: Spectrum): void {
     };
   }
 
+  // The 128K and +2 decode port 0x7FFD without looking at RD or WR, so a read
+  // latches whatever is on the data bus as if it had been written: the ULA's
+  // floating byte, or whatever the port returned. (The +2A/+3 gate array and the
+  // clones tell the two apart.)
+  const readPages = v.hasBanking && v.hasFloatingBus;
+
   cpu.portIn = (port: number): number => {
     // The core invokes portIn 3T into the IORQ cycle (the late sample point);
     // contention probes must anchor at the cycle START, hence offset 3.
@@ -141,6 +154,7 @@ export function installMemoryHooks(s: Spectrum): void {
     // all come from the recording; the timing above is still the machine's).
     const rzx = s.rzx;
     const val = rzx !== null ? rzx.nextIn() : cpu.portInHandler ? cpu.portInHandler(port) : 0xFF;
+    if (readPages && v.decodes7FFD(port)) page7FFD(s, val & 0xFF);
     if (s.tracing && s.traceMode !== 'full') s.logPortAccess('IN', port, val);
     return val;
   };
@@ -150,6 +164,46 @@ export function installMemoryHooks(s: Spectrum): void {
     if (s.tracing && s.traceMode !== 'full') s.logPortAccess('OUT', port, val);
     if (cpu.portOutHandler) cpu.portOutHandler(port, val);
   };
+
+  installCurrahHooks(s);
+}
+
+/**
+ * The Currah µSpeech watches the address bus and ignores whether a cycle is for
+ * memory or a port, so with one fitted every CPU access also goes past it. The
+ * hooks are swapped in and out with the unit: a Spectrum without one pays nothing.
+ */
+function installCurrahHooks(s: Spectrum): void {
+  const { cpu, currah, memory } = s;
+  const { read8, write8, portIn, portOut } = cpu;
+
+  const fitted = {
+    read8: (addr: number): number => {
+      const val = read8(addr);
+      if ((addr & 0xFFFF) === USPEECH_TOGGLE_ADDR) currah.toggle(memory, s.hasSlot0Overlay);
+      return val;
+    },
+    write8: (addr: number, val: number): void => {
+      write8(addr, val);
+      if ((addr & 0xFFFF) < 0x4000) currah.busWrite(addr & 0xFFFF, val, memory, s.hasSlot0Overlay);
+    },
+    portIn: (port: number): number => {
+      let val = portIn(port);
+      // An even port is the ULA's as well: both drive the bus, and lows win.
+      // (An RZX recording already holds what the real bus gave.)
+      if (currah.pagedIn && (port & 0xF000) === 0x1000 && s.rzx === null) val &= memory.flat[0x1000];
+      if ((port & 0xFFFF) === USPEECH_TOGGLE_ADDR) currah.toggle(memory, s.hasSlot0Overlay);
+      return val;
+    },
+    portOut: (port: number, val: number): void => {
+      portOut(port, val);
+      if ((port & 0xFFFF) < 0x4000) currah.busWrite(port & 0xFFFF, val, memory, s.hasSlot0Overlay);
+    },
+  };
+
+  const plain = { read8, write8, portIn, portOut };
+  currah.onFitted = (on) => { Object.assign(cpu, on ? fitted : plain); };
+  currah.onFitted(currah.enabled);
 }
 
 export function wirePortIO(s: Spectrum): void {
@@ -338,9 +392,7 @@ export function wirePortIO(s: Spectrum): void {
     // 128K bank switching: port 0x7FFD
     if (v.hasBanking) {
       if (v.decodes7FFD(port)) {
-        // Screen flip (bit 3): render up to the beam with the old screen first.
-        if (((val ^ s.memory.port7FFD) & 0x08) !== 0 && !s.memory.pagingLocked) s.flushBeam();
-        s.memory.bankSwitch(val, s.hasSlot0Overlay);
+        page7FFD(s, val);
       }
 
       // Pentagon 1024: port 0xEFF7 (128K / 1MB mode gate, ROM-as-RAM, turbo, video).

@@ -240,7 +240,7 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
-    this.cpu.reset();
+    this.cpu.powerOn();
     this.memory.reset();
     this.keyboard.reset();
     this.loaderDetector.reset();

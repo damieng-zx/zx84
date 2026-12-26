@@ -65,7 +65,7 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | Memory contention | all | ✅ | 48K: 0x4000–0x7FFF. 128K/+2: odd banks. +2A/+3: banks 4–7 |
 | Floating bus | all | ✅ | Ferranti: any unattached port, first pixel byte at T14338 (48K) or T14364 (128K/+2). +2A/+3: only `0000 xxxx xxxx xx01` ports while paging is unlocked, first pixel byte at T14367; bit 0 reads 1, and between fetches and through the borders it holds the last byte moved to or from contended memory by the gate array or the CPU (opcode fetches, reads and writes) |
 | Frame interrupt | all | ✅ | INT stays low for its full pulse (32T; 36T on the 128K/+2) even after the CPU accepts it, so a very short handler is entered twice |
-| 128K paging (7FFD) | 128K-class | ✅ | Bank, screen, ROM select, lock bit |
+| 128K paging (7FFD) | 128K-class | ✅ | Bank, screen, ROM select, lock bit. On the 128K/+2 a read of the port pages too, latching the byte on the bus |
 | +2A/+3 paging (1FFD) | +2A, +3 | ✅ | 4-page ROM select and the special RAM configurations |
 | AY-3-8912 | 128K-class | ✅ | Stereo placement (ABC by default), anti-aliasing filter, DC block, beeper/AY mix |
 | Beeper / EAR / MIC | all | ✅ | Speaker level mixed from EAR and MIC through the ULA's two resistor paths |
@@ -92,7 +92,7 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | VTX-5000 | Viewdata modem | 48K | ◐ | 8 KB ROM and 8251 USART; no network connection behind it |
 | Cheetah SpecDrum | Sound (DAC) | all | ✅ | Write-only 8-bit ZN428E DAC on port 0xDF (high byte ignored); needs no ROM; own volume slider in the Sound pane |
 | ULAplus | Video (64-colour palette) | all | ✅ | Register port 0xBF3B, data port 0xFF3B (both fully decoded); 64 G3R3B2 entries in four CLUTs picked by FLASH/BRIGHT, border from entry 8 + n, Timex hi-res from 24-31. Needs no ROM; off by default. Reset turns the palette off and keeps the entries. The optional Timex modes on non-Timex models and the ZX-Uno Radastan mode are not implemented (see `docs/plans/ula-plus-graphics.md`) |
-| Currah µSpeech | Speech synthesiser | 16K, 48K, 128K, +2 | ✅ | SP0256-AL2 allophone chip (`src/cores/sp0256.ts`) behind a 2 KB ROM that pages in on any opcode fetch at 0x0038; `LET s$="…"` speaks. Memory-mapped at 0x1000 (status/allophone) and 0x3000/1 (pitch); needs `currah-uspeech.rom` and `sp0256-al2.rom` on the ROM host. Only opcode fetches at 0x0038 toggle the latch (the hardware also decodes data and port cycles there, which no software uses); reset drops the unit out |
+| Currah µSpeech | Speech synthesiser | 16K, 48K, 128K, +2 | ✅ | SP0256-AL2 allophone chip (`src/cores/sp0256.ts`) behind a 2 KB ROM that any access to 0x0038 (fetch, read, write, IN or OUT) switches in or out; `LET s$="…"` speaks. Registers at 0x1000–0x1FFF (status/allophone) and 0x3000–0x3FFF (pitch, by address bit 0), for memory and port cycles alike; needs `currah-uspeech.rom` and `sp0256-al2.rom` on the ROM host. Reset drops the unit out. On a 128K/+2 its ROM leaves the menu for the 48K editor, so auto-loading starts those in 48 BASIC with paging unlocked. With a +D fitted too, the +D waits for its interrupt routine to finish |
 
 **Combination rules:** Interface 1, MGT +D and Beta Disk all overlay slot 0 and
 cannot be fitted together; Beta Disk wins when more than one is enabled. The +D
@@ -143,7 +143,7 @@ ULAplus palette is on, the `.scr` carries its 64 palette bytes too (6976, 12352 
 | T-state contention | ✅ | Per-model patterns and contended regions (see Built-in hardware) |
 | Rainbow / multicolour rendering | ✅ | Three render modes: per-instruction mid-line, per-scanline, or once per frame (fastest). Border colours change on 8-pixel cells; on the 48K and 128K/+2 each cell takes the colour set 1T before it is shown |
 | Border size | ✅ | None / small (24px) / normal (48px) |
-| Fast ROM loading | ✅ | Traps LD-BYTES when the 48K BASIC ROM is paged in; falls back to real-speed loading for anything that doesn't match |
+| Fast ROM loading | ✅ | Traps LD-BYTES when the 48K BASIC ROM is paged in; falls back to real-speed loading for anything that doesn't match. Leaves the registers as the ROM does, a bad checksum is a loading error, and a loader that takes part of a block can read on from there |
 | Turbo loading | ✅ | Runs the CPU flat out while a custom loader polls EAR |
 | Tape sound | ✅ | |
 | Loader detection | ✅ | Auto play/stop when the ROM or a loader starts or stops reading EAR |

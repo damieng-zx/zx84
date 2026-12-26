@@ -19,11 +19,12 @@
  *     SA/LD-RET, which restores the border, checks BREAK, does EI, then
  *     itself RETs to the caller. Partial-entry loaders that CALL into
  *     LD-BYTES after $0561 (e.g. $0562/$056C) never stacked $053F, so
- *     the same RET pops the caller's address directly. main-F's carry
- *     is set to 1 to signal success.
- *   - SAVE-half of LD-BYTES is "VERIFY" semantics: cleared carry.
- *     Verify advances IX/DE the same way but writes nothing. We do
- *     NOT compare bytes (JSpeccy/ZEsarUX shortcut).
+ *     the same RET pops the caller's address directly.
+ *   - The ROM ends LD A,H / CP 1 / RET with the running parity of every
+ *     byte it read in H, so A = H = parity and carry is set only for 0.
+ *   - Cleared entry carry is VERIFY: IX/DE advance the same way, nothing
+ *     is written, and memory that differs declines, so the ROM itself
+ *     stops at the byte that does not match.
  *   - The trap itself never touches IFF1/IFF2 or SP — it hands off to
  *     $05E2 and lets the ROM's own SA/LD-RET (when reached) do the EI.
  *
@@ -34,11 +35,11 @@
  *    a partial copy with carry=0). The real ROM runs instead — which
  *    matches what would happen on hardware when the block runs short.
  *
- *  - **Long block (block longer than DE)** SUCCEEDS: it copies only the
- *    first DE bytes and consumes the whole block. The real ROM reads DE
- *    bytes + a parity byte and ignores the rest, so oversize blocks (e.g.
- *    Paperboy (MCM)'s 18-byte header read with DE=17) still load. Earlier
- *    versions declined these, which left such tapes loading in real time.
+ *  - **Long block (block longer than DE)**: only the first DE bytes are
+ *    copied and the byte after them is taken as the parity byte. Oversize
+ *    blocks with a spare byte after a good parity byte (e.g. Paperboy
+ *    (MCM)'s 18-byte header read with DE=17) therefore load; any other is
+ *    a tape loading error, as on the real machine.
  *
  *  - **Flag mismatch** declines without consuming the block. Previous
  *    versions consumed the block even on mismatch; now we leave it
@@ -183,11 +184,13 @@ describe('trapTapeLoad — LOAD success', () => {
     expect(tape.consumed).toBe(1);
   });
 
-  it('oversize block (length > DE): copies only DE bytes, ignores the rest, consumes the whole block', () => {
+  it('oversize block (length > DE): copies only DE bytes and checks the one after them', () => {
     // The real ROM reads DE bytes + one parity byte and ignores any trailing
-    // bytes, so a block longer than requested still loads on hardware. This is
-    // exactly the Paperboy (MCM) case: an 18-byte header read with DE=17.
-    const tape = new TapeStub([makeDataBlock(0xFF, [0x11, 0x22, 0x33, 0x44, 0x55])]);
+    // bytes, so a block longer than requested still loads on hardware if that
+    // byte checks out. This is exactly the Paperboy (MCM) case: a header read
+    // with DE=17 whose parity byte is followed by a spare one.
+    // FF ^ 11 ^ 22 ^ 33 = FF.
+    const tape = new TapeStub([makeDataBlock(0xFF, [0x11, 0x22, 0x33, 0xFF, 0x55])]);
     primeForTrap(cpu, { a: 0xFF, carry: true, ix: 0x8000, de: 3, retAddr: 0xBEEF });
     expect(trapTapeLoad(cpu, tape as any)).toBe(true);
     // Only the first DE (=3) bytes are written...
@@ -198,8 +201,35 @@ describe('trapTapeLoad — LOAD success', () => {
     expect(cpu.de).toBe(0);
     expect(cpu.pc).toBe(0x05E2);
     expect(cpu.getFlag(Z80.FLAG_C)).toBe(true);
-    // Whole block consumed — the ROM cannot resume mid-block.
     expect(tape.consumed).toBe(1);
+  });
+
+  it('leaves AF=0093, H=0 and L=the parity byte, as the ROM does', () => {
+    // LD A,H / CP 1 with H=0: 0-1 borrows, giving S, H, N and C.
+    const block = makeDataBlock(0xFF, [0x11, 0x22]);
+    block.rawBytes = Uint8Array.of(0xFF, 0x11, 0x22, 0xCC);
+    primeForTrap(cpu, { a: 0xFF, carry: true, ix: 0x8000, de: 2 });
+    expect(trapTapeLoad(cpu, new TapeStub([block]) as any)).toBe(true);
+    expect([cpu.af, cpu.hl]).toEqual([0x0093, 0x00CC]);
+  });
+
+  it('a bad checksum loads the bytes and returns with carry clear', () => {
+    // FF ^ 11 ^ 22 ^ 15 = D9. CP 1 gives D8: S and N. "Tape Test" shows this
+    // same AF=D982 on a real Spectrum for a block whose parity comes to D9.
+    const block = makeDataBlock(0xFF, [0x11, 0x22]);
+    block.rawBytes = Uint8Array.of(0xFF, 0x11, 0x22, 0x15);
+    primeForTrap(cpu, { a: 0xFF, carry: true, ix: 0x8000, de: 2 });
+    expect(trapTapeLoad(cpu, new TapeStub([block]) as any)).toBe(true);
+    expect([cpu.af, cpu.h, cpu.ix, cpu.de]).toEqual([0xD982, 0xD9, 0x8002, 0]);
+    expect(Array.from(cpu.mem.slice(0x8000, 0x8002))).toEqual([0x11, 0x22]);
+  });
+
+  it('part of a block whose next byte is not its parity is a loading error', () => {
+    const tape = new TapeStub([makeDataBlock(0xFF, [0x11, 0x22, 0x33, 0x44])]);
+    primeForTrap(cpu, { a: 0xFF, carry: true, ix: 0x8000, de: 2 });
+    expect(trapTapeLoad(cpu, tape as any)).toBe(true);
+    // FF ^ 11 ^ 22 ^ 33 = FF
+    expect([cpu.a, cpu.h, cpu.l, cpu.getFlag(Z80.FLAG_C)]).toEqual([0xFF, 0xFF, 0x33, false]);
   });
 
   it('header (flag=0x00) round-trips', () => {
@@ -219,14 +249,13 @@ describe('trapTapeLoad — LOAD success', () => {
     expect(cpu.ix).toBe(0x0001);
   });
 
-  it('zero-length block with DE=0 succeeds and writes nothing', () => {
+  it('DE=0 is left to the ROM, which reads the flag byte and stops there', () => {
+    // LD-MARKER tests DE before it looks at the flag, so nothing is compared
+    // and the flag itself ends up as the parity ("Tape Test" block 01).
     const tape = new TapeStub([makeDataBlock(0xFF, [])]);
     primeForTrap(cpu, { a: 0xFF, carry: true, ix: 0x8000, de: 0 });
-    expect(trapTapeLoad(cpu, tape as any)).toBe(true);
-    expect(cpu.ix).toBe(0x8000);
-    expect(cpu.de).toBe(0);
-    expect(cpu.mem[0x8000]).toBe(0);
-    expect(tape.consumed).toBe(1);
+    expect(trapTapeLoad(cpu, tape as any)).toBe(false);
+    expect([cpu.ix, cpu.pc, tape.consumed]).toEqual([0x8000, 0x056C, 0]);
   });
 
   it('reads expected flag from A_ and carry from F_ (not main regs)', () => {
@@ -243,12 +272,21 @@ describe('trapTapeLoad — VERIFY success (carry=0 in F_)', () => {
   it('succeeds without writing to memory', () => {
     const tape = new TapeStub([makeDataBlock(0xFF, [0xAA, 0xBB, 0xCC])]);
     primeForTrap(cpu, { a: 0xFF, carry: false, ix: 0x8000, de: 3, retAddr: 0xABCD });
+    cpu.mem.set([0xAA, 0xBB, 0xCC], 0x8000);
+    cpu.write8 = () => { throw new Error('VERIFY wrote to memory'); };
     expect(trapTapeLoad(cpu, tape as any)).toBe(true);
-    expect(Array.from(cpu.mem.slice(0x8000, 0x8003))).toEqual([0, 0, 0]);
     expect(cpu.ix).toBe(0x8003);
     expect(cpu.de).toBe(0);
     expect(cpu.pc).toBe(0x05E2);
     expect(cpu.getFlag(Z80.FLAG_C)).toBe(true);
+  });
+
+  it('declines when memory differs, so the ROM stops at the byte that does', () => {
+    const tape = new TapeStub([makeDataBlock(0xFF, [0xAA, 0xBB, 0xCC])]);
+    primeForTrap(cpu, { a: 0xFF, carry: false, ix: 0x8000, de: 3 });
+    cpu.mem.set([0xAA, 0xBB, 0xCD], 0x8000);
+    expect(trapTapeLoad(cpu, tape as any)).toBe(false);
+    expect([cpu.ix, cpu.de, cpu.pc, tape.consumed]).toEqual([0x8000, 3, 0x056C, 0]);
   });
 
   it('verify with no block declines (same as LOAD)', () => {

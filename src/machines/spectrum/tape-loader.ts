@@ -9,36 +9,37 @@
  *
  * Contract:
  *   - Return false WITHOUT modifying CPU or tape state when the block
- *     doesn't match (no block, flag mismatch, length mismatch). The
+ *     doesn't match (no block, flag mismatch, block too short). The
  *     caller then lets the real ROM execute LD-BYTES at full fidelity,
  *     so custom-speed turbos and protected tapes load correctly.
- *   - Return true after copying bytes to memory and rewinding the
- *     stack: a normal entry via $0556 pushes $053F (parity-error
+ *   - Return true after copying bytes to memory, with the registers as
+ *     the ROM leaves them. A normal entry via $0556 pushes $053F (parity-error
  *     return) at $0561, on top of the caller's return address, so we
  *     pop it only when it is actually there, then pop the caller's
  *     address into PC. Loaders that CALL into LD-BYTES *after* the
  *     $0561 PUSH (e.g. $0562 or $056C) leave just the caller's
- *     address on the stack — a single pop returns to them. Carry is
- *     set on
- *     main F to signal success — the natural LD-BYTES exit at
+ *     address on the stack — a single pop returns to them. Carry on
+ *     main F signals success — the natural LD-BYTES exit at
  *     $05DF..$05E2 leaves main F's carry as the success indicator
  *     and does NOT do an EX AF,AF' before RET (verified against the
  *     48K ROM: LD A,H / CP $01 / RET — the C9 at $05E2 is bare RET).
  *
- * Length check: the real ROM's LD-BYTES reads exactly DE bytes plus one
- * parity byte and ignores any trailing bytes, so a block that is LONGER
- * than requested still loads on hardware (e.g. re-releases like Paperboy
- * (MCM) carry an 18-byte "header" and data blocks one byte over the
- * length their header declares). We therefore accept any block with at
- * least `cpu.de` payload bytes and copy only `cpu.de` of them — declining
- * only when the block is shorter than requested (the ROM would then read
- * past the block and fail). This is looser than FUSE's exact
- * `block_length == DE+2`, which rejects such tapes; we don't verify
- * parity here regardless, so the extra leniency doesn't change fidelity.
+ * Length and parity: LD-BYTES reads the flag, DE bytes and then one more as
+ * the parity byte, wherever that falls in the block, and succeeds if the XOR
+ * of them all is 0. So a block LONGER than requested loads if the byte after
+ * the DE-th checks out — re-releases like Paperboy (MCM) have a spare byte
+ * after a good parity byte — and otherwise is a tape loading error, as is a bad
+ * checksum. A block shorter than requested is declined (the ROM reads on past
+ * its end and fails). The rest of a long block is still on the tape: the caller
+ * carries on playing it from {@link tapeBytesRead} on (TapeDeck.skipBlock).
  */
 
 import { Z80 } from '@/cores/z80.ts';
 import type { TapeDeck } from '@/media/tape/tap.ts';
+
+/** Bytes LD-BYTES takes off the tape for a load of `count`: the flag, the data
+ *  and the parity byte. */
+export function tapeBytesRead(count: number): number { return count + 2; }
 
 export function trapTapeLoad(cpu: Z80, tape: TapeDeck): boolean {
   // EX AF,AF' at 0x0557 swapped the entry A/F into the shadow regs.
@@ -52,6 +53,31 @@ export function trapTapeLoad(cpu: Z80, tape: TapeDeck): boolean {
   if (!block) return false;                          // no block — let ROM run
   if (block.flag !== expectedFlag) return false;     // flag mismatch — let ROM run
   if (block.data.length < count) return false;       // block too short — let ROM run (the ROM would read past it / fail)
+  // Asked for nothing, the ROM stops after the flag byte and never compares it.
+  // Short enough to leave to the ROM itself.
+  if (count === 0) return false;
+
+  let parity = block.flag;
+  if (isLoad) {
+    for (let i = 0; i < count; i++) parity ^= block.data[i];
+  } else {
+    // VERIFY stops at the first byte that differs, part-way through the block:
+    // leave that to the ROM too.
+    const t = cpu.tStates;
+    let same = true;
+    for (let i = 0; i < count && same; i++) {
+      same = cpu.read8((dest + i) & 0xFFFF) === block.data[i];
+      parity ^= block.data[i];
+    }
+    cpu.tStates = t;
+    if (!same) return false;
+  }
+  // The byte after the data. The block's own checksum follows its payload; a
+  // block built without its on-tape bytes has a good one.
+  const last = count < block.data.length
+    ? block.data[count]
+    : block.rawBytes ? block.rawBytes[count + 1] : parity;
+  parity ^= last;
 
   // Commit: consume the block.
   tape.nextDataBlock();
@@ -61,10 +87,6 @@ export function trapTapeLoad(cpu: Z80, tape: TapeDeck): boolean {
       cpu.write8((dest + i) & 0xFFFF, block.data[i]);
     }
   }
-  // VERIFY shortcut: don't compare bytes (JSpeccy and ZEsarUX do the same).
-  // FUSE is the only emulator that runs a real instant-verify; the cost in
-  // false-passes for corrupted blocks is bounded by the fact that VERIFY is
-  // rarely used in modern tape workflows.
 
   cpu.ix = (dest + count) & 0xFFFF;
   cpu.de = 0;
@@ -86,7 +108,11 @@ export function trapTapeLoad(cpu: Z80, tape: TapeDeck): boolean {
   // caller, silently skipping SA/LD-RET's EI and leaving interrupts
   // disabled (a permanent hang the next time MAIN-4 HALTs).
   cpu.pc = 0x05E2;
-  // Carry on main F = success (matches the ROM's natural exit at $05E0/$05E2).
-  cpu.setFlag(Z80.FLAG_C, true);
+  // As the ROM's last instructions leave them, LD A,H / CP 1: H and A hold the
+  // running parity, L the last byte, and carry is set only if the parity is 0.
+  cpu.h = parity;
+  cpu.l = last;
+  cpu.a = parity;
+  cpu.aluOp(7, 1);
   return true;
 }

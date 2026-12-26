@@ -53,6 +53,7 @@ function loadProgram(s: Spectrum, ...bytes: number[]): void {
   for (let i = 0; i < bytes.length; i++) {
     s.memory.writeByte((0xC000 + i) & 0xFFFF, bytes[i] & 0xFF);
   }
+  s.cpu.af = 0;
   s.cpu.pc = 0xC000;
   s.cpu.sp = 0xFF00;
 }
@@ -163,14 +164,14 @@ describe('Spectrum — construction', () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe('Spectrum.reset', () => {
-  it('clears CPU registers, frame counters, and breakpoint state', () => {
+  it('restores the power-on CPU registers, frame counters, and breakpoint state', () => {
     const s = makeMachine('zx48k');
     s.cpu.a = 0x42;
     s.cpu.tStates = 12345;
     s.contention.frameStartTStates = 999;
     s.breakpointHit = 0xABCD;
     s.reset();
-    expect(s.cpu.a).toBe(0);
+    expect(s.cpu.af).toBe(0xFFFF);   // reset wipes the RAM too: it is a power cycle
     expect(s.cpu.tStates).toBe(0);
     expect(s.contention.frameStartTStates).toBe(0);
     // breakpointHit is intentionally not cleared by reset() — only tick()/runUntil() do
@@ -462,6 +463,26 @@ describe('Spectrum.logPortAccess', () => {
 // ─────────────────────────────────────────────────────────────────────────
 // Tape turbo + cooldown
 // ─────────────────────────────────────────────────────────────────────────
+
+describe('Spectrum — memory full of index prefixes', () => {
+  it('finishes its frames, and never takes the interrupt', () => {
+    // A Z80 looks at INT at the end of an instruction, and a chain of DD/FD
+    // prefixes never ends one (redcode's FDDD test: a real Spectrum sits there
+    // with the border and picture still drawn).
+    const s = new Spectrum('zx48k', null);
+    s.loadROM(Uint8Array.from({ length: 16384 }, (_, i) => (i & 1 ? 0xFD : 0xDD)));
+    for (let a = 0x4000; a < 0x10000; a++) s.memory.writeByte(a, a & 1 ? 0xFD : 0xDD);
+    s.cpu.sp = 0xFF00;
+    s.cpu.im = 1;
+    s.cpu.iff1 = s.cpu.iff2 = true;
+    s.cpu.step();                    // into the chain, before the first interrupt
+    for (let f = 0; f < 3; f++) s.tick();
+    expect(s.cpu.tStates).toBeGreaterThanOrEqual(3 * 69888);
+    expect(s.cpu.tStates).toBeLessThan(3 * 69888 + 1000);
+    expect(s.cpu.sp).toBe(0xFF00);
+    expect(s.cpu.iff1).toBe(true);
+  });
+});
 
 describe('Spectrum — tape turbo engagement', () => {
   function loadedTape(s: Spectrum): void {

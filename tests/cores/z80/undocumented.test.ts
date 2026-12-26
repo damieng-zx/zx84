@@ -436,6 +436,7 @@ describe('Z80 — DD/FD chained prefixes', () => {
     // and the inner INC targets IX, not HL.
     const h = newCpu();
     h.cpu.ix = 0x1000;
+    h.cpu.hl = 0;
     load(h.mem, 0, 0xDD, 0xDD, 0x23); // DD DD 23 → effectively INC IX
     const rBefore = h.cpu.r;
     const before = h.cpu.tStates;

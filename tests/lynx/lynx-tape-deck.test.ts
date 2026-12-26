@@ -175,6 +175,7 @@ describe('Lynx tape turbo', () => {
     // Read bank 1 (page 8) into slot 0 and keep bank 1 writable.
     m.cpu.portOut(0x007f, 0x10);
     bytes.forEach((b, i) => m.memory.writeByte(i, b));
+    m.cpu.af = 0;                  // IN A,(n) puts A on the high half of the port
     m.cpu.pc = 0x0000;
   }
   /** IN A,(0x80) / JR -4 — a loader sampling the cassette port. */

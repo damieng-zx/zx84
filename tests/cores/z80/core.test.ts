@@ -3,27 +3,40 @@
  * R-register, DAA, CPL, SCF/CCF + Q register.
  */
 import { describe, it, expect } from 'vitest';
+import { Z80 } from '@/cores/z80.ts';
 import { newCpu, load, step, F_S, F_Z, F_F5, F_H, F_F3, F_PV, F_N, F_C } from './_harness.ts';
 
 describe('Z80 — reset state', () => {
-  it('zeros main and shadow registers, SP=0xFFFF, IM=0, halted=false', () => {
+  // Measured on a real Spectrum with the "Z80 Initial Condition Retriever" ROM
+  // (Rodríguez Jódar, 2011), once after switching on and once after a reset
+  // with known values in the registers.
+  const all = (cpu: Z80) => [cpu.af, cpu.bc, cpu.de, cpu.hl, cpu.ix, cpu.iy, cpu.sp,
+    cpu.a_ << 8 | cpu.f_, cpu.b_ << 8 | cpu.c_, cpu.d_ << 8 | cpu.e_, cpu.h_ << 8 | cpu.l_];
+
+  it('powers on with every general register at FFFF, and I and R at 0', () => {
+    const cpu = new Z80();
+    expect(all(cpu)).toEqual(new Array(11).fill(0xFFFF));
+    expect([cpu.pc, cpu.i, cpu.r, cpu.im]).toEqual([0, 0, 0, 0]);
+    cpu.bc = 0x1234; cpu.h_ = 0; cpu.pc = 0x8000;
+    cpu.powerOn();
+    expect(all(cpu)).toEqual(new Array(11).fill(0xFFFF));
+    expect(cpu.pc).toBe(0);
+  });
+
+  it('a reset clears PC, I, R and the interrupt state and keeps the rest', () => {
     const { cpu } = newCpu();
-    cpu.a = 0xAA; cpu.f = 0x55; cpu.bc = 0x1234;
-    cpu.sp = 0x1234;
-    cpu.iff1 = true; cpu.halted = true; cpu.im = 2;
+    cpu.af = 0x1111; cpu.bc = 0x3333; cpu.de = 0x4444; cpu.hl = 0x5555;
+    cpu.ix = 0x9999; cpu.iy = 0xAAAA; cpu.sp = 0xBBBB;
+    cpu.a_ = cpu.f_ = 0x22; cpu.b_ = cpu.c_ = 0x66; cpu.d_ = cpu.e_ = 0x77; cpu.h_ = cpu.l_ = 0x88;
+    cpu.pc = 0x1234; cpu.i = 0x3F; cpu.r = 0x55;
+    cpu.iff1 = cpu.iff2 = true; cpu.halted = true; cpu.im = 2;
     cpu.reset();
-    expect(cpu.a).toBe(0); expect(cpu.f).toBe(0);
-    expect(cpu.bc).toBe(0); expect(cpu.de).toBe(0); expect(cpu.hl).toBe(0);
-    expect(cpu.ix).toBe(0); expect(cpu.iy).toBe(0);
-    // SP resets to 0xFFFF (power-on convention), not 0.
-    expect(cpu.pc).toBe(0); expect(cpu.sp).toBe(0xFFFF);
-    expect(cpu.i).toBe(0); expect(cpu.r).toBe(0);
-    // Real hardware resets to IM 0 (Zilog datasheet); RESET does not select
-    // IM 1 as a convenience default. ROMs that need IM 1 (e.g. the Spectrum
-    // 48K ROM) select it explicitly during boot.
+    expect(all(cpu)).toEqual([0x1111, 0x3333, 0x4444, 0x5555, 0x9999, 0xAAAA, 0xBBBB,
+      0x2222, 0x6666, 0x7777, 0x8888]);
+    expect([cpu.pc, cpu.i, cpu.r]).toEqual([0, 0, 0]);
+    // IM 0, not IM 1 (Zilog UM0080): the Spectrum ROM selects IM 1 itself.
     expect(cpu.im).toBe(0);
-    expect(cpu.iff1).toBe(false); expect(cpu.iff2).toBe(false);
-    expect(cpu.halted).toBe(false);
+    expect([cpu.iff1, cpu.iff2, cpu.halted]).toEqual([false, false, false]);
   });
 });
 

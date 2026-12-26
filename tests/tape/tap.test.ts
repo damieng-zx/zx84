@@ -164,10 +164,13 @@ describe('TAP — block length field', () => {
     expect(deck.parseTAP(tap)).toEqual([]);
   });
 
-  it('rejects blockLen=1 (cannot have flag and checksum in 1 byte)', () => {
-    const tap = new Uint8Array([0x01, 0x00, 0x55]);
-    const deck = new TapeDeck(3_500_000);
-    expect(deck.parseTAP(tap)).toEqual([]);
+  it('keeps a 1-byte block: a flag with nothing after it', () => {
+    // It cannot load, but a tape can hold one, and it plays (block 06 of the
+    // "Tape Test" tape is one: the ROM reads its flag and then waits).
+    const [b] = new TapeDeck(3_500_000).parseTAP(new Uint8Array([0x01, 0x00, 0x55])) as DataBlock[];
+    expect(b.flag).toBe(0x55);
+    expect(b.data.length).toBe(0);
+    expect(Array.from(b.rawBytes!)).toEqual([0x55]);
   });
 
   it('skips a zero-length block and keeps parsing the blocks after it', () => {
@@ -177,14 +180,14 @@ describe('TAP — block length field', () => {
     expect(Array.from((blocks[0] as DataBlock).data)).toEqual([0xAA, 0xBB]);
   });
 
-  it('skips the single byte of a 1-byte block and keeps parsing after it', () => {
+  it('steps over the single byte of a 1-byte block and keeps parsing after it', () => {
     // Length 1, then one stray byte (0x02 — which would misread as a length
     // field if the parser failed to step over it), then a real block.
     const tap = concat(new Uint8Array([0x01, 0x00, 0x02]), buildBlock(0x00, [0x11]));
     const blocks = new TapeDeck(3_500_000).parseTAP(tap);
-    expect(blocks.length).toBe(1);
-    expect((blocks[0] as DataBlock).flag).toBe(0x00);
-    expect(Array.from((blocks[0] as DataBlock).data)).toEqual([0x11]);
+    expect(blocks.length).toBe(2);
+    expect((blocks[1] as DataBlock).flag).toBe(0x00);
+    expect(Array.from((blocks[1] as DataBlock).data)).toEqual([0x11]);
   });
 
   it('stops at a truncated length field (1 byte remaining)', () => {
