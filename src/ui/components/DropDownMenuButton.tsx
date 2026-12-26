@@ -19,6 +19,9 @@ export interface MenuItem {
   /** Locale flags shown inline on the right of this item row.
    *  Clicking a flag fires onSelect with the flag's value string. */
   flags?: { locale: string; emoji: string; value: string }[];
+  /** A flag emoji shown on the right of this item row. It only decorates the
+   *  label: a click on it is a click on the row. */
+  flag?: string;
 }
 
 interface Props {
@@ -127,6 +130,7 @@ export function DropDownMenuButton(props: Props) {
             ))}
           </span>
         )}
+        {item.flag && <span class="ddmenu-flags" aria-hidden="true">{item.flag}</span>}
       </div>
     );
   }

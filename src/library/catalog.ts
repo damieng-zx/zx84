@@ -13,24 +13,16 @@ import { dbLoad, dbSave, getSaved, setSaved } from '@/store/persistence.ts';
 import { is128kClass, isPlus3, isTimexClass, hasBuiltinBetaDisk, type SpectrumModel, type MachineModel } from '@/models.ts';
 import { gunzip } from '@/utils/compress.ts';
 
-/** One game in the compact on-wire schema. Short keys keep the JSON small. Each
- *  slot retains one preferred file for a format and its native machine class.
- *  The UI derives format and compatible-machine filters from these slots. */
-export interface RawGame {
-  i: number;    // ZXDB entry id
-  t: string;    // title
-  y?: number;   // release year
-  g?: number;   // genre — index into RawCatalog.genres
-  p?: number;   // publisher — index into RawCatalog.publishers
-  s?: string;   // screen image file_link (.scr, or raster .gif/.png/.jpg)
-  sm?: string;  // multicolour screen file_link (.mlt): preferred to a raster `s`
+/** The media slots of the compact on-wire schema. Each retains one preferred file
+ *  for a format and its native machine class. The UI derives format and
+ *  compatible-machine filters from these slots. */
+export interface RawMedia {
   a?: string;   // 16K/16K-48K tape file_link (.tzx preferred, else .tap)
   f?: string;   // 48K tape file_link
   k?: string;   // 128K tape file_link
   d?: string;   // disk file_link (.dsk) — side A / disk 1
   ds?: [string, string][]; // extra disk sides: [file_link, label]
   b?: string;   // Beta Disk (TR-DOS) image file_link (.trd preferred, else .scl)
-  c?: number;   // clone tags, bitmask (CLONE_PENTAGON | CLONE_SCORPION): tagged for that machine in ZXDB
   m?: string;   // MGT +D disk file_link for 48K-class machines (.mgt/.img)
   mk?: string;  // MGT +D disk file_link for 128K-class machines
   u?: string;   // Interface 1 microdrive file_link for 48K-class machines (.mdr/.mdv)
@@ -41,6 +33,23 @@ export interface RawGame {
   n?: string;   // 48K snapshot file_link
   nk?: string;  // 128K snapshot file_link
   r?: string;   // ZX Interface 2 ROM cartridge file_link (.rom), 16K/48K only
+}
+
+/** A title's files in one language: the index `l` into RawCatalog.languages. */
+export interface RawVariant extends RawMedia { l: number }
+
+/** One game in the compact on-wire schema. Short keys keep the JSON small. */
+export interface RawGame extends RawMedia {
+  i: number;    // ZXDB entry id
+  t: string;    // title
+  y?: number;   // release year
+  g?: number;   // genre — index into RawCatalog.genres
+  p?: number;   // publisher — index into RawCatalog.publishers
+  s?: string;   // screen image file_link (.scr, or raster .gif/.png/.jpg)
+  sm?: string;  // multicolour screen file_link (.mlt): preferred to a raster `s`
+  c?: number;   // clone tags, bitmask (CLONE_PENTAGON | CLONE_SCORPION): tagged for that machine in ZXDB
+  l?: number[]; // languages it can be played in — indices into RawCatalog.languages, absent when ZXDB names none
+  v?: RawVariant[]; // its files for each of those languages the slots above do not serve
   x?: number;   // distribution denied: no media slots at all, and this is the smallest machine it runs on (16, 48, 128, or 3 for a +3)
 }
 
@@ -51,17 +60,13 @@ export const CLONE_SCORPION = 2;
 export interface RawCatalog {
   genres: string[];
   publishers: string[];
+  /** Language names. Absent in catalogs built before the Language filter. */
+  languages?: string[];
   games: RawGame[];
 }
 
-/** A catalog entry resolved for the UI (dictionary indices expanded). */
-export interface Game {
-  /** ZXDB entry id — stable key. */
-  id: number;
-  title: string;
-  year: number | null;
-  genre: string;
-  publisher: string;
+/** A title's media slots, resolved for the UI. */
+export interface GameMedia {
   /** ZXDB file_link for a 16K/16K-48K tape, '' when none. */
   tape16: string;
   /** ZXDB file_link for the 48K tape, '' when none. */
@@ -74,8 +79,6 @@ export interface Game {
   diskSides: [string, string][];
   /** ZXDB file_link for a Beta Disk (TR-DOS) image, '' when none. */
   betaDisk: string;
-  /** Bitmask of CLONE_PENTAGON / CLONE_SCORPION: the clones ZXDB tags it for. */
-  clones: number;
   /** ZXDB file_link for an MGT +D disk on a 48K-class machine, '' when none. */
   mgt48: string;
   /** ZXDB file_link for an MGT +D disk on a 128K-class machine, '' when none. */
@@ -95,14 +98,31 @@ export interface Game {
   snap48: string;
   /** ZXDB file_link for a 128K snapshot, '' when none. */
   snap128: string;
+  /** ZXDB file_link for a ZX Interface 2 ROM cartridge, '' when none (16K/48K
+   *  only). Takes priority over every other slot when present. */
+  rom: string;
+}
+
+/** A catalog entry resolved for the UI (dictionary indices expanded). */
+export interface Game extends GameMedia {
+  /** ZXDB entry id — stable key. */
+  id: number;
+  title: string;
+  year: number | null;
+  genre: string;
+  publisher: string;
+  /** Bitmask of CLONE_PENTAGON / CLONE_SCORPION: the clones ZXDB tags it for. */
+  clones: number;
+  /** Languages it can be played in, by name; empty when ZXDB names none. */
+  languages: string[];
+  /** Its files in one of `languages`, where they differ from the slots here (see
+   *  inLanguage). Undefined for the many titles with nothing of the kind. */
+  variants?: ReadonlyMap<string, GameMedia>;
   /** ZXDB file_link for a screen image — a native .scr dump or a raster
    *  .gif/.png/.jpg loading/in-game screen ('' when none). */
   screen: string;
   /** ZXDB file_link for a multicolour .mlt screen, '' when none. */
   screenMlt: string;
-  /** ZXDB file_link for a ZX Interface 2 ROM cartridge, '' when none (16K/48K
-   *  only). Takes priority over every other slot when present. */
-  rom: string;
   /** 0 for a playable title. Otherwise its owner denied distribution: it is listed
    *  for its details and screen, has no files, and this is the smallest machine it
    *  runs on (16, 48, 128, or 3 for a +3). */
@@ -202,21 +222,14 @@ export function shortPublisher(name: string): string {
   return s || name;
 }
 
-/** Resolve a compact RawGame against the catalog dictionaries for display. */
-export function resolveGame(raw: RawGame, cat: RawCatalog): Game {
+function resolveMedia(raw: RawMedia): GameMedia {
   return {
-    id: raw.i,
-    title: raw.t,
-    year: raw.y ?? null,
-    genre: raw.g != null ? cat.genres[raw.g] ?? '' : '',
-    publisher: raw.p != null ? cat.publishers[raw.p] ?? '' : '',
     tape16: raw.a ?? '',
     tape48: raw.f ?? '',
     tape128: raw.k ?? '',
     plus3Disk: raw.d ?? '',
     diskSides: raw.ds ?? [],
     betaDisk: raw.b ?? '',
-    clones: raw.c ?? 0,
     mgt48: raw.m ?? '',
     mgt128: raw.mk ?? '',
     microdrive48: raw.u ?? '',
@@ -226,9 +239,25 @@ export function resolveGame(raw: RawGame, cat: RawCatalog): Game {
     snap16: raw.n16 ?? '',
     snap48: raw.n ?? '',
     snap128: raw.nk ?? '',
+    rom: raw.r ?? '',
+  };
+}
+
+/** Resolve a compact RawGame against the catalog dictionaries for display. */
+export function resolveGame(raw: RawGame, cat: RawCatalog): Game {
+  const language = (index: number) => cat.languages?.[index] ?? '';
+  return {
+    id: raw.i,
+    title: raw.t,
+    year: raw.y ?? null,
+    genre: raw.g != null ? cat.genres[raw.g] ?? '' : '',
+    publisher: raw.p != null ? cat.publishers[raw.p] ?? '' : '',
+    ...resolveMedia(raw),
+    clones: raw.c ?? 0,
+    languages: (raw.l ?? []).map(language),
+    variants: raw.v && new Map(raw.v.map(v => [language(v.l), resolveMedia(v)])),
     screen: raw.s ?? '',
     screenMlt: raw.sm ?? '',
-    rom: raw.r ?? '',
     denied: raw.x ?? 0,
   };
 }
@@ -438,6 +467,57 @@ export function supportsMachine(game: Game, machine: LibraryMachine): boolean {
     case 'pentagon': return !!(game.clones & CLONE_PENTAGON || game.betaDisk);
     case 'scorpion': return !!(game.clones & CLONE_SCORPION || game.betaDisk);
   }
+}
+
+/** Language filter value for titles ZXDB gives no language. */
+export const UNKNOWN_LANGUAGE = '';
+
+/** `game` with only its files in `language`, or null when it has none. */
+export function inLanguage(game: Game, language: string): Game | null {
+  if (language === UNKNOWN_LANGUAGE) return game.languages.length === 0 ? game : null;
+  if (!game.languages.includes(language)) return null;
+  const media = game.variants?.get(language);
+  return media ? { ...game, ...media } : game;
+}
+
+/** The library menu's filters. An empty set does not filter. Each set is ORed
+ *  internally, and the non-empty ones are ANDed. */
+export interface LibraryFilters {
+  languages: ReadonlySet<string>;
+  formats: ReadonlySet<LibraryFormat>;
+  machines: ReadonlySet<LibraryMachine>;
+}
+
+/** `game` as it should be played under `filters`, or null when it does not match
+ *  them. With a language selected, the files are those in that language, and the
+ *  format and machine have to be met by one language's files: a Spanish tape and an
+ *  English disk do not make a Spanish disk. */
+export function applyFilters(game: Game, filters: LibraryFilters): Game | null {
+  const { languages, formats, machines } = filters;
+  const fits = (g: Game) =>
+    (formats.size === 0 || [...formats].some(format => hasFormat(g, format)))
+    && (machines.size === 0 || [...machines].some(machine => supportsMachine(g, machine)));
+  if (languages.size === 0) return fits(game) ? game : null;
+  for (const language of languages) {
+    const files = inLanguage(game, language);
+    if (files && fits(files)) return files;
+  }
+  return null;
+}
+
+/** Every language with a title in `games`, by name, with its number of titles.
+ *  Titles with no language are counted under UNKNOWN_LANGUAGE, which sorts last. */
+export function languageCounts(games: readonly Game[]): { language: string; titles: number }[] {
+  const counts = new Map<string, number>();
+  for (const game of games) {
+    for (const language of game.languages.length ? game.languages : [UNKNOWN_LANGUAGE]) {
+      counts.set(language, (counts.get(language) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .map(([language, titles]) => ({ language, titles }))
+    .sort((a, b) => Number(a.language === UNKNOWN_LANGUAGE) - Number(b.language === UNKNOWN_LANGUAGE)
+      || a.language.localeCompare(b.language));
 }
 
 // ── Catalog fetch / cache ─────────────────────────────────────────────────
