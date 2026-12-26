@@ -97,10 +97,10 @@ port page says bit 4); bit 7 is used, which leaves bits 4–6 reading 1.
 | Standard | Frame | Clock | Notes |
 | --- | --- | --- | --- |
 | PAL | 224 T × 312 lines = 69,888 T, 50.5 Hz | 3.528 MHz | The TC2048's: contention from T 14320, first pixel at 14321 |
-| NTSC | 224 T × 262 lines = 58,688 T, 60.1 Hz | 3.528 MHz | The lines are the NTSC standard's. The picture is placed after 16 lines of vertical retrace and 24 of border; contention starts at T 8944 and the first pixel is at 8945. Estimated: the Timex literature gives the 60 Hz rate and not the layout |
+| NTSC | 224 T × 262 lines = 58,688 T, 60.1 Hz | 3.528 MHz | The lines are the NTSC standard's. The first pixel is at T 9169, where Fuse has it, after 16 lines of vertical retrace and 25 of border; contention starts at 9168. Not checked on hardware: the Timex literature gives the 60 Hz rate and not the layout |
 
 The display shows 48 border lines above and below the picture, which a 262-line frame
-cannot hold: the rows beyond the 24 above and the 30 below the picture are drawn in
+cannot hold: the rows beyond the 25 above and the 29 below the picture are drawn in
 the border colour at the ends of the frame, so border effects only land on the
 lines the machine really has.
 
@@ -150,7 +150,7 @@ The Spectrum's `.tap`, `.tzx`, `.csw`, `.wav`, `.zip` and snapshots, plus `.dck`
 | --- | --- | --- | --- | --- | --- |
 | `.dck` | cartridge | dock | ✅ | ✗ | |
 | `.szx` | snapshot | RAM, CPU, AY, screen mode, mapper | ✅ | ✅ | Machine id 12 (TS2068) when saved in NTSC, 9 (TC2068) in PAL; either loads in either standard; the `SCLD` block holds ports 0xF4 and 0xFF. The cartridge itself is not in the file: a DOCK selection is only restored while a cartridge is fitted, so an empty dock is never swapped over the program. A 2068 file offered to any other machine asks for a 2068 |
-| `.z80` | snapshot | RAM, CPU | ◐ | ✗ | Loads hardware modes 15 (TC2068) and 128 (TS2068) as 48K RAM with the screen mode; the format has nowhere for port 0xF4, so the mapper comes back at HOME. Not offered for saving |
+| `.z80` | snapshot | RAM, CPU | ◐ | ✗ | Loads hardware modes 15 (TC2068) and 128 (TS2068) as 48K RAM with the screen mode (byte 36) and the mapper (port 0xF4, byte 35). A DOCK selection is only restored while a cartridge is fitted, as for `.szx`. Not offered for saving |
 | `.sna`, `.sp` | snapshot | RAM, CPU | ✅ | ✗ | Load onto the current machine. They assume a 48K ROM: a 2068 only runs them with a Spectrum ROM cartridge fitted |
 
 The Save menu's screen dumps, multicolour `.mlt` and screenshot are the TC2048's
@@ -164,7 +164,7 @@ The Save menu's screen dumps, multicolour `.mlt` and screenshot are the TC2048's
 | --- | --- | --- |
 | Debugger, trace | ✅ | The Spectrum's Z80 debugger; it sees memory as the CPU does, with swapped chunks in place |
 | Screen OCR / TEXT overlay | ✅ | As on the TC2048, including the hi-res grids |
-| Software library | ◐ | The titles ZXDB tags for the TC2048 play on a 2068 too, with the library's one-click LOAD typed at the 2068's editor. The 2068-only titles ZXDB lists are not in the library |
+| Software library | ◐ | The tapes ZXDB lists for the 2068 (154 titles) play on a 2068 from any machine, which the library switches to; the filter "Timex 2068" lists them on either Timex. A title with no 2068 tape plays on a TC2048 instead, as does plain 48K software. ZXDB's dock cartridges (`.dck`) are not in the library. The 2068 titles need a catalog built since 2026-12-26 |
 
 ---
 
@@ -172,7 +172,7 @@ The Save menu's screen dumps, multicolour `.mlt` and screenshot are the TC2048's
 
 | Issue | Affects | Severity | Notes |
 | --- | --- | --- | --- |
-| NTSC frame layout | `ts2068` in NTSC | low | The 262-line frame and the picture's position in it are estimated; see above |
+| NTSC frame layout | `ts2068` in NTSC | low | The 262-line frame is the NTSC standard's and the picture's position in it is Fuse's; neither is checked on hardware |
 | Contention under a swapped chunk | memory over 0x4000–0x7FFF | low | Contended as the RAM it hides, not as the dock or EXROM chip it shows |
 | Snapshots and cartridges | `.szx` | low | A cartridge's RAM contents are not saved |
 | No instant tape loading | tape | low | The 2068's tape routines differ from the 48K's, so there is no ROM trap; tapes load in real time with auto-speed |
@@ -186,6 +186,9 @@ The Save menu's screen dumps, multicolour `.mlt` and screenshot are the TC2048's
 ## Faithful quirks
 
 - The EXROM appears at every chunk that selects it, and an empty DOCK reads 0xFF.
+- The ROM's bank-switching code writes port 0xFF and then port 0xF4 with interrupts on. A frame
+  interrupt between the two runs from the empty dock and the machine hangs. It is a window of about
+  40 T-states, so a tape that hangs (ACZ General Ledger 2000 can, in PAL) loads on another try.
 - Reading port 0xFF or 0xF4 returns the last byte written, and unattached ports read 0xFF.
 - The AY's I/O port is the joystick port; reading it with the port set to output returns what was written.
 
@@ -195,4 +198,4 @@ The Save menu's screen dumps, multicolour `.mlt` and screenshot are the TC2048's
 
 | Reference | Result | Last checked |
 | --- | --- | --- |
-| `tests/machines/spectrum/timex2068.test.ts` (the mapper, EXROM mirroring, HOME RAM preservation, `.dck` parsing and mapping, the AY ports, the joystick bits and selection, snapshots; boots the real ROM, types `LOAD ""` and loads a program from tape, and checks the whole frame is drawn when the TC2068 ROM pair is to hand) | Passing | 2026-11-21 |
+| `tests/machines/spectrum/timex2068.test.ts` (the mapper, EXROM mirroring, HOME RAM preservation, `.dck` parsing and mapping, the AY ports, the joystick bits and selection, snapshots; boots the real ROM, types `LOAD ""` and loads a program from tape, and checks the whole frame is drawn when the TC2068 ROM pair is to hand) | Passing | 2026-12-26 |

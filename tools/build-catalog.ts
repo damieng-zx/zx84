@@ -13,7 +13,7 @@
  * size/row summary. `deploy:catalog` then publishes it to the host referenced by
  * DEFAULT_CATALOG_URL in src/library/catalog.ts.
  *
- * Scope: ZX-Spectrum, Pentagon 128, Scorpion and Timex TC2048 entries marked
+ * Scope: ZX-Spectrum, Pentagon 128, Scorpion, Timex TC2048 and Tx2068 entries marked
  * Available that have a playable tape (.tzx/.tap), +3 disk (.dsk), MGT +D disk (.mgt/.img),
  * microdrive (.mdr/.mdv), snapshot, ROM cartridge (.rom, ZX Interface 2,
  * 16K/48K only) or Beta Disk (.trd/.scl) download, excluding x-rated entries
@@ -28,15 +28,13 @@
  * multicolour .mlt in `sm` (a bitmap plus an attribute per 8x1 line, used by
  * Timex hi-colour programs and by ordinary games with multicolour effects). They
  * are kept apart so a client that predates .mlt keeps showing the `s` it knows.
- * A tape or snapshot whose machine type (its own, else its entry's) is Timex
- * TC2048 or TC2048/Tx2068 goes in a Timex slot (`tf` / `tn`) of its own, never
- * the generic 48K ones, so a Timex file can neither replace the plain 48K file of
- * the same title nor be mistaken for one: the client plays it on a TC2048 only.
- * An entry of a Timex type is read for its TC2048 files only (its own type, else the
- * file's tag, must be TC2048 or TC2048/Tx2068). ZXDB tags a TC2048 version on many
- * Tx2068 (TS2068/TC2068) entries; a Tx2068-tagged file is the TS2068 version, so it
- * never shows up as a plain 48K title. The rest of the Tx2068 library is left for a
- * TS2068 model.
+ * A tape or snapshot of a Timex machine type (its own, else its entry's) goes in the
+ * Timex slots, `tf` / `tn` for a TC2048 and `tx` / `txn` for a Tx2068 (the TS2068 and
+ * TC2068), or in both when it runs on both. It never goes in the generic 48K ones, so
+ * a Timex file can neither replace the plain 48K file of the same title nor be
+ * mistaken for one: the client plays it on a Timex only. An entry of a Timex type is
+ * read for its Timex files only. ZXDB's own tags are not all right: see timexFit.
+ * Dock cartridges (.dck) are not listed.
  * Languages: a file is in its own ZXDB language, or its title's when it has none. A
  * slot holds one file, English preferred, so a title's files in another language can
  * lose out: `l` lists every language the title can be played in, and `v` holds the
@@ -69,14 +67,36 @@ const MACHINE_LIKE = arg('machine', 'ZX-Spectrum%');
 // ZXDB machinetype ids of the Russian clones, included alongside the family above.
 const MT_PENTAGON = 14;
 const MT_SCORPION = 15;
-// ZXDB machinetype ids that run on the Timex Computer 2048: its own, and the
-// TC2048/Tx2068 dual.
+// ZXDB machinetype ids of the Timex machines: the Timex Computer 2048, the Tx2068
+// (TS2068 and TC2068), and the dual for a file that runs on either.
 const MT_TC2048 = 11;
-const MT_TC2048_TX2068 = 13;
-// Timex Tx2068-only entries: read for their TC2048-tagged files, nothing else.
 const MT_TX2068 = 12;
+const MT_TC2048_TX2068 = 13;
 const MT_NEXT = 27;
-const isTimexMt = (mt: number | null | undefined): boolean => mt === MT_TC2048 || mt === MT_TC2048_TX2068;
+const isTimexMt = (mt: number | null | undefined): boolean => mt === MT_TC2048 || mt === MT_TX2068 || mt === MT_TC2048_TX2068;
+
+/** Tx2068 entries whose TC2048-tagged tape runs on both machines. ZXDB tags 54 tapes of
+ *  its Tx2068 entries TC2048; run on the emulated machines, all work on a 2068, and only
+ *  these entries' work on a TC2048 as well. */
+const TX2068_ENTRIES_ALSO_TC2048 = new Set([
+  4000001, 4000026, 4000054, 4000220, 4000223, 4000234, 4000237,
+  4000243, 4000245, 4000246, 4000247, 4000255, 4000260, 4000266,
+]);
+/** TimexPLAY: ZXDB calls it a TC2048 program, but it needs a 2068. */
+const TC2048_ENTRIES_NEEDING_TX2068 = new Set([33351]);
+
+/** The Timex machines a file runs on, from its own machine type or else its entry's;
+ *  null when that type is not a Timex. */
+function timexFit(d: DownRow): { tc2048: boolean; tx2068: boolean } | null {
+  const mt = d.mt ?? d.emt;
+  if (!isTimexMt(mt)) return null;
+  if (mt === MT_TC2048_TX2068) return { tc2048: true, tx2068: true };
+  if (mt === MT_TX2068) return { tc2048: false, tx2068: true };
+  // Tagged TC2048 under an entry for the 2068: a mistake in ZXDB (see above).
+  if (d.emt === MT_TX2068) return { tc2048: TX2068_ENTRIES_ALSO_TC2048.has(d.id), tx2068: true };
+  if (TC2048_ENTRIES_NEEDING_TX2068.has(d.id)) return { tc2048: false, tx2068: true };
+  return { tc2048: true, tx2068: false };
+}
 // RawGame.c bits: which clone(s) the entry (or one of its files) is tagged for.
 const CLONE_PENTAGON = 1;
 const CLONE_SCORPION = 2;
@@ -100,6 +120,8 @@ interface RawMedia {
   u?: string; uk?: string;    // Interface 1 microdrive (48K / 128K class)
   tf?: string;                // Timex TC2048 tape (.tzx preferred)
   tn?: string;                // Timex TC2048 snapshot (.szx > .z80 > .sna)
+  tx?: string;                // Timex 2068 tape, the same file as `tf` when it runs on both
+  txn?: string;               // Timex 2068 snapshot
   n16?: string;               // 16K/16K-48K snapshot (.szx > .z80 > .sna)
   n?: string;                 // 48K snapshot
   nk?: string;                // 128K snapshot
@@ -265,7 +287,8 @@ function main(): void {
     disks: { link: string; rel: number; en: boolean }[];
     mgt48?: Pick; mgt128?: Pick; microdrive48?: Pick; microdrive128?: Pick;
     snap16?: Pick; snap48?: Pick; snap128?: Pick; rom?: Pick; beta?: Pick;
-    tapeTx?: Pick; snapTx?: Pick;      // Timex TC2048 tape / snapshot
+    tapeTc?: Pick; snapTc?: Pick;      // Timex TC2048 tape / snapshot
+    tapeTx?: Pick; snapTx?: Pick;      // Timex 2068 tape / snapshot
     clones: number;
     screen?: string; screenScore?: number;
     screenMlt?: string; screenMltScore?: number;
@@ -280,10 +303,9 @@ function main(): void {
   const selectFiles = (rows: readonly DownRow[]): Slot => {
     const slot: Slot = { disks: [], clones: 0 };
     for (const d of rows) {
-      // An entry of a Timex type yields only files that run on a TC2048: its own type, else
-      // the file's tag, must be TC2048 or TC2048/Tx2068. A Tx2068-tagged file is the
-      // TS2068 version (never a plain 48K one), and a Tx2068-only entry has nothing else.
-      if ((d.emt === MT_TX2068 || isTimexMt(d.emt)) && !isTimexMt(d.mt ?? d.emt)) continue;
+      // An entry of a Timex type yields only Timex files.
+      const timex = timexFit(d);
+      if (isTimexMt(d.emt) && timex === null) continue;
       const l = d.link.toLowerCase();
       const rel = d.rel ?? 999;
       const en = d.lang === 'en';
@@ -303,15 +325,17 @@ function main(): void {
       // A file tagged for a clone marks its entry even when the entry itself is plain 48K/128K.
       if (d.mt === MT_PENTAGON) slot.clones |= CLONE_PENTAGON;
       else if (d.mt === MT_SCORPION) slot.clones |= CLONE_SCORPION;
-      // A Timex TC2048 file (its own machine type, else its entry's): tape and snapshot
-      // only, in slots of their own. Disks, cartridges and microdrives are not offered
-      // for it; its screens (below) are like any other entry's.
-      if (isTimexMt(d.mt ?? d.emt) && d.ft !== 1 && d.ft !== 2) {
+      // A Timex file: tape and snapshot only, in slots of their own. Disks, cartridges
+      // and microdrives are not offered for it; its screens (below) are like any other
+      // entry's.
+      if (timex !== null && d.ft !== 1 && d.ft !== 2) {
         if (l.endsWith('.tzx.zip') || l.endsWith('.tap.zip')) {
           const rank = l.endsWith('.tzx.zip') ? 1 : 0;
-          if (better(en, rel, rank, slot.tapeTx)) slot.tapeTx = { link: d.link, en, rel, rank };
+          if (timex.tc2048 && better(en, rel, rank, slot.tapeTc)) slot.tapeTc = { link: d.link, en, rel, rank };
+          if (timex.tx2068 && better(en, rel, rank, slot.tapeTx)) slot.tapeTx = { link: d.link, en, rel, rank };
         } else if (snap > 0) {
-          if (better(en, rel, snap, slot.snapTx)) slot.snapTx = { link: d.link, en, rel, rank: snap };
+          if (timex.tc2048 && better(en, rel, snap, slot.snapTc)) slot.snapTc = { link: d.link, en, rel, rank: snap };
+          if (timex.tx2068 && better(en, rel, snap, slot.snapTx)) slot.snapTx = { link: d.link, en, rel, rank: snap };
         }
         continue;
       }
@@ -381,8 +405,10 @@ function main(): void {
     if (f.microdrive48) m.u = f.microdrive48.link;
     if (f.microdrive128) m.uk = f.microdrive128.link;
     if (f.rom) m.r = f.rom.link;
-    if (f.tapeTx) m.tf = f.tapeTx.link;
-    if (f.snapTx) m.tn = f.snapTx.link;
+    if (f.tapeTc) m.tf = f.tapeTc.link;
+    if (f.snapTc) m.tn = f.snapTc.link;
+    if (f.tapeTx) m.tx = f.tapeTx.link;
+    if (f.snapTx) m.txn = f.snapTx.link;
     if (f.snap16) m.n16 = f.snap16.link;
     if (f.snap48) m.n = f.snap48.link;
     if (f.snap128) m.nk = f.snap128.link;
@@ -412,7 +438,8 @@ function main(): void {
   const games: RawGame[] = [];
   for (const row of meta) {
     const denied = row.avail !== 'A';
-    // Nothing here emulates a Next or a TS2068, so their denied titles are left out.
+    // Nothing here emulates a Next, and `x` has no value for a 2068 (ZXDB has no denied
+    // Tx2068 title), so theirs are left out.
     if (denied && (row.mt === MT_NEXT || row.mt === MT_TX2068)) continue;
     const rows = downsByEntry.get(row.id) ?? [];
     const f = selectFiles(rows);
@@ -481,6 +508,7 @@ function main(): void {
   console.log(`snapshots 16/48/128: ${games.filter(g => g.n16).length} / ${games.filter(g => g.n).length} / ${games.filter(g => g.nk).length}   multi-side: ${games.filter(g => g.ds).length}`);
   console.log(`ROM cartridges: ${games.filter(g => g.r).length}`);
   console.log(`Timex TC2048 tapes/snapshots: ${games.filter(g => g.tf).length} / ${games.filter(g => g.tn).length}   titles with either: ${games.filter(g => g.tf || g.tn).length}`);
+  console.log(`Timex 2068 tapes/snapshots: ${games.filter(g => g.tx).length} / ${games.filter(g => g.txn).length}   of them also for a TC2048: ${games.filter(g => g.tx && g.tx === g.tf).length}`);
   console.log(`Beta disks: ${games.filter(g => g.b).length}   Pentagon-tagged: ${games.filter(g => (g.c ?? 0) & CLONE_PENTAGON).length}   Scorpion-tagged: ${games.filter(g => (g.c ?? 0) & CLONE_SCORPION).length}`);
   console.log(`genres:     ${genres.length}   publishers: ${publishers.length}`);
   const perLanguage = languages.map((name, i) => ({ name, n: games.filter(g => g.l?.includes(i)).length })).sort((a, b) => b.n - a.n);

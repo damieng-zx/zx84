@@ -29,8 +29,8 @@ export class SpectrumSnapshotService implements SnapshotService {
 
   formats(): { ext: string; canSave: boolean }[] {
     // .z80 holds at most 128K of RAM and has no Scorpion paging, so the larger
-    // machines (Pentagon 512/1024, Scorpion) and the 2068 (whose port 0xF4 has
-    // no place in the format) cannot *write* it — but every Spectrum can still
+    // machines (Pentagon 512/1024, Scorpion) cannot *write* it, and the 2068 saves
+    // .szx only — but every Spectrum can still
     // load one, so the entry stays with `canSave` false. `savesFormat` is the
     // one rule the descriptor's Save menu and this list both read.
     // .szx leads because it is the format a Spectrum prefers to save.
@@ -81,10 +81,11 @@ export class SpectrumSnapshotService implements SnapshotService {
     return machineId === 8 ? 'tc2048' : machineId === 9 || machineId === 12 ? 'ts2068' : null;
   }
 
-  /** Put the Timex screen mode a snapshot recorded back on port 0xFF, and on a 2068
-   *  the dock / EXROM chunks back on ports 0xF4 and 0xFF bit 7. The cartridge itself
-   *  is not in a snapshot, so a DOCK chunk is only paged in while one is fitted:
-   *  swapping an empty dock over RAM would blank the program. */
+  /** Put the Timex screen mode a snapshot recorded back on port 0xFF, and the dock /
+   *  EXROM chunks back on ports 0xF4 and 0xFF bit 7. The cartridge itself is not in a
+   *  snapshot, so on a 2068 a DOCK chunk is only paged in while one is fitted:
+   *  swapping an empty dock over RAM would blank the program. A TC2048 has no dock,
+   *  so its chunks read 0xFF as they did when the file was saved. */
   private applyTimexDec(dec: number | undefined, f4?: number): void {
     const s = this.s;
     if (s.timex === null || dec === undefined) return;
@@ -92,7 +93,7 @@ export class SpectrumSnapshotService implements SnapshotService {
     s.ula.setTimexVideo(dec);
     const mmu = s.memory.timexMmu;
     if (mmu !== null) {
-      const dockEmpty = !s.timex.exRom && mmu.cart === null;
+      const dockEmpty = mmu.hasExrom && !s.timex.exRom && mmu.cart === null;
       mmu.select(dockEmpty ? 0 : (f4 ?? 0), s.timex.exRom);
     }
   }
@@ -185,7 +186,7 @@ export class SpectrumSnapshotService implements SnapshotService {
         }
         if (!result.is128K && is128kClass(model)) s.memory.selectSnapshot48KRom();
         s.ula.borderColor = result.borderColor;
-        this.applyTimexDec(result.timexDec);
+        this.applyTimexDec(result.timexDec, result.timexF4);
         if (!result.is128K) this.applyBoardIssue(result.issue2);
         if (result.ayRegs) {
           s.ay.setRegisters(result.ayRegs);
@@ -342,7 +343,7 @@ export class SpectrumSnapshotService implements SnapshotService {
         this.szxBoard());
     }
     if (ext === 'z80' || ext === '.z80') {
-      // The format has no place for the 2068's port 0xF4 or its dock: SZX is its snapshot.
+      // SZX is the 2068's snapshot: this writer has no hardware mode for it.
       if (isTimex2068Class(s.model)) throw new Error('A Timex 2068 saves snapshots as .szx');
       return saveZ80(s.cpu, s.memory, s.ula.borderColor, s.variant.hasBanking, s.ay.getRegisters(), s.ay.selectedReg,
         s.cpu.tStates - this.currentFrameStart(), s.model as SpectrumModel, s.boardIssue2, s.timex?.dec);

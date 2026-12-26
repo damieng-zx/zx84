@@ -38,8 +38,10 @@ export interface Z80Result {
   sourceModel?: SpectrumModel | null;
   /** Byte 29 bit 2, "Issue 2 emulation". Reported for 48K-class snapshots only. */
   issue2?: boolean;
-  /** Byte 36 of a TC2048 (hardware mode 14) file: the last OUT to port 0xFF. */
+  /** Byte 36 of a Timex (hardware mode 14, 15 or 128) file: the last OUT to port 0xFF. */
   timexDec?: number;
+  /** Byte 35 of a Timex file: the last OUT to port 0xF4. */
+  timexF4?: number;
 }
 
 // ── Header parsing helpers ─────────────────────────────────────────────────
@@ -411,10 +413,11 @@ export function loadZ80(
     }
 
     memory.load48KRAM(ram);
-    // A TC2048 file keeps its last OUT to port 0xFF in byte 36.
-    // (The 2068's port 0xF4 is not recorded in the format, so it comes back as 0: HOME.)
-    const timexDec = hwMode === 14 || hwMode === 15 || hwMode === 128 ? data[extBase + 4] : undefined;
-    return { is128K: false, port7FFD: 0, borderColor, ayRegs, ayCurrentReg, frameTStates, sourceModel, issue2, timexDec };
+    // A Timex file keeps its last OUT to port 0xF4 in byte 35 and to port 0xFF in byte 36.
+    const isTimex = hwMode === 14 || hwMode === 15 || hwMode === 128;
+    const timexF4 = isTimex ? data[extBase + 3] : undefined;
+    const timexDec = isTimex ? data[extBase + 4] : undefined;
+    return { is128K: false, port7FFD: 0, borderColor, ayRegs, ayCurrentReg, frameTStates, sourceModel, issue2, timexDec, timexF4 };
   }
 }
 
@@ -573,8 +576,9 @@ export function saveZ80(
   else hwMode = 4;                                 // 128K
   extHeader[4] = hwMode;
 
-  // Byte 5 (extBase+3): port 0x7FFD value (128K paging)
-  extHeader[5] = is128K ? memory.port7FFD : 0;
+  // Byte 5 (extBase+3): port 0x7FFD value (128K paging); on a TC2048, the last OUT
+  // to port 0xF4.
+  extHeader[5] = is128K ? memory.port7FFD : model === 'tc2048' ? memory.timexMmu?.f4 ?? 0 : 0;
 
   // Byte 6 (extBase+4): interface 1 ROM paged (0 = no); on a TC2048, the last
   // OUT to port 0xFF.

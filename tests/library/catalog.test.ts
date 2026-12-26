@@ -133,7 +133,7 @@ describe('resolveGame', () => {
       id: 7, title: 'Jetpac', year: 1983, genre: 'Arcade: Action', publisher: 'Ultimate',
       tape16: '/pub/a16.tzx.zip', tape48: '/pub/a.tzx.zip', tape128: '/pub/a128.tzx.zip', plus3Disk: '/pub/a.dsk.zip',
       diskSides: [], betaDisk: '', clones: 0, mgt48: '/pub/a.mgt.zip', mgt128: '/pub/a128.mgt.zip', microdrive48: '/pub/a.mdr.zip', microdrive128: '/pub/a128.mdr.zip',
-      tapeTimex: '', snapTimex: '',
+      tapeTimex: '', snapTimex: '', tape2068: '', snap2068: '',
       snap16: '/pub/a16.szx.zip', snap48: '/pub/a.z80.zip', snap128: '/pub/a128.szx.zip', screen: '/pub/a.scr', screenMlt: '', rom: '', denied: 0,
       languages: [], variants: undefined,
     });
@@ -145,6 +145,15 @@ describe('resolveGame', () => {
     expect(g.snapTimex).toBe('/pub/h.szx.zip');
     expect(g.tape48).toBe('');
     expect(g.snap48).toBe('');
+  });
+
+  it('exposes the Timex 2068 tape and snapshot slots, apart from the TC2048 ones', () => {
+    const g = resolveGame({ i: 12, t: 'Crazybugs', tx: '/pub/c.tzx.zip', txn: '/pub/c.szx.zip' }, cat);
+    expect(g.tape2068).toBe('/pub/c.tzx.zip');
+    expect(g.snap2068).toBe('/pub/c.szx.zip');
+    expect(g.tapeTimex).toBe('');
+    expect(g.snapTimex).toBe('');
+    expect(g.tape48).toBe('');
   });
 
   it('exposes the ROM cartridge slot', () => {
@@ -398,6 +407,67 @@ describe('Timex TC2048 titles', () => {
     expect(supportsMachine(tape128, 'tc2048')).toBe(false);
     expect(supportsMachine(romOnly, 'tc2048')).toBe(false);
     expect(supportsMachine(diskOnly, 'tc2048')).toBe(false);
+  });
+});
+
+describe('Timex 2068 titles', () => {
+  const cat: RawCatalog = { genres: [], publishers: [], games: [] };
+  const mk = (raw: Omit<RawCatalog['games'][number], 'i'>) => resolveGame({ i: 1, ...raw }, cat);
+  const only2068 = mk({ t: 'A', tx: '/pub/68.tzx.zip' });
+  const snap2068 = mk({ t: 'S', txn: '/pub/68.szx.zip' });
+  const only2048 = mk({ t: 'B', tf: '/pub/48tx.tzx.zip' });
+  const runsOnBoth = mk({ t: 'C', tf: '/pub/dual.tzx.zip', tx: '/pub/dual.tzx.zip' });
+  const twoVersions = mk({ t: 'D', tf: '/pub/pt.tzx.zip', tx: '/pub/en.tzx.zip' });
+  const plain48 = mk({ t: 'E', f: '/pub/48.tzx.zip' });
+  const spectrumAnd2068 = mk({ t: 'F', f: '/pub/48.tzx.zip', tx: '/pub/68.tzx.zip' });
+  const tape = (target: string, link: string) => ({ target, link, kind: 'tape', boot: 'rom48k' });
+
+  it('play on a 2068 from every machine, never on a TC2048 or a Spectrum', () => {
+    for (const current of ['ts2068', 'tc2048', 'zx16k', 'zx48k', 'zx128k', 'zx128kplus3', 'pentagon128'] as const) {
+      expect(planLoad(only2068, current)).toEqual(tape('ts2068', '/pub/68.tzx.zip'));
+      expect(planLoad(only2068, current, ['tape'])).toEqual(tape('ts2068', '/pub/68.tzx.zip'));
+      const snap = { target: 'ts2068', link: '/pub/68.szx.zip', kind: 'snapshot', boot: 'snapshot' };
+      expect(planLoad(snap2068, current)).toEqual(snap);
+      expect(planLoad(snap2068, current, ['snapshot'])).toEqual(snap);
+    }
+  });
+
+  it('stay on whichever Timex is running when the tape runs on both', () => {
+    expect(planLoad(runsOnBoth, 'ts2068')).toEqual(tape('ts2068', '/pub/dual.tzx.zip'));
+    expect(planLoad(runsOnBoth, 'tc2048')).toEqual(tape('tc2048', '/pub/dual.tzx.zip'));
+    expect(planLoad(runsOnBoth, 'zx48k')).toEqual(tape('tc2048', '/pub/dual.tzx.zip'));
+  });
+
+  it('take the version made for the machine when there are two', () => {
+    expect(planLoad(twoVersions, 'ts2068')).toEqual(tape('ts2068', '/pub/en.tzx.zip'));
+    expect(planLoad(twoVersions, 'tc2048')).toEqual(tape('tc2048', '/pub/pt.tzx.zip'));
+  });
+
+  it('leave the 2068 for a TC2048 when the title does not run on it', () => {
+    expect(planLoad(only2048, 'ts2068')).toEqual(tape('tc2048', '/pub/48tx.tzx.zip'));
+    expect(planLoad(plain48, 'ts2068')).toEqual(tape('tc2048', '/pub/48.tzx.zip'));
+    expect(planLoad(plain48, 'ts2068', ['tape'])).toEqual(tape('tc2048', '/pub/48.tzx.zip'));
+  });
+
+  it('leave a TC2048 or a Spectrum on the plain 48K tape when there is one', () => {
+    expect(planLoad(spectrumAnd2068, 'tc2048')).toEqual(tape('tc2048', '/pub/48.tzx.zip'));
+    expect(planLoad(spectrumAnd2068, 'zx48k')).toEqual(tape('zx48k', '/pub/48.tzx.zip'));
+    expect(planLoad(spectrumAnd2068, 'ts2068')).toEqual(tape('ts2068', '/pub/68.tzx.zip'));
+  });
+
+  it('are offered by the 2068 filter alone', () => {
+    expect(supportsMachine(only2068, 'ts2068')).toBe(true);
+    expect(supportsMachine(snap2068, 'ts2068')).toBe(true);
+    expect(supportsMachine(only2068, 'tc2048')).toBe(false);
+    expect(supportsMachine(only2068, '48')).toBe(false);
+    expect(supportsMachine(only2048, 'ts2068')).toBe(false);
+    expect(supportsMachine(plain48, 'ts2068')).toBe(false);
+    expect(supportsMachine(mk({ t: 'X', x: 48 }), 'ts2068')).toBe(false);
+  });
+
+  it('count as having a tape or snapshot format', () => {
+    expect(availableFormats(only2068)).toEqual(['tape']);
+    expect(availableFormats(snap2068)).toEqual(['snapshot']);
   });
 });
 

@@ -43,13 +43,15 @@ const MACHINE_OPTIONS: { machine: LibraryMachine; label: string }[] = [
 ];
 
 /** The Machine filter options on offer: the four Sinclair ones always, plus
- *  Pentagon / Scorpion / TC2048 while running that machine (or while one is still
- *  ticked, so a persisted choice can always be unticked after switching away). */
+ *  Pentagon / Scorpion while running that machine and both Timexes on either (or
+ *  while one is still ticked, so a persisted choice can always be unticked after
+ *  switching away). */
 function machineOptions(model: MachineModel, selected: ReadonlySet<LibraryMachine>): { machine: LibraryMachine; label: string }[] {
   const options = [...MACHINE_OPTIONS];
   if (isPentagonClass(model) || selected.has('pentagon')) options.push({ machine: 'pentagon', label: 'Pentagon' });
   if (isScorpionClass(model) || selected.has('scorpion')) options.push({ machine: 'scorpion', label: 'Scorpion' });
   if (isTimexClass(model) || selected.has('tc2048')) options.push({ machine: 'tc2048', label: 'TC2048' });
+  if (isTimexClass(model) || selected.has('ts2068')) options.push({ machine: 'ts2068', label: 'Timex 2068' });
   return options;
 }
 

@@ -6,8 +6,8 @@
  *   3-5  hi-res colour: the ink is this value, the paper its complement (7 - ink),
  *        both bright, and the border takes the paper colour
  *   6    set: the frame interrupt is disabled (a hardware DI that EI cannot undo)
- *   7    selects the EX-ROM (1) or the DOCK (0) for the horizontal MMU; nothing on
- *        the TC2048 can use it, so it is only remembered
+ *   7    selects the EX-ROM (1) or the DOCK (0) for the horizontal MMU of port 0xF4
+ *        (timex-mmu.ts); a TC2048 has neither, so there it changes nothing
  * Reading the port returns the last byte written. Both 0xFF and the ULA's 0xFE
  * are decoded on the low eight address bits.
  *

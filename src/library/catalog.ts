@@ -10,7 +10,7 @@
  */
 
 import { dbLoad, dbSave, getSaved, setSaved } from '@/store/persistence.ts';
-import { is128kClass, isPlus3, isTimexClass, hasBuiltinBetaDisk, type SpectrumModel, type MachineModel } from '@/models.ts';
+import { is128kClass, isPlus3, isTimexClass, isTimex2068Class, hasBuiltinBetaDisk, type SpectrumModel, type MachineModel } from '@/models.ts';
 import { gunzip } from '@/utils/compress.ts';
 
 /** The media slots of the compact on-wire schema. Each retains one preferred file
@@ -29,6 +29,8 @@ export interface RawMedia {
   uk?: string;  // Interface 1 microdrive file_link for 128K-class machines
   tf?: string;  // Timex TC2048 tape file_link (.tzx preferred, else .tap)
   tn?: string;  // Timex TC2048 snapshot file_link
+  tx?: string;  // Timex 2068 (TS2068/TC2068) tape file_link; the same file as `tf` when it runs on both
+  txn?: string; // Timex 2068 snapshot file_link
   n16?: string; // 16K/16K-48K snapshot file_link (.szx/.z80/.sna)
   n?: string;   // 48K snapshot file_link
   nk?: string;  // 128K snapshot file_link
@@ -92,6 +94,12 @@ export interface GameMedia {
   tapeTimex: string;
   /** ZXDB file_link for a Timex Computer 2048 snapshot, '' when none. */
   snapTimex: string;
+  /** ZXDB file_link for a Timex 2068 tape, '' when none. The 2068's BASIC and ROM
+   *  are its own, so this need not run on a TC2048: a file that runs on both is in
+   *  `tapeTimex` too. */
+  tape2068: string;
+  /** ZXDB file_link for a Timex 2068 snapshot, '' when none. */
+  snap2068: string;
   /** ZXDB file_link for a 16K/16K-48K snapshot, '' when none. */
   snap16: string;
   /** ZXDB file_link for a 48K snapshot, '' when none. */
@@ -236,6 +244,8 @@ function resolveMedia(raw: RawMedia): GameMedia {
     microdrive128: raw.uk ?? '',
     tapeTimex: raw.tf ?? '',
     snapTimex: raw.tn ?? '',
+    tape2068: raw.tx ?? '',
+    snap2068: raw.txn ?? '',
     snap16: raw.n16 ?? '',
     snap48: raw.n ?? '',
     snap128: raw.nk ?? '',
@@ -299,10 +309,30 @@ function betaPlan(game: Game, current: MachineModel): LoadPlan | null {
   return { target, link: game.betaDisk, kind: 'beta-disk', boot: 'trdos' };
 }
 
+/** A Timex title's tape or snapshot, trying `kinds` in order. A Timex plays its own
+ *  files, and on one a plain 48K file goes to the TC2048 (the 2068's ROM is not the
+ *  48K's); only then does it change to the other Timex. From any other machine a
+ *  title goes to the TC2048 if it runs there, else to the 2068. */
+function timexPlan(game: Game, current: MachineModel, kinds: readonly ('tape' | 'snapshot')[]): LoadPlan | null {
+  const onTimex = isTimexClass(current);
+  const tc2048 = {
+    target: 'tc2048' as const,
+    tape: game.tapeTimex || (onTimex ? game.tape48 || game.tape16 : ''),
+    snapshot: game.snapTimex || (onTimex ? game.snap48 || game.snap16 : ''),
+  };
+  const ts2068 = { target: 'ts2068' as const, tape: game.tape2068, snapshot: game.snap2068 };
+  for (const files of isTimex2068Class(current) ? [ts2068, tc2048] : [tc2048, ts2068]) {
+    for (const kind of kinds) {
+      if (files[kind]) return { target: files.target, link: files[kind], kind, boot: kind === 'tape' ? 'rom48k' : 'snapshot' };
+    }
+  }
+  return null;
+}
+
 /** Select a specific requested media format while preserving the current model
  * where it can run that format. Used when the library Format filter is active. */
 function planFormat(game: Game, current: MachineModel, format: LibraryFormat): LoadPlan | null {
-  const { tape16, tape48, tape128, plus3Disk, mgt48, mgt128, microdrive48, microdrive128, snap16, snap48, snap128, rom, tapeTimex, snapTimex } = game;
+  const { tape16, tape48, tape128, plus3Disk, mgt48, mgt128, microdrive48, microdrive128, snap16, snap48, snap128, rom } = game;
   const peripheral = (kind: 'mgt-disk' | 'microdrive', link48: string, link128: string): LoadPlan | null => {
     const peripheralName = kind === 'mgt-disk' ? 'plusd' : 'interface1';
     const boot = kind === 'mgt-disk' ? 'plusd' : 'peripheral';
@@ -317,9 +347,9 @@ function planFormat(game: Game, current: MachineModel, format: LibraryFormat): L
 
   switch (format) {
     case 'tape':
-      // A Timex stays a Timex: its own tape first, then any 48K one.
-      if (isTimexClass(current) && (tapeTimex || tape48 || tape16)) {
-        return { target: 'tc2048', link: tapeTimex || tape48 || tape16, kind: 'tape', boot: 'rom48k' };
+      if (isTimexClass(current)) {
+        const timex = timexPlan(game, current, ['tape']);
+        if (timex) return timex;
       }
       if (isPlus3(current)) {
         if (tape128 || tape48 || tape16) return { target: 'zx128kplus3', link: tape128 || tape48 || tape16, kind: 'tape', boot: 'menu' };
@@ -330,20 +360,20 @@ function planFormat(game: Game, current: MachineModel, format: LibraryFormat): L
       }
       if (tape48 || tape16) return { target: 'zx48k', link: tape48 || tape16, kind: 'tape', boot: 'rom48k' };
       if (tape128) return { target: 'zx128k', link: tape128, kind: 'tape', boot: 'menu' };
-      if (tapeTimex) return { target: 'tc2048', link: tapeTimex, kind: 'tape', boot: 'rom48k' };
-      return null;
+      return timexPlan(game, current, ['tape']);
     case 'plus3-disk':
       return plus3Disk ? { target: 'zx128kplus3', link: plus3Disk, kind: 'plus3-disk', boot: 'menu' } : null;
     case 'mgt-disk': return peripheral('mgt-disk', mgt48, mgt128);
     case 'beta-disk': return betaPlan(game, current);
     case 'snapshot':
-      if (isTimexClass(current) && (snapTimex || snap48 || snap16)) {
-        return { target: 'tc2048', link: snapTimex || snap48 || snap16, kind: 'snapshot', boot: 'snapshot' };
+      if (isTimexClass(current)) {
+        const timex = timexPlan(game, current, ['snapshot']);
+        if (timex) return timex;
       }
       if (snap128) return { target: 'zx128k', link: snap128, kind: 'snapshot', boot: 'snapshot' };
       if (snap48) return { target: 'zx48k', link: snap48, kind: 'snapshot', boot: 'snapshot' };
       if (snap16) return { target: 'zx16k', link: snap16, kind: 'snapshot', boot: 'snapshot' };
-      return snapTimex ? { target: 'tc2048', link: snapTimex, kind: 'snapshot', boot: 'snapshot' } : null;
+      return timexPlan(game, current, ['snapshot']);
     case 'rom': return rom ? { target: current === 'zx16k' ? 'zx16k' : 'zx48k', link: rom, kind: 'rom', boot: 'rom' } : null;
     case 'microdrive': return peripheral('microdrive', microdrive48, microdrive128);
   }
@@ -368,14 +398,12 @@ export function planLoad(game: Game, current: MachineModel, preferredFormats: It
     const preferred = planFormat(game, current, format);
     if (preferred) return preferred;
   }
-  const { tape16, tape48, tape128, plus3Disk, mgt48, mgt128, microdrive48, microdrive128, snap16, snap48, snap128, rom, tapeTimex, snapTimex } = game;
-  // The TC2048 has no Interface 2 slot and takes none of the Spectrum peripherals:
-  // on one, play its own tape (else a plain 48K tape), then a snapshot, and stay on it.
+  const { tape16, tape48, tape128, plus3Disk, mgt48, mgt128, microdrive48, microdrive128, snap16, snap48, snap128, rom } = game;
+  // The TC2048 has no Interface 2 slot and takes none of the Spectrum peripherals, nor
+  // does a 2068: on either, a tape and then a snapshot come before anything else.
   if (isTimexClass(current)) {
-    const tape = tapeTimex || tape48 || tape16;
-    if (tape) return { target: 'tc2048', link: tape, kind: 'tape', boot: 'rom48k' };
-    const snap = snapTimex || snap48 || snap16;
-    if (snap) return { target: 'tc2048', link: snap, kind: 'snapshot', boot: 'snapshot' };
+    const timex = timexPlan(game, current, ['tape', 'snapshot']);
+    if (timex) return timex;
   }
   if (rom) return { target: current === 'zx16k' ? 'zx16k' : 'zx48k', link: rom, kind: 'rom', boot: 'rom' };
   const anyTape = tape128 || tape48 || tape16;
@@ -411,25 +439,23 @@ export function planLoad(game: Game, current: MachineModel, preferredFormats: It
   if (snap128) return { target: 'zx128k', link: snap128, kind: 'snapshot', boot: 'snapshot' };
   if (snap48) return { target: 'zx48k', link: snap48, kind: 'snapshot', boot: 'snapshot' };
   if (snap16) return { target: 'zx16k', link: snap16, kind: 'snapshot', boot: 'snapshot' };
-  // Only a Timex file is left: it needs a TC2048.
-  if (tapeTimex) return { target: 'tc2048', link: tapeTimex, kind: 'tape', boot: 'rom48k' };
-  if (snapTimex) return { target: 'tc2048', link: snapTimex, kind: 'snapshot', boot: 'snapshot' };
-  return null;
+  // Only a Timex file is left: it needs a Timex.
+  return timexPlan(game, current, ['tape', 'snapshot']);
 }
 
 export type LibraryFormat = 'tape' | 'plus3-disk' | 'mgt-disk' | 'beta-disk' | 'snapshot' | 'rom' | 'microdrive';
-/** Machine filter values. 'pentagon', 'scorpion' and 'tc2048' are only offered while
- *  that machine is the current model (see LibraryBrowser). */
-export type LibraryMachine = '16' | '48' | '128' | '+3' | 'pentagon' | 'scorpion' | 'tc2048';
+/** Machine filter values. 'pentagon', 'scorpion', 'tc2048' and 'ts2068' are only offered
+ *  while such a machine is the current model (see LibraryBrowser). */
+export type LibraryMachine = '16' | '48' | '128' | '+3' | 'pentagon' | 'scorpion' | 'tc2048' | 'ts2068';
 
 /** Whether a title has a retained image of the requested media format. */
 export function hasFormat(game: Game, format: LibraryFormat): boolean {
   switch (format) {
-    case 'tape': return !!(game.tape16 || game.tape48 || game.tape128 || game.tapeTimex);
+    case 'tape': return !!(game.tape16 || game.tape48 || game.tape128 || game.tapeTimex || game.tape2068);
     case 'plus3-disk': return !!game.plus3Disk;
     case 'mgt-disk': return !!(game.mgt48 || game.mgt128);
     case 'beta-disk': return !!game.betaDisk;
-    case 'snapshot': return !!(game.snap16 || game.snap48 || game.snap128 || game.snapTimex);
+    case 'snapshot': return !!(game.snap16 || game.snap48 || game.snap128 || game.snapTimex || game.snap2068);
     case 'rom': return !!game.rom;
     case 'microdrive': return !!(game.microdrive48 || game.microdrive128);
   }
@@ -452,6 +478,7 @@ export function supportsMachine(game: Game, machine: LibraryMachine): boolean {
       case '+3': return true;
       case 'pentagon': return !!(game.clones & CLONE_PENTAGON);
       case 'scorpion': return !!(game.clones & CLONE_SCORPION);
+      case 'ts2068': return false;   // the catalog lists none (see build-catalog.ts)
     }
   }
   switch (machine) {
@@ -464,6 +491,8 @@ export function supportsMachine(game: Game, machine: LibraryMachine): boolean {
     // A TC2048 runs its own tapes and snapshots and any plain 48K tape or snapshot
     // (not the Interface 2 cartridges or the Spectrum's disk peripherals).
     case 'tc2048': return !!(game.tapeTimex || game.snapTimex || game.tape16 || game.tape48 || game.snap16 || game.snap48);
+    // The 2068's own files only: its ROM is not the 48K's, so few 48K titles run.
+    case 'ts2068': return !!(game.tape2068 || game.snap2068);
     case 'pentagon': return !!(game.clones & CLONE_PENTAGON || game.betaDisk);
     case 'scorpion': return !!(game.clones & CLONE_SCORPION || game.betaDisk);
   }
