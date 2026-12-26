@@ -57,25 +57,31 @@ const TOKENS = [
   'TAN', 'ATN', 'PEEK', 'LEN', 'STR$', 'VAL', 'ASC', 'CHR$', 'LEFT$', 'RIGHT$', 'MID$', 'GO',
 ];
 
-/** Control codes as petcat spells them, so a listing round-trips by eye. */
-const CONTROL_NAMES: Record<number, string> = {
-  5: 'wht', 17: 'down', 18: 'rvs on', 19: 'home', 20: 'del', 28: 'red', 29: 'right', 30: 'grn',
-  31: 'blu', 129: 'orange', 133: 'f1', 134: 'f3', 135: 'f5', 136: 'f7', 137: 'f2', 138: 'f4',
-  139: 'f6', 140: 'f8', 141: 'shift return', 144: 'blk', 145: 'up', 146: 'rvs off', 147: 'clr',
-  148: 'inst', 149: 'brown', 150: 'lred', 151: 'dgry', 152: 'mgry', 153: 'lgrn', 154: 'lblu',
-  155: 'lgry', 156: 'pur', 157: 'left', 158: 'yel', 159: 'cyn', 160: 'sh space',
+/** What a machine calls its control codes, by code. */
+export type ControlNames = Readonly<Record<number, string | undefined>>;
+
+/** The names in the Commodore 64 Programmer's Reference Guide, Appendix C
+ *  ("ASCII and CHR$ codes"). */
+export const C64_CONTROL_NAMES: ControlNames = {
+  5: 'white', 8: 'dis shift+C=', 9: 'ena shift+C=', 13: 'return', 14: 'lower case',
+  17: 'down', 18: 'rvs on', 19: 'home', 20: 'del', 28: 'red', 29: 'right', 30: 'green', 31: 'blue',
+  129: 'orange', 133: 'f1', 134: 'f3', 135: 'f5', 136: 'f7', 137: 'f2', 138: 'f4', 139: 'f6', 140: 'f8',
+  141: 'shift return', 142: 'upper case', 144: 'black', 145: 'up', 146: 'rvs off', 147: 'clear',
+  148: 'inst', 149: 'brown', 150: 'lt. red', 151: 'grey 1', 152: 'grey 2', 153: 'lt. green',
+  154: 'lt. blue', 155: 'grey 3', 156: 'purple', 157: 'left', 158: 'yellow', 159: 'cyan',
+  160: 'shift space',
 };
 
 export const word = (mem: Uint8Array, addr: number): number => mem[addr] | (mem[addr + 1] << 8);
 
 /** A character of a quoted string or REM, as text. */
-export function petscii(b: number): string {
+export function petscii(b: number, names: ControlNames = C64_CONTROL_NAMES): string {
   if (b >= 0x20 && b <= 0x5B) return String.fromCharCode(b);
   if (b === 0x5C) return '£';
   if (b === 0x5D) return ']';
   if (b === 0x5E) return '↑';
   if (b === 0x5F) return '←';
-  const name = CONTROL_NAMES[b];
+  const name = names[b];
   return name ? `{${name}}` : `{$${b.toString(16).padStart(2, '0')}}`;
 }
 
@@ -167,13 +173,13 @@ export function varName(ram: Uint8Array, addr: number): { name: string; kind: 'r
 }
 
 /** A string variable's text: its descriptor at `addr` (length, pointer). */
-function stringValue(ram: Uint8Array, addr: number): string {
+function stringValue(ram: Uint8Array, addr: number, names: ControlNames): string {
   const len = ram[addr];
   const ptr = word(ram, addr + 1);
   if (len === 0) return '';
   if (ptr + len > ram.length) return '';
   let s = '';
-  for (let i = 0; i < len; i++) s += petscii(ram[ptr + i]);
+  for (let i = 0; i < len; i++) s += petscii(ram[ptr + i], names);
   return s;
 }
 
@@ -189,7 +195,7 @@ function frameChain(ram: Uint8Array, at: number): boolean {
 }
 
 /** The simple variables, the arrays, and the FOR loops in progress. */
-export function parseC64BasicVariables(ram: Uint8Array): BasicVariable[] {
+export function parseC64BasicVariables(ram: Uint8Array, names: ControlNames = C64_CONTROL_NAMES): BasicVariable[] {
   const b = bounds(ram);
   if (!b) return [];
   const vars: BasicVariable[] = [];
@@ -197,7 +203,7 @@ export function parseC64BasicVariables(ram: Uint8Array): BasicVariable[] {
   for (let addr = b.vars; addr + 7 <= b.ary && vars.length < 512; addr += 7) {
     const { name, kind } = varName(ram, addr);
     if (kind === 'fn') continue;
-    if (kind === 'string') vars.push({ name, kind: 'string', value: stringValue(ram, addr + 2) });
+    if (kind === 'string') vars.push({ name, kind: 'string', value: stringValue(ram, addr + 2, names) });
     else if (kind === 'int') {
       const v = (ram[addr + 2] << 8) | ram[addr + 3];
       vars.push({ name, kind: 'number', value: String(v >= 0x8000 ? v - 0x10000 : v) });

@@ -54,6 +54,15 @@ describe('C128 BASIC 7.0 listing', () => {
     expect(parseC128Basic(ram).map(l => l.text)).toEqual(['REM PRINT"{$80}', 'DATA1,2:PRINT']);
   });
 
+  it('names the control codes the 128 adds', () => {
+    // C128 System Guide, Appendix I: CTRL-B, G, I, J, K, L, O, X and ESC, then
+    // the two that switch underline and flash off. Code 8 is for C64 mode only.
+    const a = line(0x1C01, 10, [0x22, 2, 7, 8, 9, 10, 11, 12, 15, 24, 27, 130, 143, 147, 0x22]);
+    expect(parseC128Basic(image([...a, 0, 0]))[0].text).toBe(
+      '"{underline on}{bell}{$08}{tab}{line feed}{dis shift+C=}{ena shift+C=}{flash on}{tab set}{esc}'
+      + '{underline off}{flash off}{clear}"');
+  });
+
   it('returns nothing when BASIC has not set its pointers', () => {
     expect(parseC128Basic(new Uint8Array(0x20000))).toEqual([]);
     expect(parseC128Basic(new Uint8Array(0x10000))).toEqual([]);

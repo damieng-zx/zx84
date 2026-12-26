@@ -33,7 +33,7 @@
  */
 
 import type { BasicListingLine, BasicVariable } from './types.ts';
-import { formatC64Float, petscii, varName, word } from './c64-basic-parser.ts';
+import { C64_CONTROL_NAMES, formatC64Float, petscii, varName, word, type ControlNames } from './c64-basic-parser.ts';
 
 const TXTTAB = 0x2D;
 const VARTAB = 0x2F;
@@ -85,6 +85,14 @@ const TOKENS_FE = [
   'STASH', '', 'FETCH', '', 'SWAP', 'OFF', 'FAST', 'SLOW',
 ];
 
+/** The 64's names, but for the codes that the C128 System Guide, Appendix I,
+ *  adds or gives another meaning. Colours are the 40-column screen's. */
+const CONTROL_NAMES: ControlNames = {
+  ...C64_CONTROL_NAMES,
+  2: 'underline on', 7: 'bell', 8: undefined, 9: 'tab', 10: 'line feed', 11: 'dis shift+C=',
+  12: 'ena shift+C=', 15: 'flash on', 24: 'tab set', 27: 'esc', 130: 'underline off', 143: 'flash off',
+};
+
 const hexByte = (b: number): string => `{$${b.toString(16).padStart(2, '0')}}`;
 
 /** Detokenise one line body (up to, not including, its terminating zero). */
@@ -98,7 +106,7 @@ function detokenizeLine(mem: Uint8Array, start: number, end: number): string {
     if (b === 0x22) quoted = !quoted;
     if (quoted || literal) {
       if (literal && !quoted && toColon && b === 0x3A) { literal = false; toColon = false; text += ':'; continue; }
-      text += b === 0x22 ? '"' : petscii(b);
+      text += b === 0x22 ? '"' : petscii(b, CONTROL_NAMES);
       continue;
     }
     if (b === TOK_PI) { text += 'π'; continue; }
@@ -154,7 +162,7 @@ function stringValue(bank1: Uint8Array, addr: number): string {
   const ptr = word(bank1, addr + 1);
   if (len === 0 || ptr + len > 0x10000) return '';
   let s = '';
-  for (let i = 0; i < len; i++) s += petscii(bank1[ptr + i]);
+  for (let i = 0; i < len; i++) s += petscii(bank1[ptr + i], CONTROL_NAMES);
   return s;
 }
 

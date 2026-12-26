@@ -14,7 +14,7 @@
  */
 
 import type { BasicListingLine, BasicVariable } from './types.ts';
-import { parseC64BasicVariables, petscii, word } from './c64-basic-parser.ts';
+import { C64_CONTROL_NAMES, parseC64BasicVariables, petscii, word, type ControlNames } from './c64-basic-parser.ts';
 
 const TXTTAB = 0x2B;
 const VARTAB = 0x2D;
@@ -43,6 +43,15 @@ const TOKENS: readonly string[] = [
   'BACKUP', 'DELETE', 'RENUMBER', 'KEY', 'MONITOR', 'USING', 'UNTIL', 'WHILE',
 ];
 
+/** The 64's names, but for the second eight colours, FLASH, HELP and ESC. The
+ *  codes are in the KERNAL's colour table ($E133) and its key tables ($E026 on),
+ *  and the names are on the front of the keys. */
+const CONTROL_NAMES: ControlNames = {
+  ...C64_CONTROL_NAMES,
+  27: 'esc', 130: 'flash on', 132: 'flash off', 140: 'help',
+  150: 'yellow-green', 151: 'pink', 152: 'blue-green', 153: 'lt. blue', 154: 'dk. blue', 155: 'lt. green',
+};
+
 /** Detokenise one line body (up to, not including, its terminating zero). */
 function detokenizeLine(mem: Uint8Array, start: number, end: number): string {
   let text = '';
@@ -54,7 +63,7 @@ function detokenizeLine(mem: Uint8Array, start: number, end: number): string {
     if (b === 0x22) quoted = !quoted;
     if (quoted || literal) {
       if (literal && !quoted && toColon && b === 0x3A) { literal = false; toColon = false; text += ':'; continue; }
-      text += b === 0x22 ? '"' : petscii(b);
+      text += b === 0x22 ? '"' : petscii(b, CONTROL_NAMES);
       continue;
     }
     if (b === TOK_PI) { text += 'π'; continue; }
@@ -98,5 +107,5 @@ export function parsePlus4Basic(ram: Uint8Array): BasicListingLine[] {
 
 /** BASIC 3.5's variable tables have the 64's layout, so its reader serves. */
 export function parsePlus4BasicVariables(ram: Uint8Array): BasicVariable[] {
-  return parseC64BasicVariables(ram);
+  return parseC64BasicVariables(ram, CONTROL_NAMES);
 }
