@@ -206,6 +206,11 @@ export class Contention {
    *  every memory access. */
   readonly slotContended = new Uint8Array(4);
 
+  /** The last byte the CPU moved to or from contended memory, and the T-state its
+   *  memory cycle started. Only kept for the +2A/+3 floating bus. */
+  private cpuByte = 0xFF;
+  private cpuByteT = -Infinity;
+
   constructor(variant: MachineVariant, memory: SpectrumMemory) {
     this.variant = variant;
     this.memory = memory;
@@ -308,16 +313,28 @@ export class Contention {
     cpu.tStates += pos - start;
   }
 
+  /** The CPU moved `val` to or from contended memory, in a cycle that started at
+   *  `cpuTStates` (after any contention). Opcode fetches count as reads. */
+  holdCpuByte(cpuTStates: number, val: number): void {
+    this.cpuByteT = cpuTStates;
+    this.cpuByte = val;
+  }
+
+  /** Forget the CPU's byte: the T-state clock has been reset. */
+  clearCpuByte(): void {
+    this.cpuByteT = -Infinity;
+  }
+
   /**
    * Floating bus read: returns whatever the ULA is currently fetching from VRAM.
    * During active display, this is a pixel byte or attribute byte.
    * Outside active display, returns 0xFF.
    * @param screenBank 16KB bank array for the current screen (bank 5 or 7).
    * @param latched Amstrad gate array (+2A/+3) behaviour: the bus holds the
-   *   last byte the gate array fetched, through the idle half of each 8T block,
-   *   the side borders and the vertical border, and bit 0 always reads 1.
-   *   (Real hardware also latches bytes the CPU moves to or from contended
-   *   memory; that is not modelled.)
+   *   last byte moved to or from contended memory, through the idle half of
+   *   each 8T block, the side borders and the vertical border, and bit 0 always
+   *   reads 1. That byte is the gate array's own last fetch, or the CPU's if it
+   *   came later (see holdCpuByte).
    */
   floatingBusRead(cpuTStates: number, screenBank: Uint8Array, latched = false): number {
     const t = this.timing;
@@ -325,8 +342,10 @@ export class Contention {
     const offset = frameTStates - t.contentionStart + t.floatingBusAdjust;
     let line = (offset / t.tStatesPerLine) | 0;
     let col = offset - line * t.tStatesPerLine;
+    let frameOfFetch = 0;
     if (offset < 0 || line >= DISPLAY_HEIGHT) {
       if (!latched) return 0xFF;
+      if (offset < 0) frameOfFetch = -t.tStatesPerFrame;
       line = DISPLAY_HEIGHT - 1;  // the picture's last fetch is still held
       col = 127;
     } else if (col >= 128) {
@@ -346,6 +365,15 @@ export class Contention {
       phase = 3;                  // gate array: last fetch (attr n+1) latched
     }
     const charCol = ((col >> 3) << 1) | (phase >> 1);
+
+    if (latched) {
+      // Both sides on the scale of `offset`: when this fetch was on the bus, and
+      // when the CPU's byte was, 2T into its memory cycle. The gate array only
+      // lets the CPU in between fetches, so the two never land together.
+      const fetched = frameOfFetch + line * t.tStatesPerLine + (col & ~7) + phase;
+      const moved = this.cpuByteT + 2 - cpuTStates + offset;
+      if (moved > fetched && this.cpuByteT <= cpuTStates) return this.cpuByte | 1;
+    }
 
     const value = phase & 1
       ? screenBank[vramAttrAddr(line, charCol) - 0x4000]      // Attribute byte

@@ -808,6 +808,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.currah.reset();
     this.loaderDetector.reset();
     this.contention.frameStartTStates = 0;
+    this.contention.clearCpuByte();
     this.resumeSkipPc = -1;
     this.frameLive = false;
     this.resetFrameCount();
