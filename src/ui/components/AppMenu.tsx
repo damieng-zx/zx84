@@ -12,8 +12,7 @@ import {
 } from '@/ui/panes.ts';
 import { pauseOnFocusLost, setPauseOnFocusLost, persistSetting } from '@/store/settings.ts';
 import { factoryReset } from '@/store/persistence.ts';
-
-const REPO_URL = 'https://github.com/damieng-zx/zx84';
+import { openCredits, REPO_URL } from '@/ui/panes/CreditsOverlay.tsx';
 
 export function AppMenu() {
   const [open, setOpen] = createSignal(false);
@@ -118,6 +117,7 @@ export function AppMenu() {
           <div class="ddmenu-item" onClick={resetAll}><span class="ddmenu-check" />Reset all settings</div>
           <div class="ddmenu-separator" />
           <div class="ddmenu-item" onClick={openRepo}><span class="ddmenu-check" />zx84 on GitHub</div>
+          <div class="ddmenu-item" onClick={() => { close(); openCredits(); }}><span class="ddmenu-check" />Credits and licences</div>
         </div>
       </Show>
     </>

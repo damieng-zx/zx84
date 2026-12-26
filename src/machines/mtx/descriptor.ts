@@ -2,6 +2,7 @@ import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
+import { MSX_COLOR_MAP_CHOICE } from '@/machines/shared/msx-color-map.ts';
 import type { MachineModel } from '@/models.ts';
 import type { MtxModel } from './models.ts';
 import { isMtxModel } from './models.ts';
@@ -15,13 +16,7 @@ const MTX_UI: MachineUiCapabilities = {
   hiddenPanes: ['microdrive-panel', 'mouse-panel', 'sysvar-panel'],
   memoryLayout: true,
   trace: true,
-  colorMapChoice: {
-    setting: 'msx-color-map',
-    options: [
-      { value: 'pal', label: 'PAL' },
-      { value: 'ntsc', label: 'NTSC' },
-    ],
-  },
+  colorMapChoice: MSX_COLOR_MAP_CHOICE,
   // VDP-based scanline rendering — no per-t-state Accuracy dropdown (as MSX).
   accuracy: false,
   builtinDisk: true,

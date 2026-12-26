@@ -14,6 +14,7 @@
  * (`snapshots/ace-state.ts`), and xAce's `.ace` loads too.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { TapeDeck } from '@/media/tape/tap.ts';
@@ -260,6 +261,7 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
 
   // start / stop / destroy / tick / runUntil live on BaseMachine.
 
+  get hardwareColors(): HardwareColors | undefined { return [INK, PAPER]; }
   protected framePixels(): Uint8Array { return this._pixels; }
 
   /** Manual turbo, or the automatic tape-loading turbo. */

@@ -33,6 +33,12 @@ export function is128kClass(m: MachineModel): boolean {
     || isPentagonClass(m) || isScorpionClass(m);
 }
 
+/** Returns true for Sinclair's and Amstrad's own 128K machines, not the clones.
+ *  They make the pixels and the colour subcarrier from one 17.7345 MHz crystal. */
+export function isSingleCrystal(m: MachineModel): boolean {
+  return is128kClass(m) && !isPentagonClass(m) && !isScorpionClass(m);
+}
+
 /** Returns true for the Timex machines built around the SCLD, the Timex ULA: the
  *  TC2048 and the TS2068 / TC2068. Their SCLD adds the port-0xFF screen modes,
  *  decodes its ports on the low eight address bits and has no floating bus. */

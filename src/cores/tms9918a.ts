@@ -58,11 +58,12 @@ export const TMS9918_PALETTE: Uint32Array = Uint32Array.from([
 
 /** MSX colour map selection: PAL (TMS9929A, 50Hz — the HX-10's chip) vs NTSC
  *  (TMS9918A, 60Hz). The two differ because the chip derives its colour
- *  subcarrier phase from the field rate. */
-export type MsxColorMap = 'pal' | 'ntsc';
+ *  subcarrier phase from the field rate. The other two are ZX84's own, with the
+ *  feel of the Spectrum's palettes of those names rather than any chip's output. */
+export type MsxColorMap = 'pal' | 'ntsc' | 'damieng' | 'magazine';
 
-/** MSX1 (V9938/TMS9918A family) colour tables: RGB approximations of the
- *  PAL/NTSC output (the exact source of these values is not recorded). Index 0 (transparent) shown as black,
+/** MSX1 (V9938/TMS9918A family) colour tables. `pal` and `ntsc` are RGB approximations of the
+ *  chips' output (the exact source of these values is not recorded). Index 0 (transparent) shown as black,
  *  matching {@link TMS9918_PALETTE}. */
 export const MSX_PALETTES: Record<MsxColorMap, Uint32Array> = {
   ntsc: Uint32Array.from([
@@ -101,17 +102,55 @@ export const MSX_PALETTES: Record<MsxColorMap, Uint32Array> = {
     0xCCCCCC, // 14 gray
     0xFFFFFF, // 15 white
   ].map(packRgb)),
+  // Games use light red for skin, and the two reds under it for shaded skin, brick and bark.
+  damieng: Uint32Array.from([
+    0x000000, // 0  transparent
+    0x000000, // 1  black
+    0x00BA48, // 2  medium green
+    0x32D86F, // 3  light green
+    0x1F5FE8, // 4  dark blue
+    0x4484FE, // 5  light blue
+    0xBF4E1B, // 6  dark red
+    0x6CDAF2, // 7  cyan
+    0xEE513B, // 8  medium red
+    0xF0A773, // 9  light red
+    0xCBA13B, // 10 dark yellow
+    0xE7CC86, // 11 light yellow
+    0x008F27, // 12 dark green
+    0xB34CEF, // 13 magenta
+    0xD0CBC4, // 14 gray
+    0xFFFFFF, // 15 white
+  ].map(packRgb)),
+  magazine: Uint32Array.from([
+    0x1C121B, // 0  transparent
+    0x1C121B, // 1  black
+    0x6F9F77, // 2  medium green
+    0x86B186, // 3  light green
+    0x5474A7, // 4  dark blue
+    0x6588BC, // 5  light blue
+    0xB06141, // 6  dark red
+    0x8DB5CC, // 7  cyan
+    0xC96B56, // 8  medium red
+    0xCC9A71, // 9  light red
+    0xB5973E, // 10 dark yellow
+    0xC8B279, // 11 light yellow
+    0x548763, // 12 dark green
+    0xBF6284, // 13 magenta
+    0xB6B1AB, // 14 gray
+    0xCED3D9, // 15 white
+  ].map(packRgb)),
 };
 
 /** Einstein colour map selection — three independently-sourced reference
- *  palettes for the TC-01's TMS9929A (PAL):
+ *  palettes for the TC-01's TMS9929A (PAL), then two of ZX84's own:
  *   - `mame`     — an idealized RGB table labelled as MAME's (its exact
  *                  source has not been traced to the current MAME code).
  *   - `accurate` — approximated PAL RGB values (identical to {@link MSX_PALETTES}'s `pal` — same
  *                  TMS9929A chip). The most accurate to real hardware.
  *   - `naive`    — the common "bit-shifted" approximation (each colour bit
- *                  expanded to 0x00/0x33/0xCC/0xFF) seen in simpler emulators. */
-export type EinsteinColorMap = 'mame' | 'accurate' | 'naive';
+ *                  expanded to 0x00/0x33/0xCC/0xFF) seen in simpler emulators.
+ *   - `damieng` and `magazine` — as in {@link MSX_PALETTES}. */
+export type EinsteinColorMap = 'mame' | 'accurate' | 'naive' | 'damieng' | 'magazine';
 
 export const EINSTEIN_PALETTES: Record<EinsteinColorMap, Uint32Array> = {
   mame: Uint32Array.from([
@@ -151,6 +190,8 @@ export const EINSTEIN_PALETTES: Record<EinsteinColorMap, Uint32Array> = {
     0xCCCCCC, // 14 gray
     0xFFFFFF, // 15 white
   ].map(packRgb)),
+  damieng: MSX_PALETTES.damieng,
+  magazine: MSX_PALETTES.magazine,
 };
 
 // Register 1 bits.
@@ -197,6 +238,9 @@ export class Tms9918a {
 
   /** Active colour map (ABGR, indexed 0–15). Swappable by display settings. */
   palette: Uint32Array = TMS9918_PALETTE;
+
+  /** The palette with 0 for colour 0, which is see-through and never drawn. */
+  get visiblePalette(): number[] { return Array.from(this.palette, (c, i) => (i === 0 ? 0 : c)); }
 
   /** Per-scanline sprite scratch buffer, reused across renderSprites() calls
    *  to avoid a per-line allocation. Bit 0 = an earlier (lower-numbered,

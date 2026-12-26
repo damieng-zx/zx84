@@ -9,6 +9,8 @@
  * - The ULAplus 64-colour palette, when one is fitted and on (see ulaplus.ts)
  */
 
+import { ARTIST_PALETTES } from '@/machines/spectrum/artist-palettes.ts';
+
 /** The key-matrix source the ULA reads on a port-0xFE `IN`. A real ULA drives
  *  the address lines and reads back the selected half-rows — it doesn't know
  *  about a "keyboard object". `SpectrumKeyboard` satisfies this structurally. */
@@ -72,7 +74,7 @@ export function vramAttrAddr(y: number, col: number): number {
 
 // 16-color palettes: normal (0-7) and bright (8-15), ABGR uint32
 
-export type ColorMap = 'basic' | 'measured' | 'vivid';
+export type ColorMap = 'basic' | 'measured' | 'vivid' | keyof typeof ARTIST_PALETTES;
 
 /** Basic palette — idealized 0xCD/0xFF values used by most emulators */
 const PALETTE_BASIC: Uint32Array = new Uint32Array([
@@ -104,6 +106,7 @@ export const PALETTES: Record<ColorMap, Uint32Array> = {
   basic: PALETTE_BASIC,
   measured: PALETTE_MEASURED,
   vivid: PALETTE_VIVID,
+  ...ARTIST_PALETTES,
 };
 
 export type BorderMode = 0 | 1 | 2; // 0=none, 1=small, 2=normal

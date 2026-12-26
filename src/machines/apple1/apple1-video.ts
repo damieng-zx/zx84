@@ -15,8 +15,8 @@ import {
   APPLE1_TERMINAL_COLS, APPLE1_TERMINAL_ROWS,
 } from './constants.ts';
 
-const BLACK = 0xFF000000;
-const WHITE = 0xFFFFFFFF;
+export const APPLE1_BLACK = 0xFF000000;
+export const APPLE1_WHITE = 0xFFFFFFFF;
 /** The cursor character: code $40, glyph 0. */
 const CURSOR = 0x40;
 
@@ -30,7 +30,7 @@ export class Apple1Video {
   private drawnCursorCell = -1;
 
   constructor() {
-    this.pixels32.fill(BLACK);
+    this.pixels32.fill(APPLE1_BLACK);
   }
 
   /** Force the next `render` to redraw (after a reset or a font change). */
@@ -51,7 +51,7 @@ export class Apple1Video {
     this.drawnCursorCell = cursorCell;
 
     const px = this.pixels32;
-    px.fill(BLACK);
+    px.fill(APPLE1_BLACK);
     for (let row = 0; row < APPLE1_TERMINAL_ROWS; row++) {
       for (let col = 0; col < APPLE1_TERMINAL_COLS; col++) {
         const cell = row * APPLE1_TERMINAL_COLS + col;
@@ -72,7 +72,7 @@ export class Apple1Video {
       if (bits === 0) continue;
       const base = (y0 + line) * APPLE1_SCREEN_WIDTH + x0;
       for (let dot = 0; dot < APPLE1_CELL_WIDTH; dot++) {
-        if ((bits >> (6 - dot)) & 1) px[base + dot] = WHITE;
+        if ((bits >> (6 - dot)) & 1) px[base + dot] = APPLE1_WHITE;
       }
     }
   }
@@ -86,7 +86,7 @@ export class Apple1Video {
         const x0 = APPLE1_BORDER_LEFT + col * APPLE1_CELL_WIDTH;
         for (let line = 0; line < APPLE1_CELL_HEIGHT; line++) {
           const base = (APPLE1_BORDER_TOP + row * APPLE1_CELL_HEIGHT + line) * APPLE1_SCREEN_WIDTH + x0;
-          px.fill(BLACK, base, base + APPLE1_CELL_WIDTH);
+          px.fill(APPLE1_BLACK, base, base + APPLE1_CELL_WIDTH);
         }
       }
     }

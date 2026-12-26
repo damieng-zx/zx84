@@ -13,9 +13,11 @@
  * catalogue, the signals and their defaults agree.
  */
 
-import { createSignal, createMemo, createRoot, type Signal } from 'solid-js';
+import { batch, createSignal, createMemo, createRoot, type Signal } from 'solid-js';
 import { getSaved, setSaved } from '@/store/persistence.ts';
 import { parsePhosphor } from '@/display/phosphor.ts';
+import { parseSignal } from '@/display/look.ts';
+import { legacyMonitorSettings, type MonitorSettings } from '@/display/monitor-presets.ts';
 
 /**
  * One persisted setting:
@@ -39,7 +41,9 @@ export const SETTINGS = {
   'border-size': { def: '1', pane: 'display', kind: 'number' },
   'color-map': { def: 'measured', pane: 'display', kind: 'string' },
   'cpc-color-map': { def: 'gate-array', pane: 'display', kind: 'string' },
+  'c64-color-map': { def: 'colodore', pane: 'display', kind: 'string' },
   'msx-color-map': { def: 'pal', pane: 'display', kind: 'string' },
+  'vic20-color-map': { def: 'mike', pane: 'display', kind: 'string' },
   'einstein-color-map': { def: 'accurate', pane: 'display', kind: 'string' },
   'bbc-color-map': { def: 'pal', pane: 'display', kind: 'string' },
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
@@ -64,11 +68,32 @@ export const SETTINGS = {
   'curvature': { def: '0', pane: 'monitor', kind: 'number' },
   'scanlines': { def: '0', pane: 'monitor', kind: 'number' },
   'mask-type': { def: '0', pane: 'monitor', kind: 'number' },
-  'dot-pitch': { def: '10', pane: 'monitor', kind: 'number' },
-  'curvature-mode': { def: '0', pane: 'monitor', kind: 'number' },
+  'mask-strength': { def: '60', pane: 'monitor', kind: 'number' },
+  // Hundredths of a millimetre.
+  'mask-pitch': { def: '42', pane: 'monitor', kind: 'number' },
+  'wires': { def: '12', pane: 'monitor', kind: 'number' },
+  'wire-count': { def: '1', pane: 'monitor', kind: 'number' },
+  'curvature-mode': { def: '-1', pane: 'monitor', kind: 'number' },
+  'light-output': { def: '100', pane: 'monitor', kind: 'number' },
+  // Hundreds of kelvin.
+  'white-point': { def: '65', pane: 'monitor', kind: 'number' },
+  'black-level': { def: '0', pane: 'monitor', kind: 'number' },
+  'glow': { def: '0', pane: 'monitor', kind: 'number' },
+  'persistence': { def: '0', pane: 'monitor', kind: 'number' },
+  'convergence': { def: '0', pane: 'monitor', kind: 'number' },
+  'roll': { def: '0', pane: 'monitor', kind: 'number' },
+  'signal': { def: 'rgb', pane: 'monitor', kind: 'string' },
   'noise': { def: '0', pane: 'monitor', kind: 'number' },
-  'monitor': { def: 'raw', pane: 'monitor', kind: 'string' },
+  'cross-talk': { def: '50', pane: 'monitor', kind: 'number' },
+  'chroma-noise': { def: '0', pane: 'monitor', kind: 'number' },
+  'ghosting': { def: '20', pane: 'monitor', kind: 'number' },
+  'detune': { def: '0', pane: 'monitor', kind: 'number' },
   'phosphor': { def: 'color', pane: 'monitor', kind: 'string' },
+  // The monitor last picked (store/monitors.ts); the settings above decide.
+  'monitor-choice': { def: '', pane: 'monitor', kind: 'string' },
+
+  // Which groups of controls the Monitor pane shows behind its presets.
+  'monitor-open': { def: '', pane: 'misc', kind: 'string' },
 
   // ── sound
   'volume': { def: '70', pane: 'sound', kind: 'number' },
@@ -248,6 +273,16 @@ const savedNumber = (key: SettingKey): number => getSavedNumber(key, D(key));
 /** An on/off setting, stored as the strings 'on' / 'off'. */
 const savedFlag = (key: SettingKey): boolean => savedText(key) === 'on';
 
+// The chosen monitor used to be stored by name beside the values it had set.
+// Give a saved one its present values, once; nothing reads the name after that.
+const legacyMonitor = getSaved('monitor', '');
+if (legacyMonitor) {
+  setSaved('monitor', '');
+  for (const [key, value] of Object.entries(legacyMonitorSettings(legacyMonitor) ?? {})) {
+    setSaved(key, String(value));
+  }
+}
+
 export const [scale, setScale] = setting('scale', savedNumber('scale'));
 export const [brightness, setBrightness] = setting('brightness', savedNumber('brightness'));
 export const [contrast, setContrast] = setting('contrast', savedNumber('contrast'));
@@ -257,11 +292,26 @@ export const [smoothing, setSmoothing] = setting('smoothing', savedNumber('smoot
 export const [curvature, setCurvature] = setting('curvature', savedNumber('curvature'));
 export const [scanlines, setScanlines] = setting('scanlines', savedNumber('scanlines'));
 export const [maskType, setMaskType] = setting('mask-type', savedNumber('mask-type'));
-export const [dotPitch, setDotPitch] = setting('dot-pitch', savedNumber('dot-pitch'));
+export const [maskStrength, setMaskStrength] = setting('mask-strength', savedNumber('mask-strength'));
+export const [maskPitch, setMaskPitch] = setting('mask-pitch', savedNumber('mask-pitch'));
+export const [wires, setWires] = setting('wires', savedNumber('wires'));
+export const [wireCount, setWireCount] = setting('wire-count', savedNumber('wire-count'));
+export const [lightOutput, setLightOutput] = setting('light-output', savedNumber('light-output'));
+export const [whitePoint, setWhitePoint] = setting('white-point', savedNumber('white-point'));
+export const [blackLevel, setBlackLevel] = setting('black-level', savedNumber('black-level'));
+export const [glow, setGlow] = setting('glow', savedNumber('glow'));
+export const [persistence, setPersistence] = setting('persistence', savedNumber('persistence'));
+export const [convergence, setConvergence] = setting('convergence', savedNumber('convergence'));
+export const [roll, setRoll] = setting('roll', savedNumber('roll'));
+export const [signalType, setSignalType] = setting('signal', parseSignal(savedText('signal')));
 export const [curvatureMode, setCurvatureMode] = setting('curvature-mode', savedNumber('curvature-mode'));
 export const [noise, setNoise] = setting('noise', savedNumber('noise'));
-// Browsers may have saved an upscaler that is no longer offered: HQ2x to
-// HQ4x (1 to 3) and the SAA5050 rounding (6).
+export const [crossTalk, setCrossTalk] = setting('cross-talk', savedNumber('cross-talk'));
+export const [chromaNoise, setChromaNoise] = setting('chroma-noise', savedNumber('chroma-noise'));
+export const [ghosting, setGhosting] = setting('ghosting', savedNumber('ghosting'));
+export const [detune, setDetune] = setting('detune', savedNumber('detune'));
+// What browsers may have saved that is no longer offered: HQ2x to HQ4x, and the
+// SAA5050 rounding.
 const DROPPED_UPSCALERS = [1, 2, 3, 6];
 const savedScalingMode = savedNumber('scaling-mode');
 export const [scalingMode, setScalingMode] = setting('scaling-mode', DROPPED_UPSCALERS.includes(savedScalingMode) ? 0 : savedScalingMode);
@@ -274,19 +324,24 @@ if (legacyApple2Green) {
   if (getSaved('phosphor', '') === '') setSaved('phosphor', 'green');
 }
 
+/** The groups of Monitor sliders left unfolded, by name with spaces between. */
+export const [monitorOpen, setMonitorOpen] = setting('monitor-open', savedText('monitor-open'));
+export const [monitorChoice, setMonitorChoice] = setting('monitor-choice', savedText('monitor-choice'));
 export const [phosphor, setPhosphor] = setting('phosphor', parsePhosphor(savedText('phosphor')));
-export const [monitor, setMonitor] = setting('monitor', savedText('monitor'));
 export const [borderSize, setBorderSize] = setting('border-size', savedNumber('border-size'));
 export const [renderer, setRenderer] = setting('renderer', savedText('renderer') as 'webgl' | 'canvas');
 
 // Runtime-only: cleared when WebGL context creation fails so the UI can
 // hide the option and emulator.ts can avoid retrying.
 export const [webglAvailable, setWebglAvailable] = signal(true);
-export const [colorMap, setColorMap] = setting('color-map', savedText('color-map') as 'basic' | 'measured' | 'vivid');
-export const [cpcColorMap, setCpcColorMap] = setting('cpc-color-map', savedText('cpc-color-map') as 'basic' | 'gate-array' | 'asic');
-export const [msxColorMap, setMsxColorMap] = setting('msx-color-map', savedText('msx-color-map') as 'pal' | 'ntsc');
+export const [colorMap, setColorMap] = setting('color-map', savedText('color-map'));
+export const [cpcColorMap, setCpcColorMap] = setting('cpc-color-map', savedText('cpc-color-map') as 'basic' | 'gate-array' | 'asic' | 'cpcec' | 'magazine');
+/** The VIC-II's colours, on the C64 and the C128's 40-column screen. */
+export const [c64ColorMap, setC64ColorMap] = setting('c64-color-map', savedText('c64-color-map'));
+export const [msxColorMap, setMsxColorMap] = setting('msx-color-map', savedText('msx-color-map') as 'pal' | 'ntsc' | 'damieng' | 'magazine');
+export const [vic20ColorMap, setVic20ColorMap] = setting('vic20-color-map', savedText('vic20-color-map'));
 
-export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-map', savedText('einstein-color-map') as 'mame' | 'accurate' | 'naive');
+export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-map', savedText('einstein-color-map') as 'mame' | 'accurate' | 'naive' | 'damieng' | 'magazine');
 
 /** Atari palette id (see machines/atari/palette.ts); the machine falls back
  *  to its region's default for an id that region does not offer. */
@@ -717,6 +772,16 @@ export function setTextSetting(key: string, value: string): boolean {
   SIGNALS.get(key)?.set(value);
   persistSetting(key, value);
   return true;
+}
+
+/** Set and persist every value of a monitor. */
+export function applyMonitorSettings(values: MonitorSettings): void {
+  batch(() => {
+    for (const [key, value] of Object.entries(values)) {
+      SIGNALS.get(key)?.set(value);
+      persistSetting(key, value);
+    }
+  });
 }
 
 /** Reset every setting in a named pane group back to its default. */

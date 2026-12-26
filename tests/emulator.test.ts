@@ -100,7 +100,7 @@ function makeSpectrumStub(model: unknown = 'zx128k') {
     initAudio() { if (!s.audio.running) s.audio.init(); },
     tick: vi.fn(), startTrace: vi.fn(), stopTrace: vi.fn(() => ''),
     onStatus: null as any, onFrame: null as any,
-    setBorderSize: vi.fn(), setFrameBlend: vi.fn(), scanlineAccuracy: 'high' as any,
+    setBorderSize: vi.fn(), setFrameBlend: vi.fn(), setRecolor: vi.fn(), refreshColors: vi.fn(() => false), scanlineAccuracy: 'high' as any,
     loaderDetector: { accelerateLoader: false, userOverride: false },
     tapeSoundEnabled: true,
     turbo: false, loadDisk: vi.fn(), loadPlusDDisk: vi.fn(), loadBetaDiskDisk: vi.fn(),
@@ -179,7 +179,7 @@ function makeCpcStub() {
     model: 'cpc6128' as any,
     tapeFastRom: false, tapeTurbo: false, turbo: false,
     loadROM: vi.fn(), reset: vi.fn(), start: vi.fn(), stop: vi.fn(), destroy: vi.fn(),
-    initAudio: vi.fn(), tick: vi.fn(), loadDisk: vi.fn(), setBorderSize: vi.fn(), setFrameBlend: vi.fn(),
+    initAudio: vi.fn(), tick: vi.fn(), loadDisk: vi.fn(), setBorderSize: vi.fn(), setFrameBlend: vi.fn(), setRecolor: vi.fn(), refreshColors: vi.fn(() => false),
     onStatus: null as any, onFrame: null as any,
     display: null as any,
     host: null as any,
@@ -221,11 +221,7 @@ vi.mock('@/display/canvas-renderer.ts', () => ({
   CanvasRenderer: function() {
     return {
       resize: vi.fn(), setViewport: vi.fn(),
-      setScale: vi.fn(), setBrightness: vi.fn(), setContrast: vi.fn(),
-      setSaturation: vi.fn(), setGamma: vi.fn(),
-      setSmoothing: vi.fn(), setCurvature: vi.fn(), setScanlines: vi.fn(),
-      setMaskType: vi.fn(), setDotPitch: vi.fn(), setCurvatureMode: vi.fn(),
-      setNoise: vi.fn(), setScalingMode: vi.fn(), setPhosphor: vi.fn(),
+      setScale: vi.fn(), setLook: vi.fn(), setRecolor: vi.fn(),
     };
   },
 }));
@@ -342,9 +338,24 @@ vi.mock('@/store/settings.ts', () => {
   curvature:          vi.fn(() => 0),
   scanlines:          vi.fn(() => 0),
   maskType:           vi.fn(() => 0),
-  dotPitch:           vi.fn(() => 10),
+  maskStrength:       vi.fn(() => 60),
+  lightOutput:        vi.fn(() => 100),
+  whitePoint:         vi.fn(() => 65),
+  blackLevel:         vi.fn(() => 0),
+  maskPitch:          vi.fn(() => 42),
+  wires:              vi.fn(() => 12),
+  wireCount:          vi.fn(() => 1),
+  glow:               vi.fn(() => 0),
+  persistence:        vi.fn(() => 0),
+  convergence:        vi.fn(() => 0),
+  roll:               vi.fn(() => 0),
+  signalType:         vi.fn(() => 'rgb'),
   curvatureMode:      vi.fn(() => 0),
   noise:              vi.fn(() => 0),
+  crossTalk:          vi.fn(() => 50),
+  chromaNoise:        vi.fn(() => 0),
+  ghosting:           vi.fn(() => 20),
+  detune:             vi.fn(() => 0),
   scalingMode:        vi.fn(() => 0),
   phosphor:           vi.fn(() => 'color'),
   volume:             vi.fn(() => 70),
@@ -490,7 +501,6 @@ beforeEach(() => {
   vi.mocked(settings.curvature).mockReturnValue(0);
   vi.mocked(settings.scanlines).mockReturnValue(0);
   vi.mocked(settings.maskType).mockReturnValue(0);
-  vi.mocked(settings.dotPitch).mockReturnValue(10);
   vi.mocked(settings.curvatureMode).mockReturnValue(0);
   vi.mocked(settings.noise).mockReturnValue(0);
   vi.mocked(settings.scalingMode).mockReturnValue(0);

@@ -20,6 +20,7 @@
  * controller's INTRQ arrives as an NMI.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { Audio } from '@/audio.ts';
@@ -46,7 +47,7 @@ import { Trs80Cassette } from './cassette.ts';
 import { Trs80Expansion } from './expansion.ts';
 import { Trs80M3Board } from './model3-board.ts';
 import { installTrs80MemoryHooks, wireTrs80PortIO } from './io.ts';
-import { renderTextRow, Trs80Font, Trs80VideoHash, TRS80_PAPER, type Trs80RowLayout } from './video.ts';
+import { renderTextRow, Trs80Font, Trs80VideoHash, TRS80_PAPER, type Trs80RowLayout, TRS80_INK } from './video.ts';
 import { relinkBasic, type Trs80CmdModule } from './programs.ts';
 import { trs80Variant, type Trs80Variant } from './variants.ts';
 import { trs80RamChoice, trs80RamNeedsExpansion } from './options.ts';
@@ -310,6 +311,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
     this.needsDisplay = true;
   }
 
+  get hardwareColors(): HardwareColors | undefined { return [TRS80_PAPER, TRS80_INK]; }
   protected framePixels(): Uint8Array { return this._pixels; }
 
   protected inTurbo(): boolean { return this.turbo || this.tapeTurboActive; }

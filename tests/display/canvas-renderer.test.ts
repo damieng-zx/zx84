@@ -9,8 +9,7 @@
  *   - updateTexture() blits via the offscreen + scaled drawImage
  *   - resize() reallocates imageData (otherwise old pixel buffer leaks
  *     into a smaller window or overflows a larger one)
- *   - the CRT-style setters really are no-ops (they exist only to satisfy
- *     IScreenRenderer for the canvas backend)
+ *   - setLook() applies the phosphor and ignores the GPU-only effects
  *   - constructor throws when 2D context is unavailable
  */
 
@@ -84,6 +83,7 @@ function installDom(dpr: number, makeOffscreen: () => StubCanvas = () => new Stu
 // ── Tests ────────────────────────────────────────────────────────────────
 
 import { CanvasRenderer } from '@/display/canvas-renderer.ts';
+import { RAW_LOOK } from '@/display/look.ts';
 import { cssDisplayScale } from '@/state/display-state.ts';
 
 let dom: { restore: () => void };
@@ -192,7 +192,7 @@ describe('CanvasRenderer phosphor', () => {
     dom.restore();
     dom = installDom(1, () => new StubCanvas(off));
     const r = new CanvasRenderer(new StubCanvas(new StubCtx2D()) as unknown as HTMLCanvasElement, 1, 1);
-    r.setPhosphor(tint);
+    r.setLook({ ...RAW_LOOK, phosphor: tint });
     r.updateTexture(new Uint8Array(px));
     return Array.from(off.puts[0].data.data.slice(0, 4));
   }
@@ -405,22 +405,14 @@ describe('CanvasRenderer setViewport (border crop)', () => {
   });
 });
 
-describe('CanvasRenderer CRT setters', () => {
-  it('are all no-ops (canvas backend has no CRT pipeline)', () => {
-    const canvas = new StubCanvas() as unknown as HTMLCanvasElement;
-    const r = new CanvasRenderer(canvas, 8, 8);
-    // None of these should throw or mutate observable state
-    const before = { width: canvas.width, height: canvas.height, scale: r.scale };
-    r.setSmoothing(0.5);
-    r.setCurvature(0.1);
-    r.setScanlines(1);
-    r.setMaskType(2);
-    r.setDotPitch(3);
-    r.setCurvatureMode(1);
-    r.setBrightness(0.5);
-    r.setContrast(1.5);
-    r.setNoise(0.2);
-    r.setScalingMode(3);
-    expect({ width: canvas.width, height: canvas.height, scale: r.scale }).toEqual(before);
+describe('CanvasRenderer look', () => {
+  it('ignores the tube and signal effects, which need the GPU', () => {
+    const off = new StubCtx2D();
+    dom.restore();
+    dom = installDom(1, () => new StubCanvas(off));
+    const r = new CanvasRenderer(new StubCanvas(new StubCtx2D()) as unknown as HTMLCanvasElement, 1, 1);
+    r.setLook({ ...RAW_LOOK, scanlines: 1, mask: 2, maskStrength: 1, noise: 1, brightness: 1, signal: 'rf' });
+    r.updateTexture(new Uint8Array([12, 200, 99, 255]));
+    expect(Array.from(off.puts[0].data.data)).toEqual([12, 200, 99, 255]);
   });
 });

@@ -18,13 +18,15 @@ import {
 } from './constants.ts';
 import { VDC_FRAME_HEIGHT, VDC_FRAME_WIDTH, VDC_PIXEL_ASPECT_X } from './vdc-display.ts';
 import { C128_ADD_ONS } from './add-ons.ts';
+import { VIC_COLOR_MAP_CHOICE } from '@/machines/shared/cbm/vic-ii-board.ts';
 
 const C128_UI: MachineUiCapabilities = {
   hiddenPanes: ['microdrive-panel', 'sysvar-panel', 'font-panel'],
   memoryLayout: true,
   trace: true,
   traceModes: ['full', 'portio'],
-  // The VIC-IIe's sixteen colours and the VDC's RGBI ones are fixed.
+  // The 40-column picture's; the VDC's RGBI colours are fixed.
+  colorMapChoice: VIC_COLOR_MAP_CHOICE,
   accuracy: false,
   // The drive is on the serial bus; the Hardware pane plugs it in or out.
   builtinDisk: true,

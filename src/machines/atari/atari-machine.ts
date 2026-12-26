@@ -18,6 +18,7 @@
  * POKEY's IRQ is sampled after every instruction.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { M6820 } from '@/cores/m6820.ts';
 import { Audio } from '@/audio.ts';
@@ -1697,6 +1698,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.pokey.advance(cycles);
   }
 
+  get hardwareColors(): HardwareColors | undefined { return this.video.paletteTable; }
   protected framePixels(): Uint8Array { return this.pixels; }
   /** A program has just read a record from the tape (the SIO fast path). */
   noteTapeRead(): void {

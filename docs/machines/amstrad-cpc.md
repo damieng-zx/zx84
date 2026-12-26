@@ -150,7 +150,7 @@ beneath the ROM overlays).
 | Raster timing | ✅ | HSYNC and VSYNC follow the CRTC registers; the interrupt counter clocks on the HSYNC falling edge and re-syncs on the second HSYNC after VSYNC onset |
 | Mid-frame effects | ✅ | Screen mode, palette, CRTC and (Plus) scroll, split and sprites are applied per scanline |
 | Overscan centring | ✅ | The active area is centred in the 768×272 frame buffer by its displayed width and height, so overscan displays stay centred |
-| Colour maps | ✅ | Display pane: Basic (idealised levels), Gate Array (measured), ASIC (measured) |
+| Colour maps | ✅ | Display pane: Basic (idealised levels), Gate Array (measured), ASIC (measured), CPCEC (brighter half levels), Magazine (muted, ZX84's own) |
 | Border size | ✅ | None / small / normal crop of the frame buffer |
 | Pixel aspect | ✅ | The frame buffer is 2× oversampled horizontally and is displayed at half width |
 | Fast ROM loading | ✅ | Traps the firmware's CAS READ routine (found by signature scan of the lower ROM, so it works across 464/664/6128 ROMs) and delivers the next tape block straight into RAM. CRC-gated: any mismatch, wrong sync byte or custom loader falls through to real pulse-level loading |
