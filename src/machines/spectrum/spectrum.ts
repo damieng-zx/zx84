@@ -101,10 +101,12 @@ const K_CAPS: readonly [number, number] = [0, 0];  // CAPS SHIFT (with SYM = ext
 const K_R: readonly [number, number] = [2, 3];     // RUN keyword in K-mode
 const K_6: readonly [number, number] = [4, 4];     // 6 (with CAPS = cursor down)
 
-/** 128K/+2/+2A/+3 boot menu: hold ENTER on the default "Loader" option. The
- *  menu ignores input for ~100 frames while it draws, so the hold must be long. */
+/** 128K/+2/+2A/+3 boot menu: ENTER on the default "Loader" option. The trap
+ *  fires with the menu already waiting, so a short press is enough. It must be
+ *  short: a tape can load in a few frames, and a program that quits or skips
+ *  its title on a keypress would see ENTER still down. */
 function menuEnterSequence(): BootKeyStep[] {
-  return [{ keys: [K_ENTER], frames: 175 }];
+  return [{ keys: [K_ENTER], frames: 5 }];
 }
 
 /** 48K editor: type `LOAD ""` then ENTER. `"` is SYMBOL SHIFT + P. Each key is
@@ -845,7 +847,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
     switch (this.bootTrapKind) {
       case 'trdos-run': case 'trdos-ready': return this.memory.isBasicRomActive();
       case 'plusd-run': return this.memory.isBasicRomActive() && !this.mgtPlusD.pagedIn;
-      default: return true;
+      // The 128K ROMs run 48K ROM code before their menu is up, and that ROM
+      // has other code at the menu's address.
+      default: return !this.memory.is128K || this.memory.currentROM === 0;
     }
   }
 
@@ -1080,8 +1084,11 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // Fire interrupt (IM 1 = 13T, IM 2 = 19T — consumed from the frame budget).
     // On real hardware, INT is held LOW for a model-dependent window:
     //   48K: 32T, 128K/+2: 36T, +2A/+3: 32T
-    // If IFF1 is false (DI), the interrupt stays pending until EI re-enables it,
-    // but only within the INT window — after that, it's lost until the next frame.
+    // The ULA times that pulse itself and does not see the CPU accept it. So INT
+    // is tried after every instruction until the window closes: under DI it waits
+    // for an EI, and a handler short enough to re-enable interrupts and return
+    // before the window closes is entered again. After that it's lost until the
+    // next frame.
     // A mid-frame resume past the INT window must not take an interrupt now.
     //
     // RZX playback takes the interrupt only where a recorded frame starts: a
@@ -1094,11 +1101,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // without one).
     const rzxNoInt = rzx !== null && rzx.firstFrame;
     if (rzx !== null && !rzxNoInt && !resuming) this.cpu.eiDelay = false;
-    let intT = !resuming && !rzxNoInt && this.cpu.tStates < intWindowEnd ? this.cpu.interrupt() : 0;
-    // intT === 0 means the ack didn't take this attempt — could be DI (iff1=false)
-    // OR EI delay (eiDelay=true at the frame edge). Either way the INT line is still
-    // held LOW for the model's int window; retry until it fires or the window closes.
-    let intPending = resuming ? this.intPendingF : rzx === null && intT === 0 && this.cpu.tStates < intWindowEnd;
+    if (!resuming && !rzxNoInt && this.cpu.tStates < intWindowEnd) this.cpu.interrupt();
+    let intPending = resuming ? this.intPendingF : rzx === null && this.cpu.tStates < intWindowEnd;
 
     // AMX mouse: drain queued movement steps as PIO interrupts spread across frame
     if (!resuming && rzx === null && this.amxMouse.enabled && (this.amxMouse.pendingX !== 0 || this.amxMouse.pendingY !== 0)) {
@@ -1308,19 +1312,15 @@ export class Spectrum extends Z80MachineBase implements Machine {
         this.cpu.eiDelay = false;
       }
 
-      // Pending interrupt: INT is only held LOW for a limited window.
-      // If EI re-enables interrupts within the window, fire the interrupt.
-      // After the window closes, the interrupt is lost until the next frame.
+      // INT is still low until the window closes, whether or not the CPU has
+      // already taken it this frame.
       // (While eiDelay is still set — the instruction after EI hasn't run —
       // interrupt() refuses and the INT stays pending for the next retry.)
       if (intPending) {
         if (this.cpu.tStates >= intWindowEnd) {
           intPending = false;
         } else if (this.cpu.iff1) {
-          intT = this.cpu.interrupt();
-          if (intT > 0) {
-            intPending = false;
-          }
+          this.cpu.interrupt();
         }
       }
 

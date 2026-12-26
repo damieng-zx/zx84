@@ -353,7 +353,7 @@ describe('Library auto-boot trap for the clones', () => {
   it('waits at the Sinclair 128K menu key-wait on the Pentagons, not the 48K editor', () => {
     const rom0 = new Uint8Array(16384);
     for (const m of ['pentagon128', 'pentagon512', 'pentagon1024'] as const) {
-      expect(bootWaitPc(m, rom0)).toBe(0x0E65);
+      expect(bootWaitPc(m, rom0)).toBe(0x3683);
     }
   });
 
