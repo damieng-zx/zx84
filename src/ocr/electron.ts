@@ -15,12 +15,12 @@
 
 import type { BbcOcrGrid, OcrResult } from './ocr.ts';
 
-const MODE_SIZE = [0x5000, 0x5000, 0x5000, 0x4000, 0x2800, 0x2800, 0x2000, 0x2000];
+const MODE_SIZE = [0x5000, 0x5000, 0x5000, 0x4000, 0x2800, 0x2800, 0x2000, 0x2800];
 const MODE_BPP = [1, 2, 4, 1, 1, 2, 1, 1];
 /** Characters across the screen, by mode. */
 export const ELECTRON_MODE_COLS = [80, 40, 20, 80, 40, 20, 40, 40] as const;
 /** Character rows: the gapped text modes 3 and 6 are 25 rows, the rest 32. */
-export const ELECTRON_MODE_ROWS = [32, 32, 32, 25, 32, 32, 25, 25] as const;
+export const ELECTRON_MODE_ROWS = [32, 32, 32, 25, 32, 32, 25, 32] as const;
 
 export const ELECTRON_FONT_BYTES = 96 * 8;
 
@@ -29,7 +29,7 @@ export interface ElectronOcrInput {
   ram: Uint8Array;
   /** ULA screen start address. */
   screenStart: number;
-  /** Display mode 0-7 (7 behaves as 6). */
+  /** Display mode 0-7 (7 behaves as 4). */
   mode: number;
   /** OS font: characters 32-127, 8 bytes each (see {@link findElectronFont}). */
   font: Uint8Array;

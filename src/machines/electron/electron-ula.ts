@@ -19,9 +19,11 @@
  * resulting IRQ. The comms mode in FE07 selects cassette input (00), sound
  * generation (01) or cassette output (10).
  *
- * Reference: Acorn Electron Advanced User Guide; MAME `electron_ula.cpp`
- * (register behaviour, palette wiring, mode tables); ElectrEm notes on memory
- * timing (see `ElectronMachine`).
+ * Reference: "The Advanced User Guide for the Acorn Electron" (Dickens and
+ * Holmes), chapter 14, for the registers, the palette figures 14.7a-c and the
+ * screen start figure 14.2; "Electron Technical Information" (mdfs.net) for the
+ * frame's line numbering, the display address overflow, mode 7 and the power-on flag;
+ * BeebWiki's MODE pages for the screen sizes and the gapped text modes.
  */
 
 import { AsyncSerialReceiver, FORMAT_8N1 } from '@/utils/async-serial-rx.ts';
@@ -44,13 +46,55 @@ export const COMMS_TAPE_IN = 0;
 export const COMMS_SOUND = 1;
 export const COMMS_TAPE_OUT = 2;
 
-/** Per display mode (0-7; the ULA treats mode 7 as mode 6): bytes of screen
- *  memory before the address wraps, last displayed line, character-row height
- *  in lines, and bits per pixel. Modes 3 and 6 are the gapped text modes. */
-export const MODE_SIZE = [0x5000, 0x5000, 0x5000, 0x4000, 0x2800, 0x2800, 0x2000, 0x2000] as const;
-export const MODE_DISPEND = [256, 256, 256, 250, 256, 256, 250, 250] as const;
-export const MODE_MAX_RA = [8, 8, 8, 10, 8, 8, 10, 10] as const;
-export const MODE_BPP = [1, 2, 4, 1, 1, 2, 1, 1] as const;
+/** Per display mode (0-7; mode 7 is shown as mode 4): where the screen memory
+ *  starts (it always ends at &7FFF), the text rows, and the lines in each. */
+const MODE_START: readonly number[] = [0x3000, 0x3000, 0x3000, 0x4000, 0x5800, 0x5800, 0x6000, 0x5800];
+const MODE_ROWS: readonly number[] = [32, 32, 32, 25, 32, 32, 25, 32];
+export const MODE_MAX_RA: readonly number[] = [8, 8, 8, 10, 8, 8, 10, 8];
+/** Bytes of screen memory, which is also what the display address drops by when
+ *  it passes &7FFF. */
+export const MODE_SIZE: readonly number[] = MODE_START.map(start => 0x8000 - start);
+/** Picture lines before the display-end interrupt. */
+export const MODE_DISPEND: readonly number[] = MODE_ROWS.map((rows, mode) => rows * MODE_MAX_RA[mode]);
+/** Bits per pixel. */
+export const MODE_BPP: readonly number[] = [1, 2, 4, 1, 1, 2, 1, 1];
+
+/** Lines of a character cell that come from memory: the rest of a ten-line row is black. */
+const CELL_LINES = 8;
+/** The interrupts &FE00 can enable. */
+const INT_ENABLES = INT_DISPLAY_END | INT_RTC | INT_RECEIVE_FULL | INT_TRANSMIT_EMPTY | INT_HIGH_TONE;
+
+/** Palette wiring. Each pair of registers, &FE08/9 first, sets four pens. */
+const PAIR_PENS: readonly (readonly number[])[] = [
+  [0, 2, 8, 10],
+  [4, 6, 12, 14],
+  [5, 7, 13, 15],
+  [1, 3, 9, 11],
+];
+/** The bit of a pair, taken as the even register's byte then the odd one's
+ *  (bits 15-8 and 7-0), that turns on a gun of each of its four pens. */
+const RED_BITS: readonly number[] = [0, 1, 2, 3];
+const GREEN_BITS: readonly number[] = [4, 5, 10, 11];
+const BLUE_BITS: readonly number[] = [12, 13, 14, 15];
+
+/** The pens a screen byte's eight pixel slots show, at [byte * 8 + slot]. A
+ *  pixel's colour comes from bits 7, 5, 3 and 1 of the byte, moved up one place
+ *  for each pixel to the left of it; 4-colour modes use only bits 7 and 3, and
+ *  2-colour modes bit 7. A 4- or 2-pixel byte fills two or four slots a pixel. */
+function buildBytePens(bpp: number): Uint8Array {
+  const pens = new Uint8Array(256 * 8);
+  const used = bpp === 4 ? 0xF : bpp === 2 ? 0xA : 0x8;
+  for (let byte = 0; byte < 256; byte++) {
+    for (let slot = 0; slot < 8; slot++) {
+      const bits = byte << Math.floor(slot / bpp);
+      const pen = ((bits >> 4) & 8) | ((bits >> 3) & 4) | ((bits >> 2) & 2) | ((bits >> 1) & 1);
+      pens[byte * 8 + slot] = pen & used;
+    }
+  }
+  return pens;
+}
+const PENS_BY_BPP = { 1: buildBytePens(1), 2: buildBytePens(2), 4: buildBytePens(4) } as Record<number, Uint8Array>;
+const MODE_BYTE_PENS: readonly Uint8Array[] = MODE_BPP.map(bpp => PENS_BY_BPP[bpp]);
 
 /** Colour index (r | g<<1 | b<<2) of each palette pen to RGBA. 'pal' is fully
  *  saturated; 'measured' uses the muted levels a real PAL receiver gave. */
@@ -66,9 +110,6 @@ const MEASURED_PALETTE32 = Uint32Array.from([
 const BLACK = 0xFF000000;
 /** Lines of the picture (the rest of the frame is the black border). */
 const ELECTRON_PICTURE_LINES = 256;
-
-/** Palette pen groups: register pair → pens it colours (each by wiring, below). */
-const PEN_BASE = [0, 4, 5, 1] as const;
 
 export class ElectronUla {
   intStatus = INT_POWER_ON_RESET;
@@ -106,6 +147,14 @@ export class ElectronUla {
   private txHoldAt = 0;
   private txEnd = 0;
   private readonly bitCycles = ELECTRON_CPU_CLOCK / ELECTRON_TAPE_BAUD;
+
+  /** Buffer pixels of the line in progress that are already drawn. */
+  private drawnX = 0;
+  /** Where each picture line of the frame started, and its line of the character row. */
+  private readonly lineAddr = new Uint16Array(ELECTRON_PICTURE_LINES);
+  private readonly lineRa = new Uint8Array(ELECTRON_PICTURE_LINES);
+  /** RGBA of the 16 pens while a line is drawn. */
+  private readonly ink = new Uint32Array(16);
 
   /** Called with the new value when the caps-lock LED bit changes. */
   onCapsLock: (on: boolean) => void = () => {};
@@ -156,8 +205,9 @@ export class ElectronUla {
 
   get irq(): boolean { return (this.intStatus & 1) !== 0; }
 
+  /** Bit 0 of the status follows the IRQ line: any condition both present and enabled. */
   private updateInterrupts(): void {
-    if ((this.intStatus & this.intControl & ~0x83) !== 0) this.intStatus |= 1;
+    if (this.intStatus & this.intControl & INT_ENABLES) this.intStatus |= 1;
     else this.intStatus &= ~1;
   }
 
@@ -169,12 +219,13 @@ export class ElectronUla {
 
   // ── Registers ────────────────────────────────────────────────────────────
 
+  /** Read a register. Only the interrupt status and the cassette data can be read. */
   read(offset: number): number {
     switch (offset & 0x0F) {
       case 0x00: {
-        const v = 0x80 | this.intStatus;
+        const status = this.intStatus | 0x80;
         this.intStatus &= ~INT_POWER_ON_RESET;
-        return v;
+        return status;
       }
       case 0x04:
         this.intStatus &= ~INT_RECEIVE_FULL;
@@ -188,36 +239,33 @@ export class ElectronUla {
   /** Write a register. The ROM page (FE05 low nibble) is the memory's, so the
    *  machine applies that itself; this handles the interrupt clears. */
   write(offset: number, value: number): void {
-    switch (offset & 0x0F) {
+    const reg = offset & 0x0F;
+    if (reg >= 0x08) { this.writePalette(reg - 0x08, value); return; }
+    switch (reg) {
       case 0x00:
-        this.intControl = value;
+        this.intControl = value & INT_ENABLES;
         this.updateInterrupts();
         break;
-      case 0x02:
+      case 0x02:                                      // bits 7-5 are A8-A6
         this.screenStart = (this.screenStart & 0x7E00) | ((value & 0xE0) << 1);
         break;
-      case 0x03:
+      case 0x03:                                      // bits 5-0 are A14-A9
         this.screenStart = (this.screenStart & 0x01FF) | ((value & 0x3F) << 9);
         break;
       case 0x04:
         this.writeTapeData(value);
         break;
       case 0x05:
-        if (value & 0xF0) {
-          if (value & 0x10) this.intStatus &= ~INT_DISPLAY_END;
-          if (value & 0x20) this.intStatus &= ~INT_RTC;
-          if (value & 0x40) this.intStatus &= ~INT_HIGH_TONE;
-          this.updateInterrupts();
-        }
+        if (value & 0x10) this.intStatus &= ~INT_DISPLAY_END;
+        if (value & 0x20) this.intStatus &= ~INT_RTC;
+        if (value & 0x40) this.intStatus &= ~INT_HIGH_TONE;
+        this.updateInterrupts();
         break;
       case 0x06:
         this.divider = value;
         break;
       case 0x07:
         this.writeMisc(value);
-        break;
-      default:
-        if ((offset & 0x0F) >= 0x08) this.writePalette(offset & 7, value);
         break;
     }
   }
@@ -265,20 +313,17 @@ export class ElectronUla {
     }
   }
 
-  /** Palette register write. The six bits of each register pair wire straight
-   *  to the R, G and B outputs of four pens (see MAME's electron_ula). */
+  /** Palette register write (&FE08 + index): update `palette` and `pens`. A 1
+   *  written turns a gun off. */
   private writePalette(index: number, value: number): void {
-    this.palette[index] = value ^ 0xFF;
-    const even = index & 6;
-    const p0 = this.palette[even];
-    const p1 = this.palette[even + 1];
-    const base = PEN_BASE[even >> 1];
-    const bit = (v: number, n: number): number => (v >> n) & 1;
-    const col = (r: number, g: number, b: number): number => r | (g << 1) | (b << 2);
-    this.pens[base + 0] = col(bit(p1, 0), bit(p1, 4), bit(p0, 4));
-    this.pens[base + 2] = col(bit(p1, 1), bit(p1, 5), bit(p0, 5));
-    this.pens[base + 8] = col(bit(p1, 2), bit(p0, 2), bit(p0, 6));
-    this.pens[base + 10] = col(bit(p1, 3), bit(p0, 3), bit(p0, 7));
+    this.palette[index] = ~value;
+    const bits = (this.palette[index & 6] << 8) | this.palette[index | 1];
+    const pens = PAIR_PENS[index >> 1];
+    for (let i = 0; i < 4; i++) {
+      this.pens[pens[i]] = ((bits >> RED_BITS[i]) & 1)
+        | (((bits >> GREEN_BITS[i]) & 1) << 1)
+        | (((bits >> BLUE_BITS[i]) & 1) << 2);
+    }
   }
 
   // ── Time ─────────────────────────────────────────────────────────────────
@@ -332,21 +377,13 @@ export class ElectronUla {
     return this.paletteMode === 'measured' ? MEASURED_PALETTE32 : PAL_PALETTE32;
   }
 
-  /** Latch the screen start at the top of the frame. */
+  /** Latch the screen start at the top of the frame. The address counter has 15
+   *  bits, so a start of 0 is an overflowed one: the mode's own start. */
   startFrame(): void {
-    this.screenAddr = this.screenStart;
+    this.screenAddr = this.screenStart || 0x8000 - MODE_SIZE[this.dispMode];
     this.screenRa = 0;
     this.drawnX = 0;
   }
-
-  /** Buffer pixels of the line already drawn (a multiple of 8, 640 when it is
-   *  done): the beam's place for a machine that draws as the beam goes. */
-  private drawnX = 0;
-  /** Where each picture line started in screen memory and the character-row
-   *  line it showed, as the counters stood when it began — what a whole-frame
-   *  render (Low accuracy) draws from. */
-  private readonly lineAddr = new Uint16Array(ELECTRON_PICTURE_LINES);
-  private readonly lineRa = new Uint8Array(ELECTRON_PICTURE_LINES);
 
   /** Scanline `y` (0 = first line of the 256-line picture) has finished: draw
    *  what of it is not drawn yet into `out` (row `rowOffset`) from `ram`, then
@@ -359,107 +396,68 @@ export class ElectronUla {
   /** Draw line `y` up to buffer pixel `x` (the beam's place, in multiples of 8)
    *  with the mode, palette and memory as they are now. */
   drawTo(y: number, ram: Uint8Array, out: Uint32Array, rowOffset: number, x: number): void {
-    const x0 = this.drawnX;
-    if (x > ELECTRON_ACTIVE_WIDTH) x = ELECTRON_ACTIVE_WIDTH;
-    if (x <= x0) return;
-    this.drawnX = x;
-    this.drawLineSpan(y, this.screenAddr, this.screenRa, ram, out, rowOffset, x0, x);
+    const to = Math.min(x, ELECTRON_ACTIVE_WIDTH);
+    if (to <= this.drawnX) return;
+    this.resolveInk();
+    this.drawSpan(y, this.screenAddr, this.screenRa, ram, out, rowOffset, this.drawnX, to);
+    this.drawnX = to;
   }
 
   /** Move the address counters on past line `y`, which has been (or will be)
    *  drawn, remembering where it started. */
   advanceLine(y: number): void {
     const mode = this.dispMode;
-    if (y < ELECTRON_PICTURE_LINES) { this.lineAddr[y] = this.screenAddr; this.lineRa[y] = this.screenRa; }
+    this.lineAddr[y] = this.screenAddr;
+    this.lineRa[y] = this.screenRa;
     this.drawnX = 0;
-    if (this.screenRa < 8) this.screenAddr++;
-    this.screenRa++;
-    if (this.screenRa === MODE_MAX_RA[mode]) {
-      this.screenRa = 0;
-      this.screenAddr += (mode & 4) ? 0x138 : 0x278;
+    // (A row already past the last line of a mode just changed to ends too.)
+    if (this.screenRa + 1 < MODE_MAX_RA[mode]) {
+      this.screenAddr++;
+      this.screenRa++;
+      return;
     }
-    if (this.screenAddr & 0x8000) this.screenAddr -= MODE_SIZE[mode];
+    // The next character row follows this one's 80 or 40 cells of 8 bytes.
+    const next = this.screenAddr - this.screenRa + (mode < 4 ? 80 : 40) * 8;
+    this.screenAddr = next >= 0x8000 ? next - MODE_SIZE[mode] : next;
+    this.screenRa = 0;
   }
 
   /** Draw the whole picture at once, as the mode and palette are now, from the
    *  line starts `advanceLine` saw (Low accuracy). */
   renderFrame(ram: Uint8Array, out: Uint32Array, firstRow: number): void {
+    this.resolveInk();
     for (let y = 0; y < ELECTRON_PICTURE_LINES; y++) {
-      this.drawLineSpan(y, this.lineAddr[y], this.lineRa[y], ram, out, firstRow + y, 0, ELECTRON_ACTIVE_WIDTH);
+      this.drawSpan(y, this.lineAddr[y], this.lineRa[y], ram, out, firstRow + y, 0, ELECTRON_ACTIVE_WIDTH);
     }
   }
 
-  /** Buffer pixels `x0`..`x1` (multiples of 8) of line `y`, which started at
-   *  screen address `addr` on character-row line `ra`. */
-  private drawLineSpan(
-    y: number, addr: number, ra: number, ram: Uint8Array, out: Uint32Array, rowOffset: number,
-    x0: number, x1: number,
+  private resolveInk(): void {
+    const colours = this.colours;
+    for (let pen = 0; pen < 16; pen++) this.ink[pen] = colours[this.pens[pen]];
+  }
+
+  /** Draw buffer pixels `from` to `to` (multiples of 8) of picture line `y`, line
+   *  `ra` of a character row whose first byte on this line is at `addr`. */
+  private drawSpan(
+    y: number, addr: number, ra: number, ram: Uint8Array, out: Uint32Array, rowOffset: number, from: number, to: number,
   ): void {
     const mode = this.dispMode;
-    const base = rowOffset * ELECTRON_SCREEN_WIDTH + ELECTRON_BORDER_LEFT;
-    if (y >= MODE_DISPEND[mode] || ra >= 8) {
-      out.fill(BLACK, base + x0, base + x1);
-    } else if (x0 === 0 && x1 === ELECTRON_ACTIVE_WIDTH) {
-      this.drawLine(mode, addr, ram, out, base);
-    } else {
-      this.drawPartial(mode, addr, ram, out, base, x0, x1);
+    let at = rowOffset * ELECTRON_SCREEN_WIDTH + ELECTRON_BORDER_LEFT + from;
+    if (ra >= CELL_LINES || y >= MODE_DISPEND[mode]) {
+      out.fill(BLACK, at, at + to - from);
+      return;
     }
-  }
-
-  /** A part of a line: the pixels from `x0` to `x1` of each byte the span touches. */
-  private drawPartial(
-    mode: number, addr: number, ram: Uint8Array, out: Uint32Array, base: number, x0: number, x1: number,
-  ): void {
-    const bpp = MODE_BPP[mode];
-    const bytes = (mode & 4) ? 40 : 80;
-    const wrap = MODE_SIZE[mode];
-    const colours = this.colours;
-    const pens = this.pens;
-    const perByte = 8 / bpp;
-    const width = bpp * (80 / bytes);
-    const span = perByte * width;           // buffer pixels in a byte: 8 or 16
-    const last = Math.min(bytes, Math.ceil(x1 / span));
-    for (let hpos = Math.floor(x0 / span); hpos < last; hpos++) {
-      let a = addr + hpos * 8;
-      if (a & 0x8000) a -= wrap;
-      let data = ram[a & 0x7FFF];
-      let x = hpos * span;
-      for (let p = 0; p < perByte; p++, x += width) {
-        if (x >= x0 && x < x1) {
-          let pen: number;
-          if (bpp === 1) pen = (data >> 4) & 8;
-          else if (bpp === 2) pen = ((data >> 4) & 8) | ((data >> 2) & 2);
-          else pen = ((data >> 4) & 8) | ((data >> 3) & 4) | ((data >> 2) & 2) | ((data >> 1) & 1);
-          const c = colours[pens[pen]];
-          for (let i = 0; i < width; i++) out[base + x + i] = c;
-        }
-        data <<= 1;
-      }
-    }
-  }
-
-  private drawLine(mode: number, addr: number, ram: Uint8Array, out: Uint32Array, base: number): void {
-    const bpp = MODE_BPP[mode];
-    const bytes = (mode & 4) ? 40 : 80;
-    const wrap = MODE_SIZE[mode];
-    const colours = this.colours;
-    const pens = this.pens;
-    const perByte = 8 / bpp;
-    const width = bpp * (80 / bytes);       // screen pixels per ULA pixel
-    let x = base;
-    for (let hpos = 0; hpos < bytes; hpos++) {
-      let a = addr + hpos * 8;
-      if (a & 0x8000) a -= wrap;
-      let data = ram[a & 0x7FFF];
-      for (let p = 0; p < perByte; p++) {
-        let pen: number;
-        if (bpp === 1) pen = (data >> 4) & 8;
-        else if (bpp === 2) pen = ((data >> 4) & 8) | ((data >> 2) & 2);
-        else pen = ((data >> 4) & 8) | ((data >> 3) & 4) | ((data >> 2) & 2) | ((data >> 1) & 1);
-        const c = colours[pens[pen]];
-        for (let i = 0; i < width; i++) out[x++] = c;
-        data <<= 1;
-      }
+    const ink = this.ink;
+    const bytePens = MODE_BYTE_PENS[mode];
+    const size = MODE_SIZE[mode];
+    // A byte is 8 buffer pixels wide in modes 0-3 and 16 in modes 4-6.
+    const wide = mode < 4 ? 0 : 1;
+    for (let x = from; x < to; x += 8) {
+      let a = addr + ((x >> (3 + wide)) << 3);
+      if (a >= 0x8000) a -= size;
+      const base = ram[a] << 3;
+      const first = wide ? x & 8 : 0;
+      for (let i = 0; i < 8; i++) out[at++] = ink[bytePens[base + ((first + i) >> wide)]];
     }
   }
 
