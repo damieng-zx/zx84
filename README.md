@@ -140,28 +140,102 @@ ZX84 is written in TypeScript with SolidJS and Vite, and runs entirely in the br
 
 ## License
 
-[MIT](LICENSE), apart from the third-party work listed in [THIRD_PARTY.md](./THIRD_PARTY.md). The app shows the same notices under **Licences** in its menu.
+[MIT](LICENSE), apart from the third-party work listed in [THIRD_PARTY.md](./THIRD_PARTY.md). The app shows the same notices, with the thanks below, under **Credits and licences** in its menu.
 
 The emulated machines, their names and associated trademarks, and their ROMs are copyright of their respective owners. The ROMs are not included in this repository and are not covered by the MIT licence.
 
 ## Acknowledgments
 
-zx84 stands on decades of work by people who documented, emulated and preserved these machines, and who have shared that work freely. Particular thanks to:
+zx84 stands on decades of work by people who documented, emulated and preserved these machines, and who have shared that work freely. Third-party code and data used in zx84, with their licences, are listed in [THIRD_PARTY.md](./THIRD_PARTY.md).
+
+### Acorn
+
+- **Ben Harris**, for the Bedstead font, which carries the SAA5050 teletext glyphs.
+- **Tom Walker** and the **Atomulator** contributors, for the Acorn Atom ROM set and a clear reference for the 8255/6847 wiring.
+- The authors of **BeebEm** and **beebjit**, whose BBC Micro emulators showed how the hardware behaves.
+
+### Amstrad
+
+- **John Elliott**, for JOYCE, LibDsk and his many emulators, tools and documents on the Amstrad PCW, CPC and disk formats.
+- The **CPCWiki** and **Grimware** contributors, for their CPC hardware references.
+- The authors of **Arnold** and **Caprice32**, whose CPC emulators showed how the hardware behaves.
+- **Cliff Lawson** and **Jacob Nevins**, for their PCW references.
+
+### Apple
+
+- The **AppleWin** developers, whose emulator showed how the Disk ][ steps between tracks.
+
+### Atari
+
+- **Avery Lee**, for AltirraOS and Altirra BASIC, which the Atari models start with, and for the Altirra Hardware Reference Manual, which their colour palettes follow.
+
+### Camputers Lynx
+
+- **Robbbert** and **Nigel Barnes**, whose MAME work is the only public description of the machine.
+
+### Color Computer and Dragon
+
+- The author of [6809.org.uk](https://www.6809.org.uk/dragon/hardware.shtml), for the Dragon hardware and timing notes.
+- The **World of Dragon** contributors, for their archive of manuals and software.
+
+### Commodore
+
+- **Christian Bauer**, whose article on the MOS 6567/6569 describes the VIC-II cycle by cycle.
+
+### Enterprise
+
+- **István Varga** for ep128emu and **Thomas Harte** for Clock Signal, whose Enterprise emulation showed how EXOS behaves.
+
+### Jupiter Ace
+
+- **Curt Coder**, **Robbbert** and **Wilbert Pol**, for the Ace work in MAME.
+
+### Memotech MTX
+
+- **Andy Key**, for MEMU and the Memotech MTX community resources, including his transcription of the FDX 80-column character font used in zx84.
+
+### MSX
+
+- **The openMSX team**, whose emulator showed how the MSX and its video chips behave.
+- **Sean Young**, for notes on the TMS9918A, the SCC sound chip and the Z80.
+
+### Oric
+
+- The **Oricutron** developers, whose emulator showed how the keyboard and disk images work.
+
+### SAM Coupé
 
 - **Simon Owen**, for SimCoupe and for his many years of work on SAM Coupé emulation, documentation and tools.
+- The **World of SAM** contributors, for their archive of ROMs, software and documents.
+
+### Sinclair and Timex
+
 - **Philip Kendall** and the **Fuse and libspectrum contributors**, for Fuse, one of the most accurate and best-documented Spectrum emulators, and for the libspectrum file-format library.
-- **John Elliott**, for JOYCE, LibDsk and his many emulators, tools and documents on the Amstrad PCW, CPC and disk formats.
-- **Andy Key**, for MEMU and the Memotech MTX community resources, including his transcription of the FDX 80-column character font used in zx84.
-- **Ben Harris**, for the Bedstead font, which carries the SAA5050 teletext glyphs.
+- The authors of **EightyOne**, for their ZX81 emulator and its library of ROMs and example tapes.
+- **r-lyeh**, for the [4bit-palettes](https://github.com/r-lyeh/4bit-palettes) collection, from the Spectral emulator, which the extra Spectrum colour palettes come from.
+
+### Tatung Einstein
+
+- The authors of MAME's Einstein driver, which showed how the machine behaves.
+
+### TRS-80
+
+- The TRS-80 community, whose manuals and disk archives keep the Model I and Model III alive.
+
+### Vectrex
+
+- **Malban**, for Vide and the notes and photographs that show how the beam really draws.
+- The author of [Vectrex_EMU](https://github.com/hugonl31/Vectrex_EMU), whose test cartridges and measurements of a real Vectrex set our timing.
+
+### Every machine
+
+- **The MAME team** and the authors of HxC and the other open-source emulators and tools whose published behaviour and documentation taught us how the hardware works.
+- The many people who wrote hardware references, ROM disassemblies and technical notes.
 - **Einar Saukas** and the contributors to [ZXDB](https://github.com/zxdb/ZXDB), the open database that powers the software library. The catalogs zx84 builds from it are derived from ZXDB and are meant to stay open.
+- The communities around all of these machines, whose documentation, emulators and tools keep them alive.
+
+### The app itself
+
 - **Hyllian**, for the xBR scaling shaders.
 - **Morgan McGuire** and **Mara Gagiu**, for MMPX, and **Sp00kyFox**, for ScaleFX.
 - **Johannes Kopf** and **Dani Lischinski**, whose paper [Depixelizing Pixel Art](https://johanneskopf.de/publications/pixelart) describes the method behind Depixelize.
-- **r-lyeh**, for the [4bit-palettes](https://github.com/r-lyeh/4bit-palettes) collection, from the Spectral emulator, which the extra Spectrum colour palettes come from.
-- **The MAME team**, **the openMSX team** and the authors of Arnold, Caprice32, BeebEm, beebjit, HxC and the other open-source emulators and tools whose published behaviour and documentation taught us how the hardware works.
-- **Sean Young**, **Cliff Lawson**, **Jacob Nevins**, the **Grimware** and **CPCWiki** contributors, and the many people who wrote hardware references, ROM disassemblies and technical notes.
-- **István Varga** for ep128emu and **Thomas Harte** for Clock Signal, whose Enterprise emulation showed how Nick, Dave and EXOS behave.
-- **Tom Walker** and the **Atomulator** contributors, for the Acorn Atom ROM set and a clear reference for the 8255/6847 wiring.
-- The ZX Spectrum, CPC, PCW, Einstein, MSX, MTX, Camputers Lynx, Jupiter Ace, Acorn Atom, Enterprise, SAM Coupé and BBC Micro communities, whose documentation, emulators and tools keep these machines alive.
-
-Third-party code and data used in zx84, with their licences, are listed in [THIRD_PARTY.md](./THIRD_PARTY.md).

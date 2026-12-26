@@ -3828,7 +3828,7 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.6;
 }
 
-.licences-overlay {
+.credits-overlay {
   position: fixed;
   inset: 5vh 0;
   margin: auto;
@@ -3836,8 +3836,8 @@ input[type="range"]::-moz-range-thumb {
   height: fit-content;
   max-height: 90vh;
   box-sizing: border-box;
-  overflow-y: auto;
-  padding: 12px 20px;
+  display: flex;
+  flex-direction: column;
   background: #1a1a1a;
   border: 1px solid #444;
   box-shadow: 0 8px 32px rgba(0,0,0,0.6);
@@ -3846,36 +3846,48 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.5;
   user-select: text;
 }
-.licences-overlay h2 {
-  margin: 8px 0;
+.credits-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 20px;
+  border-bottom: 1px solid #444;
+}
+.credits-overlay h2 {
+  margin: 0;
   font-size: 1rem;
 }
-.licences-overlay h3 {
-  margin: 16px 0 4px;
+.credits-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 20px 12px;
+}
+.credits-overlay section { padding-top: 12px; }
+.credits-overlay h3 {
+  margin: 0 0 4px;
   font-size: 0.85rem;
   font-weight: 700;
 }
-.licences-overlay :is(p, pre, ul) { margin: 0 0 8px; }
-.licences-overlay ul { padding-left: 1.2em; }
-.licences-overlay details { border-top: 1px solid #333; }
-.licences-overlay details > :not(summary) { margin-left: 1.1em; }
-.licences-overlay summary {
+.credits-overlay :is(p, pre, ul) { margin: 0 0 8px; }
+.credits-overlay ul { padding-left: 1.2em; }
+.credits-overlay details { border-top: 1px solid #333; }
+.credits-overlay details > :not(summary) { margin-left: 1.1em; }
+.credits-overlay summary {
   padding: 5px 0;
   cursor: pointer;
 }
-.licences-kind {
+.credits-kind {
   float: right;
   margin-left: 1em;
   color: #aaa;
 }
-.licences-overlay a { color: inherit; }
-.licences-overlay pre {
+.credits-overlay a { color: inherit; }
+.credits-overlay pre {
   font-size: 0.72rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.licences-close {
-  float: right;
+.credits-close {
   padding: 0 6px;
   background: none;
   border: 0;

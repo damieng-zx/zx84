@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type Block, parseNotices } from '@/ui/notices.ts';
+import { registry } from '@/machines/registry.ts';
+import { type Block, CREDITS_HEADING, mergeCredits, parseNotices, parseThanks } from '@/ui/notices.ts';
 
 const BASE = 'https://example.com/blob/main/';
 
@@ -30,6 +31,44 @@ describe('parseNotices', () => {
         [{ kind: 'text', text: 'three' }],
       ] },
     ]);
+  });
+});
+
+describe('parseThanks', () => {
+  it('reads only the Acknowledgments, grouped by the headings in it', () => {
+    const readme = '## Other\r\n\r\n### Not this\r\n\r\n## Acknowledgments\r\n\r\nHello.\r\n\r\n### One\r\n\r\n- **A**, x\r\n- B\r\n\r\n### Two\r\n\r\n- C\r\n\r\n## After\r\n\r\n### Nor this\r\n';
+    const list = (...items: object[][]) => [{ kind: 'list', items }];
+    expect(parseThanks(readme, BASE)).toEqual([
+      { title: 'One', notices: [], intro: list([{ kind: 'bold', text: 'A' }, { kind: 'text', text: ', x' }], [{ kind: 'text', text: 'B' }]) },
+      { title: 'Two', notices: [], intro: list([{ kind: 'text', text: 'C' }]) },
+    ]);
+  });
+
+  it('finds none in a file without them', () => {
+    expect(parseThanks('# Title\n\n### A\n', BASE)).toEqual([]);
+  });
+});
+
+describe('mergeCredits', () => {
+  it('puts thanks and notices under one heading, thanks first, and the rest last', () => {
+    const thanks = parseNotices('## A\n\nThanks.\n\n## B\n\nMore.\n', BASE);
+    const notices = parseNotices('## Texts\n\n### T\n\n## B\n\nIntro.\n\n### N — MIT\n', BASE);
+    const text = (b: Block) => b.kind === 'text' && b.spans[0].text;
+    expect(mergeCredits(thanks, notices).map(g => [g.title, g.intro.map(text), g.notices.map(n => n.name)]))
+      .toEqual([['A', ['Thanks.'], []], ['B', ['More.', 'Intro.'], ['N']], ['Texts', [], ['T']]]);
+  });
+});
+
+describe('the credits', () => {
+  const thanks = parseThanks(readFileSync('README.md', 'utf8'), BASE);
+
+  it.each(registry.map(entry => entry.kind))('thank somebody for %s', kind => {
+    expect(thanks.find(g => g.title === CREDITS_HEADING[kind])?.intro.length).toBeGreaterThan(0);
+  });
+
+  it('use the same headings for the notices as for the thanks', () => {
+    const notices = parseNotices(readFileSync('THIRD_PARTY.md', 'utf8'), BASE).map(g => g.title);
+    expect(notices.filter(title => !thanks.some(t => t.title === title))).toEqual(['Licence texts']);
   });
 });
 

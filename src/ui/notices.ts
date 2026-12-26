@@ -1,11 +1,45 @@
 /**
- * Reads THIRD_PARTY.md for the Licences panel, so that there is one list of
- * notices and not two. It knows only the Markdown that file uses:
+ * Reads the credits panel's text from the repository's own files, so that there
+ * is one list and not two: the thanks from the README, and the notices from
+ * THIRD_PARTY.md. It knows only the Markdown those use:
  *
- *   ## Subject
+ *   ## Machine                (### under the README's Acknowledgments)
  *   ### Name — Licence
  *   paragraphs, "- " lists and ``` blocks, with `code`, **bold** and links
  */
+
+import type { MachineKind } from '@/machines/machine.ts';
+
+/** The heading each kind of machine is credited under, in both files. */
+export const CREDITS_HEADING: Readonly<Record<MachineKind, string>> = {
+  'acorn-system': 'Acorn',
+  apple1: 'Apple',
+  apple2: 'Apple',
+  atari: 'Atari',
+  atom: 'Acorn',
+  bbc: 'Acorn',
+  c128: 'Commodore',
+  c64: 'Commodore',
+  coco: 'Color Computer and Dragon',
+  cpc: 'Amstrad',
+  dragon: 'Color Computer and Dragon',
+  einstein: 'Tatung Einstein',
+  electron: 'Acorn',
+  enterprise: 'Enterprise',
+  'jupiter-ace': 'Jupiter Ace',
+  lynx: 'Camputers Lynx',
+  msx: 'MSX',
+  mtx: 'Memotech MTX',
+  oric: 'Oric',
+  pcw: 'Amstrad',
+  plus4: 'Commodore',
+  'sam-coupe': 'SAM Coupé',
+  spectrum: 'Sinclair and Timex',
+  trs80: 'TRS-80',
+  vectrex: 'Vectrex',
+  vic20: 'Commodore',
+  zx8x: 'Sinclair and Timex',
+};
 
 export type Span =
   | { kind: 'text' | 'code' | 'bold'; text: string }
@@ -98,4 +132,20 @@ export function parseNotices(markdown: string, base: string): NoticeGroup[] {
   }
   finish();
   return groups;
+}
+
+/** The README's Acknowledgments: a group of thanks for each heading in it. */
+export function parseThanks(readme: string, base: string): NoticeGroup[] {
+  const section = /^## Acknowledgments$([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(readme.replace(/\r\n/g, '\n'));
+  return section ? parseNotices(section[1].replace(/^### /gm, '## '), base) : [];
+}
+
+/** One list from the two, in the order of the thanks: under each heading its
+ *  thanks and then its notices. Headings with no thanks come last. */
+export function mergeCredits(thanks: readonly NoticeGroup[], notices: readonly NoticeGroup[]): NoticeGroup[] {
+  const merged = thanks.map(group => {
+    const own = notices.find(n => n.title === group.title);
+    return own ? { title: group.title, intro: [...group.intro, ...own.intro], notices: own.notices } : group;
+  });
+  return [...merged, ...notices.filter(n => !thanks.some(t => t.title === n.title))];
 }

@@ -30,7 +30,7 @@ import { TapePane } from '@/ui/panes/TapePane.tsx';
 import { DisassemblyPane } from '@/ui/panes/DisassemblyPane.tsx';
 import { TextPane } from '@/ui/panes/TextPane.tsx';
 import { ChangelogOverlay, toggleChangelog } from '@/ui/panes/ChangelogPane.tsx';
-import { LicencesOverlay } from '@/ui/panes/LicencesOverlay.tsx';
+import { CreditsOverlay } from '@/ui/panes/CreditsOverlay.tsx';
 import { MemoryPane } from '@/ui/panes/MemoryPane.tsx';
 import { PeripheralsPane } from '@/ui/panes/PeripheralsPane.tsx';
 
@@ -214,7 +214,7 @@ export function App() {
             <span class="logo-stripe" />
           </h1>
           <ChangelogOverlay />
-          <LicencesOverlay />
+          <CreditsOverlay />
         </div>
       }>
         {leftPanes()}
