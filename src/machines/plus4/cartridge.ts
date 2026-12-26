@@ -4,7 +4,7 @@
  *
  * The files come two ways:
  *
- *  - VICE's `.crt`: a "C64 CARTRIDGE " header then CHIP packets. The header's
+ *  - A `.crt`: a "C64 CARTRIDGE " header then CHIP packets. The header's
  *    hardware type names the board:
  *
  *      0  a plain ROM: bank 0 is the low 16K, bank 1 the high 16K
@@ -32,49 +32,62 @@ export interface Plus4CartSource {
   readHigh(addr: number): number;
 }
 
+const BANK = 0x4000;
+
+/** The register that picks the bank on each banked board. Each is one address,
+ *  fully decoded, and holds the whole byte written to it. */
+const BANK_REGISTER: Readonly<Record<Plus4CartType, number | null>> = {
+  normal: null, magic: 0xFDFE, multi: 0xFDA0, jacint: 0xFE00,
+};
+
 /**
- * One cartridge's ROM and its bank register. `normal` reads the two 16K banks
- * directly; the banked boards map 16K windows of a larger image.
+ * One cartridge's ROM and its bank register.
+ *
+ * On a banked board the register is a latch that drives the ROM's address lines
+ * from A14 up, while the expansion port supplies A0-A13. A ROM has no use for
+ * the bits above its top address line, so its banks repeat through the numbers
+ * past its last one. The magic cart and the JACINT have one ROM on the port's
+ * C1 LOW select ($8000). The multi cart's banks are 32K: a second ROM, on
+ * C1 HIGH ($C000), takes the same bank number, and follows the first in `rom`.
+ *
+ * The magic cart's board is described at https://github.com/msolajic/c264-magic-cart.
  */
 export class Plus4CartridgeMapper implements Plus4CartSource {
-  /** The bank the board's register selects (power-on 0). */
-  bank = 0;
+  private selected = 0;
 
   constructor(
     readonly type: Plus4CartType,
     /** The whole image for a banked board, empty for a plain one. */
     readonly rom: Uint8Array,
-    /** The plain board's two banks. */
-    readonly low: Uint8Array | null,
-    readonly high: Uint8Array | null,
-  ) {}
+    /** The 16K in each window, or null where no ROM answers. A plain board's
+     *  stay as they are given; a banked board's follow its register. */
+    private low: Uint8Array | null,
+    private high: Uint8Array | null,
+  ) { this.select(0); }
 
-  reset(): void { this.bank = 0; }
+  /** The byte in the bank register (power-on 0). */
+  get bank(): number { return this.selected; }
 
-  readLow(addr: number): number {
-    if (this.type === 'normal') return this.low ? this.low[addr & 0x3FFF] : 0xFF;
-    if (this.type === 'multi') {
-      const half = this.rom.length >> 1;
-      return this.rom[(((addr & 0x3FFF) + this.bank * 0x4000) & (half - 1))];
-    }
-    return this.rom[(((addr & 0x3FFF) + this.bank * 0x4000) & (this.rom.length - 1))];
+  select(bank: number): void {
+    this.selected = bank;
+    if (this.type === 'normal') return;
+    const chip = this.type === 'multi' ? this.rom.length / 2 : this.rom.length;
+    const start = (bank * BANK) % chip;
+    this.low = this.rom.subarray(start, start + BANK);
+    this.high = this.type === 'multi' ? this.rom.subarray(chip + start, chip + start + BANK) : null;
   }
 
-  readHigh(addr: number): number {
-    if (this.type === 'normal') return this.high ? this.high[addr & 0x3FFF] : 0xFF;
-    if (this.type === 'multi') {
-      const half = this.rom.length >> 1;
-      return this.rom[half + (((addr & 0x3FFF) + this.bank * 0x4000) & (half - 1))];
-    }
-    return 0xFF;   // magic cart and JACINT answer only in the low half
-  }
+  reset(): void { this.select(0); }
 
-  /** The board's bank register, where it has one. */
+  readLow(addr: number): number { return this.low ? this.low[addr & 0x3FFF] : 0xFF; }
+
+  readHigh(addr: number): number { return this.high ? this.high[addr & 0x3FFF] : 0xFF; }
+
+  /** A write to the board's bank register, where it has one. */
   writeRegister(addr: number, value: number): boolean {
-    if (this.type === 'jacint' && addr === 0xFE00) { this.bank = value; return true; }
-    if (this.type === 'magic' && addr === 0xFDFE) { this.bank = value; return true; }
-    if (this.type === 'multi' && addr === 0xFDA0) { this.bank = value; return true; }
-    return false;
+    if (addr !== BANK_REGISTER[this.type]) return false;
+    this.select(value);
+    return true;
   }
 }
 
@@ -93,14 +106,12 @@ export function makePlus4Cartridge(
   rom: Uint8Array, bank = 0,
 ): Plus4Cartridge {
   const mapper = new Plus4CartridgeMapper(type, rom, low, high);
-  mapper.bank = bank;
+  mapper.select(bank);
   return { name, low, high, mapper };
 }
 
 /** The extensions a Plus/4 cartridge comes in. */
 export const PLUS4_CART_PATTERN = /\.(crt|bin)$/i;
-
-const BANK = 0x4000;
 
 /** Place `bytes` at CPU address `addr`, in the bank the address falls in. */
 function place(low: Uint8Array | null, high: Uint8Array | null, addr: number, bytes: Uint8Array):
