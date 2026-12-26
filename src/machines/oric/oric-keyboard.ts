@@ -4,15 +4,12 @@
  * A passive 8x8 matrix with no encoder. The ROM drives a row (0-7) out of VIA
  * port B bits 0-2 into a demultiplexer, drives a column mask out of the PSG's
  * port A (negative logic — one bit clear selects a column), and reads VIA port
- * B bit 3, where a 1 means no key is pressed at that intersection. An
+ * B bit 3, where a 1 means the key at that intersection is pressed. An
  * interrupt every hundredth of a second runs the scan, three jiffies in four.
  *
- * The layout below is MAME's `tangerine/oric.cpp` transcription of the UK
- * machine's port definitions: it is the only public source that gives both the
- * physical cell and the unshifted and shifted symbols each key produces. Cells
- * MAME leaves unused are absent (they are unwired on both machines).
- *
- * The Atmos adds one key to the Oric-1: Funct, at row 5, column 4.
+ * The ROM turns a cell into a character with two tables, which is where the
+ * layout below comes from. The Atmos adds one key to the Oric-1: Funct, at row
+ * 5, column 4.
  */
 
 import type { HostKeyEvent } from '@/machines/machine.ts';
@@ -30,92 +27,64 @@ export interface OricKeyDef {
 }
 
 /**
- * Every wired key, in physical order. `hostCode` is the browser key code that
- * presses it.
+ * What each key types: BASIC 1.1's tables at $FF78 and, with SHIFT, $FFB8 (whose
+ * letters have bit 7 set, dropped here). There is a string for each column, and
+ * a character for each row in it. The control codes are the keys that send one,
+ * and a 0 is a cell the ROM has no character for.
  */
+const TYPED = [
+  '7jmk uy8', 'nt69,ihl', '5rb;.og0', 'vf4-\x0bpe/',
+  '\0\0\0\0\0\0\0\0', '1\x1bz\0\x08\x7fa\r', 'xq2\\\n]s\0', '3dc\'\t[w=',
+] as const;
+const TYPED_WITH_SHIFT = [
+  '&JMK UY*', 'NT^(<IHL', '%RB:>OG)', 'VF$_\x0bPE?',
+  '\0\0\0\0\0\0\0\0', '!\x1bZ\0\x08\x7fA\r', 'XQ@|\n}S\0', '#DC"\t{W+',
+] as const;
+
+/** The keys with no character, all in column 4. The ROM reports them at $0209 as
+ *  $A0 + row: $A2 CTRL, $A4 and $A7 the two SHIFTs, $A5 Funct. */
+const MODIFIERS: readonly (readonly [number, string])[] = [
+  [2, 'ControlLeft'], [4, 'ShiftLeft'], [5, 'AltLeft'], [7, 'ShiftRight'],
+];
+
+/** The browser's code for the PC key that stands in for each of the Oric's,
+ *  by what the Oric's types. Letters and digits follow a rule. */
+const HOST_CODES: Readonly<Record<string, string>> = {
+  ' ': 'Space', ',': 'Comma', '.': 'Period', '/': 'Slash', ';': 'Semicolon', "'": 'Quote',
+  '-': 'Minus', '=': 'Equal', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash',
+  '\x08': 'ArrowLeft', '\t': 'ArrowRight', '\n': 'ArrowDown', '\x0b': 'ArrowUp',
+  '\r': 'Enter', '\x1b': 'Escape', '\x7f': 'Backspace',
+};
+
+function hostCode(typed: string): string {
+  if (/[a-z]/.test(typed)) return `Key${typed.toUpperCase()}`;
+  if (/[0-9]/.test(typed)) return `Digit${typed}`;
+  return HOST_CODES[typed];
+}
+
+/** The symbol a character code prints: none for a control code, and the Oric's
+ *  character set has a pound sign at $5F. */
+function symbol(typed: string): string | null {
+  if (typed < ' ' || typed === '\x7f') return null;
+  return typed === '_' ? '\u00a3' : typed;
+}
+
+/** Every wired key. `hostCode` is the browser key code that presses it. */
 export const ORIC_KEYS: readonly (OricKeyDef & { readonly hostCode: string })[] = [
-  // ── Row 0 ── 7 N 5 V right-CTRL 1 X 3
-  { hostCode: 'Digit7', cell: [0, 0], plain: '7', shifted: '&' },
-  { hostCode: 'KeyN', cell: [0, 1], plain: 'n', shifted: 'N' },
-  { hostCode: 'Digit5', cell: [0, 2], plain: '5', shifted: '%' },
-  { hostCode: 'KeyV', cell: [0, 3], plain: 'v', shifted: 'V' },
-  { hostCode: 'ControlRight', cell: [0, 4], plain: null, shifted: null },
-  { hostCode: 'Digit1', cell: [0, 5], plain: '1', shifted: '!' },
-  { hostCode: 'KeyX', cell: [0, 6], plain: 'x', shifted: 'X' },
-  { hostCode: 'Digit3', cell: [0, 7], plain: '3', shifted: '#' },
-
-  // ── Row 1 ── J T R F (unused) ESC Q D
-  { hostCode: 'KeyJ', cell: [1, 0], plain: 'j', shifted: 'J' },
-  { hostCode: 'KeyT', cell: [1, 1], plain: 't', shifted: 'T' },
-  { hostCode: 'KeyR', cell: [1, 2], plain: 'r', shifted: 'R' },
-  { hostCode: 'KeyF', cell: [1, 3], plain: 'f', shifted: 'F' },
-  { hostCode: 'Escape', cell: [1, 5], plain: null, shifted: null },
-  { hostCode: 'KeyQ', cell: [1, 6], plain: 'q', shifted: 'Q' },
-  { hostCode: 'KeyD', cell: [1, 7], plain: 'd', shifted: 'D' },
-
-  // ── Row 2 ── M 6 B 4 CTRL Z 2 C
-  { hostCode: 'KeyM', cell: [2, 0], plain: 'm', shifted: 'M' },
-  { hostCode: 'Digit6', cell: [2, 1], plain: '6', shifted: '^' },
-  { hostCode: 'KeyB', cell: [2, 2], plain: 'b', shifted: 'B' },
-  { hostCode: 'Digit4', cell: [2, 3], plain: '4', shifted: '$' },
-  { hostCode: 'ControlLeft', cell: [2, 4], plain: null, shifted: null },
-  { hostCode: 'KeyZ', cell: [2, 5], plain: 'z', shifted: 'Z' },
-  { hostCode: 'Digit2', cell: [2, 6], plain: '2', shifted: '@' },
-  { hostCode: 'KeyC', cell: [2, 7], plain: 'c', shifted: 'C' },
-
-  // ── Row 3 ── K 9 ; - (unused) (unused) \ '
-  { hostCode: 'KeyK', cell: [3, 0], plain: 'k', shifted: 'K' },
-  { hostCode: 'Digit9', cell: [3, 1], plain: '9', shifted: '(' },
-  { hostCode: 'Semicolon', cell: [3, 2], plain: ';', shifted: ':' },
-  { hostCode: 'Minus', cell: [3, 3], plain: '-', shifted: '\u00a3' },
-  { hostCode: 'Backslash', cell: [3, 6], plain: '\\', shifted: '|' },
-  { hostCode: 'Quote', cell: [3, 7], plain: "'", shifted: '"' },
-
-  // ── Row 4 ── SPACE , . up L-SHIFT left down right
-  { hostCode: 'Space', cell: [4, 0], plain: ' ', shifted: ' ' },
-  { hostCode: 'Comma', cell: [4, 1], plain: ',', shifted: '<' },
-  { hostCode: 'Period', cell: [4, 2], plain: '.', shifted: '>' },
-  { hostCode: 'ArrowUp', cell: [4, 3], plain: null, shifted: null },
-  { hostCode: 'ShiftLeft', cell: [4, 4], plain: null, shifted: null },
-  { hostCode: 'ArrowLeft', cell: [4, 5], plain: null, shifted: null },
-  { hostCode: 'ArrowDown', cell: [4, 6], plain: null, shifted: null },
-  { hostCode: 'ArrowRight', cell: [4, 7], plain: null, shifted: null },
-
-  // ── Row 5 ── U I O P FUNCT DEL ] [
-  { hostCode: 'KeyU', cell: [5, 0], plain: 'u', shifted: 'U' },
-  { hostCode: 'KeyI', cell: [5, 1], plain: 'i', shifted: 'I' },
-  { hostCode: 'KeyO', cell: [5, 2], plain: 'o', shifted: 'O' },
-  { hostCode: 'KeyP', cell: [5, 3], plain: 'p', shifted: 'P' },
-  // The Atmos's Funct key is where the Oric-1 leaves row 5 column 4 unwired.
-  { hostCode: 'AltLeft', cell: [5, 4], plain: null, shifted: null },
-  { hostCode: 'Backspace', cell: [5, 5], plain: null, shifted: null },
-  { hostCode: 'BracketRight', cell: [5, 6], plain: ']', shifted: '}' },
-  { hostCode: 'BracketLeft', cell: [5, 7], plain: '[', shifted: '{' },
-
-  // ── Row 6 ── Y H G E ALTGR A S W
-  { hostCode: 'KeyY', cell: [6, 0], plain: 'y', shifted: 'Y' },
-  { hostCode: 'KeyH', cell: [6, 1], plain: 'h', shifted: 'H' },
-  { hostCode: 'KeyG', cell: [6, 2], plain: 'g', shifted: 'G' },
-  { hostCode: 'KeyE', cell: [6, 3], plain: 'e', shifted: 'E' },
-  { hostCode: 'AltRight', cell: [6, 4], plain: null, shifted: null },
-  { hostCode: 'KeyA', cell: [6, 5], plain: 'a', shifted: 'A' },
-  { hostCode: 'KeyS', cell: [6, 6], plain: 's', shifted: 'S' },
-  { hostCode: 'KeyW', cell: [6, 7], plain: 'w', shifted: 'W' },
-
-  // ── Row 7 ── 8 L 0 / R-SHIFT RET (unwired) =
-  { hostCode: 'Digit8', cell: [7, 0], plain: '8', shifted: '*' },
-  { hostCode: 'KeyL', cell: [7, 1], plain: 'l', shifted: 'L' },
-  { hostCode: 'Digit0', cell: [7, 2], plain: '0', shifted: ')' },
-  { hostCode: 'Slash', cell: [7, 3], plain: '/', shifted: '?' },
-  { hostCode: 'ShiftRight', cell: [7, 4], plain: null, shifted: null },
-  { hostCode: 'Enter', cell: [7, 5], plain: null, shifted: null },
-  { hostCode: 'Equal', cell: [7, 7], plain: '=', shifted: '+' },
+  ...TYPED.flatMap((rows, column) => Array.from(rows, (typed, row) => ({
+    hostCode: hostCode(typed),
+    cell: [row, column] as const,
+    plain: symbol(typed),
+    shifted: symbol(TYPED_WITH_SHIFT[column][row]),
+  })).filter(key => key.hostCode !== undefined)),
+  ...MODIFIERS.map(([row, code]) => ({ hostCode: code, cell: [row, 4] as const, plain: null, shifted: null })),
 ];
 
 /** host key code -> matrix cell. */
-export const ORIC_KEY_CELLS: Record<string, OricCell> = Object.fromEntries(
-  ORIC_KEYS.map(k => [k.hostCode, k.cell]),
-);
+export const ORIC_KEY_CELLS: Record<string, OricCell> = {
+  ...Object.fromEntries(ORIC_KEYS.map(k => [k.hostCode, k.cell])),
+  ControlRight: [2, 4],     // the Oric has only the one CTRL
+};
 
 /** Printable character -> the key that types it and whether SHIFT is needed.
  *  Routing by the produced character lets a PC user type the Oric's own shifted

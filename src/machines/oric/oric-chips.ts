@@ -52,7 +52,7 @@ export function oricChips(m: OricMachine): readonly ChipSection[] {
         const cb2 = (via.pcr >> 5) & 7;
         lines.push(
           `CA2 ${PCR_MODE[ca2]}   CB2 ${PCR_MODE[cb2]}   CA1 ${(via.pcr & 0x01) ? 'rising' : 'falling'}`,
-          `row select ${via.orb & 0x07}   sense ${(via.portBInput & 0x08) ? 'no key' : 'key'}`,
+          `row select ${via.orb & 0x07}   sense ${(via.portBInput & 0x08) ? 'key' : 'no key'}`,
         );
         return lines.join('\n');
       },
