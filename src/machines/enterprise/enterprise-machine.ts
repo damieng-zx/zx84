@@ -31,7 +31,7 @@ import type {
 } from '@/machines/machine.ts';
 import {
   CARTRIDGE_MAX_SIZE, EP_CPU_CLOCK, EP_MAX_DRIVES, EP_FRAME_HEIGHT, EP_FRAME_WIDTH, EP_LINES_PER_FRAME,
-  EP_SEGMENT_SIZE, EP_T_PER_FRAME, EP_T_PER_LINE, EP_VSYNC_TO_FIRST_LINE, EXDOS_MAX_SIZE,
+  EP_SEGMENT_SIZE, EP_T_PER_FRAME, EP_T_PER_LINE, EP_VSYNC_TO_FIRST_LINE, EXDOS_MAX_SIZE, EXDOS_SEGMENTS,
   EXOS_MAX_SIZE, EXTENSION_MAX_SIZE, EXTENSION_SOCKETS, NICK_CLOCKS_PER_T, NICK_FIRST_VISIBLE_SLOT, SEG_CARTRIDGE,
   SEG_EXDOS, SEG_EXOS, SEG_EXTENSION, SEG_HOSTFS,
 } from './constants.ts';
@@ -132,9 +132,8 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
   /**
    * Run flat out while the typer is starting a program (the "turbo while
    * loading" setting). Booting is slow on this machine: EXOS tests its RAM,
-   * and with the EXDOS card fitted and drive A: empty, EXDOS waits out its
-   * read timeout several times over — a WD1770 with no disk never sees an
-   * index pulse — some sixteen seconds before BASIC.
+   * and with the EXDOS card fitted and drive A: empty, EXDOS waits out a read
+   * timeout: a WD1770 with no disk never sees an index pulse.
    */
   bootTurbo = true;
 
@@ -226,7 +225,7 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
   }
 
   setExdosFitted(on: boolean): void {
-    if (on && !this.exdos) this.exdos = new ExdosCard();
+    if (on && !this.exdos) this.exdos = new ExdosCard(() => this.cpu.tStates);
     if (!on) this.exdos = null;
     if (this.exdos) {
       const connected = this.exdos.fdc.connected;
@@ -240,9 +239,18 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
     this.pageExdosRom();
   }
 
-  /** The EXDOS ROM is in the segment space while the card is fitted. */
+  /** Segments in the card's ROM chip: one for a 16K ROM, two for a 32K one. */
+  get exdosRomSegments(): number {
+    return this.exdosRom && this.exdosRom.length > EP_SEGMENT_SIZE ? 2 : 1;
+  }
+
+  /** The EXDOS ROM is in the segment space while the card is fitted, over and
+   *  over through the segments the card answers at. */
   private pageExdosRom(): void {
-    this.memory.loadRom(SEG_EXDOS, this.exdos ? this.exdosRom : null, EXDOS_MAX_SIZE / EP_SEGMENT_SIZE);
+    const step = this.exdosRomSegments;
+    for (let i = 0; i < EXDOS_SEGMENTS; i += step) {
+      this.memory.loadRom(SEG_EXDOS + i, this.exdos ? this.exdosRom : null, step);
+    }
   }
 
   /**
@@ -395,7 +403,8 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
 
   /** CRC-32 of each ROM a state was saved under (0 for an empty socket). */
   stateRomCrcs(): number[] {
-    return STATE_ROMS.map(([first, count]) => {
+    return STATE_ROMS.map(([first, size]) => {
+      const count = first === SEG_EXDOS ? this.exdosRomSegments : size;
       const parts: Uint8Array[] = [];
       for (let i = 0; i < count; i++) {
         const seg = first + i;
@@ -615,7 +624,7 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
       if (++this.frameRow > EP_LINES_PER_FRAME * 2) this.frameRow = 0;
     }
 
-    this.exdos?.fdc.tickFrame();
+    this.exdos?.tickFrame();
     if (this.display) this.display.updateTexture(this._pixels);
   }
 }

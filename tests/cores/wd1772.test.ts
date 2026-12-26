@@ -323,3 +323,54 @@ describe('WD1772 has no side compare', () => {
     expect(wd.readStatus() & ST_RNF).toBe(0);
   });
 });
+
+// WD1770/1772 data sheet: status bit 7 reflects the MOTOR ON output, which
+// goes off after nine idle revolutions (1.8 s at 300 rpm, 90 frames of 50 Hz).
+describe('WD1772 MOTOR ON', () => {
+  it('stays on for nine idle revolutions, and status bit 7 follows it off', () => {
+    const wd = wd1772();
+    wd.insertDisk(makeImage(), 0);
+    wd.writeCommand(CMD_RESTORE);
+    for (let f = 0; f < 89; f++) wd.tickFrame();
+    expect(wd.readStatus() & ST_MOTORON).toBe(ST_MOTORON);
+    for (let f = 0; f < 2; f++) wd.tickFrame();
+    expect(wd.debugState().status & ST_MOTORON).toBe(0);
+    expect(wd.readStatus() & ST_MOTORON).toBe(0);
+  });
+});
+
+describe('WD1772 with no drive selected', () => {
+  it('moves no head, sees no track 0 and reads and writes nothing', () => {
+    const wd = wd1772();
+    const image = makeImage();
+    wd.insertDisk(image, 0);
+    wd.writeData(5); wd.writeCommand(CMD_SEEK);
+    wd.driveSelected = false;
+    wd.writeCommand(CMD_RESTORE);
+    expect(wd.readStatus() & (ST_TRACK0 | ST_RNF)).toBe(ST_RNF);   // seek error
+    expect(wd.getUnitTrack(0)).toBe(5);
+    wd.driveSelected = true;
+    wd.writeCommand(CMD_RESTORE);
+    wd.driveSelected = false;
+    wd.writeSectorReg(1);
+    for (const cmd of [CMD_READ, CMD_WRITE]) {
+      wd.writeCommand(cmd);
+      expect(wd.readStatus() & (ST_RNF | ST_DRQ | ST_BUSY)).toBe(ST_RNF);
+    }
+    expect(image.tracks[0][0]!.sectors[0].data[0]).toBe(0xAB);
+  });
+});
+
+describe('WD1772 WRITE PROTECT input', () => {
+  it('is active for an empty drive only when the drives report it so', () => {
+    for (const emptyProtected of [false, true]) {
+      const wd = wd1772();
+      wd.emptyProtected = emptyProtected;
+      wd.writeCommand(CMD_RESTORE);
+      expect(wd.readStatus() & ST_WRITEPROT).toBe(emptyProtected ? ST_WRITEPROT : 0);
+      wd.insertDisk(makeImage(), 0);
+      wd.writeCommand(CMD_RESTORE);
+      expect(wd.readStatus() & ST_WRITEPROT).toBe(0);
+    }
+  });
+});

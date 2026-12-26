@@ -202,6 +202,8 @@ describe('Enterprise .epstate', () => {
       // Drive A:, side 0, track 0: READ SECTOR 2, take 100 bytes.
       out(src, 0x18, 0x01);
       out(src, 0x11, 0); out(src, 0x12, 2); out(src, 0x10, 0x80);
+      // The motor starts and the disk comes up to speed: a few seconds at most.
+      for (let f = 0; f < 200 && src.exdos!.waitingCommand >= 0; f++) { src.cpu.tStates += 80000; src.exdos!.tickFrame(); }
       for (let i = 0; i < 100; i++) inp(src, 0x13);
       const file = await src.services.snapshots.save('.epstate');
 

@@ -26,7 +26,7 @@ function machine(count?: number): EnterpriseMachine {
 
 function typeI(m: EnterpriseMachine, unit: number, cmd: number): number {
   const fdc = m.exdos!.fdc;
-  fdc.selectDrive(unit);
+  m.exdos!.writeControl(1 << unit);
   fdc.writeCommand(cmd);
   let s = fdc.readStatus();
   for (let i = 0; i < 16 && (s & ST_BUSY); i++) s = fdc.readStatus();
@@ -103,8 +103,7 @@ describe('Enterprise drive count', () => {
     expect(res.ok).toBe(true);
     expect(m.services.disks.drives[1].loaded).toBe(true);
     const fdc = m.exdos!.fdc;
-    fdc.selectDrive(1);
-    fdc.setSide(0);
+    m.exdos!.writeControl(0x02);
     fdc.writeSectorReg(1);
     fdc.writeCommand(0x80);
     // A FAT boot sector opens with the x86 short jump EB xx 90.
