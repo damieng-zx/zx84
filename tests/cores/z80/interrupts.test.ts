@@ -346,3 +346,158 @@ describe('Z80 — RETI bus notification (onReti)', () => {
     });
   }
 });
+
+describe('Z80 — RETN/RETI that turns interrupts back on delays INT', () => {
+  // Like EI, a RETN or RETI that changes IFF1 from 0 to 1 lets one more
+  // instruction run before a waiting INT is taken. All eight ED x5/xD opcodes
+  // do it. Reference: redcode/Z80 wiki, "Interrupts"; also seen in a
+  // switch-level simulation of the NMOS chip.
+  const returned = (op: number, iff1: boolean, iff2: boolean) => {
+    const h = newCpu();
+    load(h.mem, 0, 0xED, op);
+    load(h.mem, 0xC000, 0x00, 0x90); // return address 0x9000, where memory is NOPs
+    h.cpu.sp = 0xC000;
+    h.cpu.im = 1;
+    h.cpu.iff1 = iff1; h.cpu.iff2 = iff2;
+    step(h);
+    return h;
+  };
+
+  for (const op of [0x45, 0x4D, 0x55, 0x5D, 0x65, 0x6D, 0x75, 0x7D]) {
+    it(`ED ${op.toString(16).toUpperCase()} from an NMI handler: INT waits for one instruction`, () => {
+      const h = returned(op, false, true);
+      expect(h.cpu.interrupt()).toBe(0);
+      step(h);
+      expect(h.cpu.interrupt()).toBe(13);
+      expect([h.mem[0xC001], h.mem[0xC000]]).toEqual([0x90, 0x01]); // after the NOP at 0x9000
+    });
+  }
+
+  it('INT is taken straight away when interrupts were already on', () => {
+    expect(returned(0x4D, true, true).cpu.interrupt()).toBe(13);
+  });
+
+  it('interrupts stay off when IFF2 = 0', () => {
+    const h = returned(0x45, false, false);
+    step(h);
+    expect(h.cpu.interrupt()).toBe(0);
+  });
+});
+
+describe('Z80 — bus activity of the acknowledge cycles', () => {
+  // NMI: a normal opcode read at PC whose byte is thrown away, one internal
+  // T-state, then the push (Zilog UM0080, "Non-Maskable Interrupt Response").
+  it('NMI reads the opcode at PC, discards it and leaves PC on the stack', () => {
+    const h = newCpu();
+    load(h.mem, 0x8000, 0x3C); // INC A, which must not run
+    h.cpu.pc = 0x8000; h.cpu.sp = 0xC010;
+    const reads: [number, number][] = [];
+    const read = h.cpu.read8;
+    h.cpu.read8 = (a) => { reads.push([a, h.cpu.tStates]); return read(a); };
+    h.cpu.nmi();
+    expect(reads).toEqual([[0x8000, 0]]);
+    expect(h.cpu.a).toBe(0);
+    expect([h.mem[0xC00F], h.mem[0xC00E]]).toEqual([0x80, 0x00]);
+    expect(h.cpu.tStates).toBe(11);
+    expect(h.cpu.fetches).toBe(0); // not an instruction fetch
+  });
+
+  // The T-state between the acknowledge and the push holds I:R, as refresh did.
+  for (const [name, im, at] of [['NMI', 1, 4], ['INT in IM 0', 0, 6], ['INT in IM 1', 1, 6], ['INT in IM 2', 2, 6]] as const) {
+    it(`${name} spends T+${at} inside the CPU with I:R on the bus`, () => {
+      const h = newCpu();
+      h.cpu.im = im; h.cpu.iff1 = true; h.cpu.sp = 0xC010;
+      h.cpu.i = 0x40; h.cpu.r = 0x7F;
+      const probes: [number, number][] = [];
+      h.cpu.contend = (a) => { probes.push([a, h.cpu.tStates]); };
+      if (name === 'NMI') h.cpu.nmi(); else h.cpu.interrupt();
+      expect(probes).toEqual([[0x407F, at]]);
+    });
+  }
+});
+
+describe('Z80 — IM 0 runs the instruction on the data bus', () => {
+  // Zilog UM0080: in mode 0 the interrupting device supplies any instruction,
+  // which takes two clocks longer than usual. PC stands still for the whole
+  // instruction, and a prefix is followed by another acknowledge (redcode/Z80
+  // wiki, "Interrupts", mode 0; a simulation of the NMOS chip does the same).
+  const taken = (bus: number, ...atPc: number[]) => {
+    const h = newCpu();
+    load(h.mem, 0x8000, ...atPc);
+    h.cpu.pc = 0x8000; h.cpu.sp = 0xC010;
+    h.cpu.im = 0; h.cpu.iff1 = h.cpu.iff2 = true;
+    const t = h.cpu.interruptWithVector(bus);
+    expect(h.cpu.tStates).toBe(t);
+    return { ...h, t };
+  };
+
+  it('RST 10h goes to 0010h in 13 T-states', () => {
+    const { cpu, mem, t } = taken(0xD7);
+    expect(cpu.pc).toBe(0x0010);
+    expect([mem[0xC00F], mem[0xC00E]]).toEqual([0x80, 0x00]);
+    expect(t).toBe(13);
+  });
+
+  it('INC A runs in 6 T-states and pushes nothing', () => {
+    const { cpu, t } = taken(0x3C);
+    expect([cpu.a, cpu.pc, cpu.sp, t]).toEqual([1, 0x8000, 0xC010, 6]);
+    expect(cpu.iff1).toBe(false);
+  });
+
+  it('CALL reads both address bytes at PC and returns to it', () => {
+    const { cpu, mem, t } = taken(0xCD, 0x34, 0x12);
+    expect(cpu.pc).toBe(0x3434);
+    expect([mem[0xC00F], mem[0xC00E]]).toEqual([0x80, 0x00]);
+    expect(t).toBe(19);
+  });
+
+  it('JR counts from PC, not from past its offset', () => {
+    const { cpu, t } = taken(0x18, 0x10);
+    expect([cpu.pc, t]).toEqual([0x8010, 14]);
+  });
+
+  it('LD A,(nn) reads its data normally once the operands are in', () => {
+    const { cpu } = taken(0x3A, 0x80, 0x55); // nn = 8080
+    expect([cpu.pc, cpu.a]).toEqual([0x8000, 0x00]);
+    expect(cpu.memptr).toBe(0x8081);
+  });
+
+  it('a prefix is followed by a second acknowledge, which finds the bus idle', () => {
+    // DD, then FF: RST 38h. Two 6T acknowledges, 1T internal, two pushes.
+    const { cpu, mem, t } = taken(0xDD, 0x23);
+    expect([cpu.pc, t]).toEqual([0x0038, 19]);
+    expect([mem[0xC00F], mem[0xC00E]]).toEqual([0x80, 0x00]);
+    expect(cpu.r).toBe(2);
+  });
+
+  it('memory reads go back to normal afterwards', () => {
+    const h = taken(0x3E, 0x12); // LD A,n
+    expect(h.cpu.a).toBe(0x12);
+    load(h.mem, 0x8000, 0x3E, 0x34);
+    step(h);
+    expect([h.cpu.a, h.cpu.pc]).toEqual([0x34, 0x8002]);
+  });
+
+  it('EI on the bus turns interrupts back on after one instruction', () => {
+    const h = taken(0xFB);
+    expect(h.cpu.interrupt()).toBe(0);
+    step(h);
+    expect(h.cpu.interrupt()).toBe(13);
+  });
+
+  it('a wait state per M1 lengthens the acknowledge once', () => {
+    const h = newCpu();
+    h.cpu.m1WaitStates = 1;
+    h.cpu.im = 0; h.cpu.iff1 = true;
+    expect(h.cpu.interruptWithVector(0x00)).toBe(7);
+  });
+
+  it('a byte supplied in IM 1 is not left over for a later interrupt', () => {
+    const h = newCpu();
+    h.cpu.im = 1; h.cpu.iff1 = true;
+    h.cpu.interruptWithVector(0xD7);
+    h.cpu.im = 0; h.cpu.iff1 = true;
+    h.cpu.interrupt(); // idle bus: FF
+    expect(h.cpu.pc).toBe(0x0038);
+  });
+});

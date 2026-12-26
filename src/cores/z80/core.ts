@@ -61,7 +61,8 @@ export class Z80 {
   iff2 = false;
   im = 1;
   halted = false;
-  /** EI delay: interrupts suppressed for one instruction after EI. */
+  /** INT is suppressed for one instruction after EI, and after a RETN or RETI
+   *  that turns IFF1 back on. */
   eiDelay = false;
   /** Set by LD A,I / LD A,R; cleared before every instruction. NMOS quirk:
    *  if a maskable interrupt is accepted straight after either one, the P/V
@@ -107,10 +108,16 @@ export class Z80 {
    *  `contend` to a no-op and back without losing the accurate impl. */
   _contendAccurate: (addr: number) => void = () => {};
 
-  /** I/R register pair (address placed on bus during internal processing cycles). */
+  /** I/R register pair, as LD A,I and LD A,R would read it. */
   get ir(): number { return (this.i << 8) | this.r; }
 
-  /** Vector byte for next IM 2 interrupt (0xFF = standard frame interrupt) */
+  /** The address the last M1 cycle put out for refresh: I:R from before R was
+   *  stepped. It stays on the bus through the internal T-states that follow an
+   *  M1, so those probe contention here and not at `ir`. */
+  get refreshAddress(): number { return (this.i << 8) | (this.r & 0x80) | ((this.r - 1) & 0x7F); }
+
+  /** Data-bus byte for the next interrupt acknowledge: the vector in IM 2, the
+   *  instruction in IM 0 (0xFF = idle bus, the standard frame interrupt). */
   _pendingVector = 0xFF;
 
   // Flag constants
@@ -181,13 +188,13 @@ export class Z80 {
   read16(addr: number): number {
     const lo = this.read8(addr);
     this.tStates += 3;  // 3T between consecutive memory reads
-    return lo | (this.read8(addr + 1) << 8);
+    return lo | (this.read8((addr + 1) & 0xFFFF) << 8);
   }
 
   write16(addr: number, val: number): void {
     this.write8(addr, val & 0xFF);
     this.tStates += 3;  // 3T between consecutive memory writes
-    this.write8(addr + 1, (val >> 8) & 0xFF);
+    this.write8((addr + 1) & 0xFFFF, (val >> 8) & 0xFF);
   }
 
   push16(val: number): void {
@@ -256,52 +263,40 @@ export class Z80 {
     // was taken, rather than seeing a non-flag-touching step in between.
     this._prevQ = this._qReg;
     this._qReg = 0;
-    // The acknowledge is an M1 cycle (M1 + IORQ), so board WAIT logic keyed
-    // on /M1 (e.g. MSX's +1T) stretches it just like an opcode fetch.
+    // The bus byte belongs to this acknowledge only, whichever mode uses it.
+    const bus = this._pendingVector & 0xFF;
+    this._pendingVector = 0xFF;
+    // The acknowledge is an M1 cycle (M1 + IORQ) with two automatic waits, 6T,
+    // so board WAIT logic keyed on /M1 (e.g. MSX's +1T) stretches it just like
+    // an opcode fetch.
     const w = this.m1WaitStates;
+    const start = this.tStates;
+    this.tStates += 6 + w;
 
-    switch (this.im) {
-      case 0:
-        // IM 0: RST 38h on Spectrum. 13T: ack(7T), push@T+7/T+10
-        this.tStates += 7 + w;
-        this.push16(this.pc);
-        this.memptr = this.pc = 0x0038;
-        this.tStates += 3;
-        return 13 + w;
-
-      case 1:
-        // IM 1: RST 38h. 13T: ack(7T), push@T+7/T+10
-        this.tStates += 7 + w;
-        this.push16(this.pc);
-        this.memptr = this.pc = 0x0038;
-        this.tStates += 3;
-        return 13 + w;
-
-      case 2: {
-        // IM 2: vectored interrupt. 19T: ack(7T), push@T+7/T+10, read@T+13/T+16
-        // Real Z80 pushes PC first, then reads the vector table.
-        // Standard frame interrupt puts 0xFF on the bus; peripheral interrupts
-        // supply their own vector byte via interruptWithVector().
-        const vectorAddr = ((this.i << 8) | (this._pendingVector & 0xFF)) & 0xFFFF;
-        this._pendingVector = 0xFF;
-        this.tStates += 7 + w;
-        this.push16(this.pc);
-        this.tStates += 3;
-        this.memptr = this.pc = this.read16(vectorAddr);
-        this.tStates += 3;
-        return 19 + w;
-      }
-
-      default:
-        this.tStates += 7 + w;
-        this.push16(this.pc);
-        this.memptr = this.pc = 0x0038;
-        this.tStates += 3;
-        return 13 + w;
+    if (this.im === 0) {
+      // IM 0: the acknowledge is the opcode fetch of whatever instruction is on
+      // the bus. An idle bus is RST 38h: 13T.
+      this.executeIm0(bus);
+      return this.tStates - start;
     }
+
+    // IM 1 and IM 2 push PC like RST: 1T internal, pushes at T+7 and T+10.
+    this.contend(this.refreshAddress); this.tStates += 1;
+    this.push16(this.pc);
+    this.tStates += 3;
+    if (this.im !== 2) {
+      // IM 1: to 0038h, 13T.
+      this.memptr = this.pc = 0x0038;
+      return 13 + w;
+    }
+    // IM 2: through the table at I:vector, 19T, reads at T+13 and T+16.
+    this.memptr = this.pc = this.read16((this.i << 8) | bus);
+    this.tStates += 3;
+    return 19 + w;
   }
 
-  /** Non-maskable interrupt: pushes PC, jumps to 0x0066.
+  /** Non-maskable interrupt: reads the opcode at PC and discards it, pushes
+   *  PC, jumps to 0x0066.
    *  IFF1 is cleared (disabling maskable interrupts); IFF2 is left
    *  untouched, so RETN can restore IFF1 from IFF2. Takes 11 T-states. */
   nmi(): void {
@@ -324,16 +319,21 @@ export class Z80 {
     // whatever ran before the NMI.
     this._prevQ = this._qReg;
     this._qReg = 0;
-    this.tStates += 5 + this.m1WaitStates;  // NMI acknowledge: 5T (an M1 cycle) + board M1 waits
-    this.push16(this.pc);    // push PC: 2×3T (inside push16's write16)
+    // The acknowledge is a normal opcode read (contention, waits and all)
+    // whose byte the CPU ignores: 4T + board M1 waits, then 1T internal.
+    this.read8(this.pc);
+    this.tStates += 4 + this.m1WaitStates;
+    this.contend(this.refreshAddress); this.tStates += 1;
+    this.push16(this.pc);    // push PC: 2×3T
     this.memptr = this.pc = 0x0066;
     this.tStates += 3;       // total = 5 + 3 + 3 = 11T
     if (this.onInterrupt !== null) this.onInterrupt(this.pc, true);
   }
 
-  /** Fire an IM 2 interrupt with a specific vector byte (for peripheral devices like Z80 PIO).
-   *  The full data-bus byte forms the table index — the Z80 does not force bit 0
-   *  low; Zilog peripherals just happen to supply even vectors. */
+  /** Interrupt with a specific byte on the data bus (for peripheral devices like Z80 PIO).
+   *  In IM 2 the whole byte forms the table index — the Z80 does not force bit 0
+   *  low; Zilog peripherals just happen to supply even vectors. In IM 0 it is
+   *  the instruction to run; IM 1 ignores it. */
   interruptWithVector(vector: number): number {
     this._pendingVector = vector & 0xFF;
     return this.interrupt();
@@ -425,8 +425,8 @@ export class Z80 {
   // --- Execute one instruction ---
   step(): void {
     // Interrupts are suppressed for exactly the one instruction following an
-    // EI — but that suppression is per-EI, not "one instruction after the
-    // first EI in a run": EI re-arms it on every execution, so EI;EI;X must
+    // EI (or a RETN/RETI that sets IFF1) — but that suppression is per-EI,
+    // not "one instruction after the first EI in a run": EI re-arms it on every execution, so EI;EI;X must
     // keep interrupts blocked through both EIs and only accept one after X.
     // Modelled by resetting the flag before every instruction (including a
     // HALT re-fetch) and letting EI's own opcode handler set it again —
