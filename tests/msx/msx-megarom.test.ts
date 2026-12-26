@@ -1,13 +1,15 @@
 /**
  * MSX mega-ROM mappers and mapper detection.
  *
- * Bank register addresses and power-on banking follow the openMSX mapper
- * sources (RomAscii8kB, RomAscii16kB, RomKonami, RomKonamiSCC) and the MSX
- * Assembly Page / MSX wiki mapper descriptions; the detection counts follow
- * openMSX's RomFactory `LD (nnnn),A` heuristic.
+ * Bank register addresses, their mirrors and the power-on banks follow the
+ * register tables of the MSX Wiki "MegaROM Mappers" page. The cartridge header
+ * ("AB", INIT at +2, TEXT at +8) is from the MSX2 Technical Handbook, chapter 5.
+ * The detection images are short Z80 programs that switch banks the way each
+ * board's table says they must.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { MsxMemory, guessMegaRomMapper, isMegaRom } from '@/machines/msx/msx-memory.ts';
+import { MsxMemory } from '@/machines/msx/msx-memory.ts';
+import { guessMegaRomMapper, isMegaRom } from '@/machines/msx/msx-cartridge.ts';
 
 const K8 = 0x2000;
 
@@ -16,14 +18,6 @@ function megaRom(blocks = 16): Uint8Array {
   const rom = new Uint8Array(blocks * K8);
   for (let b = 0; b < blocks; b++) rom[b * K8] = b;
   return rom;
-}
-
-/** Plant `n` copies of `LD (addr),A` in the image. */
-function plantStores(rom: Uint8Array, addr: number, n: number, at: number): number {
-  for (let i = 0; i < n; i++) {
-    rom[at++] = 0x32; rom[at++] = addr & 0xFF; rom[at++] = addr >> 8;
-  }
-  return at;
 }
 
 describe('MSX mega-ROM mappers', () => {
@@ -119,53 +113,108 @@ describe('MSX mega-ROM mappers', () => {
   });
 });
 
-describe('MSX mega-ROM detection', () => {
-  it('treats >64KB images, and 64KB images headed "AB", as mega-ROMs', () => {
-    expect(isMegaRom(new Uint8Array(0x20000))).toBe(true);
-    expect(isMegaRom(new Uint8Array(0x10000))).toBe(false);
-    const headed = new Uint8Array(0x10000);
-    headed[0] = 0x41; headed[1] = 0x42;
-    expect(isMegaRom(headed)).toBe(true);
-    expect(isMegaRom(new Uint8Array(0xC000))).toBe(false);
+/** An image of `kb` KB with a header at `at` (INIT as given) and `code` at 0x100. */
+function program(kb: number, code: number[], init = 0x4100, at = 0): Uint8Array {
+  const rom = new Uint8Array(kb * 1024);
+  rom.set([0x41, 0x42, init & 0xFF, init >> 8], at);
+  rom.set(code, 0x100);
+  return rom;
+}
+
+/** LD A,bank / LD (addr),A for each pair, then RET. */
+function selects(...pairs: [addr: number, bank: number][]): number[] {
+  return [...pairs.flatMap(([a, b]) => [0x3E, b, 0x32, a & 0xFF, a >> 8]), 0xC9];
+}
+
+describe('which images need a mapper', () => {
+  it('32KB fits at 4000h-BFFFh, with or without stray bytes after it', () => {
+    expect(isMegaRom(program(32, []))).toBe(false);
+    const overlong = new Uint8Array(0x8002);
+    overlong.set(program(32, []));
+    expect(isMegaRom(overlong)).toBe(false);
   });
 
-  it('picks Konami SCC from stores to 0x9000/0xB000', () => {
-    const rom = megaRom();
-    let at = 0x100;
-    at = plantStores(rom, 0x9000, 3, at);
-    plantStores(rom, 0xB000, 3, at);
-    expect(guessMegaRomMapper(rom)).toBe('konami-scc');
+  it('48KB and 64KB starting at 4000h reach past BFFFh, so they are banked', () => {
+    expect(isMegaRom(program(48, []))).toBe(true);
+    expect(isMegaRom(program(64, []))).toBe(true);
   });
 
-  it('picks Konami from stores to 0x8000/0xA000', () => {
-    const rom = megaRom();
-    let at = 0x100;
-    at = plantStores(rom, 0x8000, 3, at);
-    plantStores(rom, 0xA000, 3, at);
-    expect(guessMegaRomMapper(rom)).toBe('konami');
+  it('48KB and 64KB with the header in the second page start at 0000h and are plain', () => {
+    expect(isMegaRom(program(48, [], 0x4100, 0x4000))).toBe(false);
+    expect(isMegaRom(program(64, [], 0x4100, 0x4000))).toBe(false);
   });
 
-  it('picks ASCII8 from stores to 0x6800/0x7800', () => {
-    const rom = megaRom();
-    let at = 0x100;
-    at = plantStores(rom, 0x6800, 3, at);
-    plantStores(rom, 0x7800, 3, at);
-    expect(guessMegaRomMapper(rom)).toBe('ascii8');
+  it('64KB whose INIT is in page 0 is plain', () => {
+    expect(isMegaRom(program(64, [], 0x0100))).toBe(false);
   });
 
-  it('picks ASCII16 from stores to 0x6000/0x77FF', () => {
-    const rom = megaRom();
-    let at = 0x100;
-    at = plantStores(rom, 0x6000, 3, at);
-    plantStores(rom, 0x77FF, 3, at);
-    expect(guessMegaRomMapper(rom)).toBe('ascii16');
+  it('nothing over 64KB fits the address space', () => {
+    expect(isMegaRom(new Uint8Array(0x12000))).toBe(true);
+  });
+});
+
+describe('which board a mega-ROM needs', () => {
+  it('ASCII8: 6800h and 7800h are registers on no other board but Konami, which is written at 8000h', () => {
+    expect(guessMegaRomMapper(program(128, selects([0x6000, 1], [0x6800, 2], [0x7000, 3], [0x7800, 4])))).toBe('ascii8');
   });
 
-  it('applies the guessed mapper on insert', () => {
-    const rom = megaRom();
-    plantStores(rom, 0x9000, 4, 0x100);
-    const mem = new MsxMemory();
-    mem.insertCartridge(rom);
-    expect(mem.cartridgeMapper).toBe('konami-scc');
+  it('ASCII16: only 6000h and 7000h', () => {
+    expect(guessMegaRomMapper(program(128, selects([0x6000, 1], [0x7000, 2])))).toBe('ascii16');
+  });
+
+  it('Konami: 6000h, 8000h and A000h', () => {
+    expect(guessMegaRomMapper(program(128, selects([0x6000, 4], [0x8000, 5], [0xA000, 6])))).toBe('konami');
+  });
+
+  it('Konami SCC: 5000h, 7000h, 9000h and B000h', () => {
+    expect(guessMegaRomMapper(program(128, selects([0x5000, 1], [0x7000, 4], [0x9000, 5], [0xB000, 6])))).toBe('konami-scc');
+  });
+
+  it('counts 3Fh at 9000h, which switches the SCC in, on a ROM with only 16 banks', () => {
+    expect(guessMegaRomMapper(program(128, selects([0x9000, 0x3F])))).toBe('konami-scc');
+  });
+
+  it('knows the mirrors: 60FFh/68FFh/70FFh/78FFh are the ASCII8 registers', () => {
+    expect(guessMegaRomMapper(program(128, selects([0x60FF, 1], [0x68FF, 2], [0x70FF, 3], [0x78FF, 4])))).toBe('ascii8');
+  });
+
+  it('knows the mirrors: 67FFh and 77FFh are the ASCII16 registers', () => {
+    expect(guessMegaRomMapper(program(128, selects([0x67FF, 1], [0x77FF, 2])))).toBe('ascii16');
+  });
+
+  it('follows LD HL,nn / LD (HL),n and INC A', () => {
+    expect(guessMegaRomMapper(program(128, [
+      0x21, 0x00, 0x80, 0x36, 0x05,               // LD HL,8000h / LD (HL),5
+      0x3E, 0x06, 0x3C, 0x32, 0x00, 0xA0, 0xC9,   // LD A,6 / INC A / LD (A000h),A
+    ]))).toBe('konami');
+  });
+
+  it('ignores a value the ROM has no bank for', () => {
+    // 128KB is 16 banks of 8KB: C8h at A000h cannot be a bank number.
+    expect(guessMegaRomMapper(program(128, selects(
+      [0xA000, 0xC8], [0xA000, 0xC9], [0x8000, 0xCA], [0x6800, 2], [0x7800, 3],
+    )))).toBe('ascii8');
+  });
+
+  it('does not take stores to variables inside a register window for bank switches', () => {
+    expect(guessMegaRomMapper(program(64, selects(
+      [0x9123, 1], [0x9234, 2], [0xB345, 3], [0x7456, 1], [0x6000, 2], [0x7000, 1],
+    )))).toBe('ascii16');
+  });
+
+  it('uses stores of unknown values when no bank number is visible', () => {
+    // LD A,(E000h) / LD (8000h),A / LD A,(E001h) / LD (A000h),A
+    expect(guessMegaRomMapper(program(128, [
+      0x3A, 0x00, 0xE0, 0x32, 0x00, 0x80, 0x3A, 0x01, 0xE0, 0x32, 0x00, 0xA0, 0xC9,
+    ]))).toBe('konami');
+  });
+
+  it('never gives 16KB banks to an image with an odd 8KB block', () => {
+    // 40KB, writing 7000h alone: ASCII16 and Konami SCC both have it.
+    expect(guessMegaRomMapper(program(40, selects([0x7000, 4])))).toBe('konami-scc');
+  });
+
+  it('gives an image that shows no bank switching ASCII8', () => {
+    expect(guessMegaRomMapper(program(128, [0xC9]))).toBe('ascii8');
   });
 });

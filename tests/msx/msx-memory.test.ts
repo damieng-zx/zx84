@@ -120,7 +120,6 @@ describe('MsxMemory slot paging', () => {
   });
 
   it('maps a header-less 48KB image across pages 1–3 (0x4000–0xFFFF)', () => {
-    // With no "AB" header to place it, an image defaults to 0x4000 upward.
     const cart = new Uint8Array(0xC000);
     cart[0x0000] = 0xA1;   // → 0x4000
     cart[0x4000] = 0xB2;   // → 0x8000
@@ -178,6 +177,51 @@ describe('MsxMemory slot paging', () => {
     mem.setPrimarySlots(0x04);
     expect(mem.readByte(0x6000)).toBe(0x41);
     expect(mem.readByte(0x7FFF)).toBe(0x5E);
+  });
+
+  /** A `kb` KB image with a header at offset `at`; every 8KB block ends in its number. */
+  function headed(kb: number, at: number, init: number, text = 0): Uint8Array {
+    const rom = new Uint8Array(kb * 1024);
+    for (let b = 0; b < kb / 8; b++) rom[b * 0x2000 + 0x1FFF] = 0x10 + b;
+    rom.set([0x41, 0x42, init & 0xFF, init >> 8, 0, 0, 0, 0, text & 0xFF, text >> 8], at);
+    return rom;
+  }
+  /** The 8KB block at each of the eight 8KB segments of slot 1 (-1 = nothing). */
+  function layout(rom: Uint8Array): number[] {
+    mem.insertCartridge(rom);
+    mem.setPrimarySlots(0x55);
+    return Array.from({ length: 8 }, (_, s) => {
+      const v = mem.readByte(s * 0x2000 + 0x1FFF);
+      return v === 0xFF ? -1 : v - 0x10;
+    });
+  }
+
+  it('places 8KB and 16KB cartridges with INIT in page 2 at 0x8000', () => {
+    expect(layout(headed(8, 0, 0x8010))).toEqual([-1, -1, -1, -1, 0, 0, -1, -1]);
+    expect(layout(headed(16, 0, 0x8010))).toEqual([-1, -1, -1, -1, 0, 1, -1, -1]);
+  });
+
+  it('places a 32KB cartridge at 0x4000 even when INIT is in page 2', () => {
+    expect(layout(headed(32, 0, 0x8010))).toEqual([-1, -1, 0, 1, 2, 3, -1, -1]);
+  });
+
+  it('places a 32KB cartridge whose only header is for page 2 at 0x4000', () => {
+    // The BIOS looks at 4000h and 8000h: offset 0x4000 has to land on 8000h.
+    expect(layout(headed(32, 0x4000, 0x8010))).toEqual([-1, -1, 0, 1, 2, 3, -1, -1]);
+    expect(layout(headed(32, 0x4000, 0, 0x8010))).toEqual([-1, -1, 0, 1, 2, 3, -1, -1]);
+  });
+
+  it('places a 32KB cartridge whose only header is for page 1 at 0x0000', () => {
+    expect(layout(headed(32, 0x4000, 0x4010))).toEqual([0, 1, 2, 3, -1, -1, -1, -1]);
+  });
+
+  it('repeats a small cartridge with INIT in page 0 so that 0x4000 has the header', () => {
+    expect(layout(headed(8, 0, 0x0010))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(layout(headed(16, 0, 0x0010))).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
+  });
+
+  it('places a 32KB cartridge with INIT in page 0 at 0x0000', () => {
+    expect(layout(headed(32, 0, 0x0010))).toEqual([0, 1, 2, 3, -1, -1, -1, -1]);
   });
 
   it('keeps the cartridge across a reset (so the BIOS slot scan can boot it)', () => {
