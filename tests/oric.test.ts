@@ -157,6 +157,70 @@ describe('oric keyboard', () => {
     }
   });
 
+  it.runIf(hasRom('oric-basic11b.rom'))('types what the ROM\'s own key tables say', () => {
+    const image = rom('oric-basic11b.rom');
+    // $FF78 plain and $FFB8 shifted: a byte for each row, column after column,
+    // with bit 7 marking a letter. $5F prints as a pound sign.
+    const typed = (table: number, row: number, col: number): string | null => {
+      const code = image[table - 0xC000 + col * 8 + row] & 0x7F;
+      if (code < 0x20 || code === 0x7F) return null;
+      return code === 0x5F ? '\u00a3' : String.fromCharCode(code);
+    };
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const found = ORIC_KEYS.find(k => k.cell[0] === row && k.cell[1] === col);
+        const at = `row ${row}, column ${col}`;
+        expect(found?.plain ?? null, at).toBe(typed(0xFF78, row, col));
+        expect(found?.shifted ?? null, `${at} with SHIFT`).toBe(typed(0xFFB8, row, col));
+      }
+    }
+  });
+
+  it.runIf(hasRom('oric-basic11b.rom'))('puts CTRL, the SHIFTs and Funct where the ROM looks for them', () => {
+    const m = boot('atmos', 'oric-basic11b.rom');
+    try {
+      // The Atmos manual's PEEK(#209): 56 none, 162 CTRL, 164 and 167 the left
+      // and right SHIFT, 165 Funct.
+      const peek = (hostCode?: string): number => {
+        m.keyboard.releaseAll();
+        const cell = ORIC_KEYS.find(k => k.hostCode === hostCode)?.cell;
+        if (cell) m.keyboard.setCell(cell[0], cell[1], true);
+        for (let i = 0; i < 10; i++) m.tick();
+        return m.memory.ram[0x0209];
+      };
+      expect(peek()).toBe(56);
+      expect(peek('ControlLeft')).toBe(162);
+      expect(peek('ShiftLeft')).toBe(164);
+      expect(peek('AltLeft')).toBe(165);
+      expect(peek('ShiftRight')).toBe(167);
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('shows a key on the sense line in the chip state', () => {
+    const m = new OricMachine('atmos', null);
+    try {
+      const via = () => m.services.debug.chips!().find(c => c.name === 'via')!.dump();
+      // Row 6 driven on port B, and no column selected: nothing to sense.
+      m.via.ddrb = 0xF7;
+      m.via.write(0, 6);
+      expect(via()).toMatch(/row select 6 +sense no key/);
+      m.keyboard.sense = () => true;
+      m.via.write(0, 6);
+      expect(via()).toMatch(/row select 6 +sense key/);
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('has the fifty-eight keys of an Atmos, and one CTRL for both of a PC\'s', () => {
+    expect(ORIC_KEYS).toHaveLength(58);
+    const kbd = new OricKeyboard();
+    kbd.handleEvent(key('ControlRight', 'Control', { ctrl: true }), true);
+    expect(kbd.isPressed(2, 4)).toBe(true);
+  });
+
   it('reads a key only for the row and column that select it', () => {
     const kbd = new OricKeyboard();
     // A is row 6, column 5. The sense line reads 1 (true) when pressed: the
