@@ -1,5 +1,6 @@
 import type { JSX } from 'solid-js';
 import { createSignal, createEffect, Show, onCleanup } from 'solid-js';
+import { shiftIntoView } from './menu-position.ts';
 
 export interface MenuItem {
   value: string;
@@ -19,6 +20,9 @@ export interface MenuItem {
   /** Locale flags shown inline on the right of this item row.
    *  Clicking a flag fires onSelect with the flag's value string. */
   flags?: { locale: string; emoji: string; value: string }[];
+  /** A flag emoji shown on the right of this item row. It only decorates the
+   *  label: a click on it is a click on the row. */
+  flag?: string;
 }
 
 interface Props {
@@ -38,6 +42,10 @@ export function DropDownMenuButton(props: Props) {
   const [pos, setPos] = createSignal({ top: 0, left: 0 });
   let btnRef!: HTMLButtonElement;
   let menuRef!: HTMLDivElement;
+  // How far each flyout is moved up to stay in the window, by its item's value. Kept
+  // outside the elements because a toggle re-renders them all: without it, the flyout
+  // would jump from under the pointer and close.
+  const flyoutShift = new Map<string, number>();
 
   function close() { setOpen(false); }
 
@@ -64,9 +72,21 @@ export function DropDownMenuButton(props: Props) {
   // Position the menu using fixed positioning to escape overflow:hidden parents
   createEffect(() => {
     if (!open() || !btnRef) return;
+    flyoutShift.clear();
     const rect = btnRef.getBoundingClientRect();
-    setPos({ top: rect.bottom + 2, left: rect.left });
+    const top = rect.bottom + 2;
+    setPos({ top: top - shiftIntoView(top, top + menuRef.offsetHeight, window.innerHeight), left: rect.left });
   });
+
+  /** Move the flyout that `row` has just revealed up if it runs off the window. */
+  function fitFlyout(item: MenuItem, row: HTMLElement) {
+    const flyout = row.lastElementChild as HTMLElement;
+    const shift = flyoutShift.get(item.value) ?? 0;
+    const { top, bottom } = flyout.getBoundingClientRect();
+    const fitted = shiftIntoView(top + shift, bottom + shift, window.innerHeight);
+    flyoutShift.set(item.value, fitted);
+    flyout.style.marginTop = `${-fitted}px`;
+  }
 
   function handleClick(item: MenuItem) {
     if (item.children && item.checked === undefined) return;
@@ -101,7 +121,7 @@ export function DropDownMenuButton(props: Props) {
       // hovering anywhere on it reveals the flyout of sub-parts.
       const toggleable = item.checked !== undefined;
       return (
-        <div class="ddmenu-parent">
+        <div class="ddmenu-parent" onMouseEnter={(e) => fitFlyout(item, e.currentTarget)}>
           <div
             class="ddmenu-item ddmenu-parent-row"
             onClick={toggleable ? () => handleClick(item) : undefined}
@@ -110,7 +130,7 @@ export function DropDownMenuButton(props: Props) {
             <span>{item.label}</span>
             <span class="ddmenu-arrow">{'\u25B8'}</span>
           </div>
-          <div class="ddmenu ddmenu-sub">
+          <div class="ddmenu ddmenu-sub" style={{ 'margin-top': `${-(flyoutShift.get(item.value) ?? 0)}px` }}>
             {item.children.map((child) => renderItem(child))}
           </div>
         </div>
@@ -127,6 +147,7 @@ export function DropDownMenuButton(props: Props) {
             ))}
           </span>
         )}
+        {item.flag && <span class="ddmenu-flags" aria-hidden="true">{item.flag}</span>}
       </div>
     );
   }

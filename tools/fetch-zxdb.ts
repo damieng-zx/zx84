@@ -22,6 +22,9 @@ const WANTED = new Set([
   // reads for the ZX81 Enhanced Graphics flags. Without them that build dies
   // with "SQL logic error" on a freshly fetched database.
   'members', 'tags',
+  // `languages` names the codes, which are not all ISO: numbered ones stand for
+  // combinations. build-catalog reads it for the library's Language filter.
+  'languages',
 ]);
 
 import { DatabaseSync } from 'node:sqlite';
@@ -184,7 +187,7 @@ async function convertAndLoad(entry: ZipEntry): Promise<void> {
   db.exec('COMMIT');
 
   // Sanity summary.
-  for (const t of ['entries', 'downloads', 'releases', 'publishers', 'labels', 'genretypes', 'machinetypes']) {
+  for (const t of ['entries', 'downloads', 'releases', 'publishers', 'labels', 'genretypes', 'machinetypes', 'languages']) {
     const row = db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number };
     console.log(`  ${t.padEnd(13)} ${row.n}`);
   }

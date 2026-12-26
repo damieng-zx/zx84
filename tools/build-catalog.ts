@@ -37,6 +37,10 @@
  * Tx2068 (TS2068/TC2068) entries; a Tx2068-tagged file is the TS2068 version, so it
  * never shows up as a plain 48K title. The rest of the Tx2068 library is left for a
  * TS2068 model.
+ * Languages: a file is in its own ZXDB language, or its title's when it has none. A
+ * slot holds one file, English preferred, so a title's files in another language can
+ * lose out: `l` lists every language the title can be played in, and `v` holds the
+ * files for each one the default slots do not already serve.
  * The compact schema matches
  * RawCatalog/RawGame in src/library/catalog.ts (short keys; genre & publisher
  * are indices into shared dictionaries).
@@ -48,6 +52,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fileLanguages, languageNames } from '../src/library/zxdb-languages.ts';
 
 // ── CLI config ────────────────────────────────────────────────────────────
 
@@ -79,22 +84,17 @@ const OUT_DIR = resolve(HERE, 'out');
 
 // ── Row shapes ────────────────────────────────────────────────────────────
 
-interface MetaRow { id: number; title: string; year: number | null; genre: string | null; publisher: string | null; mt: number | null; avail: string; }
-interface DownRow { id: number; link: string; ft: number; mt: number | null; emt: number | null; rel: number | null; lang: string | null; }
+interface MetaRow { id: number; title: string; year: number | null; genre: string | null; publisher: string | null; mt: number | null; avail: string; lang: string | null; }
+interface DownRow { id: number; link: string; ft: number; mt: number | null; emt: number | null; rel: number | null; lang: string | null; elang: string | null; }
 
 // Compact output schema — keep in sync with src/library/catalog.ts. Each media
 // format retains one preferred file for its native machine class.
-interface RawGame {
-  i: number;                  // ZXDB entry id
-  t: string;
-  y?: number; g?: number; p?: number; s?: string;
-  sm?: string;                // multicolour .mlt screen (a client that can read it prefers it to a raster `s`)
+interface RawMedia {
   a?: string;                 // 16K/16K-48K tape (.tzx preferred)
   f?: string;                 // 48K tape (.tzx preferred)
   k?: string;                 // 128K tape
   d?: string;                 // +3 disk (side A / disk 1 when multi-side)
   b?: string;                 // Beta Disk image (.trd preferred, else .scl): Pentagon/Scorpion
-  c?: number;                 // clone tags, bitmask: 1 = Pentagon, 2 = Scorpion
   ds?: [string, string][];    // extra disk sides: [file_link, label]
   m?: string; mk?: string;    // MGT +D disk (48K / 128K class)
   u?: string; uk?: string;    // Interface 1 microdrive (48K / 128K class)
@@ -104,10 +104,20 @@ interface RawGame {
   n?: string;                 // 48K snapshot
   nk?: string;                // 128K snapshot
   r?: string;                 // Interface 2 ROM cartridge (16K/48K only)
+}
+interface RawVariant extends RawMedia { l: number; }   // l: the one language these files are for
+interface RawGame extends RawMedia {
+  i: number;                  // ZXDB entry id
+  t: string;
+  y?: number; g?: number; p?: number; s?: string;
+  sm?: string;                // multicolour .mlt screen (a client that can read it prefers it to a raster `s`)
+  c?: number;                 // clone tags, bitmask: 1 = Pentagon, 2 = Scorpion
+  l?: number[];               // languages it can be played in, absent when ZXDB names none
+  v?: RawVariant[];           // files for the languages the slots above do not serve
   x?: DeniedClass;            // distribution denied: no media slots, this is the smallest machine it runs on
 }
 type DeniedClass = 16 | 48 | 128 | 3;   // 3 = +3 only
-interface RawCatalog { genres: string[]; publishers: string[]; games: RawGame[]; }
+interface RawCatalog { genres: string[]; publishers: string[]; languages: string[]; games: RawGame[]; }
 
 /**
  * Native model bucket from ZXDB's machinetype_id. The 16K/48K dual remains in
@@ -192,7 +202,7 @@ function main(): void {
   const meta = db.prepare(
     `SELECT e.id AS id, e.title AS title, r.release_year AS year,
             g.text AS genre, l.name AS publisher, e.machinetype_id AS mt,
-            e.availabletype_id AS avail
+            e.availabletype_id AS avail, e.language_id AS lang
        FROM entries e
        JOIN machinetypes m   ON m.id = e.machinetype_id AND (m.text LIKE ? OR m.id IN (?, ?, ?, ?, ?))
   LEFT JOIN releases r        ON r.entry_id = e.id AND r.release_seq = 0
@@ -212,7 +222,7 @@ function main(): void {
   // REGEXP, so match by suffix with LOWER()+LIKE. One entry may have several
   // — we dedupe in JS below. A denied entry yields its screens only.
   const downs = db.prepare(
-    `SELECT d.entry_id AS id, d.file_link AS link, d.filetype_id AS ft, d.machinetype_id AS mt, e.machinetype_id AS emt, d.release_seq AS rel, d.language_id AS lang
+    `SELECT d.entry_id AS id, d.file_link AS link, d.filetype_id AS ft, d.machinetype_id AS mt, e.machinetype_id AS emt, d.release_seq AS rel, d.language_id AS lang, e.language_id AS elang
        FROM downloads d
        JOIN entries e        ON e.id = d.entry_id
        JOIN machinetypes m   ON m.id = e.machinetype_id AND (m.text LIKE ? OR m.id IN (?, ?, ?, ?, ?))
@@ -232,6 +242,10 @@ function main(): void {
            OR LOWER(d.file_link) LIKE '%.sna' OR LOWER(d.file_link) LIKE '%.sna.zip' )`,
   ).all(MACHINE_LIKE, MT_PENTAGON, MT_SCORPION, MT_TC2048, MT_TC2048_TX2068, MT_TX2068) as unknown as DownRow[];
 
+  const languageRows = db.prepare('SELECT id, text FROM languages').all() as { id: string; text: string }[];
+  const languageTable = new Map(languageRows.map(r => [r.id, languageNames(r.text)]));
+  const languagesOf = (d: DownRow) => fileLanguages(d.lang, d.elang, languageTable);
+
   db.close();
 
   // Per entry: best 16K/48K/128K tape (each prefers .tzx over .tap), all +3
@@ -242,7 +256,9 @@ function main(): void {
   // Selection priority for each slot: English first, then the ORIGINAL release
   // (lowest release_seq) over budget re-issues (Erbe, Mastertronic, …), then the
   // per-media format rank (.tzx>.tap for tapes, .szx>.z80>.sna for snapshots).
-  // Untagged release_seq sorts last; only language_id 'en' counts as English.
+  // Untagged release_seq sorts last; only the file's own language_id 'en' counts as
+  // English here. Its title's language is not used: files left untagged are often
+  // odd ones (instructions, reduced versions) that must not beat the tagged one.
   interface Pick { link: string; en: boolean; rel: number; rank: number; }
   interface Slot {
     tape16?: Pick; tape48?: Pick; tape128?: Pick;
@@ -261,99 +277,131 @@ function main(): void {
     return rank > cur.rank;                // then the better format
   };
 
-  const files = new Map<number, Slot>();
-  for (const d of downs) {
-    // An entry of a Timex type yields only files that run on a TC2048: its own type, else
-    // the file's tag, must be TC2048 or TC2048/Tx2068. A Tx2068-tagged file is the
-    // TS2068 version (never a plain 48K one), and a Tx2068-only entry has nothing else.
-    if ((d.emt === MT_TX2068 || isTimexMt(d.emt)) && !isTimexMt(d.mt ?? d.emt)) continue;
-    let slot = files.get(d.id);
-    if (!slot) { slot = { disks: [], clones: 0 }; files.set(d.id, slot); }
-    const l = d.link.toLowerCase();
-    const rel = d.rel ?? 999;
-    const en = d.lang === 'en';
-    const snap = snapRank(l);
-    const b = nativeBucket(d.mt);
-    if (l.endsWith('.trd.zip') || l.endsWith('.scl.zip')) {
-      // Beta Disk images are kept only for the clones (see the scope note above).
-      const tag = d.mt === MT_PENTAGON || d.emt === MT_PENTAGON ? CLONE_PENTAGON
-        : d.mt === MT_SCORPION || d.emt === MT_SCORPION ? CLONE_SCORPION : 0;
-      if (tag) {
-        slot.clones |= tag;
-        const rank = l.endsWith('.trd.zip') ? 1 : 0;
-        if (better(en, rel, rank, slot.beta)) slot.beta = { link: d.link, en, rel, rank };
+  const selectFiles = (rows: readonly DownRow[]): Slot => {
+    const slot: Slot = { disks: [], clones: 0 };
+    for (const d of rows) {
+      // An entry of a Timex type yields only files that run on a TC2048: its own type, else
+      // the file's tag, must be TC2048 or TC2048/Tx2068. A Tx2068-tagged file is the
+      // TS2068 version (never a plain 48K one), and a Tx2068-only entry has nothing else.
+      if ((d.emt === MT_TX2068 || isTimexMt(d.emt)) && !isTimexMt(d.mt ?? d.emt)) continue;
+      const l = d.link.toLowerCase();
+      const rel = d.rel ?? 999;
+      const en = d.lang === 'en';
+      const snap = snapRank(l);
+      const b = nativeBucket(d.mt);
+      if (l.endsWith('.trd.zip') || l.endsWith('.scl.zip')) {
+        // Beta Disk images are kept only for the clones (see the scope note above).
+        const tag = d.mt === MT_PENTAGON || d.emt === MT_PENTAGON ? CLONE_PENTAGON
+          : d.mt === MT_SCORPION || d.emt === MT_SCORPION ? CLONE_SCORPION : 0;
+        if (tag) {
+          slot.clones |= tag;
+          const rank = l.endsWith('.trd.zip') ? 1 : 0;
+          if (better(en, rel, rank, slot.beta)) slot.beta = { link: d.link, en, rel, rank };
+        }
+        continue;
       }
-      continue;
-    }
-    // A file tagged for a clone marks its entry even when the entry itself is plain 48K/128K.
-    if (d.mt === MT_PENTAGON) slot.clones |= CLONE_PENTAGON;
-    else if (d.mt === MT_SCORPION) slot.clones |= CLONE_SCORPION;
-    // A Timex TC2048 file (its own machine type, else its entry's): tape and snapshot
-    // only, in slots of their own. Disks, cartridges and microdrives are not offered
-    // for it; its screens (below) are like any other entry's.
-    if (isTimexMt(d.mt ?? d.emt) && d.ft !== 1 && d.ft !== 2) {
-      if (l.endsWith('.tzx.zip') || l.endsWith('.tap.zip')) {
+      // A file tagged for a clone marks its entry even when the entry itself is plain 48K/128K.
+      if (d.mt === MT_PENTAGON) slot.clones |= CLONE_PENTAGON;
+      else if (d.mt === MT_SCORPION) slot.clones |= CLONE_SCORPION;
+      // A Timex TC2048 file (its own machine type, else its entry's): tape and snapshot
+      // only, in slots of their own. Disks, cartridges and microdrives are not offered
+      // for it; its screens (below) are like any other entry's.
+      if (isTimexMt(d.mt ?? d.emt) && d.ft !== 1 && d.ft !== 2) {
+        if (l.endsWith('.tzx.zip') || l.endsWith('.tap.zip')) {
+          const rank = l.endsWith('.tzx.zip') ? 1 : 0;
+          if (better(en, rel, rank, slot.tapeTx)) slot.tapeTx = { link: d.link, en, rel, rank };
+        } else if (snap > 0) {
+          if (better(en, rel, snap, slot.snapTx)) slot.snapTx = { link: d.link, en, rel, rank: snap };
+        }
+        continue;
+      }
+      if (l.endsWith('.dsk.zip')) {
+        slot.disks.push({ link: d.link, rel, en });
+      } else if (l.endsWith('.tzx.zip') || l.endsWith('.tap.zip')) {
         const rank = l.endsWith('.tzx.zip') ? 1 : 0;
-        if (better(en, rel, rank, slot.tapeTx)) slot.tapeTx = { link: d.link, en, rel, rank };
+        const cur = b === '16' ? slot.tape16 : b === '128' ? slot.tape128 : slot.tape48;
+        if (better(en, rel, rank, cur)) {
+          const t = { link: d.link, en, rel, rank };
+          if (b === '16') slot.tape16 = t;
+          else if (b === '128') slot.tape128 = t;
+          else slot.tape48 = t;
+        }
+      } else if (l.endsWith('.mgt.zip') || l.endsWith('.img.zip')) {
+        const cur = b === '128' ? slot.mgt128 : slot.mgt48;
+        if (better(en, rel, 0, cur)) {
+          if (b === '128') slot.mgt128 = { link: d.link, en, rel, rank: 0 };
+          else slot.mgt48 = { link: d.link, en, rel, rank: 0 };
+        }
+      } else if (l.endsWith('.mdr.zip') || l.endsWith('.mdv.zip')) {
+        const cur = b === '128' ? slot.microdrive128 : slot.microdrive48;
+        if (better(en, rel, 0, cur)) {
+          if (b === '128') slot.microdrive128 = { link: d.link, en, rel, rank: 0 };
+          else slot.microdrive48 = { link: d.link, en, rel, rank: 0 };
+        }
+      } else if (l.endsWith('.rom.zip')) {
+        // Interface 2 cartridges only fit the 16K/48K edge connector — drop any
+        // row a 128K-class machinetype snuck in under (see isInterface2Capable).
+        if (b !== '128' && better(en, rel, 0, slot.rom)) {
+          slot.rom = { link: d.link, en, rel, rank: 0 };
+        }
       } else if (snap > 0) {
-        if (better(en, rel, snap, slot.snapTx)) slot.snapTx = { link: d.link, en, rel, rank: snap };
+        const cur = b === '16' ? slot.snap16 : b === '128' ? slot.snap128 : slot.snap48;
+        if (better(en, rel, snap, cur)) {
+          const s = { link: d.link, en, rel, rank: snap };
+          if (b === '16') slot.snap16 = s;
+          else if (b === '128') slot.snap128 = s;
+          else slot.snap48 = s;
+        }
+      } else if ((d.ft === 1 || d.ft === 2) && l.endsWith('.mlt')) {
+        // A multicolour screen: its own slot, a loading screen (ft 1) over an in-game one.
+        const score = d.ft === 1 ? 1 : 0;
+        if (score > (slot.screenMltScore ?? -1)) { slot.screenMlt = d.link; slot.screenMltScore = score; }
+      } else if (d.ft === 1 || d.ft === 2) {
+        // Prefer a native .scr (renders pixel-perfect) over a raster screenshot,
+        // and a loading screen (ft 1) over an in-game one (ft 2) within each.
+        const score = (l.endsWith('.scr') ? 100 : 10) + (d.ft === 1 ? 1 : 0);
+        if (score > (slot.screenScore ?? -1)) { slot.screen = d.link; slot.screenScore = score; }
       }
-      continue;
     }
-    if (l.endsWith('.dsk.zip')) {
-      slot.disks.push({ link: d.link, rel, en });
-    } else if (l.endsWith('.tzx.zip') || l.endsWith('.tap.zip')) {
-      const rank = l.endsWith('.tzx.zip') ? 1 : 0;
-      const cur = b === '16' ? slot.tape16 : b === '128' ? slot.tape128 : slot.tape48;
-      if (better(en, rel, rank, cur)) {
-        const t = { link: d.link, en, rel, rank };
-        if (b === '16') slot.tape16 = t;
-        else if (b === '128') slot.tape128 = t;
-        else slot.tape48 = t;
-      }
-    } else if (l.endsWith('.mgt.zip') || l.endsWith('.img.zip')) {
-      const cur = b === '128' ? slot.mgt128 : slot.mgt48;
-      if (better(en, rel, 0, cur)) {
-        if (b === '128') slot.mgt128 = { link: d.link, en, rel, rank: 0 };
-        else slot.mgt48 = { link: d.link, en, rel, rank: 0 };
-      }
-    } else if (l.endsWith('.mdr.zip') || l.endsWith('.mdv.zip')) {
-      const cur = b === '128' ? slot.microdrive128 : slot.microdrive48;
-      if (better(en, rel, 0, cur)) {
-        if (b === '128') slot.microdrive128 = { link: d.link, en, rel, rank: 0 };
-        else slot.microdrive48 = { link: d.link, en, rel, rank: 0 };
-      }
-    } else if (l.endsWith('.rom.zip')) {
-      // Interface 2 cartridges only fit the 16K/48K edge connector — drop any
-      // row a 128K-class machinetype snuck in under (see isInterface2Capable).
-      if (b !== '128' && better(en, rel, 0, slot.rom)) {
-        slot.rom = { link: d.link, en, rel, rank: 0 };
-      }
-    } else if (snap > 0) {
-      const cur = b === '16' ? slot.snap16 : b === '128' ? slot.snap128 : slot.snap48;
-      if (better(en, rel, snap, cur)) {
-        const s = { link: d.link, en, rel, rank: snap };
-        if (b === '16') slot.snap16 = s;
-        else if (b === '128') slot.snap128 = s;
-        else slot.snap48 = s;
-      }
-    } else if ((d.ft === 1 || d.ft === 2) && l.endsWith('.mlt')) {
-      // A multicolour screen: its own slot, a loading screen (ft 1) over an in-game one.
-      const score = d.ft === 1 ? 1 : 0;
-      if (score > (slot.screenMltScore ?? -1)) { slot.screenMlt = d.link; slot.screenMltScore = score; }
-    } else if (d.ft === 1 || d.ft === 2) {
-      // Prefer a native .scr (renders pixel-perfect) over a raster screenshot,
-      // and a loading screen (ft 1) over an in-game one (ft 2) within each.
-      const score = (l.endsWith('.scr') ? 100 : 10) + (d.ft === 1 ? 1 : 0);
-      if (score > (slot.screenScore ?? -1)) { slot.screen = d.link; slot.screenScore = score; }
-    }
+    return slot;
+  };
+
+  // The slots as catalog fields.
+  const mediaFields = (f: Slot): RawMedia => {
+    const { d, ds } = resolveDisks(f.disks);
+    const m: RawMedia = {};
+    if (f.tape16) m.a = f.tape16.link;
+    if (f.tape48) m.f = f.tape48.link;
+    if (f.tape128) m.k = f.tape128.link;
+    if (d) m.d = d;
+    if (ds) m.ds = ds;
+    if (f.beta) m.b = f.beta.link;
+    if (f.mgt48) m.m = f.mgt48.link;
+    if (f.mgt128) m.mk = f.mgt128.link;
+    if (f.microdrive48) m.u = f.microdrive48.link;
+    if (f.microdrive128) m.uk = f.microdrive128.link;
+    if (f.rom) m.r = f.rom.link;
+    if (f.tapeTx) m.tf = f.tapeTx.link;
+    if (f.snapTx) m.tn = f.snapTx.link;
+    if (f.snap16) m.n16 = f.snap16.link;
+    if (f.snap48) m.n = f.snap48.link;
+    if (f.snap128) m.nk = f.snap128.link;
+    return m;
+  };
+
+  const downsByEntry = new Map<number, DownRow[]>();
+  for (const d of downs) {
+    const list = downsByEntry.get(d.id);
+    if (list) list.push(d); else downsByEntry.set(d.id, [d]);
   }
 
-  // Dictionaries for genre/publisher → small integer indices.
+  // Dictionaries for genre/publisher/language → small integer indices.
   const genres: string[] = [];
   const publishers: string[] = [];
+  const languages: string[] = [];
   const genreIdx = new Map<string, number>();
   const pubIdx = new Map<string, number>();
+  const langIdx = new Map<string, number>();
   const intern = (val: string | null, list: string[], idx: Map<string, number>): number | undefined => {
     if (!val) return undefined;
     let i = idx.get(val);
@@ -366,13 +414,10 @@ function main(): void {
     const denied = row.avail !== 'A';
     // Nothing here emulates a Next or a TS2068, so their denied titles are left out.
     if (denied && (row.mt === MT_NEXT || row.mt === MT_TX2068)) continue;
-    const f = files.get(row.id) ?? (denied ? { disks: [], clones: 0 } : undefined);
-    if (!f) continue;
-    const { d, ds } = resolveDisks(f.disks);
-    const hasMedia = !!(f.tape16 || f.tape48 || f.tape128 || f.tapeTx || d || f.beta || f.mgt48 || f.mgt128 || f.microdrive48 || f.microdrive128);
-    const hasRom = !!f.rom;
-    const hasSnap = !!(f.snap16 || f.snap48 || f.snap128 || f.snapTx);
-    if (!denied && !hasMedia && !hasRom && !hasSnap) continue;   // no playable file → skip
+    const rows = downsByEntry.get(row.id) ?? [];
+    const f = selectFiles(rows);
+    const media = mediaFields(f);
+    if (!denied && Object.keys(media).length === 0) continue;   // no playable file → skip
     const g: RawGame = { i: row.id, t: row.title };
     if (row.year) g.y = row.year;
     const gi = intern(row.genre, genres, genreIdx);
@@ -383,38 +428,38 @@ function main(): void {
       g.x = deniedClass(row.mt);
       if (f.screen) g.s = f.screen;
       if (f.screenMlt) g.sm = f.screenMlt;
+      const l = (languageTable.get(row.lang ?? '') ?? []).map(name => intern(name, languages, langIdx)!);
+      if (l.length) g.l = l;
       if (row.mt === MT_PENTAGON) g.c = CLONE_PENTAGON;
       else if (row.mt === MT_SCORPION) g.c = CLONE_SCORPION;
       games.push(g);
       continue;
     }
-    if (f.tape16) g.a = f.tape16.link;
-    if (f.tape48) g.f = f.tape48.link;
-    if (f.tape128) g.k = f.tape128.link;
-    if (d) g.d = d;
-    if (ds) g.ds = ds;
-    if (f.beta) g.b = f.beta.link;
-    if (f.mgt48) g.m = f.mgt48.link;
-    if (f.mgt128) g.mk = f.mgt128.link;
-    if (f.microdrive48) g.u = f.microdrive48.link;
-    if (f.microdrive128) g.uk = f.microdrive128.link;
-    if (f.rom) g.r = f.rom.link;
-    if (f.tapeTx) g.tf = f.tapeTx.link;
-    if (f.snapTx) g.tn = f.snapTx.link;
-    if (f.snap16) g.n16 = f.snap16.link;
-    if (f.snap48) g.n = f.snap48.link;
-    if (f.snap128) g.nk = f.snap128.link;
+    Object.assign(g, media);
     if (f.screen) g.s = f.screen;
     if (f.screenMlt) g.sm = f.screenMlt;
     const clones = f.clones | (row.mt === MT_PENTAGON ? CLONE_PENTAGON : row.mt === MT_SCORPION ? CLONE_SCORPION : 0);
     if (clones) g.c = clones;
+    // Every language the title can be played in, picking again from only the files in
+    // it. The result is stored when it is not what the default slots already hold.
+    const l: number[] = [];
+    const variants: RawVariant[] = [];
+    for (const name of new Set(rows.flatMap(languagesOf))) {
+      const inLanguage = mediaFields(selectFiles(rows.filter(r => languagesOf(r).includes(name))));
+      if (Object.keys(inLanguage).length === 0) continue;       // only its screens are in it
+      const li = intern(name, languages, langIdx)!;
+      l.push(li);
+      if (JSON.stringify(inLanguage) !== JSON.stringify(media)) variants.push({ l: li, ...inLanguage });
+    }
+    if (l.length) g.l = l;
+    if (variants.length) g.v = variants;
     games.push(g);
   }
 
   // Stable order: alphabetical by title for predictable diffs / a nicer default list.
   games.sort((a, b) => a.t.localeCompare(b.t));
 
-  const catalog: RawCatalog = { genres, publishers, games };
+  const catalog: RawCatalog = { genres, publishers, languages, games };
   const json = JSON.stringify(catalog);
   const gz = gzipSync(Buffer.from(json), { level: 9 });
 
@@ -438,6 +483,9 @@ function main(): void {
   console.log(`Timex TC2048 tapes/snapshots: ${games.filter(g => g.tf).length} / ${games.filter(g => g.tn).length}   titles with either: ${games.filter(g => g.tf || g.tn).length}`);
   console.log(`Beta disks: ${games.filter(g => g.b).length}   Pentagon-tagged: ${games.filter(g => (g.c ?? 0) & CLONE_PENTAGON).length}   Scorpion-tagged: ${games.filter(g => (g.c ?? 0) & CLONE_SCORPION).length}`);
   console.log(`genres:     ${genres.length}   publishers: ${publishers.length}`);
+  const perLanguage = languages.map((name, i) => ({ name, n: games.filter(g => g.l?.includes(i)).length })).sort((a, b) => b.n - a.n);
+  console.log(`languages:  ${languages.length} (${perLanguage.map(p => `${p.name} ${p.n}`).join(', ')}, none given ${games.filter(g => !g.l).length})`);
+  console.log(`titles with files kept for another language: ${games.filter(g => g.v).length}`);
   console.log(`raw JSON:   ${mb(json.length)} MB`);
   console.log(`gzipped:    ${mb(gz.length)} MB`);
   console.log(`version:    ${version}`);

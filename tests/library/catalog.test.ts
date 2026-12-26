@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { fileUrls, basename, shortPublisher, resolveGame, planLoad, pickScreen, hasFormat, availableFormats, supportsMachine, parseLibraryQuery, CLONE_PENTAGON, CLONE_SCORPION, type RawCatalog } from '@/library/catalog.ts';
+import { fileUrls, basename, shortPublisher, resolveGame, planLoad, pickScreen, hasFormat, availableFormats, supportsMachine, parseLibraryQuery, inLanguage, applyFilters, languageCounts, UNKNOWN_LANGUAGE, type LibraryFormat, type LibraryMachine, CLONE_PENTAGON, CLONE_SCORPION, type RawCatalog } from '@/library/catalog.ts';
 
 const CDN = 'https://zx84files.bitsparse.com/library';
 const PROXY = 'https://zxfileserver.envytech.workers.dev';
@@ -135,6 +135,7 @@ describe('resolveGame', () => {
       diskSides: [], betaDisk: '', clones: 0, mgt48: '/pub/a.mgt.zip', mgt128: '/pub/a128.mgt.zip', microdrive48: '/pub/a.mdr.zip', microdrive128: '/pub/a128.mdr.zip',
       tapeTimex: '', snapTimex: '',
       snap16: '/pub/a16.szx.zip', snap48: '/pub/a.z80.zip', snap128: '/pub/a128.szx.zip', screen: '/pub/a.scr', screenMlt: '', rom: '', denied: 0,
+      languages: [], variants: undefined,
     });
   });
 
@@ -453,5 +454,60 @@ describe('which screen a title shows', () => {
 
   it('has none for a title without a screen', () => {
     expect(pickScreen(mk({ t: 'F', f: '/z/f.tzx.zip' }))).toBeNull();
+  });
+});
+
+describe('language filter', () => {
+  const cat: RawCatalog = { genres: [], publishers: [], languages: ['English', 'Spanish', 'Polish'], games: [] };
+  // English by default (tape + disk); the Spanish release is a different tape and no disk.
+  const both = resolveGame({
+    i: 1, t: 'Both', f: '/en.tzx.zip', d: '/en.dsk.zip', l: [0, 1], v: [{ l: 1, f: '/es.tzx.zip' }],
+  }, cat);
+  // One bilingual tape: no variant is stored, the default file serves both.
+  const bilingual = resolveGame({ i: 2, t: 'Bilingual', f: '/enes.tzx.zip', l: [0, 1] }, cat);
+  const polish = resolveGame({ i: 3, t: 'Polish', k: '/pl.tzx.zip', l: [2] }, cat);
+  const unknown = resolveGame({ i: 4, t: 'Unknown', f: '/x.tzx.zip' }, cat);
+  const filters = (languages: string[], formats: LibraryFormat[] = [], machines: LibraryMachine[] = []) =>
+    ({ languages: new Set(languages), formats: new Set(formats), machines: new Set(machines) });
+
+  it('plays the file of the selected language, not the default one', () => {
+    const files = applyFilters(both, filters(['Spanish']))!;
+    expect(planLoad(files, 'zx48k')?.link).toBe('/es.tzx.zip');
+  });
+
+  it('does not carry the default language\'s disk into another language', () => {
+    expect(inLanguage(both, 'Spanish')!.plus3Disk).toBe('');
+    expect(applyFilters(both, filters(['Spanish'], ['plus3-disk']))).toBeNull();
+    expect(applyFilters(both, filters(['Spanish'], [], ['16']))).toBeNull();
+  });
+
+  it('moves on to another selected language when the first lacks the format', () => {
+    expect(applyFilters(both, filters(['Spanish', 'English'], ['plus3-disk']))!.plus3Disk).toBe('/en.dsk.zip');
+  });
+
+  it('finds a bilingual title under each of its languages', () => {
+    expect(applyFilters(bilingual, filters(['English']))!.tape48).toBe('/enes.tzx.zip');
+    expect(applyFilters(bilingual, filters(['Spanish']))!.tape48).toBe('/enes.tzx.zip');
+    expect(applyFilters(bilingual, filters(['Polish']))).toBeNull();
+  });
+
+  it('lists titles without a language only under Unknown', () => {
+    expect(applyFilters(unknown, filters(['English']))).toBeNull();
+    expect(applyFilters(unknown, filters([UNKNOWN_LANGUAGE]))).toBe(unknown);
+    expect(applyFilters(polish, filters([UNKNOWN_LANGUAGE]))).toBeNull();
+  });
+
+  it('keeps the default files when no language is selected', () => {
+    expect(applyFilters(both, filters([]))).toBe(both);
+    expect(applyFilters(both, filters([], ['snapshot']))).toBeNull();
+  });
+
+  it('counts titles per language by name, with Unknown last', () => {
+    expect(languageCounts([both, bilingual, polish, unknown])).toEqual([
+      { language: 'English', titles: 2 },
+      { language: 'Polish', titles: 1 },
+      { language: 'Spanish', titles: 2 },
+      { language: UNKNOWN_LANGUAGE, titles: 1 },
+    ]);
   });
 });
