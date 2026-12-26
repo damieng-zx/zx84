@@ -28,14 +28,14 @@ import { vramBitmapAddr, vramAttrAddr } from '@/machines/spectrum/ula.ts';
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────
 
-function newContention(model: 'zx48k' | 'zx128k' | 'zx128kplus2a'): {
+function newContention(model: 'zx48k' | 'zx128k' | 'zx128kplus2' | 'zx128kplus2a' | 'zx128kplus3'): {
   c: Contention; mem: SpectrumMemory; bank: (n: number) => Uint8Array;
 } {
   const variant = model === 'zx48k'
     ? spectrum48K
-    : model === 'zx128k'
-      ? createFerranti128K('zx128k')
-      : createAmstrad('zx128kplus2a');
+    : model === 'zx128k' || model === 'zx128kplus2'
+      ? createFerranti128K(model)
+      : createAmstrad(model);
   const mem = new SpectrumMemory(
     model as any,
     { hasBanking: variant.hasBanking, romPageCount: variant.romPageCount, is16K: false },
@@ -345,91 +345,99 @@ describe('I/O contention — +2A/+3 Amstrad has NO IO contention', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// Floating bus reads — documented per FUSE & Sinclair Wiki
+// Floating bus reads
+//
+// First pixel byte on the bus, in T-states from INT, sampled where an IN reads
+// the data bus (the end of its I/O cycle):
+//
+//   48K 14338   128K/+2 14364   +2A/+3 14367
+//
+// Source: the table published with Hikaru's +2A/+3 Floating Bus Test (ZX
+// Spectrum wiki). It agrees with Mark Woodmass's HALT2INT, which expects the
+// first attribute byte at 14339 on a 48K and 14365 on a 128K, and with a photo
+// of Hikaru's test on a real +2A.
 // ─────────────────────────────────────────────────────────────────────────
 
-describe('Floating bus — 48K (Ferranti)', () => {
-  it('returns 0xFF before display fetch begins', () => {
-    const { c, bank } = newContention('zx48k');
-    // Screen bank for 48K is bank 5 (which lives at 0x4000-0x7FFF logically)
-    // We'll fill bank 5 with a recognisable pattern.
-    bank(5).fill(0xAA);
-    expect(c.floatingBusRead(0, bank(5))).toBe(0xFF);
-    expect(c.floatingBusRead(14000, bank(5))).toBe(0xFF);
-  });
+/** Different bytes for every fetch on the first and last display lines. */
+function fillLine(screen: Uint8Array, line: number): void {
+  for (let col = 0; col < 32; col++) {
+    screen[vramBitmapAddr(line) - 0x4000 + col] = 0x80 | (col << 1);
+    screen[vramAttrAddr(line, col) - 0x4000] = 0x40 | col;
+  }
+}
 
-  it('returns 0xFF after the 192 display lines complete', () => {
-    const { c, bank } = newContention('zx48k');
-    bank(5).fill(0xAA);
-    // With 48K floatingBusAdjust = -1, the first T at which (offset/224)|0 >= 192
-    // is contentionStart + 1 + 192*224 = 57345.
-    const t = 14335 + 1 + 192 * 224;
-    expect(c.floatingBusRead(t, bank(5))).toBe(0xFF);
-    // Also covers the post-display path at the start of line 192 col 0.
-    expect(c.floatingBusRead(t + 4, bank(5))).toBe(0xFF);
-  });
+describe('Floating bus — Ferranti ULA (48K, 128K, +2)', () => {
+  const FIRST = [
+    { model: 'zx48k', first: 14338, line: 224 },
+    { model: 'zx128k', first: 14364, line: 228 },
+    { model: 'zx128kplus2', first: 14364, line: 228 },
+  ] as const;
 
-  it('follows the measured 8T sequence: pixel n, attr n, pixel n+1, attr n+1, then idle', () => {
-    // Documented fetch order (FUSE spectrum_unattached_port, Sinclair Wiki
-    // "Floating bus"): in each 8T block the ULA fetches two character
-    // columns in the first 4 T-states, then releases the bus for 4 T-states.
-    // 48K floatingBusAdjust = -1, so offset 0 lands at T = 14336.
-    const { c, bank } = newContention('zx48k');
-    const screen = bank(5);
-    screen[vramBitmapAddr(0) - 0x4000 + 0] = 0x42; // pixel col 0
-    screen[vramAttrAddr(0, 0) - 0x4000] = 0x47;    // attr col 0
-    screen[vramBitmapAddr(0) - 0x4000 + 1] = 0x43; // pixel col 1
-    screen[vramAttrAddr(0, 1) - 0x4000] = 0x48;    // attr col 1
-    expect(c.floatingBusRead(14336, screen)).toBe(0x42); // phase 0: pixel n
-    expect(c.floatingBusRead(14337, screen)).toBe(0x47); // phase 1: attr n
-    expect(c.floatingBusRead(14338, screen)).toBe(0x43); // phase 2: pixel n+1
-    expect(c.floatingBusRead(14339, screen)).toBe(0x48); // phase 3: attr n+1
-    expect(c.floatingBusRead(14340, screen)).toBe(0xFF); // phases 4-7: idle
-    expect(c.floatingBusRead(14341, screen)).toBe(0xFF);
-    expect(c.floatingBusRead(14342, screen)).toBe(0xFF);
-    expect(c.floatingBusRead(14343, screen)).toBe(0xFF);
-  });
+  for (const { model, first, line } of FIRST) {
+    it(`${model}: pixel n, attr n, pixel n+1, attr n+1 from T${first}, then four idle T-states`, () => {
+      const { c, bank } = newContention(model);
+      const screen = bank(5);
+      fillLine(screen, 0);
+      const seen = Array.from({ length: 10 }, (_, i) => c.floatingBusRead(first - 1 + i, screen));
+      expect(seen).toEqual([0xFF, 0x80, 0x40, 0x82, 0x41, 0xFF, 0xFF, 0xFF, 0xFF, 0x84]);
+    });
 
-  it('reads progress across columns through one scanline', () => {
-    const { c, bank } = newContention('zx48k');
-    const screen = bank(5);
-    // Different value in each column's pixel byte
-    for (let col = 0; col < 32; col++) {
-      screen[vramBitmapAddr(0) - 0x4000 + col] = 0x80 | col;
-    }
-    // Column c's pixel byte appears in block c>>1 at phase (c&1)*2:
-    // offset = (c>>1)*8 + (c&1)*2.
-    for (let col = 0; col < 32; col++) {
-      const t = 14336 + (col >> 1) * 8 + (col & 1) * 2;
-      expect(c.floatingBusRead(t, screen)).toBe(0x80 | col);
-    }
-  });
+    it(`${model}: the last fetch of a line is attribute 31, then the bus idles until the next line`, () => {
+      const { c, bank } = newContention(model);
+      const screen = bank(5);
+      fillLine(screen, 0);
+      fillLine(screen, 1);
+      // Sixteen 8T blocks: the last one starts 120T in and fetches for 4T.
+      expect(c.floatingBusRead(first + 123, screen)).toBe(0x5F);
+      expect(c.floatingBusRead(first + 124, screen)).toBe(0xFF);
+      expect(c.floatingBusRead(first + 128, screen)).toBe(0xFF);
+      expect(c.floatingBusRead(first + line - 1, screen)).toBe(0xFF);
+      expect(c.floatingBusRead(first + line, screen)).toBe(0x80);
+    });
 
-  it('returns 0xFF during border T-states within a display line', () => {
-    // 48K fetch window in absolute T is documented as 14336..14463 inclusive
-    // (the 128 fetch T-states). After 14463 the beam crosses into the right
-    // border and no more bus fetches occur until the next line.
-    const { c, bank } = newContention('zx48k');
-    bank(5).fill(0x99);
-    expect(c.floatingBusRead(14464, bank(5))).toBe(0xFF);
-    expect(c.floatingBusRead(14500, bank(5))).toBe(0xFF);
-  });
+    it(`${model}: reads 0xFF above and below the picture`, () => {
+      const { c, bank } = newContention(model);
+      const screen = bank(5).fill(0xAA);
+      expect(c.floatingBusRead(0, screen)).toBe(0xFF);
+      expect(c.floatingBusRead(first + 191 * line, screen)).toBe(0xAA);
+      expect(c.floatingBusRead(first + 192 * line, screen)).toBe(0xFF);
+      expect(c.floatingBusRead(first + 192 * line + 4, screen)).toBe(0xFF);
+    });
+  }
 });
 
-describe('Floating bus — 128K/+2A use positive adjustment (+1)', () => {
-  // 128K and +2A both report bus values one T-state earlier in the cycle
-  // because the bus pipeline delay is opposite to 48K.
-  it('128K: at T = contentionStart + 1, the previous beam slot has already advanced past col 0', () => {
-    const { c, bank } = newContention('zx128k');
-    // 128K's screen bank is also bank 5 by default
+describe('Floating bus — Amstrad gate array (+2A, +3)', () => {
+  // The gate array latches what it last fetched and always drives bit 0 high.
+  const FIRST = 14367;
+
+  it('starts at T14367 with bit 0 set, and holds the last attribute through the idle half', () => {
+    const { c, bank } = newContention('zx128kplus3');
     const screen = bank(5);
-    const pixelAddr = vramBitmapAddr(0) - 0x4000;
-    screen[pixelAddr] = 0x33;
-    // floatingBusAdjust = +1: offset = T - contentionStart + 1
-    // At T=contentionStart-1, offset = 0 → col 0, phase 0 → pixel byte
-    expect(c.floatingBusRead(14360, screen)).toBe(0x33);
-    // Before that, offset < 0 → 0xFF
-    expect(c.floatingBusRead(14359, screen)).toBe(0xFF);
+    fillLine(screen, 0);
+    const seen = Array.from({ length: 9 }, (_, i) => c.floatingBusRead(FIRST + i, screen, true));
+    expect(seen).toEqual([0x81, 0x41, 0x83, 0x41, 0x41, 0x41, 0x41, 0x41, 0x85]);
+  });
+
+  it('holds the last attribute of a line until the next line starts', () => {
+    // On the real +2A the test reads 0x41 for as long as it looks past the
+    // line's end, where a Ferranti ULA would read 0xFF.
+    const { c, bank } = newContention('zx128kplus3');
+    const screen = bank(5);
+    fillLine(screen, 0);
+    screen[vramAttrAddr(0, 31) - 0x4000] = 0x46;
+    expect(c.floatingBusRead(FIRST + 124, screen, true)).toBe(0x47);
+    expect(c.floatingBusRead(FIRST + 128, screen, true)).toBe(0x47);
+    expect(c.floatingBusRead(FIRST + 227, screen, true)).toBe(0x47);
+  });
+
+  it('holds the last attribute of the picture through the vertical border', () => {
+    const { c, bank } = newContention('zx128kplus3');
+    const screen = bank(5);
+    screen[vramAttrAddr(191, 31) - 0x4000] = 0x38;
+    expect(c.floatingBusRead(FIRST + 192 * 228, screen, true)).toBe(0x39);
+    expect(c.floatingBusRead(70907, screen, true)).toBe(0x39);
+    expect(c.floatingBusRead(0, screen, true)).toBe(0x39);
+    expect(c.floatingBusRead(FIRST - 1, screen, true)).toBe(0x39);
   });
 });
 
