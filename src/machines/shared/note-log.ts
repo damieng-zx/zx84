@@ -18,6 +18,7 @@ export class NoteLog implements NoteHistory {
   frames = 0;
   private chip: ChannelTap | null = null;
   private extra: ChannelTap | null = null;
+  private board: ChannelTap | null = null;
   private readonly kept = Array.from({ length: FRAMES }, () => new ChannelNotes());
 
   get length(): number { return Math.min(this.frames, FRAMES); }
@@ -28,17 +29,19 @@ export class NoteLog implements NoteHistory {
   }
 
   /** Take down what the sources are playing. Other sources start a new history. */
-  record(chip: ChannelTap | null, extra: ChannelTap | null): void {
-    if (chip !== this.chip || extra !== this.extra) {
+  record(chip: ChannelTap | null, extra: ChannelTap | null, board: ChannelTap | null = null): void {
+    if (chip !== this.chip || extra !== this.extra || board !== this.board) {
       this.chip = chip;
       this.extra = extra;
-      this.names = [...namesOf(chip), ...namesOf(extra)].slice(0, MAX_NOTE_CHANNELS);
+      this.board = board;
+      this.names = [...namesOf(chip), ...namesOf(extra), ...namesOf(board)].slice(0, MAX_NOTE_CHANNELS);
       this.frames = 0;
     }
     if (this.names.length === 0) return;
     const notes = this.kept[this.frames++ % FRAMES];
     chip?.notes?.(notes, 0);
     extra?.notes?.(notes, namesOf(chip).length);
+    board?.notes?.(notes, namesOf(chip).length + namesOf(extra).length);
   }
 }
 

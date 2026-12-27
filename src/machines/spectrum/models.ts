@@ -114,6 +114,10 @@ export function isPlusDCapable(m: MachineModel): boolean {
   return m === 'zx48k' || m === 'zx128k' || m === 'zx128kplus2';
 }
 
+/** Returns true for models the SAA1099 sound card can attach to: all but the
+ *  Timex machines, whose SCLD is at the port the card's chip uses (0xFF). */
+export function isSaaCardCapable(m: MachineModel): boolean { return !isTimexClass(m); }
+
 /**
  * Returns true for models the Currah µSpeech can attach to: the Ferranti-ULA
  * 16K/48K/128K/+2. Excluded: the Amstrad +2A/+3, whose redesigned edge connector

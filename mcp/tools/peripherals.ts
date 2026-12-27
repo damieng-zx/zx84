@@ -85,6 +85,22 @@ export function register(server: McpServer): void {
   );
 
   server.registerTool(
+    'saa1099',
+    { description: 'Fit/remove the SAA1099 sound card (register select on port 0x01FF, data on 0x00FF; any Spectrum but the Timex models). No ROM or reset needed, but the chip is only clocked once software sends 0xF6 to port 0xFFFD. chip_state shows its registers.', inputSchema: { action: z.enum(['on', 'off', 'status']).describe('Action to perform') } },
+    async ({ action }) => {
+      const spec = activeSpectrum();
+      if (!spec) return text('The SAA1099 card is a Spectrum peripheral — not available on this machine.');
+      if (action !== 'status') spec.setSaaCardFitted(action === 'on');
+      const card = spec.saaCard;
+      if (action === 'on' && !card.fitted) return text(`The SAA1099 card cannot be fitted to a Timex machine (current: ${spec.model}).`);
+      return text(
+        `SAA1099 card: ${card.fitted ? 'ON' : 'OFF'}  clock=${card.clocked ? 'running' : 'stopped'}  ` +
+        `writesThisFrame=${spec.activity.saaWrites}  volume=${(spec.mixer.boardGain * 100).toFixed(0)}%`
+      );
+    },
+  );
+
+  server.registerTool(
     'uspeech',
     { description: 'Enable/disable the Currah µSpeech speech synthesiser (16K/48K/128K/+2). Loads its ROM and the SP0256-AL2 allophone ROM and resets; the unit pages in on the frame interrupt. Status shows the speech chip\'s LRQ state and the last allophone sent. Actions: "on", "off", "status".', inputSchema: { action: z.enum(['on', 'off', 'status']).describe('Action to perform') } },
     async ({ action }) => {

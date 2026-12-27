@@ -323,6 +323,28 @@ describe('AudioMixer.splitChannels', () => {
     expect(counts.at(-1)).toBe(5);
   });
 
+  it('puts a sound card after the add-on, at its own volume', () => {
+    const { audio, taken } = recorder();
+    const mixer = new AudioMixer(3_500_000);
+    mixer.psgGain = 0.5;
+    mixer.boardGain = 2;
+    mixer.splitChannels(true, true);
+    const chip = source(['A'], [0.1]), speech = source(['SPEECH'], [0]), card = source(['CH 0', 'CH 1'], [0.1, 0]);
+    for (let i = 0; i < 200; i++) {
+      mixer.accumulate(0, mixer.tStatesPerSample);
+      mixer.generateSamples(audio, chip, true, speech, card);
+    }
+    expect(names(mixer, true)).toEqual(['A', 'SPEECH', 'CH 0', 'CH 1', 'BEEPER']);
+    const peak = (lane: number) => Math.max(...taken.map(s => Math.abs(s[lane])));
+    expect(peak(2) / peak(0)).toBeCloseTo(4);
+    expect(peak(3)).toBe(0);
+    // Unplugged: its lanes go and it stops keeping its channels apart.
+    mixer.accumulate(0, mixer.tStatesPerSample);
+    mixer.generateSamples(audio, chip, true, speech);
+    expect(names(mixer, true)).toEqual(['A', 'SPEECH', 'BEEPER']);
+    expect(card.channels.on).toBe(false);
+  });
+
   it('gives a DAC a lane once it is used', () => {
     const { audio } = recorder();
     const mixer = new AudioMixer(3_500_000);

@@ -7,7 +7,7 @@
 import type { PeripheralInfo } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import {
-  isPlusDCapable, isInterface1Capable, isUspeechCapable, isBetaDiskCapable, hasBuiltinBetaDisk, isTimexClass,
+  isPlusDCapable, isInterface1Capable, isUspeechCapable, isBetaDiskCapable, hasBuiltinBetaDisk, isSaaCardCapable, isTimexClass,
   type SpectrumModel,
 } from './models.ts';
 import { variantForModel, variantLabel } from './peripherals/multiface.ts';
@@ -48,6 +48,14 @@ export function spectrumAddOns(model: MachineModel): PeripheralInfo[] {
     id: 'specdrum', label: 'SpecDrum', category: 'sound', setting: 'specdrum', fit: 'live',
     title: 'Cheetah SpecDrum — 8-bit DAC on port 0xDF (own volume slider in the Sound pane)',
   });
+  if (isSaaCardCapable(m)) {
+    list.push({
+      id: 'saa1099', label: 'SAA1099 sound card', category: 'sound', setting: 'saa1099', fit: 'live',
+      title: 'SAA1099 sound card — the SAM Coupé\'s six-channel stereo chip on ports 0x00FF / 0x01FF, as on the ZXM-SoundCard',
+      // Both answer OUTs to port 0xFF.
+      excludes: ['vtx5000'],
+    });
+  }
   if (isUspeechCapable(m)) {
     list.push({
       id: 'uspeech', label: 'Currah µSpeech', category: 'sound', setting: 'uspeech', fit: 'rebuild',
@@ -59,7 +67,7 @@ export function spectrumAddOns(model: MachineModel): PeripheralInfo[] {
     list.push({
       id: 'vtx5000', label: 'VTX-5000', category: 'comms', setting: 'vtx5000', fit: 'live',
       title: 'Prism VTX-5000 viewdata modem, with its own ROM',
-      romFailId: 'vtx5000',
+      excludes: ['saa1099'], romFailId: 'vtx5000',
     });
     list.push({
       id: 'multiface', label: variantLabel(variantForModel(m)), category: 'utility', setting: 'multiface', fit: 'live',

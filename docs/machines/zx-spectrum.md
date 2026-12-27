@@ -91,13 +91,15 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | Beta Disk (TR-DOS) | Disk | 48K, 128K, +2 | ✅ | WD1793, auto-paging at 0x3D00–0x3DFF, drives A:/B: |
 | VTX-5000 | Viewdata modem | 48K | ◐ | 8 KB ROM and 8251 USART; no network connection behind it |
 | Cheetah SpecDrum | Sound (DAC) | all | ✅ | Write-only 8-bit ZN428E DAC on port 0xDF (high byte ignored); needs no ROM; own volume slider in the Sound pane |
+| SAA1099 sound card | Sound (six-channel stereo) | all | ✅ | The SAM Coupé's sound chip, as on the [ZXM-SoundCard](http://micklab.ru/My%20Soundcard/ZXMSoundCard.htm): register select on 0x01FF, data on 0x00FF, its own 8 MHz crystal. After a reset the chip is silent until software sends 0xF6 to 0xFFFD; 0xFE stops it again. Needs no ROM; off by default; own volume slider in the Sound pane. The card's two AY-compatible chips are not emulated, and the chip's state is not kept in snapshots |
 | ULAplus | Video (64-colour palette) | all | ✅ | Register port 0xBF3B, data port 0xFF3B (both fully decoded); 64 G3R3B2 entries in four CLUTs picked by FLASH/BRIGHT, border from entry 8 + n, Timex hi-res from 24-31. Needs no ROM; off by default. Reset turns the palette off and keeps the entries. The optional Timex modes on non-Timex models and the ZX-Uno Radastan mode are not implemented (see `docs/plans/ula-plus-graphics.md`) |
 | Currah µSpeech | Speech synthesiser | 16K, 48K, 128K, +2 | ✅ | SP0256-AL2 allophone chip (`src/cores/sp0256.ts`) behind a 2 KB ROM that any access to 0x0038 (fetch, read, write, IN or OUT) switches in or out; `LET s$="…"` speaks. Registers at 0x1000–0x1FFF (status/allophone) and 0x3000–0x3FFF (pitch, by address bit 0), for memory and port cycles alike; needs `currah-uspeech.rom` and `sp0256-al2.rom` on the ROM host. Reset drops the unit out. On a 128K/+2 its ROM leaves the menu for the 48K editor, so auto-loading starts those in 48 BASIC with paging unlocked. With a +D fitted too, the +D waits for its interrupt routine to finish |
 
 **Combination rules:** Interface 1, MGT +D and Beta Disk all overlay slot 0 and
 cannot be fitted together; Beta Disk wins when more than one is enabled. The +D
 is also excluded from the +2A/+3, which have their own FDC and a different
-paging scheme.
+paging scheme. The SAA1099 card and the VTX-5000 both answer port 0xFF, so fitting one
+removes the other.
 
 ---
 
@@ -163,7 +165,7 @@ ULAplus palette is on, the `.scr` carries its 64 palette bytes too (6976, 12352 
 | BASIC tools | ✅ | BASIC listing, BASIC variables, system-variables pane |
 | Software library | ✅ | ZXDB-derived search with screenshots; picks the right model automatically. Filters by media format, machine, language and genre; under a language, a title loads its files in that language |
 | On-screen keyboard | ✅ | 48K rubber-key, 128K and +2/+3 faces |
-| MCP tools | ✅ | All generic tools, plus `multiface`, `vtx5000`, `specdrum`, `uspeech`, `plusd`, `betadisk`, `disk_trace`, `fdc_log`, `sector_read`, `track_geometry`, `disk_geometry`, `weak`, `frame_trace`, `reset_trap` |
+| MCP tools | ✅ | All generic tools, plus `multiface`, `vtx5000`, `specdrum`, `saa1099`, `uspeech`, `plusd`, `betadisk`, `disk_trace`, `fdc_log`, `sector_read`, `track_geometry`, `disk_geometry`, `weak`, `frame_trace`, `reset_trap` |
 | Drive count | ✅ | +3 internal drives, and the +D and Beta Disk pairs: one or two, from **Drive count** in the first drive's options menu; saved, rebuilds the machine. Unconnected units give a seek error (WD179x) or equipment check (uPD765A) |
 
 ---

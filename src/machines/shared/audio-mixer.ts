@@ -79,6 +79,8 @@ export class AudioMixer {
   private readonly psgDCRight = new DcBlocker();
   private readonly auxDC = new DcBlocker(44100, false);
   private readonly monoDC = new DcBlocker();
+  private readonly boardDCLeft = new DcBlocker();
+  private readonly boardDCRight = new DcBlocker();
   /** The PSG whose own filter has been switched off, so it is done once per source. */
   private rawPsg: StereoAudioSource | null = null;
 
@@ -104,6 +106,8 @@ export class AudioMixer {
   private _auxGain = 1.0;
   /** Gain of the mono source passed to `generateSamples` (a speech board), 0..2. */
   private _monoGain = 1.0;
+  /** Gain of the second stereo source passed to `generateSamples` (a sound card), 0..2. */
+  private _boardGain = 1.0;
 
   /** The channels side by side, while something wants them. */
   private lanes: ChannelLanes | null = null;
@@ -119,21 +123,22 @@ export class AudioMixer {
   /** The sources last mixed, and the channel list made for them. */
   private heardChip: ChannelTap | null = null;
   private heardExtra: ChannelTap | null = null;
-  private listed: { chip: ChannelTap | null; extra: ChannelTap | null; dac: boolean; speaker: boolean; list: readonly AudioChannel[] } | null = null;
+  private heardBoard: ChannelTap | null = null;
+  private listed: { chip: ChannelTap | null; extra: ChannelTap | null; board: ChannelTap | null; dac: boolean; speaker: boolean; list: readonly AudioChannel[] } | null = null;
 
   /** Whether any source last mixed can tell what notes it is playing. */
-  get tellsNotes(): boolean { return !!(this.heardChip?.notes || this.heardExtra?.notes); }
+  get tellsNotes(): boolean { return !!(this.heardChip?.notes || this.heardExtra?.notes || this.heardBoard?.notes); }
 
   /** Take down the notes the sources last mixed are playing. */
-  logNotes(log: NoteLog): void { log.record(this.heardChip, this.heardExtra); }
+  logNotes(log: NoteLog): void { log.record(this.heardChip, this.heardExtra, this.heardBoard); }
 
   /** Every channel being mixed, whether kept apart or not. The same array until
    *  the sources change. */
   channelList(speaker: boolean): readonly AudioChannel[] {
-    const { heardChip: chip, heardExtra: extra, auxActive: dac, listed } = this;
-    if (listed && listed.chip === chip && listed.extra === extra && listed.dac === dac && listed.speaker === speaker) return listed.list;
-    const list = listChannels(chip, extra, speaker, dac);
-    this.listed = { chip, extra, dac, speaker, list };
+    const { heardChip: chip, heardExtra: extra, heardBoard: board, auxActive: dac, listed } = this;
+    if (listed && listed.chip === chip && listed.extra === extra && listed.board === board && listed.dac === dac && listed.speaker === speaker) return listed.list;
+    const list = listChannels(chip, extra, speaker, dac, board);
+    this.listed = { chip, extra, board, dac, speaker, list };
     return list;
   }
 
@@ -155,6 +160,11 @@ export class AudioMixer {
   get monoGain(): number { return this._monoGain; }
   set monoGain(v: number) { this._monoGain = v < 0 ? 0 : v > AUX_GAIN_MAX ? AUX_GAIN_MAX : v; }
 
+  /** Gain of the second stereo source (a sound card beside the machine's own chip),
+   *  0..2 for the same reason. */
+  get boardGain(): number { return this._boardGain; }
+  set boardGain(v: number) { this._boardGain = v < 0 ? 0 : v > AUX_GAIN_MAX ? AUX_GAIN_MAX : v; }
+
   constructor(cpuClock: number) {
     this.cpuClock = cpuClock;
     // Default to 44100 Hz so the mixer is usable without an explicit init().
@@ -166,13 +176,20 @@ export class AudioMixer {
   /** Compute tStatesPerSample and DC alpha from actual audio sample rate. */
   init(sampleRate: number): void {
     this.tStatesPerSample = this.cpuClock / sampleRate;
-    for (const dc of [this.beeperDC, this.psgDCLeft, this.psgDCRight, this.auxDC, this.monoDC]) {
+    for (const dc of this.blockers()) {
       dc.setSampleRate(sampleRate);
     }
     this.lanes?.setSampleRate(sampleRate);
     // Drop in-flight accumulator state so a mid-stream sample-rate change
     // doesn't reinterpret old T-state counts in the new window size.
     this.discardPending();
+  }
+
+  /** Output samples a second, as last set by `init`. */
+  get sampleRate(): number { return Math.round(this.cpuClock / this.tStatesPerSample); }
+
+  private blockers(): DcBlocker[] {
+    return [this.beeperDC, this.psgDCLeft, this.psgDCRight, this.auxDC, this.monoDC, this.boardDCLeft, this.boardDCRight];
   }
 
   /** Accumulate beeper duty for the given elapsed T-states. */
@@ -221,15 +238,20 @@ export class AudioMixer {
   }
 
   /** Generate audio samples when enough T-states have accumulated. A null
-   *  sink advances the sources and filters without queuing turbo audio. */
-  generateSamples(audio: Audio | null, psg: StereoAudioSource | null, psgEnabled: boolean, aux: MonoAudioSource | null = null): void {
+   *  sink advances the sources and filters without queuing turbo audio. `board`
+   *  is a sound card fitted beside the machine's own chip. */
+  generateSamples(
+    audio: Audio | null, psg: StereoAudioSource | null, psgEnabled: boolean,
+    aux: MonoAudioSource | null = null, board: StereoAudioSource | null = null,
+  ): void {
     const tps = this.tStatesPerSample;
     const lanes = this.lanes;
     while (this.beeperTStatesAccum >= tps) {
       this.heardChip = (psgEnabled && psg?.channels) || null;
       this.heardExtra = aux?.channels ?? null;
+      this.heardBoard = board?.channels ?? null;
       if (lanes) {
-        lanes.follow(this.heardChip, this.heardExtra, this.auxActive);
+        lanes.follow(this.heardChip, this.heardExtra, this.auxActive, this.heardBoard);
         audio?.openChannels(lanes.count);
       }
       // Time-weighted duty of the window. The common case — an instruction that
@@ -304,10 +326,19 @@ export class AudioMixer {
         this.monoDC.idle();
       }
 
+      if (board) {
+        const sample = board.generateSampleStereo();
+        left += this.boardDCLeft.process(sample.left) * this._boardGain;
+        right += this.boardDCRight.process(sample.right) * this._boardGain;
+      } else {
+        this.boardDCLeft.idle();
+        this.boardDCRight.idle();
+      }
+
       left = Math.max(-1, Math.min(1, left));
       right = Math.max(-1, Math.min(1, right));
       if (lanes) {
-        lanes.sample(this._ayGain, this._monoGain, beeperOut * this._beeperGain, auxOut);
+        lanes.sample(this._ayGain, this._monoGain, beeperOut * this._beeperGain, auxOut, this._boardGain);
         audio?.pushSample(left, right, lanes.levels);
       } else {
         audio?.pushSample(left, right);
@@ -333,7 +364,7 @@ export class AudioMixer {
     this.discardPending();
     this.prevBeeperBit = 0;
     this.auxActive = false;
-    for (const dc of [this.beeperDC, this.psgDCLeft, this.psgDCRight, this.auxDC, this.monoDC]) {
+    for (const dc of this.blockers()) {
       dc.reset();
     }
   }
