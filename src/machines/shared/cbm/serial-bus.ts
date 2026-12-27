@@ -16,6 +16,10 @@
  * computer brings them up to its time (`syncTo`) at each bus access and at
  * frame end.
  *
+ * That clock counts from the drive's own power-on, not the computer's: a drive
+ * fitted, moved or given a new ROM while the computer runs starts then, and
+ * has no past to catch up on.
+ *
  * The C128 adds a fast serial (burst) bus: the computer's CIA 1 and a 1571's
  * CIA are wired SP to SP and CNT to CNT (the bus's DATA and SRQ lines), and
  * whichever end its direction pin makes the sender shifts bytes out for the
@@ -64,6 +68,13 @@ export class CbmSerialBus {
   fastHostTransmits = false;
   /** Each drive's hand-off function, made once so it can be told apart. */
   private readonly fastWires = new Map<CbmDriveUnit, (bit: number) => void>();
+  /** When each drive was powered on: the computer's time, in the drive's own
+   *  cycles. A drive with no entry has just been powered on, and starts at the
+   *  time the computer next brings it up to. */
+  private readonly startedAt = new WeakMap<CbmDriveUnit, number>();
+  /** Each drive's power-on time and the cycle it is to run to, for `syncTo`. */
+  private readonly starts = new Float64Array(CBM_MAX_DRIVES);
+  private readonly goals = new Float64Array(CBM_MAX_DRIVES);
 
   /** `hostLines` reads which lines the computer holds low now
    *  (`IEC_ATN | IEC_CLK | IEC_DATA`). `make1551` builds a 1551, on a machine
@@ -119,7 +130,7 @@ export class CbmSerialBus {
     for (const d of this._drives) {
       const cia = d.fastCia;
       if (!cia || d.fastTransmitting) continue;
-      d.runTo(Math.floor(t * d.clockHz / host.hz));
+      this.runDrive(d, t, host.hz);
       cia.cntEdge(cia.now, bit !== 0);
     }
   }
@@ -160,17 +171,19 @@ export class CbmSerialBus {
    *  the others do to the lines. */
   syncTo(t: number, hostHz: number): void {
     const drives = this._drives;
-    if (drives.length === 1) {
-      drives[0].runTo(Math.floor(t * drives[0].clockHz / hostHz));
-      return;
+    if (drives.length === 1) { this.runDrive(drives[0], t, hostHz); return; }
+    const { starts, goals } = this;
+    for (let i = 0; i < drives.length; i++) {
+      goals[i] = this.goalOf(drives[i], t, hostHz);
+      starts[i] = this.startedAt.get(drives[i])!;
     }
     for (;;) {
       let next: CbmDriveUnit | null = null;
       let behind = Infinity;
       for (let i = 0; i < drives.length; i++) {
         const d = drives[i];
-        if (!d.hasRom || d.cycles >= Math.floor(t * d.clockHz / hostHz)) continue;
-        const at = d.cycles / d.clockHz;
+        if (!d.hasRom || d.cycles >= goals[i]) continue;
+        const at = (starts[i] + d.cycles) / d.clockHz;    // by the computer's clock
         if (at < behind) { behind = at; next = d; }
       }
       if (!next) return;
@@ -182,11 +195,33 @@ export class CbmSerialBus {
    *  its cycle `t`; the caller then makes it and calls `update`. */
   syncToWrite(t: number, hostHz: number): void { this.syncTo(t + CIA_OUTPUT_DELAY, hostHz); }
 
-  /** Every drive starts over (the computer was reset). */
+  /** What a drive's own clock reads when the computer's is at `t`. One that has
+   *  just been powered on starts there. */
+  private goalOf(d: CbmDriveUnit, t: number, hostHz: number): number {
+    const now = Math.floor(t * d.clockHz / hostHz);
+    let start = this.startedAt.get(d);
+    if (start === undefined) this.startedAt.set(d, start = now);
+    return now - start;
+  }
+
+  private runDrive(d: CbmDriveUnit, t: number, hostHz: number): void {
+    d.runTo(this.goalOf(d, t, hostHz));
+  }
+
+  /** Every drive starts over with the computer, whose clock is back at 0. */
   reset(): void {
     if (this._drives.length === 0) return;
-    for (const d of this._drives) d.reset();
+    for (const d of this._drives) {
+      d.reset();
+      this.startedAt.set(d, 0);
+    }
     this.update();
+  }
+
+  /** Power one drive off and on while the computer runs. */
+  private restart(d: CbmDriveUnit): void {
+    d.reset();
+    this.startedAt.delete(d);
   }
 
   /** Take every drive off the bus; the setup stays for the next build. */
@@ -201,7 +236,7 @@ export class CbmSerialBus {
       d.unit = i;
       const want = protect[i] ?? false;
       if (d.writeProtected !== want) d.setWriteProtect(want);
-      if (moved && d.hasRom) d.reset();
+      if (moved && d.hasRom) this.restart(d);
     });
     this.driveModels = this._drives.map(d => d.model);
     this.linkPeers();
@@ -229,7 +264,11 @@ export class CbmSerialBus {
 
   /** Put the DOS ROM in every drive of that model. */
   installDriveRom(model: CbmDriveModel, rom: Uint8Array): void {
-    for (const d of this._drives) if (d.model === model) d.loadRom(rom);
+    for (const d of this._drives) {
+      if (d.model !== model) continue;
+      d.loadRom(rom);                            // which resets it
+      this.startedAt.delete(d);
+    }
     this.update();
   }
 
@@ -304,12 +343,13 @@ export class CbmSerialBus {
 
   // ── Snapshots ────────────────────────────────────────────────────────────
 
-  /** One DRVM (the model), DRV and MEDA (the disk, when `withMedia`) section
-   *  for each drive with a ROM, device 8 first. */
+  /** One DRVM (the model, and when it was powered on: -1 for just now), DRV
+   *  and MEDA (the disk, when `withMedia`) section for each drive with a ROM,
+   *  device 8 first. */
   saveState(w: StateWriter, withMedia: boolean): void {
     for (const drive of this._drives) {
       if (!drive.hasRom) continue;
-      w.section('DRVM', () => w.str(drive.model));
+      w.section('DRVM', () => { w.str(drive.model); w.f64(this.startedAt.get(drive) ?? -1); });
       w.section('DRV ', () => drive.saveState(w));
       w.section('MEDA', () => {
         w.bool(withMedia);
@@ -321,15 +361,20 @@ export class CbmSerialBus {
   /** Read the drive sections back into the drives fitted (which must match
    *  them, model for model); drives the snapshot did not have start over.
    *  Returns whether the snapshot carried its disks (true when it has no
-   *  drives). A missing DRVM section (states from before the 1581) is a 1541. */
+   *  drives). A missing DRVM section (states from before the 1581) is a 1541;
+   *  one with no power-on time is from when every drive started with the
+   *  computer. */
   loadState(r: StateReader): boolean {
     let withMedia = true;
     let n = 0;
     while (r.peekSection('DRVM') || r.peekSection('DRV ')) {
       let model: CbmDriveModel = '1541';
+      let start = 0;
       if (r.peekSection('DRVM')) {
-        const named = r.section('DRVM').str();
+        const drvm = r.section('DRVM');
+        const named = drvm.str();
         if (isCbmDriveModel(named)) model = named;
+        if (drvm.remaining > 0) start = drvm.f64();
       }
       const state = r.section('DRV ');
       const media = r.section('MEDA');
@@ -344,12 +389,13 @@ export class CbmSerialBus {
         }
         if (drive.hasRom) {
           drive.loadState(state);
+          if (start < 0) this.startedAt.delete(drive); else this.startedAt.set(drive, start);
           if (withMedia) drive.loadDisk(media);
         }
       }
       n++;
     }
-    for (let i = n; i < this._drives.length; i++) if (this._drives[i].hasRom) this._drives[i].reset();
+    for (let i = n; i < this._drives.length; i++) if (this._drives[i].hasRom) this.restart(this._drives[i]);
     this.update();
     return withMedia;
   }
