@@ -521,7 +521,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
         case 0xD: {
           cia2.advanceTo(t);
           const bus = this.iec.fitted && ((addr & 0x0F) === 0 || (addr & 0x0F) === 2);
-          if (bus) { this.syncDrive(t); this.iecWrites++; }
+          if (bus) { this.iec.syncToWrite(t, this.timing.clockHz); this.iecWrites++; }
           cia2.write(addr, value);
           if (bus) this.iec.update();
           break;

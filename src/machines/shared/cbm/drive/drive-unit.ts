@@ -41,6 +41,18 @@ export function normalizeDriveModels(value: unknown): CbmDriveModel[] {
   return models.length > 0 ? models : ['1541'];
 }
 
+/** One of `peers` pulls CLK low. */
+export function peerClk(peers: readonly CbmDriveUnit[]): boolean {
+  for (let i = 0; i < peers.length; i++) if (peers[i].clkAsserted) return true;
+  return false;
+}
+
+/** One of `peers` pulls DATA low. */
+export function peerData(peers: readonly CbmDriveUnit[]): boolean {
+  for (let i = 0; i < peers.length; i++) if (peers[i].dataAsserted) return true;
+  return false;
+}
+
 export interface CbmDriveUnit {
   readonly model: CbmDriveModel;
   /** The drive's own 6502. */
@@ -85,6 +97,9 @@ export interface CbmDriveUnit {
   /** What the drive holds low. */
   readonly clkAsserted: boolean;
   readonly dataAsserted: boolean;
+  /** The other drives on the bus. The lines are open collector: a drive reads
+   *  one as low whichever device pulls it. */
+  peers: readonly CbmDriveUnit[];
   /** A drive with a fast serial port (the 1571) has a 6526 whose SP pin is
    *  the bus's DATA line and whose CNT pin is its SRQ clock, and a direction
    *  pin that says whether the drive is the one sending. */
