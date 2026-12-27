@@ -103,7 +103,7 @@ export class Drive1571 extends Drive1541 {
     try {
       disk = parseC64Disk71(data);
     } catch (e) {
-      throw new Error(`a 1571 reads .d71, .d64 and .g64 disks (${e instanceof Error ? e.message : String(e)})`);
+      throw new Error(`a 1571 reads .d71, .d64 and .g64 disks; ${e instanceof Error ? e.message : String(e)}`);
     }
     this.insertDisk(disk, this.writeProtected, name, silent);
   }

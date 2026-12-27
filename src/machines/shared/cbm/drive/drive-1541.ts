@@ -153,7 +153,7 @@ export class Drive1541 implements CbmDriveUnit {
     try {
       disk = parseC64Disk(data);
     } catch (e) {
-      throw new Error(`a 1541 reads .d64 and .g64 disks (${e instanceof Error ? e.message : String(e)})`);
+      throw new Error(`a 1541 reads .d64 and .g64 disks; ${e instanceof Error ? e.message : String(e)}`);
     }
     this.insertDisk(disk, this.writeProtected, name, silent);
   }
