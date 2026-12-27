@@ -86,11 +86,45 @@ describe('BbcScreenText.ocr', () => {
   it('blanks a mosaic cell once the graphics control code is active', () => {
     const m = makeMode7();
     try {
-      // 0x13 selects graphics (yellow); the following 'A' byte draws a mosaic,
-      // not text.
+      // 0x13 selects graphics (yellow); the following 'a' byte draws a mosaic,
+      // not text, but capitals (0x40-0x5F) are still letters.
       m.memory.ram[BASE] = 0x13;
-      m.memory.ram[BASE + 1] = 0x41;
-      expect(new BbcScreenText().ocr(input(m))).toBe('');
+      m.memory.ram[BASE + 1] = 0x61;
+      m.memory.ram[BASE + 2] = 0x41;
+      expect(new BbcScreenText().ocr(input(m))).toBe('  A');
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('starts each row as alpha, whatever the row above ended in', () => {
+    const m = makeMode7();
+    try {
+      m.memory.ram[BASE] = 0x13;                        // row 0 ends in graphics
+      put(m, 1, 0, 'menu');
+      expect(new BbcScreenText().ocr(input(m))).toBe('\nmenu');
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('reads only double-height cells on the lower row of a pair', () => {
+    const m = makeMode7();
+    try {
+      put(m, 0, 0, '\x0DAB');
+      put(m, 1, 0, 'XY\x0DAB');
+      put(m, 2, 0, 'next');
+      expect(new BbcScreenText().ocr(input(m))).toBe(' AB\n   AB\nnext');
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('reads the SAA5050 characters where they differ from ASCII', () => {
+    const m = makeMode7();
+    try {
+      put(m, 0, 0, '#_`[');                             // bytes 23 5F 60 5B
+      expect(new BbcScreenText().ocr(input(m))).toBe('£#—←');
     } finally {
       m.destroy();
     }

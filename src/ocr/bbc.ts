@@ -9,13 +9,14 @@
  *
  *   0x00-0x1F  control codes — recolor the fg/bg, select alpha vs mosaic;
  *              they draw nothing, so they read as blank cells.
- *   0x20-0x7E  the ASCII/teletext G0 set, read through to text.
- *   0x7F       DEL, blank.
- *   graphic    while the SAA5050 is in mosaic mode every display byte draws
- *              block graphics, not text — those cells read as blank.
+ *   0x20-0x7F  the SAA5050's English character set, read through to text.
+ *   graphic    while the SAA5050 is in mosaic mode the codes 0x20-0x3F and
+ *              0x60-0x7F draw block graphics, not text, and read as blank; the
+ *              capitals 0x40-0x5F still show.
  *
- * Colour state carries left-to-right and row-to-row within the field, so the
- * state machine below tracks fg/bg/graphics exactly as the SAA5050 core does.
+ * Colour state carries left-to-right within a row and starts afresh on the
+ * next, so the state machine below tracks it exactly as the SAA5050 core does.
+ * On the lower row of a double-height pair only the double-height cells show.
  *
  * Bitmap modes 0-6 are recognised instead (see `BbcBitmapText` below): each
  * character cell is decoded back to an 8×8 glyph and matched against the MOS
@@ -25,6 +26,7 @@
  * TEXT overlay through the BBC frame probe's transcribe driver.
  */
 
+import { saa5050Char } from '@/cores/saa5050-font.ts';
 import type { BbcOcrGrid, OcrGridName, OcrResult } from './ocr.ts';
 
 /** Mode 7 teletext window, in display bytes. */
@@ -47,12 +49,13 @@ export function teletextAddr(ma: number): number {
   return (0x3C00 | ((ma & 0x0800) << 3) | (ma & 0x03FF)) & 0x7FFF;
 }
 
-/** The state the SAA5050 carries across a field's display bytes. */
+/** The state the SAA5050 carries across a row's display bytes. */
 interface TeletextState {
   fg: number;
   bg: number;
   graphics: boolean;
   concealed: boolean;
+  double: boolean;
 }
 
 function resetState(s: TeletextState): void {
@@ -60,32 +63,26 @@ function resetState(s: TeletextState): void {
   s.bg = 0;
   s.graphics = false;
   s.concealed = false;
+  s.double = false;
 }
 
-/** Apply a control code (0x00-0x1F), mirroring `Saa5050.applyControl`. */
+/** Apply a control code (0x00-0x1F), as `Saa5050` does. The cell itself reads
+ *  as blank, so set-at and set-after codes need no distinction here. */
 function applyControl(s: TeletextState, c: number): void {
-  if (c < 0x08) {                     // alpha colour: clears graphics/conceal
-    s.fg = c;
-    s.graphics = false;
-    s.concealed = false;
-    return;
-  }
-  if (c < 0x10) return;               // flash, box start/end, normal/double height
-  if (c < 0x18) {                     // graphics colour
+  if ((c & 0x08) === 0) {             // alpha or mosaic colour; 0x00/0x10 do nothing
+    if ((c & 0x07) === 0) return;
     s.fg = c & 7;
-    s.graphics = true;
+    s.graphics = (c & 0x10) !== 0;
     s.concealed = false;
     return;
   }
   switch (c) {
+    case 0x0C: s.double = false; break;                       // normal height
+    case 0x0D: s.double = true; break;                        // double height
     case 0x18: s.concealed = true; break;
-    case 0x19: s.graphics = true; s.concealed = false; break;  // contiguous
-    case 0x1A: s.graphics = true; s.concealed = false; break;  // separated
-    case 0x1B: break;                                         // ESC
     case 0x1C: s.bg = 0; break;                               // black background
     case 0x1D: s.bg = s.fg; break;                            // new background
-    // 0x1E/0x1F hold/release mosaics affect only the mosaic glyph, which reads
-    // as blank either way - nothing for the text state to track.
+    // Separated and held mosaics read as blank either way.
   }
 }
 
@@ -121,8 +118,8 @@ function decode(
 ): { text: string; html: string; mask: boolean[]; paper: number[] } {
   const { ram, displayStart, stride, palette } = input;
   const cols = BBC_MODE7_COLS, rows = BBC_MODE7_ROWS;
-  const state: TeletextState = { fg: 7, bg: 0, graphics: false, concealed: false };
-  resetState(state);
+  const state: TeletextState = { fg: 7, bg: 0, graphics: false, concealed: false, double: false };
+  let lower = false;                     // lower row of a double-height pair
 
   const mask: boolean[] = styled ? new Array(cols * rows) : [];
   const paper: number[] = styled ? new Array(cols * rows) : [];
@@ -131,6 +128,8 @@ function decode(
 
   for (let row = 0; row < rows; row++) {
     const maRow = displayStart + row * (stride || cols);
+    let anyDouble = false;
+    resetState(state);
     for (let col = 0; col < cols; col++) {
       const byte = ram[teletextAddr(maRow + col)] & 0xFF;
       const code = byte & 0x7F;
@@ -138,14 +137,10 @@ function decode(
 
       if (code < 0x20) {
         applyControl(state, code);
-      } else if (state.graphics) {
-        ch = ' ';                        // mosaic - no text meaning
-      } else if (state.concealed) {
-        ch = ' ';                        // concealed cells are not shown
-      } else if (code === 0x7F) {
-        ch = ' ';
-      } else {
-        ch = String.fromCharCode(code);
+        if (code === 0x0D) anyDouble = true;
+      } else if (!state.concealed && (!lower || state.double)
+        && !(state.graphics && (code & 0x20) !== 0)) {
+        ch = saa5050Char(code);
       }
 
       text += ch;
@@ -170,6 +165,7 @@ function decode(
       html += escapeHtml(ch);
     }
     if (spanOpen) { html += '</span>'; spanOpen = false; curHex = ''; }
+    lower = anyDouble && !lower;
     if (row < rows - 1) text += '\n';
     if (styled && row < rows - 1) html += '\n';
   }

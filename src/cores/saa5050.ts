@@ -4,7 +4,12 @@
  * A commodity teletext chip: it turns a stream of 7-bit display bytes into
  * character cells with alpha or mosaic glyphs. Control codes (0x00-0x1F)
  * update the foreground/background colour and select alpha vs mosaic, with the
- * state carrying left-to-right within a row and on into the next row.
+ * state carrying left-to-right within a row; every row starts afresh as steady
+ * white alpha on black. Only whether a row is the lower half of a double-height
+ * pair carries over from the row above.
+ *
+ * The control-code rules are those of ETS 300 706 section 12.2 (table 26),
+ * which standardised what the SAA5050 does.
  *
  * The chip's native cell is 6 dots x 10 lines. The BBC's video hardware
  * doubles this to 12 x 20, and the SAA5050 rounds diagonal lines by inserting
@@ -21,58 +26,61 @@ export interface Saa5050Cell {
   readonly pixels: Uint16Array;
   fg: number;
   bg: number;
-  /** Cell belongs to the top half of a double-height line (or, for the row
-   *  drawn beneath one, its bottom half); the machine draws the second row's
-   *  half from the cells it kept from the first. */
-  dh: boolean;
 }
 
 export function createSaa5050Cells(count: number): Saa5050Cell[] {
   return Array.from(
     { length: count },
-    () => ({ pixels: new Uint16Array(20), fg: 7, bg: 0, dh: false }),
+    () => ({ pixels: new Uint16Array(20), fg: 7, bg: 0 }),
   );
 }
 
-/** The two halves a double-height line is drawn in: the row that carries the
- *  double-height code shows the top, the row below it the bottom, and the row
- *  after that is back to single height. */
-type Saa5050Height = 'normal' | 'top' | 'bottom';
+/** A mosaic's three block rows as [first, end) lines of the 10-line cell. A
+ *  separated block loses its bottom line and its left dot. */
+const BLOCK_ROWS = [[0, 3], [3, 7], [7, 10]] as const;
+/** Mosaic code bits for the left and right block of each row: bits 0-4 and 6.
+ *  Bit 5 is always set in a mosaic code (0x20-0x3F, 0x60-0x7F). */
+const BLOCK_BITS = [[0x01, 0x02], [0x04, 0x08], [0x10, 0x40]] as const;
 
 export class Saa5050 {
   private fg = 7;
   private bg = 0;
   private graphics = false;
   private separated = false;
-  private hold = false;
-  private holdChar = 0x20;
   private concealed = false;
-  private height: Saa5050Height = 'normal';
-  /** Reused 6x10 mosaic scratch (6-bit rows). */
-  private readonly mosaic6 = new Uint8Array(10);
+  private double = false;
+  private hold = false;
+  /** The mosaic that hold graphics shows in place of a control code, in the
+   *  contiguous or separated form it was first drawn in. */
+  private heldCode = 0x20;
+  private heldSeparated = false;
+  /** The next row is the lower half of a double-height pair. */
+  private lowerRow = false;
+  /** The glyph being drawn, before double height stretches it. */
+  private readonly glyph = new Uint16Array(20);
 
+  /** Start of a field. */
   reset(): void {
+    this.startRow();
+    this.lowerRow = false;
+  }
+
+  /** The attributes every display row starts with. */
+  private startRow(): void {
     this.fg = 7;
     this.bg = 0;
     this.graphics = false;
     this.separated = false;
-    this.hold = false;
-    this.holdChar = 0x20;
     this.concealed = false;
-    this.height = 'normal';
+    this.double = false;
+    this.hold = false;
+    this.heldCode = 0x20;
   }
 
   /** Expand a 5-bit glyph row to the doubled 10-bit pattern (bit 0 = left). */
   private static expand5(v: number): number {
     let c = 0;
     for (let i = 0; i < 5; i++) if (v & (1 << i)) c |= 3 << (2 * i);
-    return c;
-  }
-
-  /** Expand a 6-dot row to the doubled 12-bit pattern. */
-  private static expand6(v: number): number {
-    let c = 0;
-    for (let i = 0; i < 6; i++) if (v & (1 << i)) c |= 3 << (2 * i);
     return c;
   }
 
@@ -83,120 +91,115 @@ export class Saa5050 {
     return a | ((a >> 1) & b & ~(b >> 1)) | ((a << 1) & b & ~(b << 1));
   }
 
-  private applyControl(c: number): void {
-    if (c < 0x08) {                    // alpha colour; latching states cleared
-      this.fg = c;
-      this.graphics = false;
-      this.concealed = false;
-      return;
-    }
-    if (c < 0x10) {                    // flash/box/height: not drawn
-      if (c === 0x0C) this.height = 'normal';
-      else if (c === 0x0D) this.height = 'top';
-      return;
-    }
-    if (c < 0x18) {                    // graphics colour; mosaics stay as chosen
-      this.fg = c & 7;
-      this.graphics = true;
-      this.concealed = false;
-      return;
-    }
+  /** The codes that act on their own cell. */
+  private applySetAt(c: number): void {
     switch (c) {
+      case 0x0C: this.double = false; break;             // normal height
       case 0x18: this.concealed = true; break;           // conceal
-      case 0x19: this.graphics = true; this.separated = false; this.concealed = false; break;
-      case 0x1A: this.graphics = true; this.separated = true; this.concealed = false; break;
-      case 0x1B: break;                                  // ESC: no colour-set switch
+      case 0x19: this.separated = false; break;          // contiguous mosaics
+      case 0x1A: this.separated = true; break;           // separated mosaics
       case 0x1C: this.bg = 0; break;                     // black background
       case 0x1D: this.bg = this.fg; break;               // new background
       case 0x1E: this.hold = true; break;                // hold mosaics
-      case 0x1F: this.hold = false; break;               // release mosaics
     }
   }
 
-  /** Alpha glyph: the 5x9 shape, doubled and diagonally rounded to 12x20. */
+  /** The codes that act from the next cell on. 0x00 and 0x10 do nothing (the
+   *  chip has no black foreground); flash and box are not drawn. */
+  private applySetAfter(c: number): void {
+    if ((c & 0x08) === 0) {
+      if ((c & 0x07) === 0) return;
+      this.fg = c & 0x07;                                // alpha or mosaic colour
+      this.graphics = (c & 0x10) !== 0;
+      this.concealed = false;
+      if (!this.graphics) this.heldCode = 0x20;
+    } else if (c === 0x0D) {
+      this.double = true;                                // double height
+    } else if (c === 0x1F) {
+      this.hold = false;                                 // release mosaics
+    }
+  }
+
+  /** Alpha glyph: the 5x9 shape under a blank first line, doubled and
+   *  diagonally rounded to 12x20. */
   private alpha(code: number, pixels: Uint16Array): void {
     const base = (code - 0x20) * SAA5050_GLYPH_ROWS;
     const row = (r: number): number =>
       (r >= 0 && r < SAA5050_GLYPH_ROWS) ? (SAA5050_FONT[base + r] & 0x1F) : 0;
     for (let ra = 0; ra < 20; ra++) {
-      const a = Saa5050.expand5(row(ra >> 1));
-      const b = Saa5050.expand5(row((ra + ((ra & 1) ? 1 : -1)) >> 1));
+      const a = Saa5050.expand5(row((ra >> 1) - 1));
+      const b = Saa5050.expand5(row(((ra + ((ra & 1) ? 1 : -1)) >> 1) - 1));
       pixels[ra] = Saa5050.characterRounding(a, b) & 0xFFF;
     }
   }
 
-  /** 2x3 mosaic: bits 0/1 top, 2/3 middle, 4/5 bottom (left/right). */
-  private mosaic(bits: number, pixels: Uint16Array, separated: boolean): void {
-    const rows = this.mosaic6;
-    rows.fill(0);
-    // Block row spans in the 10-line cell; separated mosaics leave a one-line
-    // gap between rows and shrink each block by a dot on its inner edge.
-    const rowSpans: readonly (readonly [number, number])[] = separated
-      ? [[0, 2], [3, 6], [7, 9]]
-      : [[0, 3], [3, 7], [7, 10]];
-    const colSpans: readonly (readonly [number, number])[] = separated
-      ? [[0, 2], [4, 6]]
-      : [[0, 3], [3, 6]];
+  /** 2x3 mosaic of 3-dot-wide blocks, 3, 4 and 3 lines tall. */
+  private mosaic(code: number, pixels: Uint16Array, separated: boolean): void {
+    // Doubled dots, bit 0 = left: three dots a block, or its right-hand two.
+    const left = separated ? 0x03C : 0x03F;
+    const right = separated ? 0xF00 : 0xFC0;
     for (let by = 0; by < 3; by++) {
-      const [y0, y1] = rowSpans[by];
-      for (let bx = 0; bx < 2; bx++) {
-        if ((bits & (1 << (by * 2 + bx))) === 0) continue;
-        const [x0, x1] = colSpans[bx];
-        for (let y = y0; y < y1; y++) {
-          let r = rows[y];
-          for (let x = x0; x < x1; x++) r |= 1 << x;
-          rows[y] = r;
-        }
+      const [y0, y1] = BLOCK_ROWS[by];
+      const [leftBit, rightBit] = BLOCK_BITS[by];
+      const lit = ((code & leftBit) ? left : 0) | ((code & rightBit) ? right : 0);
+      for (let y = y0; y < y1; y++) {
+        const row = separated && y === y1 - 1 ? 0 : lit;
+        pixels[y * 2] = row;
+        pixels[y * 2 + 1] = row;
       }
     }
-    for (let ra = 0; ra < 20; ra++) pixels[ra] = Saa5050.expand6(rows[ra >> 1]);
   }
 
   /**
    * Decode one teletext row of `count` display bytes into `out`. The cell array
    * (and its pixel buffers) is preallocated by the machine and reused.
+   *
+   * Any double-height cell makes the row below the lower half of a pair. That
+   * row is decoded from its own codes, which is why BBC programs print a
+   * double-height line twice: its double-height cells show the bottom half of
+   * their own characters, and its normal-height cells show only background.
    */
   renderRow(chars: Uint8Array, count: number, out: Saa5050Cell[]): void {
-    if (this.height === 'bottom') {
-      // The row under a double-height row carries its bottom halves; the row's
-      // own characters are not drawn and height returns to normal afterwards.
-      // (Teletext encoders leave this row blank, so drawing the paper is right.)
-      for (let i = 0; i < count; i++) {
-        const cell = out[i];
-        cell.fg = this.fg;
-        cell.bg = this.bg;
-        cell.dh = false;                 // this row is not the top of a pair
-        cell.pixels.fill(0);
-      }
-      this.height = 'normal';
-      return;
-    }
+    this.startRow();
+    const lower = this.lowerRow;
+    let anyDouble = false;
     for (let i = 0; i < count; i++) {
       const c = chars[i] & 0x7F;
       const cell = out[i];
-      if (c < 0x20) {
-        this.applyControl(c);
-        cell.fg = this.fg;
-        cell.bg = this.bg;
-        cell.dh = this.height !== 'normal';
-        cell.pixels.fill(0);
-        continue;
-      }
+      const control = c < 0x20;
+      let code = c;
+      let separated = this.separated;
       cell.fg = this.fg;
-      cell.bg = this.bg;
-      cell.dh = this.height !== 'normal';
-      if (this.concealed) {
-        cell.pixels.fill(0);
-      } else if (this.graphics) {
-        if (c === 0x20 && !this.hold) { cell.pixels.fill(0); continue; }
-        const bits = c === 0x20 ? this.holdChar : c;
-        if (c !== 0x20) this.holdChar = c;
-        this.mosaic(bits, cell.pixels, this.separated);
-      } else {
-        this.alpha(c, cell.pixels);
+      if (control) {
+        // A control code shows the held mosaic, or a space. Outside hold, or
+        // where it changes the height, it also clears the held mosaic.
+        const resized = c === 0x0C ? this.double : c === 0x0D && !this.double;
+        this.applySetAt(c);
+        if (!this.hold || resized) this.heldCode = 0x20;
+        code = this.heldCode;
+        separated = this.heldSeparated;
+        if (c === 0x0D) anyDouble = true;
+      } else if (this.graphics && (c & 0x20) !== 0) {
+        this.heldCode = c;
+        this.heldSeparated = separated;
       }
+      cell.bg = this.bg;
+      if (code === 0x20 || this.concealed || (lower && !this.double)) cell.pixels.fill(0);
+      else this.draw(code, separated, lower, cell.pixels);
+      if (control) this.applySetAfter(c);
     }
-    // A double-height row draws its top half now, the row below its bottom.
-    if (this.height === 'top') this.height = 'bottom';
+    this.lowerRow = anyDouble && !lower;
+  }
+
+  /** Draw a character at the current height: normal, or the upper or lower half
+   *  of double height, each glyph line shown twice. */
+  private draw(code: number, separated: boolean, lower: boolean, pixels: Uint16Array): void {
+    const glyph = this.double ? this.glyph : pixels;
+    // In graphics mode the codes 0x40-0x5F are still the capitals.
+    if (this.graphics && (code & 0x20) !== 0) this.mosaic(code, glyph, separated);
+    else this.alpha(code, glyph);
+    if (!this.double) return;
+    const first = lower ? 10 : 0;
+    for (let ra = 0; ra < 20; ra++) pixels[ra] = glyph[first + (ra >> 1)];
   }
 }
