@@ -535,11 +535,11 @@ export function DrivePane() {
     const native = machineCaps().blankDisk;
     if (native) return [{ value: 'native-blank', label: native.label }];
     const accepts = machine?.services.media.accepts() ?? [];
-    // The 64's drives are a 1541, 1571 or 1581 each, with a disk format of its own.
+    // The 64's drives are a 1541, 1541-II, 1571 or 1581 each, with a disk format of its own.
     const model = driveSetupModels()?.[unit];
     if (model === '1581') return C64_D81_NEW_ITEMS;
     if (model === '1571') return C64_D71_NEW_ITEMS;
-    if (model === '1541') return C64_NEW_ITEMS;
+    if (model === '1541' || model === '1541-II') return C64_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ldf')) return LYNX_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ssd')) return DFS_NEW_ITEMS;
     const format = machine?.services.disks?.blankDiskFormat;

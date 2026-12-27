@@ -124,7 +124,7 @@ describe('fitting a 1571', () => {
     expect(m.drive).toBeInstanceOf(Drive1571);
     expect(m.drive).toBeInstanceOf(Drive1541);
     expect(m.drive!.model).toBe('1571');
-    expect(m.descriptor.ui.driveModels?.map(d => d.value)).toEqual(['1541', '1571', '1581']);
+    expect(m.descriptor.ui.driveModels?.map(d => d.value)).toEqual(['1541', '1541-II', '1571', '1581']);
     m.destroy();
   });
 

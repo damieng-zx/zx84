@@ -1,6 +1,6 @@
 # Commodore VIC-20
 
-Commodore's 1980/81 6502-based home computer, the first computer to sell a million units. zx84 emulates the PAL machine (6561 VIC) and the NTSC one (6560 VIC): video and sound, both 6522 VIAs, expansion RAM, the Datasette, a drive-level 1541, 1571 or 1581 on the serial bus, cartridges and paddles.
+Commodore's 1980/81 6502-based home computer, the first computer to sell a million units. zx84 emulates the PAL machine (6561 VIC) and the NTSC one (6560 VIC): video and sound, both 6522 VIAs, expansion RAM, the Datasette, a drive-level 1541, 1541-II, 1571 or 1581 on the serial bus, cartridges and paddles.
 
 <p align="center">
   <img src="../images/machines/commodore-vic-20.png" alt="The VIC-20 at its BASIC banner"><br>
@@ -37,7 +37,7 @@ Each ROM is a file of its own on the ROM host and has its own socket in the ROM 
 | BASIC | `vic20/basic-901486-01.rom` | 8 KB | `$C000`–`$DFFF` |
 | KERNAL | `vic20/kernal-901486-07.rom` (PAL), `vic20/kernal-901486-06.rom` (NTSC) | 8 KB | `$E000`–`$FFFF` |
 | Character ROM | `vic20/characters-901460-03.rom` | 4 KB | `$8000`–`$8FFF`; the VIC sees it at its `$0000` |
-| 1541 / 1571 / 1581 DOS | The C64's files (`c64/dos…`) | 16 / 32 / 32 KB | Shared with the C64, same cache. A socket only while that drive is fitted |
+| 1541 / 1541-II / 1571 / 1581 DOS | The C64's files (`c64/dos…`) | 16 / 16 / 32 / 32 KB | Shared with the C64, same cache. A socket only while that drive is fitted |
 
 ---
 
@@ -62,7 +62,7 @@ Each ROM is a file of its own on the ROM host and has its own socket in the ROM 
 | --- | --- | --- | --- | --- |
 | Expansion RAM | Memory | all | ✅ | Hardware pane: Unexpanded, 3K, 8K, 16K, 24K, 3K + 24K, and RAM at BLK5. A power cycle. Dropping a program fits the RAM its load address asks for |
 | Datasette | Tape | all | ✅ | The shared Commodore deck: a mounted tape counts as PLAY, the motor moves it, auto-PLAY when PRESS PLAY ON TAPE polls, turbo while the KERNAL reads or writes. An empty deck is RECORD + PLAY, so SAVE just works and the result can be downloaded as a VIC-20 `.tap` |
-| Commodore 1541 / 1571 / 1581 | Disk | all | ✅ | The C64's drive-level drives, shared (`shared/cbm/`): up to four, devices 8-11, on the serial bus (ATN from VIA 1 PA7, CLK/DATA through inverters from VIA 2 CA2/CB2, read back on VIA 1 PA0/PA1). Hardware pane checkbox, Drives pane models |
+| Commodore 1541 / 1541-II / 1571 / 1581 | Disk | all | ✅ | The C64's drive-level drives, shared (`shared/cbm/`): up to four, devices 8-11, on the serial bus (ATN from VIA 1 PA7, CLK/DATA through inverters from VIA 2 CA2/CB2, read back on VIA 1 PA0/PA1). Hardware pane checkbox, Drives pane models |
 | Cartridges | Expansion port | all | ✅ | ROM in BLK1-3 and BLK5, ahead of any RAM there; the KERNAL autostarts one with "A0CBM" at `$A004`. Plugging one in or out is a power cycle. Kept across a reload; carried by snapshots |
 | Paddles | Input | all | ◐ | Mouse pane: the mouse turns POT X/Y (`$9008`/`$9009`); the buttons are on the joystick left and right lines. Moving right lowers the value, as a paddle turned clockwise does (not checked against a real paddle) |
 

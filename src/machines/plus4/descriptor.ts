@@ -31,6 +31,7 @@ const PLUS4_UI: MachineUiCapabilities = {
   builtinDriveLabels: ['Drive 8', 'Drive 9', 'Drive 10', 'Drive 11'],
   driveModels: [
     { value: '1541', label: '1541', title: '5.25" GCR disks: .d64, .g64' },
+    { value: '1541-II', label: '1541-II', title: 'The later 1541, with a corrected DOS ROM: .d64, .g64' },
     { value: '1571', label: '1571', title: '5.25" double-sided GCR disks: .d71, and the 1541\'s .d64, .g64' },
     { value: '1581', label: '1581', title: '3.5" 800K disks: .d81' },
   ],

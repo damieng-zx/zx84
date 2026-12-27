@@ -9,7 +9,7 @@ import type { FrameIndicators, MediaTypeDescriptor, MountResult, SidewaysRomSlot
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { hex8, hex16 } from '@/utils/hex.ts';
 import type { CbmDiskService } from './disk-service.ts';
-import { CBM_DRIVE_MODELS, type CbmDriveModel, type CbmDriveUnit } from './drive/drive-unit.ts';
+import { CBM_DRIVE_MODELS, is1541, type CbmDriveModel, type CbmDriveUnit } from './drive/drive-unit.ts';
 import type { CbmSerialBus } from './serial-bus.ts';
 
 /** The disk images a Commodore drive reads. */
@@ -39,7 +39,7 @@ export function mountCbmDisk(
   bus: CbmSerialBus, disks: CbmDiskService,
   data: Uint8Array, name: string, target: string | undefined, refreshResumed: boolean,
 ): MountResult {
-  // The model a disk is made for; a 1571 also reads the 1541's.
+  // The model a disk is made for; a 1541-II and a 1571 also read the 1541's.
   const wants: CbmDriveModel = /\.d81$/i.test(name) ? '1581' : /\.d71$/i.test(name) ? '1571' : '1541';
   const reads = (model: CbmDriveModel): boolean => (wants === '1541' ? model !== '1581' : model === wants);
   const drives = bus.drives;
@@ -54,7 +54,7 @@ export function mountCbmDisk(
   const drive = drives[at];
   if (drive && !reads(drive.model)) {
     const have = drive.model;
-    const formats = have === '1541' ? '.d64 and .g64' : have === '1571' ? '.d64, .g64 and .d71' : '.d81';
+    const formats = is1541(have) ? '.d64 and .g64' : have === '1571' ? '.d64, .g64 and .d71' : '.d81';
     return {
       ok: false,
       needsDriveModel: { index: at, model: wants },

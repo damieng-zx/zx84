@@ -55,10 +55,10 @@ describe('C128 registry entry and descriptor', () => {
     expect(ntsc.timing.linesPerFrame).toBeLessThan(pal.timing.linesPerFrame);
   });
 
-  it('defaults to one 1571 drive and offers the three models', () => {
+  it('defaults to one 1571 drive and offers the four models', () => {
     const ui = entryForModel('c128').descriptor('c128').ui;
     expect(ui.defaultDriveModels).toEqual(['1571']);
-    expect(ui.driveModels?.map(m => m.value)).toEqual(['1541', '1571', '1581']);
+    expect(ui.driveModels?.map(m => m.value)).toEqual(['1541', '1541-II', '1571', '1581']);
     // The snapshot moves with the service, not the descriptor.
     expect(ui.saveMenu).not.toContain('snapshot-c128state');
   });

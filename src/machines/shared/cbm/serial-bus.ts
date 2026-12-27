@@ -8,7 +8,7 @@
  * function that reads that side back; the bus tells the drives, and answers
  * which lines the drives pull.
  *
- * Up to four drives, devices 8 to 11, each a 1541, 1571 or 1581. A drive's
+ * Up to four drives, devices 8 to 11, each a 1541, 1541-II, 1571 or 1581. A drive's
  * place on the bus is its device number. Each drive keeps its own clock; the
  * computer brings them up to its time (`syncTo`) at each bus access and at
  * frame end.
@@ -40,7 +40,7 @@ export const IEC_DATA = 0x04;
 
 function makeDrive(model: CbmDriveModel): CbmDriveUnit {
   if (model === '1581') return new Drive1581();
-  return model === '1571' ? new Drive1571() : new Drive1541();
+  return model === '1571' ? new Drive1571() : new Drive1541(model);
 }
 
 export class CbmSerialBus {

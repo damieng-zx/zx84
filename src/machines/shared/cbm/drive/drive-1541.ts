@@ -29,6 +29,11 @@
  * The drive is brought up to the computer's time on demand (`runTo`), at
  * every access the computer makes to the bus and at the end of each frame.
  * It serves any Commodore with a serial bus (the C64, the VIC-20).
+ *
+ * The 1541-II of 1988 is this drive too. It has an outside power supply, a
+ * smaller board and DIP switches for the device number, none of which a program
+ * can see; what differs is the DOS ROM (251968-03, with fixes, SAVE"@:" among
+ * them), which touches no port the older DOS does not.
  */
 
 import { M6502, FLAG_V } from '@/cores/m6502.ts';
@@ -54,7 +59,7 @@ const BIT_QUARTERS = [16, 15, 14, 13] as const;
 const SENSOR_FLIP_CYCLES = 40_000;
 
 export class Drive1541 implements CbmDriveUnit {
-  readonly model: CbmDriveModel = '1541';
+  readonly model: CbmDriveModel;
   readonly clockHz: number = DRIVE_CLOCK_HZ;
   readonly romSize: number = DRIVE_ROM_SIZE;
   readonly cpu = new M6502();
@@ -105,14 +110,16 @@ export class Drive1541 implements CbmDriveUnit {
    *  read this on VIA 1). */
   protected byteReady = false;
 
-  constructor() {
+  constructor(model: '1541' | '1541-II' = '1541') {
+    this.model = model;
     this.cpu.read = (addr) => this.busRead(addr);
     this.cpu.write = (addr, value) => this.busWrite(addr, value);
   }
 
   // ── Power ───────────────────────────────────────────────────────────────
 
-  /** Install the DOS ROM (the 16K image: 325302-01 at $C000, 901229-xx at $E000). */
+  /** Install the DOS ROM (the 16K image: 325302-01 at $C000, 901229-xx at $E000;
+   *  or a 1541-II's 251968-03, which is both). */
   loadRom(data: Uint8Array): void {
     this.rom.fill(0xFF);
     this.rom.set(data.subarray(0, this.romSize));
@@ -153,7 +160,7 @@ export class Drive1541 implements CbmDriveUnit {
     try {
       disk = parseC64Disk(data);
     } catch (e) {
-      throw new Error(`a 1541 reads .d64 and .g64 disks; ${e instanceof Error ? e.message : String(e)}`);
+      throw new Error(`a ${this.model} reads .d64 and .g64 disks; ${e instanceof Error ? e.message : String(e)}`);
     }
     this.insertDisk(disk, this.writeProtected, name, silent);
   }

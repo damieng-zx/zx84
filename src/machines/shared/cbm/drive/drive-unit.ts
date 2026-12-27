@@ -12,22 +12,28 @@ import type { Mos6526 } from '@/cores/mos6526.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
-export type CbmDriveModel = '1541' | '1571' | '1581';
+export type CbmDriveModel = '1541' | '1541-II' | '1571' | '1581';
 
-/** The ROM pane's sockets follow this order (the 1571 came last, so the
- *  indexes of the others stay where they were). */
-export const CBM_DRIVE_MODELS: readonly CbmDriveModel[] = ['1541', '1581', '1571'];
+/** The ROM pane's sockets follow this order (a new model goes last, so
+ *  the indexes of the others stay where they were). */
+export const CBM_DRIVE_MODELS: readonly CbmDriveModel[] = ['1541', '1581', '1571', '1541-II'];
 
 export function isCbmDriveModel(value: unknown): value is CbmDriveModel {
-  return value === '1541' || value === '1571' || value === '1581';
+  return (CBM_DRIVE_MODELS as readonly unknown[]).includes(value);
+}
+
+/** A 1541 of either make: single-sided GCR disks, `.d64` and `.g64` only. */
+export function is1541(model: string | undefined): boolean {
+  return model === '1541' || model === '1541-II';
 }
 
 /** Each drive's DOS ROM on the ROM host. The 1541's is 325302-01 ($C000)
- *  then 901229-05 ($E000); the 1571's is the 32K 310654-05, the 1581's the
- *  32K 318045-02. They sit under `c64/` on the host, where they were put
+ *  then 901229-05 ($E000); the 1541-II's is the one 16K chip 251968-03, the
+ *  1571's the 32K 310654-05, the 1581's the 32K 318045-02. They sit under `c64/` on the host, where they were put
  *  first, but serve every Commodore on the serial bus. */
 export const CBM_DRIVE_ROM_SOURCES: Readonly<Record<CbmDriveModel, string>> = {
   '1541': 'c64/dos1541-325302-01-901229-05.rom',
+  '1541-II': 'c64/dos1541ii-251968-03.rom',
   '1571': 'c64/dos1571-310654-05.rom',
   '1581': 'c64/dos1581-318045-02.rom',
 };

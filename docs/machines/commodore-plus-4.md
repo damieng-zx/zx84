@@ -7,7 +7,7 @@ memory bus. zx84 emulates the Plus/4 (64K, the "3+1" function ROMs, the RS-232
 port) and the Commodore 16 (16K, no ACIA) as two models of the same board, with
 the TED's four display modes, its two square-wave voices, the 6529B user port,
 the 6551A ACIA, the ROM banking that gives BASIC 60K of RAM, the Datasette and
-the 1541/1571/1581 on the serial bus.
+the 1541/1541-II/1571/1581 on the serial bus.
 
 <p align="center">
   <img src="../images/machines/commodore-plus-4.png" alt="The Plus/4 at its BASIC 3.5 banner"><br>
@@ -48,6 +48,7 @@ socket fills every socket.
 | 3+1 low | `plus4/3plus1-317053-01.rom` | 16K | Plus/4 only: `$8000`-`$BFFF` when bank 1 is selected |
 | 3+1 high | `plus4/3plus1-317054-01.rom` | 16K | Plus/4 only: `$C000`-`$FFFF` |
 | 1541 DOS | `c64/dos1541-325302-01-901229-05.rom` | 16K | A socket only while a 1541 is fitted |
+| 1541-II DOS | `c64/dos1541ii-251968-03.rom` | 16K | A socket only while a 1541-II is fitted |
 | 1571 DOS | `c64/dos1571-310654-05.rom` | 32K | A socket only while a 1571 is fitted |
 | 1581 DOS | `c64/dos1581-318045-02.rom` | 32K | A socket only while a 1581 is fitted |
 
@@ -78,7 +79,7 @@ banked map), so it is not a socket of its own.
 | Peripheral | Type | Models | Status | Notes |
 | --- | --- | --- | --- | --- |
 | Datasette (tape) | Tape | all | ✅ | The 7501's port carries it: bit 4 is the read line, bit 3 the motor (low = on), bit 1 the write line, and PIO 1 bit 2 is the PLAY sense. A mounted tape has PLAY down; the motor moves it; the read line's falling edges drive the TED's timer 1 interrupt. Tapes are the C16's half-wave format (VICE `.tap` version 2): the KERNAL times both halves of every dipole and carries a bit in which half is short, so a `.prg` or `.t64` dropped on the machine is written as a version-2 recording the KERNAL can LOAD. Turbo follows the TED's status-register reads and the write line |
-| Commodore 1541 / 1571 / 1581 | Disk | all | ✅ | The shared drive-level model on the shared open-collector serial bus, bit-banged on the 7501's port (ATN bit 7, CLK bit 6, DATA bit 5 out, the two line levels back on the same bits). Up to four drives, devices 8 to 11, each chosen in the Drives pane. The DOS ROMs share the C64's files and cache |
+| Commodore 1541 / 1541-II / 1571 / 1581 | Disk | all | ✅ | The shared drive-level model on the shared open-collector serial bus, bit-banged on the 7501's port (ATN bit 7, CLK bit 6, DATA bit 5 out, the two line levels back on the same bits). Up to four drives, devices 8 to 11, each chosen in the Drives pane. The DOS ROMs share the C64's files and cache |
 | Cartridges | Expansion port | all | ✅ | Plain `.crt`/`.bin` ROMs, and the banked boards: the c264 magic cart (128K-2MB, bank at `$FDFE`), the Plus/4 multi cart (2MB/4MB, bank at `$FDA0`) and the JACINT 1MB (64 banks, bank at `$FE00`); a raw `.bin` of up to 64K is C1 low, C1 high, C2 low and C2 high. The Speedy freezer (type 4) is refused. The `$FDD0` bank select decides which window answers. Fitting or ejecting one is a power cycle, and snapshots carry it |
 | Joystick | Input | all | ✅ | Control port 1 or 2 per player (Joystick pane). Nothing analogue: the TED has no paddle inputs |
 
