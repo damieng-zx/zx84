@@ -58,7 +58,7 @@ import { installPcwMemoryHooks, wirePcwPortIO } from './pcw-io.ts';
 import { bootFailureMessage, loadBootSector } from './bootstrap.ts';
 import {
   PCW_BOOT_ENTRY_ADDR, PCW_BOOT_LOAD_ADDR, PCW_BORDER_LEFT, PCW_BORDER_TOP,
-  PCW_CPU_CLOCK, PCW_FDC_INT_RESPONSE_LINES, PCW_PHOSPHORS, PCW_SCREEN_HEIGHT,
+  PCW_CPU_CLOCK, PCW_FDC_INT_RESPONSE_LINES, PCW_FLAT_PAPER, PCW_PHOSPHORS, PCW_SCREEN_HEIGHT,
   PCW_SCREEN_WIDTH, PCW_T_PER_LINE, PCW_TIMER_PULSE_T, PcwCommand,
 } from './constants.ts';
 
@@ -115,6 +115,9 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     kbdReads: 0, fdcAccesses: 0, beeperWrites: 0, printerWrites: 0,
   };
 
+  private phosphor: { readonly ink: number; readonly paper: number };
+  private flatPanel = false;
+
   /** RGBA frame buffer plus a Uint32 view for fast gate-array writes. */
   private readonly _pixels = new Uint8Array(PCW_SCREEN_WIDTH * PCW_SCREEN_HEIGHT * 4);
   private readonly _pixels32 = new Uint32Array(this._pixels.buffer);
@@ -141,9 +144,8 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     this.mixer.psgGain = 0;
     this.display = display ?? null;
 
-    const phosphor = PCW_PHOSPHORS[this.config.phosphor];
-    this.asic.ink = phosphor.ink;
-    this.asic.paper = phosphor.paper;
+    this.phosphor = PCW_PHOSPHORS[this.config.phosphor];
+    this.paintPhosphor();
 
     // Only the 8512 shipped with a second mechanism. On the others nothing is
     // wired to that select line, so recalibrating it must fail — which is how
@@ -290,15 +292,26 @@ export class PcwMachine extends Z80MachineBase implements Machine {
   applySettings(view: SettingsView): void {
     // 'auto' follows the monitor the model shipped with.
     const wanted = view.get<string>('pcw-phosphor', 'auto');
-    const phosphor = PCW_PHOSPHORS[wanted === 'auto' ? this.config.phosphor : wanted]
+    this.phosphor = PCW_PHOSPHORS[wanted === 'auto' ? this.config.phosphor : wanted]
       ?? PCW_PHOSPHORS[this.config.phosphor];
-    this.asic.ink = phosphor.ink;
-    this.asic.paper = phosphor.paper;
+    this.paintPhosphor();
     this.fdc.writeProtect[0] = view.get('write-protect-a', false);
     this.fdc.writeProtect[1] = view.get('write-protect-b', false);
     this.joystick.setType(view.get<string>('joy-p1', 'kempston'));
     this.audio.setVolume(view.get('volume', 70) / 100);
     this.needsDisplay = true;
+  }
+
+  setFlatPanel(on: boolean): boolean {
+    if (on === this.flatPanel) return false;
+    this.flatPanel = on;
+    this.paintPhosphor();
+    return true;
+  }
+
+  private paintPhosphor(): void {
+    this.asic.ink = this.phosphor.ink;
+    this.asic.paper = this.flatPanel ? PCW_FLAT_PAPER : this.phosphor.paper;
   }
 
   /** There is no system ROM in a PCW. The shell still calls this with an empty

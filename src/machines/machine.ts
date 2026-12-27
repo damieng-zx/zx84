@@ -169,6 +169,10 @@ export interface Machine {
    *  gives. Call it after `applySettings`: pixels are only made as a frame
    *  runs, and a paused machine runs none. Returns whether they changed. */
   refreshColors(): boolean;
+  /** Told whether the monitor chosen is a flat panel rather than a tube. Only a
+   *  machine whose colours are those of its own tube has any use for it.
+   *  Returns whether its colours changed; `refreshColors` then shows them. */
+  setFlatPanel?(on: boolean): boolean;
   /** Run one frame (headless / test harness). */
   tick(): void;
   /** Run up to maxFrames, stopping early on a breakpoint/watchpoint hit. */
