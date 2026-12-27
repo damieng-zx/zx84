@@ -1,0 +1,141 @@
+# Amstrad NC100
+
+Amstrad's A4-sized Notepad Computer: a Z80, an 80-column by 8-line LCD, a word
+processor, calculator, diary, address book and BBC BASIC in ROM, and a memory
+that keeps its files on batteries. zx84 runs the UK firmware with its keyboard,
+clock and alarms, memory card, sound, and files that outlast a page reload.
+
+<p align="center">
+  <img src="../images/machines/amstrad-nc100.png" alt="The NC100's main menu, which asks for its programs by the colours of the keys"><br>
+  <img src="../images/machines/amstrad-nc100-keyboard.png" alt="The NC100 keyboard, with its yellow, red, green and blue keys">
+</p>
+
+| | |
+| --- | --- |
+| **Manufacturer** | Amstrad |
+| **Released** | 1992 |
+| **CPU** | Zilog Z80 at 4.606 MHz |
+| **zx84 kind** | `nc100` — [`src/machines/nc100/`](../../src/machines/nc100/) |
+| **Model ids** | `nc100` — the MCP `model` target and `?model=` value |
+| **Accuracy** | Per-instruction Z80; the 10 ms key scan and its interrupt fall at their own T-state. The LCD has no raster and is drawn from RAM 50 times a second |
+| **Status** | Runs the UK firmware and its programs; the printer and serial ports are not connected to anything |
+
+**Legend:** ✅ supported · ◐ partial (see notes) · ✗ not emulated · — not applicable to this model
+
+---
+
+## Models
+
+| Model | Year | RAM | ROM | Video | Sound | Storage | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| NC100 (`nc100`) | 1992 | 64 KB, battery-backed | 256 KB | 480×64 monochrome LCD | Two-channel beeper | Files in RAM; memory card up to 1 MB | The NC150 and NC200 are not emulated |
+
+### ROM sets
+
+| Model | Locale | ROM pages | Source |
+| --- | --- | --- | --- |
+| NC100 | UK | One 256 KB image (sixteen 16 KB pages) | Hosted |
+
+A different 256 KB image can be loaded in the ROM pane or dropped on the window.
+
+---
+
+## Built-in hardware
+
+| Part | Status | Notes |
+| --- | --- | --- |
+| Z80 CPU | ✅ | Shared core; interrupt mode 1; the On/Off button is its /NMI while it runs |
+| Gate array — paging | ✅ | Ports 10h–13h map a 16 KB page of ROM, RAM or memory card into each quarter of the address space. [`nc100-memory.ts`](../../src/machines/nc100/nc100-memory.ts) |
+| Gate array — LCD | ✅ | 480×64 dots read from a 4 KB block of RAM that port 00h picks, 64 bytes to a line. [`nc100-video.ts`](../../src/machines/nc100/nc100-video.ts) |
+| Gate array — interrupts | ✅ | Key scan, printer acknowledge and the two serial sources, masked by port 60h and reported by port 90h, active low. [`asic.ts`](../../src/machines/nc100/asic.ts) |
+| Gate array — power latch | ✅ | Port 70h switches the machine off, which stops the CPU and blanks the LCD |
+| Keyboard | ✅ | 64 keys as ten bytes at B0h–B9h, scanned every 10 ms; reading the last acknowledges the interrupt. [`nc100-keyboard.ts`](../../src/machines/nc100/nc100-keyboard.ts) |
+| Beeper | ✅ | Two square-wave channels, ports 50h–53h. [`beeper.ts`](../../src/machines/nc100/beeper.ts) |
+| TC8521 clock | ✅ | Follows the host's time from wherever the user sets it, whether the page is open or not. Its alarm switches the machine on. [`tc8521.ts`](../../src/cores/tc8521.ts) |
+| Memory-card slot | ✅ | Cards of 16 KB to 1 MB, with the write-protect switch. The battery warnings always read healthy |
+| µPD71051 serial port | ◐ | The chip and its interrupts work; nothing is on the other end |
+| Parallel port | ◐ | Bytes are accepted and collected, but not printed or saved |
+
+---
+
+## Media formats
+
+| Extension | Kind | Device | Load | Save | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `.card`, `.crd` | Memory card | Card slot | ✅ | ✅ | A plain image of the card. Insert, eject, protect and save it in the Hardware pane |
+| `.nc100state` | Snapshot | Machine | ✅ | ✅ | zx84's own exact save state, card included (see below) |
+
+**What the batteries keep.** The RAM, with the user's files in it, the clock and
+the card are stored in the browser and come back with the page. The firmware only
+trusts its memory after an orderly switch-off, so a copy is taken as if the On/Off
+button had just been pressed; the running machine is not disturbed. **Clear
+memory** in the Hardware pane is the same as taking the batteries out.
+
+**Snapshots.** `.nc100state` is zx84's native save state (magic `ZXNC`): the Z80,
+the RAM and paging, the gate array, the serial port, the clock and the card. The
+header carries the ROM's CRC. Loading one replaces everything in the Notepad's
+memory, files included, and puts the clock on by however long ago it was saved.
+Held keys are not part of it. The same state without the card resumes a refreshed
+page.
+
+**Save menu exports:** Snapshot `.nc100state`, PNG screenshot, RAM `.bin` (64 KB).
+
+---
+
+## Emulation features
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| On/Off button | ✅ | On the on-screen keyboard and in the Hardware pane. While the machine is on, the firmware puts its state away and switches itself off; the next press carries on from there |
+| Waking | ✅ | Any key wakes a Notepad that has switched itself off, since a PC keyboard has no On/Off button |
+| Alarms | ✅ | The firmware leaves its next alarm in the clock as it switches off, and shows the alarm call when the clock switches it back on. An alarm that passed while the page was closed is not sounded late |
+| Status-bar LEDs | ✅ | `kbd`, `beep`, `text` |
+
+---
+
+## Tools and integration
+
+| Tool | Status | Notes |
+| --- | --- | --- |
+| Debugger (breakpoints, stepping, disassembly) | ✅ | Shared Z80 debug service |
+| Trace | ✅ | Shared Z80 trace engine |
+| Memory Layout pane | ✅ | What each 16 KB window shows |
+| Screen OCR / TEXT overlay | ✅ | 80×8 cells of 6×8 dots, matched against the plain and bold fonts in the ROM, in any mix of bold, italic, underlined and inverse. In the overlay, rules and arrows stay in the picture, as does anything off that grid, such as the calculator's large digits. A ROM without the fonts where the UK one has them reports that OCR is unavailable |
+| BASIC listing | ✗ | BBC BASIC programs are not listed |
+| Software library | ✗ | `library: false` |
+| On-screen keyboard | ✅ | All 64 keys and the On/Off button. Function, Control, Symbol and the Shifts stay down until the next key, so a menu's "press YELLOW & RED" takes two clicks |
+| Host keyboard | ✅ | Characters are typed by what they are, whatever the host's layout. **Escape** Stop, **Backspace** ←Del, **Delete** Del→, **left Alt** or **F1** Function (yellow), **right Alt** or **F2** Symbol, **F10** or the menu key Secret/Menu, **←** red, **→** green, **↓** blue |
+
+---
+
+## Known issues
+
+None known.
+
+## Not emulated
+
+- **Printing.** The parallel port's bytes go nowhere the user can see.
+- **Serial port.** Nothing can be connected, so file transfer and the terminal find no one there.
+- **Low batteries.** Every battery always reads as good.
+- **NC150 and NC200.** Other machines in the family, with more RAM and, on the NC200, a larger screen and a disk drive.
+
+## Faithful quirks
+
+- **A cold start asks for the time.** With its memory cleared, the firmware starts at 00:00 on 1 January 1990 and opens the clock.
+- **It switches itself off.** After five minutes without a key, as the real one does to save its batteries.
+- **Keys that arrive in one scan are taken one at a time.** The firmware keeps one new key from each scan, so two host keys that land together are shown to it 10 ms apart.
+
+---
+
+## Verification
+
+| Reference | Result | Last checked |
+| --- | --- | --- |
+| [`tests/nc100/nc100.test.ts`](../../tests/nc100/nc100.test.ts), [`nonvolatile.test.ts`](../../tests/nc100/nonvolatile.test.ts) | Port decode, paging, interrupts, beeper, card rules, and what is kept and when | Unit test |
+| [`tests/nc100/keyboard-power.test.ts`](../../tests/nc100/keyboard-power.test.ts) | Host keys to matrix, the On/Off button, and a document that survives a reload on the real firmware | Unit test |
+| [`tests/nc100/keyboard-face.test.ts`](../../tests/nc100/keyboard-face.test.ts) | On-screen caps, geometry and latching; every printing cap types its legends into the real word processor | Unit test |
+| [`tests/nc100/ocr.test.ts`](../../tests/nc100/ocr.test.ts) | The grid, each style, the overlay, and the real main menu | Unit test |
+| [`tests/nc100/snapshot.test.ts`](../../tests/nc100/snapshot.test.ts) | Exact resume, damaged files refused, card, clock and power state | Unit test |
+| [`tests/nc100/alarm.test.ts`](../../tests/nc100/alarm.test.ts), [`tests/cores/tc8521.test.ts`](../../tests/cores/tc8521.test.ts) | The clock and its alarm, and the real firmware waking to show an alarm call | Unit test |
+
+The tests that run the real firmware are skipped where its ROM is not in `mcp/.cache/nc100/`.

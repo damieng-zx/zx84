@@ -5792,6 +5792,107 @@ input[type="range"]::-moz-range-thumb {
 /* The space bar has no legend at all. */
 .lynx-key--space .lynx-key__main { display: none; }
 
+/* ── Amstrad NC100 keyboard ────────────────────────────────────────────────
+ *
+ * Charcoal caps in a charcoal case, white legends at the top left and the
+ * calculator's in green at the bottom right. Four caps are coloured, with dark
+ * legends, for the menus that name them by colour.
+ */
+.nc100-keyboard {
+  --nc-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #f2f1f4;
+  font-family: Helvetica, Arial, sans-serif;
+  --case-well: #111014;
+  --case-lip-lit: rgba(255,255,255,0.16);
+}
+.nc100-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  background: linear-gradient(180deg, #5c5d66 0%, #53545d 26%, #474851 31%, #4d4e57 34%, #46464f 100%);
+}
+.nc100-case-art > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nc100-power {
+  z-index: 2;
+  background: #232226;
+  box-shadow:
+    inset 0 0 0 calc(var(--nc-u) * 0.8) #141317,
+    0 calc(var(--nc-u) * 0.8) 0 rgba(255,255,255,0.14);
+  cursor: pointer;
+}
+.nc100-power:hover { background: #333138; }
+.nc100-power:active { background: #17161a; }
+.nc100-power > svg { display: block; width: 100%; height: 100%; }
+
+.nc100-key {
+  --cap: #55545a;
+  --side: #3f3e47;
+}
+.nc100-key--yellow { --cap: #f1ec6a; --side: #f7e51c; color: #6f6423; }
+.nc100-key--red { --cap: #ef4650; --side: #ea1f2b; color: #7d1a22; }
+.nc100-key--green { --cap: #b3df62; --side: #8bd235; color: #3f4a34; }
+.nc100-key--blue { --cap: #27b3e6; --side: #12a0dc; color: #1c4a63; }
+
+.nc100-key__legends {
+  position: absolute;
+  top: calc(var(--nc-u) * 3.5);
+  left: calc(var(--nc-u) * 4);
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+  white-space: nowrap;
+  font-size: calc(var(--nc-u) * 12);
+  font-weight: 700;
+  pointer-events: none;
+}
+.nc100-key--word .nc100-key__legends {
+  gap: calc(var(--nc-u) * 9.6);
+  font-size: calc(var(--nc-u) * 6.6);
+}
+.nc100-key--letter .nc100-key__legends { font-size: calc(var(--nc-u) * 13.4); }
+.nc100-key--yellow .nc100-key__legends,
+.nc100-key--red .nc100-key__legends,
+.nc100-key--green .nc100-key__legends,
+.nc100-key--blue .nc100-key__legends { left: calc(var(--nc-u) * 5.5); font-size: calc(var(--nc-u) * 7.2); }
+.nc100-key--yellow .nc100-key__legends { font-weight: 500; letter-spacing: 0.06em; }
+.nc100-key__calc {
+  position: absolute;
+  right: calc(var(--nc-u) * 2.6);
+  bottom: calc(var(--nc-u) * 3.5);
+  color: #83e05c;
+  line-height: 1;
+  font-size: calc(var(--nc-u) * 11.5);
+  font-weight: 700;
+  pointer-events: none;
+}
+.nc100-key__calc--small { right: calc(var(--nc-u) * 1.5); font-size: calc(var(--nc-u) * 7); }
+.nc100-key__homing {
+  position: absolute;
+  left: 32%;
+  bottom: calc(var(--nc-u) * 1.6);
+  width: calc(var(--nc-u) * 10);
+  height: calc(var(--nc-u) * 1.5);
+  border-radius: calc(var(--nc-u) * 0.8);
+  background: #38373c;
+  box-shadow: 0 calc(var(--nc-u) * -0.5) 0 rgba(255,255,255,0.2);
+  pointer-events: none;
+}
+.nc100-key__art {
+  position: absolute;
+  width: calc(var(--nc-u) * 20);
+  height: calc(var(--nc-u) * 20);
+  pointer-events: none;
+}
+.nc100-key__art--tab { left: calc(var(--nc-u) * 5); top: calc(var(--nc-u) * 2); }
+.nc100-key__art--shift { left: calc(var(--nc-u) * 1.5); top: calc(var(--nc-u) * 1); }
+.nc100-key__art--return { right: calc(var(--nc-u) * 9); top: calc(var(--nc-u) * 21); }
+.nc100-key__art--up,
+.nc100-key__art--down { left: calc(50% - var(--nc-u) * 10); bottom: calc(var(--nc-u) * -1); }
+.nc100-key__art--up { bottom: 0; }
+.nc100-key__art--left,
+.nc100-key__art--right { right: calc(var(--nc-u) * 1); bottom: calc(var(--nc-u) * -1); }
+
 /* ── Amstrad PCW keyboard ──────────────────────────────────────────────────
  *
  * A cream case with a charcoal deck, and 82 cream caps in a plain 19-column

@@ -182,6 +182,12 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/jupiter-ace/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  nc100: {
+    HardwareSection: lazy(() =>
+      import('@/machines/nc100/ui/hardware-section.tsx').then(m => ({ default: m.Nc100HardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/nc100/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   pcw: {
     HardwareSection: lazy(() =>
       import('@/machines/pcw/ui/hardware-section.tsx').then(m => ({ default: m.PcwHardwareSection }))),

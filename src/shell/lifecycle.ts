@@ -11,7 +11,10 @@ import { FloppySound } from '@/media/floppy/floppy-sound.ts';
 import type { RomPage } from '@/managers/rom-manager.ts';
 import { type TraceMode } from '@/managers/debug-manager.ts';
 import * as settings from '@/store/settings.ts';
-import { clearLastFile, migrateDiskStorage, migrateModelIds } from '@/store/persistence.ts';
+import {
+  clearLastFile, clearNonVolatile, migrateDiskStorage, migrateModelIds,
+  persistNonVolatile, restoreNonVolatile,
+} from '@/store/persistence.ts';
 import { decideFocusPause } from '@/focus-pause.ts';
 import {
   currentModel, setCurrentModel, saveModel, emulationPaused, setEmulationPaused,
@@ -88,8 +91,13 @@ function buildMachineHost(kind: Machine['kind']): MachineHost {
       }
       return selectModel(model);
     },
-    persistMedia(_kind, _data, _name) {
-      // reflectMount and the pane helpers own browser media persistence.
+    persistMedia(key, data, name) {
+      // Machine-owned non-volatile state (battery-backed RAM, a memory card).
+      // The disks, tapes and cartridges of the older machines are persisted by
+      // the shell's own reflection (reflectMount and the pane helpers), under
+      // their own keys, and do not come through here.
+      if (data) void persistNonVolatile(key, data, name);
+      else clearNonVolatile(key);
     },
     setDriveCount(count) {
       settings.setDriveCountFor(kind, count);
@@ -102,6 +110,7 @@ function buildMachineHost(kind: Machine['kind']): MachineHost {
     setTextSetting(key, value) {
       if (settings.setTextSetting(key, value)) applyDisplaySettings();
     },
+    restoreMedia: (key) => restoreNonVolatile(key),
     roms: {
       persistFull: (data, label) => persistROM(effectiveROMKey(currentModel(), currentLocale()), data, label),
       clearFull: () => romManager.clearROM(effectiveROMKey(currentModel(), currentLocale())),
@@ -170,6 +179,10 @@ export async function createMachine(): Promise<boolean> {
   // the enable/mutual-exclusion rules all live in the machine's prepare() hook;
   // the shell only fulfils the returned ROM requests.
   await fulfillAuxRoms(built.prepare?.(view) ?? [], isCurrent);
+  if (!isCurrent()) return false;
+
+  // Battery-backed state goes back before the firmware is installed and runs.
+  await built.restorePersisted?.();
   if (!isCurrent()) return false;
 
   let refreshRestored = false;

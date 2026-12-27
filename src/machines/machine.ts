@@ -28,7 +28,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -244,6 +244,11 @@ export interface Machine {
   /** Peripheral-ROM overlays applied AFTER reset, on machine build only (the CPC
    *  ParaDOS overlay needs the firmware ROM set already in place). */
   bootRoms?(view: SettingsView): AuxRomRequest[];
+  /** Reload non-volatile state the machine keeps through the host
+   *  (battery-backed RAM, a memory card). The shell awaits it after the host is
+   *  attached and before the system ROM is installed and the machine reset, so
+   *  the firmware starts on what the battery held. */
+  restorePersisted?(): Promise<void>;
   /** Arm the software library's one-click auto-boot trap: fire the loader once
    *  the freshly-reset ROM reaches its menu/editor key-wait loop. The machine
    *  owns the trap address(es) for its own ROM family — or, for 'disk', its own
@@ -747,8 +752,10 @@ export interface MachineHost {
    *  .sna for a different CPC). Resolves false if the host declines. The
    *  current machine instance is destroyed on success — treat as terminal. */
   requestModel(model: MachineModel, reason: string): Promise<boolean>;
-  /** Persist (data) or clear (null) a piece of mounted media under a
-   *  machine-chosen key, so a reload can restore it. */
+  /** Persist (data) or clear (null) a piece of non-volatile state — mounted
+   *  media, battery-backed RAM — under a machine-chosen key, so a reload can
+   *  restore it with {@link restoreMedia}. The key is the machine's own; the
+   *  shell never interprets it. Headless hosts may ignore it. */
   persistMedia(kind: string, data: Uint8Array | null, name: string): void;
   /** Record a boolean hardware option the machine itself changed (a snapshot
    *  that carries the board revision), so the panes and the next session agree
@@ -760,6 +767,9 @@ export interface MachineHost {
   /** Reflect a snapshot's fitted drive count in the host's per-family
    *  drive menu. The machine has already installed the controllers. */
   setDriveCount?(count: number): void;
+  /** Read back what {@link persistMedia} stored under `kind`, or null. Absent
+   *  on a host that does not persist (a machine then starts with nothing). */
+  restoreMedia?(kind: string): Promise<{ data: Uint8Array; name: string } | null>;
   /** The operator's EPROM box: persistence + rebuild ops backing RomService.
    *  Provided by the shell (rom-manager + model switch); absent headless. */
   roms?: RomHostOps;
