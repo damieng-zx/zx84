@@ -116,9 +116,9 @@ describe('what each machine declares', () => {
     expect(present(spectrumDescriptor('zx16k'))).not.toContain('psg');
   });
 
-  it('the SpecDrum and µSpeech sliders reach 200 %, the beeper and AY stop at 100 %', () => {
+  it('the SpecDrum, SAA1099 and µSpeech sliders reach 200 %, the beeper and AY stop at 100 %', () => {
     const by = Object.fromEntries(spectrumDescriptor('zx128k').ui.soundDevices!.map((x) => [x.id, soundDeviceMaxVolume(x)]));
-    expect(by).toEqual({ beeper: 100, psg: 100, specdrum: 200, uspeech: 200 });
+    expect(by).toEqual({ beeper: 100, psg: 100, specdrum: 200, saa1099: 200, uspeech: 200 });
   });
 
   it('the Atari always has speaker and POKEY', () => {

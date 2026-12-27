@@ -426,6 +426,17 @@ export function wirePortIO(s: Spectrum): void {
       if (lo === 0x7F) { s.vtx5000.writeData(val); return; }
     }
 
+    // SAA1099 card: the chip at 0x00FF / 0x01FF, and its on/off switch among the
+    // codes sent to the AY's register port, which the AY below also sees.
+    if (s.saaCard.fitted) {
+      if (s.saaCard.matchPort(port)) {
+        s.saaCard.writePort(port, val);
+        s.activity.saaWrites++;
+        return;
+      }
+      if (s.saaCard.matchControlPort(port)) s.saaCard.writeControl(val);
+    }
+
     // AMX mouse PIO control ports (active when AMX enabled, A7=0)
     if (s.amxMouse.enabled && (port & 0x80) === 0) {
       const lo = port & 0xE0;

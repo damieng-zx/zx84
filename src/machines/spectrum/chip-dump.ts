@@ -45,12 +45,29 @@ function dumpUlaPlus(s: Spectrum): string {
   return lines.join('\n');
 }
 
+function dumpSaaCard(s: Spectrum): string {
+  const { chip, clocked } = s.saaCard;
+  const r = chip.getRegisters();
+  const lines = [
+    `Clock ${clocked ? 'running' : 'stopped (send 0xF6 to 0xFFFD to start it)'}   selected register ${hx(chip.selectedRegister)}`,
+    `Sound ${(r[0x1C] & 3) === 1 ? 'on' : 'off'} (0x1C = ${hx(r[0x1C])})   tone ${hx(r[0x14])}   noise ${hx(r[0x15])} / ${hx(r[0x16])}   envelopes ${hx(r[0x18])} ${hx(r[0x19])}`,
+  ];
+  for (let i = 0; i < 6; i++) {
+    const octave = (r[0x10 + (i >> 1)] >> (4 * (i & 1))) & 7;
+    lines.push(`  CH ${i}: left ${String(r[i] & 15).padStart(2)}  right ${String(r[i] >> 4).padStart(2)}  octave ${octave}  frequency ${hx(r[8 + i])}`);
+  }
+  return lines.join('\n');
+}
+
 export function spectrumChips(s: Spectrum): readonly ChipSection[] {
   const chips: ChipSection[] = [
     { name: 'ula', description: s.timex !== null ? 'Timex SCLD (the ULA)' : 'ULA: border, sound and display state', dump: () => dumpUla(s) },
   ];
   if (s.ulaplus.fitted) {
     chips.push({ name: 'ulaplus', description: 'ULAplus 64-colour palette', dump: () => dumpUlaPlus(s) });
+  }
+  if (s.saaCard.fitted) {
+    chips.push({ name: 'saa1099', description: 'SAA1099 sound card', dump: () => dumpSaaCard(s) });
   }
   return chips;
 }

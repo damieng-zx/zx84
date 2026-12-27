@@ -9,7 +9,7 @@ import type { SoundDeviceInfo, StatusLedId } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { isCpcModel } from '@/models.ts';
 import type { SpectrumModel } from './models.ts';
-import { is128kClass, isUspeechCapable, isPlus2AClass, isScorpionClass, isTimexClass, isTimex2068Class, isPlus3, isInterface2Capable, romPageSlotCount } from './models.ts';
+import { is128kClass, isUspeechCapable, isSaaCardCapable, isPlus2AClass, isScorpionClass, isTimexClass, isTimex2068Class, isPlus3, isInterface2Capable, romPageSlotCount } from './models.ts';
 import { TIMEX_JOY_LEFT, TIMEX_JOY_RIGHT } from './peripherals/joysticks.ts';
 import { spectrumAddOns } from './add-ons.ts';
 import { Spectrum } from './spectrum.ts';
@@ -40,12 +40,15 @@ function spectrumStatusLeds(model: MachineModel): StatusLedId[] {
 }
 
 /** The Spectrum's sound devices: the ULA beeper, the 128K's AY, and the fitted
- *  SpecDrum and Currah µSpeech. spectrum.ts reads the same list in applySettings. */
+ *  SpecDrum, SAA1099 card and Currah µSpeech. spectrum.ts reads the same list in applySettings. */
 function spectrumSoundDevices(model: MachineModel): SoundDeviceInfo[] {
   const devices: SoundDeviceInfo[] = [{ id: 'beeper', label: 'Beeper', volumeSetting: 'beeper-volume' }];
   if (is128kClass(model) || isTimex2068Class(model)) devices.push({ id: 'psg', label: 'AY-3-8912', volumeSetting: 'psg-volume' });
   // The DAC may be pushed past the speaker: drum samples use only part of its range.
   devices.push({ id: 'specdrum', label: 'SpecDrum', volumeSetting: 'specdrum-volume', enabledSetting: 'specdrum', maxVolume: 200 });
+  if (isSaaCardCapable(model)) {
+    devices.push({ id: 'saa1099', label: 'SAA1099', volumeSetting: 'saa1099-volume', enabledSetting: 'saa1099', maxVolume: 200 });
+  }
   if (isUspeechCapable(model)) {
     devices.push({ id: 'uspeech', label: 'µSpeech', volumeSetting: 'uspeech-volume', enabledSetting: 'uspeech', maxVolume: 200 });
   }

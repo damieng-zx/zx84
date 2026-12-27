@@ -121,6 +121,7 @@ export const SETTINGS = {
   'ay-antialias': { def: 'bandlimited', pane: 'sound', kind: 'string' },
   'specdrum-volume': { def: '100', pane: 'sound', kind: 'number' },
   'uspeech-volume': { def: '100', pane: 'sound', kind: 'number' },
+  'saa1099-volume': { def: '100', pane: 'sound', kind: 'number' },
   'scc-volume': { def: '100', pane: 'sound', kind: 'number' },
   'dac-volume': { def: '100', pane: 'sound', kind: 'number' },
   'c64-sid': { def: '6581', pane: 'sound', kind: 'string' },
@@ -189,6 +190,7 @@ export const SETTINGS = {
   'multiface': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'vtx5000': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'specdrum': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'saa1099': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'ulaplus': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'spectrum-issue2': { def: 'off', pane: 'hardware', kind: 'bool' },
   'atari-vbxe': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -440,6 +442,7 @@ export const [snStereo, setSnStereo] = setting('sn-stereo', savedText('sn-stereo
 export const [ayAntialias, setAyAntialias] = setting('ay-antialias', savedText('ay-antialias'));
 export const [specdrumVolume, setSpecdrumVolume] = setting('specdrum-volume', savedNumber('specdrum-volume'));
 export const [uspeechVolume, setUspeechVolume] = setting('uspeech-volume', savedNumber('uspeech-volume'));
+export const [saa1099Volume, setSaa1099Volume] = setting('saa1099-volume', savedNumber('saa1099-volume'));
 export const [sccVolume, setSccVolume] = setting('scc-volume', savedNumber('scc-volume'));
 export const [dacVolume, setDacVolume] = setting('dac-volume', savedNumber('dac-volume'));
 
@@ -451,6 +454,7 @@ export const DEVICE_VOLUMES: Readonly<Record<string, readonly [() => number, (v:
   'psg-volume': [psgVolume, setPsgVolume],
   'specdrum-volume': [specdrumVolume, setSpecdrumVolume],
   'uspeech-volume': [uspeechVolume, setUspeechVolume],
+  'saa1099-volume': [saa1099Volume, setSaa1099Volume],
   'scc-volume': [sccVolume, setSccVolume],
   'dac-volume': [dacVolume, setDacVolume],
 };
@@ -782,6 +786,8 @@ export const [zx8xVsyncSound, setZx8xVsyncSound] = setting('zx8x-vsync-sound', s
 export const [aceRamPack, setAceRamPack] = setting('ace-ram-pack', savedText('ace-ram-pack') as 'none' | '16k' | '48k');
 export const [vtx5000Enabled, setVtx5000Enabled] = setting('vtx5000', savedFlag('vtx5000'));
 export const [specdrumEnabled, setSpecdrumEnabled] = setting('specdrum', savedFlag('specdrum'));
+/** SAA1099 sound card fitted to the Spectrum (ports 0x00FF / 0x01FF). */
+export const [saa1099Enabled, setSaa1099Enabled] = setting('saa1099', savedFlag('saa1099'));
 /** ULAplus 64-colour palette fitted to the Spectrum (ports 0xBF3B / 0xFF3B). */
 export const [ulaPlusEnabled, setUlaPlusEnabled] = setting('ulaplus', savedFlag('ulaplus'));
 /** 16K/48K board issue: on = Issue 1/2 (port 0xFE bit 6 follows OUT bits 3 and 4),

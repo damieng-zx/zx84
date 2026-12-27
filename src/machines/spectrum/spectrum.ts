@@ -39,6 +39,7 @@ import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { Multiface } from '@/machines/spectrum/peripherals/multiface.ts';
 import { VTX5000 } from '@/machines/spectrum/peripherals/vtx5000.ts';
 import { SpecDrum } from '@/machines/spectrum/peripherals/specdrum.ts';
+import { SaaCard } from '@/machines/spectrum/peripherals/saa-card.ts';
 import { Interface2 } from '@/machines/spectrum/peripherals/interface2.ts';
 import { MgtPlusD } from '@/machines/spectrum/peripherals/mgt-plusd.ts';
 import { Interface1 } from '@/machines/spectrum/peripherals/interface1.ts';
@@ -76,7 +77,7 @@ const UNVERIFIED_DISPLAY_START: ReadonlySet<string> = new Set([
 ]);
 
 import type { SpectrumModel } from '@/models.ts';
-import { betaRomInSystemRom, hasBoardIssueOption, isPentagonClass, isPlus2AClass, isScorpionClass, isSingleCrystal, isTimex2068Class, isTimexClass, timex2068IsNtsc } from '@/machines/spectrum/models.ts';
+import { betaRomInSystemRom, hasBoardIssueOption, isPentagonClass, isPlus2AClass, isSaaCardCapable, isScorpionClass, isSingleCrystal, isTimex2068Class, isTimexClass, timex2068IsNtsc } from '@/machines/spectrum/models.ts';
 import { withTrdosMenuEntry } from '@/machines/spectrum/pentagon-menu.ts';
 import { ScorpionBoard } from '@/machines/spectrum/scorpion.ts';
 import { Scld } from '@/machines/spectrum/scld.ts';
@@ -232,6 +233,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
 
   /** Cheetah SpecDrum 8-bit DAC (port 0xDF, write-only) */
   specdrum = new SpecDrum();
+
+  /** SAA1099 sound card (ports 0x00FF / 0x01FF, switched through 0xFFFD). */
+  readonly saaCard = new SaaCard();
 
   /** Audio mixer peripheral (beeper + AY mixing, DC filter) */
   mixer!: AudioMixer;
@@ -619,9 +623,11 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.mixer.ayGain = gains.psg ?? 1;
     this.mixer.auxGain = gains.specdrum;
     this.mixer.monoGain = gains.uspeech ?? 1;
+    this.mixer.boardGain = gains.saa1099 ?? 1;
     // The SpecDrum needs no ROM, so it is fitted/removed live here (and read once
     // at build by prepare()).
     this.setSpecdrumFitted(view.get('specdrum', false));
+    this.setSaaCardFitted(view.get('saa1099', false));
     this.setUlaPlusFitted(view.get('ulaplus', false));
     this.tapeFastRom = view.get('tape-instant-rom', true);
     this.tapeTurbo = view.get('tape-turbo-load', true);
@@ -671,6 +677,15 @@ export class Spectrum extends Z80MachineBase implements Machine {
     if (!on) this.specdrum.reset();
   }
 
+  /** Fit or remove the SAA1099 card live. A Timex board has the SCLD at port
+   *  0xFF, so the card cannot be fitted there. */
+  setSaaCardFitted(on: boolean): void {
+    const fit = on && isSaaCardCapable(this.model);
+    if (fit === this.saaCard.fitted) return;
+    this.saaCard.fitted = fit;
+    if (!fit) this.saaCard.reset();
+  }
+
   /** Configure fitted peripherals from settings (VTX-5000, Multiface, +D, IF1,
    *  Beta Disk) and return the peripheral-ROM loads the shell must fulfil before
    *  the system ROM is loaded and the machine reset. */
@@ -687,6 +702,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       this.fdc.timing = view.get('disk-real-timing', false) ? 'real' : 'instant';
     }
     this.specdrum.enabled = view.get('specdrum', false);
+    this.setSaaCardFitted(view.get('saa1099', false));
     this.setUlaPlusFitted(view.get('ulaplus', false));
     const reqs = buildSpectrumAuxRoms(this, view);
     // How many drives of the active disk subsystem (the +3's built-in pair, or
@@ -831,6 +847,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.kempstonMouse.reset();
     this.amxMouse.reset();
     this.specdrum.reset();
+    this.saaCard.reset();
     this.mixer.reset();
     this.multiface.reset();
     // +D shadow ROM boots at 0x0000: page it in at reset so its init runs. Its
@@ -1090,6 +1107,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // Apply any deferred combo keys (modifier was pressed last frame).
       this.keyboard.processPending();
       if (this.currah.enabled) this.currah.ensureRates(this.contention.timing.cpuClock, this.audio.sampleRate);
+      if (this.saaCard.fitted) this.saaCard.ensureRates(this.contention.timing.cpuClock, this.mixer.sampleRate);
       // Reset activity counters for this frame
       this.activity.reset();
     }
@@ -1410,12 +1428,17 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // sample after turbo would be normalised against the wrong span and click).
       if (skipAudio) {
         this.mixer.discardPending();
+        if (this.saaCard.fitted) this.saaCard.discardPending();
       } else {
         this.mixer.accumulateLevel(this.ula.getAudioLevel(this.tapeSoundEnabled), elapsed);
         // The DAC holds its last code between OUTs, so the level over this
         // instruction is the latched one — within one instruction of exact.
         if (this.specdrum.enabled) this.mixer.accumulateAux(this.specdrum.signedLevel, elapsed);
-        this.mixer.generateSamples(this.audio, this.ay, this.variant.hasAY, this.currah.enabled ? this.currah : null);
+        if (this.saaCard.fitted) this.saaCard.advance(elapsed);
+        this.mixer.generateSamples(
+          this.audio, this.ay, this.variant.hasAY,
+          this.currah.enabled ? this.currah : null, this.saaCard.fitted ? this.saaCard : null,
+        );
       }
     }
 

@@ -101,6 +101,10 @@ export class SAA1099 {
   /** `clockHz` only gives the notes their pitch: `advance` is told the time. */
   constructor(private readonly clockHz = 8_000_000) {}
 
+  /** The register last selected, and a copy of all 32, for a debugger. */
+  get selectedRegister(): number { return this.address; }
+  getRegisters(): Uint8Array { return this.registers.slice(); }
+
   /** An integer subdivision of a chip clock lets the board represent both
    *  bus writes and sample edges exactly. Changing rates retains chip phase. */
   setClockScale(unitsPerClock: number): void {
