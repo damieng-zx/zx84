@@ -1,6 +1,6 @@
 /**
- * BBC Micro accuracy features: the 1 MHz bus stretching, sideways RAM, the
- * printer port, the RS423 port and the Model A.
+ * BBC Micro accuracy features: the 1 MHz bus stretching, sideways RAM and the
+ * Model A.
  *
  * The synthetic blocks run hand-assembled 6502 from a tiny ROM (no copyrighted
  * firmware) and take their expected numbers from the hardware documentation
@@ -279,160 +279,6 @@ describe('Model A', () => {
 const CACHE = resolve(__dirname, '../mcp/.cache');
 const haveRoms = ['bbc-os12.rom', 'bbc-basic2.rom'].every(r => existsSync(resolve(CACHE, r)));
 
-describe('the printer port (User VIA port A, CA2 strobe, CA1 acknowledge)', () => {
-  /** A machine that does nothing, to drive the User VIA by hand like the MOS. */
-  function idle(): BbcMachine {
-    return withCode([0x4C, 0x00, 0xC0]);
-  }
-  const via = (m: BbcMachine, reg: number, v: number): void => m.memory.writeByte(0xFE60 + reg, v);
-
-  it('takes the byte on port A as /STROBE (CA2) is pulled low by hand and acknowledges it on CA1', () => {
-    const m = idle();
-    via(m, 3, 0xFF);                    // DDRA: all outputs
-    via(m, 14, 0x82);                   // IER: CA1 interrupt enabled
-    via(m, 12, 0x0E);                   // PCR: CA2 manual output high, CA1 falling edge
-    via(m, 1, 0x48);                    // data 'H' on the lines
-    expect(m.printer.length).toBe(0);   // nothing yet: /STROBE has not fallen
-    via(m, 12, 0x0C);                   // CA2 low: the strobe
-    expect(Array.from(m.printer.bytes)).toEqual([0x48]);
-    via(m, 12, 0x0E);                   // CA2 high again
-    expect(Array.from(m.printer.bytes)).toEqual([0x48]);   // a rising edge prints nothing
-    expect(m.userVia.irq).toBe(false);  // the printer has not acknowledged yet
-    for (let i = 0; i < 400; i++) m.stepInstruction();   // well over 100 us
-    expect(m.userVia.irq).toBe(true);   // /ACKNOWLEDGE fell on CA1
-    expect(m.userVia.read(13) & 0x02).toBe(0x02);        // IFR bit 1 = CA1
-    m.destroy();
-  });
-
-  it('strobes by itself in handshake mode and releases /STROBE on the acknowledge', () => {
-    const m = idle();
-    via(m, 3, 0xFF);
-    via(m, 12, 0x08);                   // PCR: CA2 handshake output (100), CA1 falling edge
-    via(m, 1, 0x41);                    // writing port A strobes: 'A'
-    via(m, 1, 0x42);                    // CA2 is still low, waiting for the acknowledge: no new falling edge
-    expect(Array.from(m.printer.bytes)).toEqual([0x41]);
-    for (let i = 0; i < 400; i++) m.stepInstruction();
-    via(m, 1, 0x43);                    // after the acknowledge CA2 was released, so this strobes
-    expect(Array.from(m.printer.bytes)).toEqual([0x41, 0x43]);
-    m.destroy();
-  });
-
-  it('pulses /STROBE once per write in pulse mode', () => {
-    const m = idle();
-    via(m, 3, 0xFF);
-    via(m, 12, 0x0A);                   // PCR: CA2 pulse output (101)
-    via(m, 1, 0x31);
-    via(m, 1, 0x32);
-    expect(Array.from(m.printer.bytes)).toEqual([0x31, 0x32]);
-    m.destroy();
-  });
-
-  it('reads pins that are not driven as high (a printer port with DDRA partly clear)', () => {
-    const m = idle();
-    via(m, 3, 0x0F);                    // only the low nibble is an output
-    via(m, 12, 0x0E);
-    via(m, 1, 0xA5);
-    via(m, 12, 0x0C);
-    expect(Array.from(m.printer.bytes)).toEqual([0xF5]);   // low nibble 5, undriven bits float high
-    m.destroy();
-  });
-
-  it('exports CR, LF and CR LF as line breaks, in a file named for the machine', () => {
-    const m = idle();
-    via(m, 3, 0xFF);
-    for (const b of [0x41, 0x0D, 0x42, 0x0D, 0x0A, 0x43, 0x0A, 0x44]) {
-      via(m, 12, 0x0E); via(m, 1, b); via(m, 12, 0x0C);
-    }
-    const out = m.services.printer!.capturedText()!;
-    expect(out.filename).toBe('bbc-printer.txt');
-    expect(new TextDecoder().decode(out.data)).toBe('A\nB\nC\nD');
-    m.services.printer!.clearCapture();
-    expect(m.services.printer!.capturedText()).toBeNull();
-    m.destroy();
-  });
-
-  it('is absent on the Model A, which has no User VIA', () => {
-    const a = withCode([0xEA], 'bbc-a');
-    expect(a.services.printer).toBeNull();
-    expect(a.descriptor.ui.saveMenu).not.toContain('printer-txt');
-    const b = withCode([0xEA], 'bbc-b');
-    expect(b.descriptor.ui.saveMenu).toContain('printer-txt');
-    a.destroy();
-    b.destroy();
-  });
-});
-
-describe('the RS423 port (6850 ACIA behind the serial ULA)', () => {
-  const ACIA_STATUS = 0xFE08, ACIA_DATA = 0xFE09, SERIAL_ULA = 0xFE10;
-
-  it('sends what the ACIA transmits to the download buffer when the ULA selects RS423', () => {
-    const m = withCode([0x4C, 0x00, 0xC0]);
-    m.memory.writeByte(ACIA_STATUS, 0x03);           // master reset
-    m.memory.writeByte(ACIA_STATUS, 0x16);           // ÷64, 8N1
-    m.memory.writeByte(SERIAL_ULA, 0x64);            // RS423, 9600 baud both ways
-    m.memory.writeByte(ACIA_DATA, 0x41);
-    // 9600 baud is 208 cycles a bit at 2 MHz; the byte starts on the next bit boundary.
-    for (let i = 0; i < 1200; i++) m.stepInstruction();
-    expect(Array.from(m.rs423.sent)).toEqual([0x41]);
-    expect(m.services.tape.recordedBytes()).toBeNull();
-    m.destroy();
-  });
-
-  it('keeps cassette output off the RS423 buffer', () => {
-    const m = withCode([0x4C, 0x00, 0xC0]);
-    m.memory.writeByte(ACIA_STATUS, 0x03);
-    m.memory.writeByte(ACIA_STATUS, 0x15);
-    m.memory.writeByte(SERIAL_ULA, 0x85);            // cassette, motor on
-    m.memory.writeByte(ACIA_DATA, 0x41);
-    for (let i = 0; i < 6000; i++) m.stepInstruction();
-    expect(m.rs423.sent.length).toBe(0);
-    m.destroy();
-  });
-
-  it('delivers host text with RDRF set, the data intact and the IRQ raised when enabled', () => {
-    const m = withCode([0x4C, 0x00, 0xC0]);
-    m.memory.writeByte(ACIA_STATUS, 0x03);
-    m.memory.writeByte(ACIA_STATUS, 0x96);           // ÷64, 8N1, receive interrupt enabled
-    m.memory.writeByte(SERIAL_ULA, 0x64);
-    m.rs423.send([0x5A]);
-    expect(m.memory.readByte(ACIA_STATUS) & 0x01).toBe(0);
-    // One frame is 10 bits of 208 cycles = 2080 cycles; a JMP spin is 3 cycles.
-    for (let i = 0; i < 300; i++) m.stepInstruction();       // ~900 cycles: mid-frame
-    expect(m.memory.readByte(ACIA_STATUS) & 0x01).toBe(0);
-    for (let i = 0; i < 600; i++) m.stepInstruction();       // ~2700 cycles: done
-    expect(m.memory.readByte(ACIA_STATUS) & 0x81).toBe(0x81);   // RDRF and IRQ
-    expect(m.cpu.irqLine).toBe(true);
-    expect(m.memory.readByte(ACIA_DATA)).toBe(0x5A);
-    expect(m.memory.readByte(ACIA_STATUS) & 0x81).toBe(0);
-    expect(m.rs423.pending).toBe(0);
-    m.destroy();
-  });
-
-  it('queues several bytes back to back and flags an overrun if one is not read', () => {
-    const m = withCode([0x4C, 0x00, 0xC0]);
-    m.memory.writeByte(ACIA_STATUS, 0x03);
-    m.memory.writeByte(ACIA_STATUS, 0x16);
-    m.memory.writeByte(SERIAL_ULA, 0x64);
-    m.rs423.send([0x31, 0x32, 0x33]);
-    for (let i = 0; i < 2400; i++) m.stepInstruction();      // ~7200 cycles: three 2080-cycle frames
-    const status = m.memory.readByte(ACIA_STATUS);
-    expect(status & 0x20, 'overrun: the 2nd and 3rd arrived with the 1st unread').toBe(0x20);
-    expect(m.memory.readByte(ACIA_DATA)).toBe(0x31);         // the first byte is the one kept
-    m.destroy();
-  });
-
-  it('holds host text while the cassette is selected', () => {
-    const m = withCode([0x4C, 0x00, 0xC0]);
-    m.memory.writeByte(ACIA_STATUS, 0x03);
-    m.memory.writeByte(ACIA_STATUS, 0x16);
-    m.memory.writeByte(SERIAL_ULA, 0x04);            // cassette selected
-    m.rs423.send([0x31]);
-    for (let i = 0; i < 1000; i++) m.stepInstruction();
-    expect(m.memory.readByte(ACIA_STATUS) & 0x01).toBe(0);
-    m.destroy();
-  });
-});
-
 describe('native state carries the new hardware', () => {
   /** Run a state's bytes back through a machine, as the snapshot service does
    *  once the container is open. */
@@ -488,32 +334,29 @@ describe('native state carries the new hardware', () => {
     b.destroy();
   });
 
-  it('still loads a state from before sideways RAM, the printer and RS423 existed', () => {
+  it('still loads a state from before sideways RAM existed', () => {
     const a = withCode([0x4C, 0x00, 0xC0]);
     const b = withCode([0x4C, 0x00, 0xC0]);
     for (let i = 0; i < 20; i++) a.stepInstruction();
-    roundTrip(a, b, ['SWR ', 'PRNT', 'RS42']);
+    roundTrip(a, b, ['SWR ']);
     expect(b.cpu.tStates).toBe(a.cpu.tStates);
     expect(b.memory.ramBanks).toBe(0);
     a.destroy();
     b.destroy();
   });
 
-  it('resumes a printer acknowledge and an RS423 frame in flight exactly', () => {
+  it('still loads a 0.13.0 state, which ends with printer and RS423 port sections', () => {
     const a = withCode([0x4C, 0x00, 0xC0]);
     const b = withCode([0x4C, 0x00, 0xC0]);
-    const w = (m: BbcMachine, reg: number, v: number): void => m.memory.writeByte(0xFE60 + reg, v);
-    w(a, 3, 0xFF); w(a, 14, 0x82); w(a, 12, 0x0E); w(a, 1, 0x58); w(a, 12, 0x0C);   // strobed, ack pending
-    a.memory.writeByte(0xFE08, 0x03); a.memory.writeByte(0xFE08, 0x96); a.memory.writeByte(0xFE10, 0x64);
-    a.rs423.send([0xA7, 0x01]);
-    for (let i = 0; i < 40; i++) a.stepInstruction();      // part-way through both
-    roundTrip(a, b);
-    for (let i = 0; i < 1200; i++) { a.stepInstruction(); b.stepInstruction(); }
+    for (let i = 0; i < 20; i++) a.stepInstruction();
+    const w = new StateWriter();
+    a.saveState(w, false);
+    // As 0.13.0 wrote them with a byte strobed to the printer and RS423 text queued.
+    w.section('PRNT', () => { w.bool(false); w.bool(true); w.f64(200); });
+    w.section('RS42', () => { w.f64(-1); w.u8(0); w.f64(0); w.u32(2); w.u8(0x10); w.u8(0x20); });
+    b.loadState(new StateReader(w.finish()));
+    expect(b.cpu.pc).toBe(a.cpu.pc);
     expect(b.cpu.tStates).toBe(a.cpu.tStates);
-    expect(b.userVia.ifr).toBe(a.userVia.ifr);
-    expect(b.userVia.irq).toBe(true);
-    expect(b.memory.readByte(0xFE09)).toBe(0xA7);
-    expect(a.memory.readByte(0xFE09)).toBe(0xA7);
     a.destroy();
     b.destroy();
   });
@@ -590,43 +433,6 @@ describe.skipIf(!haveRoms)('through the real MOS 1.20 and BASIC 2', { timeout: 3
 
   it('the same routine reads back 0 where the socket is a ROM socket (writes ignored)', () => {
     expect(probeBank(0)).toMatch(/^ *0$/m);
-  });
-
-  it('prints through the OS to the parallel printer: *FX5,1 then VDU 2 / PRINT / VDU 3', () => {
-    const m = boot();
-    const type = typist(m);
-    type('*FX5,1\n');
-    run(m, 20);
-    type('VDU2:PRINT "HELLO":VDU3\n');
-    run(m, 120);
-    // PRINT sends the text, CR and LF; the MOS ignores the LF for the printer by default (*FX6,10).
-    expect(String.fromCharCode(...m.printer.bytes)).toBe('HELLO\r');
-    expect(new TextDecoder().decode(m.services.printer!.capturedText()!.data)).toBe('HELLO\n');
-    m.destroy();
-  });
-
-  it('sends printer output to RS423 with *FX5,2', () => {
-    const m = boot();
-    const type = typist(m);
-    type('*FX5,2\n');
-    run(m, 20);
-    type('VDU2:PRINT "HELLO":VDU3\n');
-    run(m, 200);
-    expect(String.fromCharCode(...m.rs423.sent)).toBe('HELLO\r');
-    expect(m.printer.length).toBe(0);
-    m.destroy();
-  });
-
-  it('takes input from the host over RS423 after *FX2,1 (the MOS buffers it from the ACIA interrupt)', () => {
-    const m = boot();
-    const type = typist(m);
-    for (const c of ['*FX7,7', '*FX8,7', '*FX2,1']) { type(c + '\n'); run(m, 30); }
-    // Keyboard input is now off; the host types for the BBC.
-    m.rs423.send(Array.from('PRINT 6*7\r', c => c.charCodeAt(0)));
-    run(m, 120);
-    expect(m.ocrScreenForMcp()).toMatch(/^ *42$/m);
-    expect(m.rs423.pending).toBe(0);
-    m.destroy();
   });
 });
 

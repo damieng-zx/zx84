@@ -128,7 +128,7 @@ Known models:
 
 - Export standard snapshots where a machine has one (Spectrum `.szx` and `.z80`, CPC `.sna`) and zx84's own exact save states on every other machine, plus screenshots and supported screen/RAM exports.
 - Every machine resumes where it left off after a browser refresh.
-- Record what software SAVEs to cassette and download it as a tape the machine loads back (`.tzx` on the Spectrum, `.cdt` on the CPC, `.wav` on the Apple I and II, and the machine's own format elsewhere), and download what the BBC Micro, Electron and PCW sent to their printers as text.
+- Record what software SAVEs to cassette and download it as a tape the machine loads back (`.tzx` on the Spectrum, `.cdt` on the CPC, `.wav` on the Apple I and II, and the machine's own format elsewhere), and download what the Electron and PCW sent to their printers as text.
 - Persist settings, pane layout, custom ROMs and fonts, and supported media in browser storage.
 - Spectrum and ZX80/ZX81 software libraries with ZXDB-derived search, screenshots, automatic model selection, and cached catalog data.
 

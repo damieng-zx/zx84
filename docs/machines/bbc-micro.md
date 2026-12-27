@@ -4,8 +4,7 @@ Acorn's 6502 home and school computer, commissioned for the BBC's Computer
 Literacy Project. zx84 emulates the Model B with 32 KB of RAM and the Model A
 with 16 KB, the MOS and BBC BASIC ROMs, sixteen sideways ROM sockets (any of
 which can be fitted with writeable sideways RAM), Modes 0–6 and Mode 7
-teletext, the SN76489 sound chip, cassette, the parallel printer and RS423
-serial ports, and either of the two period disc interfaces (Intel 8271 or
+teletext, the SN76489 sound chip, cassette, and either of the two period disc interfaces (Intel 8271 or
 WD1770 Acorn DFS). The CPU is held for every access to the 1 MHz bus, as on
 the real machine.
 
@@ -22,7 +21,7 @@ the real machine.
 | **zx84 kind** | `bbc` — [`src/machines/bbc/`](../../src/machines/bbc/) |
 | **Model ids** | `bbc-b`, `bbc-a` — the MCP `model` target and the `?model=` value (case-insensitive: `?model=BBC-B` works) |
 | **Accuracy** | Instruction-stepped 6502 with a running cycle count, stretched by the 1 MHz bus (see below); 6845 CRTC advanced per scanline; the Display pane's Accuracy setting draws the picture as the beam goes (High, to the character), a scanline at a time (Mid) or once at the end of the frame (Low) |
-| **Status** | Boots the OS 1.20 and BASIC II ROMs to BBC BASIC on both models; keyboard, sound, tape (load and save), both disc interfaces, sideways RAM, the printer port and RS423 are covered by tests |
+| **Status** | Boots the OS 1.20 and BASIC II ROMs to BBC BASIC on both models; keyboard, sound, tape (load and save), both disc interfaces, and sideways RAM are covered by tests |
 
 **Legend:** ✅ supported · ◐ partial (see notes) · ✗ not emulated · — not applicable to this model
 
@@ -32,7 +31,7 @@ the real machine.
 
 | Model | Year | RAM | ROM | Video | Sound | Storage | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Model A (`bbc-a`) | 1981 | 16 KB (0x0000–0x3FFF, mirrored at 0x4000–0x7FFF) | 16 KB OS + 16 KB BASIC, 16 sideways sockets | as the Model B | as the Model B | Cassette; a disc interface can be fitted as on the B | No User VIA, analogue port or RS423 line drivers (below) |
+| Model A (`bbc-a`) | 1981 | 16 KB (0x0000–0x3FFF, mirrored at 0x4000–0x7FFF) | 16 KB OS + 16 KB BASIC, 16 sideways sockets | as the Model B | as the Model B | Cassette; a disc interface can be fitted as on the B | No User VIA or analogue port (below) |
 | Model B (`bbc-b`) | 1981 | 32 KB (0x0000–0x7FFF) | 16 KB OS + 16 KB BASIC, 16 sideways sockets | 6845 CRTC + Video ULA (Modes 0–6), SAA5050 teletext (Mode 7) | SN76489 (3 tone + noise) | Cassette (UEF, CSW); 5.25" DFS drives 0 and 1 via 8271 or WD1770 interface | 312 lines × 50 Hz = 40,000 CPU cycles per frame at 2 MHz |
 
 **Model A.** The Model A has 16 KB of RAM at 0x0000–0x3FFF. The RAM array does
@@ -40,7 +39,7 @@ not decode address line A14, so the same 16 KB also answers at 0x4000–0x7FFF
 (a write to one is seen at the other; the MOS 1.20 boots to `BBC Computer 16K`
 with HIMEM at &3C00 in Mode 7). The User VIA (user port and printer port) and
 the uPD7002 analogue port are not fitted: their windows float high (0xFF),
-writes are ignored, and there is no joystick pane, printer capture or RS423.
+writes are ignored, and there is no joystick pane.
 The cassette interface (ACIA and serial ULA) is fitted. It uses the same OS and
 BASIC ROMs. A Model B+ and the Master 128 are not offered (see Not emulated).
 
@@ -96,14 +95,12 @@ Econet hardware is fitted.
 | 6845 CRTC | all | ✅ | [`crtc-6845.ts`](../../src/cores/crtc-6845.ts); per-scanline stepping, interlace sync-and-video (needed for Mode 7's 312-line frame), VSYNC drives System VIA CA1 |
 | Video ULA | all | ✅ | Control register at 0xFE20 and palette at 0xFE21; the whole 0xFE20–0xFE2F block aliases to those two registers. Logical-to-physical palette, 8 physical colours |
 | SAA5050 teletext | all | ✅ | [`saa5050.ts`](../../src/cores/saa5050.ts); Mode 7 only; colour state reset each field. Alpha and graphics colours, the contiguous and separated mosaics and hold graphics, double height (the row's top half, with the bottom half drawn on the row below it, as teletext encodes it) and conceal are decoded; the flash and box codes are accepted but not drawn |
-| System VIA and User VIA (6522) | all | ✅ | [`m6522.ts`](../../src/cores/m6522.ts), ticked at 1 MHz. System VIA: 50 Hz VSYNC on CA1, Timer 1 as the 100 Hz clock, keyboard, sound bus, IC32 latch. User VIA (Model B only): port A is the printer data bus, CA2 the printer strobe and CA1 its acknowledge (below); the user port on port B and CB1/CB2 have nothing attached and read high. Both timers count down continuously from power-up (RES does not gate them); loading T1C-H/T2C-H re-arms the interrupt, and a one-shot sets its flag once until reloaded |
-| Parallel printer port | `bbc-b` | ✅ | [`printer-port.ts`](../../src/machines/bbc/peripherals/printer-port.ts). Data bits on User VIA port A (bits the VIA does not drive float high), /STROBE on CA2, /ACKNOWLEDGE on CA1; the connector has no BUSY line. The printer takes the byte as /STROBE falls (from the 6522's handshake or pulse output mode on a write to port A, or from PCR set by hand to CA2 low) and acknowledges 100 µs later with an 8 µs pulse on CA1, which interrupts the MOS and, in handshake mode, releases CA2. Everything printed is kept (4 MB at most) and downloaded from the Save menu as `bbc-printer.txt`, with CR, LF and CR LF as line breaks. No IC32 latch output belongs to the printer, so the latch plays no part. The captured text is not part of a `.bbcstate` |
+| System VIA and User VIA (6522) | all | ✅ | [`m6522.ts`](../../src/cores/m6522.ts), ticked at 1 MHz. System VIA: 50 Hz VSYNC on CA1, Timer 1 as the 100 Hz clock, keyboard, sound bus, IC32 latch. User VIA (Model B only): the printer port (port A, CA1, CA2) and the user port (port B, CB1, CB2) have nothing attached and read high. Both timers count down continuously from power-up (RES does not gate them); loading T1C-H/T2C-H re-arms the interrupt, and a one-shot sets its flag once until reloaded |
 | IC32 addressable latch | all | ◐ | Sound write strobe, keyboard auto-scan enable, screen-wrap C0/C1 (hardware scroll address wrap), CAPS LOCK and SHIFT LOCK lamps. Speech-processor outputs (latch bits 1–2) are ignored |
 | SN76489 sound | all | ✅ | [`sn76489.ts`](../../src/cores/sn76489.ts), 4 MHz clock, TI 15-bit noise variant; reached through the System VIA slow data bus. Optional stereo placement of the three tone channels |
 | Keyboard matrix | all | ✅ | Host keys mapped by produced character (so BBC shifted symbols type correctly) or by physical position; SHIFT is matrix cell (0,0) |
 | Keyboard option links | all | ◐ | Modelled as row-0 matrix bits that the MOS reads at power-on. None are fitted by default, giving the standard Model B start-up (Mode 7, SHIFT+BREAK boots the disc). There is no control for changing them |
-| 6850 ACIA + serial ULA | all | ✅ | [`mc6850.ts`](../../src/cores/mc6850.ts); serial ULA at 0xFE10 (baud rates, motor relay, and bit 6: cassette or RS423 for the ACIA) |
-| RS423 serial port | `bbc-b` | ◐ | [`rs423-port.ts`](../../src/machines/bbc/peripherals/rs423-port.ts). With RS423 selected, bytes the ACIA transmits (at the rate the ULA and ACIA are set to) are kept for download (Hardware pane), and text typed into the Hardware pane's "RS423 in" box is sent to the ACIA's receive line as 8N1, back to back, at the receive rate, so RDRF, overrun, framing and the receive interrupt behave as on a cable. Through the MOS: `*FX7`/`*FX8` set the rates, `*FX2,1` takes BASIC input from the host, `*FX5,2` sends VDU 2 printing to it. RTS, CTS and DCD are not wired to a host, so there is no flow control: a long paste can overrun the MOS's 256-byte input buffer. A frame that is in flight is part of a `.bbcstate`; the downloaded bytes are not |
+| 6850 ACIA + serial ULA | all | ✅ | [`mc6850.ts`](../../src/cores/mc6850.ts); serial ULA at 0xFE10 (baud rates, motor relay, and bit 6: cassette or RS423 for the ACIA; nothing is attached to RS423, so its receive line is idle) |
 | Cassette interface | all | ✅ | Pulse-level playback through an FSK demodulator into the ACIA, 1200 and 300 baud; motor relay moves the tape; what the OS writes to the ACIA is recorded |
 | Disc controller | all | ✅ | Intel 8271 or WD1770, or none (see Peripherals). Floppy window 0xFE80–0xFE87; interrupt output on the CPU NMI line |
 | Floppy drives | all | ✅ | Two DFS drives (0 and 1), 5.25" (drive sounds use the 5.25" profile), 40 or 80 tracks, one or two sides; write-protect per drive |
@@ -172,11 +169,10 @@ counters, the video ULA's control and palette, the IC32 latch, both 6522 VIAs
 (timers mid-count, handshake lines), the SN76489's generators, the 6850 ACIA
 and serial ULA with a byte half received or held for sending, the cassette
 relay, tone demodulator and what has been recorded, the uPD7002 ADC with a
-conversion in progress and the joysticks as held, the beam's frame grid, the printer port's lines and a pending
-acknowledge, an RS423 frame being sent to the ACIA, the sideways RAM, and
+conversion in progress and the joysticks as held, the beam's frame grid, the sideways RAM, and
 the fitted disc controller (8271 or 1770) down to a transfer in flight. States
-from before the printer, RS423 and sideways RAM were modelled load with those
-idle and no sideways RAM. A file
+from before sideways RAM was modelled load with none, and the printer and
+RS423 port sections in states from 0.13.0 are ignored. A file
 saved from the Save menu also carries the discs (exactly as the controller
 sees them, writes included, with names and write-protect tabs) and the tape
 with the deck's position to the cycle. The header records the CRCs of the OS
@@ -192,9 +188,8 @@ shell then remounts the persisted discs without a SHIFT+BREAK or a head move,
 and the tape from its start.
 
 **Save menu exports:** Snapshot `.bbcstate`, recorded tape (`.uef`, offered as `bbc-tape.uef`), PNG
-screenshot, RAM `.bin` (32 KB, `bbc-b-ram-32k.bin`; 16 KB on the Model A) and, on the
-Model B, the printer output as text (`bbc-printer.txt`). Disks are saved from the
-Drives pane; RS423 output from the Hardware pane.
+screenshot and RAM `.bin` (32 KB, `bbc-b-ram-32k.bin`; 16 KB on the Model A). Disks are
+saved from the Drives pane.
 
 ---
 
@@ -240,14 +235,14 @@ Drives pane; RS423 output from the Hardware pane.
 | --- | --- | --- | --- |
 | No teletext flash or boxed characters | Mode 7 screens that use flash (0x08/0x09) or box (0x0A/0x0B) | low | The codes are decoded without disturbing the colour, but the cell is drawn steady and unboxed. The bitmap modes' flashing colours (the ULA's flash bit) are unaffected |
 | Chips are brought up to date once per instruction | A VIA, ADC or disc register read inside a 1 MHz-bus instruction | low | The CPU's wait for the 1 MHz bus is exact, but the chips are advanced after each instruction, so a read of a timer sees the count at the instruction's end rather than at the cycle of the access (a one-to-few 1 MHz count difference). The read-modify-write dummy write does reach the device |
-| No RS423 flow control | Long host pastes over RS423 | low | RTS/CTS are not wired to the host; pasted text faster than the program drains the MOS's 256-byte buffer is lost |
 
 ## Not emulated
 
 - **Tube.** The ULA is absent: reads of the Tube window return 0x00 and writes are ignored.
 - **Econet.** 0xFEA0–0xFEBF reads 0xFF and writes are ignored; DNFS therefore runs as plain DFS.
 - **Speech processor.** The IC32 latch outputs that would select it are ignored.
-- **User port.** User VIA port B and CB1/CB2 have nothing attached (inputs read high); only the printer port on port A/CA1/CA2 is wired.
+- **Printer and user ports.** The User VIA is fitted but nothing is attached to either port (inputs read high). A printer never acknowledges, so text sent to one with `*FX5,1` and `VDU 2` waits in the MOS's printer buffer, as on a real machine with no printer plugged in.
+- **RS423.** The serial ULA can select it, but nothing is attached: what the ACIA transmits is lost and nothing is received.
 - **Other models.** The Model B+ 64K is not offered: its shadow RAM and ROM selection need the B+ OS ROM (OS 2.00), which is not on the ROM host (`bbc/`). No Master 128 / Compact. The Model A is registered (16 KB, mirrored).
 - **Mice and cartridges.** None are offered for this machine.
 - **Snapshots from other emulators.** Only zx84's own `.bbcstate` is read and
@@ -265,7 +260,6 @@ Drives pane; RS423 output from the Hardware pane.
 - **ROM select is write-only and four bits wide.** The Model B latches the low nibble of any write in 0xFE30–0xFE3F; bit 7 and the other bits do nothing (the B+ and Master decode more).
 - **Model A RAM mirror.** Address line A14 is not decoded by the 16 KB of RAM, so 0x4000–0x7FFF is the same bytes as 0x0000–0x3FFF, which the video circuit sees as well.
 - **Sideways RAM keeps its contents across BREAK.** Only the ROM select latch is reset, as on the real board.
-- **Printer strobe is a falling edge.** A byte is taken as /STROBE goes low, whether the 6522 pulsed it or software set CA2 by hand; a read of port A in handshake mode strobes too, as the chip does.
 - **Read-modify-write on the 1 MHz bus writes twice.** The NMOS 6502 writes the old value back before the new one; to a device that is two writes and two held cycles.
 - **Video ULA aliasing.** The whole 0xFE20–0xFE2F block mirrors the two ULA registers (Acorn DFS 1.20 probes 0xFE29).
 - **The 6522 timers count from power-up.** `RES` leaves the T1/T2 counters alone and does not gate the count, so software can read them for entropy or as a chip-presence check without loading them first. The Acornsoft disc loaders (Planetoid, Snapper) do exactly that: they set ACR to free-run and report "IC 69 missing / faulty" if two reads of &FE64 agree, which is how they detect an early Model A without the User VIA.
@@ -291,7 +285,7 @@ Drives pane; RS423 output from the Hardware pane.
 | [`tests/bbc-tape.test.ts`](../../tests/bbc-tape.test.ts) — motor-gated tape, carrier detect, ordered byte delivery at 1200 baud, recording to UEF, RS423 ignores recording; SAVE then LOAD/LIST/RUN round trip on the real OS and BASIC ROMs (skipped when the cached ROMs are absent) | Tests | — |
 | [`tests/bbc-joystick.test.ts`](../../tests/bbc-joystick.test.ts) — uPD7002 register layout and 4 ms / 10 ms conversion times from the data sheet, CB1 end-of-conversion edge, channel and fire-button wiring, proportional input; ADVAL(0), (1), (2) and (4) through MOS 1.20's OSBYTE 128 on the real ROMs (skipped when the cached ROMs are absent) | Tests | — |
 | [`tests/bbc-ocr.test.ts`](../../tests/bbc-ocr.test.ts) — Mode 7 text read-back, overlay masks and framebuffer blanking, bitmap-mode OCR against the MOS font, BASIC listing provider | Tests | — |
-| [`tests/bbc-accuracy.test.ts`](../../tests/bbc-accuracy.test.ts) — 1 MHz bus: hand-assembled loops against the in-phase (+1) and out-of-phase (+2) hold, derived by hand (LDA &FE40 = 6 cycles from cycle 0, a LDA / DEX / BNE loop settling at 10, INC &FE60 = 10, an indexed read across a page, VIA timer counts, the User VIA T1 counter already running at power-up as the Acornsoft loaders' chip check reads it); sideways RAM paging, write and read-back, bank independence, ROMSEL decode, BREAK persistence, running code from a RAM bank; Model A mirror and absent User VIA; printer strobe/acknowledge by hand, in handshake and pulse mode, undriven pins and the text export; RS423 transmit, receive with RDRF/IRQ, overrun and the cassette selection; `.bbcstate` of sideways RAM, a refused mismatch, an older state without the new sections, and a printer acknowledge and RS423 frame resumed exactly; through MOS 1.20 and BASIC 2 (skipped without the cached ROMs): the Model A banner and HIMEM, a 24-byte routine paging a RAM bank and reading a byte back (and reading 0 from a ROM socket), `*FX5,1` / `VDU2:PRINT "HELLO":VDU3` captured as `HELLO` CR, `*FX5,2` to RS423, and `*FX2,1` taking `PRINT 6*7` typed by the host. With `ZX84_BBC_RAMUTIL` set to a RAMUtil (D. Walker, 1994) ROM image and the cached 1770 DFS ROM, `*BRLOAD` loads a file from a DFS disc into a sideways RAM bank | Tests | — |
+| [`tests/bbc-accuracy.test.ts`](../../tests/bbc-accuracy.test.ts) — 1 MHz bus: hand-assembled loops against the in-phase (+1) and out-of-phase (+2) hold, derived by hand (LDA &FE40 = 6 cycles from cycle 0, a LDA / DEX / BNE loop settling at 10, INC &FE60 = 10, an indexed read across a page, VIA timer counts, the User VIA T1 counter already running at power-up as the Acornsoft loaders' chip check reads it); sideways RAM paging, write and read-back, bank independence, ROMSEL decode, BREAK persistence, running code from a RAM bank; Model A mirror and absent User VIA; `.bbcstate` of sideways RAM, a refused mismatch, an older state without that section, and a 0.13.0 state with its printer and RS423 sections; through MOS 1.20 and BASIC 2 (skipped without the cached ROMs): the Model A banner and HIMEM, and a 24-byte routine paging a RAM bank and reading a byte back (and reading 0 from a ROM socket). With `ZX84_BBC_RAMUTIL` set to a RAMUtil (D. Walker, 1994) ROM image and the cached 1770 DFS ROM, `*BRLOAD` loads a file from a DFS disc into a sideways RAM bank | Tests | — |
 | [`tests/bbc-chips.test.ts`](../../tests/bbc-chips.test.ts) — `chip_state`: the chips offered on the Model B and Model A, a shortened Mode 2 screen at &4400 (Citadel's), the palette with flashing colours, Mode 7 at &7C00, the MOS's 100 Hz free-running T1 and VIA flags left set by a dump, the IC32 latch and fire buttons, SN76489 pitch and attenuation | Tests | — |
 | [`tests/bbc-video-accuracy.test.ts`](../../tests/bbc-video-accuracy.test.ts) — a mid-scanline palette write shows from the character the beam had reached at High, from that scanline at Mid and over the whole frame at Low (the write's cycle includes the 1 MHz-bus hold); a stop mid-scanline leaves the picture as an unbroken run; the ULA flash bit swaps a flashing colour | Tests | — |
 | [`tests/cores/crtc-6845-interlace.test.ts`](../../tests/cores/crtc-6845-interlace.test.ts) — 312-line frames with the Mode 7 and Mode 0 register sets | Tests | — |
