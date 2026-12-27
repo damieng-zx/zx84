@@ -121,7 +121,7 @@ export const VIC_PALETTES: Readonly<Record<VicColorMap, Uint32Array>> = {
 };
 
 /** The default colours, before any setting is read. */
-export const VIC_PALETTE: Uint32Array = VIC_PALETTES.colodore;
+export const VIC_PALETTE: Uint32Array = VIC_PALETTES.lemon64;
 
 /** The Display pane's choice of them, for every machine with a VIC-II. */
 export const VIC_COLOR_MAP_CHOICE: DisplayChoice = {
@@ -137,7 +137,7 @@ export const VIC_COLOR_MAP_CHOICE: DisplayChoice = {
 
 /** The colours the Color map setting picks. */
 export const vicPalette = (view: SettingsView): Uint32Array =>
-  VIC_PALETTES[view.get<VicColorMap>('c64-color-map', 'colodore')] ?? VIC_PALETTE;
+  VIC_PALETTES[view.get<VicColorMap>('c64-color-map', 'lemon64')] ?? VIC_PALETTE;
 
 /** Colour names, for the debugger. */
 export const VIC_COLOUR_NAMES: readonly string[] = [

@@ -42,7 +42,7 @@ export const SETTINGS = {
   'border-size': { def: '1', pane: 'display', kind: 'number' },
   'color-map': { def: 'measured', pane: 'display', kind: 'string' },
   'cpc-color-map': { def: 'gate-array', pane: 'display', kind: 'string' },
-  'c64-color-map': { def: 'colodore', pane: 'display', kind: 'string' },
+  'c64-color-map': { def: 'lemon64', pane: 'display', kind: 'string' },
   'msx-color-map': { def: 'pal', pane: 'display', kind: 'string' },
   'vic20-color-map': { def: 'mike', pane: 'display', kind: 'string' },
   'einstein-color-map': { def: 'accurate', pane: 'display', kind: 'string' },

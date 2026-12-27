@@ -3,10 +3,15 @@
 import { describe, expect, it } from 'vitest';
 import { registry } from '@/machines/registry.ts';
 import type { MachineModel } from '@/models.ts';
+import { SETTINGS } from '@/store/settings.ts';
 
 const create = (model: MachineModel) => registry.find(e => e.models.includes(model))!.create(model, null);
 const withMap = (map: string) => ({
   get: <T>(key: string, fallback: T): T => (key === 'c64-color-map' ? map as T : fallback),
+});
+
+it('starts a fresh install in Lemon64', () => {
+  expect(SETTINGS['c64-color-map'].def).toBe('lemon64');
 });
 
 describe.each(['c64', 'c128'] as const)('%s colours', (model) => {
@@ -27,9 +32,14 @@ describe.each(['c64', 'c128'] as const)('%s colours', (model) => {
     }
   });
 
-  it('keeps to Colodore for a name it does not know', () => {
+  it('is in Lemon64 until another is picked, and for a name it does not know', () => {
+    const red = 0xFF423E8B;
     const m = create(model);
+    expect((m.hardwareColors as Uint32Array)[2], 'before any setting is read').toBe(red);
+    m.applySettings({ get: <T>(_key: string, fallback: T): T => fallback });
+    expect((m.hardwareColors as Uint32Array)[2], 'no colour map saved').toBe(red);
+    m.applySettings(withMap('frodo'));
     m.applySettings(withMap('nonsense'));
-    expect((m.hardwareColors as Uint32Array)[2]).toBe(0xFF2E2896);
+    expect((m.hardwareColors as Uint32Array)[2], 'an unknown name').toBe(red);
   });
 });
