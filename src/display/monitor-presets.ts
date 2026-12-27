@@ -21,7 +21,7 @@ import {
   MASK_APERTURE, MASK_LCD, MASK_NONE, MASK_SHADOW, MASK_SLOT,
   TUBE_CYLINDRICAL, TUBE_FLAT, TUBE_SPHERICAL, type Signal,
 } from '@/display/look.ts';
-import { SUBPIXELS_BGR, SUBPIXELS_NONE, SUBPIXELS_RGB, type Panel } from '@/display/lcd.ts';
+import { ALL_SHADES, DITHER_DISPLAY, DITHER_NONE, MIN_SHADES, SUBPIXELS_BGR, SUBPIXELS_NONE, SUBPIXELS_RGB, type Panel } from '@/display/lcd.ts';
 import type { Phosphor } from '@/display/phosphor.ts';
 
 export interface MonitorSettings {
@@ -58,6 +58,9 @@ export interface MonitorSettings {
   readonly 'unlit': number;
   readonly 'shadow': number;
   readonly 'grain': number;
+  readonly 'shades': number;
+  readonly 'dither': number;
+  readonly 'banding': number;
 }
 
 export type MonitorSettingKey = keyof MonitorSettings;
@@ -79,6 +82,7 @@ export const MONITOR_RANGES: { readonly [K in NumericMonitorKey]: readonly [min:
   'invert': [0, 1], 'subpixels': [SUBPIXELS_NONE, SUBPIXELS_BGR], 'response': [0, 300], 'view-angle': [0, 100],
   'edge-light': [-100, 100], 'uneven': [0, 100],
   'unlit': [0, 100], 'shadow': [0, 100], 'grain': [0, 100],
+  'shades': [MIN_SHADES, ALL_SHADES], 'dither': [DITHER_NONE, DITHER_DISPLAY], 'banding': [0, 100],
 };
 
 export interface MonitorPreset {
@@ -97,11 +101,11 @@ export const FLAT: MonitorSettings = {
   'noise': 0, 'cross-talk': 50, 'chroma-noise': 0, 'ghosting': 20, 'detune': 0,
   'light-output': 100, 'white-point': 65, 'black-level': 0,
   'panel': 'color', 'invert': 0, 'subpixels': SUBPIXELS_NONE, 'response': 0, 'view-angle': 0, 'edge-light': 0, 'uneven': 0,
-  'unlit': 0, 'shadow': 0, 'grain': 0,
+  'unlit': 0, 'shadow': 0, 'grain': 0, 'shades': ALL_SHADES, 'dither': DITHER_NONE, 'banding': 0,
 };
 
 const NO_SCREEN = 'No screen';
-const LCD_PANELS = 'LCD panels';
+const FLAT_PANELS = 'Flat panels';
 const MONITORS = 'Colour monitors';
 const TELEVISIONS = 'Televisions';
 const MONO = 'Monochrome monitors';
@@ -111,11 +115,11 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
 
   {
     // Nothing but the grid of its pixels.
-    id: 'lcd', label: 'LCD panel', group: LCD_PANELS,
+    id: 'lcd', label: 'LCD panel', group: FLAT_PANELS,
     settings: { ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 50 },
   },
   {
-    id: 'desktop-lcd', label: 'Modern desktop LCD', group: LCD_PANELS,
+    id: 'desktop-lcd', label: 'Modern desktop LCD', group: FLAT_PANELS,
     settings: {
       ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 25, 'subpixels': SUBPIXELS_RGB,
       'response': 8, 'light-output': 150, 'black-level': 6,
@@ -124,7 +128,7 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
   {
     // The first flat screen on many a desk: 25 ms on the box and more in use,
     // a bluish light, and a different picture at the top than at the bottom.
-    id: 'tn-lcd', label: 'Early 2000s TN monitor', group: LCD_PANELS,
+    id: 'tn-lcd', label: 'Early 2000s TN monitor', group: FLAT_PANELS,
     settings: {
       ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 40, 'subpixels': SUBPIXELS_RGB, 'smoothing': 10,
       'response': 45, 'view-angle': 45,
@@ -133,7 +137,7 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
   },
   {
     // Supertwist without a transistor to each pixel: anything that moves smears.
-    id: 'stn-laptop', label: 'Early laptop', group: LCD_PANELS,
+    id: 'stn-laptop', label: 'Early laptop', group: FLAT_PANELS,
     settings: {
       ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 60, 'panel': 'olive',
       'response': 250, 'view-angle': 25, 'uneven': 20, 'shadow': 30,
@@ -142,7 +146,7 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
   {
     // The little text modules in printers and coffee machines, big and close
     // up. This one has two lamps showing at each end.
-    id: 'module-yellow', label: 'Text module, yellow-green', group: LCD_PANELS,
+    id: 'module-yellow', label: 'Text module, yellow-green', group: FLAT_PANELS,
     settings: {
       ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 100, 'panel': 'yellow',
       'response': 150, 'edge-light': 70, 'uneven': 50, 'unlit': 8, 'shadow': 37, 'grain': 8,
@@ -150,7 +154,7 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
   },
   {
     // Lit by the room as well, off a grainy reflector behind the glass.
-    id: 'module-green', label: 'Text module, green', group: LCD_PANELS,
+    id: 'module-green', label: 'Text module, green', group: FLAT_PANELS,
     settings: {
       ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 100, 'panel': 'green',
       'response': 150, 'edge-light': -85, 'uneven': 25, 'unlit': 4, 'shadow': 88, 'grain': 50,
@@ -158,10 +162,27 @@ export const MONITOR_PRESETS: readonly MonitorPreset[] = [
   },
   {
     // White on blue, where the squares of the unlit pixels show.
-    id: 'module-blue', label: 'Text module, blue', group: LCD_PANELS,
+    id: 'module-blue', label: 'Text module, blue', group: FLAT_PANELS,
     settings: {
       ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 80, 'panel': 'blue',
       'response': 150, 'edge-light': 35, 'uneven': 35, 'unlit': 20, 'shadow': 75,
+    },
+  },
+  {
+    // Neon behind glass, with as many shades as the picture asks for.
+    id: 'plasma', label: 'Orange plasma', group: FLAT_PANELS,
+    settings: {
+      ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 60, 'panel': 'plasma',
+      'glow': 40, 'unlit': 30, 'uneven': 10, 'banding': 25,
+    },
+  },
+  {
+    // The 1987 portable: four shades, and cells that never go quite dark.
+    // Measured from photographs of one.
+    id: 'toshiba-t3200', label: 'Toshiba T3200', group: FLAT_PANELS,
+    settings: {
+      ...FLAT, 'mask-type': MASK_LCD, 'mask-strength': 100, 'panel': 'plasma',
+      'glow': 50, 'unlit': 50, 'uneven': 20, 'banding': 50, 'shades': 4, 'dither': DITHER_DISPLAY,
     },
   },
 

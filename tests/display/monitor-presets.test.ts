@@ -3,7 +3,7 @@ import {
   legacyAttributeMask, legacyMonitorSettings, matches, MONITOR_PRESETS, MONITOR_RANGES, PRESET_KEYS, type MonitorSettingKey, type NumericMonitorKey,
 } from '@/display/monitor-presets.ts';
 import { isTubeMask, MASK_LCD, MASK_NONE, parseSignal } from '@/display/look.ts';
-import { parsePanel } from '@/display/lcd.ts';
+import { ALL_SHADES, parsePanel } from '@/display/lcd.ts';
 import { parsePhosphor } from '@/display/phosphor.ts';
 
 /** Every preset the settings `read` gives amount to. */
@@ -48,11 +48,16 @@ describe('monitor presets', () => {
 
   it('a panel has nothing set that only a tube has, nor a tube anything of a panel', () => {
     const TUBE = ['scanlines', 'glow', 'persistence', 'convergence', 'roll', 'curvature'] as const;
-    const PANEL = ['invert', 'subpixels', 'response', 'view-angle', 'edge-light', 'uneven', 'unlit', 'shadow', 'grain'] as const;
+    const PANEL = ['invert', 'subpixels', 'response', 'view-angle', 'edge-light', 'uneven', 'unlit', 'shadow', 'grain', 'dither', 'banding'] as const;
+    const LCD_ONLY = ['subpixels', 'response', 'view-angle', 'edge-light', 'shadow', 'grain', 'black-level'] as const;
     expect(MONITOR_PRESETS.filter(p => p.settings['mask-type'] === MASK_LCD).length).toBeGreaterThan(1);
     for (const { id, settings: s } of MONITOR_PRESETS) {
       const lcd = s['mask-type'] === MASK_LCD;
-      for (const k of lcd ? TUBE : PANEL) expect(s[k], `${id} ${k}`).toBe(0);
+      const plasma = lcd && s.panel === 'plasma';
+      // Its glass glows as a tube's does.
+      const none = plasma ? [...TUBE.filter(k => k !== 'glow'), ...LCD_ONLY] : lcd ? TUBE : PANEL;
+      for (const k of none) expect(s[k], `${id} ${k}`).toBe(0);
+      if (!lcd) expect(s.shades, id).toBe(ALL_SHADES);
       expect(lcd ? s.phosphor : s.panel, id).toBe('color');
     }
   });

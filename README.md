@@ -112,7 +112,7 @@ Known models:
 - RGB, S-Video, composite and aerial connections, with PAL or NTSC dot crawl and colour bleed computed from the encoded signal.
 - CRT controls for brightness, contrast, saturation, gamma, noise, scanlines, softness, glow, afterglow, gun alignment, masks and dot pitch, grille wires, a rolling bar, and curvature.
 - Presets for period colour monitors, televisions and monochrome screens, plus your own, which can be shared as JSON files.
-- Shadow-mask, aperture-grille, slot-mask, LCD-grid, and attribute-mask options.
+- Shadow-mask, aperture-grille, slot-mask, LCD, orange-plasma, and attribute-grid options.
 - Web Audio output with AudioWorklet and SharedArrayBuffer paths where available, plus a ScriptProcessor fallback.
 - Master volume, beeper-to-AY mix, AY stereo placement, and anti-aliasing filter.
 

@@ -22,6 +22,7 @@
 
 import { FRAG_HEAD } from '@/display/shaders/common.ts';
 import type { ColourCarrier } from '@/display/look.ts';
+import { SHADES } from '@/display/shaders/shades.ts';
 
 export const SIGNAL_CODES = { rgb: 0, svideo: 1, composite: 2, rf: 3 } as const;
 
@@ -29,7 +30,7 @@ export const SIGNAL_CODES = { rgb: 0, svideo: 1, composite: 2, rf: 3 } as const;
 export const PAL_CARRIER: ColourCarrier = { perPixel: 4.43361875 / 7.375, perLine: 0.75, perFrame: 0.013 };
 export const NTSC_CARRIER: ColourCarrier = { perPixel: 3.579545 / 6.136, perLine: 0.5, perFrame: 0.013 };
 
-export const FRAG_SIGNAL = FRAG_HEAD + `
+export const FRAG_SIGNAL = FRAG_HEAD + SHADES + `
   uniform sampler2D u_src;
   uniform ivec4 u_view;          // displayed part of u_src: x, y, width, height
   uniform bool u_flip;           // u_src holds its bottom row first
@@ -55,6 +56,8 @@ export const FRAG_SIGNAL = FRAG_HEAD + `
   uniform bool u_invert;
   uniform bool u_mono;
   uniform vec3 u_phosphor;
+  uniform vec2 u_cells;          // the machine's pixels, across and down
+  uniform float u_rows;          // rows in the target
 
   const float TAU = 6.28318531;
   const vec3 LUMA = vec3(0.299, 0.587, 0.114);
@@ -225,6 +228,8 @@ export const FRAG_SIGNAL = FRAG_HEAD + `
     c = pow(c, vec3(1.0 / u_gamma));
     if (u_invert) c = 1.0 - c;
     if (u_mono) c = dot(c, LUMA) * u_phosphor;
+    // A dot to each of the machine's pixels, however wide they are drawn.
+    if (u_shades > 1.0) c = shaded(c, ivec2(gl_FragCoord.xy / vec2(u_outWidth, u_rows) * u_cells));
 
     // The target converts to sRGB on the way in.
     o_color = vec4(toLinear(c), 1.0);

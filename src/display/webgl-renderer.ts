@@ -6,13 +6,15 @@
  *   1. Upscale (optional)  an upscaler redraws the machine's pixels at the
  *                          display scale.
  *   2. Signal              each row is resampled to the output width through
- *                          the chosen cable, and the picture controls applied.
+ *                          the chosen cable, the picture controls applied, and
+ *                          a flat panel's few shades picked.
  *   3. Persistence         what the phosphor still holds of earlier frames, or
  *                          how far a slow panel has got with this one.
  *   4. Glow                a wide blur of that, for light scattered in the glass.
  *   5. Tube                the beam draws the rows as scanlines through the
  *                          mask, on a curved face, onto the canvas.
  *      or panel            the rows as a grid of flat pixels, lit from behind.
+ *      or plasma           the rows as a grid of neon lamps, with the glow of 4.
  *
  * Steps 1, 3 and 4 run only when the look asks for them, and with every effect
  * off the pixels come through unchanged. The canvas is always at the size it is
@@ -23,7 +25,7 @@
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { Recolor } from '@/display/recolor.ts';
 import { clampLook, isTubeMask, MASK_LCD, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
-import { PIXEL_GAP, pixelPattern, SUBPIXELS_BGR } from '@/display/lcd.ts';
+import { DITHER_DISPLAY, DITHER_NONE, ditherShift, PIXEL_GAP, pixelPattern, PLASMA_GAP, SUBPIXELS_BGR } from '@/display/lcd.ts';
 import { buildMaskTile, fittedTriad, PAIRED_TRIAD_PX, pairedStrength } from '@/display/mask-tile.ts';
 import { whitePointGain } from '@/display/white-point.ts';
 import { Program } from '@/display/gl-program.ts';
@@ -39,6 +41,7 @@ import {
 } from '@/display/shaders/signal.ts';
 import { FRAG_BLUR, FRAG_PERSIST } from '@/display/shaders/afterglow.ts';
 import { FRAG_PANEL, FRAG_RESPONSE } from '@/display/shaders/panel.ts';
+import { FRAG_PLASMA } from '@/display/shaders/plasma.ts';
 import { FRAG_TUBE } from '@/display/shaders/tube.ts';
 
 /** The aerial's reflection at its strongest, as a share of the picture. */
@@ -84,6 +87,11 @@ const GLOW_SPREAD = 0.014;
 const BLACK_LIFT = 0.04;
 /** Light a panel leaks at full black level, before the corners add to it. */
 const PANEL_LEAK = 0.05;
+/** Light of an idle plasma cell with `unlit` at full, as a share of a lit one's.
+ *  A Toshiba T3200's comes to about half this. */
+const PLASMA_IDLE = 0.08;
+/** Share of a plasma panel's light that a full glow scatters in the glass. */
+const PLASMA_SCATTER = 0.3;
 /** Time the rolling band takes to go down the picture. */
 const ROLL_MS = 8000;
 
@@ -129,6 +137,7 @@ export class WebGLRenderer implements IScreenRenderer {
   private readonly tubeProg: Program;
   private readonly responseProg: Program;
   private readonly panelProg: Program;
+  private readonly plasmaProg: Program;
   /** Built when first chosen: they are large, and most people use none. */
   private readonly upscaleProgs = new Map<string, Program | null>();
   private readonly passScalers = new Map<number, PassScaler | null>();
@@ -152,6 +161,7 @@ export class WebGLRenderer implements IScreenRenderer {
     this.tubeProg = new Program(gl, FULLSCREEN_VERT, FRAG_TUBE);
     this.responseProg = new Program(gl, FULLSCREEN_VERT, FRAG_RESPONSE);
     this.panelProg = new Program(gl, FULLSCREEN_VERT, FRAG_PANEL);
+    this.plasmaProg = new Program(gl, FULLSCREEN_VERT, FRAG_PLASMA);
     this.quad = gl.createBuffer()!;
 
     this.source = this.createTexture(gl.NEAREST);
@@ -325,6 +335,11 @@ export class WebGLRenderer implements IScreenRenderer {
 
     const upscaled = this.drawUpscale(pixels);
     const rows = this.drawSignal(upscaled);
+    if (this.look.mask === MASK_LCD && this.look.plasma) {
+      if (this.look.glow > 0) this.drawGlow(this.signal);
+      this.drawPlasma(rows);
+      return;
+    }
     if (this.look.mask === MASK_LCD) {
       const { lag } = this.look;
       this.drawPanel(lag > 0 ? this.drawHeld(this.responseProg, 'u_lag', lag, rows) : this.signal, rows);
@@ -441,11 +456,31 @@ export class WebGLRenderer implements IScreenRenderer {
     p.float('u_gamma', l.gamma);
     p.int('u_invert', l.invert ? 1 : 0);
     // A monochrome panel wants the plain greys, to colour itself.
-    p.int('u_mono', l.phosphor || l.panel ? 1 : 0);
+    p.int('u_mono', l.phosphor || l.panel || l.plasma ? 1 : 0);
+    // A display that dithers for itself does it when it draws the panel.
+    this.setShades(p, l.mask === MASK_LCD && l.dither !== DITHER_DISPLAY);
+    p.vec2('u_cells', this.viewW, this.viewH);
+    p.float('u_rows', rows);
     const [r, g, b] = l.phosphor ?? [1, 1, 1];
     gl.uniform3f(p.at('u_phosphor'), r, g, b);
     this.fill();
     return rows;
+  }
+
+  /** Tell a pass the shades to pick from, or that it is not the one that does. */
+  private setShades(p: Program, here: boolean): void {
+    const l = this.look;
+    p.float('u_shades', here ? l.shades : 0);
+    p.int('u_shadeDither', l.dither === DITHER_NONE ? 0 : 1);
+    p.int('u_plasma', l.plasma ? 1 : 0);
+  }
+
+  /** The same for the pass that draws a panel, whose pixels have gaps when
+   *  `strength` is more than 0. */
+  private setDisplayDither(p: Program, strength: number): void {
+    this.setShades(p, this.look.dither === DITHER_DISPLAY);
+    if (strength > 0) p.vec2('u_ditherShift', ditherShift(this.canvas.width / this.viewW), ditherShift(this.canvas.height / this.viewH));
+    else p.vec2('u_ditherShift', 0, 0);
   }
 
   /** Draw this frame with what is left on the face of the last one. */
@@ -564,6 +599,7 @@ export class WebGLRenderer implements IScreenRenderer {
     p.float('u_leak', l.blackLevel * PANEL_LEAK);
     p.float('u_softness', l.softness);
     p.float('u_strength', pattern.strength);
+    this.setDisplayDither(p, pattern.strength);
     p.float('u_gap', pattern.gap);
     p.float('u_stripes', pattern.stripes);
     p.int('u_bgr', l.subpixels === SUBPIXELS_BGR ? 1 : 0);
@@ -580,7 +616,35 @@ export class WebGLRenderer implements IScreenRenderer {
       gl.uniform3f(p.at('u_ground'), ground[0], ground[1], ground[2]);
       gl.uniform3f(p.at('u_ink'), ink[0], ink[1], ink[2]);
     }
-    p.int('u_dither', l.viewAngle > 0 || l.blackLevel > 0 || l.edgeLight !== 0 || l.uneven > 0 ? 1 : 0);
+    p.float('u_banding', l.banding);
+    p.int('u_dither', l.viewAngle > 0 || l.blackLevel > 0 || l.edgeLight !== 0 || l.uneven > 0 || l.banding > 0 ? 1 : 0);
+    p.float('u_frame', this.frameCount);
+    p.float('u_attrGrid', l.attrGrid);
+    this.fill();
+  }
+
+  private drawPlasma(rows: number): void {
+    const l = this.look;
+    const p = this.plasmaProg;
+    this.begin(p, null);
+    this.bind(0, this.signal);
+    this.bind(1, this.glow[1]);
+    p.int('u_image', 0);
+    p.int('u_glowTex', 1);
+    p.vec2('u_out', this.canvas.width, this.canvas.height);
+    p.float('u_rows', rows);
+    p.float('u_lines', this.lines);
+    p.vec2('u_cells', this.viewW, this.viewH);
+    p.float('u_softness', l.softness);
+    p.float('u_strength', l.maskStrength);
+    this.setDisplayDither(p, l.maskStrength);
+    p.float('u_gap', PLASMA_GAP);
+    p.float('u_idle', l.unlit * PLASMA_IDLE);
+    p.float('u_glow', l.glow * PLASMA_SCATTER);
+    p.float('u_drive', l.drive);
+    p.float('u_uneven', l.uneven);
+    p.float('u_banding', l.banding);
+    p.int('u_dither', l.glow > 0 || l.uneven > 0 || l.banding > 0 ? 1 : 0);
     p.float('u_frame', this.frameCount);
     p.float('u_attrGrid', l.attrGrid);
     this.fill();
@@ -598,7 +662,7 @@ export class WebGLRenderer implements IScreenRenderer {
     this.disposed = true;
     const gl = this.gl;
     for (const p of [
-      this.signalProg, this.persistProg, this.blurProg, this.tubeProg, this.responseProg, this.panelProg,
+      this.signalProg, this.persistProg, this.blurProg, this.tubeProg, this.responseProg, this.panelProg, this.plasmaProg,
       ...this.upscaleProgs.values(),
     ]) {
       p?.dispose();

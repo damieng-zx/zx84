@@ -8,7 +8,8 @@
 import type { CapabilityGate, SettingsView } from '@/machines/machine.ts';
 import * as settings from '@/store/settings.ts';
 import { MASK_LCD, RAW_LOOK, TUBE_FLAT, type ScreenLook } from '@/display/look.ts';
-import { panelColors, responseLag } from '@/display/lcd.ts';
+import { ALL_SHADES, DITHER_NONE, panelColors, responseLag } from '@/display/lcd.ts';
+import { NEUTRAL_KELVIN } from '@/display/white-point.ts';
 import { parseBands } from '@/equalizer.ts';
 import { phosphorTint } from '@/display/phosphor.ts';
 import { packColors, Recolor } from '@/display/recolor.ts';
@@ -100,17 +101,34 @@ function tubeLook(): Partial<ScreenLook> {
   };
 }
 
-/** What only a flat panel has. */
+/** What only a flat panel has. A plasma one makes its own light, so nothing
+ *  about a backlight or a crystal applies to it. */
 function panelLook(): Partial<ScreenLook> {
-  return {
-    panel: panelColors(settings.panel()),
+  const limited = settings.shades() < ALL_SHADES;
+  const both: Partial<ScreenLook> = {
+    shades: limited ? settings.shades() : 0,
+    dither: limited ? settings.dither() : DITHER_NONE,
     invert: settings.invert() === 1,
+    uneven: settings.uneven() / 100,
+    banding: settings.banding() / 100,
+    unlit: settings.unlit() / 100,
+  };
+  if (settings.panel() === 'plasma') {
+    return {
+      ...both,
+      plasma: true,
+      glow: settings.glow() / 100,
+      whitePoint: NEUTRAL_KELVIN,
+      blackLevel: 0,
+    };
+  }
+  return {
+    ...both,
+    panel: panelColors(settings.panel()),
     subpixels: settings.subpixels(),
     lag: responseLag(settings.response(), refreshHz()),
     viewAngle: settings.viewAngle() / 100,
     edgeLight: settings.edgeLight() / 100,
-    uneven: settings.uneven() / 100,
-    unlit: settings.unlit() / 100,
     shadow: settings.shadow() / 100,
     grain: settings.grain() / 100,
   };

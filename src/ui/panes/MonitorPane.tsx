@@ -20,7 +20,7 @@ import {
   curvatureMode, setCurvatureMode, glow, setGlow, persistence, setPersistence,
   lightOutput, setLightOutput, whitePoint, setWhitePoint, blackLevel, setBlackLevel,
   attrGrid, setAttrGrid, panel, setPanel, subpixels, setSubpixels, response, setResponse, viewAngle, setViewAngle,
-  edgeLight, setEdgeLight, invert, setInvert, uneven, setUneven, unlit, setUnlit, shadow, setShadow, grain, setGrain,
+  edgeLight, setEdgeLight, invert, setInvert, uneven, setUneven, unlit, setUnlit, shadow, setShadow, grain, setGrain, shades, setShades, dither, setDither, banding, setBanding,
   monitorOpen, setMonitorOpen, convergence, setConvergence, roll, setRoll, signalType, setSignalType,
   noise, setNoise, crossTalk, setCrossTalk, chromaNoise, setChromaNoise, ghosting, setGhosting, detune, setDetune, phosphor, setPhosphor, renderer,
   persistSetting, resetSettingsGroup,
@@ -31,7 +31,7 @@ import {
   parseSignal, SIGNALS, TUBE_CYLINDRICAL, TUBE_FLAT, TUBE_SPHERICAL,
 } from '@/display/look.ts';
 import { CUSTOM_PRESET, MONITOR_PRESETS, MONITOR_RANGES, type NumericMonitorKey } from '@/display/monitor-presets.ts';
-import { PANELS, parsePanel, SUBPIXELS_BGR, SUBPIXELS_NONE, SUBPIXELS_RGB } from '@/display/lcd.ts';
+import { ALL_SHADES, DITHER_DISPLAY, DITHER_MACHINE, DITHER_NONE, PANELS, parsePanel, SUBPIXELS_BGR, SUBPIXELS_NONE, SUBPIXELS_RGB } from '@/display/lcd.ts';
 import { PHOSPHORS, parsePhosphor } from '@/display/phosphor.ts';
 
 const PRESET_GROUPS = [...new Set(MONITOR_PRESETS.map(p => p.group))]
@@ -48,6 +48,12 @@ const TUBES = [
   { value: TUBE_FLAT, label: 'Flat' },
   { value: TUBE_SPHERICAL, label: 'Spherical' },
   { value: TUBE_CYLINDRICAL, label: 'Cylindrical' },
+];
+
+const DITHERS = [
+  { value: DITHER_NONE, label: 'None' },
+  { value: DITHER_MACHINE, label: 'On machine' },
+  { value: DITHER_DISPLAY, label: 'On display' },
 ];
 
 const SUBPIXELS = [
@@ -85,6 +91,21 @@ function PhosphorRow() {
   );
 }
 
+/** For a plasma panel, which makes its own light: nothing here is about a
+ *  backlight, a reflector or a crystal. */
+function PlasmaRows() {
+  return (
+    <>
+    <LookSlider label="Light" id="light-output" value={lightOutput} set={setLightOutput} />
+    <LookSlider label="Glow" id="glow" value={glow} set={setGlow} />
+    <LookSlider label="Unlit pixels" id="unlit" value={unlit} set={setUnlit} />
+    <LookSlider label="Uneven light" id="uneven" value={uneven} set={setUneven} />
+    <LookSlider label="Banding" id="banding" value={banding} set={setBanding} />
+    <LookSlider label="Pixel grid" id="mask-strength" value={maskStrength} set={setMaskStrength} />
+    </>
+  );
+}
+
 /** The controls of a flat panel, in place of those of a tube. */
 function PanelGroup() {
   return (
@@ -109,11 +130,28 @@ function PanelGroup() {
         applyScreenLook();
       }} />
     </label>
+    <LookSlider label="Shades" id="shades" value={shades} set={setShades}
+      format={v => (v < ALL_SHADES ? `${v}` : 'All')} />
+    <Show when={shades() < ALL_SHADES}>
+    <div class="slider-row" title="Make up the shades between with patterns of dots: in the machine's own pixels, or in the finer ones of the display.">
+      <span class="slider-label">Dither</span>
+      <select id="dither-select" value={dither()} onChange={(e) => {
+        const v = Number((e.target as HTMLSelectElement).value);
+        setDither(v);
+        persistSetting('dither', v);
+        applyScreenLook();
+      }}>
+        <For each={DITHERS}>{(d) => <option value={d.value}>{d.label}</option>}</For>
+      </select>
+    </div>
+    </Show>
+    <Show when={panel() !== 'plasma'} fallback={<PlasmaRows />}>
     <LookSlider label="Backlight" id="light-output" value={lightOutput} set={setLightOutput} />
     <LookSlider label="White" id="white-point" value={whitePoint} set={setWhitePoint}
       format={v => `${v * 100}K`} />
     <LookSlider label="Edge light" id="edge-light" value={edgeLight} set={setEdgeLight} />
     <LookSlider label="Uneven light" id="uneven" value={uneven} set={setUneven} />
+    <LookSlider label="Banding" id="banding" value={banding} set={setBanding} />
     <LookSlider label="Light leak" id="black-level" value={blackLevel} set={setBlackLevel} />
     <LookSlider label="Response" id="response" value={response} set={setResponse}
       format={v => `${v}ms`} />
@@ -135,6 +173,7 @@ function PanelGroup() {
         <For each={SUBPIXELS}>{(s) => <option value={s.value}>{s.label}</option>}</For>
       </select>
     </div>
+    </Show>
     </Show>
     <LookSlider label="Softness" id="smoothing" value={smoothing} set={setSmoothing} />
     </Group>
