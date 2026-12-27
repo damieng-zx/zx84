@@ -116,16 +116,19 @@ export class C64Memory implements IMachineMemory {
   }
 
   /** The port pins: outputs as latched; inputs pulled high, except the
-   *  cassette sense (low while a button is down) and the floating bits 6-7. */
+   *  cassette sense (low while a button is down), the motor line (held low by
+   *  the transistor it feeds) and the floating bits 6-7. */
   get portPins(): number {
-    const inputs = (0x2F | (this.cassetteSense ? 0 : 0x10) | (this.portFloat & 0xC0)) & 0xFF;
+    const inputs = (0x0F | (this.cassetteSense ? 0 : 0x10) | (this.portFloat & 0xC0)) & 0xFF;
     return ((this.portData & this.portDdr) | (inputs & ~this.portDdr)) & 0xFF;
   }
 
-  /** The Datasette motor runs while the port drives bit 5 low. */
+  /** The Datasette motor runs unless the port drives bit 5 high: that turns on
+   *  the transistor (Q2) that holds the motor's own off, and an input does not. */
   get motorOn(): boolean { return (this.portPins & 0x20) === 0; }
-  /** The cassette write line (bit 3). */
-  get cassetteWrite(): boolean { return (this.portPins & 0x08) !== 0; }
+  /** The cassette write line (bit 3): nothing is written while it is an input,
+   *  as it is, with the motor running, for a moment after a reset. */
+  get cassetteWrite(): boolean { return (this.portData & this.portDdr & 0x08) !== 0; }
 
   private updatePla(): void {
     const pins = this.portPins;

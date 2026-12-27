@@ -242,6 +242,8 @@ export class C128Machine extends M6502MachineBase implements Machine {
   private irqLine = false;
   // NMI is edge-triggered from the wired-OR of CIA 2 and RESTORE.
   private nmiLevel = false;
+  /** The cycle after the last one of the instruction that has just run. */
+  private insnEnd = 0;
 
   // Frame-in-progress state (carried over a stop).
   private fLine = 0;
@@ -251,6 +253,8 @@ export class C128Machine extends M6502MachineBase implements Machine {
   private insnStart = 0;
   private insnOp = -1;
   private insnRmw = false;
+  /** The read in progress is an indexed instruction's extra one. */
+  private extraRead = false;
   private rmwAddr = -1;
   private rmwValue = 0;
   private audioLastT = 0;
@@ -361,7 +365,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
   /** The cycle a register access of the instruction in progress lands on. */
   private accessT(addr: number, write: boolean): number {
     if (!this.running8502) return this.cpu.tStates;
-    const t = accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false);
+    const t = this.accessCycleT(addr, write);
     return this.fastNow ? this.insnStart + ((t - this.insnStart) >> 1) : t;
   }
 
@@ -372,9 +376,19 @@ export class C128Machine extends M6502MachineBase implements Machine {
     if (!this.fastNow || !this.running8502) return;
     const cycle = this.insnOp < 0
       ? 1
-      : accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false) - this.insnStart + 1;
+      : this.accessCycleT(addr, write) - this.insnStart + 1;
     this.fastIoCycles.push(cycle);
-    if (!write && this.insnRmw) this.fastIoCycles.push(cycle + 1);
+    if (!write && this.insnRmw && !this.extraRead) this.fastIoCycles.push(cycle + 1);
+  }
+
+  /** When an access of the 8502's instruction in progress is made, its cycles
+   *  counted as if they were 1 MHz ones. An indexed instruction's extra read is
+   *  on the cycle before its last, or before a read-modify-write's own read,
+   *  write-back and write. */
+  private accessCycleT(addr: number, write: boolean): number {
+    const crossed = this.cpu.pageCrossed;
+    if (!this.extraRead) return accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false, crossed);
+    return accessTime(this.insnStart, this.insnOp, this.insnPc, 0, true, false, crossed) - (this.insnRmw ? 3 : 1);
   }
 
   private wireIo(): void {
@@ -422,14 +436,18 @@ export class C128Machine extends M6502MachineBase implements Machine {
     // The 40/80 key is read through the MMU's mode register.
     mmu.displayKeyUp = !keyboard.display80;
 
+    // Where nothing answers a read the CPU gets what the VIC-IIe left on the
+    // data bus.
+    const openBus = (addr: number): number => vic.phi1(this.accessT(addr, false));
     const ioRead = (addr: number): number => {
       switch ((addr >> 8) & 0x0F) {
         case 0x0: case 0x1: case 0x2: case 0x3: {
           const r = addr & 0x3F;
           if (r === 0x2F) return 0xF8 | this.kbdLines;
           if (r === 0x30) return 0xFC | this.vicClockReg;
-          if (r === 0x1E || r === 0x1F) vic.drawTo(this.accessT(addr, false));
-          return vic.read(addr);
+          const t = this.accessT(addr, false);
+          if (r === 0x1E || r === 0x1F) vic.drawTo(t);
+          return vic.read(addr, t);
         }
         case 0x4:
           sid.advanceTo(this.accessT(addr, false));
@@ -442,7 +460,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
         case 0x6:
           return vdc.read(addr & 1);
         case 0x8: case 0x9: case 0xA: case 0xB:
-          return (memory.colorRead(addr) & 0x0F) | (vic.read(0x12) & 0xF0);
+          return (memory.colorRead(addr) & 0x0F) | (openBus(addr) & 0xF0);
         case 0xC: {
           const t = this.accessT(addr, false);
           cia1.advanceTo(t);
@@ -458,10 +476,20 @@ export class C128Machine extends M6502MachineBase implements Machine {
           return cia2.read(addr);
         }
         // The expansion port's two I/O areas, where a 64 cartridge keeps its registers.
-        case 0xE: return mmu.c64Mode ? (memory.cart ? memory.cart.io1Read(addr) : 0xFF) : (memory.extRom ? memory.extRom.ioRead(addr) : 0xFF);
-        case 0xF: return mmu.c64Mode ? (memory.cart ? memory.cart.io2Read(addr) : 0xFF) : (memory.extRom ? memory.extRom.ioRead(addr) : 0xFF);
+        case 0xE: return mmu.c64Mode ? (memory.cart ? memory.cart.io1Read(addr, openBus(addr)) : openBus(addr)) : (memory.extRom ? memory.extRom.ioRead(addr) : openBus(addr));
+        case 0xF: return mmu.c64Mode ? (memory.cart ? memory.cart.io2Read(addr, openBus(addr)) : openBus(addr)) : (memory.extRom ? memory.extRom.ioRead(addr) : openBus(addr));
         default: return 0xFF;
       }
+    };
+    // The extra read of an indexed instruction reaches the chips like any
+    // other: STA $DD00,X on the interrupt control register reads it, and so
+    // clears it, before the write.
+    this.cpu.onExtraRead = (addr) => {
+      if ((addr >> 12) !== 0xD || !memory.ioIn) return;
+      this.extraRead = true;
+      this.noteFastIo(addr, false);
+      ioRead(addr);
+      this.extraRead = false;
     };
     memory.ioRead = (addr) => {
       this.noteFastIo(addr, false);
@@ -811,6 +839,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
           case EVT_SPRITE_DMA:
             vic.spriteDmaCheck();
             this.cpu.tStates += vic.stretch(this.lastInsnStart, this.cpu.tStates, false);
+            this.insnEnd = this.cpu.tStates;
             break;
           case EVT_LINE_END: vic.endOfLineFetches(); break;
           default: vic.endLine(); break;
@@ -967,15 +996,24 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.datasette.step(now);
     this.cia1.advanceTo(now);
     this.cia2.advanceTo(now);
+    this.insnEnd = now;
     this.updateInterrupts();
   }
 
+  /** Whether a line that went low on cycle `at` did so after the CPU's poll in
+   *  the instruction that has just run, so that one more runs first. */
+  private missedPoll(at: number): boolean {
+    return at > this.insnEnd - (this.fastNow ? this.cpu.pollLead / 2 : this.cpu.pollLead);
+  }
+
   private updateInterrupts(): void {
-    this.irqLine = this.cia1.irq || this.vic.irq;
-    const nmi = this.cia2.irq || this.keyboard.restore;
+    const { cpu, cia1, cia2, vic } = this;
+    this.irqLine = cia1.irq || vic.irq;
+    const nmi = cia2.irq || this.keyboard.restore;
     if (this.running8502) {
-      this.cpu.setIRQ(this.irqLine);
-      if (nmi && !this.nmiLevel) this.cpu.nmi();
+      cpu.setIRQ(this.irqLine, this.irqLine && !cpu.irqLine
+        && this.missedPoll(Math.min(cia1.irq ? cia1.irqAt : Infinity, vic.irq ? vic.irqAt : Infinity)));
+      if (nmi && !this.nmiLevel) cpu.nmi(cia2.irq && this.missedPoll(cia2.irqAt));
     }
     // The Z80 has no NMI: the line is not connected to it.
     this.nmiLevel = nmi;

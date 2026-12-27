@@ -61,7 +61,7 @@ Each ROM is a file of its own on the ROM host and has its own socket in the ROM 
 | Peripheral | Type | Models | Status | Notes |
 | --- | --- | --- | --- | --- |
 | Expansion RAM | Memory | all | ✅ | Hardware pane: Unexpanded, 3K, 8K, 16K, 24K, 3K + 24K, and RAM at BLK5. A power cycle. Dropping a program fits the RAM its load address asks for |
-| Datasette | Tape | all | ✅ | The shared Commodore deck: a mounted tape counts as PLAY, the motor moves it, auto-PLAY when PRESS PLAY ON TAPE polls, turbo while the KERNAL reads or writes. An empty deck is RECORD + PLAY, so SAVE just works and the result can be downloaded as a VIC-20 `.tap` |
+| Datasette | Tape | all | ✅ | The shared Commodore deck: a mounted tape counts as PLAY, which comes up by itself 5 s after the tape runs out, the motor moves it, auto-PLAY when PRESS PLAY ON TAPE polls, turbo while the KERNAL reads or writes. An empty deck is RECORD + PLAY, so SAVE just works and the result can be downloaded as a VIC-20 `.tap` |
 | Commodore 1541 / 1571 / 1581 | Disk | all | ✅ | The C64's drive-level drives, shared (`shared/cbm/`): up to four, devices 8-11, on the serial bus (ATN from VIA 1 PA7, CLK/DATA through inverters from VIA 2 CA2/CB2, read back on VIA 1 PA0/PA1). Hardware pane checkbox, Drives pane models |
 | Cartridges | Expansion port | all | ✅ | ROM in BLK1-3 and BLK5, ahead of any RAM there; the KERNAL autostarts one with "A0CBM" at `$A004`. Plugging one in or out is a power cycle. Kept across a reload; carried by snapshots |
 | Paddles | Input | all | ◐ | Mouse pane: the mouse turns POT X/Y (`$9008`/`$9009`); the buttons are on the joystick left and right lines. Moving right lowers the value, as a paddle turned clockwise does (not checked against a real paddle) |

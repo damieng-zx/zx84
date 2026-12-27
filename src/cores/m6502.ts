@@ -3,10 +3,11 @@
  *
  * A cycle-counted interpreter for the official 151-opcode set plus the stable
  * undocumented instructions (SLO/RLA/SRE/RRA/SAX/LAX/DCP/ISC/ANC/ALR/ARR/AXS),
- * which some BBC software relies on, and the twelve jam opcodes (JAM, also
- * called KIL or HLT), which stop the CPU until it is reset. IRQ is
- * level-sensitive; NMI is edge-triggered. Decimal mode is modelled with the
- * NMOS flag quirks: ADC takes Z from the binary sum and N and V from the
+ * which some BBC software relies on, the unstable ones as they usually behave
+ * (XAA/LXA/SHA/SHX/SHY/TAS), which C64 tape protections do, and the twelve jam
+ * opcodes (JAM, also called KIL or HLT), which stop the CPU until it is reset.
+ * IRQ is level-sensitive; NMI is edge-triggered. Decimal mode is modelled with
+ * the NMOS flag quirks: ADC takes Z from the binary sum and N and V from the
  * half-corrected sum, SBC takes all four flags from the binary subtraction.
  *
  * Memory is chip-agnostic — the machine wires the bus after construction:
@@ -30,6 +31,11 @@ export const FLAG_B = 0x10; // Break (stack only)
 export const FLAG_U = 0x20; // Unused — always 1 on real silicon
 export const FLAG_V = 0x40; // Overflow
 export const FLAG_N = 0x80; // Negative
+
+/** What the data bus leaves in A during `XAA #` ($8B) and `LXA #` ($AB) before
+ *  the operand is ANDed in. It varies from chip to chip; this is the value
+ *  usual on the 6510, and one that C64 protections were written against. */
+const UNSTABLE_MAGIC = 0xEE;
 
 const VEC_NMI = 0xFFFA;
 const VEC_RESET = 0xFFFC;
@@ -67,10 +73,31 @@ export class M6502 {
    *  interrupt poll sees `iBefore`, I as it was, not as it is now. */
   protected iDeferred = false;
   protected iBefore = false;
+  /** The line went low on the last cycle of the instruction that has just run,
+   *  after that instruction's poll: one more runs first. Not in snapshots (it
+   *  lasts one instruction, and the interrupt itself is). */
+  protected irqLate = false;
+  protected nmiLate = false;
+  /** How many cycles before the end of the instruction that has just run its
+   *  interrupt poll was: a line has to be low by then to be taken next. That is
+   *  the last cycle but one, except that a taken branch which stays on its page
+   *  only polls on its first of three. */
+  pollLead = 2;
 
   /** Memory bus — overridden by the machine before execution. */
   read: (addr: number) => number = () => 0xFF;
   write: (addr: number, val: number) => void = () => {};
+
+  /**
+   * The NMOS chip's extra read, made while an indexed address is worked out:
+   * at the address without the carry into its high byte, on the cycle before a
+   * store writes or a load that crossed a page reads, and before a
+   * read-modify-write's own read. It is always there for the instructions that
+   * write, and `STA $DD00,X` leans on it: on a register that a read clears, the
+   * read comes first. What it returns is thrown away. A machine whose chips
+   * notice sets this; null (the default) costs nothing.
+   */
+  onExtraRead: ((addr: number) => void) | null = null;
 
   constructor() {
     this.reset();
@@ -87,13 +114,24 @@ export class M6502 {
     this.irqLine = false;
     this.nmiPending = false;
     this.stuck = false;
+    this.irqLate = false;
+    this.nmiLate = false;
   }
 
-  /** Assert (true) or release (false) the level-sensitive IRQ line. */
-  setIRQ(asserted: boolean): void { this.irqLine = asserted; }
+  /** Assert (true) or release (false) the level-sensitive IRQ line. `late`
+   *  says it went low after the poll of the instruction that has just run (see
+   *  `pollLead`), as it does when that instruction's own write raised it: the
+   *  next instruction then runs before it is taken. */
+  setIRQ(asserted: boolean, late = false): void {
+    if (late && asserted && !this.irqLine) this.irqLate = true;
+    this.irqLine = asserted;
+  }
 
-  /** Latch an NMI edge. */
-  nmi(): void { this.nmiPending = true; }
+  /** Latch an NMI edge; `late` as for `setIRQ`. */
+  nmi(late = false): void {
+    if (late && !this.nmiPending) this.nmiLate = true;
+    this.nmiPending = true;
+  }
 
   /** An NMI edge is latched and not yet taken (read and restored by snapshots). */
   get nmiLatched(): boolean { return this.nmiPending && !this.stuck; }
@@ -109,12 +147,13 @@ export class M6502 {
 
   /** Whether the next `step()` enters an interrupt instead of running an
    *  instruction: an NMI is latched, or IRQ is asserted and not masked (with
-   *  the one-instruction lag after CLI, SEI and PLP that `step()` applies). A
+   *  the one-instruction lags `step()` applies: after CLI, SEI and PLP, and
+   *  after an instruction that raised the line with its last cycle). A
    *  debugger asks this before reporting "the instruction at pc", which would
    *  not run. A jammed CPU takes no interrupt. */
   interruptPending(): boolean {
-    if (this.nmiPending) return !this.stuck;
-    return this.irqLine && !(this.iDeferred ? this.iBefore : this.flag(FLAG_I));
+    if (this.nmiPending && !this.nmiLate) return !this.stuck;
+    return this.irqLine && !this.irqLate && !(this.iDeferred ? this.iBefore : this.flag(FLAG_I));
   }
 
   // ── Bus helpers ─────────────────────────────────────────────────────────
@@ -175,14 +214,32 @@ export class M6502 {
   protected addrABS(): number { return this.fetch16(); }
   protected addrABSX(): number {
     const base = this.fetch16();
-    const addr = (base + this.x) & 0xFFFF;
-    this.pageCross = (base & 0xFF00) !== (addr & 0xFF00);
-    return addr;
+    return this.indexed(base, this.x);
   }
   protected addrABSY(): number {
     const base = this.fetch16();
-    const addr = (base + this.y) & 0xFFFF;
+    return this.indexed(base, this.y);
+  }
+  /** abs,X, abs,Y and (zp),Y for an instruction that writes: a store or a
+   *  read-modify-write, which makes the extra read whatever the address. */
+  protected addrABSXW(): number { const base = this.fetch16(); return this.indexedWrite(base, this.x); }
+  protected addrABSYW(): number { const base = this.fetch16(); return this.indexedWrite(base, this.y); }
+  protected addrINDYW(): number { return this.indexedWrite(this.pointerZP(), this.y); }
+
+  /** `base` + `index` for a load. The low byte is added first and the address
+   *  used at once; only if that needed a carry was the read a wasted one. */
+  private indexed(base: number, index: number): number {
+    const addr = (base + index) & 0xFFFF;
     this.pageCross = (base & 0xFF00) !== (addr & 0xFF00);
+    if (this.pageCross && this.onExtraRead !== null) this.onExtraRead((base & 0xFF00) | (addr & 0xFF));
+    return addr;
+  }
+  /** `base` + `index` for a write, which cannot be tried at a wrong address:
+   *  the chip always reads there first. */
+  private indexedWrite(base: number, index: number): number {
+    const addr = (base + index) & 0xFFFF;
+    this.pageCross = (base & 0xFF00) !== (addr & 0xFF00);
+    if (this.onExtraRead !== null) this.onExtraRead((base & 0xFF00) | (addr & 0xFF));
     return addr;
   }
   /** (zp,X): pointer at zp+X, wrapping in zero page. */
@@ -191,12 +248,10 @@ export class M6502 {
     return (this.read(zp) | (this.read((zp + 1) & 0xFF) << 8)) & 0xFFFF;
   }
   /** (zp),Y: pointer at zp, offset by Y. */
-  protected addrINDY(): number {
+  protected addrINDY(): number { return this.indexed(this.pointerZP(), this.y); }
+  private pointerZP(): number {
     const zp = this.fetch();
-    const base = this.read(zp) | (this.read((zp + 1) & 0xFF) << 8);
-    const addr = (base + this.y) & 0xFFFF;
-    this.pageCross = (base & 0xFF00) !== (addr & 0xFF00);
-    return addr;
+    return this.read(zp) | (this.read((zp + 1) & 0xFF) << 8);
   }
 
   // ── ALU operations ──────────────────────────────────────────────────────
@@ -310,6 +365,17 @@ export class M6502 {
     this.setZN(this.a);
     this.setFlag(FLAG_C, (this.a & 0x80) !== 0);
   }
+  /** SHA, SHX, SHY and TAS: the value stored is ANDed with one more than the
+   *  high byte of the address before indexing. When indexing carries into that
+   *  byte the two collide, and the value ends up as the address's high byte. */
+  protected storeHigh(addr: number, reg: number): void {
+    if (this.pageCross) {
+      const v = reg & (addr >> 8);          // already one more: the carry is in it
+      this.write((v << 8) | (addr & 0xFF), v);
+    } else {
+      this.write(addr, reg & ((addr >> 8) + 1) & 0xFF);
+    }
+  }
   protected lax(v: number): void { this.a = v & 0xFF; this.x = this.a; this.setZN(this.a); }
 
   protected branch(cond: boolean): void {
@@ -319,6 +385,7 @@ export class M6502 {
     const signed = off < 0x80 ? off : off - 256;
     const target = (this.pc + signed) & 0xFFFF;
     if ((target & 0xFF00) !== (this.pc & 0xFF00)) this.tStates += 1;
+    else this.pollLead = 3;
     this.pc = target;
   }
 
@@ -369,14 +436,16 @@ export class M6502 {
     // I, and is still taken once after SEI or PLP sets it. (RTI loads I early
     // enough that it counts at once.)
     const masked = this.iDeferred ? this.iBefore : this.flag(FLAG_I);
-    this.iDeferred = false;
-    if (this.nmiPending) {
+    const { irqLate, nmiLate } = this;
+    this.iDeferred = this.irqLate = this.nmiLate = false;
+    this.pollLead = 2;
+    if (this.nmiPending && !nmiLate) {
       if (this.stuck) { this.tStates += JAM_CYCLES; return; }
       this.nmiPending = false;
       this.interrupt(VEC_NMI);
       return;
     }
-    if (this.irqLine && !masked) {
+    if (this.irqLine && !irqLate && !masked) {
       this.interrupt(VEC_IRQ);
       return;
     }
@@ -406,7 +475,7 @@ export class M6502 {
       case 0x0F: { const a = this.addrABS(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 6; break; }
       case 0x10: this.tStates += 2; this.branch(!this.flag(FLAG_N)); break;
       case 0x11: { const a = this.addrINDY(); this.ora(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0x13: { const a = this.addrINDY(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 8; break; }
+      case 0x13: { const a = this.addrINDYW(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 8; break; }
       case 0x14: { this.addrZPX(); this.tStates += 4; break; }
       case 0x15: { const a = this.addrZPX(); this.ora(this.read(a)); this.tStates += 4; break; }
       case 0x16: { const a = this.addrZPX(); this.write(a, this.asl(this.read(a))); this.tStates += 6; break; }
@@ -414,11 +483,11 @@ export class M6502 {
       case 0x18: this.setFlag(FLAG_C, false); this.tStates += 2; break;
       case 0x19: { const a = this.addrABSY(); this.ora(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x1A: this.tStates += 2; break;
-      case 0x1B: { const a = this.addrABSY(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 7; break; }
+      case 0x1B: { const a = this.addrABSYW(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 7; break; }
       case 0x1C: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x1D: { const a = this.addrABSX(); this.ora(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0x1E: { const a = this.addrABSX(); this.write(a, this.asl(this.read(a))); this.tStates += 7; break; }
-      case 0x1F: { const a = this.addrABSX(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 7; break; }
+      case 0x1E: { const a = this.addrABSXW(); this.write(a, this.asl(this.read(a))); this.tStates += 7; break; }
+      case 0x1F: { const a = this.addrABSXW(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 7; break; }
 
       // ── 0x20 block ──────────────────────────────────────────────────────
       case 0x20: { const a = this.addrABS(); this.push16((this.pc - 1) & 0xFFFF); this.pc = a; this.tStates += 6; break; }
@@ -438,7 +507,7 @@ export class M6502 {
       case 0x2F: { const a = this.addrABS(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 6; break; }
       case 0x30: this.tStates += 2; this.branch(this.flag(FLAG_N)); break;
       case 0x31: { const a = this.addrINDY(); this.and(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0x33: { const a = this.addrINDY(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 8; break; }
+      case 0x33: { const a = this.addrINDYW(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 8; break; }
       case 0x34: { this.addrZPX(); this.tStates += 4; break; }
       case 0x35: { const a = this.addrZPX(); this.and(this.read(a)); this.tStates += 4; break; }
       case 0x36: { const a = this.addrZPX(); this.write(a, this.rol(this.read(a))); this.tStates += 6; break; }
@@ -446,11 +515,11 @@ export class M6502 {
       case 0x38: this.setFlag(FLAG_C, true); this.tStates += 2; break;
       case 0x39: { const a = this.addrABSY(); this.and(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x3A: this.tStates += 2; break;
-      case 0x3B: { const a = this.addrABSY(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 7; break; }
+      case 0x3B: { const a = this.addrABSYW(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 7; break; }
       case 0x3C: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x3D: { const a = this.addrABSX(); this.and(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0x3E: { const a = this.addrABSX(); this.write(a, this.rol(this.read(a))); this.tStates += 7; break; }
-      case 0x3F: { const a = this.addrABSX(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 7; break; }
+      case 0x3E: { const a = this.addrABSXW(); this.write(a, this.rol(this.read(a))); this.tStates += 7; break; }
+      case 0x3F: { const a = this.addrABSXW(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 7; break; }
 
       // ── 0x40 block ──────────────────────────────────────────────────────
       case 0x40: this.p = (this.pop() & ~FLAG_B) | FLAG_U; this.pc = this.pop16(); this.tStates += 6; break;
@@ -470,7 +539,7 @@ export class M6502 {
       case 0x4F: { const a = this.addrABS(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 6; break; }
       case 0x50: this.tStates += 2; this.branch(!this.flag(FLAG_V)); break;
       case 0x51: { const a = this.addrINDY(); this.eor(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0x53: { const a = this.addrINDY(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 8; break; }
+      case 0x53: { const a = this.addrINDYW(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 8; break; }
       case 0x54: { this.addrZPX(); this.tStates += 4; break; }
       case 0x55: { const a = this.addrZPX(); this.eor(this.read(a)); this.tStates += 4; break; }
       case 0x56: { const a = this.addrZPX(); this.write(a, this.lsr(this.read(a))); this.tStates += 6; break; }
@@ -478,11 +547,11 @@ export class M6502 {
       case 0x58: this.iBefore = this.flag(FLAG_I); this.iDeferred = true; this.setFlag(FLAG_I, false); this.tStates += 2; break;
       case 0x59: { const a = this.addrABSY(); this.eor(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x5A: this.tStates += 2; break;
-      case 0x5B: { const a = this.addrABSY(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 7; break; }
+      case 0x5B: { const a = this.addrABSYW(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 7; break; }
       case 0x5C: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x5D: { const a = this.addrABSX(); this.eor(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0x5E: { const a = this.addrABSX(); this.write(a, this.lsr(this.read(a))); this.tStates += 7; break; }
-      case 0x5F: { const a = this.addrABSX(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 7; break; }
+      case 0x5E: { const a = this.addrABSXW(); this.write(a, this.lsr(this.read(a))); this.tStates += 7; break; }
+      case 0x5F: { const a = this.addrABSXW(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 7; break; }
 
       // ── 0x60 block ──────────────────────────────────────────────────────
       case 0x60: this.pc = (this.pop16() + 1) & 0xFFFF; this.tStates += 6; break;
@@ -502,7 +571,7 @@ export class M6502 {
       case 0x6F: { const a = this.addrABS(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 6; break; }
       case 0x70: this.tStates += 2; this.branch(this.flag(FLAG_V)); break;
       case 0x71: { const a = this.addrINDY(); this.adc(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0x73: { const a = this.addrINDY(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 8; break; }
+      case 0x73: { const a = this.addrINDYW(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 8; break; }
       case 0x74: { this.addrZPX(); this.tStates += 4; break; }
       case 0x75: { const a = this.addrZPX(); this.adc(this.read(a)); this.tStates += 4; break; }
       case 0x76: { const a = this.addrZPX(); this.write(a, this.ror(this.read(a))); this.tStates += 6; break; }
@@ -510,11 +579,11 @@ export class M6502 {
       case 0x78: this.iBefore = this.flag(FLAG_I); this.iDeferred = true; this.setFlag(FLAG_I, true); this.tStates += 2; break;
       case 0x79: { const a = this.addrABSY(); this.adc(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x7A: this.tStates += 2; break;
-      case 0x7B: { const a = this.addrABSY(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 7; break; }
+      case 0x7B: { const a = this.addrABSYW(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 7; break; }
       case 0x7C: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x7D: { const a = this.addrABSX(); this.adc(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0x7E: { const a = this.addrABSX(); this.write(a, this.ror(this.read(a))); this.tStates += 7; break; }
-      case 0x7F: { const a = this.addrABSX(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 7; break; }
+      case 0x7E: { const a = this.addrABSXW(); this.write(a, this.ror(this.read(a))); this.tStates += 7; break; }
+      case 0x7F: { const a = this.addrABSXW(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 7; break; }
 
       // ── 0x80 block ──────────────────────────────────────────────────────
       case 0x80: this.fetch(); this.tStates += 2; break;
@@ -528,26 +597,26 @@ export class M6502 {
       case 0x88: this.y = this.dec(this.y); this.tStates += 2; break;
       case 0x89: this.fetch(); this.tStates += 2; break;
       case 0x8A: this.a = this.x; this.setZN(this.a); this.tStates += 2; break;
-      case 0x8B: { this.a = (this.a & this.x) & 0xFF; this.setZN(this.a); this.fetch(); this.tStates += 2; break; }
+      case 0x8B: this.a = (this.a | UNSTABLE_MAGIC) & this.x & this.fetch(); this.setZN(this.a); this.tStates += 2; break;
       case 0x8C: { const a = this.addrABS(); this.write(a, this.y); this.tStates += 4; break; }
       case 0x8D: { const a = this.addrABS(); this.write(a, this.a); this.tStates += 4; break; }
       case 0x8E: { const a = this.addrABS(); this.write(a, this.x); this.tStates += 4; break; }
       case 0x8F: { const a = this.addrABS(); this.write(a, this.a & this.x); this.tStates += 4; break; }
       case 0x90: this.tStates += 2; this.branch(!this.flag(FLAG_C)); break;
-      case 0x91: { const a = this.addrINDY(); this.write(a, this.a); this.tStates += 6; break; }
-      case 0x93: { const a = this.addrINDY(); this.write(a, this.a & this.x & ((a >> 8) + 1)); this.tStates += 6; break; }
+      case 0x91: { const a = this.addrINDYW(); this.write(a, this.a); this.tStates += 6; break; }
+      case 0x93: { const a = this.addrINDYW(); this.storeHigh(a, this.a & this.x); this.tStates += 6; break; }
       case 0x94: { const a = this.addrZPX(); this.write(a, this.y); this.tStates += 4; break; }
       case 0x95: { const a = this.addrZPX(); this.write(a, this.a); this.tStates += 4; break; }
       case 0x96: { const a = this.addrZPY(); this.write(a, this.x); this.tStates += 4; break; }
       case 0x97: { const a = this.addrZPY(); this.write(a, this.a & this.x); this.tStates += 4; break; }
       case 0x98: this.a = this.y; this.setZN(this.a); this.tStates += 2; break;
-      case 0x99: { const a = this.addrABSY(); this.write(a, this.a); this.tStates += 5; break; }
+      case 0x99: { const a = this.addrABSYW(); this.write(a, this.a); this.tStates += 5; break; }
       case 0x9A: this.sp = this.x; this.tStates += 2; break;
-      case 0x9B: { const a = this.addrABSY(); this.sp = this.a & this.x; this.write(a, this.sp & ((a >> 8) + 1)); this.tStates += 5; break; }
-      case 0x9C: { const a = this.addrABSX(); this.write(a, this.y & ((a >> 8) + 1)); this.tStates += 5; break; }
-      case 0x9D: { const a = this.addrABSX(); this.write(a, this.a); this.tStates += 5; break; }
-      case 0x9E: { const a = this.addrABSY(); this.write(a, this.x & ((a >> 8) + 1)); this.tStates += 5; break; }
-      case 0x9F: { const a = this.addrABSY(); this.write(a, this.a & this.x & ((a >> 8) + 1)); this.tStates += 5; break; }
+      case 0x9B: { const a = this.addrABSYW(); this.sp = this.a & this.x; this.storeHigh(a, this.sp); this.tStates += 5; break; }
+      case 0x9C: { const a = this.addrABSXW(); this.storeHigh(a, this.y); this.tStates += 5; break; }
+      case 0x9D: { const a = this.addrABSXW(); this.write(a, this.a); this.tStates += 5; break; }
+      case 0x9E: { const a = this.addrABSYW(); this.storeHigh(a, this.x); this.tStates += 5; break; }
+      case 0x9F: { const a = this.addrABSYW(); this.storeHigh(a, this.a & this.x); this.tStates += 5; break; }
 
       // ── 0xA0 block ──────────────────────────────────────────────────────
       case 0xA0: this.y = this.fetch(); this.setZN(this.y); this.tStates += 2; break;
@@ -561,7 +630,7 @@ export class M6502 {
       case 0xA8: this.y = this.a; this.setZN(this.y); this.tStates += 2; break;
       case 0xA9: this.a = this.fetch(); this.setZN(this.a); this.tStates += 2; break;
       case 0xAA: this.x = this.a; this.setZN(this.x); this.tStates += 2; break;
-      case 0xAB: { this.a = this.x = (this.a & this.fetch()) & 0xFF; this.setZN(this.a); this.tStates += 2; break; }
+      case 0xAB: this.lax((this.a | UNSTABLE_MAGIC) & this.fetch()); this.tStates += 2; break;
       case 0xAC: { const a = this.addrABS(); this.y = this.read(a); this.setZN(this.y); this.tStates += 4; break; }
       case 0xAD: { const a = this.addrABS(); this.a = this.read(a); this.setZN(this.a); this.tStates += 4; break; }
       case 0xAE: { const a = this.addrABS(); this.x = this.read(a); this.setZN(this.x); this.tStates += 4; break; }
@@ -601,7 +670,7 @@ export class M6502 {
       case 0xCF: { const a = this.addrABS(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 6; break; }
       case 0xD0: this.tStates += 2; this.branch(!this.flag(FLAG_Z)); break;
       case 0xD1: { const a = this.addrINDY(); this.cmp(this.a, this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0xD3: { const a = this.addrINDY(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 8; break; }
+      case 0xD3: { const a = this.addrINDYW(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 8; break; }
       case 0xD4: { this.addrZPX(); this.tStates += 4; break; }
       case 0xD5: { const a = this.addrZPX(); this.cmp(this.a, this.read(a)); this.tStates += 4; break; }
       case 0xD6: { const a = this.addrZPX(); this.write(a, this.dec(this.read(a))); this.tStates += 6; break; }
@@ -609,11 +678,11 @@ export class M6502 {
       case 0xD8: this.setFlag(FLAG_D, false); this.tStates += 2; break;
       case 0xD9: { const a = this.addrABSY(); this.cmp(this.a, this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0xDA: this.tStates += 2; break;
-      case 0xDB: { const a = this.addrABSY(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 7; break; }
+      case 0xDB: { const a = this.addrABSYW(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 7; break; }
       case 0xDC: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0xDD: { const a = this.addrABSX(); this.cmp(this.a, this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0xDE: { const a = this.addrABSX(); this.write(a, this.dec(this.read(a))); this.tStates += 7; break; }
-      case 0xDF: { const a = this.addrABSX(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 7; break; }
+      case 0xDE: { const a = this.addrABSXW(); this.write(a, this.dec(this.read(a))); this.tStates += 7; break; }
+      case 0xDF: { const a = this.addrABSXW(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 7; break; }
 
       // ── 0xE0 block ──────────────────────────────────────────────────────
       case 0xE0: this.cmp(this.x, this.fetch()); this.tStates += 2; break;
@@ -634,7 +703,7 @@ export class M6502 {
       case 0xEF: { const a = this.addrABS(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 6; break; }
       case 0xF0: this.tStates += 2; this.branch(this.flag(FLAG_Z)); break;
       case 0xF1: { const a = this.addrINDY(); this.sbc(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0xF3: { const a = this.addrINDY(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 8; break; }
+      case 0xF3: { const a = this.addrINDYW(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 8; break; }
       case 0xF4: { this.addrZPX(); this.tStates += 4; break; }
       case 0xF5: { const a = this.addrZPX(); this.sbc(this.read(a)); this.tStates += 4; break; }
       case 0xF6: { const a = this.addrZPX(); this.write(a, this.inc(this.read(a))); this.tStates += 6; break; }
@@ -642,11 +711,11 @@ export class M6502 {
       case 0xF8: this.setFlag(FLAG_D, true); this.tStates += 2; break;
       case 0xF9: { const a = this.addrABSY(); this.sbc(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0xFA: this.tStates += 2; break;
-      case 0xFB: { const a = this.addrABSY(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 7; break; }
+      case 0xFB: { const a = this.addrABSYW(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 7; break; }
       case 0xFC: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0xFD: { const a = this.addrABSX(); this.sbc(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0xFE: { const a = this.addrABSX(); this.write(a, this.inc(this.read(a))); this.tStates += 7; break; }
-      case 0xFF: { const a = this.addrABSX(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 7; break; }
+      case 0xFE: { const a = this.addrABSXW(); this.write(a, this.inc(this.read(a))); this.tStates += 7; break; }
+      case 0xFF: { const a = this.addrABSXW(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 7; break; }
 
       // ── JAM (KIL, HLT) ──────────────────────────────────────────────────
       case 0x02: case 0x12: case 0x22: case 0x32: case 0x42: case 0x52:

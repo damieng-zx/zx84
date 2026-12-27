@@ -23,6 +23,46 @@ import { Asm, OP, expectExactFromFile, romImage } from '../snapshot/native-state
 const INC_ABS = 0xEE;
 const LDA_ABS = OP.LDA_ABS;
 
+/** Conan's second loader sets the port's direction to $0F, which makes the
+ *  motor line an input, and reads the tape. In the 64's cassette circuit (the
+ *  service manual's schematic) the motor is off only while P5 drives current
+ *  into Q2's base, so an undriven line leaves it running, and reads low. */
+describe('C64 cassette motor line', () => {
+  it('runs the motor and reads low while bit 5 of the port is an input', () => {
+    const mem = new C64Memory();
+    mem.writeByte(1, 0x37);
+    mem.writeByte(0, 0x2F);
+    expect([mem.motorOn, mem.readByte(1) & 0x20]).toEqual([false, 0x20]);
+    mem.writeByte(0, 0x0F);
+    expect([mem.motorOn, mem.readByte(1) & 0x20]).toEqual([true, 0]);
+  });
+});
+
+/** The Datasette stops itself at the end of a cassette (its service manual has
+ *  a fault-finding chart for one that does not). Software Projects' loaders
+ *  start the motor after the last block and give up unless PLAY comes up more
+ *  than 1 and fewer than 5 times 256 KERNAL interrupts (1/60 s) later. */
+describe('C64 Datasette at the end of a tape', () => {
+  it('lets PLAY up by itself, in the time Jet Set Willy allows', () => {
+    const m = new C64Machine('c64', null);
+    m.reset();
+    m.memory.ram.set([0x4C, 0x00, 0xC0], 0xC000);      // JMP $C000
+    m.cpu.pc = 0xC000;
+    m.memory.writeByte(1, 0x17);                       // motor on
+    m.memory.writeByte(0, 0x2F);
+    m.tape.blocks = [{ kind: 'tone', pulseLen: 400, count: 10 }];
+    m.services.tape.play();
+    const playDown = (): boolean => (m.memory.readByte(1) & 0x10) === 0;
+    m.tick();
+    expect([m.tape.finished, playDown()]).toEqual([true, true]);
+    let frames = 0;
+    while (playDown() && frames < 2000) { m.tick(); frames++; }
+    const counts = frames / 50 / (256 / 60);
+    expect(counts).toBeGreaterThan(1);
+    expect(counts).toBeLessThan(5);
+  });
+});
+
 /** A KERNAL-shaped firmware: set up a raster interrupt at line 100 (and,
  *  with `cia`, CIA 1 timer A at 60 Hz), then loop writing the SID and the
  *  border. The handler counts interrupts in $03, notes the raster line in
@@ -92,6 +132,70 @@ describe('C64 CIA timer read by a program', () => {
     for (let i = 0; i < 3; i++) m.tick();
     // $0100 is loaded on T+2, held on T+3 and first counted on T+4.
     expect([m.memory.ram[2], m.memory.ram[3]]).toEqual([0xFF, 0xF8]);
+  });
+});
+
+/** Powerboat Simulator and Carrier Command set the CIAs up from a table with
+ *  STA $DD00,X, after a tape loader that has left timer A's flag set. The 6502
+ *  reads $DD0D the cycle before it writes there, which clears the flag, so the
+ *  new mask raises no NMI. STA $DD0D makes no such read, and one comes at once
+ *  (the 6526's data sheet: an enabled flag interrupts). */
+describe('C64 interrupt mask written with a flag set', () => {
+  function nmis(store: (a: Asm) => void): number {
+    const a = new Asm(0xE000);
+    a.label('reset').b(OP.SEI, OP.LDX_IMM, 0xFF, OP.TXS);
+    a.b(OP.LDA_IMM, 0x37, OP.STA_ZP, 0x01, OP.LDA_IMM, 0x2F, OP.STA_ZP, 0x00);
+    a.b(OP.LDA_IMM, 0x00, OP.STA_ZP, 0x02);
+    a.b(OP.LDA_IMM, 0x7F).abs(OP.STA_ABS, 0xDD0D).abs(LDA_ABS, 0xDD0D);
+    a.b(OP.LDA_IMM, 0x20).abs(OP.STA_ABS, 0xDD04).b(OP.LDA_IMM, 0x00).abs(OP.STA_ABS, 0xDD05);
+    a.b(OP.LDA_IMM, 0x19).abs(OP.STA_ABS, 0xDD0E);     // one-shot, 32 clocks
+    a.b(OP.LDX_IMM, 0x40).label('wait').b(OP.DEX).br(OP.BNE, 'wait');
+    a.b(OP.LDX_IMM, 0x0D, OP.LDA_IMM, 0x81);
+    store(a);
+    a.label('stop').abs(OP.JMP, 'stop');
+    a.label('nmi').b(OP.INC_ZP, 0x02, OP.RTI);
+    const rom = new Uint8Array(0x5000);
+    rom.set(a.assemble(), 0x2000);
+    rom[0x3FFC] = 0x00; rom[0x3FFD] = 0xE0;
+    rom[0x3FFA] = a.addr('nmi') & 0xFF; rom[0x3FFB] = a.addr('nmi') >> 8;
+    const m = machine(rom);
+    for (let i = 0; i < 3; i++) m.tick();
+    return m.memory.ram[2];
+  }
+
+  it('is cleared by the read STA $DD00,X makes first', () => {
+    expect(nmis((a) => a.abs(0x9D, 0xDD00))).toBe(0);
+  });
+
+  it('interrupts at once after STA $DD0D', () => {
+    expect(nmis((a) => a.abs(OP.STA_ABS, 0xDD0D))).toBe(1);
+  });
+});
+
+/** BMX Simulator turns the raster interrupt on with its flag already set and
+ *  runs SEI next, pointing the vector at its own handler only after that. The
+ *  6510 has polled by the time STA $D01A writes, so SEI runs first and the
+ *  KERNAL's handler, which clears no VIC-II flag, returns with interrupts off:
+ *  once, not for ever. */
+describe('C64 raster interrupt enabled with its flag set', () => {
+  it('is taken after the SEI that follows, so its handler returns with I set', () => {
+    const a = new Asm(0xE000);
+    a.label('reset').b(OP.SEI, OP.LDX_IMM, 0xFF, OP.TXS);
+    a.b(OP.LDA_IMM, 0x37, OP.STA_ZP, 0x01, OP.LDA_IMM, 0x2F, OP.STA_ZP, 0x00);
+    a.b(OP.LDA_IMM, 0x00, OP.STA_ZP, 0x02, OP.STA_ZP, 0x03);
+    a.b(OP.LDA_IMM, 0x1B).abs(OP.STA_ABS, 0xD011).b(OP.LDA_IMM, 0x40).abs(OP.STA_ABS, 0xD012);
+    a.label('flag').abs(LDA_ABS, 0xD019).b(0x29, 0x01).br(OP.BEQ, 'flag');   // AND #1
+    a.b(OP.CLI, OP.LDA_IMM, 0x01).abs(OP.STA_ABS, 0xD01A);
+    a.b(OP.SEI, OP.INC_ZP, 0x03);
+    a.label('stop').abs(OP.JMP, 'stop');
+    a.label('irq').b(OP.INC_ZP, 0x02, OP.RTI);                               // clears no flag
+    const rom = new Uint8Array(0x5000);
+    rom.set(a.assemble(), 0x2000);
+    rom[0x3FFC] = 0x00; rom[0x3FFD] = 0xE0;
+    rom[0x3FFE] = a.addr('irq') & 0xFF; rom[0x3FFF] = a.addr('irq') >> 8;
+    const m = machine(rom);
+    for (let i = 0; i < 4; i++) m.tick();
+    expect({ interrupts: m.memory.ram[2], carriedOn: m.memory.ram[3] }).toEqual({ interrupts: 1, carriedOn: 1 });
   });
 });
 

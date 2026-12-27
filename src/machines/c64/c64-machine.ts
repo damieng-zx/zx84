@@ -157,6 +157,8 @@ export class C64Machine extends M6502MachineBase implements Machine {
 
   // NMI is edge-triggered from the wired-OR of CIA 2 and RESTORE.
   private nmiLevel = false;
+  /** The cycle after the last one of the instruction that has just run. */
+  private insnEnd = 0;
 
   // Frame-in-progress state (carried over a stop).
   private fLine = 0;
@@ -170,6 +172,8 @@ export class C64Machine extends M6502MachineBase implements Machine {
   /** The instruction in progress is a read-modify-write, and the I/O
    *  address it read (-1 for none) with the value it got. */
   private insnRmw = false;
+  /** The read in progress is an indexed instruction's extra one. */
+  private extraRead = false;
   private rmwAddr = -1;
   private rmwValue = 0;
   private audioLastT = 0;
@@ -239,7 +243,15 @@ export class C64Machine extends M6502MachineBase implements Machine {
 
   /** The cycle a register access of the instruction in progress lands on. */
   private accessT(addr: number, write: boolean): number {
-    return accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false);
+    if (this.extraRead) return this.extraReadT();
+    return accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false, this.cpu.pageCrossed);
+  }
+
+  /** The cycle of an indexed instruction's extra read: the one before its last,
+   *  or before a read-modify-write's own read, write-back and write. */
+  private extraReadT(): number {
+    const last = accessTime(this.insnStart, this.insnOp, this.insnPc, 0, true, false, this.cpu.pageCrossed);
+    return last - (this.insnRmw ? 3 : 1);
   }
 
   private wireIo(): void {
@@ -280,18 +292,22 @@ export class C64Machine extends M6502MachineBase implements Machine {
     };
     memory.setVicBank((~cia2.drivenA) & 3);
 
+    // Where nothing answers a read (the expansion port's I/O areas, the high
+    // half of colour RAM) the CPU gets what the VIC-II left on the data bus.
+    const openBus = (addr: number): number => vic.phi1(this.accessT(addr, false));
     const ioRead = (addr: number): number => {
       switch ((addr >> 8) & 0x0F) {
         case 0x0: case 0x1: case 0x2: case 0x3: {
           const r = addr & 0x3F;
-          if (r === 0x1E || r === 0x1F) vic.drawTo(this.accessT(addr, false));
-          return vic.read(addr);
+          const t = this.accessT(addr, false);
+          if (r === 0x1E || r === 0x1F) vic.drawTo(t);
+          return vic.read(addr, t);
         }
         case 0x4: case 0x5: case 0x6: case 0x7:
           sid.advanceTo(this.accessT(addr, false));
           return sid.read(addr);
         case 0x8: case 0x9: case 0xA: case 0xB:
-          return (memory.colorRam[addr & 0x3FF] & 0x0F) | (vic.read(0x12) & 0xF0);
+          return (memory.colorRam[addr & 0x3FF] & 0x0F) | (openBus(addr) & 0xF0);
         case 0xC:
           cia1.advanceTo(this.accessT(addr, false));
           if ((addr & 0x0F) === 0x0D) this.icrReads++;
@@ -302,9 +318,18 @@ export class C64Machine extends M6502MachineBase implements Machine {
           if (this.iec.fitted && (addr & 0x0F) === 0) this.syncDrive(t);
           return cia2.read(addr);
         }
-        case 0xE: return memory.cart ? memory.cart.io1Read(addr) : 0xFF;
-        default: return memory.cart ? memory.cart.io2Read(addr) : 0xFF;
+        case 0xE: return memory.cart ? memory.cart.io1Read(addr, openBus(addr)) : openBus(addr);
+        default: return memory.cart ? memory.cart.io2Read(addr, openBus(addr)) : openBus(addr);
       }
+    };
+    // The extra read of an indexed instruction reaches the chips like any
+    // other: STA $DD00,X on the interrupt control register reads it, and so
+    // clears it, before the write.
+    this.cpu.onExtraRead = (addr) => {
+      if ((addr >> 12) !== 0xD || !memory.ioIn) return;
+      this.extraRead = true;
+      ioRead(addr);
+      this.extraRead = false;
     };
     memory.ioRead = (addr) => {
       const value = ioRead(addr);
@@ -684,6 +709,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
             // An instruction that ran past the start of the new sprite holds
             // pays them (the bad line's was charged as it ran).
             this.cpu.tStates += vic.stretch(this.lastInsnStart, this.cpu.tStates, false);
+            this.insnEnd = this.cpu.tStates;
             break;
           case EVT_LINE_END: vic.endOfLineFetches(); break;
           default: vic.endLine(); break;
@@ -748,13 +774,23 @@ export class C64Machine extends M6502MachineBase implements Machine {
     this.datasette.step(now);
     this.cia1.advanceTo(now);
     this.cia2.advanceTo(now);
+    this.insnEnd = now;
     this.updateInterrupts();
   }
 
+  /** Whether a line that went low on cycle `at` did so after the CPU's poll in
+   *  the instruction that has just run, so that one more runs first. */
+  private missedPoll(at: number): boolean {
+    return at > this.insnEnd - this.cpu.pollLead;
+  }
+
   private updateInterrupts(): void {
-    this.cpu.setIRQ(this.cia1.irq || this.vic.irq);
-    const nmi = this.cia2.irq || this.keyboard.restore;
-    if (nmi && !this.nmiLevel) this.cpu.nmi();
+    const { cpu, cia1, cia2, vic } = this;
+    const irq = cia1.irq || vic.irq;
+    cpu.setIRQ(irq, irq && !cpu.irqLine
+      && this.missedPoll(Math.min(cia1.irq ? cia1.irqAt : Infinity, vic.irq ? vic.irqAt : Infinity)));
+    const nmi = cia2.irq || this.keyboard.restore;
+    if (nmi && !this.nmiLevel) cpu.nmi(cia2.irq && this.missedPoll(cia2.irqAt));
     this.nmiLevel = nmi;
   }
 

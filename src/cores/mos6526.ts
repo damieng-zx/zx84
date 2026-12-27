@@ -245,6 +245,8 @@ export class Mos6526 {
   icrMask = 0;
   /** The /IRQ output is asserted. */
   irq = false;
+  /** The cycle on which /IRQ last went low. */
+  irqAt = 0;
 
   /** Serial data register, and how many timer-A underflows remain until the
    *  byte being shifted out is done (0 = idle). */
@@ -319,10 +321,16 @@ export class Mos6526 {
     this.todDivider = 0;
   }
 
-  /** Set an interrupt flag and raise /IRQ if it is enabled. */
-  private raise(bits: number): void {
+  /** Set an interrupt flag at cycle `t` and raise /IRQ if it is enabled. */
+  private raise(bits: number, t = this.now): void {
     this.icrFlags |= bits;
-    if ((this.icrFlags & this.icrMask) !== 0) this.irq = true;
+    this.checkIrq(t);
+  }
+
+  private checkIrq(t: number): void {
+    if (this.irq || (this.icrFlags & this.icrMask) === 0) return;
+    this.irq = true;
+    this.irqAt = t;
   }
 
   /** A falling edge on the FLAG input (the cassette read line, the serial
@@ -346,21 +354,22 @@ export class Mos6526 {
     const aUnder = this.ta.clock(n);
     if (aUnder > 0) this.timerAUnderflowed(aUnder, t0 + this.ta.firstAt, this.ta.period);
     let bUnder = this.tb.clock(n);
+    const bAt = t0 + (bUnder > 0 ? this.tb.firstAt : this.ta.firstAt);
     // Mode 3 gates timer A's underflows with CNT; CNT idles high, so it counts like mode 2.
     if (aUnder > 0 && (this.tb.control & 0x40) !== 0) bUnder += this.tb.pulse(aUnder);
-    if (bUnder > 0) this.timerBUnderflowed();
+    if (bUnder > 0) this.timerBUnderflowed(bAt);
   }
 
-  private timerBUnderflowed(): void {
+  private timerBUnderflowed(t: number): void {
     this.tb.pulsed = true;
-    this.raise(CIA_INT_TB);
+    this.raise(CIA_INT_TB, t);
   }
 
   /** Timer A underflowed `n` times, the first at cycle `first`, then every
    *  `period` cycles: its interrupt, and the transmitter's clock. */
   private timerAUnderflowed(n: number, first: number, period: number): void {
     this.ta.pulsed = true;
-    this.raise(CIA_INT_TA);
+    this.raise(CIA_INT_TA, first);
     if ((this.ta.control & CRA_SPMODE) === 0) return;
     for (let k = 0; k < n && this.sdrShift > 0; k++) {
       // Underflow 1 of a byte pulls CNT low, 2 raises it (the first bit is
@@ -369,7 +378,7 @@ export class Mos6526 {
       this.sdrShift--;
       if ((done & 1) === 0) this.onShiftOut?.((this.srOut >> (8 - (done >> 1))) & 1, first + k * period);
       if (this.sdrShift === 0) {
-        this.raise(CIA_INT_SP);
+        this.raise(CIA_INT_SP, first + k * period);
         if (this.srPending) {
           this.srPending = false;
           this.srOut = this.sdr;
@@ -390,7 +399,7 @@ export class Mos6526 {
     if (aUnder > 0) this.timerAUnderflowed(aUnder, t, 1);
     const mode = (this.tb.control >> 5) & 3;
     const bTicks = mode === 1 ? 1 : mode >= 2 ? aUnder : 0;
-    if (bTicks > 0 && this.tb.pulse(bTicks) > 0) this.timerBUnderflowed();
+    if (bTicks > 0 && this.tb.pulse(bTicks) > 0) this.timerBUnderflowed(t);
     if ((this.ta.control & CRA_SPMODE) === 0) {
       this.srIn = ((this.srIn << 1) | (sp ? 1 : 0)) & 0xFF;
       if (++this.srInBits === 8) {
@@ -521,7 +530,7 @@ export class Mos6526 {
         break;
       case 0xD:
         if ((v & 0x80) !== 0) this.icrMask |= v & 0x1F; else this.icrMask &= ~v & 0x1F;
-        if ((this.icrFlags & this.icrMask) !== 0) this.irq = true;
+        this.checkIrq(this.now);
         break;
       case 0xE:
         if (((v ^ this.ta.control) & CRA_SPMODE) !== 0) {
