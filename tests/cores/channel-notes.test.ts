@@ -4,6 +4,7 @@
  *   MOS 6581   f = register x clock / 2^24 (PAL A4 is the published $1D45)
  *   POKEY      f = clock / (2 x cycles between fires) for a pure tone; the poly
  *              tones are checked against the period of what the chip puts out
+ *   SN76489    tone = clock / (32·N); periodic noise = its shift rate / 15 or 16
  */
 
 import { describe, it, expect } from 'vitest';
@@ -11,6 +12,7 @@ import { ChannelNotes } from '@/cores/channel-notes.ts';
 import type { ChannelTap } from '@/cores/channel-tap.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { Mos6581 } from '@/cores/mos6581.ts';
+import { Sn76489, type Sn76489Variant } from '@/cores/sn76489.ts';
 import { Mockingboard } from '@/machines/apple2/peripherals/mockingboard.ts';
 import { Pokey } from '@/machines/atari/pokey.ts';
 
@@ -158,6 +160,60 @@ describe('SID notes', () => {
     const voices: [number, number][] = [[0, 0], [0, 0], [0x1D45, SAW | GATE]];
     expect(sid(voices, 0x8F).level[2]).toBe(0);
     expect(sid(voices, 0x8F, 0x04).level[2]).toBe(1);
+  });
+});
+
+describe('SN76489 notes', () => {
+  const CLOCK = 4_000_000;
+
+  /** Bytes for tone `ch`: its ten-bit period and its attenuation. */
+  const tone = (ch: number, n: number, att: number) =>
+    [0x80 | (ch << 5) | (n & 15), n >> 4, 0x90 | (ch << 5) | att];
+
+  function sn(variant: Sn76489Variant, ...bytes: number[]): Sn76489 {
+    const chip = new Sn76489(CLOCK, CLOCK / 16, variant);   // a sample is one tick
+    chip.setDcBlocking(false);
+    for (const b of bytes) chip.write(b);
+    return chip;
+  }
+
+  it('gives a tone its pitch and volume', () => {
+    const n = notes(sn('ti-15bit', ...tone(0, 284, 0), ...tone(1, 142, 12), ...tone(2, 142, 15)));
+    expect(n.hz[0]).toBeCloseTo(440.14, 2);
+    expect(n.level[0]).toBe(1);
+    expect(n.hz[1]).toBeCloseTo(880.28, 2);
+    expect(n.level[1]).toBeCloseTo(0.2, 5);
+    expect([n.hz[2], n.level[2]]).toEqual([0, 0]);
+  });
+
+  it('takes a period of 0 as 1024 on the TI parts, and as no tone on Sega\'s', () => {
+    expect(notes(sn('ti-15bit', ...tone(0, 0, 0))).hz[0]).toBeCloseTo(122.07, 2);
+    expect(notes(sn('sega', ...tone(0, 0, 0))).level[0]).toBe(0);
+  });
+
+  it('gives white noise no pitch', () => {
+    const n = notes(sn('ti-15bit', 0xE4, 0xF0));
+    expect([n.hz[3], n.noise[3], n.level[3]]).toEqual([0, 1, 1]);
+  });
+
+  it.each<[Sn76489Variant, number, number]>([
+    ['ti-15bit', 0, 520.83], ['ti-15bit', 1, 260.42], ['ti-15bit', 2, 130.21], ['ti-15bit', 3, 55.0],
+    ['mtx', 0, 488.28], ['mtx', 3, 51.57],
+  ])('finds the pitch periodic noise is heard at: %s, rate %i', (variant, rate, hz) => {
+    // Tone 3, silent itself, sets the pace for rate 3.
+    const chip = sn(variant, ...tone(2, 151, 15), 0xE0 | rate, 0xF0);
+    const n = notes(chip);
+    expect(n.hz[3]).toBeCloseTo(hz, 0);
+    expect(n.noise[3]).toBe(0);
+    // One pulse a cycle comes out of the chip.
+    let last = 0;
+    const rises: number[] = [];
+    for (let t = 0; rises.length < 4; t++) {
+      const now = chip.generateSample();
+      if (t > 0 && now > last) rises.push(t);
+      last = now;
+    }
+    expect(CLOCK / 16 / (rises[3] - rises[2])).toBeCloseTo(n.hz[3], 1);
   });
 });
 
