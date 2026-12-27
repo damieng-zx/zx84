@@ -117,14 +117,15 @@ describe('panes — load order', () => {
 // ── Collapsed state ───────────────────────────────────────────────────────
 
 describe('panes — collapsed state', () => {
-  it('starts with the default-collapsed panes (sound, analyzer, equalizer, mouse)', async () => {
+  it('starts with the default-collapsed panes (sound, analyzer, equalizer, notes, mouse)', async () => {
     const m = await freshImport();
-    // DEFAULT_COLLAPSED collapses the niche sound, analyzer, equalizer and mouse panes out of the box.
+    // DEFAULT_COLLAPSED collapses the niche sound, analyzer, equalizer, notes and mouse panes out of the box.
     expect(m.isCollapsed('sound-panel')).toBe(true);
     expect(m.isCollapsed('mouse-panel')).toBe(true);
     expect(m.isCollapsed('analyzer-panel')).toBe(true);
     expect(m.isCollapsed('equalizer-panel')).toBe(true);
-    expect(m.collapsedPanes().size).toBe(4);
+    expect(m.isCollapsed('notes-panel')).toBe(true);
+    expect(m.collapsedPanes().size).toBe(5);
   });
 
   it('loads the persisted collapsed set', async () => {
@@ -250,7 +251,7 @@ describe('panes — movePaneTo', () => {
 describe('panes — centre column', () => {
   it('starts the analyzer and equalizer collapsed in the centre, the only panes there', async () => {
     const m = await freshImport();
-    expect(m.paneOrder().filter(p => p.sidebar === 'center').map(p => p.id)).toEqual(['analyzer-panel', 'equalizer-panel']);
+    expect(m.paneOrder().filter(p => p.sidebar === 'center').map(p => p.id)).toEqual(['analyzer-panel', 'equalizer-panel', 'notes-panel']);
     expect(m.isCollapsed('analyzer-panel')).toBe(true);
   });
 
@@ -261,7 +262,7 @@ describe('panes — centre column', () => {
     vi.resetModules();
     const m2 = await freshImport();
     expect(m2.paneOrder().filter(p => p.sidebar === 'center').map(p => p.id))
-      .toEqual(['analyzer-panel', 'equalizer-panel']);
+      .toEqual(['analyzer-panel', 'equalizer-panel', 'notes-panel']);
   });
 
   it('puts the equalizer there even if the analyzer was moved to a sidebar', async () => {

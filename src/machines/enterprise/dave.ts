@@ -33,7 +33,9 @@
  * effect.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { ChannelQueue } from '@/cores/channel-tap.ts';
+import { EP_CPU_CLOCK } from '@/machines/enterprise/constants.ts';
 import type { StereoAudioSource } from '@/machines/shared/audio-mixer.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
@@ -80,6 +82,11 @@ const DAC_LEFT = 0x08, DAC_RIGHT = 0x10;
 const LONG_BITS = [17, 15, 11, 9] as const;
 const LONG_TAP = [13, 13, 8, 4] as const;
 
+/** A counter's pattern repeating slower than this has no pitch to the ear, and
+ *  one from a longer counter than the 7-bit is only heard as noise. */
+const RUMBLE_HZ = 20;
+const LONGEST_PITCHED = 7;
+
 /** Port 0xB4 bits. A read has inputs on the even bits and latches on the odd
  *  ones; a write has enables on the even bits and latch resets on the odd. */
 const INPUTS = 0x55;
@@ -110,12 +117,18 @@ function counterState(state: number, bits: number): number {
   return (state & mask) || mask;
 }
 
+function greatestCommonDivisor(a: number, b: number): number {
+  while (b !== 0) [a, b] = [b, a % b];
+  return a;
+}
+
 export class Dave implements StereoAudioSource {
   /** Volumes 0-63 per channel: tone 0, 1, 2, noise. */
   readonly left = new Uint8Array(4);
   readonly right = new Uint8Array(4);
   /** Per-channel levels for the analyzer pane (see `ChannelQueue`). */
-  readonly channels = new ChannelQueue(['TONE 0', 'TONE 1', 'TONE 2', 'NOISE']);
+  readonly channels = new ChannelQueue(
+    ['TONE 0', 'TONE 1', 'TONE 2', 'NOISE'], 1, (out, at) => this.readNotes(out, at));
   /** Last sample produced (0..1, the louder side), for the sound activity LED. */
   level = 0;
   /** Port 0xB5 bits 3-0: keyboard row. */
@@ -470,6 +483,85 @@ export class Dave implements StereoAudioSource {
       channels.add(ch, both / 2 * t);
     }
     channels.weigh(t);
+  }
+
+  // ── Notes ────────────────────────────────────────────────────────────────
+
+  /** The note on each channel, at its louder side. A side in D/A mode plays
+   *  samples, not its channels. */
+  private readNotes(out: ChannelNotes, at: number): void {
+    const { noiseControl, soundConfig } = this;
+    const tickHz = EP_CPU_CLOCK / this.tPerTick;
+    const level = (ch: number): number => Math.max(
+      soundConfig & DAC_LEFT ? 0 : this.left[ch], soundConfig & DAC_RIGHT ? 0 : this.right[ch]) / 63;
+
+    for (let ch = 0; ch < 3; ch++) {
+      const ticks = this.toneCycle(ch);
+      const hz = ticks > 0 ? tickHz / ticks : 0;
+      const rumble = this.toneSource(ch) !== 0 && hz < RUMBLE_HZ;
+      out.set(at + ch, hz, ticks === 0 ? 0 : level(ch), ticks < 0 || rumble, this.toneIsRough(ch));
+    }
+
+    // The noise counter steps once a cycle of its clock.
+    const clock = noiseControl & 3;
+    const clockTicks = clock === 0 ? 8 : this.toneCycle(clock - 1);
+    const pitched = clockTicks > 0 && (noiseControl & SWAP) !== 0;
+    const hz = pitched ? tickHz / (clockTicks * 127) : 0;
+    out.set(at + NOISE, hz, clockTicks === 0 ? 0 : level(NOISE), hz < RUMBLE_HZ,
+      (noiseControl & (LOW_PASS | HIGH_PASS | RING_MOD)) !== 0);
+  }
+
+  /** Which waveform a tone has: 0 square, else the length of its counter. */
+  private toneSource(ch: number): number {
+    const source = (this.toneControl[ch] >> 4) & 3;
+    if (source < 3) return source === 0 ? 0 : source + 3;
+    return this.noiseControl & SWAP ? LONG_BITS[(this.noiseControl >> 2) & 3] : 7;
+  }
+
+  /**
+   * Ticks in one cycle of a tone: 0 if it never changes, -1 if it is noise. A
+   * counter runs on between the samples the tone takes of it, so the pattern is
+   * shorter, or stuck on one bit, where the two lengths share a factor.
+   */
+  private toneCycle(ch: number): number {
+    if (this.soundConfig & (1 << ch)) return 0;
+    const step = this.divider[ch] + 1;
+    const bits = this.toneSource(ch);
+    if (bits === 0) return this.filterDoubles(ch) ? step : 2 * step;
+    if (bits > LONGEST_PITCHED) return -1;
+    const length = (1 << bits) - 1;
+    const samples = length / greatestCommonDivisor(length, step % length);
+    if (samples === 1) return 0;
+    // Only the 4-bit counter's length has factors, so that a part of it can be still.
+    if (samples < length && this.poly4Still(ch, step, samples)) return 0;
+    return step * samples;
+  }
+
+  /** Whether the next `samples` bits tone `ch` takes of the 4-bit counter are alike. */
+  private poly4Still(ch: number, step: number, samples: number): boolean {
+    let state = this.poly4;
+    for (let i = (this.count[ch] + 1) % 15; i > 0; i--) state = stepCounter(state, 4, 2);
+    const first = state & 1;
+    for (let n = 1; n < samples; n++) {
+      for (let i = step % 15; i > 0; i--) state = stepCounter(state, 4, 2);
+      if ((state & 1) !== first) return false;
+    }
+    return true;
+  }
+
+  /** Whether a square wave is cleared in every half cycle by a faster tone, so
+   *  that each half starts afresh: twice the frequency. */
+  private filterDoubles(ch: number): boolean {
+    const by = HIGH_PASS_BY[ch];
+    if (!(this.toneControl[ch] & HIGH_PASS) || by === NOISE) return false;
+    return !(this.soundConfig & (1 << by)) && this.toneSource(by) === 0
+      && 2 * (this.divider[by] + 1) <= this.divider[ch] + 1;
+  }
+
+  private toneIsRough(ch: number): boolean {
+    const control = this.toneControl[ch];
+    if (control & RING_MOD) return true;
+    return (control & HIGH_PASS) !== 0 && !(this.toneSource(ch) === 0 && this.filterDoubles(ch));
   }
 
   private discardSample(): void {

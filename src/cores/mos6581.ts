@@ -36,6 +36,7 @@
  * the playing one, as on the real chip.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
@@ -369,7 +370,8 @@ export class Mos6581 {
   private readonly main: FilterState = { ic1: 0, ic2: 0 };
 
   /** The voices, each through a filter of its own as the chip has only one. */
-  readonly channels = new ChannelQueue(['VOICE 1', 'VOICE 2', 'VOICE 3'], SAMPLE_BUFFER);
+  readonly channels = new ChannelQueue(
+    ['VOICE 1', 'VOICE 2', 'VOICE 3'], SAMPLE_BUFFER, (out, at) => this.readNotes(out, at));
   private readonly voiceSum = new Float64Array(3);
   private readonly voiceFilter: readonly FilterState[] = [0, 1, 2].map(() => ({ ic1: 0, ic2: 0 }));
   private filterK = 1;
@@ -467,6 +469,30 @@ export class Mos6581 {
       case 0x17: this.resFilt = v; this.updateFilter(); break;
       case 0x18: this.modeVol = v; break;
       default: break;
+    }
+  }
+
+  /**
+   * The note on each voice: f = frequency register x clock / 2^24. Hard sync
+   * restarts a voice with every cycle of the one before it, so what is heard
+   * repeats at that voice's rate. Ring modulation gives sums and differences of
+   * the two, for which the voice's own pitch is only a rough answer.
+   */
+  private readNotes(out: ChannelNotes, at: number): void {
+    const volume = (this.modeVol & 0x0F) / 15;
+    const voice3Off = (this.modeVol & 0x80) !== 0 && (this.resFilt & 4) === 0;
+    for (let i = 0; i < 3; i++) {
+      const v = this.voices[i];
+      const source = this.voices[(i + 2) % 3];
+      const sourceRuns = source.freq > 0 && (source.control & 0x08) === 0;
+      const waveform = v.control >> 4;
+      // No waveform, TEST and a pulse of no width all hold the output still.
+      const still = waveform === 0 || (v.control & 0x08) !== 0 || (waveform === 4 && v.pw === 0);
+      const noise = (waveform & 8) !== 0;
+      const synced = (v.control & 0x02) !== 0 && sourceRuns;
+      const ringing = (v.control & 0x04) !== 0 && (waveform & 1) !== 0 && sourceRuns;
+      const hz = noise ? 0 : ((synced ? source.freq : v.freq) * this.clockHz) / 0x1000000;
+      out.set(at + i, hz, still || (i === 2 && voice3Off) ? 0 : (v.envLevel / 255) * volume, noise, ringing);
     }
   }
 

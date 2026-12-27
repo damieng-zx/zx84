@@ -32,6 +32,7 @@ function joinChips(chips: () => readonly [AY3891x, AY3891x]): ChannelTap {
       chips().forEach((ay, i) => ay.channels.read(out, at + i * 3));
       for (let i = 0; i < 6; i++) out[at + i] *= AY_GAIN;
     },
+    notes(out, at) { chips().forEach((ay, i) => ay.channels.notes?.(out, at + i * 3)); },
   };
 }
 

@@ -33,6 +33,7 @@
  * `generateSampleStereo`.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
@@ -57,7 +58,8 @@ export class VicSound {
   private sum = 0;
   private sumCount = 0;
   private readonly samples = new Float32Array(SAMPLE_BUFFER);
-  readonly channels = new ChannelQueue(['BASS', 'ALTO', 'SOPRANO', 'NOISE'], SAMPLE_BUFFER);
+  readonly channels = new ChannelQueue(
+    ['BASS', 'ALTO', 'SOPRANO', 'NOISE'], SAMPLE_BUFFER, (out, at) => this.readNotes(out, at));
   private sampleHead = 0;
   private sampleCount = 0;
   private lastSample = 0;
@@ -115,6 +117,16 @@ export class VicSound {
     if (vol === 0) return 0;
     const sum = (this.shift[0] & 1) + (this.shift[1] & 1) + (this.shift[2] & 1) + this.voiceBit(3);
     return (vol / 15) * (1 + sum) / 5;
+  }
+
+  /** The note on each voice. */
+  private readNotes(out: ChannelNotes, at: number): void {
+    const volume = (this.regs[14] & 0x0F) / 15;
+    for (let v = 0; v < 4; v++) {
+      const reg = this.regs[10 + v];
+      const hz = v < 3 ? this.clockHz / (256 >> v) / (128 - (reg & 0x7F)) : 0;
+      out.set(at + v, hz, (reg & 0x80) !== 0 ? volume : 0, v === 3);
+    }
   }
 
   /** Each voice's share of {@link level}, the volume's own level split evenly. */

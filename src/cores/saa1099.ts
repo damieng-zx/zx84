@@ -1,5 +1,9 @@
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
+
+/** A repeating envelope this fast is heard as a tone, not as a tremolo. */
+const ENVELOPE_TONE_HZ = 20;
 
 /**
  * Philips SAA1099. Independent of the host bus and its audio sample rate.
@@ -54,6 +58,13 @@ class Envelope {
     else this.stopped = true;
   }
 
+  /** Internal clocks in one cycle of a repeating shape, 0 for any other. */
+  get cycle(): number {
+    const shape = this.shape;
+    if (!this.enabled || this.control & 0x20 || shape < 3 || !(shape & 1)) return 0;
+    return (shape === 5 ? 32 : 16) / (this.control & 0x10 ? 2 : 1);
+  }
+
   level(right: boolean): number {
     if (this.stopped) return 0;
     const shape = this.shape;
@@ -82,9 +93,13 @@ export class SAA1099 {
   private rightArea = 0;
   private duration = 0;
   private readonly sample = { left: 0, right: 0 };
-  readonly channels = new ChannelQueue(['CH 0', 'CH 1', 'CH 2', 'CH 3', 'CH 4', 'CH 5']);
+  readonly channels = new ChannelQueue(
+    ['CH 0', 'CH 1', 'CH 2', 'CH 3', 'CH 4', 'CH 5'], 1, (out, at) => this.readNotes(out, at));
   /** What each channel is putting out now, at its louder side. */
   private readonly levels = new Float64Array(6);
+
+  /** `clockHz` only gives the notes their pitch: `advance` is told the time. */
+  constructor(private readonly clockHz = 8_000_000) {}
 
   /** An integer subdivision of a chip clock lets the board represent both
    *  bus writes and sample edges exactly. Changing rates retains chip phase. */
@@ -179,6 +194,36 @@ export class SAA1099 {
       this.levels[i] = Math.max(left, right);
     }
   }
+
+  /**
+   * The note on each channel, at its louder side. A tone turns over every half
+   * period. The envelope on channels 2 and 5 steps with the tone before them, and
+   * a fast repeating one is a tone in itself, heard where the channel's own is off.
+   */
+  private readNotes(out: ChannelNotes, at: number): void {
+    const playing = (this.registers[0x1c] & 3) === 1;
+    for (let i = 0; i < 6; i++) {
+      const g = i < 3 ? 0 : 1;
+      const mask = 1 << i;
+      const left = this.registers[i] & 15, right = this.registers[i] >> 4;
+      const tone = (this.registers[0x14] & mask) !== 0 && !(i === g * 3 && this.noiseMode(g) === 3);
+      const noise = (this.registers[0x15] & mask) !== 0;
+      let hz = tone ? this.toneHz(i) : 0;
+      let level = Math.max(left, right) / 15;
+      const env = this.envelopes[g];
+      if (i === g * 3 + 2 && env.enabled) {
+        const envHz = env.cycle > 0 ? this.toneHz(i - 1) / env.cycle : 0;
+        if (envHz < ENVELOPE_TONE_HZ) {
+          level = Math.max((left & 14) * env.level(false), (right & 14) * env.level(true)) / (16 * 15);
+        } else if (!tone && !noise) {
+          hz = envHz;
+        }
+      }
+      out.set(at + i, hz, playing ? level : 0, noise);
+    }
+  }
+
+  private toneHz(i: number): number { return this.clockHz / (2 * this.period[i]); }
 
   /** Integrate constant levels between divider edges. With the default scale
    *  the argument counts input clocks. Mute leaves every divider running. */

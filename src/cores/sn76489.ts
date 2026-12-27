@@ -12,6 +12,7 @@
  * Select the machine's fitted part explicitly when that distinction matters.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import { PsgOutputStage } from '@/cores/psg-output.ts';
@@ -70,7 +71,8 @@ export class Sn76489 {
   private noiseLfsr = 0;
   private cycleFraction = 0;
 
-  readonly channels = new ChannelQueue(['TONE 1', 'TONE 2', 'TONE 3', 'NOISE']);
+  readonly channels = new ChannelQueue(
+    ['TONE 1', 'TONE 2', 'TONE 3', 'NOISE'], 1, (out, at) => this.readNotes(out, at));
 
   /** The shared AC-coupling / anti-alias output stage (see psg-output.ts). */
   private readonly out: PsgOutputStage;
@@ -220,6 +222,25 @@ export class Sn76489 {
   /** Each channel at its share of the mono mix. */
   private storeChannels(): void {
     if (this.channels.on) this.channels.store(0, 0.25);
+  }
+
+  /**
+   * The note on each channel: a tone is clock / (32·N). Periodic noise is one
+   * bit going round the shift register, so it has a pitch as well, a pulse for
+   * every 15 or 16 shifts, which programs use for bass notes.
+   */
+  private readNotes(out: ChannelNotes, at: number): void {
+    for (let ch = 0; ch < 3; ch++) out.set(at + ch, this.toneHz(ch), (15 - this.attenuation[ch]) / 15);
+    const shiftHz = (this.noiseControl & 3) === 3
+      ? this.toneHz(2) : this.clockHz / (32 * this.fixedNoisePeriod());
+    const white = (this.noiseControl & 4) !== 0;
+    const stages = this.variant === 'ti-15bit' ? 15 : 16;
+    out.set(at + 3, white ? 0 : shiftHz / stages, (15 - this.attenuation[3]) / 15, white && shiftHz > 0);
+  }
+
+  /** A tone channel's pitch, 0 while its output is held. */
+  private toneHz(channel: number): number {
+    return this.toneIsConstant(channel) ? 0 : this.clockHz / (32 * this.effectiveTonePeriod(channel));
   }
 
   /** Advance the chip by one host audio sample and return mono output. */
