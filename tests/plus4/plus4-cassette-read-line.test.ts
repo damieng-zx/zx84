@@ -104,3 +104,49 @@ describe('Plus/4 cassette read line', () => {
     } finally { m.destroy(); }
   });
 });
+
+describe('Plus/4 tape turbo', () => {
+  /** A tape long enough to still be running, with PLAY down and the motor on. */
+  function longTape(): Plus4Machine {
+    const m = withTape();
+    m.tape.blocks = [{ kind: 'csw', label: 'long', role: 'data', pulses: new Uint32Array(5000).fill(4000) }];
+    m.tape.position = 0;
+    m.tape.startPlayback();
+    m.tapeTransportChanged();
+    expect(m.motorOn).toBe(true);
+    return m;
+  }
+
+  it('runs in turbo while a loader waits on the TED interrupt flags at $FF09', () => {
+    const m = longTape();
+    for (let i = 0; i < 50; i++) m.memory.readByte(0xFF09);
+    m.tick();
+    expect(m.tapeTurboActive).toBe(true);
+    m.destroy();
+  });
+
+  it('stays at normal speed when the tape moves and nothing reads it', () => {
+    const m = longTape();
+    m.tick();
+    expect(m.tapeTurboActive).toBe(false);
+    m.destroy();
+  });
+});
+
+describe('Plus/4 PLAY line and snapshots', () => {
+  it('shows this deck\'s PLAY after a state is loaded, not the saved machine\'s', async () => {
+    // Saved with a tape on the deck and PLAY up: $FD10 bit 2 high.
+    const from = withTape();
+    from.tape.stopPlayback();
+    from.tapeTransportChanged();
+    expect(from.memory.readByte(0xFD10) & 0x04).toBe(0x04);
+    const file = await from.services.snapshots!.save('.plus4state');
+    // Loaded on a machine whose deck is empty, which stands for RECORD and PLAY down.
+    const m = machine();
+    expect(await m.services.snapshots!.apply(file, 'x.plus4state')).toMatchObject({ ok: true });
+    expect(m.tapeSense).toBe(true);
+    expect(m.memory.readByte(0xFD10) & 0x04).toBe(0);
+    from.destroy();
+    m.destroy();
+  });
+});

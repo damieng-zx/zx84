@@ -5,9 +5,8 @@
  * socket list, the override splice rules, the "a whole image dropped on any
  * socket fills every socket" rule, and the drives' DOS-ROM sockets.
  *
- * A subclass supplies the socket layout (labels, chip sizes, offsets — model
- * dependent where the machine's are), its cartridge slot, and how a burned
- * image reaches the machine (`loadRom`). The host owns override storage and
+ * A machine supplies the socket layout (labels, chip sizes, offsets) and how it
+ * reads a cartridge file. The host owns override storage and
  * the rebuild (`RomHostOps`); with no host attached (headless), the setters
  * are no-ops beyond validation.
  */
@@ -26,9 +25,14 @@ export interface CbmRomSocket {
   readonly offset: number;
 }
 
-/** Build the socket layout from per-chip sizes at a fixed stride. */
-export function cbmRomSockets(labels: readonly string[], sizes: readonly number[], stride: number): readonly CbmRomSocket[] {
-  return labels.map((label, i) => ({ label, size: sizes[i] ?? 0, offset: i * stride }));
+/** The socket layout of chips that sit end to end in the image. */
+export function cbmRomSockets(labels: readonly string[], sizes: readonly number[]): readonly CbmRomSocket[] {
+  let offset = 0;
+  return labels.map((label, i) => {
+    const socket = { label, size: sizes[i], offset };
+    offset += sizes[i];
+    return socket;
+  });
 }
 
 /** The drives' DOS-ROM sockets, one per fitted drive (the C64's and 128's
@@ -55,28 +59,67 @@ export class CbmDosRomSockets {
   }
 }
 
-export abstract class CbmRomServiceBase implements RomService {
-  readonly cartridge: CartridgeSlot | null = null;
+/** What of a machine its ROM service reaches: its ROMs, its cartridge port
+ *  and its drives. */
+export interface CbmRomMachine<C> {
+  readonly host: MachineHost | null;
+  readonly iec: CbmSerialBus;
+  loadROM(data: Uint8Array): void;
+  readonly cartridge: C | null;
+  readonly cartridgeFile: string;
+  mountCartridge(cart: C, file: string): void;
+  ejectCartridge(): void;
+  readonly onStatus: ((msg: string) => void) | null;
+}
 
-  protected constructor(
-    private readonly loadRom: (data: Uint8Array) => void,
-    private readonly host: () => MachineHost | null,
-    /** The sockets, in override order — a function because a machine's
-     *  layout can depend on its model (the Plus/4's function ROMs). */
-    private readonly sockets: () => readonly CbmRomSocket[],
-    /** The drives' DOS-ROM sockets, where the machine has them. */
-    protected readonly dosRoms: CbmDosRomSockets | null = null,
-  ) {}
+/** A machine's reading of a cartridge file. */
+export type CbmCartridgeParser<C> = (data: Uint8Array, name: string) => { cart: C } | { error: string };
+
+/** The cartridge port: named by the file its cartridge came from, or by the
+ *  cartridge itself when that came with a snapshot. */
+class CbmCartridgeSlot<C extends { readonly name: string }> implements CartridgeSlot {
+  constructor(private readonly m: CbmRomMachine<C>, private readonly parse: CbmCartridgeParser<C>) {}
+
+  get name(): string {
+    const cart = this.m.cartridge;
+    return cart ? this.m.cartridgeFile || cart.name || 'Cartridge' : '';
+  }
+
+  insert(data: Uint8Array, name: string): void {
+    const parsed = this.parse(data, name);
+    if ('error' in parsed) { this.m.onStatus?.(parsed.error); return; }
+    this.m.mountCartridge(parsed.cart, name);
+  }
+
+  eject(): void { this.m.ejectCartridge(); }
+}
+
+export class CbmRomService<C extends { readonly name: string }> implements RomService {
+  readonly cartridge: CartridgeSlot;
+  private readonly host: () => MachineHost | null;
+  /** The drives' DOS-ROM sockets. */
+  private readonly dosRoms: CbmDosRomSockets;
+
+  constructor(
+    private readonly m: CbmRomMachine<C>,
+    /** The sockets, in override order. */
+    private readonly sockets: readonly CbmRomSocket[],
+    parseCartridge: CbmCartridgeParser<C>,
+  ) {
+    this.host = () => m.host;
+    this.dosRoms = new CbmDosRomSockets(m.iec, this.host);
+    this.cartridge = new CbmCartridgeSlot(m, parseCartridge);
+  }
 
   get systemSlots(): readonly RomSlotInfo[] {
     const ops = this.host()?.roms;
-    return this.sockets().map(({ label: title }, index): RomSlotInfo => {
+    return this.sockets.map(({ label: title }, index): RomSlotInfo => {
       const p = ops?.cachedPage(index) ?? null;
       return { index, title, label: p?.label ?? title, size: p?.size ?? 0, overridden: p !== null };
     });
   }
 
-  installSystemRom(data: Uint8Array): void { this.loadRom(data); }
+  installSystemRom(data: Uint8Array): void { this.m.loadROM(data); }
 
   async setSystemRom(data: Uint8Array, label: string, page?: number): Promise<void> {
     const ops = this.host()?.roms;
@@ -89,7 +132,7 @@ export abstract class CbmRomServiceBase implements RomService {
     // The whole image, dropped on any socket, fills every socket — the real
     // ROM layout — so a combined dump "just works" regardless of which socket
     // triggered the load.
-    const sockets = this.sockets();
+    const sockets = this.sockets;
     const last = sockets[sockets.length - 1];
     const total = last.offset + last.size;
     if (data.length >= total) {
@@ -112,17 +155,17 @@ export abstract class CbmRomServiceBase implements RomService {
   }
 
   /** The drives' DOS ROMs, one socket per drive model fitted. */
-  get sidewaysSlots(): readonly SidewaysRomSlot[] | undefined {
-    return this.dosRoms ? this.dosRoms.slots : undefined;
+  get sidewaysSlots(): readonly SidewaysRomSlot[] {
+    return this.dosRoms.slots;
   }
 
-  installSidewaysRom(index: number, data: Uint8Array): void { this.dosRoms?.install(index, data); }
+  installSidewaysRom(index: number, data: Uint8Array): void { this.dosRoms.install(index, data); }
 
   async setSidewaysRom(index: number, data: Uint8Array, label: string): Promise<void> {
-    await this.dosRoms?.set(index, data, label);
+    await this.dosRoms.set(index, data, label);
   }
 
   async resetSidewaysRom(index: number): Promise<void> {
-    await this.dosRoms?.reset(index);
+    await this.dosRoms.reset(index);
   }
 }

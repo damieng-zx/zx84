@@ -19,22 +19,15 @@ import {
 import { VDC_FRAME_HEIGHT, VDC_FRAME_WIDTH, VDC_PIXEL_ASPECT_X } from './vdc-display.ts';
 import { C128_ADD_ONS } from './add-ons.ts';
 import { VIC_COLOR_MAP_CHOICE } from '@/machines/shared/cbm/vic-ii-board.ts';
+import { CBM_UI } from '@/machines/shared/cbm/ui-capabilities.ts';
 
 const C128_UI: MachineUiCapabilities = {
-  hiddenPanes: ['microdrive-panel', 'sysvar-panel', 'font-panel'],
-  memoryLayout: true,
-  trace: true,
-  traceModes: ['full', 'portio'],
+  ...CBM_UI,
   // The 40-column picture's; the VDC's RGBI colours are fixed.
   colorMapChoice: VIC_COLOR_MAP_CHOICE,
-  accuracy: false,
-  // The drive is on the serial bus; the Hardware pane plugs it in or out.
-  builtinDisk: true,
   requires: { builtinDisk: 'c128-drive' },
-  builtinDrives: 4,
-  builtinDriveLabels: ['Drive 8', 'Drive 9', 'Drive 10', 'Drive 11'],
-  // Up to four drives, devices 8 to 11, each a 1541, a 1571 or a 1581. The 128's
-  // own is the 1571, whose burst-mode fast serial the 128's KERNAL uses.
+  // The 128's own drive is the 1571, whose burst-mode fast serial the 128's
+  // KERNAL uses.
   driveModels: [
     { value: '1541', label: '1541', title: '5.25" GCR disks: .d64, .g64 (no burst mode: the KERNAL falls back to the slow bus)' },
     { value: '1541-II', label: '1541-II', title: 'The later 1541, with a corrected DOS ROM: .d64, .g64 (no burst mode, as the 1541)' },
@@ -43,44 +36,25 @@ const C128_UI: MachineUiCapabilities = {
   ],
   defaultDriveModels: ['1571'],
   // Two control ports on CIA 1, as on the 64.
-  joystick: true,
-  fixedJoystick: false,
   joystickTypes: [
     { id: C128_JOY_PORT1, label: 'Control port 1' },
     { id: C128_JOY_PORT2, label: 'Control port 2' },
   ],
-  joystickFireButtons: 1,
   // A 1351 mouse in either control port, as on the 64.
   mouseTypes: [
     { id: C128_MOUSE_PORT1, label: '1351 in port 1' },
     { id: C128_MOUSE_PORT2, label: '1351 in port 2' },
   ],
-  // The expansion port: 64 cartridges in 64 mode, function ROMs in 128 mode.
-  cartridge: true,
   systemRomLabel: 'BASIC 7 + system + characters + 64 ROMs',
-  romPages: 0,
-  beeper: false,
   soundChip: 'SID',
   // The Sound pane's SID menu: the original 6581 or the later 8580.
   psgControls: ['sid-model'],
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'columns', 'text'],
   peripherals: C128_ADD_ONS,
-  keyboardBus: 'matrix',
   // The 128 shares the Commodore legend (its `"` is SHIFT+2, arithmetic caps
   // are their own keys): the character decides, not the PC's position.
   typedCharacters: true,
-  tape: 'deck',
-  tapeSound: true,
-  tapeExtensions: ['.tap', '.t64', '.prg', '.zip'],
-  // 'tape-tap' downloads what the KERNAL has SAVEd to tape (as a C64 .tap).
-  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
-  zipPolicy: 'media',
   persistMedia: true,
-  bootDisk: false,
-  // A cartridge mounted from a file is kept across a reload (the slot has no
-  // hidden default cartridge: there is no `bootCartridgeSource`).
-  bootCartridge: true,
-  library: false,
   memoryRegions: [
     { value: 'rom-basic-lo', label: 'BASIC low ROM' },
     { value: 'rom-basic-hi', label: 'BASIC high ROM' },
@@ -91,8 +65,6 @@ const C128_UI: MachineUiCapabilities = {
     { value: 'color-ram', label: 'Colour RAM' },
     { value: 'vdc-ram', label: 'VDC RAM' },
   ],
-  charset: 'spectrum',
-  memoryMappedIo: true,
 };
 
 /** The TV standard rides on the locale, as the 64's does: `'us'` is the NTSC

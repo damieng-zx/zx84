@@ -37,6 +37,12 @@ depcheck`, zero exceptions).
   (`cpuCycles`/`stackPointer`/`cpuPc`/`interruptedPc`, the 6502's deferred access
   stamps) from the machine's `cpu`, so a machine supplies only its frame loop,
   port decode and bus hooks.
+- `src/machines/shared/cbm/` — what the Commodore 8-bits share. `cbm-machine.ts`
+  is the base of all four machines (the Datasette, the serial bus and its drives,
+  program loading, turbo, frame end); `vic-ii-machine.ts` adds the board the C64
+  and C128 have in common (VIC-II, SID, both CIAs, their frame loop). The media,
+  input, ROM and frame-probe services are here too, and a machine passes in its
+  own formats and ports. Each machine keeps its own CPU bus hooks and port decode.
 - `src/machines/registry.ts` — the **parts catalog**: one entry per
   `MachineKind`, with a literal list of that family's `MachineModel`s.
   Compile-time assertions hold it to the `MachineKind` union in

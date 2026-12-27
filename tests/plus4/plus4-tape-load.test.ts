@@ -77,6 +77,19 @@ describe.skipIf(!haveRoms)('Plus/4 Datasette with the real ROMs', () => {
     expect(realPlus4().ocrScreenForMcp()).toContain('READY');
   }, 60_000);
 
+  it('types a character by the machine\'s own legends', () => {
+    const m = realPlus4();
+    for (let f = 0; f < 50; f++) m.tick();
+    // `"` is SHIFT+2 here, and `@`, `*` and `+` are caps of their own.
+    for (const ch of '?"A@*+=(2)"') {
+      expect(m.services.input.charDown!(ch), ch).toBe(true);
+      for (let f = 0; f < 8; f++) m.tick();
+      m.services.input.charUp!(ch);
+      for (let f = 0; f < 8; f++) m.tick();
+    }
+    expect(m.ocrScreenForMcp()).toContain('?"A@*+=(2)"');
+  }, 60_000);
+
   it('loads a dropped program through the real KERNAL', { timeout: 120_000 }, async () => {
     const m = realPlus4();
     const r = await m.services.media.mount(bPrg, 'b.prg');
@@ -96,7 +109,10 @@ describe.skipIf(!haveRoms)('Plus/4 Datasette with the real ROMs', () => {
     expect(screen(), 'the KERNAL asked for the tape').toContain('PRESS PLAY ON TAPE');
     expect(m.tape.playing, 'auto-PLAY started the deck').toBe(true);
 
-    // And now it must find the header, load the data and return to BASIC.
+    // And now it must find the header, load the data and return to BASIC, in
+    // turbo while the tape moves.
+    for (let f = 0; f < 50; f++) m.tick();
+    expect(m.tapeTurboActive, 'the load runs in turbo').toBe(true);
     expect(runUntilReady(m, 12_000), 'the KERNAL found and loaded the file').toBeLessThan(12_000);
     expect(screen()).toContain('FOUND B');
 

@@ -133,3 +133,31 @@ describe('VIC-20 disks', () => {
     m.destroy();
   });
 });
+
+describe('VIC-20 disk turbo', () => {
+  /** A frame in which the VIC-20 clocks bytes over the bus. */
+  function busyFrame(m: ReturnType<typeof withDrive>['m']): void {
+    for (let i = 0; i < 16; i++) m.memory.writeByte(0x912C, (i & 1) !== 0 ? 0xCC : 0xCE);   // CLK
+    m.tick();
+  }
+
+  it('runs in turbo while a drive with its motor on is using the bus', () => {
+    const { m, d } = withDrive();
+    bus(d).busWrite(0x1C02, 0x04);                    // VIA 2 PB2, the motor, an output
+    bus(d).busWrite(0x1C00, 0x04);                    // motor on
+    expect(d.motorOn).toBe(true);
+    busyFrame(m);
+    expect(m.tapeTurboActive).toBe(true);
+    // Half a second after the last of it, back to normal speed.
+    for (let f = 0; f < 30; f++) m.tick();
+    expect(m.tapeTurboActive, 'an idle bus').toBe(false);
+    m.destroy();
+  });
+
+  it('stays at normal speed while the drive is at rest', () => {
+    const { m } = withDrive();
+    busyFrame(m);
+    expect(m.tapeTurboActive).toBe(false);
+    m.destroy();
+  });
+});

@@ -42,7 +42,7 @@ export function hasAutostart(rom: ArrayLike<number>): boolean {
 }
 
 /** The file extensions a cartridge comes in (raw images name their block). */
-export const VIC20_CART_PATTERN = /\.(crt|a0|20|40|60)$/i;
+export const VIC20_CART_EXTS: readonly string[] = ['.crt', '.a0', '.20', '.40', '.60'];
 
 const BLOCK_BY_EXT: Readonly<Record<string, number>> = { a0: 0xA000, '20': 0x2000, '40': 0x4000, '60': 0x6000 };
 

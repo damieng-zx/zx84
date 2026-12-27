@@ -7,7 +7,7 @@
  */
 
 import type { ChipSection } from '@/debug/chip-state.ts';
-import { bits, dumpCia, dumpSid, dumpVic, hx } from '@/machines/shared/cbm/chip-dump.ts';
+import { bits, dumpCia, dumpCia2, dumpSid, dumpVic, hx } from '@/machines/shared/cbm/chip-dump.ts';
 import { cbmDriveChips } from '@/machines/shared/cbm/drive-services.ts';
 import type { C64Machine } from './c64-machine.ts';
 import { C64_CART_TYPE_NAMES } from './cartridge.ts';
@@ -17,18 +17,6 @@ function dumpCia1(m: C64Machine): string {
     `        port A: keyboard columns / joystick 2   port B: keyboard rows / joystick 1`,
     `        joystick 2 ${bits(~c.drivenA & 0x1F, ['up', 'down', 'left', 'right', 'fire'])} (as driven)`,
   ]);
-}
-
-function dumpCia2(m: C64Machine): string {
-  const drive = m.drive;
-  return dumpCia(m.cia2, 0xDD00, (c) => {
-    const a = c.drivenA;
-    return [
-      `        VIC bank ${(~a) & 3}   serial bus out: ATN ${a & 8 ? 'low' : 'high'}  CLK ${a & 0x10 ? 'low' : 'high'}  DATA ${a & 0x20 ? 'low' : 'high'}` +
-        `${drive ? `   drive pulls: CLK ${drive.clkAsserted ? 'low' : 'high'}  DATA ${drive.dataAsserted ? 'low' : 'high'}` : ''}`,
-      `        NMI source (with RESTORE): ${c.irq ? 'CIA 2' : 'none'}`,
-    ];
-  });
 }
 
 // ── PLA ───────────────────────────────────────────────────────────────────

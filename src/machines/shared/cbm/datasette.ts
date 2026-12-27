@@ -213,12 +213,13 @@ export class CbmDatasette {
   }
 
   /** A reset: an empty recorder, the motor line dropped, a mounted tape
-   *  paused, the turbo off. */
+   *  paused, PLAY up on one that has run out, the turbo off. */
   reset(now: number): void {
     this.recorder.reset();
     this.recordedAtFrame = 0;
     this.motorWasOn = false;
     this.stopsAt = 0;
+    this.leaderLeft = 0;
     if (this.tape.loaded) this.tape.paused = true;
     this._turboActive = false;
     this.cooldown = 0;
@@ -230,6 +231,7 @@ export class CbmDatasette {
   resync(now: number): void {
     this.motorWasOn = this.board.motor();
     this.stopsAt = 0;
+    this.leaderLeft = 0;
     if (this.tape.playing && !this.motorWasOn) this.tape.paused = true;
     this._turboActive = false;
     this.cooldown = 0;
