@@ -54,6 +54,11 @@ export const NC100_LCD_BYTES = NC100_LCD_STRIDE * NC100_LCD_HEIGHT;
 export const NC100_LCD_OFF = 0xFFA8BCB0;
 export const NC100_LCD_ON = 0xFF1C2018;
 
+/** The same on a flat panel, which has a colour of its own to give the picture:
+ *  the NC100's would be a tint over it, and on a panel with few shades, dither. */
+export const NC100_FLAT_OFF = 0xFFFFFFFF;
+export const NC100_FLAT_ON = 0xFF000000;
+
 // ── I/O ports ─────────────────────────────────────────────────────────────
 //
 // The gate array decodes A7-A4, so each of these answers across its whole

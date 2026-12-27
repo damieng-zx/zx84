@@ -137,6 +137,17 @@ describe('NC100 text overlay', () => {
     expect(m.pixels).toEqual(before);
   });
 
+  it('is black on white on a flat panel, as the picture is', () => {
+    const m = shown();
+    m.setFlatPanel(true);
+    m.drawScreen();
+    const { html } = m.services.probe.transcribe!.run();
+    expect(html).toContain('rgb(0,0,0)');
+    expect(html).toContain('rgb(255,255,255)');
+    expect(pixel(m, 2, 0)).toBe(0xFFFFFFFF);           // a dot of the a
+    expect(pixel(m, 14, 0)).toBe(0xFF000000);          // a gap in the inverse c
+  });
+
   it('says so when the machine is off or the ROM has no fonts', () => {
     const off = shown();
     off.cpu.portOut(0x70, 0);

@@ -392,6 +392,46 @@ describe('NC100 LCD', () => {
   });
 });
 
+describe('NC100 on a flat panel', () => {
+  const BLACK = 0xFF000000, WHITE = 0xFFFFFFFF;
+  /** A machine showing one dark dot, at the top left. */
+  const oneDot = () => {
+    const m = build();
+    m.memory.ram[0xF000] = 0x80;
+    out(m, 0x00, 0xF0);
+    return m;
+  };
+
+  it('draws black on white, and the LCD\'s own colours again on a tube', () => {
+    const m = oneDot();
+    expect(m.setFlatPanel(true)).toBe(true);
+    m.tick();
+    expect([...m.video.pixels.subarray(0, 2)]).toEqual([BLACK, WHITE]);
+    expect(m.setFlatPanel(true), 'nothing changed').toBe(false);
+    expect(m.setFlatPanel(false)).toBe(true);
+    m.tick();
+    expect([...m.video.pixels.subarray(0, 2)]).toEqual([NC100_LCD_ON, NC100_LCD_OFF]);
+  });
+
+  it('repaints the picture of a paused machine as it was, not from RAM', () => {
+    const m = oneDot();
+    m.refreshColors();
+    m.tick();
+    m.memory.ram[0xF000] = 0;
+    m.setFlatPanel(true);
+    expect(m.refreshColors()).toBe(true);
+    expect([...m.video.pixels.subarray(0, 2)]).toEqual([BLACK, WHITE]);
+  });
+
+  it('is white all over when powered off', () => {
+    const m = oneDot();
+    m.setFlatPanel(true);
+    out(m, 0x70, 0x00);
+    m.tick();
+    expect(m.video.pixels.every(p => p === WHITE)).toBe(true);
+  });
+});
+
 describe('NC100 running a program', () => {
   /**
    * Main at 0000h pages RAM into the third window, sets the stack, unmasks the

@@ -30,6 +30,7 @@ import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
+import type { HardwareColors } from '@/display/recolor.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import {
   NC100_CELL_HEIGHT, NC100_CELL_WIDTH, NC100_INVERSE, NC100_OCR_COLS, NC100_OCR_ROWS,
@@ -41,8 +42,8 @@ import type {
   BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
 import {
-  NC100_CARD_MAX, NC100_CPU_CLOCK, NC100_LCD_BYTES, NC100_LCD_HEIGHT, NC100_LCD_OFF,
-  NC100_LCD_ON, NC100_LCD_WIDTH, NC100_PAGE_SIZE, NC100_RAM_SIZE, NC100_TSTATES_PER_FRAME,
+  NC100_CARD_MAX, NC100_CPU_CLOCK, NC100_LCD_BYTES, NC100_LCD_HEIGHT,
+  NC100_LCD_WIDTH, NC100_PAGE_SIZE, NC100_RAM_SIZE, NC100_TSTATES_PER_FRAME,
 } from './constants.ts';
 import {
   CLOCK_CATCH_UP_LIMIT, NV_CARD, NV_CLOCK, NV_FLUSH_FRAMES, NV_RAM, POWER_DOWN_LIMIT, nvChecksum,
@@ -75,6 +76,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   readonly memory = new Nc100Memory();
   readonly keyboard = new Nc100Keyboard();
   readonly video = new Nc100Video();
+  private flatPanel = false;
   readonly uart = new I8251();
   readonly rtc = new Tc8521();
   readonly asic: Nc100Asic;
@@ -489,6 +491,16 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     if (this.display) this.display.updateTexture(this._pixels);
   }
 
+  setFlatPanel(on: boolean): boolean {
+    if (on === this.flatPanel) return false;
+    this.flatPanel = on;
+    this.video.setFlatPanel(on);
+    return true;
+  }
+
+  /** Which lets `refreshColors` repaint a picture that is not being redrawn. */
+  protected override get mappedColors(): HardwareColors { return [this.video.off, this.video.on]; }
+
   /** The screen as text cells, or null when the ROM's fonts are not where the
    *  Amstrad firmware keeps them. */
   private screenCells(): Nc100OcrCells | null {
@@ -513,7 +525,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
       for (let col = 0; col < NC100_OCR_COLS; col++) {
         const i = row * NC100_OCR_COLS + col;
         if (!cells.mask[i]) continue;
-        const fill = cells.styles[i] & NC100_INVERSE ? NC100_LCD_ON : NC100_LCD_OFF;
+        const fill = cells.styles[i] & NC100_INVERSE ? this.video.on : this.video.off;
         for (let y = 0; y < NC100_CELL_HEIGHT; y++) {
           const at = (row * NC100_CELL_HEIGHT + y) * NC100_LCD_WIDTH + col * NC100_CELL_WIDTH;
           pixels.fill(fill, at, at + NC100_CELL_WIDTH);
@@ -523,7 +535,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     if (this.display) this.display.updateTexture(this._pixels);
     return {
       text: nc100CellsText(cells),
-      html: nc100CellsHtml(cells, cssColour(NC100_LCD_ON), cssColour(NC100_LCD_OFF)),
+      html: nc100CellsHtml(cells, cssColour(this.video.on), cssColour(this.video.off)),
       grid: '80x8',
     };
   }
