@@ -9,14 +9,17 @@
  *          bit 5 voice 2 on; bit 6 noise on voice 2; bit 7 the D/A mode
  *   $FF12  bits 0-1  voice 1 frequency, bits 8-9
  *
- * A voice's frequency is ten bits; the oscillator divides the clock by eight
- * and then by `frequency + 1` for each half of the square wave, so
+ * A voice's frequency is ten bits, which a counter starts from and runs up to
+ * its top, so a higher value is a higher note. Each half of the square wave
+ * lasts eight clocks for every count, so
  *
- *   f = clock / 8 / (2 * (frequency + 1))
+ *   f = clock / 16 / (1023 - frequency)
  *
- * A frequency of `$3FE` (and above) is silence: the chip holds the output at
- * one level, which programs use to gate a voice without touching the control
- * register.
+ * and `$3FF`, which wraps, is the lowest note there is, with 1024 counts.
+ *
+ * A frequency of `$3FE` stops the oscillator with its output high. Programs use
+ * that to play samples on the volume. (Levente Harsfalvi measured both on a real
+ * Plus/4: plus4world.powweb.com/ma.php?maid=1550.)
  *
  * The noise is a shift register clocked by voice 2, tapping
  * `x^8 + x^5 + x^4 + x^1 + 1` (VICE's: bits 7, 5, 4 and 1 XORed into the
@@ -34,6 +37,14 @@ import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 const SAMPLE_BUFFER = 8192;
+
+/** The frequency that stops an oscillator. */
+const LOCKED = 0x3FE;
+
+/** Clocks in each half of a voice's square wave, for any other frequency. */
+function halfWave(frequency: number): number {
+  return 8 * (1024 - ((frequency + 1) & 0x3FF));
+}
 
 /** The volume a value of 8-15 gives. */
 function volumeOf(reg: number): number {
@@ -135,10 +146,10 @@ export class TedSound {
     const volume = volumeOf(control);
     const f0 = this.freq0;
     const f1 = this.freq1;
-    // The oscillator clock is the CPU clock over eight, and each half-wave
-    // lasts (frequency + 1) of its cycles: 8 × (frequency + 1) CPU cycles.
-    const half0 = f0 >= 0x3FE ? 0 : (f0 + 1) * 8;
-    const half1 = f1 >= 0x3FE ? 0 : (f1 + 1) * 8;
+    const half0 = f0 === LOCKED ? 0 : halfWave(f0);
+    const half1 = f1 === LOCKED ? 0 : halfWave(f1);
+    if (half0 === 0) this.level0 = 1;
+    if (half1 === 0) this.level1 = 1;
 
     for (let i = 0; i < n; i++) {
       if (half0 > 0) {
