@@ -214,3 +214,75 @@ describe('TC8521 pages and reset', () => {
     expect(c.read(1)).toBe(0xB);
   });
 });
+
+describe('TC8521 alarm', () => {
+  const ALARM_EN = 0x04;
+  /** Set alarm registers by number on page 1, after clearing them. */
+  function withAlarm(t: Parameters<Tc8521['setTime']>[0], regs: Record<number, number>, enable = ALARM_EN): Tc8521 {
+    const c = clock(t);
+    c.write(0x0D, TIMER_EN | PAGE_ALARM);
+    c.write(0x0F, 0x0D);                       // clear the alarm registers
+    for (const [reg, value] of Object.entries(regs)) c.write(Number(reg), value);
+    c.write(0x0D, TIMER_EN | enable);
+    return c;
+  }
+  const AT_0815 = { 5: 0, 4: 8, 3: 1, 2: 5 };
+
+  it('goes off as the minute comes round, once', () => {
+    const c = withAlarm(T(2024, 5, 6, 8, 14, 0), AT_0815);
+    c.advance(59);
+    expect(c.takeAlarm()).toBe(false);
+    c.advance(1);
+    expect(c.takeAlarm()).toBe(true);
+    expect(c.takeAlarm()).toBe(false);
+    c.advance(59);
+    expect(c.takeAlarm()).toBe(false);
+  });
+
+  it('needs the hour to match as well as the minute', () => {
+    const c = withAlarm(T(2024, 5, 6, 9, 14, 0), AT_0815);
+    c.advance(120);
+    expect(c.takeAlarm()).toBe(false);
+  });
+
+  it('is caught part-way through a long jump of the clock', () => {
+    const c = withAlarm(T(2024, 5, 6, 7, 0, 0), AT_0815);
+    c.advance(3 * 3600);
+    expect(c.takeAlarm()).toBe(true);
+  });
+
+  it('waits for the day, when one is set', () => {
+    const c = withAlarm(T(2024, 5, 6, 8, 0, 0), { ...AT_0815, 8: 0, 7: 7 });
+    c.advance(3600);
+    expect(c.takeAlarm()).toBe(false);
+    c.advance(86400);
+    expect(c.takeAlarm()).toBe(true);
+  });
+
+  it('takes the weekday into account only when it has been written', () => {
+    const wrongDay = withAlarm(T(2024, 5, 6, 8, 14, 0, 1), { ...AT_0815, 6: 3 });
+    wrongDay.advance(60);
+    expect(wrongDay.takeAlarm()).toBe(false);
+    const anyDay = withAlarm(T(2024, 5, 6, 8, 14, 0, 1), AT_0815);
+    anyDay.advance(60);
+    expect(anyDay.takeAlarm()).toBe(true);
+  });
+
+  it('stays quiet while it is disabled, or when nothing has been set', () => {
+    const disabled = withAlarm(T(2024, 5, 6, 8, 14, 0), AT_0815, 0);
+    disabled.advance(60);
+    expect(disabled.takeAlarm()).toBe(false);
+    const unset = withAlarm(T(2024, 5, 6, 23, 59, 0), {});
+    unset.advance(120);
+    expect(unset.takeAlarm()).toBe(false);
+  });
+
+  it('puts the hour together from its two digits', () => {
+    const c = withAlarm(T(2024, 5, 6, 20, 14, 0), { 4: 0, 5: 2, 3: 1, 2: 5 });
+    c.advance(60);
+    expect(c.takeAlarm()).toBe(true);
+    const back = withAlarm(T(2024, 5, 6, 19, 14, 0), { 4: 9, 5: 1, 3: 1, 2: 5 });
+    back.advance(60);
+    expect(back.takeAlarm()).toBe(true);
+  });
+});

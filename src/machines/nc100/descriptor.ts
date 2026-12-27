@@ -32,8 +32,9 @@ const NC100_UI: MachineUiCapabilities = {
   romPages: 0,
   beeper: true,
   psgControls: [],
-  statusLeds: ['kbd', 'beep'],
+  statusLeds: ['kbd', 'beep', 'text'],
   keyboardBus: 'matrix',
+  typedCharacters: true,
   tapeSound: false,
   tapeExtensions: [],
   saveMenu: ['screenshot-png', 'ram-bin'],
@@ -74,8 +75,7 @@ export const nc100Entry = {
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new Nc100Machine(model as Nc100Model, display);
   },
-  /** The firmware is one 256K image. Not yet hosted: until it is, the ROM pane
-   *  or a dropped file supplies it. */
+  /** The firmware is one 256K image. */
   romSources() {
     return ['amstrad/nc100.rom'];
   },

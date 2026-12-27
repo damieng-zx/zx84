@@ -17,17 +17,18 @@ import type { Nc100Machine } from './nc100-machine.ts';
 /** Wire the machine's port handlers onto its CPU. Hot path: direct closures. */
 export function wireNc100PortIO(m: Nc100Machine): void {
   m.cpu.portInHandler = (port: number): number => {
-    const value = portIn(m, port & 0xff);
+    const value = nc100PortIn(m, port & 0xff);
     if (m.portWatchpoints.size > 0) m.recordPortWatch(port & 0xffff, value, 'in');
     return value;
   };
   m.cpu.portOutHandler = (port: number, value: number): void => {
     if (m.portWatchpoints.size > 0) m.recordPortWatch(port & 0xffff, value & 0xff, 'out');
-    portOut(m, port & 0xff, value & 0xff);
+    nc100PortOut(m, port & 0xff, value & 0xff);
   };
 }
 
-function portIn(m: Nc100Machine, port: number): number {
+/** The read decode, without the debugger's watch. */
+export function nc100PortIn(m: Nc100Machine, port: number): number {
   switch (port & 0xf0) {
     case PORT_PAGE:
       return m.memory.readPort(port & 3);
@@ -42,9 +43,13 @@ function portIn(m: Nc100Machine, port: number): number {
       const row = port & 0x0f;
       if (row >= NC100_KEY_ROWS) return 0xff;
       m.activity.kbdReads++;
+      const keys = m.keyboard.read(row);
       // The last byte of a scan acknowledges its interrupt.
-      if (row === NC100_KEY_ROWS - 1) m.asic.acknowledgeKeyScan();
-      return m.keyboard.read(row);
+      if (row === NC100_KEY_ROWS - 1) {
+        m.asic.acknowledgeKeyScan();
+        m.keyboard.matrixRead();
+      }
+      return keys;
     }
 
     case PORT_UART:
@@ -60,7 +65,8 @@ function portIn(m: Nc100Machine, port: number): number {
   }
 }
 
-function portOut(m: Nc100Machine, port: number, v: number): void {
+/** The write decode, without the debugger's watch. */
+export function nc100PortOut(m: Nc100Machine, port: number, v: number): void {
   switch (port & 0xf0) {
     case PORT_DISPLAY:
       m.asic.displayPort = v;

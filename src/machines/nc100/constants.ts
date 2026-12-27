@@ -7,8 +7,8 @@
  * port, a Centronics port, a TC8521 clock and a two-channel beeper.
  *
  * The port map and the paging model are from Amstrad's "I/O Specification for
- * Amstrad NC100" as reproduced on the retroisle NC technical pages; see
- * docs/machines/amstrad-nc.md for what is verified and what is not.
+ * Amstrad NC100" as reproduced on the retroisle NC technical pages, checked
+ * against what the A2 (UK) firmware does with each port.
  */
 
 /** Z80 clock. */

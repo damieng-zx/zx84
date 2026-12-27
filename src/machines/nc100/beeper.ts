@@ -11,6 +11,7 @@
  * that span, 0..1, ready for the mixer's level accumulator.
  */
 
+import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import { NC100_BEEPER_UNIT_SECONDS } from './constants.ts';
 
 class Tone {
@@ -24,6 +25,14 @@ class Tone {
     this.period = (this.period & 0x00ff) | ((v & 0x7f) << 8);
     this.off = (v & 0x80) !== 0;
     if (this.off) { this.level = 0; this.remaining = 0; }
+  }
+
+  saveState(w: StateWriter): void {
+    w.u16(this.period); w.bool(this.off); w.u8(this.level); w.f64(this.remaining);
+  }
+
+  loadState(r: StateReader): void {
+    this.period = r.u16(); this.off = r.bool(); this.level = r.u8() & 1; this.remaining = r.f64();
   }
 
   /** Run for `dt` T-states; returns the output integrated over them. */

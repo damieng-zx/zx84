@@ -182,25 +182,16 @@ export class Nc100Memory {
 
   // ── Snapshot state ─────────────────────────────────────────────────────
 
-  /** Internal RAM, the four paging ports and the card (not the ROM). */
+  /** Internal RAM and the four paging ports. The ROM is not state, and the card
+   *  is the machine's to save. */
   saveState(w: StateWriter): void {
     w.raw(this.ram);
     w.raw(this.ports);
-    w.bool(this.card !== null);
-    if (this.card) { w.bool(this.cardWriteProtected); w.bytes(this.card); }
   }
 
   loadState(r: StateReader): void {
     r.rawInto(this.ram);
     r.rawInto(this.ports);
-    if (r.bool()) {
-      const wp = r.bool();
-      this.card = r.bytes(NC100_CARD_MAX);
-      this.cardWriteProtected = wp;
-    } else {
-      this.card = null;
-      this.cardWriteProtected = false;
-    }
     this.applyAll();
   }
 }

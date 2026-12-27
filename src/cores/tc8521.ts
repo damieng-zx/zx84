@@ -21,8 +21,16 @@
  * 12, 1 … 11. The year is two digits, and February has 29 days only while the
  * leap-year counter is 0; the counter advances at each year rollover.
  *
- * Not modelled: the alarm comparison and output, the 1 Hz / 16 Hz pulse pins,
- * and the test register's effect. The registers all store and read back.
+ * The alarm fires when the clock reaches the minute, hour, day and weekday in
+ * the alarm registers, if the alarm is enabled in the mode register. A register
+ * left alone since the alarm registers were last cleared takes no part: the
+ * datasheet does not say so in words, but the Amstrad NC100's firmware depends on
+ * it, clearing them and then setting the day, hour and minute but never the
+ * weekday. The owner collects the event with `takeAlarm`.
+ *
+ * Not modelled: the 1 Hz / 16 Hz pulses the alarm pin can carry instead, how long
+ * the pin stays low, and the test register's effect. Those registers all store
+ * and read back.
  *
  * Time is fed in by the owner as seconds (`advance`) — the chip's own
  * 32.768 kHz crystal is the owner's wall-clock or emulated frame time.
@@ -35,8 +43,15 @@
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
 const MODE_TIMER_EN = 0x08;
+const MODE_ALARM_EN = 0x04;
 const RESET_DIVIDER = 0x02;
 const RESET_ALARM = 0x01;
+
+/** Alarm fields that have been written since the alarm registers were cleared. */
+const ALARM_MIN = 0x01;
+const ALARM_HOUR = 0x02;
+const ALARM_WEEKDAY = 0x04;
+const ALARM_DAY = 0x08;
 
 /** Days in each month of a non-leap year. */
 const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -53,9 +68,11 @@ export class Tc8521 {
   private leap = 0;        // 0–3; 0 = this year is a leap year
 
   private alarmMin = 0;
-  private alarmHour = 0;   // as written (digits), not normalised
+  private alarmHour = 0;
   private alarmWeekday = 0;
   private alarmDay = 0;
+  private alarmFields = 0;
+  private alarmHit = false;
   private hour24 = true;
 
   private mode = 0;
@@ -73,7 +90,8 @@ export class Tc8521 {
   reset(): void {
     this.sec = this.min = this.hour = this.weekday = 0;
     this.day = 1; this.month = 1; this.year = 0; this.leap = 0;
-    this.alarmMin = this.alarmHour = this.alarmWeekday = this.alarmDay = 0;
+    this.clearAlarm();
+    this.alarmHit = false;
     this.hour24 = true;
     this.mode = 0;
     this.test = 0;
@@ -112,6 +130,28 @@ export class Tc8521 {
     }
   }
 
+  private clearAlarm(): void {
+    this.alarmMin = this.alarmHour = this.alarmWeekday = this.alarmDay = 0;
+    this.alarmFields = 0;
+  }
+
+  /** The clock is at the time in the alarm registers. */
+  private get atAlarm(): boolean {
+    const f = this.alarmFields;
+    return f !== 0
+      && ((f & ALARM_MIN) === 0 || this.min === this.alarmMin)
+      && ((f & ALARM_HOUR) === 0 || this.hour === this.alarmHour)
+      && ((f & ALARM_WEEKDAY) === 0 || this.weekday === this.alarmWeekday)
+      && ((f & ALARM_DAY) === 0 || this.day === this.alarmDay);
+  }
+
+  /** Whether the alarm has gone off since last asked. */
+  takeAlarm(): boolean {
+    const hit = this.alarmHit;
+    this.alarmHit = false;
+    return hit;
+  }
+
   private daysInMonth(): number {
     if (this.month === 2 && this.leap === 0) return 29;
     return MONTH_DAYS[(this.month - 1) % 12];
@@ -120,6 +160,11 @@ export class Tc8521 {
   private tickSecond(): void {
     if (++this.sec < 60) return;
     this.sec = 0;
+    this.tickMinute();
+    if ((this.mode & MODE_ALARM_EN) !== 0 && this.atAlarm) this.alarmHit = true;
+  }
+
+  private tickMinute(): void {
     if (++this.min < 60) return;
     this.min = 0;
     if (++this.hour < 24) return;
@@ -144,7 +189,8 @@ export class Tc8521 {
   }
 
   private hourFromRegs(units: number, tens: number): number {
-    if (this.hour24) return Math.min(23, (tens & 3) * 10 + units);
+    // Not held to 23: the two digits are written one at a time, in either order.
+    if (this.hour24) return (tens & 3) * 10 + units;
     const h12 = (tens & 1) * 10 + units;
     return (h12 % 12) + ((tens & 2) ? 12 : 0);
   }
@@ -206,9 +252,7 @@ export class Tc8521 {
     if (addr === 0x0F) {
       this.resetReg = value;
       if (value & RESET_DIVIDER) this.frac = 0;
-      if (value & RESET_ALARM) {
-        this.alarmMin = this.alarmHour = this.alarmWeekday = this.alarmDay = 0;
-      }
+      if (value & RESET_ALARM) this.clearAlarm();
       return;
     }
     switch (this.mode & 3) {
@@ -245,6 +289,9 @@ export class Tc8521 {
   }
 
   private writeAlarm(a: number, v: number): void {
+    if (a >= 2 && a <= 8) {
+      this.alarmFields |= a <= 3 ? ALARM_MIN : a <= 5 ? ALARM_HOUR : a === 6 ? ALARM_WEEKDAY : ALARM_DAY;
+    }
     switch (a) {
       case 2: this.alarmMin = Math.floor(this.alarmMin / 10) * 10 + v % 10; break;
       case 3: this.alarmMin = (v & 7) * 10 + this.alarmMin % 10; break;
@@ -268,6 +315,7 @@ export class Tc8521 {
     w.u8(this.mode); w.u8(this.test); w.u8(this.resetReg);
     w.raw(this.ram);
     w.f64(this.frac);
+    w.u8(this.alarmFields); w.bool(this.alarmHit);
   }
 
   loadState(r: StateSource): void {
@@ -279,5 +327,6 @@ export class Tc8521 {
     this.mode = r.u8(); this.test = r.u8(); this.resetReg = r.u8();
     r.rawInto(this.ram);
     this.frac = r.f64();
+    this.alarmFields = r.u8(); this.alarmHit = r.bool();
   }
 }

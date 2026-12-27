@@ -185,6 +185,8 @@ const CONTRIBUTIONS = {
   nc100: {
     HardwareSection: lazy(() =>
       import('@/machines/nc100/ui/hardware-section.tsx').then(m => ({ default: m.Nc100HardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/nc100/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
   pcw: {
     HardwareSection: lazy(() =>

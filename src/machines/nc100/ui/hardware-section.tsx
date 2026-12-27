@@ -5,7 +5,8 @@
  * with Eject, and can be saved back to a file with whatever the Notepad has
  * written to it. "Clear memory" wipes the RAM, as taking the batteries out
  * would. The card and RAM persist across reloads on their own (the machine
- * hands them to the host); nothing here has to.
+ * hands them to the host); nothing here has to. "On/Off" is the Notepad's own
+ * power button.
  */
 
 import { createSignal, onCleanup, onMount, Show } from 'solid-js';
@@ -94,6 +95,12 @@ export function Nc100HardwareSection() {
         </div>
       </Show>
       <div class="multiface-row">
+        <button
+          title="Press the Notepad's On/Off button. It carries on where it was when you switch it back on"
+          onClick={() => activeNc100()?.pressPower()}
+        >
+          On/Off
+        </button>
         <button
           title="Wipe the battery-backed RAM and restart, as taking out the batteries would"
           onClick={clearMemory}

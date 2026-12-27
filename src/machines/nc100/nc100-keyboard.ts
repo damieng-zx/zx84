@@ -5,22 +5,149 @@
  * one of the ten bytes (active high). Reading B9h acknowledges the key-scan
  * interrupt; that is the I/O decode's business, not this class's.
  *
- * Which physical key owns which bit is not yet established: the I/O
- * specification gives the bytes but not the layout. Until the layout is read
- * out of the firmware's own key table, `handleKeyEvent` claims no host key and
- * the bytes can only be driven with {@link press}.
+ * The layout below was read out of the A2 (UK) firmware. Its scan routine turns
+ * a byte and bit into a key number, 1 to 64, that runs along the keyboard from
+ * Stop at the top left to the cursor keys at the bottom right; pressing each in
+ * turn and watching what the firmware's key reader returned gave the legends.
+ *
+ * The four coloured keys the firmware's menus ask for are Function (yellow), ←
+ * (red), → (green) and ↓ (blue).
+ *
+ * Host keys that print are routed by the character they produce, so a PC user of
+ * any layout gets the character they typed: while such a key is held the
+ * Notepad's Shift follows what the character needs. Letters keep the host's own
+ * Shift. With Control, Function or Symbol held the key goes by position instead,
+ * since those pick a command by its key.
+ *
+ * The firmware takes one new key from each scan and loses any other that arrived
+ * with it. Fingers are never that close together but a frame's worth of host
+ * events can be, so those go into the matrix one key per scan, in order. A key
+ * that comes up and goes down again is held back until a scan has seen it up.
  */
+
+import type { HostKeyEvent } from '@/machines/machine.ts';
 
 export const NC100_KEY_ROWS = 10;
 
+/** [byte, bit] in the ten key bytes. */
+export type Nc100Cell = readonly [row: number, bit: number];
+
+/** Every key by its legend. */
+export const NC100_KEYS = {
+  Stop: [1, 2],
+  1: [2, 2], 2: [3, 1], 3: [3, 0], 4: [4, 0], 5: [1, 6], 6: [6, 0],
+  7: [7, 1], 8: [8, 0], 9: [9, 1], 0: [9, 0], '-': [8, 1], '=': [7, 0],
+  DelRight: [6, 2], DelLeft: [9, 2],
+  Tab: [2, 3],
+  Q: [3, 2], W: [3, 3], E: [3, 4], R: [4, 6], T: [5, 4], Y: [5, 5],
+  U: [7, 5], I: [8, 5], O: [9, 6], P: [9, 3], '[': [8, 3], ']': [8, 2],
+  Return: [0, 4], CapsLock: [2, 0],
+  A: [4, 4], S: [3, 6], D: [3, 7], F: [4, 7], G: [5, 6], H: [6, 6],
+  J: [8, 6], K: [7, 7], L: [9, 5], ';': [9, 4], "'": [8, 4], '#': [6, 4],
+  ShiftLeft: [0, 0],
+  Z: [4, 2], X: [4, 3], C: [5, 7], V: [5, 3], B: [5, 2], N: [6, 7], M: [7, 6],
+  ',': [8, 7], '.': [9, 7], '/': [6, 5],
+  ShiftRight: [0, 1],
+  Up: [7, 3],
+  Function: [1, 0], Control: [1, 1], Symbol: [2, 1], Space: [1, 3], '\\': [7, 2],
+  Menu: [7, 4], Left: [0, 3], Right: [6, 3], Down: [6, 1],
+} as const satisfies Readonly<Record<string, Nc100Cell>>;
+
+const K = NC100_KEYS;
+
+/** Host key → cell by position, on a PC's own layout. */
+const CODE_CELLS: Readonly<Record<string, Nc100Cell>> = (() => {
+  const map: Record<string, Nc100Cell> = {
+    Escape: K.Stop,
+    Minus: K['-'], Equal: K['='], Backspace: K.DelLeft, Delete: K.DelRight,
+    Tab: K.Tab, BracketLeft: K['['], BracketRight: K[']'],
+    Enter: K.Return, NumpadEnter: K.Return, CapsLock: K.CapsLock,
+    Semicolon: K[';'], Quote: K["'"], Backslash: K['#'], IntlBackslash: K['\\'],
+    Comma: K[','], Period: K['.'], Slash: K['/'], Space: K.Space,
+    ShiftLeft: K.ShiftLeft, ShiftRight: K.ShiftRight,
+    ControlLeft: K.Control, ControlRight: K.Control,
+    AltLeft: K.Function, AltRight: K.Symbol,
+    // Alt belongs to the browser or the desktop in some combinations, so
+    // Function and Symbol are on function keys too.
+    F1: K.Function, F2: K.Symbol,
+    F10: K.Menu, ContextMenu: K.Menu,
+    ArrowUp: K.Up, ArrowDown: K.Down, ArrowLeft: K.Left, ArrowRight: K.Right,
+  };
+  for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') map[`Key${c}`] = K[c as keyof typeof K];
+  for (const c of '0123456789') map[`Digit${c}`] = map[`Numpad${c}`] = K[c as unknown as keyof typeof K];
+  return map;
+})();
+
+interface CharKey { readonly cell: Nc100Cell; readonly shift: boolean }
+
+/** Printable character → the key that types it. */
+export const NC100_CHAR_KEYS: Readonly<Record<string, CharKey>> = (() => {
+  const map: Record<string, CharKey> = { ' ': { cell: K.Space, shift: false }, '\n': { cell: K.Return, shift: false } };
+  const plain = "1234567890-=[];'#,./\\";
+  const shifted = '!"£$%^&*()_+{}:@~<>?|';
+  for (let i = 0; i < plain.length; i++) {
+    const cell = K[plain[i] as keyof typeof K];
+    map[plain[i]] = { cell, shift: false };
+    map[shifted[i]] = { cell, shift: true };
+  }
+  for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+    const cell = K[c as keyof typeof K];
+    map[c] = { cell, shift: true };
+    map[c.toLowerCase()] = { cell, shift: false };
+  }
+  return map;
+})();
+
+const isCommand = (cell: Nc100Cell): boolean =>
+  cell === K.Control || cell === K.Function || cell === K.Symbol;
+
+/** One held host key: its cell, and whether it forces Shift on or off. */
+interface HeldKey { readonly cell: Nc100Cell; readonly shift: boolean | null }
+
+/** A change waiting for the matrix. `down` is the cell it presses, if any;
+ *  `apply` returns true if it puts a new key down. */
+interface Change { readonly down: Nc100Cell | null; readonly apply: () => boolean }
+
+/** Scans a new key is held for when nothing reads the matrix. */
+const UNREAD_SCANS = 5;
+
 export class Nc100Keyboard {
+  /** Press counts per cell: two host keys can hold one of the Notepad's. */
+  private readonly counts = new Uint8Array(NC100_KEY_ROWS * 8);
   private readonly rows = new Uint8Array(NC100_KEY_ROWS);
+  private readonly held = new Map<string, HeldKey>();
+  private forceOn = 0;
+  private forceOff = 0;
+  /** Host key changes waiting for the matrix. */
+  private readonly queue: Change[] = [];
+  /** Cells that have come up since the matrix was last read, a byte per row. */
+  private readonly lifted = new Uint8Array(NC100_KEY_ROWS);
+  /** Something is in the matrix that a program has to read before the next change. */
+  private unread = false;
+  private unreadScans = 0;
 
   /** Key byte `row` (0-9), as read from port B0h + row. */
-  read(row: number): number { return this.rows[row]; }
+  read(row: number): number {
+    const value = this.rows[row];
+    if (row !== 0) return value;
+    // A character key says what Shift has to be while it is down.
+    if (this.forceOn > 0) return (value & 0x03) !== 0 ? value : value | 0x01;
+    return this.forceOff > 0 ? value & ~0x03 : value;
+  }
 
-  press(row: number, bit: number): void { this.rows[row] |= 1 << bit; }
-  release(row: number, bit: number): void { this.rows[row] &= ~(1 << bit); }
+  press(row: number, bit: number): void {
+    this.counts[row * 8 + bit]++;
+    this.rows[row] |= 1 << bit;
+  }
+
+  release(row: number, bit: number): void {
+    const i = row * 8 + bit;
+    if (this.counts[i] > 0) this.counts[i]--;
+    if (this.counts[i] === 0) {
+      this.lifted[row] |= this.rows[row] & (1 << bit);
+      this.rows[row] &= ~(1 << bit);
+    }
+  }
 
   /** Any key is down. */
   get anyDown(): boolean {
@@ -28,8 +155,114 @@ export class Nc100Keyboard {
     return false;
   }
 
-  reset(): void { this.rows.fill(0); }
+  reset(): void {
+    this.counts.fill(0);
+    this.rows.fill(0);
+    this.held.clear();
+    this.forceOn = this.forceOff = 0;
+    this.queue.length = 0;
+    this.lifted.fill(0);
+    this.unread = false;
+  }
+
+  /** The program has read the whole matrix. */
+  matrixRead(): void {
+    this.unread = false;
+    this.lifted.fill(0);
+    this.drain();
+  }
+
+  /** The gate array has scanned the keys again. */
+  scan(): void {
+    if (this.unread && ++this.unreadScans >= UNREAD_SCANS) this.matrixRead();
+  }
+
+  private enqueue(down: Nc100Cell | null, apply: () => boolean): void {
+    this.queue.push({ down, apply });
+    this.drain();
+  }
+
+  private drain(): void {
+    while (!this.unread && this.queue.length > 0) {
+      const { down, apply } = this.queue[0];
+      this.unreadScans = 0;
+      if (down !== null && (this.lifted[down[0]] & (1 << down[1])) !== 0) {
+        this.unread = true;                            // let a scan see it up first
+        return;
+      }
+      this.queue.shift();
+      this.unread = apply();
+    }
+  }
+
+  private hold(id: string, key: HeldKey): void {
+    if (this.held.has(id)) return;                     // auto-repeat: already down
+    this.held.set(id, key);
+    // A Shift this key brings with it is a new key too, and has to come first.
+    if (key.shift === true) {
+      this.enqueue(null, () => {
+        const alreadyDown = (this.read(0) & 0x03) !== 0;
+        this.forceOn++;
+        return !alreadyDown;
+      });
+    }
+    this.enqueue(key.cell, () => {
+      if (key.shift === false) this.forceOff++;
+      this.press(key.cell[0], key.cell[1]);
+      return true;
+    });
+  }
+
+  private letGo(id: string): boolean {
+    const key = this.held.get(id);
+    if (key === undefined) return false;
+    this.held.delete(id);
+    this.enqueue(null, () => {
+      this.release(key.cell[0], key.cell[1]);
+      if (key.shift === true) this.forceOn--;
+      else if (key.shift === false) this.forceOff--;
+      return false;
+    });
+    return true;
+  }
+
+  private get commandHeld(): boolean {
+    for (const key of this.held.values()) if (isCommand(key.cell)) return true;
+    return false;
+  }
 
   /** Map a host key onto the matrix; false = not a key this keyboard has. */
-  handleKeyEvent(_code: string, _down: boolean): boolean { return false; }
+  handleEvent(e: HostKeyEvent, down: boolean): boolean {
+    if (!down) return this.letGo(e.code);
+    const byPosition = CODE_CELLS[e.code] as Nc100Cell | undefined;
+    const isLetter = /^[A-Za-z]$/.test(e.key);
+    if (e.key.length === 1 && !this.commandHeld) {
+      const typed = NC100_CHAR_KEYS[e.key] as CharKey | undefined;
+      if (typed) {
+        // The Notepad has a Caps Lock of its own, so a letter leaves Shift to the host's.
+        this.hold(e.code, { cell: typed.cell, shift: isLetter ? null : typed.shift });
+        return true;
+      }
+    }
+    if (byPosition === undefined) return false;
+    this.hold(e.code, { cell: byPosition, shift: null });
+    return true;
+  }
+
+  /** Press the key that types `ch`; false when the keyboard cannot type it. */
+  charDown(ch: string): boolean {
+    const typed = NC100_CHAR_KEYS[ch] as CharKey | undefined;
+    if (!typed) return false;
+    this.hold(`char:${ch}`, typed);
+    return true;
+  }
+
+  /** Press or release one key by its cell, as the on-screen keyboard does. */
+  setCell(cell: Nc100Cell, down: boolean): void {
+    const id = `cell:${cell[0]},${cell[1]}`;
+    if (down) this.hold(id, { cell, shift: null });
+    else this.letGo(id);
+  }
+
+  charUp(ch: string): void { this.letGo(`char:${ch}`); }
 }

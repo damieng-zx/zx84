@@ -9,13 +9,12 @@
  * mask (port 60h, 1 = enabled). The key-scan and printer-ACK sources are
  * latched here; the two UART sources follow the USART's own RxRDY and TxRDY
  * pins. The status register (90h) reports the active sources — see
- * {@link readStatus} for the polarity caveat. Reading the last key byte (B9h)
+ * {@link readStatus}. Reading the last key byte (B9h)
  * acknowledges key-scan; writing 0 to a latched bit of 90h clears it.
  *
- * Unverified against hardware: the status register's polarity (the
- * specification's summary says a source reads 0 while active), the bits above
- * the four sources, and the idle state of the card-status byte. Each is a single
- * expression below.
+ * The firmware's interrupt handler branches on a 0 in the status register, which
+ * settles its polarity. Unverified against hardware: what the bits above the four
+ * sources read, which the firmware never looks at.
  */
 
 import type { I8251 } from '@/cores/i8251.ts';
@@ -38,8 +37,8 @@ export class Nc100Asic {
   irqMask = 0;
   /** Port 20h: card wait states. */
   cardWait = 1;
-  /** Port 30h as written. */
-  control = 0;
+  /** Port 30h as written; every bit is 1 after a reset. */
+  control = 0xff;
   /** Port 40h: the byte latched for the Centronics port. */
   parallelData = 0;
   /** The CPU's T-state at which the next key scan completes. */
@@ -64,7 +63,8 @@ export class Nc100Asic {
     this.displayPort = 0;
     this.irqMask = 0;
     this.cardWait = 1;
-    this.control = 0;
+    this.control = 0xff;                               // not a strobe: nothing is printed
+    this.uart.rxBitCycles = this.uart.txBitCycles = this.uartBitCycles;
     this.parallelData = 0;
     this.latch = 0;
     this.poweredOff = false;
@@ -84,7 +84,7 @@ export class Nc100Asic {
   /** The /INT line: any enabled source active. */
   get irqLine(): boolean { return (this.active & this.irqMask) !== 0; }
 
-  /** Port 90h read. The specification's summary has an active source reading 0. */
+  /** Port 90h read: an active source reads 0. */
   readStatus(): number { return ~this.active & 0x0f; }
 
   /** Port 90h write: writing 0 to a latched source's bit clears it. */
@@ -152,7 +152,7 @@ export class Nc100Asic {
     w.u8(this.parallelData); w.u8(this.latch); w.bool(this.poweredOff);
     w.f64(this.nextScanT);
     w.bool(this.lithiumLow); w.bool(this.alkalineLow); w.bool(this.cardBatteryLow);
-    for (const t of [this.beeper.a, this.beeper.b]) { w.u16(t.period); w.bool(t.off); }
+    for (const t of [this.beeper.a, this.beeper.b]) t.saveState(w);
   }
 
   loadState(r: StateReader): void {
@@ -160,7 +160,7 @@ export class Nc100Asic {
     this.parallelData = r.u8(); this.latch = r.u8(); this.poweredOff = r.bool();
     this.nextScanT = r.f64();
     this.lithiumLow = r.bool(); this.alkalineLow = r.bool(); this.cardBatteryLow = r.bool();
-    for (const t of [this.beeper.a, this.beeper.b]) { t.period = r.u16(); t.off = r.bool(); }
+    for (const t of [this.beeper.a, this.beeper.b]) t.loadState(r);
     this.uart.rxBitCycles = this.uart.txBitCycles = this.uartBitCycles;
   }
 }

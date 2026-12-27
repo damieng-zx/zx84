@@ -2,11 +2,33 @@
  * Nc100FrameProbe — the status bar's view of the NC100.
  */
 
-import type { FrameIndicators, FrameProbe } from '@/machines/machine.ts';
+import type { FrameIndicators, FrameProbe, TranscribeDriver } from '@/machines/machine.ts';
+import type { OcrGridName } from '@/ocr/ocr.ts';
 import type { Nc100Machine } from '../nc100-machine.ts';
 
+/** TEXT-overlay driver. The screen is read afresh from RAM each time, so the
+ *  flag only records whether the picture has to be put back. */
+class Nc100TranscribeDriver implements TranscribeDriver {
+  private on = false;
+  constructor(private readonly m: Nc100Machine) {}
+
+  get active(): boolean { return this.on; }
+  activate(): void { this.on = true; }
+
+  deactivate(): void {
+    this.on = false;
+    this.m.drawScreen();
+  }
+
+  run(): { text: string; html: string; grid: OcrGridName } { return this.m.transcribe(); }
+}
+
 export class Nc100FrameProbe implements FrameProbe {
-  constructor(private readonly machine: Nc100Machine) {}
+  readonly transcribe: Nc100TranscribeDriver;
+
+  constructor(private readonly machine: Nc100Machine) {
+    this.transcribe = new Nc100TranscribeDriver(machine);
+  }
 
   /** Pure read — overwrite every channel this machine owns, allocating nothing. */
   sample(out: FrameIndicators): void {

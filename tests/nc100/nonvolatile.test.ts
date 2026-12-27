@@ -118,9 +118,9 @@ describe('NC100 card insertion', () => {
 });
 
 describe('NC100 media service', () => {
-  it('offers card images', () => {
+  it('offers card images and its own snapshots', () => {
     const exts = build().services.media.accepts().map(t => t.ext);
-    expect(exts).toEqual(['.card', '.crd']);
+    expect(exts).toEqual(['.card', '.crd', '.nc100state']);
   });
 
   it('mounts a .card or .crd into the slot and says it is a card', async () => {
