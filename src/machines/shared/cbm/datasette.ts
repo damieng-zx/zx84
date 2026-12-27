@@ -29,6 +29,11 @@ export const TURBO_TAPE_READS = 10;
  *  Olympics) time it, to catch a copy on a longer tape: from the last block
  *  it has to take between about 4 and 21 seconds. */
 export const TAPE_LEADER_S = 5;
+/** Seconds the tape runs on after the motor is switched off: the motor and its
+ *  flywheel cannot stop at once. An estimate, not a measured figure. What
+ *  depends on it is that a short cut goes unnoticed: Robozone's music turns
+ *  the motor off for 1.2 ms in every frame while the game loads. */
+export const MOTOR_RUN_ON_S = 0.03;
 
 /** The machine's own board, as the Datasette sees it. */
 export interface CbmDatasetteBoard {
@@ -70,6 +75,9 @@ export class CbmDatasette {
   private tapeLastT = 0;
   private prevEar: number = 0;
   private motorWasOn = false;
+  /** The motor is off but the tape still moves: the cycle it stops at (0 =
+   *  not so). */
+  private stopsAt = 0;
   private autoPlayArmed = false;
   private recordedAtFrame = 0;
   /** The recording has run out and PLAY is still down: cycles of leader left
@@ -97,6 +105,7 @@ export class CbmDatasette {
    *  the deck runs only while the motor is on. */
   transportChanged(now: number): void {
     this.leaderLeft = 0;
+    this.stopsAt = 0;
     this.motorWasOn = this.board.motor();
     this.tapeLastT = now;
     this.prevEar = this.tape.earBit;
@@ -111,8 +120,14 @@ export class CbmDatasette {
     if (motor !== this.motorWasOn) {
       this.motorWasOn = motor;
       if (this.tape.loaded && this.tape.playing) {
-        if (motor) this.tapeLastT = now;
-        this.tape.paused = !motor;
+        if (!motor) {
+          if (!this.tape.paused) this.stopsAt = now + MOTOR_RUN_ON_S * this.clockHz;
+        } else if (this.stopsAt > 0) {
+          this.stopsAt = 0;                 // back on before the tape stopped
+        } else {
+          this.tapeLastT = now;
+          this.tape.paused = false;
+        }
       }
     }
     if (motor) this.recorder.observe(this.board.cassetteWrite() ? 1 : 0, now);
@@ -134,6 +149,10 @@ export class CbmDatasette {
     if (ear !== this.prevEar) {
       this.prevEar = ear;
       this.board.read(ear);
+    }
+    if (this.stopsAt > 0 && now >= this.stopsAt) {
+      this.stopsAt = 0;
+      if (tape.playing) tape.paused = true;
     }
   }
 
@@ -188,7 +207,10 @@ export class CbmDatasette {
 
   /** The driver clock re-anchored at `now` (a seek, a debugger stop): the
    *  deck advances from here. */
-  syncClock(now: number): void { this.tapeLastT = now; }
+  syncClock(now: number): void {
+    if (this.stopsAt > 0) this.stopsAt += now - this.tapeLastT;
+    this.tapeLastT = now;
+  }
 
   /** A reset: an empty recorder, the motor line dropped, a mounted tape
    *  paused, the turbo off. */
@@ -196,6 +218,7 @@ export class CbmDatasette {
     this.recorder.reset();
     this.recordedAtFrame = 0;
     this.motorWasOn = false;
+    this.stopsAt = 0;
     if (this.tape.loaded) this.tape.paused = true;
     this._turboActive = false;
     this.cooldown = 0;
@@ -206,6 +229,8 @@ export class CbmDatasette {
    *  first step after the load advances the deck from here. */
   resync(now: number): void {
     this.motorWasOn = this.board.motor();
+    this.stopsAt = 0;
+    if (this.tape.playing && !this.motorWasOn) this.tape.paused = true;
     this._turboActive = false;
     this.cooldown = 0;
     this.tapeLastT = now;
