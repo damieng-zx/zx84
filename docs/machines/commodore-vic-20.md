@@ -61,7 +61,7 @@ Each ROM is a file of its own on the ROM host and has its own socket in the ROM 
 | Peripheral | Type | Models | Status | Notes |
 | --- | --- | --- | --- | --- |
 | Expansion RAM | Memory | all | ✅ | Hardware pane: Unexpanded, 3K, 8K, 16K, 24K, 3K + 24K, and RAM at BLK5. A power cycle. Dropping a program fits the RAM its load address asks for |
-| Datasette | Tape | all | ✅ | The shared Commodore deck: a mounted tape counts as PLAY, which comes up by itself 5 s after the tape runs out, the motor moves it, auto-PLAY when PRESS PLAY ON TAPE polls, turbo while the KERNAL reads or writes. An empty deck is RECORD + PLAY, so SAVE just works and the result can be downloaded as a VIC-20 `.tap` |
+| Datasette | Tape | all | ✅ | The shared Commodore deck: a mounted tape counts as PLAY, which comes up by itself 5 s after the tape runs out, the motor moves it (and the tape runs on for about 30 ms, an estimate, after it is switched off), auto-PLAY when PRESS PLAY ON TAPE polls, turbo while the KERNAL reads or writes. An empty deck is RECORD + PLAY, so SAVE just works and the result can be downloaded as a VIC-20 `.tap` |
 | Commodore 1541 / 1541-II / 1571 / 1581 | Disk | all | ✅ | The C64's drive-level drives, shared (`shared/cbm/`): up to four, devices 8-11, on the serial bus (ATN from VIA 1 PA7, CLK/DATA through inverters from VIA 2 CA2/CB2, read back on VIA 1 PA0/PA1). Hardware pane checkbox, Drives pane models |
 | Cartridges | Expansion port | all | ✅ | ROM in BLK1-3 and BLK5, ahead of any RAM there; the KERNAL autostarts one with "A0CBM" at `$A004`. Plugging one in or out is a power cycle. Kept across a reload; carried by snapshots |
 | Paddles | Input | all | ◐ | Mouse pane: the mouse turns POT X/Y (`$9008`/`$9009`); the buttons are on the joystick left and right lines. Moving right lowers the value, as a paddle turned clockwise does (not checked against a real paddle) |
@@ -76,7 +76,7 @@ ZIP archives are unpacked; the first loadable entry is mounted, with a picker wh
 
 | Extension | Kind | Device | Load | Save | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `.tap` | Tape | Datasette | ✅ | ✅ | Commodore TAP v0/v1; pulses timed in the clock the header names (a VIC-20 tape's own, a C64 tape's own). Tapes made from a `.prg`/`.t64` use the VIC-20 KERNAL's own pulse lengths (TAP bytes $2C/$40/$54, against the C64's $30/$42/$56) |
+| `.tap` | Tape | Datasette | ✅ | ✅ | Commodore TAP v0/v1 (a v0 zero byte is 20,000 cycles of silence); pulses timed in the clock the header names (a VIC-20 tape's own, a C64 tape's own). Tapes made from a `.prg`/`.t64` use the VIC-20 KERNAL's own pulse lengths (TAP bytes $2C/$40/$54, against the C64's $30/$42/$56) |
 | `.prg` | Program | Memory + Datasette | ✅ | — | Put in memory as LOAD leaves it and RUN; also taped. One at `$A000` with "A0CBM" is a cartridge |
 | `.t64` | Program | Memory + Datasette | ✅ | — | Its first program, as `.prg` |
 | `.d64` `.g64` `.d71` `.d81` | Disk | Drive 8-11 | ✅ | ✅ | As on the C64 |

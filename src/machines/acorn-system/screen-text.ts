@@ -9,6 +9,7 @@
  */
 
 import { Saa5050, createSaa5050Cells, type Saa5050Cell } from '@/cores/saa5050.ts';
+import { saa5050Char } from '@/cores/saa5050-font.ts';
 import type { OcrResult } from '@/ocr/ocr.ts';
 import type { Crtc6845 } from '@/cores/crtc-6845.ts';
 import type { AcornSystemVduConfig } from './constants.ts';
@@ -24,9 +25,9 @@ function escape(ch: string): string {
 }
 
 /** The character a display byte shows, or a space for a control or mosaic byte. */
-function displayChar(byte: number): string {
+function displayChar(byte: number, teletext: boolean): string {
   const code = byte & 0x7F;
-  return code >= 0x20 && code < 0x7F ? String.fromCharCode(code) : ' ';
+  return code >= 0x20 && code < 0x7F ? (teletext ? saa5050Char(code) : String.fromCharCode(code)) : ' ';
 }
 
 export class AcornSystemScreenText {
@@ -56,7 +57,7 @@ export class AcornSystemScreenText {
       let text = '';
       let html = '';
       for (let c = 0; c < cols; c++) {
-        const ch = displayChar(this.rowChars[c]);
+        const ch = displayChar(this.rowChars[c], teletext);
         const i = row * cols + c;
         cells[i] = ch !== ' ';
         const fg = teletext ? COLOURS[this.cells[c].fg & 7] : '#ffffff';

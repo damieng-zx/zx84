@@ -7,8 +7,8 @@
  * clock of the machine it was made on (the header's platform and video
  * standard say which: a PAL C64 unless they say otherwise); a zero entry is
  * a duration too long for a byte. Version 0 leaves the length of a zero
- * unsaid (it is taken as the longest a byte can hold); version 1 follows it
- * with the exact length in cycles as a 24-bit little-endian number.
+ * unsaid, and a silence is a run of them (see `V0_ZERO_CYCLES`); version 1
+ * follows it with the exact length in cycles as a 24-bit little-endian number.
  *
  * Versions 0 and 1 count falling edge to falling edge — one full pulse. The
  * C16/Plus/4's KERNAL instead times both halves of every dipole separately
@@ -112,6 +112,12 @@ export function tapFormat(platform: number, video: number): TapFormat {
 export const C64_TAP_PAL: TapFormat = tapFormat(0, 0);
 /** A pulse this long (cycles) is silence on the tape: a block boundary. */
 const GAP_CYCLES = 20_000;
+/** What one version-0 zero stands for, in cycles. The format doesn't say, so
+ *  this is measured: of 121 titles dumped as both versions, the exact length
+ *  version 1 gives a silence divided by the zeros version 0 gives it has a
+ *  median of 20,000. A loader that works between two files needs that time:
+ *  Silent Service's misses its next header if the gap is shorter. */
+const V0_ZERO_CYCLES = 20_000;
 
 /** A KERNAL file found on the tape. */
 export interface C64TapeFile {
@@ -165,12 +171,18 @@ export function readC64TapEntries(data: Uint8Array): C64TapEntries {
   const end = Math.min(data.length, HEADER_SIZE + (declared >>> 0 || data.length));
   const out = new Uint32Array(end - HEADER_SIZE);
   let n = 0;
+  let inSilence = false;
   for (let i = HEADER_SIZE; i < end; i++) {
     const b = data[i];
-    if (b !== 0) { out[n++] = b * unit; continue; }
+    if (b !== 0) { out[n++] = b * unit; inSilence = false; continue; }
     if (version >= 1 && i + 3 < end) {
       out[n++] = (data[i + 1] | (data[i + 2] << 8) | (data[i + 3] << 16)) * exactScale;
       i += 3;
+    } else if (version === 0) {
+      // A run of zeros is one silence with no edges in it, so one pulse.
+      if (inSilence) out[n - 1] += V0_ZERO_CYCLES;
+      else out[n++] = V0_ZERO_CYCLES;
+      inSilence = true;
     } else {
       out[n++] = 256 * unit;
     }
