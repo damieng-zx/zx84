@@ -1,5 +1,7 @@
-/** A PCW's dark paper is the face of its own tube, so a flat panel has none. */
+/** The PCW and NC100 draw in the tints of their own screens, which a flat panel does not have. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { NC100_LCD_OFF } from '@/machines/nc100/constants.ts';
+import { Nc100Machine } from '@/machines/nc100/nc100-machine.ts';
 import { PcwMachine } from '@/machines/pcw/pcw-machine.ts';
 import { setMachine } from '@/shell/context.ts';
 import { applyDisplaySettings, applyScreenLook } from '@/shell/settings.ts';
@@ -47,5 +49,20 @@ describe('black on a flat panel', () => {
     s.setRenderer('canvas');
     applyDisplaySettings();
     expect(border()).toBe(GREEN_TUBE);
+  });
+});
+
+describe('white on a flat panel', () => {
+  it('replaces the NC100\'s grey-green while a panel is chosen, with the machine paused', () => {
+    const nc100 = new Nc100Machine('nc100');
+    setMachine(nc100);
+    applyDisplaySettings();
+    nc100.tick();
+    const corner = () => nc100.video.pixels[0];
+    expect(corner()).toBe(NC100_LCD_OFF);
+    choose('toshiba-t3200');
+    expect(corner()).toBe(0xFFFFFFFF);
+    choose('cub-1431');
+    expect(corner()).toBe(NC100_LCD_OFF);
   });
 });
