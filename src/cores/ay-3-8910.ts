@@ -456,6 +456,11 @@ export class AY3891x {
     return out;
   }
 
+  /** 'bandlimited': the channels after a clock `age` output samples ago. */
+  private stepChannels(age: number): void {
+    for (let ch = 0; ch < 3; ch++) this.channels.step(ch, this.getChannelOutput(ch), age);
+  }
+
   generateSample(): number {
     if (this.antialias === 'bandlimited') {
       this.cycleFrac += this.cyclesPerSample;
@@ -463,8 +468,11 @@ export class AY3891x {
         this.cycleFrac--;
         this.clock();
         // What is left of cycleFrac is how long ago this clock was.
-        this.out.stepMonoTo(this.output(), this.cycleFrac / this.cyclesPerSample);
+        const age = this.cycleFrac / this.cyclesPerSample;
+        this.out.stepMonoTo(this.output(), age);
+        if (this.channels.on) this.stepChannels(age);
       }
+      if (this.channels.on) this.channels.storeSteps(0, CHANNEL_LEVEL);
       return this.out.finishMono();
     }
 
@@ -501,8 +509,11 @@ export class AY3891x {
         this.cycleFrac--;
         this.clock();
         const o = this.outputStereo();
-        this.out.stepStereoTo(o.left, o.right, this.cycleFrac / this.cyclesPerSample);
+        const age = this.cycleFrac / this.cyclesPerSample;
+        this.out.stepStereoTo(o.left, o.right, age);
+        if (this.channels.on) this.stepChannels(age);
       }
+      if (this.channels.on) this.channels.storeSteps(0, CHANNEL_LEVEL);
       return this.out.finishStereo();
     }
 

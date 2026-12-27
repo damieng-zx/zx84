@@ -11,7 +11,8 @@ import type { ChannelTap } from '@/cores/channel-tap.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { Mos6581 } from '@/cores/mos6581.ts';
 import { SAA1099 } from '@/cores/saa1099.ts';
-import { Sn76489 } from '@/cores/sn76489.ts';
+import type { PsgAntialiasMode } from '@/cores/psg-output.ts';
+import { Sn76489, type Sn76489StereoMode } from '@/cores/sn76489.ts';
 import { Mockingboard } from '@/machines/apple2/peripherals/mockingboard.ts';
 import { Pokey } from '@/machines/atari/pokey.ts';
 import { einsteinDescriptor } from '@/machines/einstein/descriptor.ts';
@@ -26,23 +27,26 @@ const RATE = 48000;
 /** A chip playing something on every channel, and how to get its next sample. */
 interface Playing { channels: ChannelTap; next: () => number }
 
-function ay(antialias: 'none' | 'box' = 'none'): Playing {
+function ay(antialias: PsgAntialiasMode = 'none', path: 'stereo' | 'mono' = 'stereo'): Playing {
   const chip = new AY3891x(1773400, RATE, 'MONO');
   chip.dcBlocking = false;
   chip.antialias = antialias;
   // Tones on A and B, noise on C, all at different volumes.
   [[0, 0xFC], [1, 1], [2, 0x5F], [6, 9], [7, 0b011100], [8, 15], [9, 13], [10, 11]]
     .forEach(([r, v]) => chip.writeRegister(r, v));
-  return { channels: chip.channels, next: () => chip.generateSampleStereo().left };
+  return { channels: chip.channels, next: () => path === 'mono' ? chip.generateSample() : chip.generateSampleStereo().left };
 }
 
-function sn(antialias: 'none' | 'box'): Playing {
+function sn(antialias: PsgAntialiasMode, stereo: Sn76489StereoMode = 'MONO'): Playing {
   const chip = new Sn76489(4_000_000, RATE);
   chip.setDcBlocking(false);
   chip.antialias = antialias;
+  chip.setStereoMode(stereo);
   // Periods 0x0FE, 0x07F and 0x055 at attenuations 0, 2 and 4; white noise at 3.
   for (const b of [0x8E, 0x0F, 0x90, 0xAF, 0x07, 0xB2, 0xC5, 0x05, 0xD4, 0xE4, 0xF3]) chip.write(b);
-  return { channels: chip.channels, next: () => chip.generateSample() };
+  // The two sides of a stereo placement average to the mono mix.
+  const middle = () => { const { left, right } = chip.generateSampleStereo(); return (left + right) / 2; };
+  return { channels: chip.channels, next: () => stereo === 'MONO' ? chip.generateSample() : middle() };
 }
 
 function sid(): Playing {
@@ -105,12 +109,14 @@ function saa(): Playing {
 
 const CHIPS: Record<string, () => Playing> = {
   'AY-3-8910': () => ay(), 'AY-3-8910, box filter': () => ay('box'),
+  'AY-3-8910, band-limited': () => ay('bandlimited'), 'AY-3-8910, band-limited mono': () => ay('bandlimited', 'mono'),
   'SN76489': () => sn('none'), 'SN76489, box filter': () => sn('box'),
+  'SN76489, band-limited': () => sn('bandlimited'), 'SN76489, band-limited stereo': () => sn('bandlimited', 'ABC'),
   'SID': sid, 'TED': ted, 'VIC': vic, 'Dave': () => dave(), 'Dave as a DAC': () => dave(true), 'SCC': scc, 'SAA1099': saa,
 };
 
 /** The AY's three channels at half scale make a mono mix of a quarter each. */
-const MIX_SHARE: Record<string, number> = { 'AY-3-8910': 0.5, 'AY-3-8910, box filter': 0.5 };
+const mixShare = (name: string) => name.startsWith('AY-3-8910') ? 0.5 : 1;
 
 describe.each(Object.entries(CHIPS))('%s channels', (name, make) => {
   it('add up to the mix', () => {
@@ -121,7 +127,7 @@ describe.each(Object.entries(CHIPS))('%s channels', (name, make) => {
     for (let i = 0; i < 3000; i++) {
       heard.push(chip.next());
       chip.channels.read(levels, 0);
-      sums.push(levels.reduce((a, b) => a + b, 0) * (MIX_SHARE[name] ?? 1));
+      sums.push(levels.reduce((a, b) => a + b, 0) * mixShare(name));
     }
     expect(Math.max(...heard) - Math.min(...heard)).toBeGreaterThan(0.05);   // it is playing
     const worst = Math.max(...heard.map((v, i) => Math.abs(v - sums[i])));

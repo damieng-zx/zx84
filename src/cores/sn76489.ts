@@ -48,6 +48,9 @@ export interface StereoPsgSample {
 /** The chip's anti-aliasing strategy — see {@link PsgOutputStage.antialias}. */
 export type Sn76489AntialiasMode = PsgAntialiasMode;
 
+/** A channel's part of the mono mix of four. */
+const CHANNEL_SHARE = 0.25;
+
 /** Measured/logarithmic 2 dB attenuation steps, normalised to 1.0. */
 export const SN76489_VOLUME_TABLE = new Float64Array([
   1.000000, 0.794328, 0.630957, 0.501187,
@@ -219,9 +222,18 @@ export class Sn76489 {
     this.channels.weigh(1);
   }
 
+  /** 'bandlimited': the channels after a clock `age` output samples ago. */
+  private stepChannels(age: number): void {
+    if (!this.channels.on) return;
+    for (let channel = 0; channel < 3; channel++) this.channels.step(channel, this.toneLevel(channel), age);
+    this.channels.step(3, this.noiseLevel(), age);
+  }
+
   /** Each channel at its share of the mono mix. */
   private storeChannels(): void {
-    if (this.channels.on) this.channels.store(0, 0.25);
+    if (!this.channels.on) return;
+    if (this.antialias === 'bandlimited') this.channels.storeSteps(0, CHANNEL_SHARE);
+    else this.channels.store(0, CHANNEL_SHARE);
   }
 
   /**
@@ -256,8 +268,11 @@ export class Sn76489 {
     if (this.antialias === 'bandlimited') {
       for (let left = ticks - 1; left >= 0; left--) {
         this.advanceTicks(1);
-        this.out.stepMonoTo(this.rawSample(), (left + this.cycleFraction) / ticksPerSample);
+        const age = (left + this.cycleFraction) / ticksPerSample;
+        this.out.stepMonoTo(this.rawSample(), age);
+        this.stepChannels(age);
       }
+      this.storeChannels();
       return this.out.finishMono();
     }
 
@@ -304,8 +319,11 @@ export class Sn76489 {
       for (let left = ticks - 1; left >= 0; left--) {
         this.advanceTicks(1);
         this.rawStereo(mix);
-        this.out.stepStereoTo(mix.left, mix.right, (left + this.cycleFraction) / ticksPerSample);
+        const age = (left + this.cycleFraction) / ticksPerSample;
+        this.out.stepStereoTo(mix.left, mix.right, age);
+        this.stepChannels(age);
       }
+      this.storeChannels();
       return this.out.finishStereo();
     }
 
