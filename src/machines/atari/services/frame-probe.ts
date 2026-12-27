@@ -65,7 +65,7 @@ export class AtariFrameProbe implements FrameProbe {
     out.casBlock = casReads > 0 ? this.m.cassette.currentFile() : -1;
     out.tracingActive = this.m.traceActive;
 
-    const drives = this.m.services.disks.states;
+    const drives = this.m.drives.states;
     // The pane has four slots; the ones with no drive fitted read as absent.
     for (let slot = drives.length; slot < out.driveLed.length; slot++) {
       out.driveLed[slot] = -1;
@@ -97,10 +97,10 @@ export class AtariFrameProbe implements FrameProbe {
   }
 
   frameTick(_out: FrameIndicators): void {
-    this.m.services.disks.clearActivity();
+    this.m.drives.clearActivity();
   }
 
   diskImageForSlot(slot: number): DskImage | null {
-    return this.m.services.disks.diskImageForSlot(slot);
+    return this.m.drives.diskImageForSlot(slot);
   }
 }

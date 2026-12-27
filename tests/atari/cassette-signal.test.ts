@@ -342,7 +342,7 @@ const PAYLOAD = record(CAS_FULL, i => (i * 7 + 3));
  *  there. */
 function loaderMachine(code: number[], tape: Uint8Array): AtariMachine {
   const m = new AtariMachine('atari800', null);
-  m.services.tape.mount(tape, 'loader.cas');
+  m.services.tape!.mount(tape, 'loader.cas');
   m.setSpeedMultiplier(0);
   m.reset();
   for (let i = 0; i < code.length; i++) m.memory.writeByte(0x0600 + i, code[i]);
@@ -561,14 +561,14 @@ function cloadBitByBit(loader: AtariMachine): void {
     for (let f = 0; f < 30; f++) saver.tick();
     type(saver, '\n'); // "press RECORD and PLAY, then RETURN"
     for (let f = 0; f < 3000 && rows(saver).at(-1) !== 'READY'; f++) saver.tick();
-    const tape = saver.services.tape.recordedBytes();
+    const tape = saver.services.tape!.recordedBytes();
     expect(tape).not.toBeNull();
 
     loader.sio.cassetteFastPath = false;
     let fastReads = 0;
     const handle = loader.sio.handle.bind(loader.sio);
     loader.sio.handle = () => { fastReads++; handle(); };
-    loader.services.tape.mount(tape!.data, tape!.filename);
+    loader.services.tape!.mount(tape!.data, tape!.filename);
     type(loader, 'CLOAD\n');
     for (let f = 0; f < 30; f++) loader.tick();
     type(loader, '\n'); // "press PLAY, then RETURN"

@@ -76,8 +76,9 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   atari800xl: 'Atari 800XL',
   atari1200xl: 'Atari 1200XL',
   atari65xe: 'Atari 65XE',
-  atari800xe: 'Atari 800XE',
   atari130xe: 'Atari 130XE',
+  atari800xe: 'Atari 800XE',
+  atari5200: 'Atari 5200',
   c64: 'Commodore 64',
   vic20: 'Commodore VIC-20',
   c128: 'Commodore 128',
@@ -139,8 +140,8 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   atari800xl: ['uk', 'us'],
   atari1200xl: ['uk', 'us'],
   atari65xe: ['uk', 'us'],
-  atari800xe: ['uk', 'us'],
   atari130xe: ['uk', 'us'],
+  atari800xe: ['uk', 'us'],
   c64: ['uk', 'us'],
   dragon32: ['uk', 'us'],
   dragon64: ['uk', 'us'],
@@ -154,7 +155,7 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
 /** Models whose locale variants are TV standards rather than languages. */
 const TV_STANDARD_MODELS: ReadonlySet<MachineModel> = new Set<MachineModel>([
   'atari400', 'atari800', 'atari600xl', 'atari800xl', 'atari1200xl',
-  'atari65xe', 'atari800xe', 'atari130xe', 'c64', 'vic20', 'c128', 'ts2068', 'plus4', 'c16',
+  'atari65xe', 'atari130xe', 'atari800xe', 'c64', 'vic20', 'c128', 'ts2068', 'plus4', 'c16',
   'dragon32', 'dragon64',
 ]);
 const TV_STANDARD_LABELS: Partial<Record<MachineLocale, string>> = { uk: 'PAL', us: 'NTSC' };
@@ -258,8 +259,9 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('atari800xl'),
       modelEntry('atari1200xl'),
       modelEntry('atari65xe'),
-      modelEntry('atari800xe'),
       modelEntry('atari130xe'),
+      modelEntry('atari800xe'),
+      modelEntry('atari5200'),
     ],
   },
   {

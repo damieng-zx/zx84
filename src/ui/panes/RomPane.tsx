@@ -4,7 +4,7 @@ import {
   setSystemRom, resetSystemRom, setSystemRomPage, resetSystemRomPage,
   setSidewaysRom, resetSidewaysRom,
 } from '@/shell/rom.ts';
-import { loadFile, ejectCartridge } from '@/shell/media.ts';
+import { cartridgeExtensions, loadFile, ejectCartridge } from '@/shell/media.ts';
 import { romSlots, sidewaysRomSlots, cartridgeName } from '@/state/machine-state.ts';
 import { machineCaps } from '@/state/machine-caps.ts';
 import type { RomPage } from '@/managers/rom-manager.ts';
@@ -89,7 +89,7 @@ export function RomPane(): JSX.Element {
   }
 
   async function insertCartridge(): Promise<void> {
-    const results = await openFile({ id: 'zx84-cartridge', extensions: ['.rom', '.cpr', '.crt', '.dck', '.zip'] });
+    const results = await openFile({ id: 'zx84-cartridge', extensions: cartridgeExtensions() });
     if (!results) return;
     await loadFile(results[0].data, results[0].name);   // routes .rom/.cpr/.dck → cartridge
   }

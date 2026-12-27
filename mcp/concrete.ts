@@ -13,6 +13,7 @@
 import type { Spectrum } from '../src/machines/spectrum/spectrum.ts';
 import type { CpcMachine } from '../src/machines/cpc/cpc-machine.ts';
 import type { AtariMachine } from '../src/machines/atari/atari-machine.ts';
+import type { AtariFirmware } from '../src/machines/atari/models.ts';
 import type { MsxMachine } from '../src/machines/msx/msx-machine.ts';
 import type { EinsteinMachine } from '../src/machines/einstein/einstein-machine.ts';
 import type { SamCoupeMachine } from '../src/machines/sam-coupe/sam-coupe.ts';
@@ -125,6 +126,11 @@ let diskRealTiming = false;
 export function mcpDiskRealTiming(): boolean { return diskRealTiming; }
 export function setMcpDiskRealTiming(on: boolean): void { diskRealTiming = on; }
 
+/** Whose firmware the active Atari runs. */
+export function atariFirmwareSet(): AtariFirmware | undefined {
+  return activeAtari()?.firmware;
+}
+
 export function atariVbxe(): 'none' | 'd640' | 'd740' {
   const base = activeAtari()?.vbxe?.base;
   return base === 0xd640 ? 'd640' : base === 0xd740 ? 'd740' : 'none';
@@ -188,6 +194,7 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
       if (key === 'sam-ram') return (options.samRam ?? fallback) as T;
       if (key === 'dragon-fdc') return (options.dragonDos ?? false) as T;
       if (key === 'atari-vbxe') return (options.atariVbxe ?? fallback) as T;
+      if (key === 'atari-firmware' || key === 'atari5200-firmware') return (options.atariFirmware ?? fallback) as T;
       if (key === 'zx8x-16k-ram') return zx8x16k as T;
       if (key === 'zx81-udg-ram') return zx81Udg as T;
       if (key === 'zx81-udg128-ram') return zx81Udg128 as T;

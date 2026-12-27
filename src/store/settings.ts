@@ -188,6 +188,8 @@ export const SETTINGS = {
   'ulaplus': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'spectrum-issue2': { def: 'off', pane: 'hardware', kind: 'bool' },
   'atari-vbxe': { def: 'none', pane: 'peripherals', kind: 'string' },
+  'atari-firmware': { def: 'altirra', pane: 'hardware', kind: 'string' },
+  'atari5200-firmware': { def: 'atari', pane: 'hardware', kind: 'string' },
   'cpc-parados': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'cpc-crtc-type': { def: '0', pane: 'hardware', kind: 'string' },
   'cpc-ram-expansion': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -384,6 +386,10 @@ export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-m
 export const [atariVbxe, setAtariVbxe] = setting('atari-vbxe', savedText('atari-vbxe'));
 export const [atariVbxeAspect, setAtariVbxeAspect] = setting('atari-vbxe-aspect', savedText('atari-vbxe-aspect'));
 export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', savedText('atari-color-map'));
+/** Whose firmware the Atari computers start with, and the 5200: 'atari' or
+ *  'altirra' (see machines/atari/models.ts). */
+export const [atariFirmware, setAtariFirmware] = setting('atari-firmware', savedText('atari-firmware'));
+export const [atari5200Firmware, setAtari5200Firmware] = setting('atari5200-firmware', savedText('atari5200-firmware'));
 /** SAM Coupé internal RAM. */
 export const [samRam, setSamRam] = setting('sam-ram', savedText('sam-ram') as '256k' | '512k');
 export const [samOneMeg, setSamOneMeg] = setting('sam-one-meg', savedFlag('sam-one-meg'));

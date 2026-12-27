@@ -57,7 +57,7 @@ export class SioDisks {
    *  boot executable posing as D1:. */
   present(device: number): boolean {
     if (device === DEVICE_D1 && this.m.xex?.phase === 'boot') return true;
-    return this.m.services.disks.driveForDevice(device)?.disk != null;
+    return this.m.drives.driveForDevice(device)?.disk != null;
   }
 
   /**
@@ -69,7 +69,7 @@ export class SioDisks {
     if (device === DEVICE_D1 && this.m.xex?.phase === 'boot') {
       return command === CMD_STATUS || command === CMD_READ ? 0 : -1;
     }
-    const model = this.m.services.disks.modelFor(device);
+    const model = this.m.drives.modelFor(device);
     switch (command) {
       case CMD_STATUS:
       case CMD_FORMAT:
@@ -85,7 +85,7 @@ export class SioDisks {
         return driveHasPercom(model) ? PERCOM_SIZE : -1;
       case CMD_WRITE:
       case CMD_PUT: {
-        const disk = this.m.services.disks.driveForDevice(device)?.disk;
+        const disk = this.m.drives.driveForDevice(device)?.disk;
         if (!disk || !this.sectorExists(device, sector)) return -1;
         return disk.sectorLength(sector);
       }
@@ -101,7 +101,7 @@ export class SioDisks {
    */
   private sectorExists(device: number, sector: number): boolean {
     if (device === DEVICE_D1 && this.m.xex?.phase === 'boot') return true;
-    const disk = this.m.services.disks.driveForDevice(device)?.disk;
+    const disk = this.m.drives.driveForDevice(device)?.disk;
     return disk != null && sector >= 1 && sector <= disk.sectorCount;
   }
 
@@ -111,7 +111,7 @@ export class SioDisks {
    * worked; its contents are not meaningful), or 0 when none follows.
    */
   errorFrameLength(device: number, command: number, sector: number): number {
-    const disk = this.m.services.disks.driveForDevice(device)?.disk;
+    const disk = this.m.drives.driveForDevice(device)?.disk;
     if (!disk) return 0;
     switch (command) {
       case CMD_READ:
@@ -146,7 +146,7 @@ export class SioDisks {
       }
       return SIO_DEVICE_ERROR;
     }
-    const disks = this.m.services.disks;
+    const disks = this.m.drives;
     const drive = disks.driveForDevice(device);
     if (!drive?.disk) return SIO_TIMEOUT;
     const model = drive.model;

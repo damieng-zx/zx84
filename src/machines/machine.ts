@@ -1592,6 +1592,19 @@ export interface MachineServices {
  * hold those entries to the `MachineKind` union declared above and the
  * `MachineModel` union in `src/models.ts`.
  */
+/**
+ * A choice between firmware sets that fit the same sockets (the Ataris' own
+ * OS and BASIC, or Altirra's). The shell keeps the choice in `setting`, hands
+ * its value to `romSources` and `bootCartridgeSource`, and stores each set (and
+ * any image the user puts over it) apart from the others.
+ */
+export interface FirmwareChoice {
+  readonly setting: string;
+  /** The value used until the user picks one. */
+  readonly default: string;
+  readonly options: readonly { readonly value: string; readonly label: string }[];
+}
+
 export interface MachineEntry {
   readonly kind: MachineKind;
   readonly models: readonly MachineModel[];
@@ -1600,13 +1613,16 @@ export interface MachineEntry {
    *  differs by region (the Atari's NTSC/PAL timing); others ignore it. */
   create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale): Machine;
   /** Default system-ROM image sources, fetched and concatenated in order by the
-   *  shared rom-manager machinery. */
-  romSources(model: MachineModel, locale?: MachineLocale): readonly string[];
+   *  shared rom-manager machinery. `firmware` is one of `firmware(model)`'s
+   *  values; without it, the default set. */
+  romSources(model: MachineModel, locale?: MachineLocale, firmware?: string): readonly string[];
+  /** The firmware sets this model can start with, where there is a choice. */
+  firmware?(model: MachineModel): FirmwareChoice | undefined;
   /** Source (ROM-host name or URL) of the hidden default cartridge to mount when
    *  this model's cartridge slot is empty, or undefined if it has none. Fetched
    *  generically by the rom-manager; keeps the image identity in the machine
    *  that owns it (CPC Plus → plus-system.cpr). Paired with `ui.bootCartridge`. */
-  bootCartridgeSource?(model: MachineModel, locale?: MachineLocale): string | undefined;
+  bootCartridgeSource?(model: MachineModel, locale?: MachineLocale, firmware?: string): string | undefined;
   /** Classify a raw system-ROM image dropped on the ROM pane to the model that
    *  should host it (inferred from its size + the current model), or null when
    *  this machine family can't accept the image. Keeps ROM-size→model knowledge

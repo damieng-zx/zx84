@@ -116,6 +116,8 @@ const CONTRIBUTIONS = {
       import('@/machines/trs80/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
   atari: {
+    HardwareSection: lazy(() =>
+      import('@/machines/atari/ui/hardware-section.tsx').then(m => ({ default: m.AtariHardwareSection }))),
     Keyboard: lazy(() =>
       import('@/machines/atari/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },

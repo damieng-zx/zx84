@@ -37,7 +37,7 @@ describe('atari registration', () => {
   it('is registered as an m6502 machine with one model per machine', () => {
     expect(atariEntry.models).toEqual([
       'atari400', 'atari800', 'atari600xl', 'atari800xl', 'atari1200xl',
-      'atari65xe', 'atari800xe', 'atari130xe',
+      'atari65xe', 'atari130xe', 'atari800xe', 'atari5200',
     ]);
     const m = boot();
     try {
@@ -310,9 +310,9 @@ describe('atari services', () => {
     try {
       expect(m.services.roms.cartridge).not.toBeNull();
       expect(m.services.disks).not.toBeNull();
-      expect(m.services.disks.drives.map(d => d.id)).toEqual(['a', 'b']);
+      expect(m.services.disks!.drives.map(d => d.id)).toEqual(['a', 'b']);
       expect(m.services.tape).not.toBeNull();
-      expect(m.services.tape.loaded).toBe(false);
+      expect(m.services.tape!.loaded).toBe(false);
       expect(m.services.snapshots.formats().map(f => f.ext)).toEqual(['.a8state']);
       const cart = new Uint8Array(0x2000).fill(0xa5);
       m.services.roms.cartridge!.insert(cart, 'basic.rom');

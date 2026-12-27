@@ -11,6 +11,9 @@
  * hidden-mount `atari/altirra-basic.rom` when the slot is empty, exactly as it
  * does for the CPC Plus. The 600XL and 800XL have it in ROM, so their system
  * image is the OS followed by BASIC.
+ *
+ * The 5200 is the console of the family: a BIOS, a cartridge slot and two
+ * controllers, with no keyboard, drives, recorder or BASIC. It is NTSC only.
  */
 
 import type { IScreenRenderer } from '@/display/renderer.ts';
@@ -25,8 +28,8 @@ import {
   ATARI_PIXEL_ASPECT_X, ATARI_SCREEN_HEIGHT, ATARI_SCREEN_WIDTH,
 } from './constants.ts';
 import {
-  ALTIRRA_BASIC_SOURCE, ATARI_MODELS, ATARI_OS_SIZE, ATARI_XL_OS_SIZE, atariInfo,
-  atariRegionForLocale, isAtariModel, type AtariModel,
+  ATARI_BASIC, ATARI_MODELS, ATARI_OS_SIZE, ATARI_XL_OS_SIZE, atariFirmware, atariFirmwareChoice, atariInfo,
+  atariRegionFor, isAtari5200, isAtariModel, ATARI_5200_BIOS_SIZE, type AtariModel,
 } from './models.ts';
 import { atariPaletteOptions } from './palette.ts';
 
@@ -103,7 +106,44 @@ const XL_MEMORY_REGIONS = [
   { value: 'rom-self-test', label: 'Self-test ROM' },
 ];
 
+const CONSOLE_UI: MachineUiCapabilities = {
+  hiddenPanes: [...HIDDEN, 'tape-panel', 'drive-panel', 'basic-panel', 'basic-vars-panel'],
+  memoryLayout: true,
+  trace: true,
+  traceModes: ['full', 'portio'],
+  colorMapChoice: { setting: 'atari-color-map', options: () => atariPaletteOptions(false) },
+  accuracy: false,
+  frameBlendHint: BASE_UI.frameBlendHint,
+  builtinDisk: false,
+  // An analogue stick and two fire buttons on each controller, the lower of
+  // them the one games fire with. The keypad is the Keyboard pane.
+  joystick: true,
+  fixedJoystick: true,
+  joystickFireButtons: 2,
+  mouseTypes: [],
+  cartridge: true,
+  systemRomLabel: 'BIOS',
+  systemRomSlot: false,
+  romPages: 0,
+  beeper: true,
+  soundChip: 'POKEY',
+  soundDevices: BASE_UI.soundDevices,
+  psgControls: [],
+  statusLeds: ['kbd', 'chip', 'beep', 'text'],
+  keyboardBus: 'matrix',
+  tapeSound: false,
+  tapeExtensions: [],
+  saveMenu: ['screenshot-png', 'ram-bin'],
+  zipPolicy: 'media',
+  persistMedia: true,
+  bootDisk: false,
+  library: false,
+  memoryRegions: [{ value: 'rom-bios', label: 'BIOS' }],
+  charset: 'spectrum',
+};
+
 function uiFor(model: AtariModel, pal: boolean): MachineUiCapabilities {
+  if (isAtari5200(model)) return CONSOLE_UI;
   const info = atariInfo(model);
   // The palettes are the region's: NTSC and PAL GTIAs encode colour
   // differently (see palette.ts).
@@ -142,7 +182,7 @@ export function atariDescriptor(
   vbxe: 'square' | 'tv' | null = null,
 ): MachineDescriptor {
   const scale = vbxe ? 2 : 1;
-  const ui = uiFor(model as AtariModel, atariRegionForLocale(locale) === 'pal');
+  const ui = uiFor(model as AtariModel, atariRegionFor(model as AtariModel, locale) === 'pal');
   return {
     kind: 'atari',
     model,
@@ -170,23 +210,36 @@ export function atariDescriptor(
   };
 }
 
+/** A 5200 BIOS: 2K that opens with a character set (whose first glyph is the
+ *  space, all blank) and starts and takes its NMIs in the code after it. */
+function is5200Bios(data: Uint8Array): boolean {
+  return data.length === ATARI_5200_BIOS_SIZE
+    && data.subarray(0, 8).every(b => b === 0)
+    && data[0x7FB] >= 0xFC && data[0x7FD] >= 0xFC;
+}
+
 export const atariEntry = {
   kind: 'atari',
   models: ATARI_MODELS,
   descriptor: atariDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
-    return new AtariMachine(model as AtariModel, display, atariRegionForLocale(locale));
+    return new AtariMachine(model as AtariModel, display, atariRegionFor(model as AtariModel, locale));
   },
-  /** AltirraOS (10K on the 400/800, 16K on the XLs), then internal Altirra
-   *  BASIC on the 600XL/800XL. The same images serve both regions. */
-  romSources(model: MachineModel) {
+  firmware(model: MachineModel) {
+    return atariFirmwareChoice(model as AtariModel);
+  },
+  /** The OS (10K on the 400/800, 16K on the XLs, the 5200's 2K BIOS), then
+   *  internal BASIC on the 600XL/800XL/XE. The same images serve both regions. */
+  romSources(model: MachineModel, _locale?: MachineLocale, firmware?: string) {
     const info = atariInfo(model as AtariModel);
-    return info.builtinBasic ? [info.osSource, ALTIRRA_BASIC_SOURCE] : [info.osSource];
+    const set = atariFirmware(model as AtariModel, firmware);
+    return info.builtinBasic ? [info.os[set].source, ATARI_BASIC[set].source] : [info.os[set].source];
   },
-  /** BASIC is a cartridge on the 400/800/1200XL; mount Altirra BASIC when the
-   *  slot is empty. */
-  bootCartridgeSource(model: MachineModel) {
-    return atariInfo(model as AtariModel).builtinBasic ? undefined : ALTIRRA_BASIC_SOURCE;
+  /** BASIC is a cartridge on the 400/800/1200XL; mount it when the slot is
+   *  empty. */
+  bootCartridgeSource(model: MachineModel, _locale?: MachineLocale, firmware?: string) {
+    const info = atariInfo(model as AtariModel);
+    return info.console || info.builtinBasic ? undefined : ATARI_BASIC[atariFirmware(model as AtariModel, firmware)].source;
   },
   /**
    * A 10K image is a 400/800 OS and a 16K image an XL OS (each serving both
@@ -195,11 +248,13 @@ export const atariEntry = {
    * as firmware.
    */
   detectModelForRom(data: Uint8Array, current: MachineModel): MachineModel | null {
-    const currentXl = isAtariModel(current) && atariInfo(current).xl;
+    const computer = isAtariModel(current) && !isAtari5200(current);
+    const currentXl = computer && atariInfo(current).xl;
     if (data.length === ATARI_OS_SIZE) {
-      return isAtariModel(current) && !currentXl ? current : 'atari800';
+      return computer && !currentXl ? current : 'atari800';
     }
     if (data.length === ATARI_XL_OS_SIZE) return currentXl ? current : 'atari800xl';
+    if (is5200Bios(data)) return 'atari5200';
     return null;
   },
 } satisfies MachineEntry;

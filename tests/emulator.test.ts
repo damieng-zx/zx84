@@ -1729,7 +1729,7 @@ describe('switchModel', () => {
     getRomManager().restoreROM.mockResolvedValueOnce(null);
     getRomManager().fetchDefaultROM.mockResolvedValueOnce({ data: new Uint8Array(32768), label: 'y' });
     await emulator.switchModel('zx128k');
-    expect(getRomManager().fetchDefaultROM).toHaveBeenCalledWith('zx128k', 'zx128k', 'uk', expect.any(Function));
+    expect(getRomManager().fetchDefaultROM).toHaveBeenCalledWith('zx128k', 'zx128k', 'uk', expect.any(Function), undefined);
   });
 
   it('sets romData to null when both restore and fetch fail', async () => {

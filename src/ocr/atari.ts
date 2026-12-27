@@ -41,6 +41,8 @@ import type { OcrResult } from '@/ocr/ocr.ts';
 export interface AtariOcrInput {
   /** The display list's start (ANTIC's counter between frames). */
   readonly dlist: number;
+  /** Where the ROM keeps its 128-glyph font: $E000, or $F800 on the 5200. */
+  readonly romFont?: number;
   readonly dmactl: number;
   readonly chbase: number;
   readonly chactl: number;
@@ -134,17 +136,20 @@ function internalCode(mode: number, byte: number, chbase: number): number {
   return byte & 0x7F;
 }
 
-/** Where the OS ROM keeps its 128-glyph font. */
-const ROM_FONT = 0xE000;
+/** Where the computers' OS ROM keeps its 128-glyph font. */
+const OS_FONT = 0xE000;
 
 /** Reads screen bytes as characters, glyph-aware (see the header). */
 class CharReader {
   private readonly romByGlyph = new Map<string, number>();
   private readonly cache = new Map<string, string>();
 
+  private readonly romFont: number;
+
   constructor(private readonly input: AtariOcrInput) {
+    this.romFont = input.romFont ?? OS_FONT;
     for (let code = 0; code < 128; code++) {
-      const key = this.glyphKey(ROM_FONT + code * 8);
+      const key = this.glyphKey(this.romFont + code * 8);
       if (key !== '0,0,0,0,0,0,0,0' && !this.romByGlyph.has(key)) this.romByGlyph.set(key, code);
     }
   }
@@ -169,7 +174,7 @@ class CharReader {
     const hit = this.cache.get(memo);
     if (hit !== undefined) return hit;
     let ch: string;
-    if (base === ROM_FONT || base === ROM_FONT + 0x200) {
+    if (base === this.romFont || base === this.romFont + 0x200) {
       ch = atariInternalChar(code);
     } else {
       const key = this.glyphKey(glyphAt);

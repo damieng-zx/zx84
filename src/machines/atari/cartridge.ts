@@ -53,6 +53,9 @@
  * (or XL BASIC) beneath. OSS ROMs keep their own bank number in the last byte
  * of each switchable bank, which is what lets a headerless dump's board be
  * recognised. `.car` files say their type in a 16-byte header.
+ *
+ * The 5200's cartridges (`a52-*`) own $4000-$BFFF and are described, and
+ * identified, in cartridge-5200.ts.
  */
 
 export type AtariCartType =
@@ -65,10 +68,16 @@ export type AtariCartType =
   | 'atarimax128'
   | 'db32'
   | 'mega16' | 'mega32' | 'mega64' | 'mega128' | 'mega256' | 'mega512' | 'mega1024'
-  | 'bb40';
+  | 'bb40'
+  | Atari5200CartType;
+
+/** The 5200 console's boards (see cartridge-5200.ts). */
+export type Atari5200CartType =
+  | 'a52-4' | 'a52-8' | 'a52-16' | 'a52-16x2' | 'a52-32' | 'a52-bb40'
+  | 'a52-sc64' | 'a52-sc128' | 'a52-sc256' | 'a52-sc512';
 
 /** `.car` header type numbers for the boards supported here. */
-const CAR_TYPES: Readonly<Record<number, AtariCartType>> = {
+export const CAR_TYPES: Readonly<Record<number, AtariCartType>> = {
   1: 'std8', 2: 'std16', 3: 'oss-034m', 5: 'db32', 8: 'will64', 9: 'express64',
   10: 'diamond64', 11: 'sdx64', 12: 'xegs32', 13: 'xegs64', 14: 'xegs128',
   15: 'oss-m091', 18: 'bb40', 22: 'will32', 26: 'mega16', 27: 'mega32',
@@ -76,8 +85,14 @@ const CAR_TYPES: Readonly<Record<number, AtariCartType>> = {
   41: 'atarimax128', 43: 'sdx128', 44: 'oss8', 45: 'oss-043m',
 };
 
+/** `.car` header type numbers for the 5200's boards. */
+export const CAR_5200_TYPES: Readonly<Record<number, Atari5200CartType>> = {
+  4: 'a52-32', 6: 'a52-16x2', 7: 'a52-bb40', 16: 'a52-16', 19: 'a52-8', 20: 'a52-4',
+  71: 'a52-sc64', 72: 'a52-sc128', 73: 'a52-sc256', 74: 'a52-sc512',
+};
+
 /** How much ROM each board carries. */
-const CART_SIZE: Readonly<Record<AtariCartType, number>> = {
+export const CART_SIZE: Readonly<Record<AtariCartType, number>> = {
   std8: 0x2000, std16: 0x4000,
   'oss-m091': 0x4000, 'oss-034m': 0x4000, 'oss-043m': 0x4000, oss8: 0x2000,
   xegs32: 0x8000, xegs64: 0x10000, xegs128: 0x20000,
@@ -89,7 +104,15 @@ const CART_SIZE: Readonly<Record<AtariCartType, number>> = {
   mega16: 0x4000, mega32: 0x8000, mega64: 0x10000, mega128: 0x20000,
   mega256: 0x40000, mega512: 0x80000, mega1024: 0x100000,
   bb40: 0xa000,
+  'a52-4': 0x1000, 'a52-8': 0x2000, 'a52-16': 0x4000, 'a52-16x2': 0x4000, 'a52-32': 0x8000,
+  'a52-bb40': 0xa000,
+  'a52-sc64': 0x10000, 'a52-sc128': 0x20000, 'a52-sc256': 0x40000, 'a52-sc512': 0x80000,
 };
+
+/** Whether a snapshot's cartridge type is one this build can map. */
+export function isAtariCartType(type: string): type is AtariCartType {
+  return Object.prototype.hasOwnProperty.call(CART_SIZE, type);
+}
 
 const OFF = -1;
 const FF = -2;
@@ -130,7 +153,10 @@ type CartKind =
   | 'sdx128'     // SDX's two control pages, 8K banks at $A000
   | 'atarimax'   // $D500-$D50F banks, $D510-$D51F off, 8K at $A000
   | 'mega'       // 16K banks at $8000, value's low bits, bit 7 off
-  | 'bb40';      // Bounty Bob's 4K windows
+  | 'bb40'       // Bounty Bob's 4K windows
+  | 'a52'        // a plain 5200 board, mirrored to fill its window
+  | 'a52-bb40'   // the 5200's Bounty Bob: the same windows from $4000
+  | 'a52-super'; // 32K banks at $4000, switched by reads near the top
 
 function kindOf(type: AtariCartType): CartKind {
   if (type.startsWith('oss')) return 'oss';
@@ -140,7 +166,9 @@ function kindOf(type: AtariCartType): CartKind {
   if (type === 'sdx128') return 'sdx128';
   if (type === 'atarimax128') return 'atarimax';
   if (type.startsWith('mega')) return 'mega';
-  if (type === 'bb40') return 'bb40';
+  if (type === 'bb40' || type === 'a52-bb40') return type;
+  if (type.startsWith('a52-sc')) return 'a52-super';
+  if (type.startsWith('a52')) return 'a52';
   return 'plain';
 }
 
@@ -232,6 +260,7 @@ export function parseCartridge(data: Uint8Array): CartParse {
   if (data.length >= 16 && String.fromCharCode(data[0], data[1], data[2], data[3]) === 'CART') {
     const n = (data[4] << 24) | (data[5] << 16) | (data[6] << 8) | data[7];
     type = CAR_TYPES[n] ?? null;
+    if (!type && CAR_5200_TYPES[n]) return { error: 'That cartridge is for the Atari 5200' };
     if (!type) return { error: `Cartridge type ${n} is not supported` };
     image = data.subarray(16);
   }
@@ -280,24 +309,27 @@ export class AtariCartridge {
     this.base = this.kind === 'plain' || this.kind === 'oss' || this.kind === 'a000'
       || this.kind === 'sdx128' || this.kind === 'atarimax'
       ? (type === 'std16' ? 0x8000 : 0xA000)
-      : 0x8000;
+      : this.kind.startsWith('a52') ? 0x4000 : 0x8000;
     this.table = BANK_TABLES[type] ?? null;
     this.fixed = FIXED_BANK[type] ?? 0;
-    this.romBanks = CART_SIZE[type] / (this.kind === 'mega' ? 0x4000 : 0x2000);
+    this.romBanks = CART_SIZE[type] / (this.kind === 'a52-super' ? 0x8000 : this.kind === 'mega' ? 0x4000 : 0x2000);
     this.controlPage = CONTROL_PAGE[type] ?? 0;
     this.reverse = type === 'express64' || type === 'diamond64' || type === 'sdx64';
     this.reset();
   }
 
-  get bankSwitched(): boolean { return this.kind !== 'plain'; }
+  get bankSwitched(): boolean { return this.kind !== 'plain' && this.kind !== 'a52'; }
+
+  /** Bounty Bob's two 4K windows, on either machine. */
+  private get bountyBob(): boolean { return this.kind === 'bb40' || this.kind === 'a52-bb40'; }
 
   /** Which banks are mapped, for snapshots: a bank number, the markers for
    *  "off" and "reads $FF", or (Bounty Bob) the two 4K bank numbers. */
   get bankState(): number {
-    return this.type === 'bb40' ? this.bbLo | (this.bbHi << 8) : this.aBank;
+    return this.bountyBob ? this.bbLo | (this.bbHi << 8) : this.aBank;
   }
   set bankState(bank: number) {
-    if (this.type === 'bb40') {
+    if (this.bountyBob) {
       this.bbLo = bank & 0xFF;
       this.bbHi = (bank >> 8) & 0xFF;
     } else {
@@ -309,7 +341,9 @@ export class AtariCartridge {
   get enabled(): boolean { return this.aBank !== OFF; }
 
   reset(): void {
-    this.aBank = this.table ? this.table[0] : 0;
+    // The Super Cart powers up on its last bank, which the BIOS's own read of
+    // the cartridge's top bytes would select anyway.
+    this.aBank = this.table ? this.table[0] : this.kind === 'a52-super' ? this.romBanks - 1 : 0;
     this.bbLo = 0;
     this.bbHi = 4;
   }
@@ -390,6 +424,26 @@ export class AtariCartridge {
         if (addr >= 0x9000) return this.image[this.bbHi * 0x1000 + (addr - 0x9000)];
         return this.image[this.bbLo * 0x1000 + (addr - 0x8000)];
       }
+      case 'a52': return this.read5200(addr);
+      case 'a52-bb40': {
+        if (sideEffects) {
+          if (addr >= 0x4FF6 && addr <= 0x4FF9) this.bbLo = addr - 0x4FF6;
+          else if (addr >= 0x5FF6 && addr <= 0x5FF9) this.bbHi = 4 + addr - 0x5FF6;
+        }
+        if (addr >= 0x8000) return this.image[0x8000 + (addr & 0x1FFF)];
+        if (addr >= 0x6000) return -1;
+        return this.image[(addr >= 0x5000 ? this.bbHi : this.bbLo) * 0x1000 + (addr & 0x0FFF)];
+      }
+      case 'a52-super': {
+        // The read that switches returns the byte from the bank it selects.
+        if (sideEffects && addr >= 0xBFC0) {
+          const pick = (addr >> 2) & 0x03;
+          if (addr >= 0xBFE0) this.aBank = this.romBanks - 1;
+          else if (addr >= 0xBFD0) this.aBank = ((this.aBank & 0x0C) | pick) & (this.romBanks - 1);
+          else this.aBank = ((pick << 2) | (this.aBank & 0x03)) & (this.romBanks - 1);
+        }
+        return this.image[this.aBank * 0x8000 + (addr - 0x4000)];
+      }
       case 'oss': {
         if (!this.table) return this.image[addr - this.base];
         if (this.aBank === OFF) return -1;
@@ -403,6 +457,16 @@ export class AtariCartridge {
       }
       default:
         return this.image[addr - this.base];
+    }
+  }
+
+  /** A plain 5200 board: smaller ROMs repeat through the window their chip
+   *  select covers, and -1 marks what no chip answers. */
+  private read5200(addr: number): number {
+    switch (this.type) {
+      case 'a52-32': return this.image[addr - 0x4000];
+      case 'a52-16x2': return this.image[(addr & 0x1FFF) | (addr >= 0x8000 ? 0x2000 : 0)];
+      default: return addr >= 0x8000 ? this.image[addr & (this.image.length - 1)] : -1;
     }
   }
 }

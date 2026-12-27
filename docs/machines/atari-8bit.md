@@ -3,8 +3,10 @@
 Atari's 8-bit home computer line: a 6502 with three custom chips — ANTIC
 (display list processor), GTIA (colour, players/missiles, collisions) and POKEY
 (sound, keyboard scan, serial) — plus a 6520 PIA. zx84 emulates the 400/800 and
-the XL/XE machines, both TV standards, and runs the open-source AltirraOS and
-Altirra BASIC in place of Atari's firmware.
+the XL/XE machines in both TV standards, on Atari's own OS and BASIC or on the
+open-source AltirraOS and Altirra BASIC. It also has the
+[5200 console](#atari-5200), the same chips behind a cartridge slot and two
+analogue controllers.
 
 <p align="center">
   <img src="../images/machines/atari-8bit.png" alt="The Atari 800XL at the Altirra BASIC prompt"><br>
@@ -14,10 +16,10 @@ Altirra BASIC in place of Atari's firmware.
 | | |
 | --- | --- |
 | **Manufacturer** | Atari, Inc. |
-| **Released** | 1979–1985 |
+| **Released** | 1979–1985 (5200: 1982) |
 | **CPU** | MOS 6502 at 1.7897725 MHz (NTSC) / 1.773447 MHz (PAL); 6502C on the XL/XE boards |
 | **zx84 kind** | `atari` — [`src/machines/atari/`](../../src/machines/atari/) |
-| **Model ids** | `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari800xe` `atari130xe` |
+| **Model ids** | `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200` |
 | **Accuracy** | scanline — each line is drawn with its mid-line register writes replayed (no accuracy selector) |
 | **Status** | Working: boots to `READY`, BASIC, disk and cassette I/O, cartridges and `.xex` executables, snapshots. |
 
@@ -35,10 +37,11 @@ Altirra BASIC in place of Atari's firmware.
 | 800XL (`atari800xl`) | 1983 | 64 KB | 16 KB XL OS | ANTIC + GTIA | POKEY | cassette, disk | BASIC in ROM; the default model |
 | 1200XL (`atari1200xl`) | 1982 | 64 KB | 16 KB 1200XL OS | ANTIC + GTIA | POKEY | cassette, disk, cartridge | no built-in BASIC |
 | 65XE (`atari65xe`) | 1985 | 64 KB | 16 KB XL/XE OS | ANTIC + GTIA | POKEY | cassette, disk | BASIC in ROM |
-| 800XE (`atari800xe`) | 1985 | 64 KB | 16 KB XL/XE OS | ANTIC + GTIA | POKEY | cassette, disk | BASIC in ROM |
 | 130XE (`atari130xe`) | 1985 | 128 KB | 16 KB XL/XE OS | ANTIC + GTIA | POKEY | cassette, disk | 4 × 16 KB banked extended RAM |
+| 800XE (`atari800xe`) | 1985 | 64 KB | 16 KB XL/XE OS | ANTIC + GTIA | POKEY | cassette, disk | BASIC in ROM |
+| 5200 (`atari5200`) | 1982 | 16 KB | 2 KB BIOS | ANTIC + GTIA | POKEY | cartridge | console; NTSC only |
 
-The TV standard is a **locale**, not a model: every machine was sold in NTSC
+The TV standard is a **locale**, not a model: every computer was sold in NTSC
 and PAL form with the same logic and a different crystal, scanline count and
 GTIA. `'us'` builds the NTSC machine, every other locale the PAL one, and the
 same OS image serves both — the machine tells PAL from NTSC through GTIA, as
@@ -46,20 +49,33 @@ the real hardware does.
 
 ### ROM sets
 
-| Model | Locale | ROM pages | Source |
-| --- | --- | --- | --- |
-| 400, 800 | both | 10 KB OS | AltirraOS 3.44 (400/800 build) at `atari/altirraos-800.rom` |
-| 600XL, 800XL, 65XE, 800XE, 130XE | both | 16 KB XL OS | AltirraOS 3.44 (XL/XE build) at `atari/altirraos-xl.rom` |
-| 1200XL | both | 16 KB XL OS | as above |
-| XL/XE with built-in BASIC | both | + 8 KB BASIC | Altirra BASIC 1.59 at `atari/altirra-basic.rom` |
-| 400, 800, 1200XL | both | BASIC is a cartridge | the same 8 KB image, hidden-mounted when the slot is empty |
+Each model can start with either of two firmware sets, chosen under **Hardware →
+Firmware** (or `firmware` in the MCP `model` tool). Changing it restarts the
+machine; disks, tapes and cartridges stay in.
 
-The default firmware is **open source** — AltirraOS, Avery Lee's clean-room OS,
-and Altirra BASIC, an 8K drop-in for Atari BASIC — so the emulator ships no
-Atari ROMs. Atari's own images still work when supplied through the ROM pane or
-the cartridge slot. A 10 KB drop is recognised as a 400/800 OS and a 16 KB one
-as an XL OS; an 8 KB drop is a BASIC cartridge, so it goes to the media path
-rather than being installed as firmware.
+| Model | Atari | Altirra |
+| --- | --- | --- |
+| 400, 800 | OS rev B, `os-rev-b.rom` | AltirraOS 3.44 (400/800 build), `altirraos-800.rom` |
+| 600XL | XL OS rev 1, `xl-os-rev1.rom` | AltirraOS 3.44 (XL/XE build), `altirraos-xl.rom` |
+| 800XL | XL OS rev 2, `xl-os-rev2.rom` | as above |
+| 1200XL | 1200XL OS rev 10, `xl-os-rev10.rom` | as above |
+| 65XE, 130XE, 800XE | XL/XE OS rev 3, `xl-os-rev3.rom` | as above |
+| BASIC, on all of these | Atari BASIC rev C, `basic-rev-c.rom` | Altirra BASIC 1.59, `altirra-basic.rom` |
+| 5200 | 5200 BIOS, `5200-bios.rom` | Altirra 5200 OS, `altirra-5200.rom` |
+
+All are under `atari/` on the ROM host. The computers start with Altirra's
+until changed and the 5200 with Atari's; the two have separate settings. BASIC
+is in ROM on the 600XL, 800XL and XEs, and a cartridge on the 400, 800 and
+1200XL that is fitted while the slot is empty.
+
+Altirra's firmware is Avery Lee's open-source replacement. The same images serve
+both TV standards; Atari's OS rev B is the NTSC build, which also runs on the
+PAL 400 and 800.
+
+An image of your own can go over either set in the ROM pane, and is kept with
+the set it was added to. A 10 KB drop is recognised as a 400/800 OS, a 16 KB one
+as an XL OS and a 2 KB one as a 5200 BIOS; an 8 KB drop is a BASIC cartridge, so
+it goes to the media path rather than being installed as firmware.
 
 ---
 
@@ -89,8 +105,49 @@ rather than being installed as firmware.
 
 **Combination rules:** on the models with BASIC in ROM, BASIC is part of the
 system image. On the 400/800/1200XL it is a cartridge: the shell hidden-mounts
-Altirra BASIC when the slot is empty, so the machine still comes up with BASIC,
+BASIC when the slot is empty, so the machine still comes up with BASIC,
 and a mounted cartridge replaces it.
+
+---
+
+## Atari 5200
+
+The 5200 SuperSystem is a 400 with the computer taken off it: the same 6502,
+ANTIC, GTIA and POKEY, with no PIA, serial bus, keyboard, tape or disk. Its
+programs do not run on the computers, because the chips and the ROM are at other
+addresses:
+
+| Range | |
+| --- | --- |
+| `$0000-$3FFF` | RAM |
+| `$4000-$BFFF` | cartridge |
+| `$C000-$CFFF` | GTIA |
+| `$D400-$D4FF` | ANTIC |
+| `$E800-$EFFF` | POKEY |
+| `$F800-$FFFF` | BIOS, starting with its character set |
+
+The console has no power without a cartridge, so it waits for one.
+
+**Controllers.** Each of the two has an analogue stick on two of POKEY's pot
+inputs, a lower and an upper fire button, and a keypad. A gamepad's stick is
+passed on proportionally; keys and the on-screen pad give full deflection. The
+real stick stays where it is put, but this one centres with the host's. The
+upper button is the second fire button. Host keys for controller 1's keypad:
+
+| Keypad | Host |
+| --- | --- |
+| 0–9 | 0–9 |
+| \* and # | − and = |
+| START, PAUSE, RESET | F2, F3, F4 |
+
+The Keyboard pane shows the same keypad. Controllers 3 and 4 of the first
+version of the console are not connected.
+
+**Cartridges.** `.a52`, `.bin` and `.rom` dumps, and `.car` images of types 4,
+6, 7, 16, 19, 20 and 71–74: 4K to 32K, Bounty Bob Strikes Back's 40K board and
+the 64K–512K Super Cart. A dump with no header is identified by its size. The two
+16K boards are the same size, so those are told apart by the addresses their code
+uses; a `.car` header settles it.
 
 ---
 
@@ -138,6 +195,7 @@ memory, video, blitter and snapshot tests.
 | `.cas` | tape | program recorder | ✅ | ✅ | FUJI blocks, including `fsk ` level blocks; what `CSAVE` writes since reset |
 | `.xex`, `.com` | executable | autostart | ✅ | — | armed and run at the OS's load point, then cleared by a real boot disk |
 | `.rom`, `.car`, `.bin` | cartridge | slot | ✅ | — | as above, plus 256K–1MB MegaCart via `.car` |
+| `.a52` | cartridge | slot | ✅ | — | 5200 only; it also takes `.car`, `.bin` and `.rom` |
 | `.a8state` | snapshot | native state | ✅ | ✅ | zx84's own format; no other emulator's snapshots are read |
 | `.zip` | archive | per member | ✅ | — | entries matching the above are offered |
 
@@ -183,6 +241,7 @@ screenshot, RAM dump.
 | No screen dump | all | low | the Save menu offers a PNG screenshot but not the machine's own screen format |
 | OCR is text-only | all | low | the overlay covers the 40×24 GRAPHICS 0 grid; graphics modes are not transcribed |
 | Cassette is `.cas` only | all | low | `.wav`/`.csw` recordings are not accepted, and saving writes `.cas` |
+| No commercial 5200 cartridge tested | 5200 | medium | checked with hand-assembled programs on two BIOS images; no game images were available |
 | Frame-level convenience paths | all | low | the Display pane offers no accuracy selector; the renderer is always the scanline one |
 
 ## Not emulated
@@ -226,4 +285,6 @@ screenshot, RAM dump.
 | `tests/atari/cassette.test.ts`, `cassette-signal.test.ts` | record-level `CLOAD`, signal-level custom loaders, `CSAVE` | 2026-11-22 |
 | `tests/atari/xex.test.ts`, `autostart.test.ts`, `roms.test.ts` | `.xex` arming, cold-start autostart, ROM sockets and cartridge handling | 2026-11-22 |
 | `tests/atari/cartridge.test.ts` | XEGS, Williams/DB, Express/Diamond, SpartaDOS X, Atarimax, MegaCart and Bounty Bob boards: image detection, bank windows and bus switching | 2026-11-26 |
+| `tests/atari/firmware.test.ts` | every model booted on Atari's and on Altirra's firmware, NTSC and PAL, when the images are present | 2026-12-26 |
+| `tests/atari/console-5200.test.ts` | 5200 memory map, sticks, keypad, buttons, cartridge boards, snapshot; boots Atari's 1982 BIOS and Altirra's when present | 2026-12-26 |
 | `tests/atari/basic.test.ts`, `ocr.test.ts`, `snapshot.test.ts`, `memory.test.ts`, `xl.test.ts`, `peek.test.ts`, `machine.test.ts` | BASIC tables, OCR grid, `.a8state` round trip, XL banking, registration | 2026-11-22 |

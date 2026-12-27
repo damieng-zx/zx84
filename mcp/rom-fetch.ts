@@ -44,8 +44,8 @@ export function fetchRomSource(source: string): Promise<Uint8Array> {
   return fetchCached(source);
 }
 
-export async function fetchROM(model: MachineModel): Promise<Uint8Array> {
-  const sources = entryForModel(model).romSources(model);
+export async function fetchROM(model: MachineModel, firmware?: string): Promise<Uint8Array> {
+  const sources = entryForModel(model).romSources(model, undefined, firmware);
   const parts = await Promise.all(sources.map(fetchCached));
   const total = parts.reduce((n, p) => n + p.length, 0);
   const out = new Uint8Array(total);

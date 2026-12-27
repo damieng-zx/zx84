@@ -16,7 +16,7 @@ import {
   XE_BAND, XE_CONSOLE_KEYS, XE_CONSOLE_WELL, XE_KEYS, XE_LAMP, XE_NAMEPLATE, XE_SCENE, type PlacedXeKey,
 } from './xe-geometry.ts';
 
-export type XeName = '65XE' | '800XE' | '130XE';
+export type XeName = '65XE' | '130XE' | '800XE';
 
 /** What the XE prints on a cap where it is not what the XL does. */
 const LEGENDS: Readonly<Record<string, readonly [upper: string, lower?: string]>> = {

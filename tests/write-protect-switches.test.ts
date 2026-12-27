@@ -106,8 +106,8 @@ describe.each<[MachineModel, Record<string, unknown>]>([
 describe('Atari write protect', () => {
   it('stays on when the disk is ejected', () => {
     const m = build('atari800xl', { 'write-protect-a': true }) as AtariMachine;
-    m.services.disks.eject('a');
-    expect(m.services.disks.drives[0].writeProtected).toBe(true);
+    m.services.disks!.eject('a');
+    expect(m.services.disks!.drives[0].writeProtected).toBe(true);
   });
 });
 

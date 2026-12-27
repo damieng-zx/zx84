@@ -2,7 +2,8 @@
  * The Atari keyboard pane, showing the running model's face: the 400's flat
  * membrane sheet with the console keys (SYSTEM RESET, OPTION, SELECT, START)
  * beside it, the 800's moulded caps in Atari800Keyboard.tsx, one of the XL
- * faces in XlKeyboard.tsx, or the grey XE in XeKeyboard.tsx.
+ * faces in XlKeyboard.tsx, or the grey XE in XeKeyboard.tsx. The 5200 has no
+ * keyboard, and shows its controller's keypad (Controller5200.tsx).
  */
 
 import { For, Match, Show, Switch } from 'solid-js';
@@ -17,6 +18,7 @@ import { atariModelName, isAtariModel, type AtariModel } from '@/machines/atari/
 import { Atari800Keyboard } from './Atari800Keyboard.tsx';
 import { AtariPlate, FujiLogo } from './AtariPlate.tsx';
 import { useAtariKeyboard } from './keyboard-common.tsx';
+import { Controller5200 } from './Controller5200.tsx';
 import { XeKeyboard, type XeName } from './XeKeyboard.tsx';
 import { XlKeyboard } from './XlKeyboard.tsx';
 import {
@@ -100,8 +102,8 @@ function Atari400Keyboard() {
 
 const XE_NAMES: Readonly<Partial<Record<AtariModel, XeName>>> = {
   atari65xe: '65XE',
-  atari800xe: '800XE',
   atari130xe: '130XE',
+  atari800xe: '800XE',
 };
 
 export function KeyboardPane() {
@@ -120,6 +122,9 @@ export function KeyboardPane() {
         </Match>
         <Match when={model() === 'atari1200xl'}>
           <XlKeyboard variant="1200xl" name="1200XL" />
+        </Match>
+        <Match when={model() === 'atari5200'}>
+          <Controller5200 />
         </Match>
         <Match when={XE_NAMES[model()]}>
           {(name) => <XeKeyboard name={name()} />}

@@ -724,10 +724,10 @@ describe('atari auto-start through the media service', () => {
       const r = await m.services.media.mount(
         dosDisk([file('DOS', 'SYS'), file('DUP', 'SYS'), file('GAME', 'COM', colorProgram())]), 'two.atr');
       expect(r.message).toBe('Disk D1: loaded: two.atr — booting DOS to load GAME.COM');
-      expect(m.services.disks.drives[0].mediaName).toBe('two.atr');
+      expect(m.services.disks!.drives[0].mediaName).toBe('two.atr');
       expect(m.xex).toBeNull();
       expect(m.autostart).not.toBeNull(); // typed into DUP's menu
-      expect(m.services.disks.drives[1].loaded).toBe(false);
+      expect(m.services.disks!.drives[1].loaded).toBe(false);
     } finally {
       m.destroy();
     }
@@ -739,7 +739,7 @@ describe('atari auto-start through the media service', () => {
       for (const [target, drive] of [['unit:0', 0], ['unit:1', 1], ['a', 0], ['b', 1]] as const) {
         const r = await m.services.media.mount(basicDisk(), `d${target}.atr`, target);
         expect(r.message).toBe(`Disk D${drive + 1}: loaded: d${target}.atr`);
-        expect(m.services.disks.drives[drive].mediaName).toBe(`d${target}.atr`);
+        expect(m.services.disks!.drives[drive].mediaName).toBe(`d${target}.atr`);
         expect(m.autostart).toBeNull();
       }
       const tapeR = await m.services.media.mount(bootTape(), 'boot.cas', 'tape');
@@ -854,6 +854,8 @@ const OS_NAMES: Record<AtariModel, readonly string[]> = {
   atari65xe: ['atari800xl.rom', 'REV02.ROM'],
   atari800xe: ['atari800xl.rom', 'REV02.ROM'],
   atari130xe: ['atari800xl.rom', 'REV02.ROM'],
+  // The console takes no part in these: it has no OS or BASIC.
+  atari5200: [],
 };
 function osPath(model: AtariModel): string | null {
   for (const n of OS_NAMES[model]) {
@@ -903,8 +905,8 @@ describe.each(['atari800', 'atari800xl'] as const)('atari auto-start with the re
       typeText(saver, '10 PRINT "HELLO AUTO"\n20 END\nCSAVE\n');
       for (let f = 0; f < 30; f++) saver.tick();
       typeText(saver, '\n');
-      for (let f = 0; f < 3000 && !saver.services.tape.recordedBytes(); f++) saver.tick();
-      const saved = saver.services.tape.recordedBytes()!.data;
+      for (let f = 0; f < 3000 && !saver.services.tape!.recordedBytes(); f++) saver.tick();
+      const saved = saver.services.tape!.recordedBytes()!.data;
       expect(planTape(saved)).toEqual({ kind: 'basic', via: 'CLOAD' });
 
       const r = await m.services.media.mount(saved, 'prog.cas');
@@ -928,9 +930,9 @@ describe.each(['atari800', 'atari800xl'] as const)('atari auto-start with the re
       typeText(saver, '10 PRINT "LISTED OK"\n20 END\nLIST "C:"\n');
       for (let f = 0; f < 30; f++) saver.tick();
       typeText(saver, '\n');
-      for (let f = 0; f < 3000 && !saver.services.tape.recordedBytes(); f++) saver.tick();
+      for (let f = 0; f < 3000 && !saver.services.tape!.recordedBytes(); f++) saver.tick();
       for (let f = 0; f < 600; f++) saver.tick();
-      const saved = saver.services.tape.recordedBytes()!.data;
+      const saved = saver.services.tape!.recordedBytes()!.data;
       expect(planTape(saved)).toEqual({ kind: 'basic', via: 'ENTER' });
 
       await m.services.media.mount(saved, 'text.cas');
