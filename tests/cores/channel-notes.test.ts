@@ -8,6 +8,7 @@
  *   SCC        f = 3579545 / (32 x (TP + 1)) for a waveform of one cycle
  *   Dave       tone = 125 kHz / (n + 1); distortion is checked against the chip's output
  *   TED        f = clock / 16 / (1023 - n), measured on a real Plus/4
+ *   VIC        f = clock / 256, 128 or 64 / (128 - n)
  *   SN76489    tone = clock / (32·N); periodic noise = its shift rate / 15 or 16
  */
 
@@ -23,6 +24,7 @@ import { Pokey } from '@/machines/atari/pokey.ts';
 import { Dave } from '@/machines/enterprise/dave.ts';
 import { Scc } from '@/machines/msx/scc.ts';
 import { TedSound } from '@/machines/plus4/ted-sound.ts';
+import { VicSound } from '@/machines/vic20/vic-sound.ts';
 
 function notes(chip: { channels: ChannelTap }): ChannelNotes {
   const out = new ChannelNotes();
@@ -428,6 +430,34 @@ describe('TED notes', () => {
     const both = ted(770, 897, 0x68);
     expect(both.hz[1]).toBeCloseTo(879.7, 1);
     expect(both.noise[1]).toBe(1);
+  });
+});
+
+describe('VIC notes', () => {
+  function vic(bass: number, alto: number, soprano: number, noise: number, volume: number): ChannelNotes {
+    const regs = new Uint8Array(16);
+    regs.set([bass, alto, soprano, noise, volume], 10);
+    return notes({ channels: new VicSound(regs, 1_108_405).channels });
+  }
+
+  it('gives each voice its pitch, an octave apart', () => {
+    // 128 less 10, 20 and 40: one pitch on all three. The top of $900E is a colour.
+    const n = vic(0x80 | 118, 0x80 | 108, 0x80 | 88, 0, 0xF6);
+    for (let v = 0; v < 3; v++) {
+      expect(n.hz[v]).toBeCloseTo(432.97, 1);
+      expect(n.level[v]).toBeCloseTo(0.4, 5);
+    }
+    expect(vic(0x80 | 118, 0x80 | 118, 0x80 | 118, 0, 15).hz[2]).toBeCloseTo(4 * 432.97, 0);
+  });
+
+  it('is silent switched off and at volume 0', () => {
+    expect(Array.from(vic(118, 108, 88, 100, 15).level.subarray(0, 4))).toEqual([0, 0, 0, 0]);
+    expect(Array.from(vic(246, 236, 216, 228, 0).level.subarray(0, 4))).toEqual([0, 0, 0, 0]);
+  });
+
+  it('gives the noise voice no pitch', () => {
+    const n = vic(0, 0, 0, 0x80 | 100, 15);
+    expect([n.hz[3], n.noise[3], n.level[3]]).toEqual([0, 1, 1]);
   });
 });
 
