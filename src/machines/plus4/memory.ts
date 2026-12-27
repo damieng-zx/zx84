@@ -13,7 +13,8 @@
  *   $FD10-$FD1F  6529B PIO 1, the user port
  *   $FD30-$FD3F  6529B PIO 2, the keyboard rows
  *   $FDD0-$FDDF  ROM bank select: `$FDD0 + low + 4 * high`
- *   $FEE0-$FEFF  a 1551's TIA (only with that drive)
+ *   $FEC0-$FEDF  the TIA in the plug of a 1551 that is device 9
+ *   $FEE0-$FEFF  the same of a 1551 that is device 8
  *   $FF00-$FF3F  the TED's 64 registers
  *   $FF40-$FFFF  RAM, or the KERNAL (its top 16K) while the ROM is selected
  *
@@ -97,7 +98,12 @@ export class Plus4Memory implements IMachineMemory {
   openBus: () => number = () => 0xFF;
   /** The 7501 port's pins: a read of `$01`, and a write to it, go through here. */
   onPortRead: () => number = () => 0xFF;
-  onPortWrite: (value: number) => void = () => {};
+  /** The same value for the debugger, with nothing noticing it was read. */
+  onPortPeek: () => number = () => 0xFF;
+  /** `$00` or `$01` is about to be written, and has been: either changes what
+   *  the pins drive. */
+  beforePortWrite: (addr: number) => void = () => {};
+  onPortWrite: () => void = () => {};
 
 
   constructor(model: Plus4Model) {
@@ -327,8 +333,12 @@ export class Plus4Memory implements IMachineMemory {
     addr &= 0xFFFF;
     const v = value & 0xFF;
     if (addr < 0x100) {
-      if (addr === 0) { this.portDir = v & 0xDF; return; }
-      if (addr === 1) { this.portData = v; this.onPortWrite(v); return; }
+      if (addr < 2) {
+        this.beforePortWrite(addr);
+        if (addr === 0) this.portDir = v & 0xDF; else this.portData = v;
+        this.onPortWrite();
+        return;
+      }
     }
     if (addr === 0xFD16 && this.expansionType !== 'none') { this.hannesReg = v; return; }
     if (addr === 0xFD15 && this.expansionType === 'csory') { this.csoryReg = v; return; }
@@ -356,7 +366,7 @@ export class Plus4Memory implements IMachineMemory {
     addr &= 0xFFFF;
     if (addr < 0x100) {
       if (addr === 0) return this.portDir;
-      if (addr === 1) return this.onPortRead();
+      if (addr === 1) return this.onPortPeek();
     }
     if (addr === 0xFD16 && this.expansionType !== 'none') return this.hannesReg;
     if (addr === 0xFD15 && this.expansionType === 'csory') return 0xFF;

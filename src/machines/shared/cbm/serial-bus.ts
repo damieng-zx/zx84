@@ -9,7 +9,10 @@
  * which lines the drives pull.
  *
  * Up to four drives, devices 8 to 11, each a 1541, 1541-II, 1571 or 1581. A drive's
- * place on the bus is its device number. Each drive keeps its own clock; the
+ * place on the bus is its device number. A Plus/4 or C16 can also have a 1551 as
+ * device 8 or 9: it is kept in the same list, one drive to a number, and run in
+ * step with the others, but it is on the expansion port, where the machine
+ * reaches it, and leaves the serial lines alone. Each drive keeps its own clock; the
  * computer brings them up to its time (`syncTo`) at each bus access and at
  * frame end.
  *
@@ -29,7 +32,7 @@ import { Drive1541 } from './drive/drive-1541.ts';
 import { Drive1571 } from './drive/drive-1571.ts';
 import { Drive1581 } from './drive/drive-1581.ts';
 import {
-  CBM_DRIVE_ROM_SOURCES, CBM_MAX_DRIVES, isCbmDriveModel, type CbmDriveModel, type CbmDriveUnit,
+  CBM_1551_DRIVES, CBM_DRIVE_ROM_SOURCES, CBM_MAX_DRIVES, driveFitsAt, isCbmDriveModel, type CbmDriveModel, type CbmDriveUnit,
 } from './drive/drive-unit.ts';
 
 /** The bits of the computer's side of the bus, as its `hostLines` reports
@@ -37,11 +40,6 @@ import {
 export const IEC_ATN = 0x01;
 export const IEC_CLK = 0x02;
 export const IEC_DATA = 0x04;
-
-function makeDrive(model: CbmDriveModel): CbmDriveUnit {
-  if (model === '1581') return new Drive1581();
-  return model === '1571' ? new Drive1571() : new Drive1541(model);
-}
 
 export class CbmSerialBus {
   private _drives: CbmDriveUnit[] = [];
@@ -58,8 +56,28 @@ export class CbmSerialBus {
   private readonly fastWires = new Map<CbmDriveUnit, (bit: number) => void>();
 
   /** `hostLines` reads which lines the computer holds low now
-   *  (`IEC_ATN | IEC_CLK | IEC_DATA`). */
-  constructor(private readonly hostLines: () => number) {}
+   *  (`IEC_ATN | IEC_CLK | IEC_DATA`). `make1551` builds a 1551, on a machine
+   *  with the expansion port for one. */
+  constructor(private readonly hostLines: () => number, private readonly make1551?: () => CbmDriveUnit) {}
+
+  /** Whether a drive of `model` can be at `place` (0 is device 8) here. */
+  canFit(model: CbmDriveModel, place: number): boolean {
+    return driveFitsAt(model, place, this.make1551 !== undefined);
+  }
+
+  private makeDrive(model: CbmDriveModel, place: number): CbmDriveUnit {
+    if (!this.canFit(model, place)) throw new Error(`a ${model} cannot be device ${8 + place} on this machine`);
+    if (model === '1551') return this.make1551!();
+    if (model === '1581') return new Drive1581();
+    return model === '1571' ? new Drive1571() : new Drive1541(model);
+  }
+
+  /** Where a drive added at `at` can go: past the last 1551 when it would
+   *  otherwise push that one down to device 10. */
+  insertPlace(at: number): number {
+    const last = this.driveModels.lastIndexOf('1551');
+    return last >= at && last + 1 >= CBM_1551_DRIVES ? last + 1 : at;
+  }
 
   /** Wire the computer's CIA (running at `hostHz`) to the fast serial pins of
    *  the drives on the bus, and the drives fitted later. */
@@ -162,7 +180,7 @@ export class CbmSerialBus {
   fitDrives(models: readonly CbmDriveModel[]): void {
     const old = this._drives;
     this._drives = models.map((model, i) => {
-      const drive = old[i]?.model === model ? old[i] : makeDrive(model);
+      const drive = old[i]?.model === model ? old[i] : this.makeDrive(model, i);
       drive.unit = i;
       return drive;
     });
@@ -197,10 +215,12 @@ export class CbmSerialBus {
     if (this._drives.length >= CBM_MAX_DRIVES) return false;
     const rom = this.romOf(model);
     if (!rom) return false;
+    const place = Math.max(0, Math.min(at, this._drives.length));
+    if (!this.canFit(model, place) || this._drives.some((d, i) => i >= place && !this.canFit(d.model, i + 1))) return false;
     const protect = this._drives.map(d => d.writeProtected);
-    const drive = makeDrive(model);
+    const drive = this.makeDrive(model, place);
     drive.loadRom(rom);
-    this._drives.splice(Math.max(0, Math.min(at, this._drives.length)), 0, drive);
+    this._drives.splice(place, 0, drive);
     this.renumber(protect);
     return true;
   }
@@ -218,9 +238,9 @@ export class CbmSerialBus {
    *  already fitted; false when there is none (the machine must be rebuilt). */
   replaceDriveAt(index: number, model: CbmDriveModel): boolean {
     const rom = this.romOf(model);
-    if (!rom || index < 0 || index >= this._drives.length) return false;
+    if (!rom || index < 0 || index >= this._drives.length || !this.canFit(model, index)) return false;
     const protect = this._drives.map(d => d.writeProtected);
-    const drive = makeDrive(model);
+    const drive = this.makeDrive(model, index);
     drive.loadRom(rom);
     this._drives[index] = drive;
     this.renumber(protect);

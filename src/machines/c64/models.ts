@@ -28,7 +28,3 @@ export const C64_ROM_SLOT_SIZE = 0x2000;
 export const C64_ROM_SLOT_LABELS = ['BASIC', 'KERNAL', 'Character ROM'] as const;
 /** Each chip's own size: what an override in its socket is cut to. */
 export const C64_ROM_CHIP_SIZES = [0x2000, 0x2000, 0x1000] as const;
-
-/** Each drive's DOS ROM on the ROM host (shared with every Commodore on the
- *  serial bus). */
-export { CBM_DRIVE_ROM_SOURCES as C64_DRIVE_ROM_SOURCES } from '@/machines/shared/cbm/drive/drive-unit.ts';

@@ -597,8 +597,11 @@ export interface MachineUiCapabilities {
   /** Models a built-in drive can be set to, offered in each drive's Model
    *  sub-menu. A machine that lists these also adds and removes drives one at
    *  a time (the drive list, not a separate count, says how many are fitted),
-   *  and implements the `DiskService` hooks for it. */
-  readonly driveModels?: readonly { readonly value: string; readonly label: string; readonly title?: string }[];
+   *  and implements the `DiskService` hooks for it. `firstDrives` limits a model
+   *  to that many drives from the first (a 1551 can only be device 8 or 9). */
+  readonly driveModels?: readonly {
+    readonly value: string; readonly label: string; readonly title?: string; readonly firstDrives?: number;
+  }[];
   /** The drive list when the user has not set one up, one model per drive. */
   readonly defaultDriveModels?: readonly string[];
   /** Joystick pane applies. */

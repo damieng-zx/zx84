@@ -9,7 +9,7 @@ import type { FrameIndicators, MediaTypeDescriptor, MountResult, SidewaysRomSlot
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { hex8, hex16 } from '@/utils/hex.ts';
 import type { CbmDiskService } from './disk-service.ts';
-import { CBM_DRIVE_MODELS, is1541, type CbmDriveModel, type CbmDriveUnit } from './drive/drive-unit.ts';
+import { CBM_DRIVE_MODELS, reads1541DisksOnly, type CbmDriveModel, type CbmDriveUnit } from './drive/drive-unit.ts';
 import type { CbmSerialBus } from './serial-bus.ts';
 
 /** The disk images a Commodore drive reads. */
@@ -39,7 +39,7 @@ export function mountCbmDisk(
   bus: CbmSerialBus, disks: CbmDiskService,
   data: Uint8Array, name: string, target: string | undefined, refreshResumed: boolean,
 ): MountResult {
-  // The model a disk is made for; a 1541-II and a 1571 also read the 1541's.
+  // The model a disk is made for; a 1541-II, a 1571 and a 1551 also read the 1541's.
   const wants: CbmDriveModel = /\.d81$/i.test(name) ? '1581' : /\.d71$/i.test(name) ? '1571' : '1541';
   const reads = (model: CbmDriveModel): boolean => (wants === '1541' ? model !== '1581' : model === wants);
   const drives = bus.drives;
@@ -54,7 +54,7 @@ export function mountCbmDisk(
   const drive = drives[at];
   if (drive && !reads(drive.model)) {
     const have = drive.model;
-    const formats = is1541(have) ? '.d64 and .g64' : have === '1571' ? '.d64, .g64 and .d71' : '.d81';
+    const formats = reads1541DisksOnly(have) ? '.d64 and .g64' : have === '1571' ? '.d64, .g64 and .d71' : '.d81';
     return {
       ok: false,
       needsDriveModel: { index: at, model: wants },
@@ -135,7 +135,7 @@ function dumpDrive(d: CbmDriveUnit, index: number): string {
     `ROM     ${d.hasRom ? 'DOS ROM loaded' : 'NO DOS ROM'}`,
     `Disk    ${d.loaded ? `${d.mediaName || 'disk'}${d.writeProtected ? ' (write protected)' : ''}${d.dirty ? ' (modified)' : ''}` : 'none'}`,
     `Head    track ${d.currentTrack}  half-track ${d.currentHalfTrack}  motor ${d.motorOn ? 'on' : 'off'}  LED ${d.ledOn ? 'on' : 'off'}${d.isWriting ? '  WRITING' : ''}`,
-    `Bus     drive pulls CLK ${d.clkAsserted ? 'low' : 'high'}, DATA ${d.dataAsserted ? 'low' : 'high'}`,
+    `Bus     ${d.describeBus?.() ?? `drive pulls CLK ${d.clkAsserted ? 'low' : 'high'}, DATA ${d.dataAsserted ? 'low' : 'high'}`}`,
     ...d.describe(),
   ].join('\n');
 }
@@ -145,7 +145,7 @@ function dumpDrive(d: CbmDriveUnit, index: number): string {
 export function cbmDriveChips(drives: readonly CbmDriveUnit[]): ChipSection[] {
   return drives.map((d, i) => ({
     name: i === 0 ? 'drive' : `drive${8 + i}`,
-    description: `The disk drive at device ${8 + i}: its 6502, head, motor and LED, and its own chips (a 1541 has two 6522 VIAs; a 1571 adds a 6526 and a WD1770, a second head and a 2 MHz mode; a 1581 has a 6526 and a WD1770)`,
+    description: `The disk drive at device ${8 + i}: its 6502, head, motor and LED, and its own chips (a 1541 has two 6522 VIAs; a 1571 adds a 6526 and a WD1770, a second head and a 2 MHz mode; a 1581 has a 6526 and a WD1770; a 1551 has a 6523 and another in its plug)`,
     dump: () => dumpDrive(d, i),
   }));
 }

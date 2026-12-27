@@ -4,9 +4,9 @@ import { variantForModel, variantLabel } from '../../src/machines/spectrum/perip
 import { isPlusDCapable, isBetaDiskCapable, isUspeechCapable } from '../../src/models.ts';
 import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { state, initMachine } from '../state.ts';
-import { activeCbm64, activeElectron, activeMsx, activeMtx, activeSpectrum } from '../concrete.ts';
+import { activeCbm64, activeCbmDriveHost, activeElectron, activeMsx, activeMtx, activeSpectrum } from '../concrete.ts';
 import { text } from '../format.ts';
-import { C64_DRIVE_ROM_SOURCES } from '../../src/machines/c64/models.ts';
+import { CBM_DRIVE_MODELS, CBM_DRIVE_ROM_SOURCES } from '../../src/machines/shared/cbm/drive/drive-unit.ts';
 import { fetchRomSource, fetchMFRom, fetchVTXRom, fetchPlusDRom, fetchPlusDSystemFile, fetchBetaDiskRom, fetchMsxDiskRom, fetchUspeechRom, fetchSp0256Rom } from '../rom-fetch.ts';
 
 export function register(server: McpServer): void {
@@ -269,35 +269,37 @@ export function register(server: McpServer): void {
   server.registerTool(
     'c64drive',
     {
-      description: 'Fit, remove, or inspect the Commodore disk drives on the serial bus of the 64 or 128 (the 128 defaults to a 1571): up to four, devices 8 to 11, each its own 6502 running the DOS ROM. A 1541 (the default; .d64/.g64 disks: 6522 pair, GCR heads), a 1541-II (the same drive with the later, corrected DOS ROM), a 1571 (the same with two heads and a 2 MHz mode: .d71 as well) or a 1581 (.d81 3.5" disks: 6526 and WD1770). "on" with model fits one drive; with models (a list of one to four, device 8 first) it fits that set, and a drive already in its place with the same model keeps its disk. Mount disks with the load tool (drive "0"-"3" or "A"-"D" picks the device), LOAD"$",8 to list one, and read a drive with chip_state chip "drive" (device 8) or "drive9", "drive10", "drive11".',
+      description: 'Fit, remove, or inspect the Commodore disk drives of the 64, 128, Plus/4 or C16 (the 128 defaults to a 1571): up to four, devices 8 to 11, each its own 6502 running the DOS ROM. A 1541 (the default; .d64/.g64 disks: 6522 pair, GCR heads), a 1541-II (the same drive with the later, corrected DOS ROM), a 1571 (the same with two heads and a 2 MHz mode: .d71 as well), a 1581 (.d81 3.5" disks: 6526 and WD1770) or, on a Plus/4 or C16 and only as device 8 or 9, a 1551 (the 1541\'s disks at 2 MHz, on the expansion port instead of the serial bus). "on" with model fits one drive; with models (a list of one to four, device 8 first) it fits that set, and a drive already in its place with the same model keeps its disk. Mount disks with the load tool (drive "0"-"3" or "A"-"D" picks the device), LOAD"$",8 to list one, and read a drive with chip_state chip "drive" (device 8) or "drive9", "drive10", "drive11".',
       inputSchema: {
         action: z.enum(['on', 'off', 'status']).describe('Action to perform'),
-        model: z.enum(['1541', '1541-II', '1571', '1581']).optional().describe('One drive of this model for "on" (default: the one already set up, else 1541)'),
-        models: z.array(z.enum(['1541', '1541-II', '1571', '1581'])).min(1).max(4).optional().describe('The drives for "on", device 8 first'),
+        model: z.enum(CBM_DRIVE_MODELS).optional().describe('One drive of this model for "on" (default: the one already set up, else 1541)'),
+        models: z.array(z.enum(CBM_DRIVE_MODELS)).min(1).max(4).optional().describe('The drives for "on", device 8 first'),
       },
     },
     async ({ action, model, models }) => {
-      const c64 = activeCbm64();
-      if (!c64) return text('The disk drives are Commodore 64 and 128 peripherals.');
+      const host = activeCbmDriveHost();
+      if (!host) return text('The disk drives are Commodore 64, 128, Plus/4 and C16 peripherals.');
       const describe = (): string => {
-        if (c64.drives.length === 0) return 'C64 disk drives: OFF';
-        return c64.drives.map((d, i) => [
-          `Device ${8 + i}: C64 ${d.model} drive  dosRom=${d.hasRom ? 'loaded' : 'MISSING'}  PC=${h16(d.cpu.pc)}`,
+        if (host.drives.length === 0) return 'Commodore disk drives: OFF';
+        return host.drives.map((d, i) => [
+          `Device ${8 + i}: ${d.model} drive  dosRom=${d.hasRom ? 'loaded' : 'MISSING'}  PC=${h16(d.cpu.pc)}`,
           `  disk: ${d.loaded ? `${d.mediaName || 'unnamed'}${d.writeProtected ? ' (write protected)' : ''}${d.dirty ? ' (modified)' : ''}` : 'none'}`,
           `  track ${d.currentTrack}  motor ${d.motorOn ? 'on' : 'off'}  LED ${d.ledOn ? 'on' : 'off'}`,
         ].join('\n')).join('\n');
       };
       if (action === 'status') return text(describe());
       if (action === 'off') {
-        c64.installDrive(null);
-        return text('Disk drives removed from the serial bus.');
+        host.installDrive(null);
+        return text('Disk drives removed.');
       }
-      const want = models ?? [model ?? c64.driveModels[0] ?? '1541'];
+      const want = models ?? [model ?? host.driveModels[0] ?? '1541'];
+      const misfit = want.findIndex((w, i) => !host.iec.canFit(w, i));
+      if (misfit >= 0) return text(`A ${want[misfit]} cannot be device ${8 + misfit} here: a 1551 needs a Plus/4 or C16, and is device 8 or 9.`);
       try {
-        c64.fitDrives(want);
+        host.fitDrives(want);
         for (const m of new Set(want)) {
-          if (c64.drives.some(d => d.model === m && !d.hasRom)) {
-            c64.installDriveRom(m, await fetchRomSource(C64_DRIVE_ROM_SOURCES[m]));
+          if (host.drives.some(d => d.model === m && !d.hasRom)) {
+            host.installDriveRom(m, await fetchRomSource(CBM_DRIVE_ROM_SOURCES[m]));
           }
         }
       } catch (err) {
