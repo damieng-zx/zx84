@@ -170,6 +170,7 @@ const isNtsc = (): boolean => refreshHz() > 55;
 /** Push the Monitor pane's settings, and nothing else, to the display. */
 export function applyScreenLook(): void {
   machine?.display?.setLook(screenLook(isNtsc()));
+  if (machine?.setFlatPanel?.(lcdSelected())) applyPalette();
 }
 
 /** Push the Equalizer pane's settings, and nothing else, to the machine's sound. */
@@ -234,6 +235,7 @@ export function applyDisplaySettings(): void {
     d.setScale(settings.scale());
     d.setLook(screenLook(isNtsc()));
   }
+  machine.setFlatPanel?.(lcdSelected());
   // Machine-specific settings (palettes, volume, AY mix, tape flags, scanline
   // accuracy, …) are the machine's own business — it reads them from the view.
   machine.applySettings?.(buildSettingsView());
