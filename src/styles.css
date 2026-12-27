@@ -482,13 +482,17 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   background: #14161a;
   color: #d9dbe0;
 }
+/* Always one line, however many channels share it. */
 .notes-channels {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
-  gap: 6px 12px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: min(12px, 1.6cqw);
   padding: 4px 8px 6px;
 }
 .notes-channel {
+  container: notes-channel / inline-size;
+  overflow: hidden;
   display: grid;
   /* The name keeps to the middle until a long chord needs the room. */
   grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);
@@ -511,6 +515,15 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   text-align: right;
   color: #9a9ea8;
   font-size: 10px;
+}
+/* Short of room, the note matters most; the colour still tells whose it is. */
+@container notes-channel (max-width: 76px) {
+  .notes-extra { display: none; }
+  .notes-note { font-size: 12px; }
+}
+@container notes-channel (max-width: 48px) {
+  .notes-name { display: none; }
+  .notes-note { font-size: 10px; }
 }
 .notes-level {
   grid-column: 1 / -1;
