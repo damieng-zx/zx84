@@ -51,6 +51,11 @@ const _ledAy = createSignal(false);
 export const ledAy = _ledAy[0];
 export const setLedAy = _ledAy[1];
 
+// Whether the machine's sound can be shown as notes
+const _notesAvailable = createSignal(false);
+export const notesAvailable = _notesAvailable[0];
+export const setNotesAvailable = _notesAvailable[1];
+
 // Screen effects
 const _ledRainbow = createSignal(false);
 export const ledRainbow = _ledRainbow[0];

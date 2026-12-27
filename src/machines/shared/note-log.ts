@@ -14,7 +14,6 @@ const FRAMES = 512;
 const NO_NAMES: readonly string[] = [];
 
 export class NoteLog implements NoteHistory {
-  started = false;
   names: readonly string[] = NO_NAMES;
   frames = 0;
   private chip: ChannelTap | null = null;
@@ -30,7 +29,6 @@ export class NoteLog implements NoteHistory {
 
   /** Take down what the sources are playing. Other sources start a new history. */
   record(chip: ChannelTap | null, extra: ChannelTap | null): void {
-    this.started = true;
     if (chip !== this.chip || extra !== this.extra) {
       this.chip = chip;
       this.extra = extra;

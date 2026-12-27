@@ -39,11 +39,10 @@ describe('note history', () => {
   ])('lists the channels of the %s (%s)', (_, model, channels) => {
     const m = boot(model);
     m.followNotes(true);
-    // Before a frame has run, no channels does not mean it has none.
-    expect(m.noteHistory!.started).toBe(false);
     m.tick();
-    expect(m.noteHistory!.started).toBe(true);
     expect(m.noteHistory!.names).toHaveLength(channels);
+    m.followNotes(false);
+    expect(m.tellsNotes).toBe(channels > 0);
     m.destroy();
   });
 });

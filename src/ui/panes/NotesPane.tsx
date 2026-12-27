@@ -4,13 +4,15 @@
  *
  * The notes come from the chip's registers, not from listening to it. Like the
  * analyzer it only runs while it can be seen: folded or hidden, the machine
- * takes nothing down.
+ * takes nothing down. On a machine whose sound cannot tell its notes, such as
+ * one with only a beeper, there is no pane at all.
  */
 
-import { createEffect, createSignal, onCleanup, Index, Show } from 'solid-js';
+import { createEffect, createSignal, onCleanup, Index } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { isFolded } from '@/ui/panes.ts';
 import { machine } from '@/shell/context.ts';
+import { notesAvailable } from '@/state/activity-state.ts';
 import { readChannel, SILENT_READOUT, type ChannelReadout } from '@/ui/notes/readout.ts';
 import { channelColor, NoteRoll } from '@/ui/notes/roll.ts';
 
@@ -21,8 +23,6 @@ export function NotesPane() {
   let canvas!: HTMLCanvasElement;
   const [names, setNames] = createSignal(NO_NAMES);
   const [readouts, setReadouts] = createSignal<readonly ChannelReadout[]>([]);
-  /** Known only once the machine has run a frame. */
-  const [unavailable, setUnavailable] = createSignal(false);
 
   /** Run the display until the enclosing effect is next cleaned up. */
   function run(): void {
@@ -46,7 +46,6 @@ export function NotesPane() {
       followed?.followNotes(true);
       const history = followed?.noteHistory ?? null;
       setNames(history?.names ?? NO_NAMES);
-      setUnavailable(history !== null && history.started && history.names.length === 0);
       if (history && history.frames !== shown) {
         shown = history.frames;
         setReadouts(history.names.map((_, i) => readChannel(history, i)));
@@ -64,10 +63,10 @@ export function NotesPane() {
     });
   }
 
-  createEffect(() => { if (!isFolded(PANE_ID)) run(); });
+  createEffect(() => { if (notesAvailable() && !isFolded(PANE_ID)) run(); });
 
   return (
-    <Pane id={PANE_ID} label="Music notes" floatable reorderable>
+    <Pane id={PANE_ID} label="Music notes" visible={notesAvailable()} floatable reorderable>
       <div class="notes-face">
         <div class="notes-channels">
           <Index each={names()}>{(name, i) => {
@@ -86,9 +85,6 @@ export function NotesPane() {
               </div>
             );
           }}</Index>
-          <Show when={unavailable()}>
-            <span class="notes-none">Notes can't be read from this machine's sound.</span>
-          </Show>
         </div>
         <canvas ref={canvas} role="img" aria-label="Piano roll of the notes being played" />
       </div>

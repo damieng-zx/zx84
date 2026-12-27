@@ -121,6 +121,9 @@ export class AudioMixer {
   private heardExtra: ChannelTap | null = null;
   private listed: { chip: ChannelTap | null; extra: ChannelTap | null; dac: boolean; speaker: boolean; list: readonly AudioChannel[] } | null = null;
 
+  /** Whether any source last mixed can tell what notes it is playing. */
+  get tellsNotes(): boolean { return !!(this.heardChip?.notes || this.heardExtra?.notes); }
+
   /** Take down the notes the sources last mixed are playing. */
   logNotes(log: NoteLog): void { log.record(this.heardChip, this.heardExtra); }
 

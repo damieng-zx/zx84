@@ -522,10 +522,6 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   height: 100%;
   background: var(--channel);
 }
-.notes-none {
-  grid-column: 1 / -1;
-  font-size: 11px;
-}
 .notes-face canvas {
   display: block;
   width: 100%;

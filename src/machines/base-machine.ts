@@ -692,6 +692,7 @@ export abstract class BaseMachine {
   get audioChannels(): readonly AudioChannel[] {
     return (this.audio.output?.numberOfOutputs ?? 0) > 1 ? this.mixer.channelList(this.hasSpeaker()) : NO_CHANNELS;
   }
+  get tellsNotes(): boolean { return this.mixer.tellsNotes; }
   private noteLog: NoteLog | null = null;
   get noteHistory(): NoteHistory | null { return this.noteLog; }
   followNotes(on: boolean): void {

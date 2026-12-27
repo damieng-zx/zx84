@@ -33,7 +33,7 @@ import {
   setTapePosition, setCasPosition, tapePaused, setTapePaused, tapePlaying, setTapePlaying, transcribeMode, setTranscribeText, setTranscribeHtml, setTranscribeGrid, setTranscribeField,
   setLedKbd, setLedKemp, setLedEar, setLedLoad, setLedText, setDisplayColumns,
   setReplayFrame, setReplayTotal,
-  setLedBeep, setLedAy, setLedDsk, setLedRainbow, setLedMouse, setLedTapeTurbo,
+  setNotesAvailable, setLedBeep, setLedAy, setLedDsk, setLedRainbow, setLedMouse, setLedTapeTurbo,
   setStatus, setEmulationPaused, setTracing,
   getPendingRunTo, clearPendingRunTo,
 } from '@/emulator.ts';
@@ -418,6 +418,7 @@ export function onFrame(): void {
   const m = machine;
   // Clock-speed readout applies to every machine.
   updateClockSpeed();
+  setNotesAvailable(m.tellsNotes);
   // Breakpoint / run-to check runs every rAF, even under turbo.
   checkBreakpoint();
 

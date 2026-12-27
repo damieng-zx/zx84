@@ -104,9 +104,6 @@ export interface AudioChannel {
 
 /** The notes a machine's sound channels have played, frame by frame. */
 export interface NoteHistory {
-  /** Whether a frame has been run since the notes were first followed. Until
-   *  one has, as on a paused machine, the channels are not known. */
-  readonly started: boolean;
   /** The channels, in order. Empty where no sound chip can tell its notes. */
   readonly names: readonly string[];
   /** Frames taken down since these channels were first heard. */
@@ -139,6 +136,9 @@ export interface Machine {
    *  machine or browser cannot. The same array until they change, as when a
    *  sound cartridge goes in. */
   readonly audioChannels: readonly AudioChannel[];
+  /** Whether a sound chip can tell what notes it is playing. False until sound
+   *  has been made, and changes as sound hardware is fitted and removed. */
+  readonly tellsNotes: boolean;
   /** Take down the notes the sound chip plays as each frame is run, or stop. */
   followNotes(on: boolean): void;
   /** What has been taken down; null while the notes are not followed. */
