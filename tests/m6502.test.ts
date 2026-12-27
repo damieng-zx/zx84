@@ -546,6 +546,117 @@ describe('m6502 — stable undocumented opcodes', () => {
   });
 });
 
+/**
+ * The unstable ones, as "NMOS 6510 Unintended Opcodes" (No More Secrets) gives
+ * their usual behaviour: XAA # is A = (A | magic) & X & imm and LXA # is
+ * A = X = (A | magic) & imm, with $EE the usual magic on a C64; SHA, SHX, SHY
+ * and TAS store a register ANDed with the base address's high byte plus one,
+ * and when indexing crosses a page that value replaces the address's high byte.
+ */
+describe('m6502 — unstable undocumented opcodes', () => {
+  it('XAA # uses its operand, X and what the bus leaves in A', () => {
+    const { cpu, mem } = harness();
+    // The start of the game in Comic Bakery's tape loader: ($F5 | $EE) & $FA & $C5.
+    cpu.a = 0xF5; cpu.x = 0xFA;
+    boot(mem, cpu, 0x0200, [0x8B, 0xC5]);
+    cpu.step();
+    expect(cpu.a).toBe(0xC0);
+    expect(cpu.x).toBe(0xFA);
+    expect(cpu.pc).toBe(0x0202);
+    expect(cpu.p & (FLAG_N | FLAG_Z)).toBe(FLAG_N);
+  });
+
+  it('XAA # sees the bits of A the bus does not force', () => {
+    const { cpu, mem } = harness();
+    cpu.a = 0x01; cpu.x = 0xFF;
+    boot(mem, cpu, 0x0200, [0x8B, 0x11]);        // bits 0 and 4 are the ones $EE leaves to A
+    cpu.step();
+    expect(cpu.a).toBe(0x01);
+  });
+
+  it('LXA # loads A and X alike', () => {
+    const { cpu, mem } = harness();
+    cpu.a = 0x10; cpu.x = 0x77;
+    boot(mem, cpu, 0x0200, [0xAB, 0x3F]);        // ($10 | $EE) & $3F
+    cpu.step();
+    expect([cpu.a, cpu.x]).toEqual([0x3E, 0x3E]);
+  });
+
+  it('SHX abs,Y stores X ANDed with the high byte plus one', () => {
+    const { cpu, mem } = harness();
+    cpu.x = 0xFF; cpu.y = 0x10;
+    boot(mem, cpu, 0x0200, [0x9E, 0x20, 0x04]);
+    cpu.step();
+    expect(mem[0x0430]).toBe(0x05);
+  });
+
+  it('SHY abs,X puts the value in the address when it crosses a page', () => {
+    const { cpu, mem } = harness();
+    cpu.y = 0x31; cpu.x = 0x20;
+    boot(mem, cpu, 0x0200, [0x9C, 0xF0, 0x32]);  // $32F0 + $20 = $3310; $31 & $33 = $31
+    cpu.step();
+    expect(mem[0x3110]).toBe(0x31);
+    expect(mem[0x3310]).toBe(0x00);
+  });
+
+  it('TAS abs,Y leaves A & X in the stack pointer', () => {
+    const { cpu, mem } = harness();
+    cpu.a = 0xF5; cpu.x = 0xFB; cpu.y = 0x00;
+    boot(mem, cpu, 0x0200, [0x9B, 0x00, 0x30]);
+    cpu.step();
+    expect(cpu.sp).toBe(0xF1);
+    expect(mem[0x3000]).toBe(0x31);              // $F1 & $31
+  });
+});
+
+/**
+ * The reads an indexed instruction makes while it works out its address, from
+ * the cycle-by-cycle tables of the NMOS 6502 ("6510 Instruction Timing"): the
+ * low byte is indexed first and the address read before the carry reaches the
+ * high byte. A load that needed no carry has its data and stops there; a write
+ * always makes the read.
+ */
+describe('m6502 — the extra read of indexed addressing', () => {
+  function extras(bytes: number[], x: number, y: number): { extra: number[]; order: string[] } {
+    const { cpu, mem } = harness();
+    const extra: number[] = [];
+    const order: string[] = [];
+    cpu.onExtraRead = (a) => { extra.push(a); order.push('extra'); };
+    cpu.write = (a) => { order.push('write ' + a.toString(16)); };
+    cpu.x = x; cpu.y = y;
+    mem[0x40] = 0xF8; mem[0x41] = 0x30;          // a pointer to $30F8
+    boot(mem, cpu, 0x0200, bytes);
+    cpu.step();
+    return { extra, order };
+  }
+
+  it('comes before the write of a store that crosses no page', () => {
+    const r = extras([0x9D, 0x00, 0xDD], 0x0D, 0);        // STA $DD00,X
+    expect(r).toEqual({ extra: [0xDD0D], order: ['extra', 'write dd0d'] });
+  });
+
+  it('is at the address without the carry when a store crosses a page', () => {
+    expect(extras([0x99, 0xF8, 0x30], 0, 0x10).extra).toEqual([0x3008]);   // STA $30F8,Y
+    expect(extras([0x91, 0x40], 0, 0x10).extra).toEqual([0x3008]);         // STA ($40),Y
+  });
+
+  it('is made by a load only when it crosses a page', () => {
+    expect(extras([0xBD, 0x00, 0x30], 0x10, 0).extra).toEqual([]);         // LDA $3000,X
+    expect(extras([0xBD, 0xF8, 0x30], 0x10, 0).extra).toEqual([0x3008]);   // LDA $30F8,X
+    expect(extras([0xB1, 0x40], 0, 0x10).extra).toEqual([0x3008]);         // LDA ($40),Y
+  });
+
+  it('is made by a read-modify-write whether it crosses or not', () => {
+    expect(extras([0xFE, 0x00, 0x30], 0x10, 0).extra).toEqual([0x3010]);   // INC $3000,X
+    expect(extras([0xFE, 0xF8, 0x30], 0x10, 0).extra).toEqual([0x3008]);
+  });
+
+  it('is not made without an index register in a 16-bit address', () => {
+    expect(extras([0x8D, 0x00, 0x30], 0x10, 0x10).extra).toEqual([]);      // STA $3000
+    expect(extras([0x81, 0x30], 0x10, 0).extra).toEqual([]);               // STA ($30,X)
+  });
+});
+
 describe('m6502 — the I flag and the interrupt poll', () => {
   /** A CPU at $0200 with the IRQ vector at $0300 and room on the stack. */
   function rig(program: number[]) {
@@ -612,5 +723,51 @@ describe('m6502 — the I flag and the interrupt poll', () => {
     expect(cpu.p & FLAG_I).toBe(0);
     cpu.step();                       // taken now, with no instruction in between
     expect(cpu.pc).toBe(0x300);
+  });
+
+  // The poll is on an instruction's last cycle but one, so a line its own write
+  // pulls low on the last cycle is first seen by the next instruction's poll.
+  it('runs one more instruction before an IRQ raised by an instruction\'s own write', () => {
+    const { cpu } = rig([0x8D, 0x00, 0x40, 0xEA, 0xEA]); // STA $4000 ; NOP ; NOP
+    cpu.p = FLAG_U;
+    cpu.step();
+    cpu.setIRQ(true, true);
+    expect(cpu.interruptPending()).toBe(false);
+    cpu.step();                       // the NOP
+    expect(cpu.pc).toBe(0x204);
+    expect(cpu.interruptPending()).toBe(true);
+    cpu.step();
+    expect(cpu.pc).toBe(0x300);
+  });
+
+  it('takes that IRQ after an SEI that follows the write, with I set in the pushed status', () => {
+    const { cpu, mem } = rig([0x8D, 0x00, 0x40, 0x78, 0xEA]); // STA $4000 ; SEI ; NOP
+    cpu.p = FLAG_U;
+    cpu.step();
+    cpu.setIRQ(true, true);
+    cpu.step();                       // SEI
+    cpu.step();
+    expect(cpu.pc).toBe(0x300);
+    expect([mem[0x1FD], mem[0x1FC]]).toEqual([0x02, 0x04]); // returns past the SEI
+    expect(mem[0x1FB] & FLAG_I).toBe(FLAG_I);
+  });
+
+  it('does not put off an IRQ that was already low', () => {
+    const { cpu } = rig([0xEA, 0xEA]);
+    cpu.p = FLAG_U;
+    cpu.setIRQ(true);
+    cpu.setIRQ(true, true);
+    cpu.step();
+    expect(cpu.pc).toBe(0x300);
+  });
+
+  it('runs one more instruction before an NMI raised by an instruction\'s own write', () => {
+    const { cpu, mem } = rig([0xEA, 0xEA]);
+    mem[0xFFFA] = 0x00; mem[0xFFFB] = 0x04;
+    cpu.nmi(true);
+    cpu.step();
+    expect(cpu.pc).toBe(0x201);
+    cpu.step();
+    expect(cpu.pc).toBe(0x400);
   });
 });

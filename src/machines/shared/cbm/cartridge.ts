@@ -220,14 +220,16 @@ export class C64Cartridge {
 
   // ── I/O 1 ($DE00) and I/O 2 ($DF00) ──────────────────────────────────────
 
-  io1Read(addr: number): number {
+  /** A read of I/O 1; `open` is what is on the data bus when the board leaves
+   *  it alone. */
+  io1Read(addr: number, open = 0xFF): number {
     switch (this.type) {
-      case 'epyx': this.epyxLast = this.clock(); return 0xFF;
+      case 'epyx': this.epyxLast = this.clock(); return open;
       case 'simons': this.setLines(0, 0); return 0;
-      case 'system3': this.romlBank = addr & 0x3F; return 0xFF;
-      case 'dinamic': this.romlBank = addr & 0x0F; return 0xFF;
-      case 'easyflash': return addr === 0xDE00 ? this.romlBank : (addr === 0xDE02 ? this.ctrl : 0xFF);
-      default: return 0xFF;
+      case 'system3': this.romlBank = addr & 0x3F; return open;
+      case 'dinamic': this.romlBank = addr & 0x0F; return open;
+      case 'easyflash': return addr === 0xDE00 ? this.romlBank : (addr === 0xDE02 ? this.ctrl : open);
+      default: return open;
     }
   }
 
@@ -256,11 +258,11 @@ export class C64Cartridge {
     }
   }
 
-  io2Read(addr: number): number {
+  io2Read(addr: number, open = 0xFF): number {
     switch (this.type) {
       case 'epyx': return this.roml[0]?.[BANK - 0x100 + (addr & 0xFF)] ?? 0xFF;   // the last page of the ROM
       case 'easyflash': return this.ram[addr & 0xFF];
-      default: return 0xFF;
+      default: return open;
     }
   }
 

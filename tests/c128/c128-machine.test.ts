@@ -124,6 +124,7 @@ describe('C128 keyboard through CIA 1', () => {
     m.cia1.write(0x3, 0x00);
     m.cia1.write(0x0, portA);
     m.memory.ioWrite(0xD02F, lines);
+    m.syncInput();
     return m.cia1.read(0x1);
   }
 
@@ -165,6 +166,7 @@ describe('C128 keyboard through CIA 1', () => {
     m.cia1.write(0x2, 0x00);                      // PA all inputs
     m.cia1.write(0x3, 0xFF);                      // PB all outputs
     m.cia1.write(0x1, 0xFE);                      // row 0 low
+    m.syncInput();
     expect(m.cia1.read(0x0)).toBe(0xFF & ~(1 << 1));
   });
 
@@ -399,6 +401,7 @@ describe('C128 machine in C64 mode', () => {
     m.memory.writeByte(0xFF00, 0x00);
     m.memory.writeByte(0xD02F, 0x07);             // none selected
     m.keyboard.setKey('help', true);
+    m.syncInput();
     m.memory.writeByte(0xDC00, 0xFF);
     expect(m.memory.readByte(0xDC01), 'no extra line selected').toBe(0xFF);
     m.memory.mmu.write(5, 0x40);

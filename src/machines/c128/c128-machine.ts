@@ -37,6 +37,7 @@ import { Z80Trace } from '@/debug/z80/trace.ts';
 import { C128Trace } from './trace.ts';
 import { busByte, layOut } from './fast-clock.ts';
 import { CbmDatasette } from '@/machines/shared/cbm/datasette.ts';
+import { CbmInputLatch } from '@/machines/shared/cbm/input-latch.ts';
 import type { TapeDeck } from '@/media/tape/tap.ts';
 import type { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import type { C64Program } from '@/media/tape/t64.ts';
@@ -177,6 +178,9 @@ export class C128Machine extends M6502MachineBase implements Machine {
   /** Joystick bits held (active high here), port 1 and port 2. */
   private joy1 = 0;
   private joy2 = 0;
+  /** The keys, joysticks and mouse buttons as the program sees them: taken
+   *  from the host's once a frame, on a line that varies. */
+  private readonly input = new CbmInputLatch(this.keyboard);
 
   /** The 1351 mouse: the control port it is plugged into (0 = none), its two
    *  6-bit position counters (what the SID's POT lines read) and its buttons
@@ -242,6 +246,8 @@ export class C128Machine extends M6502MachineBase implements Machine {
   private irqLine = false;
   // NMI is edge-triggered from the wired-OR of CIA 2 and RESTORE.
   private nmiLevel = false;
+  /** The cycle after the last one of the instruction that has just run. */
+  private insnEnd = 0;
 
   // Frame-in-progress state (carried over a stop).
   private fLine = 0;
@@ -251,6 +257,8 @@ export class C128Machine extends M6502MachineBase implements Machine {
   private insnStart = 0;
   private insnOp = -1;
   private insnRmw = false;
+  /** The read in progress is an indexed instruction's extra one. */
+  private extraRead = false;
   private rmwAddr = -1;
   private rmwValue = 0;
   private audioLastT = 0;
@@ -361,7 +369,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
   /** The cycle a register access of the instruction in progress lands on. */
   private accessT(addr: number, write: boolean): number {
     if (!this.running8502) return this.cpu.tStates;
-    const t = accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false);
+    const t = this.accessCycleT(addr, write);
     return this.fastNow ? this.insnStart + ((t - this.insnStart) >> 1) : t;
   }
 
@@ -372,26 +380,36 @@ export class C128Machine extends M6502MachineBase implements Machine {
     if (!this.fastNow || !this.running8502) return;
     const cycle = this.insnOp < 0
       ? 1
-      : accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false) - this.insnStart + 1;
+      : this.accessCycleT(addr, write) - this.insnStart + 1;
     this.fastIoCycles.push(cycle);
-    if (!write && this.insnRmw) this.fastIoCycles.push(cycle + 1);
+    if (!write && this.insnRmw && !this.extraRead) this.fastIoCycles.push(cycle + 1);
+  }
+
+  /** When an access of the 8502's instruction in progress is made, its cycles
+   *  counted as if they were 1 MHz ones. An indexed instruction's extra read is
+   *  on the cycle before its last, or before a read-modify-write's own read,
+   *  write-back and write. */
+  private accessCycleT(addr: number, write: boolean): number {
+    const crossed = this.cpu.pageCrossed;
+    if (!this.extraRead) return accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false, crossed);
+    return accessTime(this.insnStart, this.insnOp, this.insnPc, 0, true, false, crossed) - (this.insnRmw ? 3 : 1);
   }
 
   private wireIo(): void {
-    const { memory, vic, sid, cia1, cia2, keyboard, vdc } = this;
+    const { memory, vic, sid, cia1, cia2, keyboard, vdc, input } = this;
     const mmu = memory.mmu;
 
     // CIA 1: port A drives the keyboard columns, port B reads the rows (and
     // the extra lines $D02F selects are part of the columns).
     cia1.portAIn = (driven) => {
-      const joy = this.joyBits(2);
+      const joy = input.port2;
       if (joy !== 0) this.activity.joyReads++;
-      return driven & ~joy & keyboard.columnsFor(cia1.drivenB & ~this.joyBits(1));
+      return driven & ~joy & keyboard.columnsFor(cia1.drivenB & ~input.port1);
     };
     cia1.portBIn = (driven) => {
       this.activity.kbdReads++;
-      return driven & ~this.joyBits(1)
-        & keyboard.rowsForLines(cia1.drivenA & ~this.joyBits(2), this.kbdLines);
+      return driven & ~input.port1
+        & keyboard.rowsForLines(cia1.drivenA & ~input.port2, this.kbdLines);
     };
     // The paddle lines of the control port CIA 1 port A bits 6-7 select
     // (bit 6 port 1, bit 7 port 2) go to the SID; a 1351 answers on its own.
@@ -422,14 +440,18 @@ export class C128Machine extends M6502MachineBase implements Machine {
     // The 40/80 key is read through the MMU's mode register.
     mmu.displayKeyUp = !keyboard.display80;
 
+    // Where nothing answers a read the CPU gets what the VIC-IIe left on the
+    // data bus.
+    const openBus = (addr: number): number => vic.phi1(this.accessT(addr, false));
     const ioRead = (addr: number): number => {
       switch ((addr >> 8) & 0x0F) {
         case 0x0: case 0x1: case 0x2: case 0x3: {
           const r = addr & 0x3F;
           if (r === 0x2F) return 0xF8 | this.kbdLines;
           if (r === 0x30) return 0xFC | this.vicClockReg;
-          if (r === 0x1E || r === 0x1F) vic.drawTo(this.accessT(addr, false));
-          return vic.read(addr);
+          const t = this.accessT(addr, false);
+          if (r === 0x1E || r === 0x1F) vic.drawTo(t);
+          return vic.read(addr, t);
         }
         case 0x4:
           sid.advanceTo(this.accessT(addr, false));
@@ -442,7 +464,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
         case 0x6:
           return vdc.read(addr & 1);
         case 0x8: case 0x9: case 0xA: case 0xB:
-          return (memory.colorRead(addr) & 0x0F) | (vic.read(0x12) & 0xF0);
+          return (memory.colorRead(addr) & 0x0F) | (openBus(addr) & 0xF0);
         case 0xC: {
           const t = this.accessT(addr, false);
           cia1.advanceTo(t);
@@ -458,10 +480,20 @@ export class C128Machine extends M6502MachineBase implements Machine {
           return cia2.read(addr);
         }
         // The expansion port's two I/O areas, where a 64 cartridge keeps its registers.
-        case 0xE: return mmu.c64Mode ? (memory.cart ? memory.cart.io1Read(addr) : 0xFF) : (memory.extRom ? memory.extRom.ioRead(addr) : 0xFF);
-        case 0xF: return mmu.c64Mode ? (memory.cart ? memory.cart.io2Read(addr) : 0xFF) : (memory.extRom ? memory.extRom.ioRead(addr) : 0xFF);
+        case 0xE: return mmu.c64Mode ? (memory.cart ? memory.cart.io1Read(addr, openBus(addr)) : openBus(addr)) : (memory.extRom ? memory.extRom.ioRead(addr) : openBus(addr));
+        case 0xF: return mmu.c64Mode ? (memory.cart ? memory.cart.io2Read(addr, openBus(addr)) : openBus(addr)) : (memory.extRom ? memory.extRom.ioRead(addr) : openBus(addr));
         default: return 0xFF;
       }
+    };
+    // The extra read of an indexed instruction reaches the chips like any
+    // other: STA $DD00,X on the interrupt control register reads it, and so
+    // clears it, before the write.
+    this.cpu.onExtraRead = (addr) => {
+      if ((addr >> 12) !== 0xD || !memory.ioIn) return;
+      this.extraRead = true;
+      this.noteFastIo(addr, false);
+      ioRead(addr);
+      this.extraRead = false;
     };
     memory.ioRead = (addr) => {
       this.noteFastIo(addr, false);
@@ -521,7 +553,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
         case 0xD: {
           cia2.advanceTo(t);
           const bus = this.iec.fitted && ((addr & 0x0F) === 0 || (addr & 0x0F) === 2);
-          if (bus) { this.syncDrive(t); this.iecWrites++; }
+          if (bus) { this.iec.syncToWrite(t, this.timing.clockHz); this.iecWrites++; }
           cia2.write(addr, value);
           if (bus) this.iec.update();
           break;
@@ -651,6 +683,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.fastCarry = 0;
     this.z80Half = 0;
     this.joy1 = this.joy2 = 0;
+    this.syncInput();
     this.memory.capsLockDown = this.keyboard.capsLock;
     this.memory.cassetteSense = this.tapeSense;
     this.memory.pinsChanged();
@@ -784,6 +817,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
       this.fLine = 0;
       this.fEvent = 0;
       this.lineLive = false;
+      this.input.startFrame(this.frameNumber, this.timing.linesPerFrame);
     }
     this.memWatchHit = null;
     const vic = this.vic;
@@ -794,6 +828,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
       if (!this.lineLive) {
         this.lineLive = true;
         this.fEvent = 0;
+        if (this.fLine === this.input.line) this.input.take(this.joyBits(1), this.joyBits(2));
         vic.startLine(this.fLine, lineStart);
         this.vdc.setBeam(this.fLine / this.timing.linesPerFrame);
         this.updateInterrupts();
@@ -811,6 +846,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
           case EVT_SPRITE_DMA:
             vic.spriteDmaCheck();
             this.cpu.tStates += vic.stretch(this.lastInsnStart, this.cpu.tStates, false);
+            this.insnEnd = this.cpu.tStates;
             break;
           case EVT_LINE_END: vic.endOfLineFetches(); break;
           default: vic.endLine(); break;
@@ -967,15 +1003,24 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.datasette.step(now);
     this.cia1.advanceTo(now);
     this.cia2.advanceTo(now);
+    this.insnEnd = now;
     this.updateInterrupts();
   }
 
+  /** Whether a line that went low on cycle `at` did so after the CPU's poll in
+   *  the instruction that has just run, so that one more runs first. */
+  private missedPoll(at: number): boolean {
+    return at > this.insnEnd - (this.fastNow ? this.cpu.pollLead / 2 : this.cpu.pollLead);
+  }
+
   private updateInterrupts(): void {
-    this.irqLine = this.cia1.irq || this.vic.irq;
-    const nmi = this.cia2.irq || this.keyboard.restore;
+    const { cpu, cia1, cia2, vic } = this;
+    this.irqLine = cia1.irq || vic.irq;
+    const nmi = cia2.irq || this.keyboard.seenRestore;
     if (this.running8502) {
-      this.cpu.setIRQ(this.irqLine);
-      if (nmi && !this.nmiLevel) this.cpu.nmi();
+      cpu.setIRQ(this.irqLine, this.irqLine && !cpu.irqLine
+        && this.missedPoll(Math.min(cia1.irq ? cia1.irqAt : Infinity, vic.irq ? vic.irqAt : Infinity)));
+      if (nmi && !this.nmiLevel) cpu.nmi(cia2.irq && this.missedPoll(cia2.irqAt));
     }
     // The Z80 has no NMI: the line is not connected to it.
     this.nmiLevel = nmi;
@@ -1016,7 +1061,11 @@ export class C128Machine extends M6502MachineBase implements Machine {
 
   releaseJoysticks(): void { this.joy1 = this.joy2 = 0; }
 
-  /** The bits a port reads as held: its joystick, and a mouse's buttons (the
+  /** Show the program the input as it is now, without waiting for the beam: a
+   *  reset, a loaded snapshot, or a test that reads the ports itself. */
+  syncInput(): void { this.input.sync(this.joyBits(1), this.joyBits(2)); }
+
+  /** The bits the host holds on a port: its joystick, and a mouse's buttons (the
    *  left is the fire button, the right reads as up). */
   private joyBits(port: 1 | 2): number {
     const joy = port === 1 ? this.joy1 : this.joy2;
@@ -1067,6 +1116,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.resetHardware();
     if (want64) {
       this.keyboard.setKey('cbm', true);
+      this.syncInput();
       this.c64KeyFrames = C64_KEY_HOLD_FRAMES;
     }
     this.pendingProgram = { prog, run };
@@ -1430,6 +1480,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.keyboard.reset();
     this.keyboard.capsLock = this.memory.capsLockDown;
     this.joy1 = this.joy2 = 0;
+    this.syncInput();
     this.framesSinceReset = BOOT_FRAMES;
     this.pendingProgram = null;
     this.c64KeyFrames = 0;

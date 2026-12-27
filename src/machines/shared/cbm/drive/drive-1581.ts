@@ -36,7 +36,7 @@ import { readDskImage, writeDskImage } from '@/media/floppy/disk-state.ts';
 import { D81_SIZE, parseD81, serializeD81 } from '@/media/floppy/c64-d81.ts';
 import { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
-import type { CbmDriveUnit } from './drive-unit.ts';
+import { peerClk, peerData, type CbmDriveUnit } from './drive-unit.ts';
 
 export const DRIVE_1581_CLOCK_HZ = 2_000_000;
 export const DRIVE_1581_ROM_SIZE = 0x8000;
@@ -55,6 +55,7 @@ export class Drive1581 implements CbmDriveUnit {
   readonly fdc = new WD179x({ statusBit7: 'motor-on', formatSectorsPerTrack: 10, addressCrc: true });
   hasRom = false;
   unit = 0;
+  peers: readonly CbmDriveUnit[] = [];
 
   mediaName = '';
   writeProtected = false;
@@ -202,8 +203,8 @@ export class Drive1581 implements CbmDriveUnit {
 
   private portBPins(driven: number): number {
     let inputs = 0;
-    if (this.hostData || this.dataAsserted) inputs |= 0x01;
-    if (this.hostClk || this.clkAsserted) inputs |= 0x04;
+    if (this.hostData || this.dataAsserted || peerData(this.peers)) inputs |= 0x01;
+    if (this.hostClk || this.clkAsserted || peerClk(this.peers)) inputs |= 0x04;
     if (!this.writeProtected) inputs |= 0x40;
     if (this.atn) inputs |= 0x80;
     const out = this.cia.ddrb;

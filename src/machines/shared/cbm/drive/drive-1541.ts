@@ -41,7 +41,7 @@ import {
   c64DiskImage, isC64DiskImage, parseC64Disk, serializeC64Disk,
 } from '@/media/floppy/c64-disk.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
-import type { CbmDriveModel, CbmDriveUnit } from './drive-unit.ts';
+import { peerClk, peerData, type CbmDriveModel, type CbmDriveUnit } from './drive-unit.ts';
 
 export const DRIVE_CLOCK_HZ = 1_000_000;
 export const DRIVE_ROM_SIZE = 0x4000;
@@ -65,6 +65,7 @@ export class Drive1541 implements CbmDriveUnit {
   readonly via2 = new M6522();
   hasRom = false;
   unit = 0;
+  peers: readonly CbmDriveUnit[] = [];
 
   disk: C64Disk | null = null;
   /** The file the disk came from, for the Drives pane and for saving. */
@@ -263,8 +264,8 @@ export class Drive1541 implements CbmDriveUnit {
 
   protected via1Pins(): number {
     let v = (this.unit & 3) << 5;               // PB5/PB6: the device number, 8 + unit
-    if (this.hostData || this.dataAsserted) v |= 0x01;
-    if (this.hostClk || this.clkAsserted) v |= 0x04;
+    if (this.hostData || this.dataAsserted || peerData(this.peers)) v |= 0x01;
+    if (this.hostClk || this.clkAsserted || peerClk(this.peers)) v |= 0x04;
     if (this.atn) v |= 0x80;
     return v;
   }

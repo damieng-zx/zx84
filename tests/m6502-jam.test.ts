@@ -112,6 +112,22 @@ describe('m6502: jam opcodes', () => {
     expect(cpu.jammed).toBe(false);
   });
 
+  it.each(['NMI', 'IRQ'])('are reached before an %s that came after the poll of the instruction before them', (line) => {
+    // An instruction polls on its last cycle but one. A line that a store's own
+    // write (its last cycle) pulls low is seen one instruction later: by then
+    // the jam opcode has been fetched, and it never ends.
+    const { cpu, mem, writes } = rig([0x8D, 0x00, 0x03, 0x02]); // STA $0300 ; JAM
+    cpu.write = (a, v) => {
+      writes.push(a); mem[a] = v;
+      if (line === 'NMI') cpu.nmi(true); else cpu.setIRQ(true, true);
+    };
+    for (let i = 0; i < 20; i++) cpu.step();
+    expect(cpu.jammed).toBe(true);
+    expect(cpu.pc).toBe(0x0203);
+    expect(cpu.interruptPending()).toBe(false);
+    expect(writes, 'only the store wrote: no interrupt pushed its frame').toEqual([0x0300]);
+  });
+
   it('are left by a reset, with no interrupt left over', () => {
     const { cpu } = rig([0x02]);
     cpu.step();
