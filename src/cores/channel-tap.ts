@@ -4,6 +4,7 @@
  * plays is the same either way.
  */
 
+import { BandLimitedStep } from '@/utils/band-limited-step.ts';
 import type { ChannelNotes } from './channel-notes.ts';
 
 export interface ChannelTap {
@@ -32,6 +33,8 @@ export class ChannelQueue implements ChannelTap {
   private weight = 0;
   private queue: Float32Array | null = null;
   private taken = 0;
+  /** A resampler per channel, for a chip whose output is band-limited. */
+  private steps: BandLimitedStep[] | null = null;
 
   constructor(
     readonly names: readonly string[], private readonly slots = 1,
@@ -52,6 +55,21 @@ export class ChannelQueue implements ChannelTap {
     const queue = this.queue ??= new Float32Array(names.length * this.slots);
     const k = this.weight > 0 ? scale / this.weight : 0;
     for (let i = 0; i < names.length; i++) queue[slot * names.length + i] = sum[i] * k;
+    this.discard();
+  }
+
+  /** Band-limited, in place of `add`: channel `i` is at `level` from `age` output
+   *  samples (0 to 1) before the sample being made. */
+  step(i: number, level: number, age: number): void {
+    this.steps ??= this.names.map(() => new BandLimitedStep());
+    this.steps[i].set(level, age);
+  }
+
+  /** Finish a sample made with `step`: each channel, filtered as the mix is. */
+  storeSteps(slot: number, scale: number): void {
+    const { steps, names } = this;
+    const queue = this.queue ??= new Float32Array(names.length * this.slots);
+    for (let i = 0; i < names.length; i++) queue[slot * names.length + i] = steps ? steps[i].next() * scale : 0;
     this.discard();
   }
 
