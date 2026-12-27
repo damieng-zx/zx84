@@ -156,6 +156,57 @@ describe('C64 snapshot', () => {
     for (let f = 0; f < 20; f++) m.tick();
     await expectExactFromFile(m, machine(rom), '.c64state', 10);
   });
+
+  it('restores a jammed CPU still jammed', async () => {
+    const rom = firmware(true);
+    const m = machine(rom);
+    for (let f = 0; f < 5; f++) m.tick();
+    jamAt(m, 0x1000);
+    m.tick();
+    const fresh = machine(rom);
+    await expectExactFromFile(m, fresh, '.c64state', 5);
+    expect(fresh.cpu.jammed).toBe(true);
+    expect(fresh.cpu.pc).toBe(0x1000);
+  });
+});
+
+/** Send the CPU to a jam opcode in RAM, as a crashed program would go. */
+function jamAt(m: C64Machine, addr: number): void {
+  m.memory.ram[addr] = 0x02;
+  m.cpu.pc = addr;
+}
+
+describe('C64 with a jammed CPU', () => {
+  it('runs its chips on, serves no interrupt, and starts again on a reset', () => {
+    const m = machine(firmware(true));
+    for (let f = 0; f < 5; f++) m.tick();
+    const served = m.memory.ram[0x03];
+    expect(served, 'interrupts were being served').toBeGreaterThan(0);
+    jamAt(m, 0x1000);
+    // Interrupts are on and one may be due: let the jam itself be reached.
+    m.cpu.irqLine = false;
+    m.cpu.step();
+    expect(m.cpu.jammed).toBe(true);
+
+    const t = m.cpu.tStates;
+    for (let f = 0; f < 10; f++) m.tick();
+    // Ten PAL frames of 312 lines of 63 cycles, less what of the first had gone
+    // and to within a step at the end.
+    expect(Math.abs(m.cpu.tStates - t - 10 * 312 * 63)).toBeLessThan(16);
+    expect(m.cpu.pc).toBe(0x1000);
+    expect(m.memory.ram[0x03], 'no more interrupts served').toBe(served);
+    expect(m.cpu.irqLine, 'the VIC-II and CIA still ask for one').toBe(true);
+
+    // After a reset it goes exactly as a machine that never jammed.
+    const other = machine(firmware(true));
+    m.reset();
+    other.reset();
+    for (let f = 0; f < 5; f++) { m.tick(); other.tick(); }
+    expect(m.cpu.jammed).toBe(false);
+    expect(m.memory.ram[0x03], 'interrupts are served again').toBeGreaterThan(0);
+    const seen = (c: C64Machine): number[] => [c.cpu.pc, c.cpu.tStates, c.memory.ram[0x02], c.memory.ram[0x03], c.memory.ram[0x04]];
+    expect(seen(m)).toEqual(seen(other));
+  });
 });
 
 // ── With the real ROMs ────────────────────────────────────────────────────
