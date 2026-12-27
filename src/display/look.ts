@@ -5,7 +5,7 @@
  */
 
 import type { PhosphorTint } from '@/display/phosphor.ts';
-import { SUBPIXELS_BGR, SUBPIXELS_NONE, type PanelColors } from '@/display/lcd.ts';
+import { DITHER_DISPLAY, DITHER_NONE, SUBPIXELS_BGR, SUBPIXELS_NONE, type PanelColors } from '@/display/lcd.ts';
 import { NEUTRAL_KELVIN } from '@/display/white-point.ts';
 
 /** What carries the picture from the machine to the tube. */
@@ -26,7 +26,7 @@ export const MASK_NONE = 0;
 export const MASK_SHADOW = 1;
 export const MASK_APERTURE = 2;
 export const MASK_SLOT = 3;
-/** Not a tube at all but a flat panel, which has pixels of its own. */
+/** Not a tube at all but a flat panel, LCD or plasma, which has pixels of its own. */
 export const MASK_LCD = 4;
 
 /** Whether a mask is a tube's phosphor pattern, pitched in millimetres. */
@@ -100,7 +100,8 @@ export interface ScreenLook {
   scanlines: number;
   /** Defocus of the beam spot. */
   softness: number;
-  /** MASK_LCD draws a panel, and nothing of a tube's below but its strength. */
+  /** MASK_LCD draws a panel, and nothing of a tube's below but its strength,
+   *  and on a plasma panel its glow. */
   mask: number;
   maskStrength: number;
   /** Phosphor triad pitch in millimetres on a 14-inch tube. */
@@ -122,8 +123,15 @@ export interface ScreenLook {
   tubeShape: number;
 
   // ── The panel, for MASK_LCD
-  /** A monochrome panel's two colours; null for a colour one. */
+  /** A monochrome LCD's two colours; null for any other panel. */
   panel: PanelColors | null;
+  /** Neon lamps in place of an LCD. Of what follows they have only `shades`,
+   *  `dither`, `invert`, `uneven`, `banding` and `unlit`. */
+  plasma: boolean;
+  /** How many brightnesses a pixel has, or each colour of one; 0 for no limit. */
+  shades: number;
+  /** DITHER_NONE, DITHER_MACHINE or DITHER_DISPLAY. */
+  dither: number;
   /** SUBPIXELS_NONE, SUBPIXELS_RGB or SUBPIXELS_BGR. */
   subpixels: number;
   /** Share of a change still to come a frame later. */
@@ -134,9 +142,12 @@ export interface ScreenLook {
   edgeLight: number;
   /** Dark for light and light for dark, as the panel is sent it. */
   invert: boolean;
-  /** How patchy the light behind the panel is. */
+  /** How patchy the light of the panel is. */
   uneven: number;
-  /** How far a monochrome panel's pixels show when they are off. */
+  /** Upright stripes, from the chips that drive its columns not being alike. */
+  banding: number;
+  /** How far a monochrome panel's pixels show when they are off: as squares on
+   *  an LCD, or by the faint glow that keeps a plasma cell ready to fire. */
   unlit: number;
   /** Depth of the shadow that those which are on cast behind them. */
   shadow: number;
@@ -154,7 +165,7 @@ export const RAW_LOOK: Readonly<ScreenLook> = {
   mask: MASK_NONE, maskStrength: 0, maskPitch: 0.42, wires: 0, wireCount: 1,
   glow: 0, persistence: 0, convergence: 0, roll: 0,
   curvature: 0, tubeShape: TUBE_SPHERICAL,
-  panel: null, subpixels: SUBPIXELS_NONE, lag: 0, viewAngle: 0, edgeLight: 0, invert: false, uneven: 0, unlit: 0, shadow: 0, grain: 0,
+  panel: null, plasma: false, shades: 0, dither: DITHER_NONE, subpixels: SUBPIXELS_NONE, lag: 0, viewAngle: 0, edgeLight: 0, invert: false, uneven: 0, banding: 0, unlit: 0, shadow: 0, grain: 0,
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -190,11 +201,14 @@ export function clampLook(l: ScreenLook): ScreenLook {
     roll: clamp(l.roll, 0, 1),
     curvature: clamp(l.curvature, 0, 1),
     tubeShape: clamp(l.tubeShape | 0, TUBE_SPHERICAL, TUBE_CYLINDRICAL),
+    shades: clamp(l.shades | 0, 0, 256),
+    dither: clamp(l.dither | 0, DITHER_NONE, DITHER_DISPLAY),
     subpixels: clamp(l.subpixels | 0, SUBPIXELS_NONE, SUBPIXELS_BGR),
     lag: clamp(l.lag, 0, 0.95),
     viewAngle: clamp(l.viewAngle, 0, 1),
     edgeLight: clamp(l.edgeLight, -1, 1),
     uneven: clamp(l.uneven, 0, 1),
+    banding: clamp(l.banding, 0, 1),
     unlit: clamp(l.unlit, 0, 1),
     shadow: clamp(l.shadow, 0, 1),
     grain: clamp(l.grain, 0, 1),

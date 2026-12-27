@@ -199,7 +199,7 @@ function installEnv(dpr: number): { restore: () => void } {
 
 import { WebGLRenderer } from '@/display/webgl-renderer.ts';
 import { MASK_APERTURE, MASK_LCD, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
-import { panelColors, SUBPIXELS_BGR, SUBPIXELS_RGB } from '@/display/lcd.ts';
+import { DITHER_DISPLAY, DITHER_MACHINE, DITHER_NONE, panelColors, SUBPIXELS_BGR, SUBPIXELS_RGB } from '@/display/lcd.ts';
 
 let env: { restore: () => void };
 beforeEach(() => { env = installEnv(1); });
@@ -228,6 +228,7 @@ const passName = (d: Draw): string =>
       : value(d, 'u_sigma') !== undefined ? 'blur'
         : value(d, 'u_lag') !== undefined ? 'response'
           : value(d, 'u_leak') !== undefined ? 'panel'
+            : value(d, 'u_idle') !== undefined ? 'plasma'
             : value(d, 'u_scanlines') !== undefined ? 'tube' : 'upscale';
 const names = (ds: Draw[]) => ds.map(passName);
 const tubeOf = (ds: Draw[]) => ds.find(d => passName(d) === 'tube')!;
@@ -660,6 +661,67 @@ describe('WebGLRenderer flat panel', () => {
     look({ mask: MASK_APERTURE, maskStrength: 0.5, attrGrid: 0.4 });
     const tube = tubeOf(frame());
     expect([value(tube, 'u_mask'), value(tube, 'u_attrGrid')]).toEqual([MASK_APERTURE, 0.4]);
+  });
+});
+
+describe('WebGLRenderer plasma panel', () => {
+  const plasmaOf = (ds: Draw[]) => ds.find(d => passName(d) === 'plasma')!;
+
+  it('is sent greys, and has no crystal or phosphor to be slow', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_LCD, plasma: true, lag: 0.5, persistence: 0.5 });
+    const draws = frame();
+    expect(names(draws)).toEqual(['signal', 'plasma']);
+    expect([value(signalOf(draws), 'u_mono'), value(signalOf(draws), 'u_phosphor')]).toEqual([1, [1, 1, 1]]);
+  });
+
+  it('glows by the picture itself, blurred across and then down', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_LCD, plasma: true, glow: 0.5 });
+    const draws = frame();
+    expect(names(draws)).toEqual(['signal', 'blur', 'blur', 'plasma']);
+    const signal = draws[0].framebuffer!.attachment;
+    expect(draws[1].boundTextureOnUnit0).toBe(signal);
+    expect(draws[2].boundTextureOnUnit0).toBe(draws[1].framebuffer!.attachment);
+    expect([draws[3].boundTextureOnUnit0, draws[3].boundTextureOnUnit1]).toEqual([signal, draws[2].framebuffer!.attachment]);
+  });
+
+  it('counts its cells in the machine\'s pixels, over the part shown', () => {
+    const { r, frame, look } = makeRenderer(352, 288);
+    r.setViewport(16, 24, 320, 240);
+    look({ mask: MASK_LCD, plasma: true });
+    expect(value(plasmaOf(frame()), 'u_cells')).toEqual([320, 240]);
+  });
+});
+
+describe('WebGLRenderer shades', () => {
+  const NAMES = ['u_shades', 'u_shadeDither', 'u_plasma', 'u_cells', 'u_rows'];
+
+  it('are picked before the panel is drawn, a dither dot to each of the machine\'s pixels', () => {
+    const { r, frame, look } = makeRenderer(352, 288);
+    r.setViewport(16, 24, 320, 240);
+    r.setScale(3);
+    look({ mask: MASK_LCD, shades: 4, dither: DITHER_MACHINE });
+    expect(NAMES.map(n => value(signalOf(frame()), n))).toEqual([4, 1, 0, [320, 240], 240]);
+    look({ mask: MASK_LCD, plasma: true, shades: 2 });
+    expect(NAMES.map(n => value(signalOf(frame()), n))).toEqual([2, 0, 1, [320, 240], 240]);
+  });
+
+  it('are picked once: by the signal, or by the panel if the display does the dithering', () => {
+    const { frame, look } = makeRenderer();
+    for (const plasma of [false, true]) for (const dither of [DITHER_NONE, DITHER_MACHINE, DITHER_DISPLAY]) {
+      look({ mask: MASK_LCD, plasma, shades: 4, dither });
+      const draws = frame(), panel = draws.find(d => passName(d) === (plasma ? 'plasma' : 'panel'))!;
+      const want = dither === DITHER_DISPLAY ? [0, 4] : [4, 0];
+      expect([value(signalOf(draws), 'u_shades'), value(panel, 'u_shades')], `${plasma} ${dither}`).toEqual(want);
+      expect(value(panel, 'u_plasma')).toBe(plasma ? 1 : 0);
+    }
+  });
+
+  it('are only a flat panel\'s to run short of', () => {
+    const { frame, look } = makeRenderer();
+    look({ mask: MASK_APERTURE, shades: 4 });
+    expect(value(signalOf(frame()), 'u_shades')).toBe(0);
   });
 });
 

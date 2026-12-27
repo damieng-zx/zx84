@@ -102,6 +102,10 @@ export const SETTINGS = {
   'unlit': { def: '0', pane: 'monitor', kind: 'number' },
   'shadow': { def: '0', pane: 'monitor', kind: 'number' },
   'grain': { def: '0', pane: 'monitor', kind: 'number' },
+  // ALL_SHADES (display/lcd.ts).
+  'shades': { def: '17', pane: 'monitor', kind: 'number' },
+  'dither': { def: '0', pane: 'monitor', kind: 'number' },
+  'banding': { def: '0', pane: 'monitor', kind: 'number' },
   // The monitor last picked (store/monitors.ts); the settings above decide.
   'monitor-choice': { def: '', pane: 'monitor', kind: 'string' },
 
@@ -364,6 +368,9 @@ export const [uneven, setUneven] = setting('uneven', savedNumber('uneven'));
 export const [unlit, setUnlit] = setting('unlit', savedNumber('unlit'));
 export const [shadow, setShadow] = setting('shadow', savedNumber('shadow'));
 export const [grain, setGrain] = setting('grain', savedNumber('grain'));
+export const [shades, setShades] = setting('shades', savedNumber('shades'));
+export const [dither, setDither] = setting('dither', savedNumber('dither'));
+export const [banding, setBanding] = setting('banding', savedNumber('banding'));
 export const [borderSize, setBorderSize] = setting('border-size', savedNumber('border-size'));
 export const [renderer, setRenderer] = setting('renderer', savedText('renderer') as 'webgl' | 'canvas');
 

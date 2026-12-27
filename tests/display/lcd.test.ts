@@ -1,7 +1,7 @@
 /** lcd.ts: how slow a panel is, and what of its pixels can be drawn. */
 
 import { describe, expect, it } from 'vitest';
-import { PANELS, panelColors, parsePanel, pixelPattern, responseLag, SUBPIXELS_NONE, SUBPIXELS_RGB } from '@/display/lcd.ts';
+import { ditherShift, PANELS, panelColors, parsePanel, pixelPattern, responseLag, SUBPIXELS_NONE, SUBPIXELS_RGB } from '@/display/lcd.ts';
 
 describe('responseLag', () => {
   it('takes the quoted time to go from 10% to 90%', () => {
@@ -38,11 +38,20 @@ describe('pixelPattern', () => {
   });
 });
 
+describe('ditherShift', () => {
+  it('brings every dot of the pattern to every place in a cell, at any scale', () => {
+    for (let px = 1; px <= 12; px++) for (let place = 0; place < px; place++) {
+      const dots = new Set([0, 1, 2, 3].map(cell => (cell * px + place + cell * ditherShift(px)) % 4));
+      expect(dots.size, `${px} pixels, place ${place}`).toBe(4);
+    }
+  });
+});
+
 describe('panels', () => {
-  it('every one offered is known, and only colour has no colours of its own', () => {
+  it('every one offered is known, and only the monochrome LCDs have two colours', () => {
     for (const { id } of PANELS) {
       expect(parsePanel(id)).toBe(id);
-      expect(panelColors(id) === null, id).toBe(id === 'color');
+      expect(panelColors(id) === null, id).toBe(id === 'color' || id === 'plasma');
     }
     expect(parsePanel('constructor')).toBe('color');
   });
