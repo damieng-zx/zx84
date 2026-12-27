@@ -4,6 +4,7 @@
  *   MOS 6581   f = register x clock / 2^24 (PAL A4 is the published $1D45)
  *   POKEY      f = clock / (2 x cycles between fires) for a pure tone; the poly
  *              tones are checked against the period of what the chip puts out
+ *   SAA1099    tone = 15625 x 2^octave / (511 - n) from its 8 MHz clock
  *   SN76489    tone = clock / (32·N); periodic noise = its shift rate / 15 or 16
  */
 
@@ -12,6 +13,7 @@ import { ChannelNotes } from '@/cores/channel-notes.ts';
 import type { ChannelTap } from '@/cores/channel-tap.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { Mos6581 } from '@/cores/mos6581.ts';
+import { SAA1099 } from '@/cores/saa1099.ts';
 import { Sn76489, type Sn76489Variant } from '@/cores/sn76489.ts';
 import { Mockingboard } from '@/machines/apple2/peripherals/mockingboard.ts';
 import { Pokey } from '@/machines/atari/pokey.ts';
@@ -214,6 +216,65 @@ describe('SN76489 notes', () => {
       last = now;
     }
     expect(CLOCK / 16 / (rises[3] - rises[2])).toBeCloseTo(n.hz[3], 1);
+  });
+});
+
+describe('SAA1099 notes', () => {
+  function saa(...writes: [number, number][]): SAA1099 {
+    const chip = new SAA1099(8_000_000);
+    for (const [r, v] of [[0x1C, 1], ...writes]) { chip.select(r); chip.write(v); }
+    return chip;
+  }
+
+  it('gives each channel its pitch, at its louder side', () => {
+    // 511 - 227 = 284: 440 Hz in octave 3, the high nibble 880 Hz in octave 4.
+    const n = notes(saa([0, 0x0F], [1, 0x36], [8, 227], [9, 227], [0x10, 0x43], [0x14, 0b000011]));
+    expect(n.hz[0]).toBeCloseTo(440.14, 2);
+    expect(n.level[0]).toBe(1);
+    expect(n.hz[1]).toBeCloseTo(880.28, 2);
+    expect(n.level[1]).toBeCloseTo(0.4, 5);
+  });
+
+  it('is silent with the tone off, at volume 0, and with the chip off or in reset', () => {
+    const on: [number, number][] = [[0, 0x0F], [8, 227], [0x10, 3], [0x14, 1]];
+    expect(notes(saa(...on)).level[0]).toBe(1);
+    for (const off of [[0x14, 0], [0, 0], [0x1C, 0], [0x1C, 3]] as [number, number][]) {
+      expect(notes(saa(...on, off)).level[0], `register ${off[0]}`).toBe(0);
+    }
+  });
+
+  it('tells noise from a tone with noise', () => {
+    const n = notes(saa([0, 15], [1, 15], [8, 227], [0x10, 3], [0x14, 0b01], [0x15, 0b11]));
+    expect(n.hz[0]).toBeCloseTo(440.14, 2);
+    expect(n.noise[0]).toBe(1);
+    expect([n.hz[1], n.noise[1]]).toEqual([0, 1]);
+  });
+
+  it('gives channel 0 no tone while its generator clocks the noise', () => {
+    expect(notes(saa([0, 15], [8, 227], [0x10, 3], [0x14, 1], [0x16, 3])).hz[0]).toBe(0);
+  });
+
+  // Channel 1 at 1760.6 Hz steps the envelope: 16 steps for a ramp, 32 for a
+  // triangle, half as many at 3 bits.
+  it.each([
+    ['falling', 0x86, 110.04], ['rising', 0x8E, 110.04], ['triangle', 0x8A, 55.02], ['falling, 3-bit', 0x96, 220.07],
+  ])('takes a buzzer bass from the envelope: %s', (_, control, hz) => {
+    const chip = saa([2, 0x0E], [9, 227], [0x10, 0x50], [0x18, control]);
+    expect(notes(chip).hz[2]).toBeCloseTo(hz, 1);
+    // The chip's own output passes half way up once a cycle.
+    let last = 1;
+    const rises: number[] = [];
+    for (let t = 0; rises.length < 4; t += 64) {
+      chip.advance(64);
+      const now = chip.generateSampleStereo().left * 90 / 14;
+      if (last < 0.45 && now >= 0.45) rises.push(t);
+      last = now;
+    }
+    expect(8_000_000 / (rises[3] - rises[2])).toBeCloseTo(hz, -0.5);
+  });
+
+  it.each([[0x84], [0x88], [0x8C], [0xA6]])('hears no tone in an envelope that ends or waits for the CPU: %i', (control) => {
+    expect(notes(saa([2, 0x0E], [9, 227], [0x10, 0x50], [0x18, control])).hz[2]).toBe(0);
   });
 });
 
