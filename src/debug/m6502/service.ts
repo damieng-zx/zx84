@@ -63,7 +63,7 @@ export class M6502DebugService implements DebugService {
       tStates: cpu.tStates,
       im: 0,
       iff1: (cpu.p & FLAG_I) !== 0,
-      halted: false,
+      halted: cpu.jammed,
       flags: [
         { name: 'N', set: (cpu.p & FLAG_N) !== 0 },
         { name: 'V', set: (cpu.p & FLAG_V) !== 0 },
@@ -148,7 +148,7 @@ export class M6502DebugService implements DebugService {
     const targetSP = cpu.sp;
     const limit = cpu.tStates + 10_000_000;
     this.step1();
-    while (cpu.sp !== targetSP && cpu.tStates < limit) this.step1();
+    while (cpu.sp !== targetSP && cpu.tStates < limit && !cpu.jammed) this.step1();
   }
 
   /** Run until the current subroutine's RTS returns (SP moves back past it). */
@@ -156,7 +156,7 @@ export class M6502DebugService implements DebugService {
     const cpu = this.m.cpu;
     const targetSP = (cpu.sp + 2) & 0xFF;
     const limit = cpu.tStates + 20_000_000;
-    while (cpu.sp !== targetSP && cpu.tStates < limit) this.step1();
+    while (cpu.sp !== targetSP && cpu.tStates < limit && !cpu.jammed) this.step1();
   }
 
   cpuStateText(): string {

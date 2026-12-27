@@ -3,10 +3,11 @@
  *
  * A cycle-counted interpreter for the official 151-opcode set plus the stable
  * undocumented instructions (SLO/RLA/SRE/RRA/SAX/LAX/DCP/ISC/ANC/ALR/ARR/AXS),
- * which some BBC software relies on. IRQ is level-sensitive; NMI is
- * edge-triggered. Decimal mode is modelled with the NMOS flag quirks: ADC takes
- * Z from the binary sum and N and V from the half-corrected sum, SBC takes all
- * four flags from the binary subtraction.
+ * which some BBC software relies on, and the twelve jam opcodes (JAM, also
+ * called KIL or HLT), which stop the CPU until it is reset. IRQ is
+ * level-sensitive; NMI is edge-triggered. Decimal mode is modelled with the
+ * NMOS flag quirks: ADC takes Z from the binary sum and N and V from the
+ * half-corrected sum, SBC takes all four flags from the binary subtraction.
  *
  * Memory is chip-agnostic — the machine wires the bus after construction:
  *
@@ -34,6 +35,11 @@ const VEC_NMI = 0xFFFA;
 const VEC_RESET = 0xFFFC;
 const VEC_IRQ = 0xFFFE;
 
+/** Cycles a jammed CPU lets pass per `step()`: those of the shortest
+ *  instruction, so a machine's loop does no more work, and is no coarser, than
+ *  when it runs code. */
+const JAM_CYCLES = 2;
+
 export class M6502 {
   /** A CMOS part (65C02) rather than the NMOS 6502; see `M65C02`. */
   readonly cmos: boolean = false;
@@ -52,8 +58,11 @@ export class M6502 {
 
   /** Level-triggered IRQ input. */
   irqLine = false;
-  /** Edge-triggered NMI latch (set by nmi(), consumed in step()). */
+  /** Edge-triggered NMI latch (set by nmi(), consumed in step()). Also held
+   *  set for as long as the CPU is jammed: see `jam()`. */
   protected nmiPending = false;
+  /** A jam opcode has stopped the CPU; only a reset releases it. */
+  private stuck = false;
   /** An instruction that changed I (CLI, SEI, PLP) has just run: the next
    *  interrupt poll sees `iBefore`, I as it was, not as it is now. */
   protected iDeferred = false;
@@ -77,6 +86,7 @@ export class M6502 {
     this.tStates = 0;
     this.irqLine = false;
     this.nmiPending = false;
+    this.stuck = false;
   }
 
   /** Assert (true) or release (false) the level-sensitive IRQ line. */
@@ -86,18 +96,26 @@ export class M6502 {
   nmi(): void { this.nmiPending = true; }
 
   /** An NMI edge is latched and not yet taken (read and restored by snapshots). */
-  get nmiLatched(): boolean { return this.nmiPending; }
+  get nmiLatched(): boolean { return this.nmiPending && !this.stuck; }
+  set nmiLatched(pending: boolean) { this.nmiPending = pending || this.stuck; }
+
+  /** A jam opcode has stopped the CPU until the next reset. Written only to
+   *  restore a snapshot. */
+  get jammed(): boolean { return this.stuck; }
+  set jammed(jammed: boolean) {
+    this.nmiPending = jammed || this.nmiLatched;
+    this.stuck = jammed;
+  }
 
   /** Whether the next `step()` enters an interrupt instead of running an
    *  instruction: an NMI is latched, or IRQ is asserted and not masked (with
    *  the one-instruction lag after CLI, SEI and PLP that `step()` applies). A
    *  debugger asks this before reporting "the instruction at pc", which would
-   *  not run. */
+   *  not run. A jammed CPU takes no interrupt. */
   interruptPending(): boolean {
-    if (this.nmiPending) return true;
+    if (this.nmiPending) return !this.stuck;
     return this.irqLine && !(this.iDeferred ? this.iBefore : this.flag(FLAG_I));
   }
-  set nmiLatched(pending: boolean) { this.nmiPending = pending; }
 
   // ── Bus helpers ─────────────────────────────────────────────────────────
   protected fetch(): number {
@@ -328,6 +346,21 @@ export class M6502 {
     this.tStates += 7;
   }
 
+  /** JAM: the opcode is fetched and the instruction never ends, so nothing
+   *  after it runs and no interrupt, which waits for an instruction to end, is
+   *  ever taken. The registers keep their values, and pc is left on the opcode,
+   *  where a debugger shows what stopped the CPU.
+   *
+   *  The NMI latch is set and stays set, which makes `step()` find a jam behind
+   *  the NMI test it makes anyway: an instruction that does run pays nothing
+   *  for it. A real NMI edge can no longer matter, as the reset that frees the
+   *  CPU clears the latch. */
+  private jam(): void {
+    this.pc = (this.pc - 1) & 0xFFFF;
+    this.jammed = true;
+    this.tStates += JAM_CYCLES;
+  }
+
   // ── Instruction fetch/execute ───────────────────────────────────────────
   step(): void {
     // The chip polls IRQ before its last cycle, but CLI, SEI and PLP change I
@@ -338,6 +371,7 @@ export class M6502 {
     const masked = this.iDeferred ? this.iBefore : this.flag(FLAG_I);
     this.iDeferred = false;
     if (this.nmiPending) {
+      if (this.stuck) { this.tStates += JAM_CYCLES; return; }
       this.nmiPending = false;
       this.interrupt(VEC_NMI);
       return;
@@ -614,8 +648,10 @@ export class M6502 {
       case 0xFE: { const a = this.addrABSX(); this.write(a, this.inc(this.read(a))); this.tStates += 7; break; }
       case 0xFF: { const a = this.addrABSX(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 7; break; }
 
-      default:
-        this.tStates += 2;
+      // ── JAM (KIL, HLT) ──────────────────────────────────────────────────
+      case 0x02: case 0x12: case 0x22: case 0x32: case 0x42: case 0x52:
+      case 0x62: case 0x72: case 0x92: case 0xB2: case 0xD2: case 0xF2:
+        this.jam();
         break;
     }
   }
@@ -653,19 +689,26 @@ export class M6502 {
 
   /** Write the registers, the cycle count and the interrupt inputs, including
    *  the one-instruction lag a CLI/SEI/PLP leaves on the IRQ poll. Taken
-   *  between instructions, so nothing of an instruction in progress exists. */
+   *  between instructions, so nothing of an instruction in progress exists.
+   *
+   *  A jam is bit 1 of the lag's byte, which was 0 or 1 before jams were
+   *  modelled: the length is unchanged, so older snapshots still load. */
   saveState(w: StateSink): void {
     w.u8(this.a); w.u8(this.x); w.u8(this.y); w.u8(this.sp); w.u16(this.pc); w.u8(this.p);
     w.f64(this.tStates);
-    w.bool(this.irqLine); w.bool(this.nmiPending);
-    w.bool(this.iDeferred); w.bool(this.iBefore);
+    w.bool(this.irqLine); w.bool(this.nmiLatched);
+    w.u8((this.iDeferred ? 1 : 0) | (this.stuck ? 2 : 0)); w.bool(this.iBefore);
   }
 
   /** Restore what `saveState` wrote. The bus hooks are the machine's and stay. */
   loadState(r: StateSource): void {
     this.a = r.u8(); this.x = r.u8(); this.y = r.u8(); this.sp = r.u8(); this.pc = r.u16(); this.p = r.u8();
     this.tStates = r.f64();
-    this.irqLine = r.bool(); this.nmiPending = r.bool();
-    this.iDeferred = r.bool(); this.iBefore = r.bool();
+    this.irqLine = r.bool();
+    const nmi = r.bool();
+    const flags = r.u8();
+    this.iDeferred = (flags & 1) !== 0; this.iBefore = r.bool();
+    this.jammed = (flags & 2) !== 0;
+    this.nmiLatched = nmi;
   }
 }

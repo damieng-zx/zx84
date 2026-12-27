@@ -921,6 +921,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       w.u8(cpu.a); w.u8(cpu.x); w.u8(cpu.y); w.u8(cpu.sp); w.u16(cpu.pc); w.u8(cpu.p);
       w.f64(cpu.tStates);
       w.bool(cpu.irqLine); w.bool(cpu.nmiLatched);
+      w.bool(cpu.jammed);
     });
     w.section('MACH', () => {
       w.f64(this.frameBase);
@@ -982,7 +983,11 @@ export class AtariMachine extends BaseMachine implements Machine {
       const s = r.section('CPU ');
       cpu.a = s.u8(); cpu.x = s.u8(); cpu.y = s.u8(); cpu.sp = s.u8(); cpu.pc = s.u16(); cpu.p = s.u8();
       cpu.tStates = s.f64();
-      cpu.irqLine = s.bool(); cpu.nmiLatched = s.bool();
+      cpu.irqLine = s.bool();
+      const nmi = s.bool();
+      // Snapshots from before jam opcodes stopped the CPU end here.
+      cpu.jammed = s.remaining > 0 && s.bool();
+      cpu.nmiLatched = nmi;
     }
     {
       const s = r.section('MACH');
