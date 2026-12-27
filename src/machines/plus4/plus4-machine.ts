@@ -14,15 +14,21 @@
  * the instruction they fall on, so timers and interrupt flags land where the
  * beam is.
  *
- * The 7501's port (`$01`) carries the serial bus (ATN bit 7, CLK bit 6, DATA
- * bit 5 out; CLK and DATA back in on the same two bits through the inverters)
- * and the Datasette (bit 4 the read line, bit 3 the motor, bit 1 the write
- * line). PIO 1 bit 2 reads the cassette's PLAY line.
+ * The 7501's port (`$01`) carries the serial bus (DATA, CLK and ATN out on
+ * bits 0, 1 and 2, through inverters, so a set bit pulls the line low; CLK and
+ * DATA back in on bits 6 and 7 as they are) and the Datasette (bit 4 the read
+ * line, bit 3 the motor, bit 1 the write line, which it shares with CLK). PIO 1
+ * bit 2 reads the cassette's PLAY line.
  *
  * Two ROM banks the TED selects (`$FDD0-$FDDF`) supply `$8000-$BFFF` and
  * `$C000-$FFFF`: BASIC and the KERNAL, or the Plus/4's "3+1" function ROMs, or
  * a cartridge. `$FF3F` banks the ROMs out altogether, which is how BASIC gets
  * 60K of RAM.
+ *
+ * A 1551 disk drive (`drive-1551.ts`) plugs into the expansion port, and the
+ * chip in its plug answers at `$FEE0` (device 8) or `$FEC0` (device 9). The
+ * KERNAL looks for one there before it tries the serial bus, so a 1551 comes
+ * before a serial drive of the same number, and the rest stay in reach.
  */
 
 import type { HardwareColors } from '@/display/recolor.ts';
@@ -50,6 +56,7 @@ import type {
   AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
 import { plus4RomChipSizes, plus4RomSize, type Plus4Model } from './models.ts';
+import { Drive1551 } from './drive-1551.ts';
 import { Plus4Memory, type Plus4Expansion } from './memory.ts';
 import { Plus4Keyboard } from './keyboard.ts';
 import { Ted, type TedBus } from './ted.ts';
@@ -107,8 +114,9 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
   readonly acia = new Mc6551();
   readonly keyboard = new Plus4Keyboard();
 
-  /** The serial bus and the disk drives on it: the 7501's port bits. */
-  readonly iec = new CbmSerialBus(() => this.serialOut);
+  /** The disk drives, and the serial bus (the 7501's port bits) they are on; a
+   *  1551 among them is reached through its registers instead. */
+  readonly iec = new CbmSerialBus(() => this.serialOut, () => new Drive1551());
   get drives(): readonly CbmDriveUnit[] { return this.iec.drives; }
   get drive(): CbmDriveUnit | null { return this.iec.drive; }
   get driveModels(): readonly CbmDriveModel[] { return this.iec.driveModels; }
@@ -143,7 +151,7 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
    *  taken by the datasette at each frame's end (for auto-play and turbo). */
   private senseReads = 0;
   private irqReads = 0;
-  /** Writes to the serial bus this frame: a drive sending or taking a file. */
+  /** Writes to the serial bus or a 1551 this frame: a drive sending or taking a file. */
   private iecWrites = 0;
 
   /** A program waiting for BASIC to be ready before it is put in memory. */
@@ -255,9 +263,9 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     // The port's outputs go through inverters: an output held high pulls the
     // line low.
     const driven = (this.memory.portData & this.memory.portDir) | ~this.memory.portDir;
-    return ((driven & 0x80) !== 0 ? IEC_ATN : 0)
-      | ((driven & 0x40) !== 0 ? IEC_CLK : 0)
-      | ((driven & 0x20) !== 0 ? IEC_DATA : 0);
+    return ((driven & 0x04) !== 0 ? IEC_ATN : 0)
+      | ((driven & 0x02) !== 0 ? IEC_CLK : 0)
+      | ((driven & 0x01) !== 0 ? IEC_DATA : 0);
   }
 
   /** The cassette write line: bit 1 of the 7501's port as driven. */
@@ -292,12 +300,13 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     };
 
     // The 7501's port: the serial bus and the cassette.
-    memory.onPortRead = () => {
+    const portValue = (): number => {
       // The port's input bits: CLK and DATA from the bus (low while anyone
-      // pulls them), the cassette read line on bit 4.
-      let input = 0xDF;
-      if (!this.iec.clkLow) input |= 0x40;
-      if (!this.iec.dataLow) input |= 0x80;
+      // pulls them, this machine included), the cassette read line on bit 4.
+      let input = 0x1F;
+      const own = this.serialOut;
+      if (!this.iec.clkLow && !(own & IEC_CLK)) input |= 0x40;
+      if (!this.iec.dataLow && !(own & IEC_DATA)) input |= 0x80;
       // Bit 4 is the Datasette's read line — the tape's own signal, which the
       // KERNAL's reader waits on for its edges. The PLAY sense is a *steady*
       // deck-button level and lives on PIO 1 bit 2 (see updatePins): putting it
@@ -306,12 +315,20 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
       // read and the port reads it low, as the hardware does.
       const signal = this.tape.playing && !this.tape.paused && this.tape.earBit;
       input = signal ? (input | 0x10) : (input & ~0x10);
-      // A port read is what the KERNAL's tape loop spins on: count it.
-      this.senseReads++;
       return ((input & ~memory.portDir) | (memory.portData & memory.portDir)) & 0xDF;
     };
+    memory.onPortPeek = portValue;
+    memory.onPortRead = () => {
+      this.syncDrives(this.accessT(1, false));
+      // A port read is what the KERNAL's tape loop spins on: count it.
+      this.senseReads++;
+      return portValue();
+    };
+    memory.beforePortWrite = (addr) => {
+      // The drives see the old levels until now.
+      if (this.iec.fitted) { this.syncDrives(this.accessT(addr, true)); this.iecWrites++; }
+    };
     memory.onPortWrite = () => {
-      if (this.iec.fitted) { this.syncDrives(this.cpu.tStates); this.iecWrites++; }
       this.cassettePortsChanged(this.cpu.tStates);
       if (this.iec.fitted) this.iec.update();
     };
@@ -320,6 +337,10 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
       const t = this.accessT(addr, false);
       this.syncChips(t);
       if (addr >= 0xFF00) return ted.read(addr & 0x3F, t);
+      if (addr >= 0xFEC0) {
+        this.syncDrives(t);
+        return this.read1551(addr);
+      }
       switch (addr & 0xFFF0) {
         case 0xFD00: {
           // The 6551A, four registers, mirrored through the page.
@@ -358,6 +379,13 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
       }
       // A banked cartridge answers at its own register before the board's I/O.
       if (this._cart?.mapper.writeRegister(addr, value)) return;
+      if (addr >= 0xFEC0) {
+        if (!this.iec.fitted) return;
+        this.syncDrives(t);
+        this.iecWrites++;
+        for (const d of this.drives1551(addr >= 0xFEE0 ? 8 : 9)) d.writePaddle(addr, value);
+        return;
+      }
       switch (addr & 0xFFF0) {
         case 0xFD00:
           if ((addr & 0x0F) < 4 && this.aciaFitted) this.acia.write(addr & 3, value);
@@ -388,6 +416,7 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
 
     memory.ioPeek = (addr) => {
       if (addr >= 0xFF00) return ted.peek(addr & 0x3F, this.cpu.tStates);
+      if (addr >= 0xFEC0) return this.read1551(addr);
       switch (addr & 0xFFF0) {
         case 0xFD00: return (addr & 0x0F) < 4 && this.aciaFitted ? this.acia.peek(addr & 3) : 0xFF;
         case 0xFD10: return pio1.peek(0);
@@ -409,6 +438,17 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
   }
 
   // ── Disk drives ─────────────────────────────────────────────────────────
+
+  /** The 1551s answering as `device` now (the drive itself says which). */
+  drives1551(device: 8 | 9): Drive1551[] {
+    return this.drives.filter((d): d is Drive1551 => d instanceof Drive1551 && d.deviceNumber === device);
+  }
+
+  /** The chip in a 1551's plug, or the open bus with no such drive. Two drives
+   *  set to one number both answer, and a low wins. */
+  private read1551(addr: number): number {
+    return this.drives1551(addr >= 0xFEE0 ? 8 : 9).reduce((v, d) => v & d.readPaddle(addr), 0xFF);
+  }
 
   /** Bring the drives up to the machine's cycle `t`. */
   private syncDrives(t: number): void {
@@ -518,7 +558,7 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
    *  list the DOS ROMs they need. */
   prepare(view: SettingsView): AuxRomRequest[] {
     this.updatePins(this.cpu.tStates);
-    const models = normalizeDriveModels(view.get<unknown>('drive-models:plus4', null));
+    const models = normalizeDriveModels(view.get<unknown>('drive-models:plus4', null), true);
     this.iec.driveModels = models;
     if (!view.get('plus4-drive', true)) {
       this.iec.unplug();
@@ -754,10 +794,11 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
   protected override peekOpcode(addr: number): number {
     if (addr >= 0xFF00 && addr < 0xFF40) return -1;
     if (addr >= 0xFD00 && addr < 0xFE00) return -1;
+    if (addr >= 0xFEC0 && addr < 0xFF00) return -1;
     return this.memory.peekByte(addr);
   }
 
-  protected override tracer = new M6502Trace(this, { io: [[0xFD00, 0xFDFF], [0xFF00, 0xFF3F]], ioLabel: plus4IoLabel });
+  protected override tracer = new M6502Trace(this, { io: [[0xFD00, 0xFDFF], [0xFEC0, 0xFF3F]], ioLabel: plus4IoLabel });
 
   ramExportBytes(): { data: Uint8Array; filename: string } {
     return { data: this.memory.ram.slice(), filename: `${this.model}-ram-64k.bin` };
@@ -910,6 +951,7 @@ function plus4IoLabel(addr: number): string {
     if (addr < 0xFF40) return 'TED';
     return 'IO';
   }
+  if (addr >= 0xFEC0) return addr >= 0xFEE0 ? '1551#8' : '1551#9';
   switch (addr & 0xFFF0) {
     case 0xFD00: return 'ACIA';
     case 0xFD10: return 'PIO1';

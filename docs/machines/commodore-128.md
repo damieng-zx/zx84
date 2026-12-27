@@ -40,7 +40,7 @@ Each chip is a file of its own on the ROM host and has its own socket in the ROM
 | Character ROM | `c128/chargen-325078-03.rom` | 8 KB | Two 4K half-sets: the 64's first (C64 mode uses it), the 128's own second. The VIC-IIe fetches the 128's set in C128 mode; the KERNAL copies one into VDC RAM for the 80-column screen |
 | 64 BASIC | `c64/basic-901226-01.rom` | 8 KB | C64 mode's BASIC V2 at `$A000`. Shared with the C64, same cache |
 | 64 KERNAL | `c64/kernal-901227-03.rom` | 8 KB | C64 mode's KERNAL at `$E000`. Shared with the C64 |
-| 1541 / 1571 / 1581 DOS | The 64's files (`c64/dos…`) | 16 / 32 / 32 KB | Shared with the C64 and VIC-20, same cache. A socket only while that drive is fitted |
+| 1541 / 1541-II / 1571 / 1581 DOS | The 64's files (`c64/dos…`) | 16 / 16 / 32 / 32 KB | Shared with the C64 and VIC-20, same cache. A socket only while that drive is fitted |
 
 ---
 
@@ -68,9 +68,9 @@ Each chip is a file of its own on the ROM host and has its own socket in the ROM
 | --- | --- | --- | --- | --- |
 | Datasette (tape) | Tape | all | ✅ | Edge-timed through the 8502 port's cassette lines. A mounted tape has PLAY down; the motor (port bit 5) moves it, and it runs on for about 30 ms (an estimate) after the motor is switched off. When a tape runs out, PLAY comes up by itself 5 s later (the leader), as the recorder's auto-stop does. An empty deck counts as RECORD + PLAY, so `SAVE` just works and the result can be downloaded as a C64 `.tap`. Turbo loading follows the Cassette port's reads and write-line activity. Dropping a `.prg` or `.t64` also mounts a generated KERNAL-format tape of it |
 | Commodore 1571 | Disk | all | ✅ | **The 128's own drive, and the default.** Drive-level, not a KERNAL trap: a 6502 at 1 or 2 MHz with the real 32 KB DOS ROM, the two 6522s of a 1541 plus a 6526 CIA and a WD1770. **Burst mode works**: BASIC 7.0's `DIRECTORY`, `DLOAD`, `DSAVE`, `COPY` and `HEADER` send their commands and take their data through CIA 1's shift register, the MMU's mode register giving the direction, with the DOS entering its 2 MHz double-sided mode. Reads `.d71`, and the 1541's `.d64` and `.g64`. The MFM side of its WD1770 has no disk to put in it |
-| Commodore 1541 | Disk | all | ✅ | The 64's drive at 1 MHz. **No burst**: the 128's KERNAL probes for it, gets no answer and falls back to the ordinary serial bus, as on the real pairing. Reads `.d64` and `.g64` |
+| Commodore 1541 / 1541-II | Disk | all | ✅ | The 64's drive at 1 MHz. **No burst**: the 128's KERNAL probes for it, gets no answer and falls back to the ordinary serial bus, as on the real pairing. Reads `.d64` and `.g64` |
 | Commodore 1581 | Disk | all | ✅ | The 64's 3.5" drive (a 6526 and a WD1770 at `$6000`), with burst mode so BASIC 7.0's disk commands run fast on it too. Reads `.d81` |
-| Up to four drives | Disk | all | ✅ | Devices 8 to 11, each a 1541, 1571 or 1581 (any mix), chosen in the Drives pane. A 1571 is fitted by default. The **Disk drive** checkbox in the Hardware pane plugs all of them in or out, and a change rebuilds the machine |
+| Up to four drives | Disk | all | ✅ | Devices 8 to 11, each a 1541, 1541-II, 1571 or 1581 (any mix), chosen in the Drives pane. A 1571 is fitted by default. The **Disk drive** checkbox in the Hardware pane plugs all of them in or out, and a change rebuilds the machine |
 | 1351 mouse | Input | all | ✅ | Mouse pane, in control port 1 or 2, through the SID's POT lines as on the 64 |
 | Joystick | Input | all | ✅ | Control port 1 or 2 per player (Joystick pane) |
 | Cartridges and function ROMs | Expansion port | ◐ | 64 cartridges (`.crt`) in C64 mode on the 64's boards, and 128 function ROMs (bare 8K/16K/32K or `C128 CARTRIDGE` `.crt`) over `$8000`-`$FFFF` through the MMU, autostarted by the KERNAL's CBM header scan. Short images are mirrored. Boards: generic, Warpspeed128, Partner 128 (RAM window and ROM mirror; not its VDC snoop or freeze logic), Comal 80 (six banks on ROMH), Magic Desk 128 (the register is the whole of `$DE00`-`$DEFF`; a read does not latch). **Gmod2-C128 is refused.** The internal function ROM socket has no media slot |
@@ -147,7 +147,7 @@ ZIP archives are unpacked; the first loadable entry is mounted, with a picker wh
 - The Z80's DMA and bus holds by bad lines, and the 1571's MFM mode (so CP/M disks in 1571 format).
 - The 6567R56A and other NTSC VIC-II revisions, and the 128DCR's other differences (6526A, 8580, the combined KERNAL).
 - User port, RS-232, printer, the 1902/1084 monitor details, paddles and other analogue devices beyond the 1351 mouse, and REU/GeoRAM.
-- Other drives: the 1541-II, 1570 and 1571CR, the IEEE-488 drives and third-party ones; `.x64`/`.g71`, and device numbers changed in software.
+- Other drives: the 1541C, 1570 and 1571CR, the IEEE-488 drives and third-party ones; `.x64`/`.g71`, and device numbers changed in software.
 
 ## Faithful quirks
 

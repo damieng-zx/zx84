@@ -85,6 +85,12 @@ describe('D71 images', () => {
     expect(parseC64Disk71(blankD64()).tracks1).toBeUndefined();
   });
 
+  it('gives the D71 sizes as well when a 1571 is given a file that is no disk image', () => {
+    // Two sides of 683 sectors of 256 bytes, plus one byte a sector for the error table.
+    expect(() => parseC64Disk71(new Uint8Array(1000))).toThrow(
+      /this file is 1,000 bytes, but a D64 is 174,848.*a D71 is 349,696 \(or 351,062 with error bytes\)/);
+  });
+
   it('refuses to be saved once a track is not a standard one', () => {
     const disk = blankC64Disk71();
     disk.tracks1![0] = null;
@@ -118,7 +124,7 @@ describe('fitting a 1571', () => {
     expect(m.drive).toBeInstanceOf(Drive1571);
     expect(m.drive).toBeInstanceOf(Drive1541);
     expect(m.drive!.model).toBe('1571');
-    expect(m.descriptor.ui.driveModels?.map(d => d.value)).toEqual(['1541', '1571', '1581']);
+    expect(m.descriptor.ui.driveModels?.map(d => d.value)).toEqual(['1541', '1541-II', '1571', '1581']);
     m.destroy();
   });
 

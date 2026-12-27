@@ -866,6 +866,9 @@ input[type="file"] { display: none; }
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 .toast-error {
+  /* An error can be long, and its end matters: wrap it rather than cut it. */
+  width: max-content;
+  white-space: normal;
   background: rgba(122, 26, 26, 0.94);
   border-color: rgba(255, 120, 120, 0.35);
   color: #ffe7e7;

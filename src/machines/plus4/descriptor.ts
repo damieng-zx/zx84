@@ -11,6 +11,7 @@ import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
+import { CBM_1551_DRIVES } from '@/machines/shared/cbm/drive/drive-unit.ts';
 import { plus4IsNtsc, plus4RomSize, plus4RomSources, type Plus4Model } from './models.ts';
 import { Plus4Machine } from './plus4-machine.ts';
 import { PLUS4_JOY_PORT1, PLUS4_JOY_PORT2 } from './services/input.ts';
@@ -24,15 +25,21 @@ const PLUS4_UI: MachineUiCapabilities = {
   traceModes: ['full', 'portio'],
   // The TED's 128 colours are fixed (palette.ts).
   accuracy: false,
-  // The drive is on the serial bus; the Hardware pane plugs it in or out.
+  // The drives are on the serial bus, or a 1551 on the expansion port; the
+  // Hardware pane plugs them in or out.
   builtinDisk: true,
   requires: { builtinDisk: 'plus4-drive' },
   builtinDrives: 4,
   builtinDriveLabels: ['Drive 8', 'Drive 9', 'Drive 10', 'Drive 11'],
   driveModels: [
     { value: '1541', label: '1541', title: '5.25" GCR disks: .d64, .g64' },
+    { value: '1541-II', label: '1541-II', title: 'The later 1541, with a corrected DOS ROM: .d64, .g64' },
     { value: '1571', label: '1571', title: '5.25" double-sided GCR disks: .d71, and the 1541\'s .d64, .g64' },
     { value: '1581', label: '1581', title: '3.5" 800K disks: .d81' },
+    {
+      value: '1551', label: '1551', firstDrives: CBM_1551_DRIVES,
+      title: 'The Plus/4 and C16\'s own fast drive, on the expansion port (device 8 or 9): .d64, .g64',
+    },
   ],
   defaultDriveModels: ['1541'],
   // Two control ports, read through the TED's keyboard register.

@@ -1,8 +1,9 @@
 /**
- * CbmDiskService — a Commodore's serial-bus disk drives as the Drives pane sees them: up to four,
+ * CbmDiskService — a Commodore's disk drives as the Drives pane sees them: up to four,
  * devices 8 to 11 (ids a to d), each a 1541 (`.d64` and `.g64` disks, given
  * back in the format they came in), a 1571 (those and `.d71`) or a 1581
- * (`.d81`). The Drives pane's
+ * (`.d81`); on a Plus/4 or C16, devices 8 and 9 can be a 1551 (the 1541's
+ * disks). The Drives pane's
  * "..." menu adds and removes drives and picks each one's model. A drive of a
  * model already fitted copies that drive's DOS ROM, so adding it is instant;
  * a model not yet fitted needs its ROM, so the machine is rebuilt to fetch it.
@@ -49,28 +50,42 @@ export class CbmDiskService implements DiskService {
   setDriveModel(index: number, model: string): void | Promise<void> {
     const m = this.m;
     if (!isCbmDriveModel(model) || index < 0 || index >= m.driveModels.length || m.driveModels[index] === model) return;
+    if (!m.canFit(model, index)) return;
     if (m.drives.length > 0 && m.replaceDriveAt(index, model)) return;
     const models = [...m.driveModels];
     models[index] = model;
     m.driveModels = models;
     m.drives[index]?.ejectDisk();
+    return this.rebuild();
+  }
+
+  /** Rebuild the machine to fetch a DOS ROM, once the caller has returned and
+   *  the pane has saved the drive list. */
+  private rebuild(): void | Promise<void> {
     const roms = this.host()?.roms;
     if (!roms) return;
     return new Promise(resolve => queueMicrotask(() => { roms.rebuild().then(resolve, resolve); }));
   }
 
   /** Add an empty drive below `after`, of the same model; the drives under it
-   *  move down a device number. False at the limit. */
+   *  move down a device number. A 1551 can only be device 8 or 9, so a drive
+   *  that would push one lower goes below it, and a drive below device 9 is one
+   *  for the serial bus: of a model already there, or else a 1541, whose ROM
+   *  the machine is rebuilt to fetch. False at the limit. */
   addDrive(after: number): boolean {
     const m = this.m;
     if (m.driveModels.length >= CBM_MAX_DRIVES) return false;
-    const at = Math.min(Math.max(after, -1), m.driveModels.length - 1) + 1;
-    const model = m.driveModels[at - 1] ?? m.driveModels[0] ?? '1541';
+    const at = m.insertPlace(Math.min(Math.max(after, -1), m.driveModels.length - 1) + 1);
+    let model = m.driveModels[at - 1] ?? m.driveModels[0] ?? '1541';
+    if (!m.canFit(model, at)) model = m.driveModels.find(other => m.canFit(other, at)) ?? '1541';
     if (m.drives.length === 0) {
       m.driveModels = [...m.driveModels.slice(0, at), model, ...m.driveModels.slice(at)];
       return true;
     }
-    return m.insertDriveAt(at, model);
+    if (m.driveModels.includes(model)) return m.insertDriveAt(at, model);
+    m.driveModels = [...m.driveModels.slice(0, at), model, ...m.driveModels.slice(at)];
+    void this.rebuild();
+    return true;
   }
 
   /** Remove a drive and its disk; the drives under it move up. The last drive

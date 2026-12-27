@@ -37,6 +37,7 @@ const C128_UI: MachineUiCapabilities = {
   // own is the 1571, whose burst-mode fast serial the 128's KERNAL uses.
   driveModels: [
     { value: '1541', label: '1541', title: '5.25" GCR disks: .d64, .g64 (no burst mode: the KERNAL falls back to the slow bus)' },
+    { value: '1541-II', label: '1541-II', title: 'The later 1541, with a corrected DOS ROM: .d64, .g64 (no burst mode, as the 1541)' },
     { value: '1571', label: '1571', title: '5.25" double-sided GCR disks: .d71, and the 1541\'s .d64, .g64; burst mode' },
     { value: '1581', label: '1581', title: '3.5" 800K disks: .d81; burst mode' },
   ],

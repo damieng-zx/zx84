@@ -4,7 +4,7 @@
  *  - `.tap`  a Datasette recording, played through the tape port (type LOAD).
  *  - `.prg`  a program file: put in memory as LOAD leaves it and RUN.
  *  - `.t64`  a tape archive: its first program, likewise.
- *  - `.d64` / `.g64`  a 1541 disk, put in a drive (device 8 first); `.d71` a
+ *  - `.d64` / `.g64`  a 1541 or 1551 disk, put in a drive (device 8 first); `.d71` a
  *    1571's, `.d81` a 1581's.
  *  - `.crt`, `.bin`  a cartridge (see `cartridge.ts`).
  *  - `.plus4state`  a zx84 snapshot.

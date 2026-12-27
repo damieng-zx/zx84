@@ -43,6 +43,15 @@ describe('C64 disk geometry', () => {
     expect(isG64(blankD64())).toBe(false);
     expect(() => parseC64Disk(new Uint8Array(1000))).toThrow();
   });
+
+  it('says how big a file that is no disk image is, and how big a D64 should be', () => {
+    // A real bad conversion: 42 filler sectors ahead of a whole 35-track disk.
+    // 35, 40 and 42 tracks are 683, 768 and 802 sectors of 256 bytes, plus one
+    // byte a sector when the error table is there.
+    expect(() => parseC64Disk(new Uint8Array(725 * 256))).toThrow(
+      'this file is 185,600 bytes, but a D64 is 174,848, 196,608 or 205,312 '
+      + '(or 175,531, 197,376 or 206,114 with error bytes), and it has no G64 signature');
+  });
 });
 
 describe('D64 as GCR', () => {

@@ -20,6 +20,7 @@ import type { SamCoupeMachine } from '../src/machines/sam-coupe/sam-coupe.ts';
 import type { MtxMachine } from '../src/machines/mtx/mtx-machine.ts';
 import type { C64Machine } from '../src/machines/c64/c64-machine.ts';
 import type { C128Machine } from '../src/machines/c128/c128-machine.ts';
+import type { Plus4Machine } from '../src/machines/plus4/plus4-machine.ts';
 import type { ElectronMachine } from '../src/machines/electron/electron-machine.ts';
 import type { UPD765A } from '../src/cores/upd765a.ts';
 import type { Machine } from '../src/machines/machine.ts';
@@ -82,6 +83,12 @@ export function activeC128(): C128Machine | null {
 /** The active Commodore 64 or 128 (they share the serial bus, drives and SID), or null otherwise. */
 export function activeCbm64(): C64Machine | C128Machine | null {
   return activeC64() ?? activeC128();
+}
+
+/** The active machine if its Commodore disk drives can be fitted from the
+ *  bench: a 64, a 128, a Plus/4 or a C16. Null otherwise. */
+export function activeCbmDriveHost(): C64Machine | C128Machine | Plus4Machine | null {
+  return activeCbm64() ?? narrow<Plus4Machine>('plus4');
 }
 
 /** The active Memotech MTX motherboard, or null otherwise. */
