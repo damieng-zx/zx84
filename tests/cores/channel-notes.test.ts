@@ -1,0 +1,255 @@
+/**
+ * The notes the sound chips report. Pitches follow the data sheets:
+ *   AY-3-8910  tone = clock / (16·TP); envelope ramp = 256·EP / clock
+ *   MOS 6581   f = register x clock / 2^24 (PAL A4 is the published $1D45)
+ *   POKEY      f = clock / (2 x cycles between fires) for a pure tone; the poly
+ *              tones are checked against the period of what the chip puts out
+ */
+
+import { describe, it, expect } from 'vitest';
+import { ChannelNotes } from '@/cores/channel-notes.ts';
+import type { ChannelTap } from '@/cores/channel-tap.ts';
+import { AY3891x } from '@/cores/ay-3-8910.ts';
+import { Mos6581 } from '@/cores/mos6581.ts';
+import { Mockingboard } from '@/machines/apple2/peripherals/mockingboard.ts';
+import { Pokey } from '@/machines/atari/pokey.ts';
+
+function notes(chip: { channels: ChannelTap }): ChannelNotes {
+  const out = new ChannelNotes();
+  chip.channels.notes!(out, 0);
+  return out;
+}
+
+describe('AY-3-8910 notes', () => {
+  function ay(...writes: [number, number][]): ChannelNotes {
+    const chip = new AY3891x(1_773_400, 48_000);
+    for (const [r, v] of writes) chip.writeRegister(r, v);
+    return notes(chip);
+  }
+
+  it('gives a tone its pitch and volume', () => {
+    const n = ay([0, 252], [7, 0b111110], [8, 15], [2, 252], [9, 15]);
+    expect(n.hz[0]).toBeCloseTo(439.83, 1);
+    expect(n.level[0]).toBe(1);
+    expect(n.noise[0]).toBe(0);
+    // Channel B has a period and a volume, but its tone is switched off.
+    expect([n.hz[1], n.level[1]]).toEqual([0, 0]);
+  });
+
+  it('is silent at volume 0', () => {
+    const n = ay([0, 252], [7, 0b111110], [8, 0]);
+    expect([n.hz[0], n.level[0]]).toEqual([0, 0]);
+  });
+
+  it('tells noise from a tone, and from a tone with noise', () => {
+    const n = ay([0, 252], [2, 252], [7, 0b100110], [8, 10], [9, 10]);
+    expect(n.hz[0]).toBeCloseTo(439.83, 1);
+    expect(n.noise[0]).toBe(1);
+    expect(n.hz[1]).toBe(0);
+    expect(n.noise[1]).toBe(1);
+  });
+
+  it.each([[8, 109.96], [12, 109.96], [10, 54.98], [14, 54.98]])(
+    'takes a buzzer bass from the envelope: shape %i', (shape, hz) => {
+      const n = ay([7, 0b111111], [8, 16], [11, 63], [13, shape]);
+      expect(n.hz[0]).toBeCloseTo(hz, 1);
+      expect(n.level[0]).toBe(1);
+    });
+
+  it.each([0, 9, 11, 13, 15])('hears no tone in an envelope that runs once: shape %i', (shape) => {
+    expect(ay([7, 0b111111], [8, 16], [11, 63], [13, shape]).hz[0]).toBe(0);
+  });
+
+  it('takes the envelope where the tone is on but too high to hear', () => {
+    expect(ay([0, 0], [7, 0b111110], [8, 16], [11, 63], [13, 8]).hz[0]).toBeCloseTo(109.96, 1);
+  });
+
+  it('keeps the tone where a slow envelope only shapes it', () => {
+    // EP 0x1000 ramps in 0.59 s: 1.7 Hz.
+    const n = ay([0, 252], [7, 0b111110], [8, 16], [12, 0x10], [13, 8]);
+    expect(n.hz[0]).toBeCloseTo(439.83, 1);
+  });
+});
+
+describe('Mockingboard notes', () => {
+  it('puts the right chip after the left', () => {
+    const board = new Mockingboard(4, 1_020_484, 48_000);
+    board.ay[1].writeRegister(4, 145);
+    board.ay[1].writeRegister(7, 0b111011);
+    board.ay[1].writeRegister(10, 15);
+    const n = notes(board);
+    expect(Array.from(n.hz.subarray(0, 5))).toEqual([0, 0, 0, 0, 0]);
+    expect(n.hz[5]).toBeCloseTo(439.86, 1);
+  });
+});
+
+describe('SID notes', () => {
+  const PAL = 985_248;
+  const TRIANGLE = 0x10, SAW = 0x20, PULSE = 0x40, NOISE = 0x80;
+  const GATE = 1, SYNC = 2, RING = 4, TEST = 8;
+
+  /** Voices given as [frequency, control], attack 0 and sustain 15, run past the attack. */
+  function sid(voices: [number, number][], modeVol = 0x0F, resFilt = 0): ChannelNotes {
+    const chip = new Mos6581(PAL);
+    chip.write(0x18, modeVol);
+    chip.write(0x17, resFilt);
+    voices.forEach(([freq, control], i) => {
+      [freq & 0xFF, freq >> 8, 0, 8, control, 0x00, 0xF0].forEach((v, r) => {
+        if (r !== 4) chip.write(i * 7 + r, v);
+      });
+      chip.write(i * 7 + 4, control);
+    });
+    chip.advanceTo(20_000);
+    return notes(chip);
+  }
+
+  it('gives a voice its pitch', () => {
+    const n = sid([[0x1D45, SAW | GATE]]);
+    expect(n.hz[0]).toBeCloseTo(440.0, 1);
+    expect(n.level[0]).toBe(1);
+    expect(n.rough[0]).toBe(0);
+  });
+
+  it('is silent before the gate, with no waveform, in TEST, and with a pulse of no width', () => {
+    expect(sid([[0x1D45, SAW]]).level[0]).toBe(0);
+    expect(sid([[0x1D45, GATE]]).level[0]).toBe(0);
+    expect(sid([[0x1D45, SAW | GATE | TEST]]).level[0]).toBe(0);
+    const chip = new Mos6581(PAL);
+    [[0, 0x45], [1, 0x1D], [6, 0xF0], [4, PULSE | GATE], [0x18, 15]].forEach(([r, v]) => chip.write(r, v));
+    chip.advanceTo(20_000);
+    expect(notes(chip).level[0]).toBe(0);
+  });
+
+  it('follows the envelope down after the gate closes', () => {
+    const chip = new Mos6581(PAL);
+    // Release 9: 750 ms, so part way down 100 ms on.
+    [[0, 0x45], [1, 0x1D], [5, 0], [6, 0xF9], [4, SAW | GATE], [0x18, 15]].forEach(([r, v]) => chip.write(r, v));
+    chip.advanceTo(20_000);
+    chip.write(4, SAW);
+    chip.advanceTo(20_000 + PAL / 10);
+    const n = notes(chip);
+    expect(n.hz[0]).toBeCloseTo(440.0, 1);
+    expect(n.level[0]).toBeGreaterThan(0.1);
+    expect(n.level[0]).toBeLessThan(0.9);
+  });
+
+  it('goes by the master volume', () => {
+    expect(sid([[0x1D45, SAW | GATE]], 0x03).level[0]).toBeCloseTo(0.2, 5);
+    expect(sid([[0x1D45, SAW | GATE]], 0x00).level[0]).toBe(0);
+  });
+
+  it('gives noise no pitch', () => {
+    const n = sid([[0x1D45, NOISE | GATE]]);
+    expect([n.hz[0], n.noise[0], n.level[0]]).toEqual([0, 1, 1]);
+  });
+
+  it('hears a synced voice at the rate of the one that syncs it: 1 by 3, 2 by 1', () => {
+    const n = sid([[0x5000, SAW | SYNC | GATE], [0x6000, SAW | SYNC | GATE], [0x1D45, TRIANGLE | GATE]]);
+    expect(n.hz[0]).toBeCloseTo(440.0, 1);
+    expect(n.hz[1]).toBeCloseTo((0x5000 * PAL) / 2 ** 24, 1);
+  });
+
+  it('marks a ring-modulated triangle as rough, but no other waveform', () => {
+    const n = sid([[0x1D45, TRIANGLE | RING | GATE], [0x1D45, SAW | RING | GATE], [0x0777, TRIANGLE | GATE]]);
+    expect(Array.from(n.rough.subarray(0, 3))).toEqual([1, 0, 0]);
+  });
+
+  it('silences voice 3 when it is switched off, unless the filter carries it', () => {
+    const voices: [number, number][] = [[0, 0], [0, 0], [0x1D45, SAW | GATE]];
+    expect(sid(voices, 0x8F).level[2]).toBe(0);
+    expect(sid(voices, 0x8F, 0x04).level[2]).toBe(1);
+  });
+});
+
+describe('POKEY notes', () => {
+  const NTSC = 1_789_772;
+
+  function pokey(audctl: number, channels: [number, number][], offset = 0): Pokey {
+    const chip = new Pokey(NTSC);
+    chip.writeReg(0x0F, 3);
+    chip.advance(100 + offset);
+    chip.writeReg(0x08, audctl);
+    channels.forEach(([audf, audc], c) => { chip.writeReg(c * 2, audf); chip.writeReg(c * 2 + 1, audc); });
+    chip.writeReg(0x09, 0);
+    return chip;
+  }
+
+  it('plays middle C for the 121 the Atari manuals give', () => {
+    const chip = pokey(0, [[121, 0xAF]]);
+    chip.advance(20_000);
+    const n = notes(chip);
+    expect(n.hz[0]).toBeCloseTo(261.97, 1);
+    expect(n.level[0]).toBe(1);
+  });
+
+  it('counts off each clock and a 16-bit pair', () => {
+    const at = (audctl: number, channels: [number, number][], c: number) => {
+      const chip = pokey(audctl, channels);
+      chip.advance(200_000);
+      return notes(chip).hz[c];
+    };
+    expect(at(0x01, [[10, 0xAF]], 0)).toBeCloseTo(NTSC / (2 * 11 * 114), 2);          // 15 kHz
+    expect(at(0x40, [[250, 0xAF]], 0)).toBeCloseTo(NTSC / (2 * 254), 1);              // 1.79 MHz
+    expect(at(0x50, [[0x34, 0], [0x12, 0xAF]], 1)).toBeCloseTo(NTSC / (2 * 0x123B), 2); // pair, 1.79 MHz
+    expect(at(0x10, [[0x34, 0], [0x02, 0xAF]], 1)).toBeCloseTo(NTSC / (2 * 0x235 * 28), 2); // pair, 64 kHz
+    expect(at(0x28, [[0, 0], [0, 0], [0x34, 0], [0x12, 0xAF]], 3)).toBeCloseTo(NTSC / (2 * 0x123B), 2);
+  });
+
+  it('is silent at volume 0, on volume only, and with its clock stopped', () => {
+    for (const audc of [0xA0, 0xBF]) {
+      const chip = pokey(0, [[121, audc]]);
+      chip.advance(20_000);
+      expect(notes(chip).level[0]).toBe(0);
+    }
+    const stopped = pokey(0, [[121, 0xAF]]);
+    stopped.writeReg(0x0F, 0);
+    stopped.advance(20_000);
+    expect(notes(stopped).level[0]).toBe(0);
+  });
+
+  it('calls the long polys noise', () => {
+    for (const audc of [0x0F, 0x8F]) {
+      const chip = pokey(0, [[20, audc]]);
+      chip.advance(20_000);
+      const n = notes(chip);
+      expect([n.hz[0], n.noise[0]]).toEqual([0, 1]);
+    }
+  });
+
+  /** The smallest period, in cycles, that the chip's output repeats at; 0 if it is still. */
+  function measured(chip: Pokey, longest: number): number {
+    const out = new Uint8Array(longest * 2);
+    for (let t = 0; t < out.length; t++) { chip.advance(1); out[t] = chip.volumeSum; }
+    if (out.every(v => v === out[0])) return 0;
+    for (let p = 1; p <= longest; p++) {
+      let same = true;
+      for (let t = 0; same && t + p < out.length; t++) same = out[t] === out[t + p];
+      if (same) return p;
+    }
+    return -1;
+  }
+
+  // At 1.79 MHz a fire comes every AUDF+4 cycles; the poly lengths are 15 and 31.
+  // The factors shared with those lengths are what change the tune.
+  it.each([
+    ['poly 4, nothing shared', 0xCF, 60],          // 64
+    ['poly 4, a factor of 3', 0xCF, 62],           // 66
+    ['poly 4, a factor of 5', 0xCF, 61],           // 65
+    ['poly 4, all 15 shared', 0xCF, 56],           // 60: stuck
+    ['poly 5 gating a square', 0x2F, 60],
+    ['poly 5, all 31 shared', 0x2F, 58],           // 62
+    ['poly 5 gating poly 4', 0x4F, 10],            // 14
+    ['poly 5 gating poly 4, a factor of 3', 0x4F, 11], // 15 is all of poly 4
+    ['pure', 0xEF, 60],
+  ])('matches the chip\'s output at every phase: %s', (_, audc, audf) => {
+    for (let offset = 0; offset < 31; offset += audc === 0x4F ? 6 : 1) {
+      const chip = pokey(0x40, [[audf, audc]], offset);
+      chip.advance(2_000);
+      const n = notes(chip);
+      const period = measured(chip, 465 * 2 * (audc === 0x4F ? 15 : 9));
+      const hz = period > 0 ? NTSC / period : 0;
+      // Over 20 kHz or under 20 Hz there is no note to give.
+      expect(n.hz[0], `offset ${offset}, period ${period}`).toBeCloseTo(hz >= 20 && hz <= 20_000 ? hz : 0, 1);
+    }
+  }, 60_000);
+});

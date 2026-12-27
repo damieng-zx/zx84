@@ -474,6 +474,84 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   inset: 0;
 }
 
+/* ── Notes ─────────────────────────────────────────────────────────────── */
+.notes-face {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  background: #14161a;
+  color: #d9dbe0;
+}
+.notes-channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 6px 12px;
+  padding: 4px 8px 6px;
+}
+.notes-channel {
+  display: grid;
+  /* The name keeps to the middle until a long chord needs the room. */
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);
+  align-items: baseline;
+  column-gap: 6px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.notes-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--channel);
+  font-size: 10px;
+}
+.notes-note {
+  font-size: 15px;
+  line-height: 20px;
+}
+.notes-extra {
+  text-align: right;
+  color: #9a9ea8;
+  font-size: 10px;
+}
+.notes-level {
+  grid-column: 1 / -1;
+  height: 3px;
+  background: #2a2e36;
+}
+.notes-level > span {
+  display: block;
+  height: 100%;
+  background: var(--channel);
+}
+.notes-none {
+  grid-column: 1 / -1;
+  font-size: 11px;
+}
+.notes-face canvas {
+  display: block;
+  width: 100%;
+  /* The history, and under it the keys, whose height goes by their width
+     (KEY_ASPECT / WHITE_KEYS in ui/notes/roll.ts) up to a limit. */
+  height: calc(61px + min(69px, 8.08cqw));
+}
+#notes-panel {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+#notes-panel > .section-label { margin-bottom: 0; }
+#notes-panel > .pane-content { padding: 0; }
+#notes-panel .pane-content-inner { gap: 0; }
+#notes-panel.pane--floating .notes-face {
+  flex: 1;
+  min-height: 0;
+}
+#notes-panel.pane--floating canvas {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+}
+
 /* ── Equalizer ─────────────────────────────────────────────────────────── */
 .eq-head {
   display: flex;

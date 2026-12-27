@@ -4,6 +4,8 @@
  * plays is the same either way.
  */
 
+import type { ChannelNotes } from './channel-notes.ts';
+
 export interface ChannelTap {
   /** What the chip calls its channels, in order. */
   readonly names: readonly string[];
@@ -13,6 +15,10 @@ export interface ChannelTap {
   /** The levels behind the output sample last generated, one per name, into
    *  `out` from index `at`. Unfiltered: they may stand off zero. */
   read(out: Float32Array, at: number): void;
+  /** What each channel is playing now, one per name, into `out` from channel
+   *  `at`. Works whether or not the tap is on. Absent where the source cannot
+   *  tell. */
+  readonly notes?: (out: ChannelNotes, at: number) => void;
 }
 
 /**
@@ -27,7 +33,10 @@ export class ChannelQueue implements ChannelTap {
   private queue: Float32Array | null = null;
   private taken = 0;
 
-  constructor(readonly names: readonly string[], private readonly slots = 1) {
+  constructor(
+    readonly names: readonly string[], private readonly slots = 1,
+    readonly notes?: (out: ChannelNotes, at: number) => void,
+  ) {
     this.sum = new Float64Array(names.length);
   }
 

@@ -15,6 +15,7 @@
  *    declares them.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import type { EqualizerSettings } from '@/equalizer.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
@@ -101,6 +102,21 @@ export interface AudioChannel {
   readonly chip: boolean;
 }
 
+/** The notes a machine's sound channels have played, frame by frame. */
+export interface NoteHistory {
+  /** Whether a frame has been run since the notes were first followed. Until
+   *  one has, as on a paused machine, the channels are not known. */
+  readonly started: boolean;
+  /** The channels, in order. Empty where no sound chip can tell its notes. */
+  readonly names: readonly string[];
+  /** Frames taken down since these channels were first heard. */
+  readonly frames: number;
+  /** How many of them are still kept. */
+  readonly length: number;
+  /** The notes of `age` frames ago, 0 being the last one run. */
+  at(age: number): ChannelNotes;
+}
+
 export interface Machine {
   readonly kind: MachineKind;
   readonly model: MachineModel;
@@ -123,6 +139,10 @@ export interface Machine {
    *  machine or browser cannot. The same array until they change, as when a
    *  sound cartridge goes in. */
   readonly audioChannels: readonly AudioChannel[];
+  /** Take down the notes the sound chip plays as each frame is run, or stop. */
+  followNotes(on: boolean): void;
+  /** What has been taken down; null while the notes are not followed. */
+  readonly noteHistory: NoteHistory | null;
 
   /** RGBA frame buffer the machine renders into. */
   readonly pixels: Uint8Array;

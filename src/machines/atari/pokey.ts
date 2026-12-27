@@ -116,6 +116,7 @@
  * time POKEY has been advanced to), not at the access's own cycle.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
@@ -171,6 +172,9 @@ const CLOCK_LINKED = 2;
 
 /** Rendered samples kept for the mixer; older ones are dropped. */
 const SAMPLE_BUFFER = 512;
+
+/** A poly pattern repeating slower than this has no pitch to the ear. */
+const RUMBLE_HZ = 20;
 
 /** Output drop of each volume bit, in hundredths of a volt (appendix E.2). */
 const DAC_BIT_CV = [12, 26, 56, 112];
@@ -275,6 +279,8 @@ export class Pokey {
   private readonly under = new Float64Array(4).fill(Infinity);
   /** Time of the next fire. */
   private readonly fire = new Float64Array(4).fill(Infinity);
+  /** Time of the last fire: where a channel stands against the polys. */
+  private readonly lastFire = new Float64Array(4);
   /** Time of a scheduled reload; until then an AUDF write still counts. */
   private readonly reloadAt = new Float64Array(4).fill(-Infinity);
   /** Counters 3 and 4 held in reset (asynchronous receive, waiting). */
@@ -293,7 +299,8 @@ export class Pokey {
   private sampleAcc = 0;
   private sampleLeft: number;
   private readonly samples = new Float32Array(SAMPLE_BUFFER);
-  readonly channels = new ChannelQueue(['CH 1', 'CH 2', 'CH 3', 'CH 4'], SAMPLE_BUFFER);
+  readonly channels = new ChannelQueue(
+    ['CH 1', 'CH 2', 'CH 3', 'CH 4'], SAMPLE_BUFFER, (out, at) => this.readNotes(out, at));
   private sampleHead = 0;
   private sampleCount = 0;
   /** The coupling capacitors' levels, and how far each moves a sample. */
@@ -957,6 +964,7 @@ export class Pokey {
   /** Counter `c`'s pulse reaches the outputs at time `f`. */
   private fireChannel(c: number, f: number): void {
     this.fire[c] = Infinity;
+    this.lastFire[c] = f;
     // The high-pass filters sample channel 1 at channel 3's fire and
     // channel 2 at channel 4's.
     if (c === 2 && (this.audctl & 0x04) !== 0) this.hp[0] = this.out[0];
@@ -1064,6 +1072,75 @@ export class Pokey {
   private channelOn(c: number): boolean {
     if ((this.audc[c] & 0x10) !== 0) return true; // volume only
     return (c < 2 ? this.out[c] ^ this.hp[c] : this.out[c]) !== 0;
+  }
+
+  // ── Notes ────────────────────────────────────────────────────────────────
+
+  /** The note on each channel. The high-pass filters are not allowed for. */
+  private readNotes(out: ChannelNotes, at: number): void {
+    for (let c = 0; c < 4; c++) {
+      const audc = this.audc[c];
+      const low = this.isLinkedLow(c);
+      const linked = this.clock[c] === CLOCK_LINKED;
+      const stopped = this.frozen(c) || (linked && this.frozen(c - 1));
+      // Volume only: a level the program sets by hand, not a note.
+      if (stopped || (audc & 0x10) !== 0) { out.set(at + c, 0, 0); continue; }
+      const level = (audc & 0x0F) / 15;
+      const noise = (audc & 0x60) === 0;
+      // A pair's low half fires every 256 pulses, but for one uneven gap as the
+      // pair reloads; with nothing in the high half that gap is all there is.
+      const uneven = low && this.audf[c + 1] !== 0;
+      const period = uneven ? 256 * this.pulseCycles(c) : this.firePeriod(low ? c + 1 : c);
+      const fires = noise ? 0 : this.firesPerCycle(c, period);
+      const hz = fires > 0 ? this.clockHz / (period * fires) : 0;
+      // A poly pattern too slow to have a pitch is heard as noise.
+      const rumble = fires > 2 && hz < RUMBLE_HZ;
+      out.set(at + c, hz, level, noise || rumble, uneven);
+    }
+  }
+
+  /** CPU cycles between the clock pulses an unlinked counter gets. */
+  private pulseCycles(c: number): number {
+    if (this.clock[c] === CLOCK_FAST) return 1;
+    return (this.audctl & 0x01) !== 0 ? BASE_15K : BASE_64K;
+  }
+
+  /** CPU cycles between channel `c`'s fires: its own, or the pair's for a high half. */
+  private firePeriod(c: number): number {
+    if (this.clock[c] === CLOCK_LINKED) {
+      const n = (this.audf[c] << 8) | this.audf[c - 1];
+      return this.clock[c - 1] === CLOCK_FAST ? n + 7 : (n + 1) * this.pulseCycles(c - 1);
+    }
+    return this.clock[c] === CLOCK_FAST ? this.audf[c] + 4 : (this.audf[c] + 1) * this.pulseCycles(c);
+  }
+
+  /**
+   * How many fires channel `c`'s output takes to repeat, 0 if it never changes.
+   * A pure tone takes two. The polys run on between fires, so a channel sees
+   * every `period`th bit of them: a pattern as long as the poly, or shorter (even
+   * stuck on one bit) where the period shares a factor with the poly's length.
+   */
+  private firesPerCycle(c: number, period: number): number {
+    const audc = this.audc[c];
+    const toggles = (audc & 0x20) !== 0;
+    const phase = this.polyPos(this.lastFire[c]) - c;
+    const step = this.initMode ? 0 : period;
+
+    let gateFires = 1;
+    let opens = 1;
+    if ((audc & 0x80) === 0 && !this.initMode) {
+      gateFires = patternLength(POLY5, step);
+      opens = 0;
+      for (let i = 0; i < gateFires; i++) opens += polyBit(POLY5, (phase + i * step) % POLY5.length);
+      if (opens === 0) return 0;
+    }
+    // After an odd number of toggles the pattern comes back upside down.
+    if (toggles) return (opens & 1) !== 0 ? 2 * gateFires : gateFires;
+
+    const loads = patternLength(POLY4, step);
+    let ones = 0;
+    for (let i = 0; i < loads; i++) ones += polyBit(POLY4, (phase + i * step) % POLY4.length);
+    return ones === 0 || ones === loads ? 0 : loads * gateFires;
   }
 
   /** The total volume (0-60) of the channels whose output is on now: the
@@ -1178,6 +1255,15 @@ const POLY4 = polyStates(4, 1).bits;   // 1 + x^3 + x^4
 const POLY5 = polyStates(5, 2).bits;   // 1 + x^3 + x^5
 const RANDOM9 = polyStates(9, 5).bytes;    // 1 + x^4 + x^9
 const RANDOM17 = polyStates(17, 5).bytes;  // 1 + x^12 + x^17
+
+/** How many bits of `poly` a channel sees before they repeat, taking one every
+ *  `step` cycles. */
+function patternLength(poly: Uint8Array, step: number): number {
+  let a = poly.length;
+  let b = step % poly.length;
+  while (b !== 0) [a, b] = [b, a % b];
+  return poly.length / a;
+}
 
 /** A poly's output `pos` cycles in, wrapping (pos may be a few below 0). */
 function polyBit(poly: Uint8Array, pos: number): number {
