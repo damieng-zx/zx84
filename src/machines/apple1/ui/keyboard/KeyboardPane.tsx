@@ -46,7 +46,7 @@ export function KeyboardPane() {
         width={APPLE1_SCENE.width}
         height={APPLE1_SCENE.height}
         unit={APPLE1_SCENE.unit}
-        class="a2-keyboard a2-keyboard--apple2"
+        class="a2-keyboard a2-keyboard--apple2 a2-keyboard--apple1"
         label="Apple I keyboard"
       >
         <CaseOpening boxes={WELL} />
