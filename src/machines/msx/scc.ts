@@ -47,6 +47,7 @@
  * which keeps periods shorter than an output sample from aliasing.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
@@ -54,6 +55,8 @@ import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 const CHANNEL_LEVEL = 0.2;
 const CHANNELS = 5;
 const WAVE_LEN = 32;
+/** The cartridge slot's clock, which the chip runs from. */
+const CLOCK_HZ = 3_579_545;
 
 export class Scc {
   /** The five channels' waveforms as they play (32 signed samples each). On
@@ -71,12 +74,13 @@ export class Scc {
 
   /** Chip clocks per output sample (the mixer's CPU T-states per sample: the
    *  SCC runs from the cartridge slot's 3.58 MHz clock). */
-  clocksPerSample = 3_579_545 / 44_100;
+  clocksPerSample = CLOCK_HZ / 44_100;
 
   /** Waveform position (0..31) and clocks left until the next step. */
   private readonly pos = new Uint8Array(CHANNELS);
   private readonly count = new Float64Array(CHANNELS);
-  readonly channels = new ChannelQueue(['SCC 1', 'SCC 2', 'SCC 3', 'SCC 4', 'SCC 5']);
+  readonly channels = new ChannelQueue(
+    ['SCC 1', 'SCC 2', 'SCC 3', 'SCC 4', 'SCC 5'], 1, (out, at) => this.readNotes(out, at));
 
   reset(): void {
     this.wave.fill(0);
@@ -129,6 +133,31 @@ export class Scc {
   private pitchMultiplier(): number {
     const p = this.deform & 3;
     return p === 0 ? 1 : p === 1 ? 256 : 16;
+  }
+
+  /** The note on each channel. A waveform holding its shape more than once over
+   *  sounds that many times higher than its loop. */
+  private readNotes(out: ChannelNotes, at: number): void {
+    const stepHz = CLOCK_HZ * this.pitchMultiplier();
+    for (let ch = 0; ch < CHANNELS; ch++) {
+      const cycle = this.waveCycle(ch);
+      const on = (this.enable & (1 << ch)) !== 0 && cycle > 1;
+      out.set(at + ch, stepHz / (cycle * (this.period[ch] + 1)), on ? this.volume[ch] / 15 : 0);
+    }
+  }
+
+  /** How many samples channel `ch`'s waveform takes to repeat: 1 if it is flat. */
+  private waveCycle(ch: number): number {
+    const base = ch * WAVE_LEN;
+    let cycle = WAVE_LEN;
+    while (cycle > 1) {
+      const half = cycle / 2;
+      for (let i = 0; i < half; i++) {
+        if (this.wave[base + i] !== this.wave[base + half + i]) return cycle;
+      }
+      cycle = half;
+    }
+    return 1;
   }
 
   /** One mono output sample (the mixer's MonoAudioSource). */

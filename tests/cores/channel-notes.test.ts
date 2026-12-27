@@ -5,6 +5,7 @@
  *   POKEY      f = clock / (2 x cycles between fires) for a pure tone; the poly
  *              tones are checked against the period of what the chip puts out
  *   SAA1099    tone = 15625 x 2^octave / (511 - n) from its 8 MHz clock
+ *   SCC        f = 3579545 / (32 x (TP + 1)) for a waveform of one cycle
  *   SN76489    tone = clock / (32·N); periodic noise = its shift rate / 15 or 16
  */
 
@@ -17,6 +18,7 @@ import { SAA1099 } from '@/cores/saa1099.ts';
 import { Sn76489, type Sn76489Variant } from '@/cores/sn76489.ts';
 import { Mockingboard } from '@/machines/apple2/peripherals/mockingboard.ts';
 import { Pokey } from '@/machines/atari/pokey.ts';
+import { Scc } from '@/machines/msx/scc.ts';
 
 function notes(chip: { channels: ChannelTap }): ChannelNotes {
   const out = new ChannelNotes();
@@ -275,6 +277,40 @@ describe('SAA1099 notes', () => {
 
   it.each([[0x84], [0x88], [0x8C], [0xA6]])('hears no tone in an envelope that ends or waits for the CPU: %i', (control) => {
     expect(notes(saa([2, 0x0E], [9, 227], [0x10, 0x50], [0x18, control])).hz[2]).toBe(0);
+  });
+});
+
+describe('SCC notes', () => {
+  /** Channel 1 at TP 253, playing a waveform given sample by sample. */
+  function scc(wave: (i: number) => number, volume = 15, enable = 1): Scc {
+    const chip = new Scc();
+    for (let i = 0; i < 32; i++) chip.write(i, wave(i));
+    [[0x80, 253], [0x81, 0], [0x8A, volume], [0x8F, enable]].forEach(([r, v]) => chip.write(r, v));
+    return chip;
+  }
+  const saw = (i: number) => i * 4;
+
+  it('gives a channel its pitch and volume', () => {
+    const n = notes(scc(saw, 6));
+    expect(n.hz[0]).toBeCloseTo(440.4, 1);
+    expect(n.level[0]).toBeCloseTo(0.4, 5);
+  });
+
+  it.each([[16, 880.8], [8, 1761.6], [2, 7046.4]])('hears a waveform repeating every %i samples higher', (cycle, hz) => {
+    expect(notes(scc(i => i % cycle < cycle / 2 ? 127 : 0x80)).hz[0]).toBeCloseTo(hz, 0);
+  });
+
+  it('is silent with a flat waveform, at volume 0 and switched off', () => {
+    for (const chip of [scc(() => 100), scc(saw, 0), scc(saw, 15, 0x1E)]) expect(notes(chip).level[0]).toBe(0);
+  });
+
+  it('gives channel 5 its own pitch on the waveform it shares with channel 4', () => {
+    const chip = new Scc();
+    for (let i = 0; i < 32; i++) chip.write(0x60 + i, saw(i));
+    [[0x86, 253], [0x88, 126], [0x8D, 15], [0x8E, 15], [0x8F, 0x18]].forEach(([r, v]) => chip.write(r, v));
+    const n = notes(chip);
+    expect(n.hz[3]).toBeCloseTo(440.4, 1);
+    expect(n.hz[4]).toBeCloseTo(880.8, 1);
   });
 });
 
