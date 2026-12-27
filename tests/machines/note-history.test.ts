@@ -36,7 +36,7 @@ describe('note history', () => {
 
   it.each<[MachineKind, MachineModel, number]>([
     ['c64', 'c64', 3], ['atari', 'atari800xl', 4], ['bbc', 'bbc-b', 4], ['sam-coupe', 'sam-coupe', 6],
-    ['enterprise', 'ep128', 4], ['spectrum', 'zx48k', 0],
+    ['enterprise', 'ep128', 4], ['plus4', 'plus4', 2], ['spectrum', 'zx48k', 0],
   ])('lists the channels of the %s (%s)', (_, model, channels) => {
     const m = boot(model);
     m.followNotes(true);

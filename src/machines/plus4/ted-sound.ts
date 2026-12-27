@@ -33,6 +33,7 @@
  * a time.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
@@ -79,7 +80,8 @@ export class TedSound {
   private sum = 0;
   private sumCount = 0;
   private readonly samples = new Float32Array(SAMPLE_BUFFER);
-  readonly channels = new ChannelQueue(['VOICE 1', 'VOICE 2'], SAMPLE_BUFFER);
+  readonly channels = new ChannelQueue(
+    ['VOICE 1', 'VOICE 2'], SAMPLE_BUFFER, (out, at) => this.readNotes(out, at));
   private sampleHead = 0;
   private sampleCount = 0;
   private lastSample = 0;
@@ -183,6 +185,19 @@ export class TedSound {
         this.sumCount = 0;
       }
     }
+  }
+
+  /** The note on each voice: none for one that is stopped, or in D/A mode. */
+  private readNotes(out: ChannelNotes, at: number): void {
+    const control = this.regs[0x11];
+    const volume = (control & 0x80) !== 0 ? 0 : volumeOf(control);
+    out.set(at, (control & 0x10) !== 0 ? this.pitchOf(this.freq0) : 0, volume);
+    const noise = (control & 0x40) !== 0 && this.freq1 !== LOCKED;
+    out.set(at + 1, (control & 0x20) !== 0 ? this.pitchOf(this.freq1) : 0, volume, noise);
+  }
+
+  private pitchOf(frequency: number): number {
+    return frequency === LOCKED ? 0 : this.clockHz / (2 * halfWave(frequency));
   }
 
   private tapChannels(first: number, second: number): void {

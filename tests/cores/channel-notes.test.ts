@@ -7,6 +7,7 @@
  *   SAA1099    tone = 15625 x 2^octave / (511 - n) from its 8 MHz clock
  *   SCC        f = 3579545 / (32 x (TP + 1)) for a waveform of one cycle
  *   Dave       tone = 125 kHz / (n + 1); distortion is checked against the chip's output
+ *   TED        f = clock / 16 / (1023 - n), measured on a real Plus/4
  *   SN76489    tone = clock / (32·N); periodic noise = its shift rate / 15 or 16
  */
 
@@ -21,6 +22,7 @@ import { Mockingboard } from '@/machines/apple2/peripherals/mockingboard.ts';
 import { Pokey } from '@/machines/atari/pokey.ts';
 import { Dave } from '@/machines/enterprise/dave.ts';
 import { Scc } from '@/machines/msx/scc.ts';
+import { TedSound } from '@/machines/plus4/ted-sound.ts';
 
 function notes(chip: { channels: ChannelTap }): ChannelNotes {
   const out = new ChannelNotes();
@@ -394,6 +396,38 @@ describe('Dave notes', () => {
       expect(n.hz[channel], `start ${start}, period ${period}`).toBeCloseTo(period > 0 ? 250_000 / period : 0, 1);
       expect(n.level[channel]).toBe(period > 0 ? 1 : 0);
     }
+  });
+});
+
+describe('TED notes', () => {
+  function ted(first: number, second: number, control: number): ChannelNotes {
+    const regs = new Uint8Array(0x40);
+    regs[0x0E] = first & 0xFF; regs[0x12] = 0xC4 | (first >> 8);
+    regs[0x0F] = second & 0xFF; regs[0x10] = 0xFC | (second >> 8);
+    regs[0x11] = control;
+    return notes({ channels: new TedSound(regs, 1_773_447).channels });
+  }
+
+  it('gives each voice its pitch, on a volume that stops at 8', () => {
+    const n = ted(770, 897, 0x30 | 4);
+    expect(n.hz[0]).toBeCloseTo(438.1, 1);
+    expect(n.hz[1]).toBeCloseTo(879.7, 1);
+    expect(n.level[0]).toBe(0.5);
+    expect(ted(770, 897, 0x30 | 0x0F).level[0]).toBe(1);
+  });
+
+  it('is silent switched off, stopped at $3FE, and playing samples', () => {
+    for (const n of [ted(770, 897, 0x08), ted(0x3FE, 0x3FE, 0x78), ted(770, 897, 0xB8)]) {
+      expect(Array.from(n.level.subarray(0, 2))).toEqual([0, 0]);
+    }
+  });
+
+  it('puts the noise on voice 2, alone or over its tone', () => {
+    const alone = ted(770, 897, 0x48);
+    expect([alone.hz[1], alone.noise[1], alone.level[1]]).toEqual([0, 1, 1]);
+    const both = ted(770, 897, 0x68);
+    expect(both.hz[1]).toBeCloseTo(879.7, 1);
+    expect(both.noise[1]).toBe(1);
   });
 });
 
