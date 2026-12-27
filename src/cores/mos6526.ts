@@ -18,6 +18,18 @@
  * stopped timer loads the counter from the latch; the LOAD strobe (control
  * bit 4) loads it whatever the state. Timer B can count timer A's underflows.
  *
+ * The clock reaches a counter through a two-stage pipeline (W. Lorenz, "A
+ * Software Model of the CIA6526"), which programs that read a running timer
+ * can see, and some tape loaders decrypt themselves with:
+ *
+ *   - START takes two clocks to act: after a write on clock T the first count
+ *     is on T+3. Clearing it takes as long, so clocks T+1 and T+2 still count.
+ *   - LOAD puts the latch in the counter on T+2 and takes the next clock out
+ *     of the pipeline, so a timer started with it first counts on T+4.
+ *   - An underflow's reload takes a clock out too: counting phi2, a latch of 2
+ *     reads 2 1 2 2 1 2 2, and never 0. Here the counter does stand at 0 for
+ *     that clock, and a read shows the latch.
+ *
  * The ports are pin-level: the machine supplies `portAIn`/`portBIn`, which are
  * given what the chip drives (an output bit's value; an input bit floats high)
  * and return what the pins actually read after the rest of the board (keyboard
@@ -54,6 +66,13 @@ const CR_ONESHOT = 0x08;
 const CR_LOAD = 0x10;
 /** Control register A: the serial register transmits (1) or receives (0). */
 const CRA_SPMODE = 0x40;
+/** Control register A: timer A counts CNT edges, not phi2. */
+const CRA_CNT = 0x20;
+/** Control register B: what timer B counts (0 = phi2). */
+const CRB_INPUT = 0x60;
+
+/** Clocks from a control register write until START or LOAD acts. */
+const PIPELINE = 2;
 
 /** One interval timer's state. */
 class CiaTimer {
@@ -64,19 +83,86 @@ class CiaTimer {
   toggle = false;
   /** An underflow happened in the last advance (for PB pulse mode). */
   pulsed = false;
-  /** After a `count` that underflowed: the clock (1-based) of the first
+  /** After a count that underflowed: the clock (1-based) of the first
    *  underflow within it, and the clocks between further ones. */
   firstAt = 0;
   period = 1;
 
+  /** phi2 is reaching the counter: `wantsClock` as it was two clocks ago. */
+  private clocked = false;
+  /** Clocks until `clocked` follows the control register (0 = it does). */
+  private settle = 0;
+  /** Clocks until a LOAD strobe reaches the counter (0 = none on its way). */
+  private loadIn = 0;
+  /** The next clock was taken out of the pipeline by a LOAD. */
+  private hold = false;
+  /** Any of those is under way, so the timer has to be run a clock at a time. */
+  settling = false;
+
+  /** `inputBits`: the control bits that select what is counted, all clear
+   *  for phi2. */
+  constructor(private readonly inputBits: number) {}
+
   get running(): boolean { return (this.control & CR_START) !== 0; }
 
+  private get wantsClock(): boolean {
+    return (this.control & (CR_START | this.inputBits)) === CR_START;
+  }
+
+  private updateSettling(): void {
+    this.settling = this.settle > 0 || this.loadIn > 0 || this.hold;
+  }
+
+  /** What a read of the counter shows. */
+  get visible(): number {
+    return this.counter === 0 && this.clocked && this.wantsClock ? this.latch : this.counter;
+  }
+
+  writeControl(v: number): void {
+    if ((v & CR_START) !== 0 && !this.running) this.toggle = true;
+    this.control = v & ~CR_LOAD;
+    if (this.wantsClock === this.clocked) this.settle = 0;
+    else if (this.settle === 0) this.settle = PIPELINE;
+    if ((v & CR_LOAD) !== 0) {
+      // With no clock about, when the load happens makes no difference.
+      if (this.clocked || this.wantsClock) this.loadIn = PIPELINE;
+      else this.counter = this.latch;
+    }
+    this.updateSettling();
+  }
+
+  /** The high byte of the latch was written: a stopped timer loads. */
+  latchHighWritten(): void {
+    if (!this.running) this.counter = this.latch;
+  }
+
+  /** Run for `n` phi2 clocks (one, while `settling`); returns how many
+   *  underflows that produced. */
+  clock(n: number): number {
+    if (!this.settling) return this.clocked ? this.count(n) : 0;
+    const counting = this.clocked;
+    let under = 0;
+    if (this.hold) this.hold = false;
+    else if (counting) under = this.count(1);
+    if (this.settle > 0 && --this.settle === 0) this.clocked = this.wantsClock;
+    if (this.loadIn > 0 && --this.loadIn === 0 && !(counting && this.counter === 0)) {
+      // (A counter that had just got to 0 is reloading on the next clock as it is.)
+      this.counter = this.latch;
+      this.hold = this.clocked;
+    }
+    this.updateSettling();
+    return under;
+  }
+
+  /** Count `n` events other than phi2 (CNT edges, timer A's underflows). */
+  pulse(n: number): number { return this.running ? this.count(n) : 0; }
+
   /**
-   * Count `ticks` clocks; returns how many underflows that produced. A
-   * one-shot timer stops on its first.
+   * Count `ticks` down; returns how many underflows that produced. A one-shot
+   * timer stops on its first.
    */
-  count(ticks: number): number {
-    if (ticks <= 0 || !this.running) return 0;
+  private count(ticks: number): number {
+    if (ticks <= 0) return 0;
     const first = this.counter + 1;
     if (ticks < first) {
       this.counter -= ticks;
@@ -87,6 +173,8 @@ class CiaTimer {
     if ((this.control & CR_ONESHOT) !== 0) {
       this.counter = this.latch;
       this.control &= ~CR_START;
+      this.clocked = false;
+      this.settle = 0;
       this.toggle = !this.toggle;
       return 1;
     }
@@ -107,14 +195,29 @@ class CiaTimer {
     this.pulsed = false;
     this.firstAt = 0;
     this.period = 1;
+    this.clocked = false;
+    this.settle = 0;
+    this.loadIn = 0;
+    this.hold = false;
+    this.settling = false;
   }
 
+  /** The pipeline shares the toggle's byte: older snapshots have 0 there, a
+   *  timer that has settled. */
   saveState(w: StateSink): void {
-    w.u16(this.counter); w.u16(this.latch); w.u8(this.control); w.bool(this.toggle);
+    w.u16(this.counter); w.u16(this.latch); w.u8(this.control);
+    w.u8((this.toggle ? 1 : 0) | (this.settle << 1) | (this.loadIn << 3) | (this.hold ? 0x20 : 0));
   }
 
   loadState(r: StateSource): void {
-    this.counter = r.u16(); this.latch = r.u16(); this.control = r.u8(); this.toggle = r.bool();
+    this.counter = r.u16(); this.latch = r.u16(); this.control = r.u8();
+    const bits = r.u8();
+    this.toggle = (bits & 1) !== 0;
+    this.settle = (bits >> 1) & 3;
+    this.loadIn = (bits >> 3) & 3;
+    this.hold = (bits & 0x20) !== 0;
+    this.clocked = this.wantsClock !== (this.settle > 0);
+    this.updateSettling();
     this.pulsed = false;
   }
 }
@@ -134,8 +237,8 @@ export class Mos6526 {
   ddra = 0;
   ddrb = 0;
 
-  readonly ta = new CiaTimer();
-  readonly tb = new CiaTimer();
+  readonly ta = new CiaTimer(CRA_CNT);
+  readonly tb = new CiaTimer(CRB_INPUT);
 
   /** Interrupt flags latched (ICR read side, bits 0-4) and the enable mask. */
   icrFlags = 0;
@@ -228,27 +331,29 @@ export class Mos6526 {
 
   /** Run the timers to cycle `t`. */
   advanceTo(t: number): void {
-    const n = t - this.now;
-    if (n <= 0) return;
-    const t0 = this.now;
-    this.now = t;
+    if (t <= this.now) return;
     this.ta.pulsed = false;
     this.tb.pulsed = false;
-    // The timers count phi2 or timer A's underflows here; edges on CNT arrive
-    // through `cntEdge`, so a timer set to count CNT sits still in between.
-    const aUnder = (this.ta.control & 0x20) === 0 ? this.ta.count(n) : 0;
-    if (aUnder > 0) this.timerAUnderflowed(aUnder, t0 + this.ta.firstAt, this.ta.period);
-    const mode = (this.tb.control >> 5) & 3;
-    // Mode 3 gates timer A's underflows with CNT; CNT idles high, so it counts like mode 2.
-    const bTicks = mode === 0 ? n : mode >= 2 ? aUnder : 0;
-    if (bTicks > 0) this.countB(bTicks);
+    while (this.now < t && (this.ta.settling || this.tb.settling)) this.clockTimers(1);
+    if (this.now < t) this.clockTimers(t - this.now);
   }
 
-  private countB(ticks: number): void {
-    if (this.tb.count(ticks) > 0) {
-      this.tb.pulsed = true;
-      this.raise(CIA_INT_TB);
-    }
+  private clockTimers(n: number): void {
+    const t0 = this.now;
+    this.now = t0 + n;
+    // The timers count phi2 or timer A's underflows here; edges on CNT arrive
+    // through `cntEdge`, so a timer set to count CNT sits still in between.
+    const aUnder = this.ta.clock(n);
+    if (aUnder > 0) this.timerAUnderflowed(aUnder, t0 + this.ta.firstAt, this.ta.period);
+    let bUnder = this.tb.clock(n);
+    // Mode 3 gates timer A's underflows with CNT; CNT idles high, so it counts like mode 2.
+    if (aUnder > 0 && (this.tb.control & 0x40) !== 0) bUnder += this.tb.pulse(aUnder);
+    if (bUnder > 0) this.timerBUnderflowed();
+  }
+
+  private timerBUnderflowed(): void {
+    this.tb.pulsed = true;
+    this.raise(CIA_INT_TB);
   }
 
   /** Timer A underflowed `n` times, the first at cycle `first`, then every
@@ -281,11 +386,11 @@ export class Mos6526 {
    */
   cntEdge(t: number, sp: boolean): void {
     this.advanceTo(t);
-    const aUnder = (this.ta.control & 0x20) !== 0 ? this.ta.count(1) : 0;
+    const aUnder = (this.ta.control & CRA_CNT) !== 0 ? this.ta.pulse(1) : 0;
     if (aUnder > 0) this.timerAUnderflowed(aUnder, t, 1);
     const mode = (this.tb.control >> 5) & 3;
     const bTicks = mode === 1 ? 1 : mode >= 2 ? aUnder : 0;
-    if (bTicks > 0) this.countB(bTicks);
+    if (bTicks > 0 && this.tb.pulse(bTicks) > 0) this.timerBUnderflowed();
     if ((this.ta.control & CRA_SPMODE) === 0) {
       this.srIn = ((this.srIn << 1) | (sp ? 1 : 0)) & 0xFF;
       if (++this.srInBits === 8) {
@@ -333,10 +438,10 @@ export class Mos6526 {
       case 0x1: return this.portBIn(this.drivenB) & 0xFF;
       case 0x2: return this.ddra;
       case 0x3: return this.ddrb;
-      case 0x4: return this.ta.counter & 0xFF;
-      case 0x5: return this.ta.counter >> 8;
-      case 0x6: return this.tb.counter & 0xFF;
-      case 0x7: return this.tb.counter >> 8;
+      case 0x4: return this.ta.visible & 0xFF;
+      case 0x5: return this.ta.visible >> 8;
+      case 0x6: return this.tb.visible & 0xFF;
+      case 0x7: return this.tb.visible >> 8;
       case 0x8: {
         const v = this.todLatched ? this.latch[0] : this.todTenths;
         this.todLatched = false;
@@ -385,12 +490,12 @@ export class Mos6526 {
       case 0x4: this.ta.latch = (this.ta.latch & 0xFF00) | v; break;
       case 0x5:
         this.ta.latch = (this.ta.latch & 0x00FF) | (v << 8);
-        if (!this.ta.running) this.ta.counter = this.ta.latch;
+        this.ta.latchHighWritten();
         break;
       case 0x6: this.tb.latch = (this.tb.latch & 0xFF00) | v; break;
       case 0x7:
         this.tb.latch = (this.tb.latch & 0x00FF) | (v << 8);
-        if (!this.tb.running) this.tb.counter = this.tb.latch;
+        this.tb.latchHighWritten();
         break;
       case 0x8:
         if ((this.tb.control & 0x80) !== 0) this.alarmTenths = v & 0x0F;
@@ -419,17 +524,13 @@ export class Mos6526 {
         if ((this.icrFlags & this.icrMask) !== 0) this.irq = true;
         break;
       case 0xE:
-        if ((v & CR_LOAD) !== 0) this.ta.counter = this.ta.latch;
-        if ((v & CR_START) !== 0 && !this.ta.running) this.ta.toggle = true;
         if (((v ^ this.ta.control) & CRA_SPMODE) !== 0) {
           this.sdrShift = 0; this.srPending = false; this.srInBits = 0;
         }
-        this.ta.control = v & ~CR_LOAD;
+        this.ta.writeControl(v);
         break;
       default:
-        if ((v & CR_LOAD) !== 0) this.tb.counter = this.tb.latch;
-        if ((v & CR_START) !== 0 && !this.tb.running) this.tb.toggle = true;
-        this.tb.control = v & ~CR_LOAD;
+        this.tb.writeControl(v);
         break;
     }
   }

@@ -70,6 +70,31 @@ function machine(rom: Uint8Array): C64Machine {
   return m;
 }
 
+/** The Melbourne House tape loader (Way of the Exploding Fist, Shadows of
+ *  Mordor) starts CIA 2's timer A at $0100 and EORs what it reads from it into
+ *  each byte of the program, so the key is right only if every clock is. */
+describe('C64 CIA timer read by a program', () => {
+  it('has counted one clock when read four cycles after START and LOAD', () => {
+    const a = new Asm(0xE000);
+    a.label('reset').b(OP.SEI, OP.LDA_IMM, 0x37, OP.STA_ZP, 0x01, OP.LDA_IMM, 0x2F, OP.STA_ZP, 0x00);
+    a.b(OP.LDA_IMM, 0x0B).abs(OP.STA_ABS, 0xD011);     // display off: no bad lines
+    a.label('wait').abs(LDA_ABS, 0xD012).b(OP.CMP_IMM, 0xFF).br(OP.BNE, 'wait');
+    a.b(OP.LDA_IMM, 0x01).abs(OP.STA_ABS, 0xDD05).b(OP.LDA_IMM, 0x00).abs(OP.STA_ABS, 0xDD04);
+    a.b(OP.LDA_IMM, 0x11).abs(OP.STA_ABS, 0xDD0E);     // the last cycle writes: clock T
+    a.abs(LDA_ABS, 0xDD04).b(OP.STA_ZP, 0x02);         // reads on T+4
+    a.abs(LDA_ABS, 0xDD04).b(OP.STA_ZP, 0x03);         // and 7 cycles later
+    a.label('stop').abs(OP.JMP, 'stop');
+    const code = a.assemble();
+    const rom = new Uint8Array(0x5000);
+    rom.set(code, 0x2000);
+    rom[0x3FFC] = 0x00; rom[0x3FFD] = 0xE0;
+    const m = machine(rom);
+    for (let i = 0; i < 3; i++) m.tick();
+    // $0100 is loaded on T+2, held on T+3 and first counted on T+4.
+    expect([m.memory.ram[2], m.memory.ram[3]]).toEqual([0xFF, 0xF8]);
+  });
+});
+
 describe('C64 PLA', () => {
   it('maps BASIC, KERNAL, I/O and the character ROM from the port bits', () => {
     const mem = new C64Memory();

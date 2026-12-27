@@ -14,7 +14,7 @@ Commodore's 1982 6510-based home computer, the best-selling single computer mode
 | **CPU** | MOS 6510 (a 6502 with an I/O port at `$00`/`$01`) — 0.985248 MHz (PAL) or 1.022727 MHz (NTSC) |
 | **zx84 kind** | `c64` — [`src/machines/c64/`](../../src/machines/c64/) |
 | **Model ids** | `c64` — the MCP `model` target and `?model=` value. The TV standard is the locale, as on the Atari: the model menu offers PAL and NTSC, and the MCP `model` tool takes `tv` |
-| **Accuracy** | Instruction-level CPU; the VIC-II is drawn lazily one cycle at a time, and bad-line and sprite DMA hold the CPU at instruction granularity (an instruction overtaken part-way is stretched). CIA timers are advanced arithmetically; register accesses land on their own cycle. No user-selectable accuracy setting |
+| **Accuracy** | Instruction-level CPU; the VIC-II is drawn lazily one cycle at a time, and bad-line and sprite DMA hold the CPU at instruction granularity (an instruction overtaken part-way is stretched). CIA timers are advanced arithmetically, with the two-clock delay on START and LOAD and the clock lost to a reload; register accesses land on their own cycle. No user-selectable accuracy setting |
 | **Status** | Working — boots the real ROMs to BASIC, loads tapes and disks; see Verification |
 
 **Legend:** ✅ supported · ◐ partial (see notes) · ✗ not emulated · — not applicable to this model
