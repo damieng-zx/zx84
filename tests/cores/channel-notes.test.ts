@@ -6,6 +6,7 @@
  *              tones are checked against the period of what the chip puts out
  *   SAA1099    tone = 15625 x 2^octave / (511 - n) from its 8 MHz clock
  *   SCC        f = 3579545 / (32 x (TP + 1)) for a waveform of one cycle
+ *   Dave       tone = 125 kHz / (n + 1); distortion is checked against the chip's output
  *   SN76489    tone = clock / (32·N); periodic noise = its shift rate / 15 or 16
  */
 
@@ -18,6 +19,7 @@ import { SAA1099 } from '@/cores/saa1099.ts';
 import { Sn76489, type Sn76489Variant } from '@/cores/sn76489.ts';
 import { Mockingboard } from '@/machines/apple2/peripherals/mockingboard.ts';
 import { Pokey } from '@/machines/atari/pokey.ts';
+import { Dave } from '@/machines/enterprise/dave.ts';
 import { Scc } from '@/machines/msx/scc.ts';
 
 function notes(chip: { channels: ChannelTap }): ChannelNotes {
@@ -311,6 +313,87 @@ describe('SCC notes', () => {
     const n = notes(chip);
     expect(n.hz[3]).toBeCloseTo(440.4, 1);
     expect(n.hz[4]).toBeCloseTo(880.8, 1);
+  });
+});
+
+describe('Dave notes', () => {
+  function dave(regs: Record<number, number>, ticks = 0): Dave {
+    const chip = new Dave();
+    chip.reset();
+    chip.advance(16 * ticks, false);
+    for (const [reg, value] of Object.entries(regs)) chip.write(Number(reg), value);
+    return chip;
+  }
+
+  it('gives a tone its pitch, at its louder side', () => {
+    const n = notes(dave({ 2: 0x1B, 3: 0x01, 9: 21, 13: 63 }));     // 284 ticks a half cycle
+    expect(n.hz[1]).toBeCloseTo(440.14, 2);
+    expect(n.level[1]).toBe(1);
+    expect(n.noise[1]).toBe(0);
+  });
+
+  it('runs a third slower when told its clock is 12 MHz', () => {
+    expect(notes(dave({ 2: 0x1B, 3: 0x01, 9: 63, 0x1F: 0x02 })).hz[1]).toBeCloseTo(293.43, 2);
+  });
+
+  it('is silent at volume 0, held by port A7, and on a side playing samples', () => {
+    expect(notes(dave({ 0: 99 })).level[0]).toBe(0);
+    expect(notes(dave({ 0: 99, 8: 63, 7: 0x01 })).level[0]).toBe(0);
+    expect(notes(dave({ 0: 99, 8: 63, 7: 0x08 })).level[0]).toBe(0);
+    expect(notes(dave({ 0: 99, 8: 63, 12: 21, 7: 0x08 })).level[0]).toBeCloseTo(1 / 3, 5);
+  });
+
+  it('gives the noise channel no pitch from its long counters, clocked by itself or a tone', () => {
+    for (const control of [0x00, 0x0C, 0x01]) {
+      const n = notes(dave({ 0: 9, 6: control, 11: 63 }));
+      expect([n.hz[3], n.noise[3], n.level[3]]).toEqual([0, 1, 1]);
+    }
+    // Clocked by a tone that is held it makes no sound.
+    expect(notes(dave({ 0: 9, 6: 0x01, 7: 0x01, 11: 63 })).level[3]).toBe(0);
+  });
+
+  it('calls a tone taken from a long counter noise', () => {
+    const n = notes(dave({ 0: 9, 1: 0x30, 6: 0x10, 8: 63 }));
+    expect([n.hz[0], n.noise[0]]).toEqual([0, 1]);
+  });
+
+  it('marks filtered and ring-modulated channels as rough', () => {
+    const n = notes(dave({ 0: 99, 1: 0x80, 2: 99, 3: 0x40, 4: 99, 8: 63, 9: 63, 10: 63 }));
+    expect(Array.from(n.rough.subarray(0, 3))).toEqual([1, 1, 0]);
+  });
+
+  const TONE = 0, NOISE = 3;
+  it.each<[string, number, Record<number, number>]>([
+    ['square', TONE, { 0: 99 }],
+    ['square, filtered by a faster one', TONE, { 0: 99, 1: 0x40, 2: 9 }],
+    ['4-bit counter, nothing shared', TONE, { 0: 7, 1: 0x10 }],
+    ['4-bit counter, a factor of 3', TONE, { 0: 8, 1: 0x10 }],
+    ['4-bit counter, a factor of 5', TONE, { 0: 9, 1: 0x10 }],
+    ['4-bit counter, all 15 shared', TONE, { 0: 14, 1: 0x10 }],
+    ['5-bit counter', TONE, { 0: 9, 1: 0x20 }],
+    ['5-bit counter, all 31 shared', TONE, { 0: 30, 1: 0x20 }],
+    ['7-bit counter', TONE, { 0: 4, 1: 0x30 }],
+    ['noise from the 7-bit counter', NOISE, { 6: 0x10 }],
+    ['noise from the 7-bit counter clocked by tone 0', NOISE, { 0: 1, 6: 0x11 }],
+  ])('matches the chip\'s output at every phase: %s', (_, channel, regs) => {
+    for (let start = 0; start < 15; start++) {
+      const chip = dave({ ...regs, [8 + channel]: 63 }, start);
+      chip.advance(16 * 200, false);
+      chip.generateSampleStereo();
+      const n = notes(chip);
+      const out = Array.from({ length: 2600 }, () => {
+        chip.advance(16, true);
+        return chip.generateSampleStereo().left;
+      });
+      let period = 0;
+      if (out.some(v => v !== out[0])) {
+        period = 1;
+        while (!out.every((v, i) => i < period || v === out[i - period])) period++;
+      }
+      expect(period).toBeLessThan(1300);
+      expect(n.hz[channel], `start ${start}, period ${period}`).toBeCloseTo(period > 0 ? 250_000 / period : 0, 1);
+      expect(n.level[channel]).toBe(period > 0 ? 1 : 0);
+    }
   });
 });
 
