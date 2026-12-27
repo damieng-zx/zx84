@@ -6,9 +6,10 @@
 
 import type { MachineServices } from '@/machines/machine.ts';
 import { NativeSnapshotService } from '@/machines/shared/native-state.ts';
-import type { C128Machine } from '../c128-machine.ts';
+import type { C128Machine, C128CartridgeItem } from '../c128-machine.ts';
 import { C128_STATE } from '../snapshots/c128-state.ts';
 import { CbmDiskService } from '@/machines/shared/cbm/disk-service.ts';
+import type { CbmRomService } from '@/machines/shared/cbm/rom-service.ts';
 import { CbmTapeService } from '@/machines/shared/cbm/tape-service.ts';
 import { tapFormat } from '@/media/tape/c64-tap.ts';
 import { C128DebugService } from './debug.ts';
@@ -16,11 +17,11 @@ import { C128FrameProbe } from './frame-probe.ts';
 import { C128Inspection } from './inspect.ts';
 import { C128InputService } from './input.ts';
 import { C128MediaService } from './media.ts';
-import { C128RomService } from './roms.ts';
+import { c128RomService } from './roms.ts';
 
 export interface C128Services extends MachineServices {
   readonly media: C128MediaService;
-  readonly roms: C128RomService;
+  readonly roms: CbmRomService<C128CartridgeItem>;
   readonly tape: CbmTapeService;
   readonly disks: CbmDiskService;
   readonly snapshots: NativeSnapshotService;
@@ -41,7 +42,7 @@ export function createC128Services(m: C128Machine): C128Services {
   const snapshots = new NativeSnapshotService(C128_STATE, m, () => m.host);
   return {
     media: new C128MediaService(m, tape, disks, snapshots),
-    roms: new C128RomService(m, () => m.host),
+    roms: c128RomService(m),
     tape,
     disks,
     snapshots,

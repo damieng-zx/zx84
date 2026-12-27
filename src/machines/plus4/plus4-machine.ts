@@ -32,29 +32,22 @@
  */
 
 import type { HardwareColors } from '@/display/recolor.ts';
-import { M6502 } from '@/cores/m6502.ts';
 import { M6529B } from '@/cores/m6529b.ts';
 import { Mc6551 } from '@/cores/mc6551.ts';
-import { Audio } from '@/audio.ts';
-import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
-import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
+import type { BeamInfo } from '@/debug/beam-log.ts';
 import { accessTime } from '@/debug/m6502/bus-cycles.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
 import type { C64Program } from '@/media/tape/t64.ts';
-import { CbmDatasette } from '@/machines/shared/cbm/datasette.ts';
-import type { TapeDeck } from '@/media/tape/tap.ts';
-import type { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
-import {
-  normalizeDriveModels, type CbmDriveModel, type CbmDriveUnit,
-} from '@/machines/shared/cbm/drive/drive-unit.ts';
-import { CbmSerialBus, IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
-  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
+  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
+import { CbmMachineBase } from '@/machines/shared/cbm/cbm-machine.ts';
+import { CbmJoysticks, type ControlPort } from '@/machines/shared/cbm/control-ports.ts';
+import type { CbmBasicLayout } from '@/machines/shared/cbm/program-start.ts';
+import { IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
 import { plus4RomChipSizes, plus4RomSize, type Plus4Model } from './models.ts';
 import { Drive1551 } from './drive-1551.ts';
 import { Plus4Memory, type Plus4Expansion } from './memory.ts';
@@ -71,40 +64,22 @@ import { PLUS4_PALETTE } from './palette.ts';
 import { saveCartridge, loadCartridge, type Plus4Cartridge } from './cartridge.ts';
 import { plus4Screen, plus4Timing, type Plus4Timing } from './constants.ts';
 
-/** Joystick directions as the TED's register bits (active high here). */
-const JOY_BITS: Readonly<Record<string, number>> = {
-  up: 0x01, down: 0x02, left: 0x04, right: 0x08, fire: 0x10,
-};
-
-/** BASIC's pointers, set when a program is loaded at the start of BASIC. */
-const TXTTAB = 0x2B;
-const VARTAB = 0x2D;
-const ARYTAB = 0x2F;
-const STREND = 0x31;
-/** KERNAL's keyboard buffer (the same place as the 64's minus the length byte:
- *  BASIC 3.5 keeps its own). */
-const KEYBUF = 0x0527;
-const KEYBUF_COUNT = 0x00EF;
-
 /** Where BASIC starts with no graphics area, and with one. */
 const BASIC_START = 0x1001;
 const BASIC_GRAPHICS_START = 0x4001;
 
-/** Frames after a reset by which BASIC is ready whatever the ROM says. */
-const BOOT_FRAMES = 250;
-/** Serial bus writes in a frame that mean a file is moving. */
-const IEC_BUSY_WRITES = 8;
+/** BASIC 3.5 keeps its pointers where the 64's does, and its keyboard queue in
+ *  a place of its own. */
+const PLUS4_BASIC: CbmBasicLayout = {
+  txttab: 0x2B, vartab: 0x2D, arytab: 0x2F, strend: 0x31, keyBuf: 0x0527, keyCount: 0xEF,
+  starts: [BASIC_START, BASIC_GRAPHICS_START],
+};
 
-
-export class Plus4Machine extends M6502MachineBase implements Machine {
+export class Plus4Machine extends CbmMachineBase<Plus4Timing, Plus4Cartridge> implements Machine {
   readonly kind: MachineKind = 'plus4';
-  readonly model: Plus4Model;
-  host: MachineHost | null = null;
   readonly services: Plus4Services;
 
-  readonly cpu = new M6502();
   readonly memory: Plus4Memory;
-  readonly timing: Plus4Timing;
   readonly ted: Ted;
   readonly sound: TedSound;
   /** The user port (Plus/4 only) and the keyboard rows. */
@@ -113,61 +88,16 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
   /** The RS-232 interface (Plus/4 only; nothing answers on a C16). */
   readonly acia = new Mc6551();
   readonly keyboard = new Plus4Keyboard();
-
-  /** The disk drives, and the serial bus (the 7501's port bits) they are on; a
-   *  1551 among them is reached through its registers instead. */
-  readonly iec = new CbmSerialBus(() => this.serialOut, () => new Drive1551());
-  get drives(): readonly CbmDriveUnit[] { return this.iec.drives; }
-  get drive(): CbmDriveUnit | null { return this.iec.drive; }
-  get driveModels(): readonly CbmDriveModel[] { return this.iec.driveModels; }
-  get driveModel(): CbmDriveModel { return this.iec.driveModel; }
-
-  /** The Datasette's tape, played through the shared pulse deck. */
-  get tape(): TapeDeck { return this.datasette.tape; }
-  /** Edges of the cassette write line since the last reset (what SAVE wrote). */
-  get tapeRecorder(): PulseRecorder { return this.datasette.recorder; }
-
-  /** The shared Commodore Datasette: the deck and the whole transport state
-   *  machine. This board supplies the cassette lines and the counters. */
-  readonly datasette: CbmDatasette;
-
-  readonly mixer: AudioMixer;
-  readonly audio = new Audio();
-  display: IScreenRenderer | null;
-  private readonly _pixels: Uint8Array;
+  readonly pixels: Uint8Array;
   protected get audioChip(): TedSound { return this.sound; }
 
-  readonly activity = {
-    kbdReads: 0, joyReads: 0, soundWrites: 0, tapeEdges: 0, irqReads: 0,
-  };
+  protected readonly basicLayout = PLUS4_BASIC;
+  protected readonly bootFrames = 250;
 
-  /** Joystick bits held (active high), port 1 and port 2. */
-  private joy1 = 0;
-  private joy2 = 0;
-
-  // Tape transport: the shared Commodore Datasette (above) owns the deck and
-  // the transport state machine; this board supplies the lines and counters.
-  /** This frame's reads of the PLAY sense line and of the TED's IRQ flags,
-   *  taken by the datasette at each frame's end (for auto-play and turbo). */
-  private senseReads = 0;
-  private irqReads = 0;
-  /** Writes to the serial bus or a 1551 this frame: a drive sending or taking a file. */
-  private iecWrites = 0;
-
-  /** A program waiting for BASIC to be ready before it is put in memory. */
-  private pendingProgram: { prog: C64Program; run: boolean } | null = null;
-  private framesSinceReset = 0;
-
-  /** A state without its disks (the browser-refresh copy) was restored. */
-  refreshResumed = false;
+  private readonly sticks = new CbmJoysticks();
 
   /** The cycle the chips have been run to. */
   private chipT = 0;
-
-  // Frame-in-progress state (carried over a stop).
-  /** Where the instruction last run started, for the bad-line hold. */
-  private insnStart = 0;
-  private insnOp = -1;
   /** Whether the instruction in progress runs on the halted clock ($FF13 bit 1). */
   private slowNow = false;
 
@@ -176,40 +106,14 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
 
   get memoryExpansion(): Plus4Expansion { return this.memory.expansion; }
 
-  get tapeTurboActive(): boolean { return this.datasette.turboActive; }
-
-  constructor(model: Plus4Model, display: IScreenRenderer | null = null, ntsc = false) {
-    super();
-    this.model = model;
-    this.display = display;
-    this.timing = plus4Timing(ntsc);
+  /** A 1551 among the drives is reached through its registers, not the serial
+   *  bus (the 7501's port bits). */
+  constructor(readonly model: Plus4Model, display: IScreenRenderer | null = null, ntsc = false) {
+    super(display, plus4Timing(ntsc), () => new Drive1551());
     this.memory = new Plus4Memory(model);
     this.ted = new Ted(this.tedBus(), ntsc);
     this.sound = new TedSound(this.ted.regs, this.timing.clockHz);
-    this.datasette = new CbmDatasette({
-      motor: () => this.motorOn,
-      cassetteWrite: () => this.cassetteWrite,
-      read: (level) => {
-        if (level === 0) this.activity.tapeEdges++;
-      },
-      takePolls: () => {
-        const polls = this.senseReads;
-        this.senseReads = 0;
-        return polls;
-      },
-      takeFlagReads: () => {
-        const reads = this.irqReads;
-        this.irqReads = 0;
-        return reads;
-      },
-      transportChanged: () => this.refreshTapePins(),
-      releaseTurbo: () => { this.sound.flush(); this.mixer.reset(); },
-      pressedPlay: () => this.setStatus('PLAY pressed on the Datasette'),
-    }, this.timing.clockHz);
-    this.mixer = new AudioMixer(this.timing.clockHz);
-    this._pixels = new Uint8Array(this.ted.pixels.buffer);
-    this.mixer.beeperGain = 1;
-    this.mixer.psgGain = 1;
+    this.pixels = new Uint8Array(this.ted.pixels.buffer);
 
     this.cpu.onInterrupt = (vector) => this.noteInterrupt(this.cpu.pc, vector === 0xFFFA);
     this.cpu.read = (addr) => {
@@ -234,7 +138,7 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
         // being read, and a key down on it pulls its column's bit low.
         return this.keyboard.columnsForSelectedLines(this.pio2.latch);
       },
-      joystickBits: () => ({ joy1: this.joy1, joy2: this.joy2 }),
+      joystickBits: () => this.sticks,
     };
   }
 
@@ -258,38 +162,25 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     this.chipT = t;
   }
 
-  /** The serial lines this machine pulls low, as bits (ATN 1, CLK 2, DATA 4). */
+  /** What the 7501's port drives: its outputs as latched, its inputs high. */
+  private get portDriven(): number { return (this.memory.portData & this.memory.portDir) | ~this.memory.portDir; }
+
+  /** The port's outputs go through inverters: an output held high pulls the
+   *  line low. */
   get serialOut(): number {
-    // The port's outputs go through inverters: an output held high pulls the
-    // line low.
-    const driven = (this.memory.portData & this.memory.portDir) | ~this.memory.portDir;
+    const driven = this.portDriven;
     return ((driven & 0x04) !== 0 ? IEC_ATN : 0)
       | ((driven & 0x02) !== 0 ? IEC_CLK : 0)
       | ((driven & 0x01) !== 0 ? IEC_DATA : 0);
   }
 
   /** The cassette write line: bit 1 of the 7501's port as driven. */
-  get cassetteWrite(): boolean {
-    const driven = (this.memory.portData & this.memory.portDir) | ~this.memory.portDir;
-    return (driven & 0x02) !== 0;
-  }
-
+  get cassetteWrite(): boolean { return (this.portDriven & 0x02) !== 0; }
   /** The cassette motor: bit 3 of the 7501's port, low = on. */
-  get motorOn(): boolean {
-    const driven = (this.memory.portData & this.memory.portDir) | ~this.memory.portDir;
-    return (driven & 0x08) === 0;
-  }
-
-  /** A button is down on the deck. A mounted tape has PLAY down until the user
-   *  stops it; an empty deck stands for a blank cassette with RECORD and PLAY
-   *  down, so SAVE goes straight to the recorder. This is PIO 1 bit 2 — not the
-   *  7501 port's read bit, which carries the tape signal itself. */
-  get tapeSense(): boolean { return !this.tape.loaded || this.tape.playing; }
-
-  /** PIO 1's input pins, refreshed whenever the tape transport moves. */
-  private refreshTapePins(): void {
-    this.pio1.pins = this.tapeSense ? 0xFB : 0xFF;
-  }
+  get motorOn(): boolean { return (this.portDriven & 0x08) === 0; }
+  /** PLAY is PIO 1 bit 2 — not the 7501 port's read bit, which carries the
+   *  tape signal itself. */
+  protected override tapeSenseChanged(): void { this.pio1.pins = this.tapeSense ? 0xFB : 0xFF; }
 
   private wireIo(): void {
     const { memory, ted, pio1, pio2, keyboard } = this;
@@ -329,14 +220,19 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
       if (this.iec.fitted) { this.syncDrives(this.accessT(addr, true)); this.iecWrites++; }
     };
     memory.onPortWrite = () => {
-      this.cassettePortsChanged(this.cpu.tStates);
+      this.datasette.portsChanged(this.cpu.tStates);
       if (this.iec.fitted) this.iec.update();
     };
 
     memory.ioRead = (addr) => {
       const t = this.accessT(addr, false);
       this.syncChips(t);
-      if (addr >= 0xFF00) return ted.read(addr & 0x3F, t);
+      if (addr >= 0xFF00) {
+        const reg = addr & 0x3F;
+        // The TED's interrupt flags: a tape loader waits on its timer in them.
+        if (reg === 0x09) this.flagReads++;
+        return ted.read(reg, t);
+      }
       if (addr >= 0xFEC0) {
         this.syncDrives(t);
         return this.read1551(addr);
@@ -394,7 +290,7 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
           const bus = this.iec.fitted;
           if (bus) { this.syncDrives(t); this.iecWrites++; }
           pio1.write(0, value);
-          this.cassettePortsChanged(t);
+          this.datasette.portsChanged(t);
           if (bus) this.iec.update();
           return;
         }
@@ -429,14 +325,6 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
   /** Whether the ACIA answers (the Plus/4 has one, the C16 does not). */
   get aciaFitted(): boolean { return this.model !== 'c16'; }
 
-  /** Set both PIOs' input pins to what the keyboard, joysticks and bus say. */
-  private updatePins(_t: number): void {
-    // PIO 1: inputs high except the cassette's PLAY line on bit 2.
-    this.refreshTapePins();
-    // PIO 2 drives the keyboard rows; its inputs float high.
-    this.pio2.pins = 0xFF;
-  }
-
   // ── Disk drives ─────────────────────────────────────────────────────────
 
   /** The 1551s answering as `device` now (the drive itself says which). */
@@ -450,79 +338,30 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     return this.drives1551(addr >= 0xFEE0 ? 8 : 9).reduce((v, d) => v & d.readPaddle(addr), 0xFF);
   }
 
-  /** Bring the drives up to the machine's cycle `t`. */
-  private syncDrives(t: number): void {
-    if (this.iec.fitted) this.iec.syncTo(t, this.timing.clockHz);
-  }
-
-  // ── Datasette ───────────────────────────────────────────────────────────
-
-  /** The 7501 port or a PIO was written at cycle `t`: follow the motor and the
-   *  write line. */
-  private cassettePortsChanged(t: number): void {
-    this.datasette.portsChanged(t);
-  }
-
-  /** The tape was mounted, ejected, played or stopped: PLAY follows it, and the
-   *  deck runs only while the motor is on. */
-  tapeTransportChanged(): void {
-    this.datasette.transportChanged(this.cpu.tStates);
-  }
-
-  /** Mounting a tape leaves PLAY up; it goes down by itself the first time
-   *  software sits waiting for it (PRESS PLAY ON TAPE). */
-  armAutoPlay(): void { this.datasette.armAutoPlay(); }
-
   /** Raise or drop the TED's interrupt line. */
   private updateInterrupts(t: number): void {
     this.syncChips(t);
     this.cpu.setIRQ(this.ted.irq);
   }
 
-  /** Turbo while the KERNAL (or a loader) reads the tape with the motor on, or
-   *  saves to the empty deck, or the drive's bus is busy. */
-  private updateTapeTurbo(): void {
-    // The drive is busy while its motor runs and bytes move under the head.
-    let diskBusy = false;
-    const busy = this.iecWrites >= IEC_BUSY_WRITES;
-    this.iecWrites = 0;
-    for (const d of this.drives) if ((d.takeActivity() > 0 || busy) && d.motorOn) diskBusy = true;
-    this.datasette.updateTurbo(diskBusy);
-  }
-
   // ── Machine SPI ──────────────────────────────────────────────────────────
 
   get descriptor(): MachineDescriptor { return plus4Descriptor(this.model, this.timing.ntsc ? 'us' : 'uk'); }
-  get pixels(): Uint8Array { return this._pixels; }
+  get hardwareColors(): HardwareColors | undefined { return PLUS4_PALETTE; }
   get frameWidth(): number { return this.ted.width; }
   get frameHeight(): number { return this.ted.height; }
-  get tStatesPerFrame(): number { return this.timing.cyclesPerFrame; }
-  get cpuClockHz(): number { return this.oneMhzMode ? this.timing.clockHz / 2 : this.timing.clockHz; }
-  protected override get frameHz(): number { return this.timing.clockHz / this.timing.cyclesPerFrame; }
+  override get cpuClockHz(): number { return this.oneMhzMode ? this.timing.clockHz / 2 : this.timing.clockHz; }
 
   /** The TED's $FF13 bit 1 halves the CPU clock; video keeps its own clock. */
   get oneMhzMode(): boolean { return (this.ted.regs[0x13] & 0x02) !== 0; }
 
-  attachHost(host: MachineHost): void { this.host = host; }
-
-  applySettings(view: SettingsView): void {
-    this.audio.setVolume(view.get('volume', 70) / 100);
-    this.datasette.tapeTurbo = view.get('tape-turbo-load', true);
-    this.datasette.tapeSoundEnabled = view.get('tape-sound', true);
+  override applySettings(view: SettingsView): void {
+    super.applySettings(view);
     const expansion = view.get<string>('plus4-expansion', 'none');
     this.setMemoryExpansion(expansion === 'hannes' || expansion === 'csory' ? expansion : 'none');
-    this.drives.forEach((d, i) => { d.writeProtected = view.get('write-protect-' + 'abcd'[i], false); });
   }
 
-  /** The border is fully rendered; the setting crops it: Normal shows it all,
-   *  Small half, None just the display window. */
-  setBorderSize(mode: BorderMode): void {
-    const s = plus4Screen(this.timing);
-    const frac = mode === 2 ? 1 : mode === 1 ? 0.5 : 0;
-    const cropX = Math.round(s.borderLeft * (1 - frac));
-    const cropY = Math.round(s.borderTop * (1 - frac));
-    this.display?.setViewport(cropX, cropY, s.width - cropX * 2, s.height - cropY * 2);
-  }
+  setBorderSize(mode: BorderMode): void { this.cropBorder(mode, plus4Screen(this.timing)); }
 
   /**
    * Install the system ROM: KERNAL, BASIC and (on the Plus/4) the two 3+1
@@ -554,28 +393,19 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     this.setStatus(`Plus/4 ROMs loaded (${data.length} of ${whole} bytes)`);
   }
 
-  /** Fit the disk drives and (Plus/4) the ACIA the Hardware pane asks for, and
-   *  list the DOS ROMs they need. */
-  prepare(view: SettingsView): AuxRomRequest[] {
-    this.updatePins(this.cpu.tStates);
-    const models = normalizeDriveModels(view.get<unknown>('drive-models:plus4', null), true);
-    this.iec.driveModels = models;
-    if (!view.get('plus4-drive', true)) {
-      this.iec.unplug();
-      return [];
-    }
-    this.iec.fitDrives(models);
-    return this.iec.romRequests('c64-dos');
+  override prepare(view: SettingsView): AuxRomRequest[] {
+    this.settlePins();
+    return super.prepare(view);
   }
 
-  reset(): void {
-    this.stop();
-    this.resetHardware();
-    this.resetFrameCount();
-    this.setStatus('Reset');
+  /** Both PIOs' input pins with nothing pulling on them but the deck: PIO 1's
+   *  are high except the PLAY line, and PIO 2 drives the keyboard rows. */
+  private settlePins(): void {
+    this.tapeSenseChanged();
+    this.pio2.pins = 0xFF;
   }
 
-  private resetHardware(): void {
+  protected resetHardware(): void {
     this.memory.reset();
     this.ted.reset();
     this.sound.reset();
@@ -588,24 +418,13 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     this.pio2.ddr = 0xFF;
     this.acia.reset();
     this.keyboard.reset();
-    this.joy1 = this.joy2 = 0;
+    this.sticks.release();
     this.cpu.reset();
-    this.iec.reset();
-    this.midFrame = false;
-
-    this.clearInterrupts();
-    this.datasette.reset(this.cpu.tStates);
-    this.framesSinceReset = 0;
-    this.pendingProgram = null;
-    this.refreshResumed = false;
     this.chipT = this.cpu.tStates;
     this.ted.syncClocks(this.cpu.tStates);
     this.sound.reset();
-    this.datasette.syncClock(this.cpu.tStates);
-    this.updatePins(this.cpu.tStates);
-    this.mixer.reset();
-    this.audio.reset();
-    this.needsDisplay = true;
+    this.resetShared();
+    this.settlePins();
   }
 
   // ── Cartridge ────────────────────────────────────────────────────────────
@@ -613,16 +432,6 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
   /** The cartridge on the expansion port, or null. */
   get cartridge(): Plus4Cartridge | null { return this._cart; }
   private _cart: Plus4Cartridge | null = null;
-  /** The file the cartridge came from, for the ROM pane. */
-  cartridgeFile = '';
-
-  private swapCartridge(change: () => void): void {
-    const wasActive = this.running || this.starting;
-    this.stop();
-    change();
-    this.reset();
-    if (wasActive) void this.start();
-  }
 
   /** Fit a cartridge's banks, or take it out (null). */
   setCartridge(cart: Plus4Cartridge | null): void {
@@ -632,24 +441,6 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     if (cart === null) this.cartridgeFile = '';
   }
 
-  mountCartridge(cart: Plus4Cartridge, file: string): void {
-    this.swapCartridge(() => { this.setCartridge(cart); this.cartridgeFile = file; });
-    this.setStatus(`Cartridge: ${file || cart.name}`);
-  }
-
-  ejectCartridge(): void {
-    this.swapCartridge(() => this.setCartridge(null));
-    this.setStatus('Cartridge ejected');
-  }
-
-  // ── Disk drive ───────────────────────────────────────────────────────────
-
-  fitDrives(models: readonly CbmDriveModel[]): void { this.iec.fitDrives(models); }
-  installDriveRom(model: CbmDriveModel, rom: Uint8Array): void { this.iec.installDriveRom(model, rom); }
-  installDrive(rom: Uint8Array | null, model: CbmDriveModel = this.driveModel): void {
-    this.iec.installDrive(rom, model);
-  }
-
   // ── Programs (.prg / .t64) ───────────────────────────────────────────────
 
   /** Where BASIC starts: `$1001` with no graphics area, `$4001` with one. */
@@ -657,74 +448,28 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     return this.memory.readByte(MEMSIZ_GRAPHICS) !== 0 ? BASIC_GRAPHICS_START : BASIC_START;
   }
 
-  /** Start a program the way LOAD and RUN would on a freshly switched-on
-   *  Plus/4: the machine is reset and the program goes into memory once BASIC
-   *  is at READY. */
-  injectProgram(prog: C64Program, run: boolean): void {
-    this.resetHardware();
-    this.pendingProgram = { prog, run };
-  }
-
-  private basicReady(): boolean {
-    if (this.framesSinceReset >= BOOT_FRAMES) return true;
-    return this.framesSinceReset >= 10 && /(^|\n)READY\./.test(plus4ScreenText(this.memory, this.ted));
-  }
-
-  private applyPendingProgram(): void {
-    const pending = this.pendingProgram;
-    if (!pending) return;
-    this.pendingProgram = null;
-    const { prog, run } = pending;
+  /** A 16K machine's RAM repeats up the map. */
+  protected override storeProgram(prog: C64Program, end: number): void {
     const mem = this.memory;
-    const end = Math.min(0x10000, prog.start + prog.data.length);
     for (let a = prog.start; a < end; a++) mem.ram[a & (mem.ramSize - 1)] = prog.data[a - prog.start];
-    const ram = mem.ram;
-    if (prog.start === (ram[TXTTAB] | (ram[TXTTAB + 1] << 8)) || prog.start === BASIC_START
-        || prog.start === BASIC_GRAPHICS_START) {
-      for (const ptr of [VARTAB, ARYTAB, STREND]) {
-        ram[ptr] = end & 0xFF;
-        ram[ptr + 1] = end >> 8;
-      }
-      if (run) {
-        const keys = [0x52, 0x55, 0x4E, 0x0D];   // R U N <return>
-        ram.set(keys, KEYBUF);
-        ram[KEYBUF_COUNT] = keys.length;
-      }
-      this.setStatus(`Loaded "${prog.name}"${run ? ' — RUN' : ''}`);
-    } else {
-      this.setStatus(`Loaded "${prog.name}" at $${prog.start.toString(16).toUpperCase()} — start it with SYS`);
-    }
   }
 
   // ── Input ────────────────────────────────────────────────────────────────
 
   /** A joystick direction or fire on control port 1 or 2. */
-  joystickPress(dir: string, pressed: boolean, port: 1 | 2): void {
-    const bit = JOY_BITS[dir];
-    if (!bit) return;
-    if (port === 1) this.joy1 = pressed ? this.joy1 | bit : this.joy1 & ~bit;
-    else this.joy2 = pressed ? this.joy2 | bit : this.joy2 & ~bit;
-    if (pressed) this.activity.joyReads++;
+  joystickPress(dir: string, pressed: boolean, port: ControlPort): void {
+    if (this.sticks.press(dir, pressed, port) && pressed) this.activity.joyReads++;
   }
 
-  releaseJoysticks(): void { this.joy1 = this.joy2 = 0; }
+  releaseJoysticks(): void { this.sticks.release(); }
 
   // ── Frame ────────────────────────────────────────────────────────────────
 
-  get hardwareColors(): HardwareColors | undefined { return PLUS4_PALETTE; }
-  protected framePixels(): Uint8Array { return this._pixels; }
-  protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
-
   protected runFrame(): void {
-    const skipAudio = this.speedMultiplier !== 1 || this.datasette.turboActive;
+    const skipAudio = this.audioSkipped;
     this.sound.audible = !skipAudio;
     if (!this.openFrame(this.timing.cyclesPerFrame)) {
-      this.activity.kbdReads = 0;
-      this.activity.joyReads = 0;
-      this.activity.soundWrites = 0;
-      this.activity.tapeEdges = 0;
-      this.activity.irqReads = 0;
-      this.keyboard.reads = 0;
+      this.clearActivity();
       this.ted.beginFrame(this.frameStartT);
     }
     this.memWatchHit = null;
@@ -770,18 +515,11 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     this.ted.drawTo(endT);
     this.syncChips(cpu.tStates);
     this.syncDrives(cpu.tStates);
-    this.framesSinceReset++;
-    if (this.pendingProgram && this.basicReady()) this.applyPendingProgram();
-    if (skipAudio) this.sound.advanceTo(cpu.tStates);
-    this.datasette.checkAutoPlay(cpu.tStates);
-    this.updateTapeTurbo();
-    this.needsDisplay = true;
+    this.finishFrame();
   }
-
 
   // ── Beam / debug ─────────────────────────────────────────────────────────
 
-  beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: this.timing.cyclesPerLine,
@@ -799,10 +537,6 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
   }
 
   protected override tracer = new M6502Trace(this, { io: [[0xFD00, 0xFDFF], [0xFEC0, 0xFF3F]], ioLabel: plus4IoLabel });
-
-  ramExportBytes(): { data: Uint8Array; filename: string } {
-    return { data: this.memory.ram.slice(), filename: `${this.model}-ram-64k.bin` };
-  }
 
   resolveMemoryRegion(value: string): { data: Uint8Array; baseAddr: number } | null {
     switch (value) {
@@ -882,9 +616,7 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     this.completeFrame();
     w.section('TV  ', () => w.bool(this.timing.ntsc));
     w.section('CPU ', () => this.cpu.saveState(w));
-    w.section('MACH', () => {
-      w.f64(this.frameStartT); w.f64(this.frameEndT); w.f64(this.frameNumber);
-    });
+    w.section('MACH', () => this.saveFrameClock(w));
     w.section('CART', () => saveCartridge(w, this._cart));
     w.section('MEM ', () => this.memory.saveState(w));
     w.section('TED ', () => this.ted.saveState(w));
@@ -896,16 +628,9 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
   }
 
   loadState(r: StateReader): void {
-    // States from before NTSC existed carry no TV section: they are PAL.
-    const ntsc = r.section('TV  ').bool();
-    if (ntsc !== this.timing.ntsc) {
-      throw new Error(`This is a ${ntsc ? 'NTSC' : 'PAL'} snapshot: choose the ${ntsc ? 'NTSC' : 'PAL'} machine first`);
-    }
+    this.checkTv(r.section('TV  ').bool(), 'machine');
     this.cpu.loadState(r.section('CPU '));
-    {
-      const s = r.section('MACH');
-      this.frameStartT = s.f64(); this.frameEndT = s.f64(); this.frameNumber = s.f64();
-    }
+    this.loadFrameClock(r.section('MACH'));
     if (r.peekSection('CART')) {
       const cart = loadCartridge(r.section('CART'));
       const bank = cart?.mapper.bank ?? 0;
@@ -920,20 +645,11 @@ export class Plus4Machine extends M6502MachineBase implements Machine {
     this.pio2.loadState(r.section('PIO2'));
     this.acia.loadState(r.section('ACIA'));
     const withMedia = this.iec.loadState(r);
-    this.midFrame = false;
-
-    this.clearInterrupts();
-    this.keyboard.reset();
-    this.joy1 = this.joy2 = 0;
-    this.framesSinceReset = BOOT_FRAMES;
-    this.datasette.resync(this.cpu.tStates);
     this.chipT = this.cpu.tStates;
     this.ted.syncClocks(this.cpu.tStates);
     this.sound.syncClocks(this.cpu.tStates);
-    this.audio.reset();
-    this.mixer.reset();
-    this.refreshResumed = !withMedia;
-    this.needsDisplay = true;
+    this.settleLoaded(withMedia);
+    this.sticks.release();
     // The board the state was saved with is fitted now: record it, or the next
     // settings push would take it out again.
     this.host?.setTextSetting?.('plus4-expansion', this.memory.expansion);

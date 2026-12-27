@@ -34,17 +34,10 @@
  */
 
 import type { ChannelNotes } from '@/cores/channel-notes.ts';
-import { ChannelQueue } from '@/cores/channel-tap.ts';
+import { VideoChipSound } from '@/machines/shared/cbm/video-chip-sound.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
-const SAMPLE_BUFFER = 8192;
-
-export class VicSound {
-  /** Clocks run so far. */
-  now = 0;
-  /** Queue output samples while clocking (false in turbo). */
-  audible = true;
-
+export class VicSound extends VideoChipSound {
   /** Each voice's counter and shift register, and the noise LFSR. */
   private readonly counter = new Uint8Array(4);
   private readonly shift = new Uint8Array(4);
@@ -52,23 +45,8 @@ export class VicSound {
   /** Cycles since reset, for the prescalers. */
   private phase = 0;
 
-  private sampleRate = 44100;
-  private cyclesPerSample: number;
-  private sampleLeft: number;
-  private sum = 0;
-  private sumCount = 0;
-  private readonly samples = new Float32Array(SAMPLE_BUFFER);
-  readonly channels = new ChannelQueue(
-    ['BASS', 'ALTO', 'SOPRANO', 'NOISE'], SAMPLE_BUFFER, (out, at) => this.readNotes(out, at));
-  private sampleHead = 0;
-  private sampleCount = 0;
-  private lastSample = 0;
-  private readonly lastOut = { left: 0, right: 0 };
-
-  /** `regs` is the VIC's register file, read live. */
-  constructor(private readonly regs: Uint8Array, private readonly clockHz: number) {
-    this.cyclesPerSample = clockHz / this.sampleRate;
-    this.sampleLeft = this.cyclesPerSample;
+  constructor(regs: Uint8Array, clockHz: number) {
+    super(regs, clockHz, ['BASS', 'ALTO', 'SOPRANO', 'NOISE']);
   }
 
   reset(): void {
@@ -76,13 +54,6 @@ export class VicSound {
     this.shift.fill(0);
     this.lfsr = 0xFFFF;
     this.phase = 0;
-    this.flush();
-  }
-
-  setSampleRate(rate: number): void {
-    if (!Number.isFinite(rate) || rate <= 0) return;
-    this.sampleRate = rate;
-    this.cyclesPerSample = this.clockHz / rate;
     this.flush();
   }
 
@@ -120,7 +91,7 @@ export class VicSound {
   }
 
   /** The note on each voice. */
-  private readNotes(out: ChannelNotes, at: number): void {
+  protected readNotes(out: ChannelNotes, at: number): void {
     const volume = (this.regs[14] & 0x0F) / 15;
     for (let v = 0; v < 4; v++) {
       const reg = this.regs[10 + v];
@@ -155,44 +126,9 @@ export class VicSound {
       this.phase = (p + 1) & 0xFFFF;
       n--;
       if (!this.audible) continue;
-      this.sum += this.level();
       if (this.channels.on) this.tapChannels();
-      this.sumCount++;
-      if (--this.sampleLeft <= 0) {
-        this.sampleLeft += this.cyclesPerSample;
-        this.emit(this.sumCount > 0 ? this.sum / this.sumCount : 0);
-        this.sum = 0;
-        this.sumCount = 0;
-      }
+      this.addLevel(this.level());
     }
-  }
-
-  private emit(v: number): void {
-    if (this.sampleCount >= SAMPLE_BUFFER) return;
-    const slot = (this.sampleHead + this.sampleCount) % SAMPLE_BUFFER;
-    this.samples[slot] = v;
-    if (this.channels.on) this.channels.store(slot, 1);
-    this.sampleCount++;
-  }
-
-  /** One output sample for the mixer (it repeats the last when none is queued). */
-  generateSampleStereo(): { left: number; right: number } {
-    if (this.sampleCount > 0) {
-      this.lastSample = this.samples[this.sampleHead];
-      this.channels.take(this.sampleHead);
-      this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
-      this.sampleCount--;
-    }
-    this.lastOut.left = this.lastOut.right = this.lastSample;
-    return this.lastOut;
-  }
-
-  /** Drop queued samples and the sample in progress (after turbo or a restore). */
-  flush(): void {
-    this.sampleCount = 0;
-    this.sum = 0;
-    this.sumCount = 0;
-    this.sampleLeft = this.cyclesPerSample;
   }
 
   saveState(w: StateWriter): void {

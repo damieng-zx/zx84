@@ -11,7 +11,7 @@
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { C64_CART_TYPE_NAMES } from '@/machines/shared/cbm/cartridge.ts';
 import { C128FunctionRom, C128_CART_TYPE_NAMES } from './function-rom.ts';
-import { bits, dumpCia, dumpSid, dumpVic, hx } from '@/machines/shared/cbm/chip-dump.ts';
+import { bits, dumpCia, dumpCia2, dumpSid, dumpVic, hx } from '@/machines/shared/cbm/chip-dump.ts';
 import { cbmDriveChips } from '@/machines/shared/cbm/drive-services.ts';
 import type { C128Machine } from './c128-machine.ts';
 import { VDC_R } from './vdc.ts';
@@ -33,18 +33,6 @@ function dumpCia1(m: C128Machine): string {
       ` (MMU mode register bit 3)`,
     `        joystick 2 ${bits(~c.drivenA & 0x1F, ['up', 'down', 'left', 'right', 'fire'])} (as driven)`,
   ]);
-}
-
-function dumpCia2(m: C128Machine): string {
-  const drive = m.drive;
-  return dumpCia(m.cia2, 0xDD00, (c) => {
-    const a = c.drivenA;
-    return [
-      `        VIC bank ${(~a) & 3}   serial bus out: ATN ${a & 8 ? 'low' : 'high'}  CLK ${a & 0x10 ? 'low' : 'high'}  DATA ${a & 0x20 ? 'low' : 'high'}` +
-        `${drive ? `   drive pulls: CLK ${drive.clkAsserted ? 'low' : 'high'}  DATA ${drive.dataAsserted ? 'low' : 'high'}` : ''}`,
-      `        NMI source (with RESTORE): ${c.irq ? 'CIA 2' : 'none'}`,
-    ];
-  });
 }
 
 const VDC_NAMES: Readonly<Record<number, string>> = {

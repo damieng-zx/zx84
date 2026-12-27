@@ -186,7 +186,7 @@ describe('a 128 function ROM', () => {
     const m = new C128Machine(null);
     m.memory.basicHi.fill(0x42);
     m.memory.kernal.fill(0x43);
-    m.setCartridge(null, lowHigh());
+    m.setCartridge(lowHigh());
     const mmu = m.memory.mmu;
     expect([rd(m, 0x8000), rd(m, 0xC000)], 'internal/system ROM by default').toEqual([0x42, 0x43]);
     mmu.cr = 0x08;                               // external function ROM at $8000-$BFFF
@@ -200,7 +200,7 @@ describe('a 128 function ROM', () => {
 
   it('leaves /EXROM and /GAME high, so the BIOS does not take it for a 64 cartridge', () => {
     const m = new C128Machine(null);
-    m.setCartridge(null, lowHigh());
+    m.setCartridge(lowHigh());
     expect(m.memory.mmu.read(5) & 0x30).toBe(0x30);
     expect(m.cartridge?.name).toBe('F');
     m.destroy();
@@ -218,7 +218,7 @@ function board(hw: number, chips: CrtChip[]): { m: C128Machine; rom: C128Functio
   const parsed = parseC128Crt(buildC128Crt(chips, 'B', hw));
   if ('error' in parsed) throw new Error(parsed.error);
   const m = new C128Machine(null);
-  m.setCartridge(null, parsed.rom);
+  m.setCartridge(parsed.rom);
   m.reset();
   m.memory.mmu.cr = 0x08;                      // external function ROM at $8000-$BFFF, I/O on
   return { m, rom: parsed.rom };
@@ -387,7 +387,7 @@ describe('cartridges in snapshots and through the services', () => {
     const a = new C128Machine(null);
     const parsed = parseFunctionRomImage(new Uint8Array(0x8000).fill(0x77), 'tool.bin');
     if ('error' in parsed) throw new Error(parsed.error);
-    a.setCartridge(null, parsed.rom);
+    a.setCartridge(parsed.rom);
     const w = new StateWriter();
     a.saveState(w, false);
     const b = new C128Machine(null);
@@ -481,7 +481,7 @@ describe.skipIf(!basicLo || !basicHi || !kernal || !chargen || !basic64 || !kern
     rom.set([0xA9, 0x58, 0x8D, 0x00, 0x04, 0x4C, 0x0F, 0x80], 0x0A);
     const parsed = parseFunctionRomImage(rom, 'tool.bin');
     if ('error' in parsed) throw new Error(parsed.error);
-    const m = bootWith(mach => mach.setCartridge(null, parsed.rom), 250);
+    const m = bootWith(mach => mach.setCartridge(parsed.rom), 250);
     expect(m.c64Mode).toBe(false);
     // The KERNAL read the CBM header from the external function ROM and ran its cold start.
     expect(m.memory.ram[0x0400]).toBe(0x58);

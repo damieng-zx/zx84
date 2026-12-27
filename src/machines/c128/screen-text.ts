@@ -1,11 +1,8 @@
-/**
- * The 40-column text screen as text: the same reading of the video matrix as
- * the Commodore 64's (screen codes, power-on or lower-case set, bit 7
- * ignored), through the VIC-IIe's window onto the 128's RAM.
- */
+/** The 128's 80-column text screen as text. The 40-column one is every
+ *  VIC-II's (`shared/cbm/screen-text.ts`). */
 
-import { c64TextChar, cbmMatchGlyph, cbmRomGlyphs } from '@/ocr/c64.ts';
-import type { C128Memory } from './memory.ts';
+import { cbmMatchGlyph, cbmRomGlyphs } from '@/ocr/c64.ts';
+import { cbmScreenChar, cbmTextRows } from '@/machines/shared/cbm/screen-text.ts';
 import { VDC_R, type Vdc } from './vdc.ts';
 
 /**
@@ -28,43 +25,15 @@ export function vdcScreenText(vdc: Vdc, reference: Uint8Array | null = null): st
   const charBase = (r[VDC_R.CHARSET] & 0xE0) << 8;
   const shapes = reference ? cbmRomGlyphs(reference) : null;
   const seen = new Map<number, { ch: string; reversed: boolean }>();
-  const rows: string[] = [];
-  for (let row = 0; row < rowsN; row++) {
-    let line = '';
-    for (let col = 0; col < cols; col++) {
-      const cell = row * stride + col;
-      const attr = colour ? vdc.at(attrs + cell) : 0;
-      const lower = (attr & 0x80) !== 0;
-      const code = vdc.at(screen + cell);
-      if (shapes) {
-        const m = cbmMatchGlyph(shapes, a => vdc.at(a), (charBase + (lower ? 0x1000 : 0) + code * 16) & 0xFFFF, seen);
-        if (m.ch !== ' ') { line += m.ch; continue; }
-      }
-      line += c64TextChar(code, lower) ?? '#';
+  return cbmTextRows(cols, rowsN, (_, row, col) => {
+    const cell = row * stride + col;
+    const attr = colour ? vdc.at(attrs + cell) : 0;
+    const lower = (attr & 0x80) !== 0;
+    const code = vdc.at(screen + cell);
+    if (shapes) {
+      const m = cbmMatchGlyph(shapes, a => vdc.at(a), (charBase + (lower ? 0x1000 : 0) + code * 16) & 0xFFFF, seen);
+      if (m.ch !== ' ') return m.ch;
     }
-    rows.push(line.replace(/\s+$/, ''));
-  }
-  while (rows.length > 0 && rows[rows.length - 1] === '') rows.pop();
-  return rows.join('\n');
-}
-
-/** The 40×25 text screen, trailing blanks and blank lines at the end removed.
- *  A bitmap mode says so instead. */
-export function c128ScreenText(mem: C128Memory, regs: Uint8Array): string {
-  if ((regs[0x11] & 0x20) !== 0) return '[c128] the screen is in a bitmap mode: no text to read';
-  const screen = (regs[0x18] & 0xF0) << 6;
-  const lower = (regs[0x18] & 0x02) !== 0;
-  const ecm = (regs[0x11] & 0x40) !== 0;
-  const rows: string[] = [];
-  for (let row = 0; row < 25; row++) {
-    let line = '';
-    for (let col = 0; col < 40; col++) {
-      let code = mem.vicRead(screen + row * 40 + col);
-      if (ecm) code &= 0x3F;
-      line += c64TextChar(code, lower) ?? '#';
-    }
-    rows.push(line.replace(/\s+$/, ''));
-  }
-  while (rows.length > 0 && rows[rows.length - 1] === '') rows.pop();
-  return rows.join('\n');
+    return cbmScreenChar(code, lower);
+  });
 }
