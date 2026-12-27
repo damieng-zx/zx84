@@ -12,6 +12,8 @@
  * on both so the writer code is identical.
  */
 
+import { Equalizer, EQ_NEUTRAL, isNeutral, type EqualizerSettings } from '@/equalizer.ts';
+
 const RING_SIZE = 8192;
 const RING_MASK = RING_SIZE - 1;
 /** Channels of the worklet's second output, which carries the machine's sound
@@ -120,6 +122,10 @@ export class Audio {
   /** Volume set before init() — applied at the end of init(). */
   private pendingVolume = 0.7;
 
+  /** Built the first time it has something to do, and left in the chain. */
+  private equalizer: Equalizer | null = null;
+  private equalizerSettings: EqualizerSettings = EQ_NEUTRAL;
+
   // Default to 48 kHz — the platform default on Windows and most modern
   // DACs. Overwritten by init() with the AudioContext's actual rate.
   // (Avoid 44.1 kHz: AY tones come out subtly mistuned if we lie to consumers
@@ -172,6 +178,7 @@ export class Audio {
       this.initScriptProcessor();
     }
 
+    this.setEqualizer(this.equalizerSettings);   // as set before init()
     this.gainNode.connect(this.ctx.destination);
     this.running = true;
   }
@@ -211,6 +218,10 @@ export class Audio {
   /** The node the machine's sound comes out of, ahead of the volume control. Its
    *  second output, when it has one, carries the open channels. */
   get output(): AudioNode | null { return this.workletNode ?? this.processor; }
+
+  /** The sound as the volume control gets it, equalized. The separate channels
+   *  leave `output` before the equalizer. */
+  get mix(): AudioNode | null { return this.equalizer?.output ?? this.output; }
 
   /** Carry `count` separate channels alongside the mix. Needs the worklet: the
    *  fallback node has a single output. */
@@ -255,6 +266,20 @@ export class Audio {
     if (this.gainNode) this.gainNode.gain.value = clamped;
   }
 
+  setEqualizer(settings: EqualizerSettings): void {
+    this.equalizerSettings = settings;
+    const source = this.output;
+    if (!this.ctx || !this.gainNode || !source) return;
+    if (!this.equalizer) {
+      if (isNeutral(settings)) return;
+      this.equalizer = new Equalizer(this.ctx);
+      source.disconnect(this.gainNode);
+      source.connect(this.equalizer.input);
+      this.equalizer.output.connect(this.gainNode);
+    }
+    this.equalizer.apply(settings);
+  }
+
   reset(): void {
     if (this.ring) ringReset(this.ring);
   }
@@ -267,6 +292,10 @@ export class Audio {
     if (this.processor) {
       this.processor.disconnect();
       this.processor = null;
+    }
+    if (this.equalizer) {
+      this.equalizer.output.disconnect();
+      this.equalizer = null;
     }
     if (this.gainNode) {
       this.gainNode.disconnect();

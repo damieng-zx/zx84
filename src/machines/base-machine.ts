@@ -31,6 +31,7 @@
  */
 
 import type { Audio } from '@/audio.ts';
+import type { EqualizerSettings } from '@/equalizer.ts';
 import type { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { HardwareColors, Recolor } from '@/display/recolor.ts';
@@ -673,8 +674,10 @@ export abstract class BaseMachine {
 
   /** Live AudioContext once audio is initialised (drive-sound synth attach). */
   get audioContext(): AudioContext | null { return this.audio.ctx; }
-  /** Pre-volume output node (spectrum analyzer tap). */
+  /** Pre-volume output nodes (spectrum analyzer tap). */
   get audioOutput(): AudioNode | null { return this.audio.output; }
+  get audioMix(): AudioNode | null { return this.audio.mix; }
+  setEqualizer(settings: EqualizerSettings): void { this.audio.setEqualizer(settings); }
 
   abstract readonly descriptor: MachineDescriptor;
   splitAudioChannels(on: boolean): void {

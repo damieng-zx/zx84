@@ -13,7 +13,7 @@ export interface PanePosition {
 }
 
 /** Panes that can use the centre column's width; the rest stay in the sidebars. */
-const CENTER_PANES = new Set<string>(['analyzer-panel']);
+const CENTER_PANES = new Set<string>(['analyzer-panel', 'equalizer-panel']);
 
 export function canDockIn(id: string, column: PaneColumn): boolean {
   return column !== 'center' || CENTER_PANES.has(id);
@@ -73,6 +73,7 @@ export const PANE_LABELS: Record<string, string> = {
   'tape-panel': 'Tape',
   'sound-panel': 'Sound',
   'analyzer-panel': 'Spectrum Analyzer',
+  'equalizer-panel': 'Equalizer',
   'display-pane': 'Display',
   'monitor-pane': 'Monitor',
   'joystick-panel': 'Joysticks',
@@ -116,6 +117,7 @@ export const PANE_GROUPS: Record<string, string> = {
   'monitor-pane': 'Audio-Visual',
   'sound-panel': 'Audio-Visual',
   'analyzer-panel': 'Audio-Visual',
+  'equalizer-panel': 'Audio-Visual',
   'hardware-panel': 'System',
   'peripherals-panel': 'System',
   'snapshot-panel': 'System',
@@ -161,6 +163,7 @@ const DEFAULT_ORDER: PanePosition[] = [
   { id: 'text-panel', sidebar: 'right' },
   // Centre column, below the keyboard.
   { id: 'analyzer-panel', sidebar: 'center' },
+  { id: 'equalizer-panel', sidebar: 'center' },
 ];
 
 // Panes that depend on machine-specific memory layouts/peripherals and are
@@ -195,7 +198,7 @@ function loadPaneOrder(): PanePosition[] {
   return [...DEFAULT_ORDER];
 }
 
-const DEFAULT_COLLAPSED = new Set<string>(['sound-panel', 'analyzer-panel', 'mouse-panel']);
+const DEFAULT_COLLAPSED = new Set<string>(['sound-panel', 'analyzer-panel', 'equalizer-panel', 'mouse-panel']);
 
 function loadCollapsed(): Set<string> {
   try {

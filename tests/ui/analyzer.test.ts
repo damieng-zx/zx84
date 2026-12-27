@@ -301,4 +301,17 @@ describe('AudioTap', () => {
     expect(source.from).not.toContain(1);
     expect(tap.read(0)[0]).toBe(0);
   });
+
+  it('takes the mix after the equalizer and the channels before it', () => {
+    const tap = new AudioTap();
+    const source = fakeSource(48000), equalized = new FakeNode(source.context);
+    tap.follow(asNode(source), 2, asNode(source));
+    // The equalizer goes in while the analyzer is running.
+    expect(tap.follow(asNode(equalized), 2, asNode(source))).toBe(true);
+    expect(equalized.from).toEqual([undefined, undefined]);
+    expect(source.from).toEqual([1]);
+
+    tap.detach();
+    expect([source.outs, equalized.outs]).toEqual([[], []]);
+  });
 });

@@ -117,13 +117,14 @@ describe('panes — load order', () => {
 // ── Collapsed state ───────────────────────────────────────────────────────
 
 describe('panes — collapsed state', () => {
-  it('starts with the default-collapsed panes (sound, analyzer, mouse)', async () => {
+  it('starts with the default-collapsed panes (sound, analyzer, equalizer, mouse)', async () => {
     const m = await freshImport();
-    // DEFAULT_COLLAPSED collapses the niche sound, analyzer and mouse panes out of the box.
+    // DEFAULT_COLLAPSED collapses the niche sound, analyzer, equalizer and mouse panes out of the box.
     expect(m.isCollapsed('sound-panel')).toBe(true);
     expect(m.isCollapsed('mouse-panel')).toBe(true);
     expect(m.isCollapsed('analyzer-panel')).toBe(true);
-    expect(m.collapsedPanes().size).toBe(3);
+    expect(m.isCollapsed('equalizer-panel')).toBe(true);
+    expect(m.collapsedPanes().size).toBe(4);
   });
 
   it('loads the persisted collapsed set', async () => {
@@ -247,20 +248,30 @@ describe('panes — movePaneTo', () => {
 });
 
 describe('panes — centre column', () => {
-  it('starts the analyzer collapsed in the centre, the only pane there', async () => {
+  it('starts the analyzer and equalizer collapsed in the centre, the only panes there', async () => {
     const m = await freshImport();
-    expect(m.paneOrder().filter(p => p.sidebar === 'center').map(p => p.id)).toEqual(['analyzer-panel']);
+    expect(m.paneOrder().filter(p => p.sidebar === 'center').map(p => p.id)).toEqual(['analyzer-panel', 'equalizer-panel']);
     expect(m.isCollapsed('analyzer-panel')).toBe(true);
   });
 
-  it('puts it there for a layout saved before it existed, wherever the others are', async () => {
+  it('puts them there for a layout saved before they existed, wherever the others are', async () => {
     const m1 = await freshImport();
-    const saved = m1.paneOrder().filter(p => p.id !== 'analyzer-panel').map(p => ({ ...p, sidebar: 'left' }));
+    const saved = m1.paneOrder().filter(p => p.sidebar !== 'center').map(p => ({ ...p, sidebar: 'left' }));
     storage.setItem('zx84-pane-order', JSON.stringify(saved));
     vi.resetModules();
     const m2 = await freshImport();
-    expect(m2.paneOrder().find(p => p.id === 'analyzer-panel')!.sidebar).toBe('center');
-    expect(m2.paneOrder().filter(p => p.sidebar === 'center').length).toBe(1);
+    expect(m2.paneOrder().filter(p => p.sidebar === 'center').map(p => p.id))
+      .toEqual(['analyzer-panel', 'equalizer-panel']);
+  });
+
+  it('puts the equalizer there even if the analyzer was moved to a sidebar', async () => {
+    const m1 = await freshImport();
+    const saved = m1.paneOrder().filter(p => p.id !== 'equalizer-panel')
+      .map(p => p.id === 'analyzer-panel' ? { ...p, sidebar: 'right' } : p);
+    storage.setItem('zx84-pane-order', JSON.stringify(saved));
+    vi.resetModules();
+    const m2 = await freshImport();
+    expect(m2.paneOrder().find(p => p.id === 'equalizer-panel')!.sidebar).toBe('center');
   });
 
   it('remembers a move to a sidebar and back', async () => {
@@ -276,9 +287,10 @@ describe('panes — centre column', () => {
     expect(m2.paneOrder().find(p => p.id === 'analyzer-panel')!.sidebar).toBe('center');
   });
 
-  it('takes the analyzer but not the narrow panes', async () => {
+  it('takes the wide panes but not the narrow ones', async () => {
     const m = await freshImport();
     expect(m.canDockIn('analyzer-panel', 'center')).toBe(true);
+    expect(m.canDockIn('equalizer-panel', 'center')).toBe(true);
     expect(m.canDockIn('sound-panel', 'center')).toBe(false);
     expect(m.canDockIn('sound-panel', 'left')).toBe(true);
   });

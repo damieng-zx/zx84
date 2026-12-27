@@ -16,6 +16,7 @@
  */
 
 import type { DskImage } from '@/media/floppy/disk-image.ts';
+import type { EqualizerSettings } from '@/equalizer.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { ColourCarrier } from '@/display/look.ts';
 import type { HardwareColors, Recolor } from '@/display/recolor.ts';
@@ -109,9 +110,12 @@ export interface Machine {
   display: IScreenRenderer | null;
   /** Live AudioContext once audio is initialised (drive-sound synth attach). */
   readonly audioContext: AudioContext | null;
-  /** The live node carrying the machine's own sound before the volume control,
-   *  for the UI to listen in on. Null until audio is initialised. */
+  /** The live node carrying the machine's own sound before the equalizer and
+   *  volume control, for the UI to listen in on. Null until audio is initialised. */
   readonly audioOutput: AudioNode | null;
+  /** The same sound after the equalizer; `audioOutput` itself until one is in use. */
+  readonly audioMix: AudioNode | null;
+  setEqualizer(settings: EqualizerSettings): void;
   /** Have `audioOutput` carry each sound channel separately on its second output
    *  (a chip's voices, the speaker, …) as well as the mix on its first. */
   splitAudioChannels(on: boolean): void;

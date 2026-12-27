@@ -22,8 +22,8 @@ interface Graph {
   left: AnalyserNode;
   right: AnalyserNode;
   mono: AnalyserNode;
-  /** The machine's separate channels, from the source's second output. */
-  channels: { splitter: ChannelSplitterNode; analysers: AnalyserNode[] } | null;
+  /** The machine's separate channels, from their source's second output. */
+  channels: { source: AudioNode; splitter: ChannelSplitterNode; analysers: AnalyserNode[] } | null;
 }
 
 export class AudioTap {
@@ -33,12 +33,12 @@ export class AudioTap {
   get sampleRate(): number { return this.graph?.source.context.sampleRate ?? 0; }
 
   /**
-   * Follow `source`, the live machine's output node. Cheap to call every frame:
-   * a model switch builds a new AudioContext, and this is how the tap notices.
-   * `channels` is how many separate channels its second output carries. Returns
-   * true when the source changed.
+   * Follow `source`, the live machine's sound. Cheap to call every frame: a model
+   * switch builds a new AudioContext, and this is how the tap notices. `channels`
+   * is how many separate channels the second output of `channelSource` carries.
+   * Returns true when the source changed.
    */
-  follow(source: AudioNode | null, channels = 0): boolean {
+  follow(source: AudioNode | null, channels = 0, channelSource = source): boolean {
     const moved = source !== (this.graph?.source ?? null);
     if (moved) {
       this.detach();
@@ -46,7 +46,7 @@ export class AudioTap {
     }
     if (this.graph && channels !== (this.graph.channels?.analysers.length ?? 0)) {
       disconnectChannels(this.graph);
-      if (channels > 0) this.graph.channels = connectChannels(this.graph.source, channels);
+      if (channels > 0 && channelSource) this.graph.channels = connectChannels(channelSource, channels);
     }
     return moved;
   }
@@ -78,7 +78,7 @@ function disconnectChannels(graph: Graph): void {
   graph.channels = null;
   if (!channels) return;
   channels.splitter.disconnect();
-  try { graph.source.disconnect(channels.splitter); } catch { /* already gone */ }
+  try { channels.source.disconnect(channels.splitter); } catch { /* already gone */ }
 }
 
 function connectChannels(source: AudioNode, count: number): Graph['channels'] {
@@ -89,7 +89,7 @@ function connectChannels(source: AudioNode, count: number): Graph['channels'] {
     return node;
   });
   source.connect(splitter, 1);
-  return { splitter, analysers };
+  return { source, splitter, analysers };
 }
 
 function createAnalyser(ctx: BaseAudioContext): AnalyserNode {
