@@ -29,6 +29,7 @@ function realC64(): C64Machine {
 describe('C64 joystick ports', () => {
   /** What the joystick lines read on CIA 1: port 2 is port A, port 1 is port B. */
   function lines(m: C64Machine): { portA: number; portB: number } {
+    m.syncInput();
     return { portA: m.cia1.read(0) & 0x1F, portB: m.cia1.read(1) & 0x1F };
   }
 

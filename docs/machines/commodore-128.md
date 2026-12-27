@@ -157,6 +157,7 @@ ZIP archives are unpacked; the first loadable entry is mounted, with a picker wh
 - **The 40/80 key is latched and read at reset** — pressing it later changes what the canvas shows but not what a running editor draws, so an 80-column program is started with ESC-X or a reset.
 - **A 1571 is a 1541 until a 128 tells it otherwise** — the DOS enters its double-sided burst mode only when the 128 sends the command; a 64 sees one side of a `.d71`.
 - **The character ROM is two half-sets** — the 64's 4K first, the 128's own second, and the VIC-IIe fetches the 128's in C128 mode. The KERNAL copies the set into VDC RAM for the 80-column screen, so the VDC has no character ROM of its own.
+- **A key or joystick press can land on any raster line** — as on the [64](commodore-64.md#faithful-quirks): keys, RESTORE, joysticks and mouse buttons are taken once a frame, on a line that varies over the whole frame. CAPS LOCK and the 40/80 key are switches and change between frames
 
 ---
 

@@ -18,6 +18,7 @@ import type { JoystickInput } from '../../src/machines/machine.ts';
 
 /** What control port 2 (CIA 1 port A) and port 1 (port B) show: 1 = released. */
 function ports(m: C64Machine): [number, number] {
+  m.syncInput();
   return [m.cia1.read(0xDC00) & 0x1F, m.cia1.read(0xDC01) & 0x1F];
 }
 

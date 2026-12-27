@@ -37,6 +37,7 @@ import { Z80Trace } from '@/debug/z80/trace.ts';
 import { C128Trace } from './trace.ts';
 import { busByte, layOut } from './fast-clock.ts';
 import { CbmDatasette } from '@/machines/shared/cbm/datasette.ts';
+import { CbmInputLatch } from '@/machines/shared/cbm/input-latch.ts';
 import type { TapeDeck } from '@/media/tape/tap.ts';
 import type { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import type { C64Program } from '@/media/tape/t64.ts';
@@ -177,6 +178,9 @@ export class C128Machine extends M6502MachineBase implements Machine {
   /** Joystick bits held (active high here), port 1 and port 2. */
   private joy1 = 0;
   private joy2 = 0;
+  /** The keys, joysticks and mouse buttons as the program sees them: taken
+   *  from the host's once a frame, on a line that varies. */
+  private readonly input = new CbmInputLatch(this.keyboard);
 
   /** The 1351 mouse: the control port it is plugged into (0 = none), its two
    *  6-bit position counters (what the SID's POT lines read) and its buttons
@@ -392,20 +396,20 @@ export class C128Machine extends M6502MachineBase implements Machine {
   }
 
   private wireIo(): void {
-    const { memory, vic, sid, cia1, cia2, keyboard, vdc } = this;
+    const { memory, vic, sid, cia1, cia2, keyboard, vdc, input } = this;
     const mmu = memory.mmu;
 
     // CIA 1: port A drives the keyboard columns, port B reads the rows (and
     // the extra lines $D02F selects are part of the columns).
     cia1.portAIn = (driven) => {
-      const joy = this.joyBits(2);
+      const joy = input.port2;
       if (joy !== 0) this.activity.joyReads++;
-      return driven & ~joy & keyboard.columnsFor(cia1.drivenB & ~this.joyBits(1));
+      return driven & ~joy & keyboard.columnsFor(cia1.drivenB & ~input.port1);
     };
     cia1.portBIn = (driven) => {
       this.activity.kbdReads++;
-      return driven & ~this.joyBits(1)
-        & keyboard.rowsForLines(cia1.drivenA & ~this.joyBits(2), this.kbdLines);
+      return driven & ~input.port1
+        & keyboard.rowsForLines(cia1.drivenA & ~input.port2, this.kbdLines);
     };
     // The paddle lines of the control port CIA 1 port A bits 6-7 select
     // (bit 6 port 1, bit 7 port 2) go to the SID; a 1351 answers on its own.
@@ -679,6 +683,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.fastCarry = 0;
     this.z80Half = 0;
     this.joy1 = this.joy2 = 0;
+    this.syncInput();
     this.memory.capsLockDown = this.keyboard.capsLock;
     this.memory.cassetteSense = this.tapeSense;
     this.memory.pinsChanged();
@@ -812,6 +817,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
       this.fLine = 0;
       this.fEvent = 0;
       this.lineLive = false;
+      this.input.startFrame(this.frameNumber, this.timing.linesPerFrame);
     }
     this.memWatchHit = null;
     const vic = this.vic;
@@ -822,6 +828,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
       if (!this.lineLive) {
         this.lineLive = true;
         this.fEvent = 0;
+        if (this.fLine === this.input.line) this.input.take(this.joyBits(1), this.joyBits(2));
         vic.startLine(this.fLine, lineStart);
         this.vdc.setBeam(this.fLine / this.timing.linesPerFrame);
         this.updateInterrupts();
@@ -1009,7 +1016,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
   private updateInterrupts(): void {
     const { cpu, cia1, cia2, vic } = this;
     this.irqLine = cia1.irq || vic.irq;
-    const nmi = cia2.irq || this.keyboard.restore;
+    const nmi = cia2.irq || this.keyboard.seenRestore;
     if (this.running8502) {
       cpu.setIRQ(this.irqLine, this.irqLine && !cpu.irqLine
         && this.missedPoll(Math.min(cia1.irq ? cia1.irqAt : Infinity, vic.irq ? vic.irqAt : Infinity)));
@@ -1054,7 +1061,11 @@ export class C128Machine extends M6502MachineBase implements Machine {
 
   releaseJoysticks(): void { this.joy1 = this.joy2 = 0; }
 
-  /** The bits a port reads as held: its joystick, and a mouse's buttons (the
+  /** Show the program the input as it is now, without waiting for the beam: a
+   *  reset, a loaded snapshot, or a test that reads the ports itself. */
+  syncInput(): void { this.input.sync(this.joyBits(1), this.joyBits(2)); }
+
+  /** The bits the host holds on a port: its joystick, and a mouse's buttons (the
    *  left is the fire button, the right reads as up). */
   private joyBits(port: 1 | 2): number {
     const joy = port === 1 ? this.joy1 : this.joy2;
@@ -1105,6 +1116,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.resetHardware();
     if (want64) {
       this.keyboard.setKey('cbm', true);
+      this.syncInput();
       this.c64KeyFrames = C64_KEY_HOLD_FRAMES;
     }
     this.pendingProgram = { prog, run };
@@ -1468,6 +1480,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.keyboard.reset();
     this.keyboard.capsLock = this.memory.capsLockDown;
     this.joy1 = this.joy2 = 0;
+    this.syncInput();
     this.framesSinceReset = BOOT_FRAMES;
     this.pendingProgram = null;
     this.c64KeyFrames = 0;
