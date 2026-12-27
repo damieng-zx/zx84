@@ -40,8 +40,6 @@ import { BbcVideo, bitmapMode, wrapSubtract } from './bbc-video.ts';
 import { BbcDfs1770 } from './peripherals/wd1770-dfs.ts';
 import { BbcAcornDfs } from './peripherals/acorn-8271-dfs.ts';
 import { Upd7002 } from './peripherals/upd7002.ts';
-import { BbcPrinterPort } from './peripherals/printer-port.ts';
-import { BbcRs423Port } from './peripherals/rs423-port.ts';
 import { hasDummyWrite, instructionCycle, instructionCycles, onSlowBus, stretchAt } from './bus-timing.ts';
 import { AnalogSticks, axisToRange } from '@/machines/shared/analog-stick.ts';
 import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
@@ -95,17 +93,12 @@ export class BbcMachine extends M6502MachineBase implements Machine {
 
   readonly cpu = new M6502();
   readonly memory = new BbcMemory();
-  /** The Model B has the User VIA (user and printer ports), the analogue port
-   *  and the RS423 line drivers; the Model A leaves them unfitted, so those
-   *  addresses float and nothing is connected to the ACIA's RS423 side. */
+  /** The Model B has the User VIA and the analogue port; the Model A leaves
+   *  them unfitted, so those addresses float. */
   readonly hasUserPort: boolean;
   readonly keyboard = new BbcKeyboard();
   readonly sysVia = new M6522();
   readonly userVia = new M6522();
-  /** The parallel printer on the User VIA (port A, CA1 acknowledge, CA2 strobe). */
-  readonly printer = new BbcPrinterPort(this.userVia);
-  /** The RS423 connector: transmitted bytes for download, host text to send. */
-  readonly rs423 = new BbcRs423Port();
   readonly crtc = new Crtc6845(0);
   readonly video = new BbcVideo();
   readonly fdc1770 = new BbcDfs1770((asserted) => { if (asserted) this.cpu.nmi(); });
@@ -117,7 +110,8 @@ export class BbcMachine extends M6502MachineBase implements Machine {
   readonly sticks = new AnalogSticks(2);
   /** Joystick fire buttons, System VIA PB4 (joystick 1) and PB5 (joystick 2). */
   private readonly fire = [false, false];
-  /** The 6850 ACIA behind the serial ULA: RS423 or, here, the cassette port. */
+  /** The 6850 ACIA behind the serial ULA, serving the cassette port (nothing is
+   *  attached to its RS423 side). */
   readonly acia = new Mc6850();
   /** Cassette deck, tone decoder and recorder wired to the serial ULA. */
   readonly cassette = new CassetteDrive(BBC_CPU_CLOCK);
@@ -198,10 +192,8 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.mixer.psgGain = 1;
     wireBbcIo(this);
     this.acia.onTxByte = (value, startCycle) => {
-      if ((this.serialUlaControl & 0x40) !== 0) {
-        // RS423 selected: out of the connector (the Model A has no line drivers).
-        if (this.hasUserPort) this.rs423.take(value);
-      } else if (this.cassette.motor) {
+      // With RS423 selected (bit 6) the byte goes to a connector with nothing on it.
+      if ((this.serialUlaControl & 0x40) === 0 && this.cassette.motor) {
         this.cassette.recorder.setBaud(Math.round(this.acia.txBaud(BBC_CPU_CLOCK)));
         this.cassette.recorder.byte(value, startCycle);
       }
@@ -394,8 +386,8 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.acorn8271.reset();
     this.sysVia.reset();
     this.userVia.reset();
-    this.printer.reset();
-    this.rs423.reset();
+    // Nothing is attached to CA1 (the printer acknowledge): it is pulled high.
+    this.userVia.setCA1(true);
     this.busExtra = 0;
     // Park the active-low handshake lines high so their active edge is a
     // genuine transition (VSYNC on CA1, ADC EOC on CB1).
@@ -456,13 +448,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       this.acia.setRxLine(f.level, f.levelSince, f.startLevel);
       this.acia.setDcd(f.carrier);
     } else {
-      // RS423: whatever the host is sending, else an idle (mark) line.
-      if (this.hasUserPort) {
-        const l = this.rs423.line(this.cpu.tStates, this.acia.rxBitCycles);
-        this.acia.setRxLine(l.level, l.since);
-      } else {
-        this.acia.setRxLine(1, 0);
-      }
+      this.acia.setRxLine(1, 0);
       this.acia.setDcd(false);
     }
   }
@@ -541,7 +527,6 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     const now = this.cpu.tStates;
     if (this.adc.doneAt >= 0 && now >= this.adc.doneAt) this.adc.tick(now);
     this.cassette.step(elapsed, now);
-    if (this.hasUserPort) this.printer.tick(now);
     this.updateSerialInputs();
     this.acia.tick(now);
     this.cpu.setIRQ(this.sysVia.irq || (this.hasUserPort && this.userVia.irq) || this.acia.irq);
@@ -669,12 +654,6 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       this.keyboard.setCell(0, 0, false);
     }
     this.needsDisplay = true;
-  }
-
-  /** The printer port's captured output for the Save menu's printer entry (and
-   *  the Hardware pane), or null while nothing has been printed. */
-  printerExportBytes(): { data: Uint8Array; filename: string } | null {
-    return this.printer.length === 0 ? null : { data: this.printer.asText(), filename: 'bbc-printer.txt' };
   }
 
   ramExportBytes(): { data: Uint8Array; filename: string } {
@@ -867,10 +846,6 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       if (withMedia) this.services.disks.saveState(w);
     });
     w.section('DISC', () => this.disc?.saveState(w));
-    // The printer and RS423 ports: the lines and what is in flight (what has
-    // already been printed or sent is output, not machine state).
-    w.section('PRNT', () => this.printer.saveState(w));
-    w.section('RS42', () => this.rs423.saveState(w));
   }
 
   /**
@@ -946,11 +921,8 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       const s = r.section('DISC');
       this.disc?.loadState(s);
     }
-    // States from before the ports were modelled end here: idle lines.
-    if (r.peekSection('PRNT')) this.printer.loadState(r.section('PRNT'));
-    else this.printer.settle();
-    if (r.peekSection('RS42')) this.rs423.loadState(r.section('RS42'));
-    else this.rs423.reset();
+    // States from 0.13.0 end with 'PRNT' and 'RS42' sections, for printer and
+    // RS423 ports that are no longer emulated; they are left unread.
 
     // What the state does not hold: the host's keys are whatever they are
     // now, except the SHIFT a SHIFT+BREAK boot is still holding.

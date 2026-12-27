@@ -275,7 +275,7 @@ supports:
 | Screen (`.scr`) | Spectrum, ZX80/ZX81, CPC, Einstein, MSX, MTX, PCW |
 | RAM (`.bin`) | All |
 | Saved tape | Spectrum (`.tzx`), CPC models with a tape deck (`.cdt`), Apple I and II (`.wav`), Lynx (`.tap`), MTX (`.mtx`), ZX80/ZX81 (`.o`, `.p`), BBC Micro, Electron, Jupiter Ace, MSX, Atari, Commodore 64 |
-| Printer output (`.txt`) | BBC Micro (Model B), Electron with the Plus 1, PCW |
+| Printer output (`.txt`) | Electron with the Plus 1, PCW |
 
 Media can also be mounted from URLs at startup — see the
 [README](../README.md#media).
