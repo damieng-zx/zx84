@@ -474,6 +474,75 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   inset: 0;
 }
 
+/* ── Equalizer ─────────────────────────────────────────────────────────── */
+.eq-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pane .eq-head select {
+  flex: 0 1 160px;
+  width: auto;
+  min-width: 0;
+  padding: 3px 4px;
+  font-size: 0.8rem;
+}
+.pane .eq-check {
+  flex-direction: row;
+  align-items: center;
+}
+.eq-faders {
+  --fader: #8888ff;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  height: 150px;
+}
+.eq-faders--off { --fader: #aaa; }
+.pane .eq-fader {
+  align-items: center;
+  gap: 2px;
+  min-height: 0;
+  font-size: 0.7rem;
+}
+.eq-gain { font-variant-numeric: tabular-nums; }
+.pane .eq-faders--off .eq-fader { color: #999; }
+/* The preamp stands apart from the bands. */
+.pane .eq-fader:first-child { border-right: 1px solid #ccc; }
+.pane .eq-fader input[type="range"] {
+  /* The middle of the thumb, which stops half its size short of either end. */
+  --thumb: calc(6px + var(--at) * (100% - 12px));
+  writing-mode: vertical-lr;
+  direction: rtl;
+  flex: 1;
+  width: 16px;
+  min-height: 0;
+  cursor: pointer;
+  border-radius: 0;
+  background:
+    linear-gradient(#888, #888) center / 10px 1px no-repeat,
+    linear-gradient(to top, #ccc min(50%, var(--thumb)), var(--fader) 0 max(50%, var(--thumb)), #ccc 0)
+      center / 4px 100% no-repeat;
+}
+.pane .eq-fader input::-webkit-slider-thumb { background: var(--fader); }
+.pane .eq-fader input::-moz-range-thumb { background: var(--fader); }
+.pane .eq-fader input::-moz-range-track { background: none; }
+.pane .eq-fader input[type="range"]:focus-visible { outline: 2px solid #66c; }
+.eq-stereo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: center;
+  gap: 4px 20px;
+}
+/* Undocked it keeps a face of its own, and clears the dock button. */
+#equalizer-panel.pane--floating { background: #fff; }
+#equalizer-panel.pane--floating > .pane-content { padding-top: 6px; }
+#equalizer-panel.pane--floating .pane-content-inner { overflow-y: auto; }
+#equalizer-panel.pane--floating .eq-head { padding-right: 32px; }
+#equalizer-panel.pane--floating .eq-faders {
+  flex: 1;
+  min-height: 110px;
+}
+
 /* ── Shared button system ─────────────────────────────────────────────── */
 .btn {
   display: inline-flex;

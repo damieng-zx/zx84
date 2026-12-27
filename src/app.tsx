@@ -17,6 +17,7 @@ import { JoystickPane } from '@/ui/panes/JoystickPane.tsx';
 import { MousePane } from '@/ui/panes/MousePane.tsx';
 import { SoundPane } from '@/ui/panes/SoundPane.tsx';
 import { SpectrumAnalyzerPane } from '@/ui/panes/SpectrumAnalyzerPane.tsx';
+import { EqualizerPane } from '@/ui/panes/EqualizerPane.tsx';
 import { DisplayPane } from '@/ui/panes/DisplayPane.tsx';
 import { MonitorPane } from '@/ui/panes/MonitorPane.tsx';
 import { FontPane } from '@/ui/panes/FontPane.tsx';
@@ -56,6 +57,7 @@ const PANE_COMPONENTS: Record<string, () => JSX.Element> = {
   'mouse-panel': MousePane,
   'sound-panel': SoundPane,
   'analyzer-panel': SpectrumAnalyzerPane,
+  'equalizer-panel': EqualizerPane,
   'display-pane': DisplayPane,
   'monitor-pane': MonitorPane,
   'font-panel': FontPane,

@@ -85,7 +85,7 @@ export function SpectrumAnalyzerPane() {
       const split = mode() === 'chip' || mode() === 'all';
       machine?.splitAudioChannels(split);
       const { style, targets } = bars();
-      const moved = tap.follow(machine?.audioOutput ?? null, split ? machineChannels().length : 0);
+      const moved = tap.follow(machine?.audioMix ?? null, split ? machineChannels().length : 0, machine?.audioOutput ?? null);
       const live = tap.sampleRate > 0;
       if (live && (moved || rangesFor !== style)) {
         ranges = bandRanges(style.frequencies, tap.sampleRate);

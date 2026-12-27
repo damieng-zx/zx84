@@ -131,6 +131,15 @@ export const SETTINGS = {
   'analyzer-boost': { def: '1.1', pane: 'analyzer', kind: 'number' },
   'analyzer-gain': { def: '1', pane: 'analyzer', kind: 'number' },
 
+  // ── equalizer
+  'eq-enabled': { def: 'on', pane: 'equalizer', kind: 'bool' },
+  'eq-preamp': { def: '0', pane: 'equalizer', kind: 'number' },
+  'eq-bands': { def: '0,0,0,0,0,0,0,0,0,0', pane: 'equalizer', kind: 'string' },
+  'eq-swap': { def: 'off', pane: 'equalizer', kind: 'bool' },
+  'eq-balance': { def: '0', pane: 'equalizer', kind: 'number' },
+  'eq-crossfeed': { def: '0', pane: 'equalizer', kind: 'number' },
+  'eq-width': { def: '100', pane: 'equalizer', kind: 'number' },
+
   // ── joystick
   'joy-p1': { def: 'kempston', pane: 'joystick', kind: 'string' },
   'joy-p2': { def: 'sinclair2', pane: 'joystick', kind: 'string' },
@@ -448,6 +457,17 @@ export const [analyzerGlow, setAnalyzerGlow] = setting('analyzer-glow', savedNum
 /** Treble lift in dB per octave. */
 export const [analyzerBoost, setAnalyzerBoost] = setting('analyzer-boost', savedNumber('analyzer-boost'));
 export const [analyzerGain, setAnalyzerGain] = setting('analyzer-gain', savedNumber('analyzer-gain'));
+
+// ── Equalizer settings (see src/equalizer.ts for the units) ─────────────
+
+export const [eqEnabled, setEqEnabled] = setting('eq-enabled', savedFlag('eq-enabled'));
+export const [eqPreamp, setEqPreamp] = setting('eq-preamp', savedNumber('eq-preamp'));
+/** The ten gains with commas between; read them with `parseBands`. */
+export const [eqBands, setEqBands] = setting('eq-bands', savedText('eq-bands'));
+export const [eqSwap, setEqSwap] = setting('eq-swap', savedFlag('eq-swap'));
+export const [eqBalance, setEqBalance] = setting('eq-balance', savedNumber('eq-balance'));
+export const [eqCrossfeed, setEqCrossfeed] = setting('eq-crossfeed', savedNumber('eq-crossfeed'));
+export const [eqWidth, setEqWidth] = setting('eq-width', savedNumber('eq-width'));
 
 // ── Joystick settings ───────────────────────────────────────────────────
 

@@ -9,6 +9,7 @@ import type { CapabilityGate, SettingsView } from '@/machines/machine.ts';
 import * as settings from '@/store/settings.ts';
 import { MASK_LCD, RAW_LOOK, TUBE_FLAT, type ScreenLook } from '@/display/look.ts';
 import { panelColors, responseLag } from '@/display/lcd.ts';
+import { parseBands } from '@/equalizer.ts';
 import { phosphorTint } from '@/display/phosphor.ts';
 import { packColors, Recolor } from '@/display/recolor.ts';
 import { pickedPalette } from '@/store/palettes.ts';
@@ -153,6 +154,19 @@ export function applyScreenLook(): void {
   machine?.display?.setLook(screenLook(isNtsc()));
 }
 
+/** Push the Equalizer pane's settings, and nothing else, to the machine's sound. */
+export function applyEqualizer(): void {
+  machine?.setEqualizer({
+    enabled: settings.eqEnabled(),
+    preamp: settings.eqPreamp(),
+    bands: parseBands(settings.eqBands()),
+    swap: settings.eqSwap(),
+    balance: settings.eqBalance(),
+    crossfeed: settings.eqCrossfeed(),
+    width: settings.eqWidth(),
+  });
+}
+
 /** Kept while the colours stay the same, as this runs for every setting. */
 let recolorFor = '';
 let recolor: Recolor | null = null;
@@ -196,6 +210,7 @@ export function applyDisplaySettings(): void {
   if (!machine) return;
   machine.setBorderSize(settings.borderSize() as 0 | 1 | 2);
   machine.setFrameBlend(settings.frameBlend());
+  applyEqualizer();
   const d = machine.display;
   if (d) {
     d.setScale(settings.scale());
