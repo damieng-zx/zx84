@@ -54,7 +54,7 @@ describe('machine-ui manifest', () => {
     expect(machineUi('lynx').HardwareSection).toBeUndefined();
     expect(isLazyLoader(machineUi('lynx').Keyboard)).toBe(true);
 
-    expect(isLazyLoader(machineUi('bbc').HardwareSection)).toBe(true);
+    expect(machineUi('bbc').HardwareSection).toBeUndefined();
     expect(isLazyLoader(machineUi('bbc').Keyboard)).toBe(true);
 
     expect(machineUi('electron').HardwareSection).toBeUndefined();

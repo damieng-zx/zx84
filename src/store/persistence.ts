@@ -133,6 +133,34 @@ export function clearTape(key: string): void {
   } catch { /* */ }
 }
 
+// Non-volatile machine state (battery-backed RAM, a memory card) is keyed by
+// whatever the machine passes to MachineHost.persistMedia. The shell does not
+// interpret the key; it only keeps the bytes and the name beside them.
+export async function persistNonVolatile(key: string, data: Uint8Array, name: string): Promise<void> {
+  try {
+    await dbSave(`nv-${key}`, data);
+    localStorage.setItem(`zx84-nv-${key}`, name);
+  } catch { /* quota or write error */ }
+}
+
+export async function restoreNonVolatile(key: string): Promise<{ data: Uint8Array; name: string } | null> {
+  try {
+    const name = localStorage.getItem(`zx84-nv-${key}`);
+    if (name === null) return null;
+    const data = await dbLoad(`nv-${key}`);
+    // The empty array is how clearNonVolatile soft-deletes the blob.
+    if (!data || data.length === 0) return null;
+    return { data, name };
+  } catch { return null; }
+}
+
+export function clearNonVolatile(key: string): void {
+  try {
+    localStorage.removeItem(`zx84-nv-${key}`);
+    dbSave(`nv-${key}`, new Uint8Array(0)).catch(() => {});
+  } catch { /* */ }
+}
+
 // Cartridges are keyed by platform kind (only the CPC Plus / GX4000 has a slot),
 // so a user-mounted .CPR survives a reload. The hidden plus-system.cpr firmware
 // cartridge is NOT persisted here — an empty entry restores to the phantom.

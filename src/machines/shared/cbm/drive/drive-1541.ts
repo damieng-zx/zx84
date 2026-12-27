@@ -39,7 +39,7 @@
 import { FLAG_V } from '@/cores/m6502.ts';
 import { M6522 } from '@/cores/m6522.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
-import type { CbmDriveModel } from './drive-unit.ts';
+import { peerClk, peerData, type CbmDriveModel } from './drive-unit.ts';
 import { GcrDrive } from './gcr-drive.ts';
 
 export const DRIVE_CLOCK_HZ = 1_000_000;
@@ -132,8 +132,8 @@ export class Drive1541 extends GcrDrive {
 
   protected via1Pins(): number {
     let v = (this.unit & 3) << 5;               // PB5/PB6: the device number, 8 + unit
-    if (this.hostData || this.dataAsserted) v |= 0x01;
-    if (this.hostClk || this.clkAsserted) v |= 0x04;
+    if (this.hostData || this.dataAsserted || peerData(this.peers)) v |= 0x01;
+    if (this.hostClk || this.clkAsserted || peerClk(this.peers)) v |= 0x04;
     if (this.atn) v |= 0x80;
     return v;
   }

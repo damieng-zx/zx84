@@ -1,5 +1,5 @@
 import { M6502DebugService } from '@/debug/m6502/service.ts';
-import type { MachineServices, PrinterCaptureService } from '@/machines/machine.ts';
+import type { MachineServices } from '@/machines/machine.ts';
 import type { BbcMachine } from '../bbc-machine.ts';
 import { BbcFrameProbe } from './frame-probe.ts';
 import { BbcInspection } from './inspect.ts';
@@ -20,7 +20,6 @@ export interface BbcServices extends MachineServices {
   readonly input: BbcInputService;
   readonly probe: BbcFrameProbe;
   readonly inspect: BbcInspection;
-  readonly printer: PrinterCaptureService | null;
 }
 
 export function createBbcServices(machine: BbcMachine): BbcServices {
@@ -38,10 +37,5 @@ export function createBbcServices(machine: BbcMachine): BbcServices {
     probe: new BbcFrameProbe(machine),
     inspect: new BbcInspection(machine),
     debug: new M6502DebugService(machine),
-    // The Model A has no User VIA, so no printer port.
-    printer: machine.hasUserPort ? {
-      capturedText: () => machine.printerExportBytes(),
-      clearCapture: () => machine.printer.clear(),
-    } : null,
   };
 }

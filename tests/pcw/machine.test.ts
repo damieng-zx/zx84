@@ -215,6 +215,50 @@ describe('PCW drives and monitor per model', () => {
   });
 });
 
+describe('PCW on a flat panel', () => {
+  const BLACK = 0xFF000000;
+  const GREEN_TUBE = 0xFF0C1C0C, WHITE_TUBE = 0xFF101010;
+  const settings = (phosphor: string) => ({
+    get: <T>(key: string, fallback: T) => (key === 'pcw-phosphor' ? phosphor as T : fallback),
+  });
+  /** The colour of the border, as the picture on screen has it. */
+  const border = (m: PcwMachine) => new Uint32Array(m.pixels.buffer)[0];
+
+  it('has true black paper in either phosphor, and gets the tube\'s back', () => {
+    const m = new PcwMachine('pcw8256');
+    for (const [phosphor, tube] of [['green', GREEN_TUBE], ['white', WHITE_TUBE]] as const) {
+      m.applySettings(settings(phosphor));
+      const { ink } = m.asic;
+      expect(m.setFlatPanel(true)).toBe(true);
+      expect(m.asic.paper >>> 0, `${phosphor} on a panel`).toBe(BLACK);
+      expect(m.asic.ink, 'the ink stays').toBe(ink);
+      expect(m.setFlatPanel(false)).toBe(true);
+      expect(m.asic.paper >>> 0, `${phosphor} on a tube`).toBe(tube);
+    }
+  });
+
+  it('stays black when the phosphor is changed while a panel is showing', () => {
+    const m = new PcwMachine('pcw8256');
+    m.setFlatPanel(true);
+    m.applySettings(settings('white'));
+    expect(m.asic.paper >>> 0).toBe(BLACK);
+    expect(m.setFlatPanel(true), 'nothing changed').toBe(false);
+  });
+
+  it('repaints the picture of a paused machine', () => {
+    const m = new PcwMachine('pcw8256');
+    m.refreshColors();
+    m.tick();
+    expect(border(m)).toBe(GREEN_TUBE);
+    m.setFlatPanel(true);
+    expect(m.refreshColors()).toBe(true);
+    expect(border(m)).toBe(BLACK);
+    m.setFlatPanel(false);
+    m.refreshColors();
+    expect(border(m)).toBe(GREEN_TUBE);
+  });
+});
+
 describe('PCW 300Hz timer pulse', () => {
   // MAME pcw.cpp: the timer sets timer_irq_flag and a 100us pulse timer clears
   // it; the CPU taking the interrupt does not. 100us at 3.4MHz = 340 T-states.

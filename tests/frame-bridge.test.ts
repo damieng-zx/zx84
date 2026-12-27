@@ -99,6 +99,7 @@ const { emu, settingsMock, panesMock } = vi.hoisted(() => ({
     setDisplayColumns: vi.fn(),
     setReplayFrame: vi.fn(),
     setReplayTotal: vi.fn(),
+    setNotesAvailable: vi.fn(),
     setLedBeep: vi.fn(),
     setLedAy: vi.fn(),
     setLedDsk: vi.fn(),

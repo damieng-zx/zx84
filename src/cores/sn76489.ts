@@ -12,6 +12,7 @@
  * Select the machine's fitted part explicitly when that distinction matters.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import { PsgOutputStage } from '@/cores/psg-output.ts';
@@ -47,6 +48,9 @@ export interface StereoPsgSample {
 /** The chip's anti-aliasing strategy — see {@link PsgOutputStage.antialias}. */
 export type Sn76489AntialiasMode = PsgAntialiasMode;
 
+/** A channel's part of the mono mix of four. */
+const CHANNEL_SHARE = 0.25;
+
 /** Measured/logarithmic 2 dB attenuation steps, normalised to 1.0. */
 export const SN76489_VOLUME_TABLE = new Float64Array([
   1.000000, 0.794328, 0.630957, 0.501187,
@@ -70,7 +74,8 @@ export class Sn76489 {
   private noiseLfsr = 0;
   private cycleFraction = 0;
 
-  readonly channels = new ChannelQueue(['TONE 1', 'TONE 2', 'TONE 3', 'NOISE']);
+  readonly channels = new ChannelQueue(
+    ['TONE 1', 'TONE 2', 'TONE 3', 'NOISE'], 1, (out, at) => this.readNotes(out, at));
 
   /** The shared AC-coupling / anti-alias output stage (see psg-output.ts). */
   private readonly out: PsgOutputStage;
@@ -217,9 +222,37 @@ export class Sn76489 {
     this.channels.weigh(1);
   }
 
+  /** 'bandlimited': the channels after a clock `age` output samples ago. */
+  private stepChannels(age: number): void {
+    if (!this.channels.on) return;
+    for (let channel = 0; channel < 3; channel++) this.channels.step(channel, this.toneLevel(channel), age);
+    this.channels.step(3, this.noiseLevel(), age);
+  }
+
   /** Each channel at its share of the mono mix. */
   private storeChannels(): void {
-    if (this.channels.on) this.channels.store(0, 0.25);
+    if (!this.channels.on) return;
+    if (this.antialias === 'bandlimited') this.channels.storeSteps(0, CHANNEL_SHARE);
+    else this.channels.store(0, CHANNEL_SHARE);
+  }
+
+  /**
+   * The note on each channel: a tone is clock / (32·N). Periodic noise is one
+   * bit going round the shift register, so it has a pitch as well, a pulse for
+   * every 15 or 16 shifts, which programs use for bass notes.
+   */
+  private readNotes(out: ChannelNotes, at: number): void {
+    for (let ch = 0; ch < 3; ch++) out.set(at + ch, this.toneHz(ch), (15 - this.attenuation[ch]) / 15);
+    const shiftHz = (this.noiseControl & 3) === 3
+      ? this.toneHz(2) : this.clockHz / (32 * this.fixedNoisePeriod());
+    const white = (this.noiseControl & 4) !== 0;
+    const stages = this.variant === 'ti-15bit' ? 15 : 16;
+    out.set(at + 3, white ? 0 : shiftHz / stages, (15 - this.attenuation[3]) / 15, white && shiftHz > 0);
+  }
+
+  /** A tone channel's pitch, 0 while its output is held. */
+  private toneHz(channel: number): number {
+    return this.toneIsConstant(channel) ? 0 : this.clockHz / (32 * this.effectiveTonePeriod(channel));
   }
 
   /** Advance the chip by one host audio sample and return mono output. */
@@ -235,8 +268,11 @@ export class Sn76489 {
     if (this.antialias === 'bandlimited') {
       for (let left = ticks - 1; left >= 0; left--) {
         this.advanceTicks(1);
-        this.out.stepMonoTo(this.rawSample(), (left + this.cycleFraction) / ticksPerSample);
+        const age = (left + this.cycleFraction) / ticksPerSample;
+        this.out.stepMonoTo(this.rawSample(), age);
+        this.stepChannels(age);
       }
+      this.storeChannels();
       return this.out.finishMono();
     }
 
@@ -283,8 +319,11 @@ export class Sn76489 {
       for (let left = ticks - 1; left >= 0; left--) {
         this.advanceTicks(1);
         this.rawStereo(mix);
-        this.out.stepStereoTo(mix.left, mix.right, (left + this.cycleFraction) / ticksPerSample);
+        const age = (left + this.cycleFraction) / ticksPerSample;
+        this.out.stepStereoTo(mix.left, mix.right, age);
+        this.stepChannels(age);
       }
+      this.storeChannels();
       return this.out.finishStereo();
     }
 

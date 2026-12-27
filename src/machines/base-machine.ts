@@ -38,8 +38,9 @@ import type { HardwareColors, Recolor } from '@/display/recolor.ts';
 import { BEAM_IO, BEAM_IRQ, type BeamInfo, type BeamLog, type BeamPos } from '@/debug/beam-log.ts';
 import type { StopKind, StopReason } from '@/debug/stop-reason.ts';
 import { IDLE_TRACER, type MachineTracer } from '@/debug/trace.ts';
-import type { AudioChannel, MachineDescriptor, MachineTraceMode } from '@/machines/machine.ts';
+import type { AudioChannel, MachineDescriptor, MachineTraceMode, NoteHistory } from '@/machines/machine.ts';
 import { FrameBlender } from '@/machines/shared/frame-blend.ts';
+import { NoteLog } from '@/machines/shared/note-log.ts';
 
 /** Interrupts the interrupt log keeps open at once (see `noteInterrupt`). */
 const MAX_OPEN_INTERRUPTS = 16;
@@ -501,6 +502,7 @@ export abstract class BaseMachine {
     }
     if (this.frameCountReset) this.frameCountReset = false;
     else if (!this.midFrame) this.frameNumber++;
+    if (this.noteLog && !this.midFrame) this.mixer.logNotes(this.noteLog);
     if (this.frameBlendOn && !this.midFrame && !this.blendDeferred) this.pushBlend();
     // A watchpoint the loop stopped on (see afterInsn), where it stopped.
     if (this.stopReason === null && (this.memWatchHit !== null || this.portWatchHit !== null)) {
@@ -689,6 +691,12 @@ export abstract class BaseMachine {
   private audioSplit = false;
   get audioChannels(): readonly AudioChannel[] {
     return (this.audio.output?.numberOfOutputs ?? 0) > 1 ? this.mixer.channelList(this.hasSpeaker()) : NO_CHANNELS;
+  }
+  get tellsNotes(): boolean { return this.mixer.tellsNotes; }
+  private noteLog: NoteLog | null = null;
+  get noteHistory(): NoteHistory | null { return this.noteLog; }
+  followNotes(on: boolean): void {
+    if (on !== (this.noteLog !== null)) this.noteLog = on ? new NoteLog() : null;
   }
   /** Asked every display frame, and a descriptor may be built on demand. */
   private speakerKnown: boolean | null = null;

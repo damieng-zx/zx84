@@ -12,7 +12,7 @@
  *   0xFE20/0xFE21  Video ULA control / palette
  *   0xFE30-0xFE3F  ROM select latch (write-only; the low nibble is the bank)
  *   0xFE40-0xFE5F  System VIA
- *   0xFE60-0xFE7F  User VIA (Model B only: user port and printer port)
+ *   0xFE60-0xFE7F  User VIA (Model B only; nothing attached)
  *   0xFE80-0xFE9F  floppy controller (8271 or WD1770, whichever is fitted)
  *   0xFEA0-0xFEBF  Econet
  *   0xFEC0-0xFEDF  uPD7002 ADC
@@ -82,12 +82,8 @@ export function readBbcIo(m: BbcMachine, addr: number): number {
     case 0xFE50:
       return m.sysVia.read(a & 0x0F);
     case 0xFE60:
-    case 0xFE70: {
-      if (!m.hasUserPort) return 0xFF;
-      const v = m.userVia.read(a & 0x0F);
-      m.printer.afterRead(a & 0x0F, m.cpu.tStates);
-      return v;
-    }
+    case 0xFE70:
+      return m.hasUserPort ? m.userVia.read(a & 0x0F) : 0xFF;
     default: break;
   }
   if ((a & 0xFFF0) === 0xFE10) return 0x00;      // serial ULA (write-only)
@@ -145,9 +141,7 @@ export function writeBbcIo(m: BbcMachine, addr: number, val: number): void {
       return;
     case 0xFE60:
     case 0xFE70:
-      if (!m.hasUserPort) return;
-      m.userVia.write(a & 0x0F, v);
-      m.printer.afterWrite(a & 0x0F, m.cpu.tStates);
+      if (m.hasUserPort) m.userVia.write(a & 0x0F, v);
       return;
     case 0xFE30:
       m.memory.romsel = v & 0x0F;                  // the whole 16-byte block latches it
@@ -183,8 +177,8 @@ export function wireBbcIo(m: BbcMachine): void {
   // and low when it ends, the falling edge the MOS's ADC interrupt waits for.
   m.adc.onEoc = (level) => m.sysVia.setCB1(level);
 
-  // User VIA port A is the printer port (see BbcPrinterPort); the user port on
-  // port B has nothing attached, so its pins read high.
+  // Nothing is attached to the printer port (User VIA port A) or the user port
+  // (port B), so their pins read high.
   m.userVia.portAInput = 0xFF;
   m.userVia.portBInput = 0xFF;
 }

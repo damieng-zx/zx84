@@ -23,6 +23,12 @@ export const TAPE_TURBO_COOLDOWN = 25;
 export const AUTO_PLAY_POLLS = 100;
 /** Interrupt-flag register reads in one frame while a loader reads the tape. */
 export const TURBO_TAPE_READS = 10;
+/** Seconds from the end of a tape image until PLAY comes up by itself. The
+ *  recorder stops itself at the end of a cassette, once the blank leader has
+ *  run through. Software Projects' loaders (Jet Set Willy, Hunchback at the
+ *  Olympics) time it, to catch a copy on a longer tape: from the last block
+ *  it has to take between about 4 and 21 seconds. */
+export const TAPE_LEADER_S = 5;
 
 /** The machine's own board, as the Datasette sees it. */
 export interface CbmDatasetteBoard {
@@ -66,8 +72,11 @@ export class CbmDatasette {
   private motorWasOn = false;
   private autoPlayArmed = false;
   private recordedAtFrame = 0;
+  /** The recording has run out and PLAY is still down: cycles of leader left
+   *  (0 = not so). */
+  private leaderLeft = 0;
 
-  constructor(private readonly board: CbmDatasetteBoard, clockHz: number) {
+  constructor(private readonly board: CbmDatasetteBoard, private readonly clockHz: number) {
     this.tape = new TapeDeck(clockHz);
   }
 
@@ -77,7 +86,7 @@ export class CbmDatasette {
    *  user stops it; an empty deck stands for a blank cassette with RECORD and
    *  PLAY down, so SAVE goes straight to the recorder (and LOAD searches, as
    *  it would on a blank tape). */
-  get sense(): boolean { return !this.tape.loaded || this.tape.playing; }
+  get sense(): boolean { return !this.tape.loaded || this.tape.playing || this.leaderLeft > 0; }
 
   /** The EAR line as loading sound, only while the deck actually moves. */
   audioLevel(): number {
@@ -87,6 +96,7 @@ export class CbmDatasette {
   /** The tape was mounted, ejected, played or stopped: PLAY follows it, and
    *  the deck runs only while the motor is on. */
   transportChanged(now: number): void {
+    this.leaderLeft = 0;
     this.motorWasOn = this.board.motor();
     this.tapeLastT = now;
     this.prevEar = this.tape.earBit;
@@ -112,15 +122,28 @@ export class CbmDatasette {
    *  unless the deck is moving; runs once per instruction. */
   step(now: number): void {
     const tape = this.tape;
-    if (!tape.playing || tape.paused) return;
+    if (!tape.playing || tape.paused) {
+      if (this.leaderLeft > 0) this.runLeader(now);
+      return;
+    }
     const gap = now - this.tapeLastT;
     this.tapeLastT = now;
     if (gap > 0) tape.advance(gap);
+    if (!tape.playing) this.leaderLeft = TAPE_LEADER_S * this.clockHz;
     const ear = tape.earBit as 0 | 1;
     if (ear !== this.prevEar) {
       this.prevEar = ear;
       this.board.read(ear);
     }
+  }
+
+  /** The motor pulls the blank leader through, and at its end PLAY comes up. */
+  private runLeader(now: number): void {
+    const gap = now - this.tapeLastT;
+    this.tapeLastT = now;
+    if (!this.motorWasOn) return;
+    this.leaderLeft -= gap;
+    if (this.leaderLeft <= 0) this.transportChanged(now);
   }
 
   /** Mounting a tape leaves PLAY up; it goes down by itself the first time

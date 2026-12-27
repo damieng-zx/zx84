@@ -41,6 +41,16 @@ export const IEC_ATN = 0x01;
 export const IEC_CLK = 0x02;
 export const IEC_DATA = 0x04;
 
+/**
+ * Cycles from a write to a CIA port until the drives can read it on the bus.
+ * The 6526's data sheet gives its port pins up to 960 ns to follow a write, so
+ * they are not there to be read until the next cycle. Loaders that send two
+ * bits at a time with no handshake (Mega Starforce Remix's) are timed so
+ * closely that a drive that saw the write at once would now and then answer a
+ * bit pair too early, and one that saw it two cycles on, too late.
+ */
+const CIA_OUTPUT_DELAY = 1;
+
 export class CbmSerialBus {
   private _drives: CbmDriveUnit[] = [];
   /** The drives the Drives pane has set up, one model each: what the next
@@ -145,10 +155,32 @@ export class CbmSerialBus {
     this.wireFastDrives();
   }
 
-  /** Bring the drives up to the computer's cycle `t`, at `hostHz`. */
+  /** Bring the drives up to the computer's cycle `t`, at `hostHz`. More than
+   *  one take turns, the furthest behind going next, since each can see what
+   *  the others do to the lines. */
   syncTo(t: number, hostHz: number): void {
-    for (const d of this._drives) d.runTo(Math.floor(t * d.clockHz / hostHz));
+    const drives = this._drives;
+    if (drives.length === 1) {
+      drives[0].runTo(Math.floor(t * drives[0].clockHz / hostHz));
+      return;
+    }
+    for (;;) {
+      let next: CbmDriveUnit | null = null;
+      let behind = Infinity;
+      for (let i = 0; i < drives.length; i++) {
+        const d = drives[i];
+        if (!d.hasRom || d.cycles >= Math.floor(t * d.clockHz / hostHz)) continue;
+        const at = d.cycles / d.clockHz;
+        if (at < behind) { behind = at; next = d; }
+      }
+      if (!next) return;
+      next.runTo(next.cycles + 1);          // one instruction
+    }
   }
+
+  /** Bring the drives up to where they see a write the computer's CIA makes on
+   *  its cycle `t`; the caller then makes it and calls `update`. */
+  syncToWrite(t: number, hostHz: number): void { this.syncTo(t + CIA_OUTPUT_DELAY, hostHz); }
 
   /** Every drive starts over (the computer was reset). */
   reset(): void {
@@ -172,6 +204,7 @@ export class CbmSerialBus {
       if (moved && d.hasRom) d.reset();
     });
     this.driveModels = this._drives.map(d => d.model);
+    this.linkPeers();
     this.update();
   }
 
@@ -185,7 +218,13 @@ export class CbmSerialBus {
       return drive;
     });
     if (models.length > 0) this.driveModels = [...models];
+    this.linkPeers();
     this.update();
+  }
+
+  /** Show each drive the others, whose pulls it reads on the bus. */
+  private linkPeers(): void {
+    for (const d of this._drives) d.peers = this._drives.filter(other => other !== d);
   }
 
   /** Put the DOS ROM in every drive of that model. */

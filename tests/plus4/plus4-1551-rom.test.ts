@@ -235,6 +235,15 @@ describe.skipIf(!haveRoms || !dos['1541'])('Plus/4 with a 1551 beside a serial d
     runUntil(m, loaded);
   });
 
+  it('has two serial drives share the bus under a 1551', { timeout: 300_000 }, () => {
+    // Both serial drives answer ATN on the same lines, so each has to let go for
+    // the other to be heard; device 10 is a number no 1551 can have.
+    const m = booted(['1551', '1541', '1541'], [hello(), bigDisk(), d64WithFiles([], 'TENTH', '10')]);
+    expect(directory(m, 10)).toContain('"TENTH           " 10 2A');
+    expect(directory(m, 9)).toContain('"SERIAL          " 41 2A');
+    expect(directory(m, 8)).toContain('"HELLO"');
+  });
+
   it('works the serial drive alone as before', { timeout: 120_000 }, () => {
     const m = booted(['1541'], [hello()]);
     expect(directory(m)).toContain('"HELLO"');

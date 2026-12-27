@@ -50,6 +50,7 @@ export abstract class GcrDrive implements CbmDriveUnit {
   abstract rom: Uint8Array;
   hasRom = false;
   unit = 0;
+  peers: readonly CbmDriveUnit[] = [];
 
   disk: C64Disk | null = null;
   /** The file the disk came from, for the Drives pane and for saving. */

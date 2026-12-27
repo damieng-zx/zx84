@@ -182,6 +182,12 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/jupiter-ace/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  nc100: {
+    HardwareSection: lazy(() =>
+      import('@/machines/nc100/ui/hardware-section.tsx').then(m => ({ default: m.Nc100HardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/nc100/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   pcw: {
     HardwareSection: lazy(() =>
       import('@/machines/pcw/ui/hardware-section.tsx').then(m => ({ default: m.PcwHardwareSection }))),
@@ -189,8 +195,6 @@ const CONTRIBUTIONS = {
       import('@/machines/pcw/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
   bbc: {
-    HardwareSection: lazy(() =>
-      import('@/machines/bbc/ui/hardware-section.tsx').then(m => ({ default: m.BbcHardwareSection }))),
     Peripherals: () => import('@/machines/bbc/ui/add-ons.tsx').then(m => m.bbcAddOnUi),
     Keyboard: lazy(() =>
       import('@/machines/bbc/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),

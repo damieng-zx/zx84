@@ -59,7 +59,7 @@ const BBC_B_UI: MachineUiCapabilities = {
   tapeSound: false,
   tapeExtensions: ACORN_TAPE_EXTENSIONS,
   // 'tape-tap' downloads whatever the OS has SAVEd to the cassette port (.uef).
-  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin', 'printer-txt'],
+  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
   zipPolicy: 'media',
   persistMedia: true,
   bootDisk: false,
@@ -69,12 +69,10 @@ const BBC_B_UI: MachineUiCapabilities = {
   memoryMappedIo: true,
 };
 
-/** The Model A leaves the User VIA (printer and user ports) and the analogue
- *  port unfitted, so it offers no printer capture and no joystick. */
+/** The Model A leaves the analogue port unfitted, so it offers no joystick. */
 const BBC_A_UI: MachineUiCapabilities = {
   ...BBC_B_UI,
   joystick: false,
-  saveMenu: BBC_B_UI.saveMenu.filter(item => item !== 'printer-txt'),
 };
 
 export function bbcDescriptor(

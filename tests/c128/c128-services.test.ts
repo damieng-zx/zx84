@@ -206,11 +206,15 @@ describe('C128 control ports', () => {
     const m = new C128Machine(null);
     m.reset();
     m.services.input.joystick!.press('fire', true, 'c128-port2', 0);
+    m.syncInput();
     expect(m.cia1.portAIn!(0xFF) & 0x10).toBe(0);
     m.services.input.joystick!.press('up', true, 'c128-port1', 1);
+    m.syncInput();
     expect(m.cia1.portBIn!(0xFF) & 0x01).toBe(0);
     m.services.input.releaseAll();
+    m.syncInput();
     expect(m.cia1.portAIn!(0xFF) & 0x1F).toBe(0x1F);
+    m.syncInput();
     expect(m.cia1.portBIn!(0xFF) & 0x1F).toBe(0x1F);
   });
 
@@ -220,6 +224,7 @@ describe('C128 control ports', () => {
     const mice = m.services.input.mice!;
     mice.setMode('c128-1351-port1');
     mice.button(0, true, 'c128-1351-port1');
+    m.syncInput();
     expect(m.cia1.portBIn!(0xFF) & 0x10, 'left button is fire').toBe(0);
     mice.button(0, false, 'c128-1351-port1');
     m.cia1.write(2, 0xFF);                              // port A all outputs

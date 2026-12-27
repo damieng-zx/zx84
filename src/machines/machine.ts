@@ -15,6 +15,7 @@
  *    declares them.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import type { EqualizerSettings } from '@/equalizer.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
@@ -28,7 +29,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -101,6 +102,18 @@ export interface AudioChannel {
   readonly chip: boolean;
 }
 
+/** The notes a machine's sound channels have played, frame by frame. */
+export interface NoteHistory {
+  /** The channels, in order. Empty where no sound chip can tell its notes. */
+  readonly names: readonly string[];
+  /** Frames taken down since these channels were first heard. */
+  readonly frames: number;
+  /** How many of them are still kept. */
+  readonly length: number;
+  /** The notes of `age` frames ago, 0 being the last one run. */
+  at(age: number): ChannelNotes;
+}
+
 export interface Machine {
   readonly kind: MachineKind;
   readonly model: MachineModel;
@@ -123,6 +136,13 @@ export interface Machine {
    *  machine or browser cannot. The same array until they change, as when a
    *  sound cartridge goes in. */
   readonly audioChannels: readonly AudioChannel[];
+  /** Whether a sound chip can tell what notes it is playing. False until sound
+   *  has been made, and changes as sound hardware is fitted and removed. */
+  readonly tellsNotes: boolean;
+  /** Take down the notes the sound chip plays as each frame is run, or stop. */
+  followNotes(on: boolean): void;
+  /** What has been taken down; null while the notes are not followed. */
+  readonly noteHistory: NoteHistory | null;
 
   /** RGBA frame buffer the machine renders into. */
   readonly pixels: Uint8Array;
@@ -169,6 +189,10 @@ export interface Machine {
    *  gives. Call it after `applySettings`: pixels are only made as a frame
    *  runs, and a paused machine runs none. Returns whether they changed. */
   refreshColors(): boolean;
+  /** Told whether the monitor chosen is a flat panel rather than a tube. Only a
+   *  machine whose colours are those of its own screen has any use for it.
+   *  Returns whether its colours changed; `refreshColors` then shows them. */
+  setFlatPanel?(on: boolean): boolean;
   /** Run one frame (headless / test harness). */
   tick(): void;
   /** Run up to maxFrames, stopping early on a breakpoint/watchpoint hit. */
@@ -244,6 +268,11 @@ export interface Machine {
   /** Peripheral-ROM overlays applied AFTER reset, on machine build only (the CPC
    *  ParaDOS overlay needs the firmware ROM set already in place). */
   bootRoms?(view: SettingsView): AuxRomRequest[];
+  /** Reload non-volatile state the machine keeps through the host
+   *  (battery-backed RAM, a memory card). The shell awaits it after the host is
+   *  attached and before the system ROM is installed and the machine reset, so
+   *  the firmware starts on what the battery held. */
+  restorePersisted?(): Promise<void>;
   /** Arm the software library's one-click auto-boot trap: fire the loader once
    *  the freshly-reset ROM reaches its menu/editor key-wait loop. The machine
    *  owns the trap address(es) for its own ROM family — or, for 'disk', its own
@@ -750,8 +779,10 @@ export interface MachineHost {
    *  .sna for a different CPC). Resolves false if the host declines. The
    *  current machine instance is destroyed on success — treat as terminal. */
   requestModel(model: MachineModel, reason: string): Promise<boolean>;
-  /** Persist (data) or clear (null) a piece of mounted media under a
-   *  machine-chosen key, so a reload can restore it. */
+  /** Persist (data) or clear (null) a piece of non-volatile state — mounted
+   *  media, battery-backed RAM — under a machine-chosen key, so a reload can
+   *  restore it with {@link restoreMedia}. The key is the machine's own; the
+   *  shell never interprets it. Headless hosts may ignore it. */
   persistMedia(kind: string, data: Uint8Array | null, name: string): void;
   /** Record a boolean hardware option the machine itself changed (a snapshot
    *  that carries the board revision), so the panes and the next session agree
@@ -763,6 +794,9 @@ export interface MachineHost {
   /** Reflect a snapshot's fitted drive count in the host's per-family
    *  drive menu. The machine has already installed the controllers. */
   setDriveCount?(count: number): void;
+  /** Read back what {@link persistMedia} stored under `kind`, or null. Absent
+   *  on a host that does not persist (a machine then starts with nothing). */
+  restoreMedia?(kind: string): Promise<{ data: Uint8Array; name: string } | null>;
   /** The operator's EPROM box: persistence + rebuild ops backing RomService.
    *  Provided by the shell (rom-manager + model switch); absent headless. */
   roms?: RomHostOps;
@@ -970,17 +1004,6 @@ export interface TapeService {
    *  for the Save menu's 'tape-tap' entry, or null when it has saved nothing.
    *  Omitted by machines that do not record what they save. */
   recordedBytes?(): { data: Uint8Array; filename: string } | null;
-}
-
-/** A printer port whose output the machine keeps, for the Save menu's
- *  Hardware-pane controls; the Save menu's 'printer-txt' entry reads the same
- *  text through `printerExport`. */
-export interface PrinterCaptureService {
-  /** Everything printed since the last reset of the capture, as UTF-8 text,
-   *  or null when nothing has been printed. */
-  capturedText(): { data: Uint8Array; filename: string } | null;
-  /** Throw the captured output away (a fresh sheet of paper). */
-  clearCapture(): void;
 }
 
 export interface DriveDescriptor {
@@ -1585,8 +1608,6 @@ export interface MachineServices {
   /** On-demand read-only views of machine state (BASIC listings, memory map).
    *  Absent on a machine with nothing to report; hosts then hide the panes. */
   readonly inspect?: MachineInspection;
-  /** The machine's printer port, where it has one that keeps its output. */
-  readonly printer?: PrinterCaptureService | null;
 }
 
 /**

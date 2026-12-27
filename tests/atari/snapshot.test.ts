@@ -214,6 +214,31 @@ describe('Atari snapshot service', () => {
     }
   });
 
+  it('restores a jammed CPU jammed, and frees one from a file older than jams', async () => {
+    const src = plain();
+    const dst = plain();
+    try {
+      src.memory.writeByte(0x2000, 0x02); // JAM
+      src.cpu.pc = 0x2000;
+      src.tick();
+      const file = await src.services.snapshots.save('.a8state');
+      expect((await dst.services.snapshots.apply(file, 'x.a8state')).ok).toBe(true);
+      expect(dst.cpu.jammed).toBe(true);
+      const t = dst.cpu.tStates;
+      dst.tick();
+      expect(dst.cpu.pc).toBe(0x2000);
+      expect(dst.cpu.tStates).toBeGreaterThan(t);
+
+      const old = new Uint8Array(readFileSync(resolve(__dirname, 'fixtures/legacy-v1.a8state')));
+      expect((await dst.services.snapshots.apply(old, 'legacy-v1.a8state')).ok).toBe(true);
+      expect(dst.cpu.jammed).toBe(false);
+      expect(dst.cpu.nmiLatched).toBe(false);
+    } finally {
+      src.destroy();
+      dst.destroy();
+    }
+  });
+
   it('rolls back a state the machine refuses part-way instead of resetting', async () => {
     const src = plain();
     const dst = plain();

@@ -136,7 +136,7 @@ export const SETTINGS = {
   'analyzer-gain': { def: '1', pane: 'analyzer', kind: 'number' },
 
   // ── equalizer
-  'eq-enabled': { def: 'on', pane: 'equalizer', kind: 'bool' },
+  'eq-enabled': { def: 'off', pane: 'equalizer', kind: 'bool' },
   'eq-preamp': { def: '0', pane: 'equalizer', kind: 'number' },
   'eq-bands': { def: '0,0,0,0,0,0,0,0,0,0', pane: 'equalizer', kind: 'string' },
   'eq-swap': { def: 'off', pane: 'equalizer', kind: 'bool' },

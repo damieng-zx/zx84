@@ -13,6 +13,7 @@ import type { ChannelTap } from '@/cores/channel-tap.ts';
 import type { AudioChannel } from '@/machines/machine.ts';
 import { ChannelLanes, listChannels } from '@/machines/shared/channel-lanes.ts';
 import { DcBlocker } from '@/machines/shared/dc-blocker.ts';
+import type { NoteLog } from '@/machines/shared/note-log.ts';
 
 export interface StereoAudioSource {
   generateSampleStereo(): { left: number; right: number };
@@ -119,6 +120,12 @@ export class AudioMixer {
   private heardChip: ChannelTap | null = null;
   private heardExtra: ChannelTap | null = null;
   private listed: { chip: ChannelTap | null; extra: ChannelTap | null; dac: boolean; speaker: boolean; list: readonly AudioChannel[] } | null = null;
+
+  /** Whether any source last mixed can tell what notes it is playing. */
+  get tellsNotes(): boolean { return !!(this.heardChip?.notes || this.heardExtra?.notes); }
+
+  /** Take down the notes the sources last mixed are playing. */
+  logNotes(log: NoteLog): void { log.record(this.heardChip, this.heardExtra); }
 
   /** Every channel being mixed, whether kept apart or not. The same array until
    *  the sources change. */

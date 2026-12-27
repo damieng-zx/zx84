@@ -14,9 +14,9 @@ import type { BbcKeyboardController, BbcLed } from './keyboard-common.tsx';
 import { BBC_LED_BOX, BBC_SCENE, placeBbcKeys, type PlacedBbcKey } from './scene-geometry.ts';
 
 const LEDS: readonly { id: BbcLed; label: string }[] = [
-  { id: 'motor', label: 'CASSETTE MOTOR' },
-  { id: 'caps', label: 'CAPS LOCK' },
-  { id: 'shift', label: 'SHIFT LOCK' },
+  { id: 'motor', label: 'cassette motor' },
+  { id: 'caps', label: 'caps lock' },
+  { id: 'shift', label: 'shift lock' },
 ];
 
 /** The three indicator lamps beside the space bar. */

@@ -673,7 +673,7 @@ describe('Electron memory timing', () => {
   });
 
   it('halts a RAM access in modes 0-3 while the ULA is fetching the line, until 80 cycles in', () => {
-    const m = machine([0xAD, 0x00, 0x02, 0xEA]);
+    const m = machine([0xAD, 0x00, 0x02, 0xEA, 0x4C, 0x00, 0xC0]); // LDA $0200 ; NOP ; JMP $C000
     // Start of the first picture line: the CPU is at cycle 0 of a fetching line.
     m.tick();                                                // reach a steady state, then time one instruction
     const cpu = m.cpu;

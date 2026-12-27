@@ -9,7 +9,7 @@ import { CLOCK, FRAME } from './asic.ts';
 const MASTER = CLOCK * 4;
 
 export class SamSound implements StereoAudioSource {
-  readonly saa = new SAA1099();
+  readonly saa = new SAA1099(MASTER / 3);
   readonly channels = this.saa.channels;
   active = false;
   private rate = 0;
