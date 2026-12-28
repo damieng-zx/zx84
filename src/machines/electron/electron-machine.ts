@@ -17,20 +17,20 @@
  */
 
 import type { HardwareColors } from '@/display/recolor.ts';
-import { M6502 } from '@/cores/m6502.ts';
-import { Audio } from '@/audio.ts';
-import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { CassetteDrive } from '@/machines/shared/cassette-drive.ts';
-import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
+import {
+  AcornMachineBase, acornRomRequest, VIDEO_HIGH, VIDEO_LOW,
+} from '@/machines/shared/acorn/acorn-machine.ts';
+import type { AcornTextLayout } from '@/machines/shared/acorn/text-layout.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { electronChips } from './chip-dump.ts';
-import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
+import type { BeamInfo } from '@/debug/beam-log.ts';
 import { accessTime } from '@/debug/m6502/bus-cycles.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
-  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
+  AuxRomRequest, Machine, MachineDescriptor, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
+import { trimmedText } from '@/ocr/acorn-bitmap.ts';
 import type { OcrResult } from '@/ocr/ocr.ts';
 import {
   ocrElectronBitmap, findElectronFont, ELECTRON_MODE_COLS, ELECTRON_MODE_ROWS,
@@ -43,15 +43,13 @@ import {
 } from './electron-ula.ts';
 import { wireElectronIo } from './electron-io.ts';
 import { ElectronPlus1, PLUS1_ROM_PAGE, CART_PAGES } from './peripherals/plus1.ts';
-import { AnalogSticks, axisToRange } from '@/machines/shared/analog-stick.ts';
 import { ADFS_SECTORS_PER_TRACK } from '@/media/floppy/adfs.ts';
 import { SSD_SECTORS_PER_TRACK } from '@/media/floppy/ssd.ts';
-import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { DFS_ROM_PAGE, ElectronPlus3, PLUS3_ROM_PAGE } from './peripherals/plus3.ts';
 import { electronDescriptor } from './descriptor.ts';
 import { createElectronServices, type ElectronServices } from './services/index.ts';
 import {
-  ELECTRON_ACTIVE_WIDTH, ELECTRON_BORDER_LEFT, ELECTRON_BORDER_TOP, ELECTRON_CPU_CLOCK,
+  ELECTRON_ACTIVE_WIDTH, ELECTRON_BORDER_LEFT, ELECTRON_BORDER_TOP,
   ELECTRON_CYCLES_PER_LINE, ELECTRON_FETCH_CYCLES, ELECTRON_LINES_PER_FRAME,
   ELECTRON_SCREEN_HEIGHT, ELECTRON_SCREEN_WIDTH, ELECTRON_TSTATES_PER_FRAME,
 } from './constants.ts';
@@ -61,20 +59,12 @@ import { crc32, type StateReader, type StateWriter } from '@/machines/shared/sta
  *  line equal to the mode's last displayed line (250 or 256). */
 const PICTURE_LINES = 256;
 const RTC_LINE = 100;
-/** How long a SHIFT+BREAK holds SHIFT: the OS samples it early in its reset
- *  sequence; half a second covers it with margin, like a real key press. */
-const BOOT_SHIFT_FRAMES = 25;
-
 /** What each accuracy means for reading a beam position against the picture. */
 const VIDEO_NOTES: Readonly<Record<'high' | 'mid' | 'low', string>> = {
   high: 'At High accuracy the picture is drawn as the beam goes (8 pixels a cycle, to within a couple of cycles), so a palette, mode or screen-memory write shows from the pixel the beam had reached',
   mid: 'At Mid accuracy each scanline is drawn whole when the beam reaches its end, with the state as it is then',
   low: 'At Low accuracy the picture is drawn at the end of the frame, so a mid-frame mode or palette change shows for the whole frame',
 };
-/** How the frame in progress is drawn (see `videoAccuracy`). */
-const VIDEO_LOW = 0;
-const VIDEO_MID = 1;
-const VIDEO_HIGH = 2;
 /** Pixels of the 640-wide picture the beam draws in a CPU cycle (the 80-cycle
  *  display fetch window spans the line). */
 const PIXELS_PER_CYCLE = 8;
@@ -82,21 +72,14 @@ const PIXELS_PER_CYCLE = 8;
 /** The Electron has no sound chip to feed: the ULA's beeper goes through the mixer. */
 const NO_CHIP = { setSampleRate(): void {} };
 
-export class ElectronMachine extends M6502MachineBase implements Machine {
+export class ElectronMachine extends AcornMachineBase implements Machine {
   readonly kind: MachineKind = 'electron';
   readonly model: ElectronModel;
-  host: MachineHost | null = null;
   readonly services: ElectronServices;
 
-  readonly cpu = new M6502();
   readonly memory = new ElectronMemory();
   readonly keyboard = new ElectronKeyboard();
-  /** Cassette deck, tone decoder and recorder, wired to the ULA. */
-  readonly cassette = new CassetteDrive(ELECTRON_CPU_CLOCK);
   readonly ula = new ElectronUla(this.cassette);
-  readonly mixer = new AudioMixer(ELECTRON_CPU_CLOCK);
-  readonly audio = new Audio();
-  display: IScreenRenderer | null;
 
   /** Frame buffer, one RGBA pixel per ULA pixel across a 640-pixel line. */
   readonly pixels = new Uint8Array(ELECTRON_SCREEN_WIDTH * ELECTRON_SCREEN_HEIGHT * 4);
@@ -112,44 +95,38 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
   readonly plus3 = new ElectronPlus3((asserted) => { if (asserted) this.cpu.nmi(); });
   plus1Fitted = false;
   plus3Fitted = false;
-  /** The two joysticks on the Plus 1's analogue port, as the host drives them. */
-  readonly sticks = new AnalogSticks(2);
-  /** How many of the Plus 3's two drives are fitted (1 or 2), from the Drives pane. */
-  driveCount = 2;
   /** The Plus 3's drives run the ACP 1770 DFS (Acorn DFS discs) instead of ADFS. */
   dfsFitted = false;
   /** Name of the cartridge in the Plus 1's front slot, '' when empty. */
   cartridgeName = '';
-  /** Frames left holding SHIFT for a SHIFT+BREAK boot of a disc or cartridge. */
-  private bootShiftFrames = 0;
   private discAccum = 0;
 
-  /** Run flat out while the tape is being read ('tape-turbo-load'). */
-  private tapeTurboEnabled = true;
   /** Nominal start cycle of the current scanline, for the display-fetch halt. */
   private lineStart = 0;
   /** The ULA is fetching display bytes on this line (modes 0-3, picture lines). */
   private fetchLine = false;
-  /** The next line of the frame in progress to run (it carries over a stop). */
-  private fLine = 0;
   /** The start of line `fLine` (its interrupts and fetch window) is done, so
    *  a frame resumed part-way through the line does not repeat it. */
   private lineLive = false;
   private prevSound = 0;
 
+  /** The Plus 3 while one is fitted. */
+  get disc(): ElectronPlus3 | null { return this.plus3Fitted ? this.plus3 : null; }
+
+  protected readonly shiftCell = [13, 3] as const;
+  protected get stickInputs() { return { channels: this.plus1.adc, max: 0xFF }; }
+  protected setFire(player: number, pressed: boolean): void { this.plus1.fire[player] = pressed; }
+  protected get physicalColours(): Uint32Array { return this.ula.colours; }
   protected get audioChip(): { setSampleRate(rate: number): void } { return NO_CHIP; }
 
   get descriptor(): MachineDescriptor { return electronDescriptor(this.model); }
   get frameWidth(): number { return ELECTRON_SCREEN_WIDTH; }
   get frameHeight(): number { return ELECTRON_SCREEN_HEIGHT; }
   get tStatesPerFrame(): number { return ELECTRON_TSTATES_PER_FRAME; }
-  get cpuClockHz(): number { return ELECTRON_CPU_CLOCK; }
 
   constructor(model: ElectronModel, display?: IScreenRenderer | null) {
-    super();
+    super(display);
     this.model = model;
-    this.display = display ?? null;
-    this.cpu.onInterrupt = (vector) => this.noteInterrupt(this.cpu.pc, vector === 0xFFFA);
     this.cpu.read = (addr) => {
       this.contend(addr);
       const value = this.memory.readByte(addr);
@@ -175,8 +152,6 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
     this.ula.clear(this.pixels32);
   }
 
-  attachHost(host: MachineHost): void { this.host = host; }
-
   loadROM(data: Uint8Array): void {
     this.memory.loadRom(data);
     this.setStatus(`Electron ROM loaded (${Math.min(data.length, 0x8000)} bytes)`);
@@ -190,46 +165,28 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
   /** Fit or remove the expansions and return the ROM loads they need. The ROMs
    *  are fitted at build time, so toggling a peripheral rebuilds the machine. */
   prepare(view: SettingsView): AuxRomRequest[] {
-    this.setDriveCount(resolveDriveCount(view, 'electron', 2));
     this.setExpansions(
       view.get('electron-plus1', false), view.get('electron-plus3', false), view.get('electron-dfs', false),
     );
-    restoreWriteProtect(this.services.disks, view, 2);
+    this.prepareDrives(view);
     const requests: AuxRomRequest[] = [];
     if (this.plus1Fitted) {
-      requests.push({
-        cacheKey: 'electron-plus1-100',
-        source: 'electron/plus1.rom',
-        fetchingMsg: 'Fetching Electron Plus 1 ROM…',
-        loadedMsg: (bytes) => `Electron Plus 1 ROM loaded (${bytes} bytes)`,
-        failMsg: 'Failed to load the Electron Plus 1 ROM',
-        failId: 'electron-plus1',
+      requests.push(acornRomRequest({
+        cacheKey: 'electron-plus1-100', source: 'electron/plus1.rom',
+        name: 'Electron Plus 1', failId: 'electron-plus1',
         apply: (data) => this.installPlus1Rom(data),
-        awaitLoad: true,
-      });
+      }));
     }
-    if (this.plus3Fitted && this.dfsFitted) {
-      requests.push({
-        cacheKey: 'electron-plus3-acpdfs200',
-        source: 'electron/dfs.rom',
-        fetchingMsg: 'Fetching Electron ACP 1770 DFS ROM…',
-        loadedMsg: (bytes) => `Electron ACP 1770 DFS ROM loaded (${bytes} bytes)`,
-        failMsg: 'Failed to load the Electron ACP 1770 DFS ROM',
-        failId: 'electron-dfs',
+    if (this.plus3Fitted) {
+      requests.push(acornRomRequest(this.dfsFitted ? {
+        cacheKey: 'electron-plus3-acpdfs200', source: 'electron/dfs.rom',
+        name: 'Electron ACP 1770 DFS', failId: 'electron-dfs',
         apply: (data) => this.installDfsRom(data),
-        awaitLoad: true,
-      });
-    } else if (this.plus3Fitted) {
-      requests.push({
-        cacheKey: 'electron-plus3-adfs100',
-        source: 'electron/plus3.rom',
-        fetchingMsg: 'Fetching Electron Plus 3 ADFS ROM…',
-        loadedMsg: (bytes) => `Electron Plus 3 ADFS ROM loaded (${bytes} bytes)`,
-        failMsg: 'Failed to load the Electron Plus 3 ADFS ROM',
-        failId: 'electron-plus3',
+      } : {
+        cacheKey: 'electron-plus3-adfs100', source: 'electron/plus3.rom',
+        name: 'Electron Plus 3 ADFS', failId: 'electron-plus3',
         apply: (data) => this.installPlus3Rom(data),
-        awaitLoad: true,
-      });
+      }));
     }
     return requests;
   }
@@ -259,35 +216,6 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
     }
   }
 
-  /** A joystick direction or fire button on the Plus 1's analogue port.
-   *  Directions are full deflection. */
-  joystickPress(dir: string, pressed: boolean, player: number): void {
-    if (player !== 0 && player !== 1) return;
-    if (dir === 'fire') { this.plus1.fire[player] = pressed; return; }
-    if (this.sticks.press(dir, pressed, player)) this.updateStickInputs(player);
-  }
-
-  /** A gamepad's proportional axis (-1 left/up … +1 right/down). */
-  joystickAnalog(axis: 'x' | 'y', value: number, player: number): void {
-    if (player !== 0 && player !== 1) return;
-    this.sticks.analog(axis, value, player);
-    this.updateStickInputs(player);
-  }
-
-  releaseJoysticks(): void {
-    this.sticks.reset();
-    this.plus1.fire[0] = this.plus1.fire[1] = false;
-    this.updateStickInputs(0);
-    this.updateStickInputs(1);
-  }
-
-  /** Joystick `player` onto ADC channels 2p (X) and 2p+1 (Y); the sticks read
-   *  255 at full left and full up, as on the BBC Micro. */
-  private updateStickInputs(player: number): void {
-    this.plus1.adc[player * 2] = axisToRange(this.sticks.x(player), 0xFF, true);
-    this.plus1.adc[player * 2 + 1] = axisToRange(this.sticks.y(player), 0xFF, true);
-  }
-
   installPlus1Rom(data: Uint8Array): void { this.memory.setExpansionRom(PLUS1_ROM_PAGE, data); }
   installPlus3Rom(data: Uint8Array): void { this.memory.setExpansionRom(PLUS3_ROM_PAGE, data); }
   installDfsRom(data: Uint8Array): void { this.memory.setExpansionRom(DFS_ROM_PAGE, data); }
@@ -307,43 +235,12 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
     this.cartridgeName = '';
   }
 
-  /** SHIFT+BREAK: reset and hold SHIFT while the OS starts, so a disc's !BOOT or
-   *  a cartridge runs. Safe while running: it only touches the hardware between
-   *  frames. */
-  bootWithShift(): void {
-    this.resetHardware(false);
-    this.keyboard.setCell(13, 3, true);
-    this.bootShiftFrames = BOOT_SHIFT_FRAMES;
-    this.setStatus('SHIFT+BREAK');
-  }
-
   applySettings(view: SettingsView): void {
-    this.audio.setVolume(view.get('volume', 70) / 100);
+    this.applyShared(view);
     this.ula.paletteMode = view.get<'pal' | 'measured'>('bbc-color-map', 'pal');
-    this.tapeTurboEnabled = view.get('tape-turbo-load', true);
-    this.videoAccuracy = view.get<'high' | 'mid' | 'low'>('scanline-accuracy', 'high');
-  }
-
-  /** The border is always black and fully rendered; the setting crops it:
-   *  Normal shows it all, Small half, None just the 640×256 picture. */
-  setBorderSize(mode: BorderMode): void {
-    const frac = mode === 2 ? 1 : mode === 1 ? 0.5 : 0;
-    const cropX = Math.round(ELECTRON_BORDER_LEFT * (1 - frac));
-    const cropY = Math.round(ELECTRON_BORDER_TOP * (1 - frac));
-    this.display?.setViewport(
-      cropX, cropY, ELECTRON_SCREEN_WIDTH - cropX * 2, ELECTRON_SCREEN_HEIGHT - cropY * 2,
-    );
   }
 
   // ── Reset ────────────────────────────────────────────────────────────────
-
-  /** Power-on: the ULA flags a cold start so the OS clears memory and shows its banner. */
-  reset(): void {
-    this.stop();
-    this.resetHardware(true);
-    this.resetFrameCount();
-    this.setStatus('Reset');
-  }
 
   /** The BREAK key: reset the CPU and ULA modes but leave RAM, and the ULA's
    *  power-on flag, alone so the OS recognises a warm start. Safe while running. */
@@ -352,37 +249,26 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
     this.setStatus('BREAK');
   }
 
-  private resetHardware(power: boolean): void {
-    this.refreshResumed = false;
+  /** With `power`, the ULA flags a cold start so the OS clears memory and shows
+   *  its banner. */
+  protected resetHardware(power: boolean): void {
+    this.resetShared();
     this.memory.reset();
     if (power) this.ula.reset(); else this.ula.breakReset();
-    this.cassette.reset();
     this.plus1.reset();
     this.plus3.reset();
     this.discAccum = 0;
-    this.bootShiftFrames = 0;
     this.keyboard.reset();
     this.keyboard.capsLock = false;
-    this.cpu.reset();
-    // The clock restarts, so a frame a stop left open cannot be carried on.
-    // BREAK keeps counting frames so a log that spans it stays in order.
-    this.midFrame = false;
-    this.fLine = 0;
     this.lineLive = false;
-    this.clearInterrupts();
     this.lineStart = this.cpu.tStates;
     this.fetchLine = false;
     this.activity.beeperToggles = 0;
     this.prevSound = 0;
-    this.mixer.reset();
-    this.audio.reset();
     this.ula.clear(this.pixels32);
-    this.needsDisplay = true;
   }
 
   get hardwareColors(): HardwareColors | undefined { return this.ula.hardwareColors; }
-  protected framePixels(): Uint8Array { return this.pixels; }
-  protected inTurbo(): boolean { return this.turbo || this.cassette.turboActive; }
 
   // ── Memory timing ────────────────────────────────────────────────────────
 
@@ -409,7 +295,6 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
   /** Frame line 0 is the first line of the 256-line picture; the RTC
    *  interrupt is raised at the start of line 100 and display end at the
    *  start of line 250 or 256. Each line is drawn when the CPU reaches its end. */
-  beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: ELECTRON_CYCLES_PER_LINE,
@@ -424,16 +309,7 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
     return addr >= 0xFC00 && addr < 0xFF00 ? -1 : this.memory.peekByte(addr);
   }
 
-  // ── Video accuracy ───────────────────────────────────────────────────────
-
-  /** The Display pane's accuracy: 'high' draws as the beam goes, 'mid' a
-   *  scanline at a time as the beam reaches its end, 'low' the whole frame at
-   *  its end (the fastest, but a mode or palette change mid-frame shows
-   *  everywhere). */
-  videoAccuracy: 'high' | 'mid' | 'low' = 'high';
-  /** The accuracy the frame in progress is drawn at (VIDEO_*), fixed when it
-   *  starts; turbo draws at Low. */
-  private frameVideo = VIDEO_MID;
+  // ── Frame ────────────────────────────────────────────────────────────────
 
   /** Draw the scanline in progress up to where the beam is for a write the CPU
    *  is making to `addr` now (the 6502 core calls its bus before it counts the
@@ -448,7 +324,22 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
     }
   }
 
-  // ── Frame ────────────────────────────────────────────────────────────────
+  protected execCpu(): void { this.cpu.step(); }
+
+  /** Run the cassette, the ULA and the disc interface for the CPU cycles just
+   *  executed and put the ULA's interrupt line on the CPU. */
+  protected tickChips(elapsed: number): void {
+    const now = this.cpu.tStates;
+    this.cassette.step(elapsed, now);
+    this.ula.tick(elapsed, now);
+    if (this.plus3Fitted) {
+      this.discAccum += elapsed;
+      const disc = this.discAccum >> 1;                   // 1 MHz disc clock
+      this.discAccum &= 1;
+      if (disc > 0) this.plus3.tick(disc);
+    }
+    this.cpu.setIRQ(this.ula.irq);
+  }
 
   protected runFrame(): void {
     const skipAudio = this.speedMultiplier !== 1 || this.cassette.turboActive;
@@ -460,8 +351,7 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
       ula.startFrame();
       this.fLine = 0;
       this.lineLive = false;
-      this.frameVideo = this.inTurbo() ? VIDEO_LOW
-        : this.videoAccuracy === 'high' ? VIDEO_HIGH : this.videoAccuracy === 'mid' ? VIDEO_MID : VIDEO_LOW;
+      this.frameVideo = this.chosenVideo();
     }
     this.memWatchHit = null;
 
@@ -481,26 +371,13 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
       }
 
       while (cpu.tStates < lineEnd) {
-        if (this.checkStops(cpu.pc)) {
-          // The frame stays open; the next call carries on in this line.
-          this.midFrame = true;
-          this.needsDisplay = true;
-          return;
-        }
+        if (this.checkStops(cpu.pc)) { this.leaveFrameOpen(); return; }
         const before = cpu.tStates;
         this.beforeInsn(cpu.pc);
         cpu.step();
         const stopped = this.afterInsn();
         const elapsed = cpu.tStates - before;
-        const now = cpu.tStates;
-        this.cassette.step(elapsed, now);
-        ula.tick(elapsed, now);
-        if (this.plus3Fitted) {
-          this.discAccum += elapsed;
-          const disc = this.discAccum >> 1;               // 1 MHz disc clock
-          if (disc > 0) { this.discAccum &= 1; this.plus3.tick(disc); }
-        }
-        cpu.setIRQ(ula.irq);
+        this.tickChips(elapsed);
         if (!skipAudio) {
           this.mixer.accumulate(ula.soundLevel, elapsed);
           this.mixer.generateSamples(this.audio, null, false);
@@ -511,11 +388,7 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
         }
         // Stop on the instruction that tripped a memory watchpoint, with the
         // frame open.
-        if (stopped) {
-          this.midFrame = true;
-          this.needsDisplay = true;
-          return;
-        }
+        if (stopped) { this.leaveFrameOpen(); return; }
       }
       this.lineLive = false;
       // Mid and High draw the line (what High has not drawn already) as it
@@ -527,12 +400,7 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
     }
     if (this.frameVideo === VIDEO_LOW) ula.renderFrame(this.memory.ram, this.pixels32, ELECTRON_BORDER_TOP);
 
-    this.cassette.frameTick(this.tapeTurboEnabled);
-    if (this.plus3Fitted) this.plus3.tickFrame();
-    if (this.bootShiftFrames > 0 && --this.bootShiftFrames === 0) {
-      this.keyboard.setCell(13, 3, false);
-    }
-    this.needsDisplay = true;
+    this.finishFrame();
   }
 
   /** What the Plus 1's printer port has been sent, for the Save menu's printer
@@ -553,10 +421,7 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
   // ── Text recognition ─────────────────────────────────────────────────────
 
   /** Where the current mode's character grid sits in the frame buffer. */
-  textLayout(): {
-    cols: number; rows: number; x: number; y: number;
-    cellW: number; cellH: number; glyphH: number;
-  } {
+  textLayout(): AcornTextLayout {
     const mode = this.ula.dispMode;
     const cols = ELECTRON_MODE_COLS[mode];
     const rows = ELECTRON_MODE_ROWS[mode];
@@ -586,42 +451,13 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
 
   /** Screen text for the MCP `ocr` tool, read by matching the OS font. */
   ocrScreenForMcp(_mode?: string): string {
-    const rows = ocrElectronBitmap(this.ocrInput()).text.split('\n').map(r => r.replace(/\s+$/, ''));
-    while (rows.length > 0 && rows[rows.length - 1] === '') rows.pop();
-    return rows.join('\n');
+    return trimmedText(ocrElectronBitmap(this.ocrInput()).text);
   }
 
   /** Styled OCR (text + coloured HTML + match mask + paper) for the TEXT overlay. */
   ocrScreenStyled(): OcrResult { return ocrElectronBitmap(this.ocrInput()); }
 
-  /** Blank the matched character cells to their paper colour so the crisp
-   *  overlay glyphs replace the bitmap underneath. */
-  blankCells(mask: boolean[], cols: number, rows: number, paper?: number[]): void {
-    const g = this.textLayout();
-    const colours = this.ula.colours;
-    const w = ELECTRON_SCREEN_WIDTH;
-    const cw = Math.round(g.cellW);
-    for (let row = 0; row < rows; row++) {
-      const y0 = g.y + row * g.cellH;
-      for (let col = 0; col < cols; col++) {
-        if (!mask[row * cols + col]) continue;
-        const x0 = g.x + Math.round(col * g.cellW);
-        const fill = colours[(paper ? paper[row * cols + col] : 0) & 7];
-        for (let y = 0; y < g.glyphH; y++) {
-          const base = (y0 + y) * w + x0;
-          this.pixels32.fill(fill, base, base + cw);
-        }
-      }
-    }
-  }
-
   // ── Snapshots (.elkstate; see shared/native-state.ts for the container) ──
-
-  /** Set when a state without its media (the browser-refresh copy) has been
-   *  restored: the shell then remounts the persisted discs, and that must not
-   *  SHIFT+BREAK or move the heads (see the media service). Cleared by any
-   *  reset. */
-  refreshResumed = false;
 
   /** CRC-32s of the BASIC and OS ROMs and of what each of the sixteen paged
    *  windows holds besides a cartridge (which is in the state itself; an
@@ -680,11 +516,7 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
       this.sticks.saveState(w);
       this.plus1.saveBusy(w);
     });
-    // The discs go before the controller, whose transfer in flight points into them.
-    w.section('MEDA', () => {
-      w.bool(withMedia);
-      if (withMedia) this.services.disks.saveState(w);
-    });
+    this.saveMedia(w, withMedia);
     w.section('PLS3', () => this.plus3.saveState(w));
   }
 
@@ -701,14 +533,10 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
       if (plus1 !== this.plus1Fitted || plus3 !== this.plus3Fitted || dfs !== this.dfsFitted) {
         throw new Error(`This snapshot was saved with ${ElectronMachine.expansionsName(plus1, plus3, dfs)} and this Electron has ${ElectronMachine.expansionsName(this.plus1Fitted, this.plus3Fitted, this.dfsFitted)}; change it in the Hardware pane and load it again`);
       }
-      if (plus3 && drives !== this.driveCount) {
-        throw new Error(`This snapshot was saved with ${drives} drives and this Electron has ${this.driveCount}; change it in the Drives pane and load it again`);
-      }
+      if (plus3) this.checkDriveCount(drives, 'Electron');
     }
-    this.midFrame = false;
-    this.fLine = 0;
+    this.abandonFrame();
     this.lineLive = false;
-    this.clearInterrupts();
     this.cpu.loadState(r.section('CPU '));
     {
       const s = r.section('MACH');
@@ -743,23 +571,12 @@ export class ElectronMachine extends M6502MachineBase implements Machine {
       this.sticks.loadState(s);
       this.plus1.loadBusy(s);
     }
-    let withMedia: boolean;
-    {
-      const s = r.section('MEDA');
-      withMedia = s.bool();
-      if (withMedia) this.services.disks.loadState(s);
-    }
+    const withMedia = this.loadMedia(r);
     this.plus3.loadState(r.section('PLS3'));
 
-    // What the state does not hold: the host's keys are whatever they are
-    // now, except the SHIFT a SHIFT+BREAK boot is still holding.
-    this.keyboard.reset();
+    this.settleAfterLoad(withMedia);
     this.keyboard.capsLock = this.ula.capsLock;
-    if (this.bootShiftFrames > 0) this.keyboard.setCell(13, 3, true);
-    this.refreshResumed = !withMedia;
     this.activity.beeperToggles = 0;
-    this.audio.reset();
-    this.mixer.reset();
     this.repaint();
     this.needsDisplay = true;
   }

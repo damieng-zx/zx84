@@ -13,13 +13,15 @@ import {
   type ElectronKeyName,
 } from './electron-keyboard-matrix.ts';
 
+export const ELECTRON_KEYBOARD_COLUMNS = 14;
+
 const cellIndex = (col: number, row: number): number => col * 4 + (row & 3);
 
 export class ElectronKeyboard {
   /** How many holds each of the 14×4 cells has. */
-  private readonly holds = new Uint8Array(14 * 4);
+  private readonly holds = new Uint8Array(ELECTRON_KEYBOARD_COLUMNS * 4);
   /** Pressed rows per column (bit n = row n), kept in step with `holds`. */
-  private readonly columns = new Uint8Array(14);
+  readonly columns = new Uint8Array(ELECTRON_KEYBOARD_COLUMNS);
   /** Cells each held host key pressed. */
   private readonly held = new Map<string, number[]>();
 
@@ -62,7 +64,7 @@ export class ElectronKeyboard {
   /** `read` without counting it as bus activity, for the debugger. */
   peek(addr: number): number {
     let data = 0;
-    for (let col = 0; col < 14; col++) {
+    for (let col = 0; col < ELECTRON_KEYBOARD_COLUMNS; col++) {
       if (((addr >> col) & 1) === 0) data |= this.columns[col];
     }
     return data;

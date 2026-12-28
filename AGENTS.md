@@ -43,6 +43,13 @@ depcheck`, zero exceptions).
   and C128 have in common (VIC-II, SID, both CIAs, their frame loop). The media,
   input, ROM and frame-probe services are here too, and a machine passes in its
   own formats and ports. Each machine keeps its own CPU bus hooks and port decode.
+- `src/machines/shared/acorn/` — what the BBC Micro and the Electron share.
+  `acorn-machine.ts` is the base of both (the cassette and its turbo, the
+  analogue joysticks, SHIFT+BREAK, the border, the drive count, frame end, the
+  common part of a snapshot); `wd1770-interface.ts` is their WD1770 disc
+  interface. The disc, media, input, ROM and frame-probe services are here too.
+  Each machine keeps its own chips, frame loop, CPU bus hooks and port decode.
+  Their bitmap-mode text reader is `src/ocr/acorn-bitmap.ts`.
 - `src/machines/registry.ts` — the **parts catalog**: one entry per
   `MachineKind`, with a literal list of that family's `MachineModel`s.
   Compile-time assertions hold it to the `MachineKind` union in
