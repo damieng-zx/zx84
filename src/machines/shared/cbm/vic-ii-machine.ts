@@ -256,6 +256,18 @@ export abstract class VicIIMachineBase<
 
   // ── Frame ────────────────────────────────────────────────────────────────
 
+  /** A turbo burst's frames go by unseen, so they are not drawn; one more,
+   *  drawn, is what the screen shows. */
+  protected override runTurboBurst(budgetMs: number): void {
+    this.vic.drawing = false;
+    try {
+      super.runTurboBurst(budgetMs);
+    } finally {
+      this.vic.drawing = true;
+    }
+    if (this.breakpointHit < 0) this.stepFrame();
+  }
+
   protected runFrame(): void {
     const skipAudio = this.audioSkipped;
     this.sid.audible = !skipAudio;

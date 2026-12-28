@@ -573,6 +573,11 @@ export class VicII {
     return this.spriteDma[n] !== 0 ? (sprites[n] >> 8) & 0xFF : this.mem.vicRead(idle);
   }
 
+  /** False while the frame will not be shown (turbo): no pixels are written,
+   *  but everything a program can read back, the collisions above all, is
+   *  still worked out. */
+  drawing = true;
+
   /** Draw the current line up to absolute cycle `t`. */
   drawTo(t: number): void {
     const target = fbXAt(t - this.lineStart);
@@ -585,7 +590,7 @@ export class VicII {
   private drawSpan(from: number, to: number): void {
     const regs = this.regs;
     const px = this.pixels;
-    const row = this.row;
+    const row = this.drawing ? this.row : -1;
     const leftCmp = (regs[0x16] & 0x08) !== 0 ? 24 : 31;
     const rightCmp = (regs[0x16] & 0x08) !== 0 ? 344 : 335;
     const rsel = (regs[0x11] & 0x08) !== 0;
@@ -597,12 +602,20 @@ export class VicII {
     const sprites = this.lineSprites;
     const display = this.display;
 
+    // Nothing to show and nothing to collide: only the border flip-flops move
+    // (and the matrix, where the 2 MHz bus has to be read as it goes by).
+    if (!this.drawing && sprites === 0 && !this.fast) {
+      const first = from + VIC_FIRST_X;
+      const end = to + VIC_FIRST_X;
+      if (leftCmp >= first && leftCmp < end) this.leftBorderEdge(botCmp, topCmp);
+      if (rightCmp >= first && rightCmp < end) this.mainBorder = true;
+      return;
+    }
+
     for (let p = from; p < to; p++) {
       const x = p + VIC_FIRST_X;
       if (x === leftCmp) {
-        if (this.raster === botCmp) this.vBorder = true;
-        else if (this.raster === topCmp && this.den) this.vBorder = false;
-        if (!this.vBorder) this.mainBorder = false;
+        this.leftBorderEdge(botCmp, topCmp);
       } else if (x === rightCmp) {
         this.mainBorder = true;
       }
@@ -673,6 +686,13 @@ export class VicII {
       if (sprites !== 0) out = this.mixSprites(x, out, fg && !this.vBorder, sprites);
       if (row >= 0) px[row + p] = this.mainBorder ? border : this.palette[out];
     }
+  }
+
+  /** The beam reaches the left edge of the window. */
+  private leftBorderEdge(botCmp: number, topCmp: number): void {
+    if (this.raster === botCmp) this.vBorder = true;
+    else if (this.raster === topCmp && this.den) this.vBorder = false;
+    if (!this.vBorder) this.mainBorder = false;
   }
 
   /** Put the sprites over (or under) the graphics at X, noting collisions. */

@@ -181,8 +181,8 @@ export class CbmDatasette {
   }
 
   /** Turbo while the KERNAL (or a loader) reads the tape with the motor on,
-   *  or saves to the empty deck — but never while a disk is busy, whose
-   *  transfer must not be accelerated into corruption. */
+   *  or saves to the empty deck, or while a disk is busy: the drives run off
+   *  the computer's clock, so a transfer keeps its timing at any speed. */
   updateTurbo(diskBusy: boolean): void {
     const flagReads = this.board.takeFlagReads();
     const reading = this.tape.playing && !this.tape.paused && flagReads >= TURBO_TAPE_READS;
