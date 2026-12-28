@@ -110,7 +110,7 @@ describe('Memotech FDX/SDX disk expansion', () => {
     m.setCpmSystemEnabled(true);
     const request = m.services.disks.bootDisk;
     expect(request?.source).toBe(
-      'https://zx84files.bitsparse.com/media/memotech/Dave07Sys.hfe',
+      'https://zx84files.bitsparse.com/library/memotech/disks/Dave07Sys.hfe',
     );
     expect(request?.cacheKey).toBe('disk-mtx-cpm-dave07');
 

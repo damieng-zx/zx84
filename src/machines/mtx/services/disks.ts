@@ -13,7 +13,7 @@ const DEFAULT_STARTUP = 'CONFIG B:07\r';
 const RAM_DISK_STARTUP = 'CONFIG B:07\rSIDISC\rCONFIG F:43\r';
 
 const CPM_SYSTEM_DISK = {
-  source: 'https://zx84files.bitsparse.com/media/memotech/Dave07Sys.hfe',
+  source: 'https://zx84files.bitsparse.com/library/memotech/disks/Dave07Sys.hfe',
   cacheKey: 'disk-mtx-cpm-dave07',
 };
 
