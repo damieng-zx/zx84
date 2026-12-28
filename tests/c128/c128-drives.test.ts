@@ -203,6 +203,26 @@ describe.skipIf(!haveBoard || !dos1571)('C128 with a 1571 and the Commodore ROMs
     expect(text.split('\n').filter((l) => l === 'B')).toHaveLength(1);
   });
 
+  it('runs a long load in turbo all the way, over the burst bus', () => {
+    const big = new Uint8Array(2 + 20_000);
+    big[1] = 0x20;
+    for (let i = 0; i < 20_000; i++) big[2 + i] = (i * 5) & 0xFF;
+    const m = boot(dos1571!, '1571', d71WithFiles([{ name: 'BIG', data: big }]), 'big.d71');
+    type(m, 'DLOAD "BIG"\n');
+    let motor = 0;
+    let turbo = 0;
+    for (let f = 0; f < 6000 && !/LOADING\s+READY\./.test(m.ocrScreenForMcp()); f++) {
+      m.tick();
+      if (m.drive!.motorOn) {
+        motor++;
+        if (m.tapeTurboActive) turbo++;
+      }
+    }
+    expect(m.ocrScreenForMcp()).toMatch(/LOADING\s+READY\./);
+    expect(motor).toBeGreaterThan(200);
+    expect(turbo / motor, 'turbo frames of the frames the motor ran').toBeGreaterThan(0.9);
+  });
+
   it('saves with DSAVE: the new file is in the directory and a block less is free', () => {
     const m = boot(dos1571!, '1571', disk71(), 'test.d71');
     run(m, 'DLOAD "HELLO"');
