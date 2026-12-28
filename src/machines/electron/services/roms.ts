@@ -1,6 +1,5 @@
-import type {
-  CartridgeSlot, MachineHost, RomService, RomSlotInfo, SidewaysRomSlot,
-} from '@/machines/machine.ts';
+import type { CartridgeSlot, SidewaysRomSlot } from '@/machines/machine.ts';
+import { AcornRomService } from '@/machines/shared/acorn/rom-service.ts';
 import type { ElectronMachine } from '../electron-machine.ts';
 import { ELECTRON_ROM_SIZE } from '../models.ts';
 
@@ -43,38 +42,11 @@ class ElectronCartridgeSlot implements CartridgeSlot {
   }
 }
 
-export class ElectronRomService implements RomService {
-  private readonly slot: ElectronCartridgeSlot;
-
-  constructor(
-    private readonly machine: ElectronMachine,
-    private readonly host: () => MachineHost | null,
-  ) {
-    this.slot = new ElectronCartridgeSlot(machine);
-  }
-
-  /** The system ROM is one 32K image (BASIC + OS); the pane shows it through
-   *  the descriptor label rather than as separately overridable pages. */
-  get systemSlots(): readonly RomSlotInfo[] { return []; }
-
-  installSystemRom(data: Uint8Array): void { this.machine.loadROM(data); }
-
-  async setSystemRom(data: Uint8Array, label: string): Promise<void> {
-    const ops = this.host()?.roms;
-    if (!ops) return;
-    await ops.persistFull(data, label);
-    await ops.rebuild();
-  }
-
-  async resetSystemRom(): Promise<void> {
-    const ops = this.host()?.roms;
-    if (!ops) return;
-    await ops.clearFull();
-    await ops.rebuild();
-  }
+export class ElectronRomService extends AcornRomService<ElectronMachine> {
+  private readonly slot = new ElectronCartridgeSlot(this.machine);
 
   /** The Plus 1's front cartridge slot; there is none until a Plus 1 is fitted. */
-  get cartridge(): CartridgeSlot | null {
+  override get cartridge(): CartridgeSlot | null {
     return this.machine.plus1Fitted ? this.slot : null;
   }
 
@@ -93,19 +65,5 @@ export class ElectronRomService implements RomService {
 
   installSidewaysRom(index: number, data: Uint8Array): void {
     this.machine.loadPagedRom(index, data);
-  }
-
-  async setSidewaysRom(index: number, data: Uint8Array, label: string): Promise<void> {
-    const ops = this.host()?.roms;
-    if (!ops) return;
-    await ops.persistSideways(index, data, label);
-    await ops.rebuild();
-  }
-
-  async resetSidewaysRom(index: number): Promise<void> {
-    const ops = this.host()?.roms;
-    if (!ops) return;
-    await ops.clearSideways(index);
-    await ops.rebuild();
   }
 }

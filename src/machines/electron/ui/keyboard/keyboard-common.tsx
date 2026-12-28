@@ -1,12 +1,12 @@
 /**
- * Acorn Electron on-screen keyboard interaction and live highlighting.
+ * Acorn Electron on-screen keyboard interaction, live highlighting and lamp.
  */
 
-import { createSignal, onCleanup, onMount } from 'solid-js';
+import { createSignal } from 'solid-js';
+import { createMatrixKeyboard } from '@/ui/components/matrix-keyboard.ts';
+import { ELECTRON_KEYBOARD_COLUMNS } from '../../electron-keyboard.ts';
 import { activeElectron } from '../active.ts';
-import { ELECTRON_KEYS, type ElectronKeyDef } from './layout.ts';
-
-const cellId = (column: number, row: number): number => (column << 2) | row;
+import type { ElectronKeyDef } from './layout.ts';
 
 export interface ElectronKeyboardController {
   isDown(key: ElectronKeyDef): boolean;
@@ -17,59 +17,22 @@ export interface ElectronKeyboardController {
 }
 
 export function useElectronKeyboard(): ElectronKeyboardController {
-  const [pressed, setPressed] = createSignal<ReadonlySet<number>>(new Set());
-  const [capsLed, setCapsLed] = createSignal(false);
-  const held = new Set<number>();
-  const keyboard = () => activeElectron()?.keyboard ?? null;
+  const [capsLockOn, setCapsLed] = createSignal(false);
 
-  const isDown = (key: ElectronKeyDef): boolean =>
-    key.cell ? pressed().has(cellId(key.cell[0], key.cell[1])) : false;
-
-  const onDown = (key: ElectronKeyDef): void => {
-    const kb = keyboard();
-    if (!kb || !key.cell) return;
-    const id = cellId(key.cell[0], key.cell[1]);
-    if (held.has(id)) return;
-    held.add(id);
-    kb.setCell(key.cell[0], key.cell[1], true);
-  };
-
-  const onUp = (key: ElectronKeyDef): void => {
-    const kb = keyboard();
-    if (!key.cell) return;
-    const id = cellId(key.cell[0], key.cell[1]);
-    if (!held.delete(id) || !kb) return;
-    kb.setCell(key.cell[0], key.cell[1], false);
-  };
-
-  onMount(() => {
-    let raf = 0;
-    const tick = () => {
-      const m = activeElectron();
-      const kb = keyboard();
-      setCapsLed(m?.ula.capsLock ?? false);
-      const next = new Set<number>();
-      if (kb) {
-        for (const key of ELECTRON_KEYS) {
-          if (key.cell && kb.isPressed(key.cell[0], key.cell[1])) {
-            next.add(cellId(key.cell[0], key.cell[1]));
-          }
-        }
-      }
-      const prev = pressed();
-      let changed = prev.size !== next.size;
-      if (!changed) for (const v of next) if (!prev.has(v)) { changed = true; break; }
-      if (changed) setPressed(next);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    onCleanup(() => {
-      cancelAnimationFrame(raf);
-      const kb = keyboard();
-      if (kb) for (const id of held) kb.setCell(id >> 2, id & 3, false);
-      held.clear();
-    });
+  const matrix = createMatrixKeyboard({
+    keyboard: () => activeElectron()?.keyboard ?? null,
+    rows: (kb) => kb.columns,
+    setCell: (kb, column, row, down) => kb.setCell(column, row, down),
+    rowCount: ELECTRON_KEYBOARD_COLUMNS,
+    released: 0,
+    activeLow: false,
+    onFrame: () => { setCapsLed(activeElectron()?.ula.capsLock ?? false); },
   });
 
-  return { isDown, onDown, onUp, capsLockOn: capsLed };
+  return {
+    isDown: ({ cell }) => cell !== null && matrix.isDown(cell[0], cell[1]),
+    onDown: ({ cell }) => { if (cell) matrix.press(cell[0], cell[1]); },
+    onUp: ({ cell }) => { if (cell) matrix.release(cell[0], cell[1]); },
+    capsLockOn,
+  };
 }

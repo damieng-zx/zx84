@@ -6,18 +6,19 @@
  * type correctly. Everything else (letters, Enter, Backspace, arrows, control)
  * is routed by physical position (`event.code`). SHIFT is just the (0,0) cell.
  *
- * The pressed set holds matrix cells (`column*8 + row`), so the on-screen
- * keyboard can drive cells directly via `setCell`.
+ * The on-screen keyboard drives cells directly via `setCell` and lights its caps
+ * from `columns`.
  */
 
 import type { HostKeyEvent } from '@/machines/machine.ts';
 import { BBC_CHAR_KEYS, BBC_KEY_MATRIX } from './bbc-keyboard-matrix.ts';
 
-const cellKey = (col: number, row: number): number => (col << 3) | (row & 7);
+/** Columns the keyboard circuit can select (PA0-PA3); keys sit on the first ten. */
+export const BBC_KEYBOARD_COLUMNS = 16;
 
 export class BbcKeyboard {
-  /** Pressed matrix cells, keyed `column*8 + row`. */
-  private readonly cells = new Set<number>();
+  /** Pressed rows per column (bit n = row n), without the option links. */
+  readonly columns = new Uint8Array(BBC_KEYBOARD_COLUMNS);
 
   /** Fitted keyboard option links (row 0, columns 2-9; bit 0 = column 2). The
    *  MOS reads these at power-on into the *FX255 startup byte, inverted and
@@ -26,10 +27,12 @@ export class BbcKeyboard {
    *  (0x1F would read as &07: a plain BREAK boots, SHIFT+BREAK doesn't.) */
   links = 0x00;
 
+  /** Reads of the matrix by the program this frame, for the KEY activity LED. */
+  reads = 0;
+
   /** Press/release a raw matrix cell — used by the on-screen keyboard. */
   setCell(column: number, row: number, down: boolean): void {
-    const key = cellKey(column, row);
-    if (down) this.cells.add(key); else this.cells.delete(key);
+    if (down) this.columns[column] |= 1 << row; else this.columns[column] &= ~(1 << row);
   }
 
   handleEvent(event: HostKeyEvent, down: boolean): boolean {
@@ -63,7 +66,7 @@ export class BbcKeyboard {
 
   /** Whether a physical/on-screen cell is held (ignores the option links). */
   isPressed(column: number, row: number): boolean {
-    return this.cells.has(cellKey(column, row));
+    return ((this.columns[column] >> row) & 1) === 1;
   }
 
   /** True when a pressed key sits at (column, row), including fitted links. */
@@ -79,13 +82,10 @@ export class BbcKeyboard {
    *  MOS's column-by-column scan. */
   anyInColumn(column: number): boolean {
     if (column >= 2 && column <= 9 && ((this.links >> (column - 2)) & 1) === 1) return true;
-    for (const key of this.cells) {
-      if ((key >> 3) === column) return true;
-    }
-    return false;
+    return this.columns[column] !== 0;
   }
 
-  anyPressed(): boolean { return this.cells.size > 0; }
+  anyPressed(): boolean { return this.columns.some((rows) => rows !== 0); }
 
-  reset(): void { this.cells.clear(); }
+  reset(): void { this.columns.fill(0); }
 }

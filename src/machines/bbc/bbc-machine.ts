@@ -10,22 +10,22 @@
  */
 
 import type { HardwareColors } from '@/display/recolor.ts';
-import { M6502 } from '@/cores/m6502.ts';
 import { M6522 } from '@/cores/m6522.ts';
 import { Crtc6845 } from '@/cores/crtc-6845.ts';
 import { Sn76489, type Sn76489AntialiasMode, type Sn76489StereoMode } from '@/cores/sn76489.ts';
 import { Mc6850 } from '@/cores/mc6850.ts';
-import { CassetteDrive } from '@/machines/shared/cassette-drive.ts';
-import { Audio } from '@/audio.ts';
-import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
-import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
+import {
+  ACORN_CPU_CLOCK, AcornMachineBase, acornRomRequest, VIDEO_HIGH, VIDEO_LOW,
+} from '@/machines/shared/acorn/acorn-machine.ts';
+import type { AcornTextLayout } from '@/machines/shared/acorn/text-layout.ts';
+import type { BeamInfo } from '@/debug/beam-log.ts';
 import { accessTime } from '@/debug/m6502/bus-cycles.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
-  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
+  AuxRomRequest, Machine, MachineDescriptor, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
+import { trimmedText } from '@/ocr/acorn-bitmap.ts';
 import type { OcrResult } from '@/ocr/ocr.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
 import {
@@ -41,15 +41,13 @@ import { BbcDfs1770 } from './peripherals/wd1770-dfs.ts';
 import { BbcAcornDfs } from './peripherals/acorn-8271-dfs.ts';
 import { Upd7002 } from './peripherals/upd7002.ts';
 import { hasDummyWrite, instructionCycle, instructionCycles, onSlowBus, stretchAt } from './bus-timing.ts';
-import { AnalogSticks, axisToRange } from '@/machines/shared/analog-stick.ts';
-import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import type { BbcDiscController } from './peripherals/disc-controller.ts';
 import { wireBbcIo } from './bbc-io.ts';
 import { bbcChips } from './chip-dump.ts';
 import { bbcDescriptor } from './descriptor.ts';
 import { createBbcServices, type BbcServices } from './services/index.ts';
 import {
-  BBC_ACTIVE_WIDTH, BBC_BORDER_LEFT, BBC_CPU_CLOCK, bbcLayoutForScale,
+  BBC_ACTIVE_WIDTH, BBC_BORDER_LEFT, bbcLayoutForScale,
   BBC_SCREEN_WIDTH, BBC_SOUND_CLOCK,
   BBC_TSTATES_PER_FRAME,
 } from './constants.ts';
@@ -67,14 +65,6 @@ const VIDEO_NOTES: Readonly<Record<'high' | 'mid' | 'low', string>> = {
   mid: 'At Mid accuracy each scanline is drawn whole when the beam reaches its end, with the state as it is then',
   low: 'At Low accuracy the picture is drawn at the end of the frame, so a mid-frame change shows for the whole frame',
 };
-/** How the frame in progress is drawn (see `videoAccuracy`). */
-const VIDEO_LOW = 0;
-const VIDEO_MID = 1;
-const VIDEO_HIGH = 2;
-/** How long a SHIFT+BREAK holds SHIFT — the MOS samples it early in its reset
- *  sequence; half a second covers it with margin, like a real key press. */
-const BOOT_SHIFT_FRAMES = 25;
-
 /** IC32 addressable-latch outputs (active levels per the MOS docs). */
 export interface BbcIc32 {
   soundEnabled: boolean;
@@ -85,13 +75,11 @@ export interface BbcIc32 {
   shiftLock: boolean;
 }
 
-export class BbcMachine extends M6502MachineBase implements Machine {
+export class BbcMachine extends AcornMachineBase implements Machine {
   readonly kind: MachineKind = 'bbc';
   readonly model: BbcModel;
-  host: MachineHost | null = null;
   readonly services: BbcServices;
 
-  readonly cpu = new M6502();
   readonly memory = new BbcMemory();
   /** The Model B has the User VIA and the analogue port; the Model A leaves
    *  them unfitted, so those addresses float. */
@@ -106,19 +94,12 @@ export class BbcMachine extends M6502MachineBase implements Machine {
   /** The analogue port's uPD7002 ADC (&FEC0-&FEDF); end of conversion is
    *  System VIA CB1. */
   readonly adc = new Upd7002();
-  /** The two joysticks on the analogue port, as the host drives them. */
-  readonly sticks = new AnalogSticks(2);
   /** Joystick fire buttons, System VIA PB4 (joystick 1) and PB5 (joystick 2). */
   private readonly fire = [false, false];
   /** The 6850 ACIA behind the serial ULA, serving the cassette port (nothing is
    *  attached to its RS423 side). */
   readonly acia = new Mc6850();
-  /** Cassette deck, tone decoder and recorder wired to the serial ULA. */
-  readonly cassette = new CassetteDrive(BBC_CPU_CLOCK);
   readonly psg = new Sn76489(BBC_SOUND_CLOCK, 48_000, 'ti-15bit');
-  readonly mixer = new AudioMixer(BBC_CPU_CLOCK);
-  readonly audio = new Audio();
-  display: IScreenRenderer | null;
 
   // Hardware register state.
   ic32: BbcIc32 = { soundEnabled: false, keyboardScan: false, c0: 0, c1: 0, capsLock: false, shiftLock: false };
@@ -136,23 +117,18 @@ export class BbcMachine extends M6502MachineBase implements Machine {
   /** Which disc interface (if any) is fitted. */
   diskSystem: BbcDiskSystem = '1770';
 
-  /** How many of the two DFS drives are fitted (1 or 2), from the Drives pane. */
-  driveCount = 2;
-
   /** The fitted disc controller, or null when no disc interface is present. */
   get disc(): BbcDiscController | null {
     if (this.diskSystem === 'none') return null;
     return this.diskSystem === 'acorn' ? this.acorn8271 : this.fdc1770;
   }
 
-  /** Frames left holding SHIFT for a SHIFT+BREAK disc boot. */
-  private bootShiftFrames = 0;
-  private borderMode: BorderMode = 2;
   private viaAccum = 0;
   private prevVsync = false;
-  /** Run flat out while the tape is being read ('tape-turbo-load'). */
-  private tapeTurboEnabled = true;
 
+  protected readonly shiftCell = [0, 0] as const;
+  protected get stickInputs() { return { channels: this.adc.inputs, max: 0xFFF }; }
+  protected get physicalColours(): Uint32Array { return this.video.activePalette(); }
   protected get audioChip(): Sn76489 { return this.psg; }
 
   get descriptor(): MachineDescriptor {
@@ -162,15 +138,12 @@ export class BbcMachine extends M6502MachineBase implements Machine {
   get frameWidth(): number { return BBC_SCREEN_WIDTH; }
   get frameHeight(): number { return this.video.layout.screenHeight; }
   get tStatesPerFrame(): number { return BBC_TSTATES_PER_FRAME; }
-  get cpuClockHz(): number { return BBC_CPU_CLOCK; }
 
   constructor(model: BbcModel, display?: IScreenRenderer | null) {
-    super();
+    super(display);
     this.model = model;
     this.hasUserPort = model !== 'bbc-a';
     this.memory.mirror16k = bbcRamSize(model) === 0x4000;
-    this.display = display ?? null;
-    this.cpu.onInterrupt = (vector) => this.noteInterrupt(this.cpu.pc, vector === 0xFFFA);
     this.cpu.read = (addr) => {
       if (onSlowBus(addr)) this.holdForSlowBus(addr, false);
       const value = this.memory.readByte(addr);
@@ -194,14 +167,12 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.acia.onTxByte = (value, startCycle) => {
       // With RS423 selected (bit 6) the byte goes to a connector with nothing on it.
       if ((this.serialUlaControl & 0x40) === 0 && this.cassette.motor) {
-        this.cassette.recorder.setBaud(Math.round(this.acia.txBaud(BBC_CPU_CLOCK)));
+        this.cassette.recorder.setBaud(Math.round(this.acia.txBaud(ACORN_CPU_CLOCK)));
         this.cassette.recorder.byte(value, startCycle);
       }
     };
     this.services = createBbcServices(this);
   }
-
-  attachHost(host: MachineHost): void { this.host = host; }
 
   loadROM(data: Uint8Array): void {
     this.memory.loadRom(data);
@@ -218,21 +189,18 @@ export class BbcMachine extends M6502MachineBase implements Machine {
    *  falls back to DFS when no Econet hardware is present. */
   prepare(view: SettingsView): AuxRomRequest[] {
     this.setDiskSystem(view.get<BbcDiskSystem>('bbc-disk-system', '1770'));
-    this.setDriveCount(resolveDriveCount(view, 'bbc', 2));
-    restoreWriteProtect(this.services.disks, view, 2);
+    this.prepareDrives(view);
     this.memory.setRamBanks(Number(view.get<string>('bbc-swr', '0')) || 0);
     if (this.diskSystem === 'none') return [];
     const acorn = this.diskSystem === 'acorn';
-    return [{
+    return [acornRomRequest({
       cacheKey: acorn ? 'bbc-dnfs-120' : 'bbc-dfs-226',
       source: acorn ? 'bbc/dnfs.rom' : 'bbc/dfs-2.26.rom',
-      fetchingMsg: `Fetching BBC ${acorn ? 'DNFS' : '1770 DFS'} ROM…`,
-      loadedMsg: (bytes) => `BBC ${acorn ? 'DNFS (DFS 1.20 + NFS)' : '1770 DFS'} ROM loaded (${bytes} bytes)`,
-      failMsg: `Failed to load the BBC ${acorn ? 'DNFS' : '1770 DFS'} ROM`,
+      name: acorn ? 'BBC DNFS' : 'BBC 1770 DFS',
+      loadedName: acorn ? 'BBC DNFS (DFS 1.20 + NFS)' : undefined,
       failId: 'bbc-dfs',
       apply: (data) => this.loadSidewaysRom(13, data),
-      awaitLoad: true,
-    }];
+    })];
   }
 
   /** Fit or remove a disc interface. The ROM is loaded at build time, so a
@@ -257,15 +225,13 @@ export class BbcMachine extends M6502MachineBase implements Machine {
   }
 
   applySettings(view: SettingsView): void {
-    this.audio.setVolume(view.get('volume', 70) / 100);
+    this.applyShared(view);
     // The SN76489 shares the Sound panel's anti-alias strategy control with the
     // AY-family PSGs; the strategies are equivalent (see Sn76489AntialiasMode).
     this.psg.antialias = view.get<Sn76489AntialiasMode>('ay-antialias', 'bandlimited');
     this.psg.setStereoMode(view.get<Sn76489StereoMode>('sn-stereo', 'MONO'));
     this.video.paletteMode = view.get<'pal' | 'measured'>('bbc-color-map', 'pal');
-    this.videoAccuracy = view.get<'high' | 'mid' | 'low'>('scanline-accuracy', 'high');
     this.diskSystem = view.get<BbcDiskSystem>('bbc-disk-system', '1770');
-    this.tapeTurboEnabled = view.get('tape-turbo-load', true);
     // A scale change while paused has no frame to pick it up.
     if (this.syncLayoutToScale()) this.video.render(this);
   }
@@ -281,54 +247,16 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.display?.resize(this.frameWidth, this.frameHeight);
     this.display?.setPixelAspectX(want.pixelAspectX);
     this.display?.setOversample(want.vscale);
-    this.setBorderSize(this.borderMode);
+    this.recropBorder();
     this.onScreenChange?.();
     this.needsDisplay = true;
     return true;
   }
 
-  /** The border is always black and fully rendered; the setting crops it:
-   *  Normal shows it all, Small half, None just the 640×256 picture. */
-  setBorderSize(mode: BorderMode): void {
-    this.borderMode = mode;
-    const { borderTop, screenHeight } = this.video.layout;
-    const frac = mode === 2 ? 1 : mode === 1 ? 0.5 : 0;
-    const cropX = Math.round(BBC_BORDER_LEFT * (1 - frac));
-    const cropY = Math.round(borderTop * (1 - frac));
-    this.display?.setViewport(
-      cropX, cropY, BBC_SCREEN_WIDTH - cropX * 2, screenHeight - cropY * 2,
-    );
-  }
-
-  /** A joystick direction or fire button from the host. Directions are full
-   *  deflection; fire is PB4/PB5, low while pressed. */
-  joystickPress(dir: string, pressed: boolean, player: number): void {
-    if (player !== 0 && player !== 1) return;
-    if (dir === 'fire') { this.fire[player] = pressed; this.updateFireInputs(); return; }
-    if (this.sticks.press(dir, pressed, player)) this.updateStickInputs(player);
-  }
-
-  /** A gamepad's proportional axis (-1 left/up … +1 right/down). */
-  joystickAnalog(axis: 'x' | 'y', value: number, player: number): void {
-    if (player !== 0 && player !== 1) return;
-    this.sticks.analog(axis, value, player);
-    this.updateStickInputs(player);
-  }
-
-  /** Release both sticks and fire buttons (window blur). */
-  releaseJoysticks(): void {
-    this.sticks.reset();
-    this.fire[0] = this.fire[1] = false;
-    this.updateStickInputs(0);
-    this.updateStickInputs(1);
+  /** A joystick's fire button: System VIA PB4 (joystick 1) or PB5 (joystick 2). */
+  protected setFire(player: number, pressed: boolean): void {
+    this.fire[player] = pressed;
     this.updateFireInputs();
-  }
-
-  /** Joystick `player`'s position onto ADC channels 2p (X) and 2p+1 (Y).
-   *  A BBC stick reads highest at full left and full up. */
-  private updateStickInputs(player: number): void {
-    this.adc.inputs[player * 2] = axisToRange(this.sticks.x(player), 0xFFF, true);
-    this.adc.inputs[player * 2 + 1] = axisToRange(this.sticks.y(player), 0xFFF, true);
   }
 
   /** PB4/PB5 are inputs pulled high; a pressed fire button grounds its bit.
@@ -344,41 +272,8 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.sysVia.setCA2(true);
   }
 
-  reset(): void {
-    this.stop();
-    this.resetHardware();
-    this.resetFrameCount();
-    this.setStatus('Reset');
-  }
-
-  /** SHIFT+BREAK: reset and hold SHIFT while the MOS starts up, so the DFS
-   *  auto-boots the disc in drive 0 (its !BOOT file, per the boot option).
-   *  Safe while running: it only touches the hardware between frames. */
-  bootDisc(): void {
-    this.resetHardware();
-    this.holdShiftForBoot();
-    this.setStatus('SHIFT+BREAK: booting drive 0');
-  }
-
-  /** Library one-click play: the shell has just reset the machine. */
-  armBootTrap(kind: 'menu' | 'rom48k' | 'disk'): void {
-    if (kind === 'disk') this.holdShiftForBoot();
-  }
-
-  private holdShiftForBoot(): void {
-    this.keyboard.setCell(0, 0, true);
-    this.bootShiftFrames = BOOT_SHIFT_FRAMES;
-  }
-
-  private resetHardware(): void {
-    this.refreshResumed = false;
-    this.bootShiftFrames = 0;
-    this.cpu.reset();
-    // The clock restarts, so a frame a stop left open cannot be carried on.
-    // SHIFT+BREAK keeps counting frames so a log that spans it stays in order.
-    this.midFrame = false;
-    this.fLine = 0;
-    this.clearInterrupts();
+  protected resetHardware(): void {
+    this.resetShared();
     this.memory.reset();
     this.crtc.reset();
     this.video.reset();
@@ -399,7 +294,6 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.videoUlaControl = 0;
     this.videoPaletteRegister = 0;
     this.acia.reset();
-    this.cassette.reset();
     this.writeSerialUla(0);
     this.palette.fill(0);
     for (let i = 0; i < 16; i++) this.palette[i] = i;
@@ -407,14 +301,9 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     this.prevVsync = false;
     this.activity.psgWrites = 0;
     this.psg.reset();
-    this.audio.reset();
-    this.mixer.reset();
-    this.needsDisplay = true;
   }
 
   get hardwareColors(): HardwareColors | undefined { return this.video.hardwareColors; }
-  protected framePixels(): Uint8Array { return this.video.pixels; }
-  protected inTurbo(): boolean { return this.turbo || this.cassette.turboActive; }
 
   /** Serial ULA (0xFE10): bits 0-2 transmit and 3-5 receive baud rate, bit 6
    *  selects RS423 (1) or cassette (0), bit 7 is the cassette motor relay. */
@@ -436,8 +325,8 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     // MOS leaves it at 19200 and the ACIA takes both clocks from the transmit
     // rate (it writes &85 — 300 baud ×4 from the ACIA's ÷16 — for 1200 baud).
     const rx = (v & 0x40) === 0 ? tx : SERIAL_BAUD[(v >> 3) & 7];
-    this.acia.txBitCycles = (BBC_CPU_CLOCK / tx) * div;
-    this.acia.rxBitCycles = (BBC_CPU_CLOCK / rx) * div;
+    this.acia.txBitCycles = (ACORN_CPU_CLOCK / tx) * div;
+    this.acia.rxBitCycles = (ACORN_CPU_CLOCK / rx) * div;
   }
 
   /** Point the ACIA's receive line and carrier-detect pin at the cassette
@@ -491,7 +380,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
 
   /** Run the CPU for one instruction (or interrupt entry), holding it for
    *  the 1 MHz bus accesses it made. */
-  private execCpu(): void {
+  protected execCpu(): void {
     this.busExtra = 0;
     this.cpu.step();
     if (this.busExtra !== 0) {
@@ -503,19 +392,9 @@ export class BbcMachine extends M6502MachineBase implements Machine {
   /** The chips, for the debugger's `chip_state`. */
   chips(): readonly ChipSection[] { return bbcChips(this); }
 
-  /** Execute exactly one instruction (the debugger's step), with the chips
-   *  clocked and the bus held as in a run. */
-  stepInstruction(): void {
-    const before = this.cpu.tStates;
-    this.beforeInsn(this.cpu.pc);
-    this.execCpu();
-    this.afterInsn();
-    this.tickChips(this.cpu.tStates - before);
-  }
-
   /** Advance the 1 MHz devices (VIAs) by the CPU cycles just executed and
    *  propagate their interrupt line to the CPU. */
-  private tickChips(elapsed: number): void {
+  protected tickChips(elapsed: number): void {
     this.viaAccum += elapsed;
     const viaCycles = this.viaAccum >> 1;
     this.viaAccum &= 1;
@@ -534,14 +413,10 @@ export class BbcMachine extends M6502MachineBase implements Machine {
 
   // ── Beam ───────────────────────────────────────────────────────────────
 
-  /** The next line of the frame in progress to run (it carries over a stop). */
-  private fLine = 0;
-
   /** Frame line 0 is the CRTC's first character row, which `beginFrame`
    *  restarts at the top of each frame; VSYNC (System VIA CA1, the 50 Hz
    *  interrupt) starts on the first line of row R7. The frame is 20 ms split
    *  evenly into 312 lines, so a line is 40000/312 cycles, not 128. */
-  beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: BBC_TSTATES_PER_FRAME / LINES_PER_FRAME,
@@ -556,15 +431,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     return addr >= 0xFC00 && addr < 0xFF00 ? -1 : this.memory.readByte(addr);
   }
 
-  // ── Video accuracy ─────────────────────────────────────────────────────
-
-  /** The Display pane's accuracy: 'high' draws as the beam goes, to the
-   *  character, 'mid' a scanline at a time, 'low' the whole frame at its end
-   *  (the fastest, but a mode or palette change mid-frame shows everywhere). */
-  videoAccuracy: 'high' | 'mid' | 'low' = 'high';
-  /** The accuracy the frame in progress is drawn at (VIDEO_*), fixed when it
-   *  starts; turbo draws at Low. */
-  private frameVideo = VIDEO_LOW;
+  // ── Frame ──────────────────────────────────────────────────────────────
 
   /** Draw the scanline in progress up to where the beam is for an access the
    *  CPU is making to `addr` now (the 6502 core calls its bus before it counts
@@ -588,8 +455,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       this.activity.psgWrites = 0;
       this.crtc.beginFrame();
       this.fLine = 0;
-      this.frameVideo = this.inTurbo() ? VIDEO_LOW
-        : this.videoAccuracy === 'high' ? VIDEO_HIGH : this.videoAccuracy === 'mid' ? VIDEO_MID : VIDEO_LOW;
+      this.frameVideo = this.chosenVideo();
       if (this.frameVideo !== VIDEO_LOW) {
         this.syncLayoutToScale();
         this.video.beginFrame(this);
@@ -601,12 +467,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     for (; this.fLine < LINES_PER_FRAME; this.fLine++) {
       const lineEnd = this.frameStartT + ((this.fLine + 1) * BBC_TSTATES_PER_FRAME) / LINES_PER_FRAME;
       while (this.cpu.tStates < lineEnd) {
-        if (this.checkStops(this.cpu.pc)) {
-          // The frame stays open; the next call carries on in this line.
-          this.midFrame = true;
-          this.needsDisplay = true;
-          return;
-        }
+        if (this.checkStops(this.cpu.pc)) { this.leaveFrameOpen(); return; }
         const before = this.cpu.tStates;
         this.beforeInsn(this.cpu.pc);
         this.execCpu();
@@ -623,11 +484,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
         }
         // Stop on the instruction that tripped a memory watchpoint, with the
         // frame open.
-        if (stopped) {
-          this.midFrame = true;
-          this.needsDisplay = true;
-          return;
-        }
+        if (stopped) { this.leaveFrameOpen(); return; }
       }
       // Mid and High: the scanline is drawn (the rest of it, at High) before
       // the CRTC moves on.
@@ -648,12 +505,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       this.syncLayoutToScale();
       this.video.render(this);
     }
-    this.disc?.tickFrame();
-    this.cassette.frameTick(this.tapeTurboEnabled);
-    if (this.bootShiftFrames > 0 && --this.bootShiftFrames === 0) {
-      this.keyboard.setCell(0, 0, false);
-    }
-    this.needsDisplay = true;
+    this.finishFrame();
   }
 
   ramExportBytes(): { data: Uint8Array; filename: string } {
@@ -672,10 +524,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
    *  bitmap modes a character is 8 pixels of the mode across the 640-pixel
    *  picture, and its 8 glyph lines sit in a row pitch of R9+1 scanlines (10
    *  in the gapped modes 3 and 6). */
-  textLayout(): {
-    cols: number; rows: number; x: number; y: number;
-    cellW: number; cellH: number; glyphH: number;
-  } {
+  textLayout(): AcornTextLayout {
     const { vscale, borderTop, activeHeight } = this.video.layout;
     if (this.isMode7()) {
       const cellH = BBC_MODE7_CELL_H * vscale;
@@ -716,11 +565,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
   /** Screen text for the MCP `ocr` tool: Mode 7 is read from the teletext
    *  bytes, the bitmap modes are matched against the MOS font. */
   ocrScreenForMcp(_mode?: string): string {
-    if (!this.isMode7()) {
-      const rows = ocrBbcBitmap(this.bitmapOcrInput()).text.split('\n').map(r => r.replace(/\s+$/, ''));
-      while (rows.length > 0 && rows[rows.length - 1] === '') rows.pop();
-      return rows.join('\n');
-    }
+    if (!this.isMode7()) return trimmedText(ocrBbcBitmap(this.bitmapOcrInput()).text);
     return this.screenText.ocr({
       ram: this.memory.ram,
       displayStart: this.crtc.displayStart,
@@ -740,38 +585,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     });
   }
 
-  /** Blank the matched character cells in the framebuffer to their (physical)
-   *  paper colour so the crisp overlay glyphs replace the bitmap underneath.
-   *  `mask` is row-major `cols×rows` over the current mode's text grid. */
-  blankCells(mask: boolean[], cols: number, rows: number, paper?: number[]): void {
-    const px = new Uint32Array(this.video.pixels.buffer);
-    const pal = this.video.activePalette();
-    const w = this.frameWidth;
-    const g = this.textLayout();
-    const cw = Math.round(g.cellW);
-    for (let row = 0; row < rows; row++) {
-      const y0 = g.y + row * g.cellH;
-      if (y0 < 0 || y0 + g.glyphH > this.frameHeight) continue;
-      for (let col = 0; col < cols; col++) {
-        if (!mask[row * cols + col]) continue;
-        const x0 = g.x + Math.round(col * g.cellW);
-        if (x0 + cw > w) continue;
-        const fill = pal[(paper ? paper[row * cols + col] : 0) & 7];
-        for (let y = 0; y < g.glyphH; y++) {
-          const base = (y0 + y) * w + x0;
-          px.fill(fill, base, base + cw);
-        }
-      }
-    }
-  }
-
   // ── Snapshots (.bbcstate; see shared/native-state.ts for the container) ──
-
-  /** Set when a state without its media (the browser-refresh copy) has been
-   *  restored: the shell then remounts the persisted discs, and that must not
-   *  SHIFT+BREAK or move the heads (see the media service). Cleared by any
-   *  reset. */
-  refreshResumed = false;
 
   /** CRC-32s of the OS ROM and the sixteen sideways sockets (an empty socket
    *  reads as zeros), for the snapshot header. */
@@ -840,11 +654,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       w.bool(this.fire[0]); w.bool(this.fire[1]);
     });
     w.section('TAPE', () => this.cassette.saveState(w, withMedia));
-    // The discs go before the controller, whose transfer in flight points into them.
-    w.section('MEDA', () => {
-      w.bool(withMedia);
-      if (withMedia) this.services.disks.saveState(w);
-    });
+    this.saveMedia(w, withMedia);
     w.section('DISC', () => this.disc?.saveState(w));
   }
 
@@ -862,9 +672,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       if (disc !== this.diskSystem) {
         throw new Error(`This snapshot was saved with ${BbcMachine.discName(disc)} and this BBC has ${BbcMachine.discName(this.diskSystem)}; change it in the Hardware pane and load it again`);
       }
-      if (disc !== 'none' && drives !== this.driveCount) {
-        throw new Error(`This snapshot was saved with ${drives} drives and this BBC has ${this.driveCount}; change it in the Drives pane and load it again`);
-      }
+      if (disc !== 'none') this.checkDriveCount(drives, 'BBC');
     }
     // A state from before sideways RAM existed has none.
     let swr: StateReader | null = null;
@@ -876,9 +684,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     if (swrMask !== this.memory.ramBanks) {
       throw new Error(`This snapshot was saved with sideways RAM in ${BbcMachine.swrName(swrMask)} and this BBC has ${BbcMachine.swrName(this.memory.ramBanks)}; change it in the Hardware pane and load it again`);
     }
-    this.midFrame = false;
-    this.fLine = 0;
-    this.clearInterrupts();
+    this.abandonFrame();
     if (swr !== null) {
       for (let n = 0; n < 16; n++) if ((swrMask >> n) & 1) swr.rawInto(this.memory.roms[n]);
     }
@@ -911,12 +717,7 @@ export class BbcMachine extends M6502MachineBase implements Machine {
       this.fire[0] = s.bool(); this.fire[1] = s.bool();
     }
     this.cassette.loadState(r.section('TAPE'));
-    let withMedia: boolean;
-    {
-      const s = r.section('MEDA');
-      withMedia = s.bool();
-      if (withMedia) this.services.disks.loadState(s);
-    }
+    const withMedia = this.loadMedia(r);
     {
       const s = r.section('DISC');
       this.disc?.loadState(s);
@@ -924,14 +725,8 @@ export class BbcMachine extends M6502MachineBase implements Machine {
     // States from 0.13.0 end with 'PRNT' and 'RS42' sections, for printer and
     // RS423 ports that are no longer emulated; they are left unread.
 
-    // What the state does not hold: the host's keys are whatever they are
-    // now, except the SHIFT a SHIFT+BREAK boot is still holding.
-    this.keyboard.reset();
-    if (this.bootShiftFrames > 0) this.keyboard.setCell(0, 0, true);
-    this.refreshResumed = !withMedia;
+    this.settleAfterLoad(withMedia);
     this.activity.psgWrites = 0;
-    this.audio.reset();
-    this.mixer.reset();
     this.video.render(this);
     this.needsDisplay = true;
   }

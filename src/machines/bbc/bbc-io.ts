@@ -77,10 +77,16 @@ export function readBbcIo(m: BbcMachine, addr: number): number {
   switch (a & 0xFFF0) {
     case 0xFE00: return (a & 8) ? m.acia.read(a & 1) : m.crtc.readStatus();
     case 0xFE40:
+    case 0xFE50: {
+      const reg = a & 0x0F;
       m.sysVia.portAInput = keyboardPortAInput(m);
-      return m.sysVia.read(a & 0x0F);
-    case 0xFE50:
-      return m.sysVia.read(a & 0x0F);
+      // Port A (with handshake or without) asks for the key it has selected
+      // while the hardware's own scan is off and PA7 is an input.
+      if ((reg === 1 || reg === 15) && !m.ic32.keyboardScan && (m.sysVia.ddra & 0x80) === 0) {
+        m.keyboard.reads++;
+      }
+      return m.sysVia.read(reg);
+    }
     case 0xFE60:
     case 0xFE70:
       return m.hasUserPort ? m.userVia.read(a & 0x0F) : 0xFF;

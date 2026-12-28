@@ -1,29 +1,45 @@
+/**
+ * The two disc drives of a BBC Micro or an Electron, behind whichever disc
+ * interface is fitted: what is in them, putting discs in and taking them out,
+ * saving, and the drives' part of a snapshot. With no interface fitted there
+ * are no drives, so the Drives pane has nothing to show.
+ */
+
 import { baseName } from '@/machines/shared/disk-save.ts';
 import type { DiskService, DriveDescriptor, DriveMedia } from '@/machines/machine.ts';
 import { serializeAcornDisc } from '@/media/floppy/acorn-disc.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { readDskImage, writeDskImage } from '@/media/floppy/disk-state.ts';
-import type { BbcMachine } from '../bbc-machine.ts';
 import { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
+import type { AcornDiscController } from './disc-controller.ts';
 
-/** The two physical DFS drives (0 and 1) backed by whichever disc controller
- *  (8271 or 1770) the machine has fitted. */
-export class BbcDiskService implements DiskService {
+/** What of the machine the drives need. */
+export interface AcornDriveMachine {
+  /** The fitted disc interface, or null when there is none. */
+  readonly disc: AcornDiscController | null;
+  /** How many of the two drives are fitted. */
+  readonly driveCount: number;
+}
+
+const DRIVE_IDS = ['a', 'b'] as const;
+
+export class AcornDiskService implements DiskService {
   private readonly names = new Map<string, string>();
 
-  constructor(private readonly machine: BbcMachine) {}
+  constructor(private readonly machine: AcornDriveMachine) {}
 
   private unit(id: string): number { return id === 'b' ? 1 : 0; }
 
   get drives(): readonly DriveDescriptor[] {
     if (!this.machine.disc) return [];
-    const all = [this.describe('a', 'Drive 0', 0), this.describe('b', 'Drive 1', 1)];
-    return all.slice(0, this.machine.driveCount);
+    return DRIVE_IDS.slice(0, this.machine.driveCount).map((id, unit) => this.describe(id, unit));
   }
 
   insert(id: string, media: DriveMedia, name: string): void {
+    const disc = this.machine.disc;
+    if (!disc) throw new Error('no disc interface is fitted');
     if (this.unit(id) >= this.machine.driveCount) throw new Error('that drive is not fitted');
-    this.machine.disc?.insertDisk(media as DskImage, this.unit(id));
+    disc.insertDisk(media as DskImage, this.unit(id));
     this.names.set(id, name);
   }
 
@@ -49,8 +65,8 @@ export class BbcDiskService implements DiskService {
     const unit = this.unit(id);
     const image = disc.getDiskImage(unit);
     if (!image) return null;
-    // A plain DFS layout saves as .ssd/.dsd; an HFE-sourced or irregular
-    // (protected) disc as .hfe, so nothing on it is lost.
+    // Plain DFS and ADFS layouts save as their sector dumps; an HFE-sourced or
+    // irregular (protected) disc as .hfe, so nothing on it is lost.
     const { data, ext } = serializeAcornDisc(image);
     disc.clearDirty(unit);
     return { data, name: `${baseName(this.names.get(id) ?? '')}${ext}` };
@@ -65,11 +81,11 @@ export class BbcDiskService implements DiskService {
     return this.machine.disc?.getDiskImage(this.unit(id)) ?? null;
   }
 
-  private describe(id: string, label: string, unit: number): DriveDescriptor {
+  private describe(id: string, unit: number): DriveDescriptor {
     const disc = this.machine.disc;
     return {
       id,
-      label,
+      label: `Drive ${unit}`,
       loaded: disc !== null && disc.getDiskImage(unit) !== null,
       mediaName: this.names.get(id) ?? '',
       writeProtected: disc ? disc.writeProtect[unit] : false,
@@ -83,35 +99,29 @@ export class BbcDiskService implements DiskService {
    *  with their names and write-protect tabs. */
   saveState(w: StateWriter): void {
     const disc = this.machine.disc;
-    for (let unit = 0; unit < 2; unit++) {
-      const id = unit === 0 ? 'a' : 'b';
+    DRIVE_IDS.forEach((id, unit) => {
       const image = disc?.getDiskImage(unit) ?? null;
       w.bool(image !== null);
-      if (!image || !disc) continue;
+      if (!image || !disc) return;
       w.str(this.names.get(id) ?? '');
       w.bool(disc.writeProtect[unit]);
       writeDskImage(w, image);
-    }
+    });
   }
 
   /** Put the saved discs in the drives (an empty one is emptied). The
    *  controller's own state is restored afterwards, so this does not reset it. */
   loadState(r: StateReader): void {
     const disc = this.machine.disc;
-    for (let unit = 0; unit < 2; unit++) {
-      const id = unit === 0 ? 'a' : 'b';
-      if (!r.bool()) {
-        disc?.ejectDisk(unit);
-        this.names.delete(id);
-        continue;
-      }
+    DRIVE_IDS.forEach((id, unit) => {
+      if (!r.bool()) { this.eject(id); return; }
       const name = r.str();
       const protect = r.bool();
       const image = readDskImage(r);
-      if (!disc) continue;
+      if (!disc) return;
       disc.insertDisk(image, unit);
       disc.writeProtect[unit] = protect;
       this.names.set(id, name);
-    }
+    });
   }
 }

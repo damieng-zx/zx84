@@ -1,6 +1,5 @@
-import type {
-  CartridgeSlot, MachineHost, RomService, RomSlotInfo, SidewaysRomSlot,
-} from '@/machines/machine.ts';
+import type { SidewaysRomSlot } from '@/machines/machine.ts';
+import { AcornRomService } from '@/machines/shared/acorn/rom-service.ts';
 import type { BbcMachine } from '../bbc-machine.ts';
 import { BBC_ROM_SIZE } from '../models.ts';
 
@@ -10,38 +9,7 @@ const BASIC_SOCKET = 15;
 const DISC_SOCKET = 13;
 const SOCKETS = 16;
 
-export class BbcRomService implements RomService {
-  constructor(
-    private readonly machine: BbcMachine,
-    private readonly host: () => MachineHost | null,
-  ) {}
-
-  /** The BBC's system ROM is a single OS+BASIC image; the pane shows it via the
-   *  descriptor label rather than as independently-overridable pages. */
-  get systemSlots(): readonly RomSlotInfo[] {
-    return [];
-  }
-
-  installSystemRom(data: Uint8Array): void { this.machine.loadROM(data); }
-
-  async setSystemRom(data: Uint8Array, label: string): Promise<void> {
-    const ops = this.host()?.roms;
-    if (!ops) return;
-    await ops.persistFull(data, label);
-    await ops.rebuild();
-  }
-
-  async resetSystemRom(): Promise<void> {
-    const ops = this.host()?.roms;
-    if (!ops) return;
-    await ops.clearFull();
-    await ops.rebuild();
-  }
-
-  get cartridge(): CartridgeSlot | null { return null; }
-
-  // ── Sideways ROM sockets ─────────────────────────────────────────────────
-
+export class BbcRomService extends AcornRomService<BbcMachine> {
   /** All sixteen sideways banks. The disc-interface ROM and BASIC are the
    *  machine-loaded defaults; the rest start empty until a user image is
    *  stored (the shell marks those overridden). The two default ROMs are
@@ -72,20 +40,6 @@ export class BbcRomService implements RomService {
 
   installSidewaysRom(index: number, data: Uint8Array): void {
     this.machine.loadSidewaysRom(index, data);
-  }
-
-  async setSidewaysRom(index: number, data: Uint8Array, label: string): Promise<void> {
-    const ops = this.host()?.roms;
-    if (!ops) return;
-    await ops.persistSideways(index, data, label);
-    await ops.rebuild();
-  }
-
-  async resetSidewaysRom(index: number): Promise<void> {
-    const ops = this.host()?.roms;
-    if (!ops) return;
-    await ops.clearSideways(index);
-    await ops.rebuild();
   }
 
   private discLabel(): string {
