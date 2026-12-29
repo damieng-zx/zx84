@@ -133,3 +133,8 @@ export const NC100_BAUD_RATES = [150, 300, 600, 1200, 2400, 4800, 9600, 19200] a
 /** The beeper's tone clock: a channel with period P toggles every
  *  P x 1.6276µs, giving 1,000,000 / (P x 2 x 1.6276) Hz. */
 export const NC100_BEEPER_UNIT_SECONDS = 1.6276e-6;
+
+/** The memory-card slot, among the drives. */
+export const CARD_DRIVE = 'card';
+/** A card's raw contents. The first is what one is saved as. */
+export const CARD_EXTENSIONS = ['.card', '.crd'] as const;

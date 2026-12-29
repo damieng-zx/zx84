@@ -13,7 +13,7 @@ import type { MachineModel } from '@/models.ts';
 import type { Nc100Model } from './models.ts';
 import { Nc100Machine } from './nc100-machine.ts';
 import { ncBoard } from './board.ts';
-import { NC100_LCD_WIDTH, NC100_ROM_SIZE, NC200_ROM_SIZE } from './constants.ts';
+import { CARD_EXTENSIONS, NC100_LCD_WIDTH, NC100_ROM_SIZE, NC200_ROM_SIZE } from './constants.ts';
 
 const NC100_UI: MachineUiCapabilities = {
   hiddenPanes: [
@@ -25,6 +25,7 @@ const NC100_UI: MachineUiCapabilities = {
   // The LCD reads RAM continuously and has no raster effects to model.
   accuracy: false,
   builtinDisk: false,
+  cardDrive: { label: 'Card:', extensions: CARD_EXTENSIONS, sizes: [16, 32, 64, 128, 256, 512, 1024].map(k => k * 1024) },
   joystick: false,
   fixedJoystick: false,
   mouseTypes: [],

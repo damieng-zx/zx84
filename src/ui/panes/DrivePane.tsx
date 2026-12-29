@@ -1,5 +1,6 @@
 import { Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
+import { CardDrive } from '@/ui/panes/CardDrive.tsx';
 import { DropDownMenuButton } from '@/ui/components/DropDownMenuButton.tsx';
 import { HiOutlineEllipsisVertical, HiOutlineDocumentPlus, HiOutlineArrowDownTray, HiOutlineArrowPath } from 'solid-icons/hi';
 import { machine } from '@/shell/context.ts';
@@ -553,9 +554,10 @@ export function DrivePane() {
   };
 
   return (
-    <Pane id="drive-panel" label="Drives" mono visible={builtinDisk() || plusDActive() || betaDiskActive()} onResetSettings={() => {
+    <Pane id="drive-panel" label="Drives" mono visible={builtinDisk() || plusDActive() || betaDiskActive() || !!machineCaps().cardDrive} onResetSettings={() => {
       // Eject any loaded disk in each drive — +3/CPC A:/B: and the +D/Beta's
-      // shared C:/D: signals. Guarded so empty drives don't fire a toast.
+      // shared C:/D: signals. Guarded so empty drives don't fire a toast. A RAM
+      // card stays in: what is on it is kept nowhere else.
       if (currentDiskName()) ejectDisk(0);
       if (currentDiskNameB()) ejectDisk(1);
       // C:/D: are the Lynx's third/fourth built-in drives, or the +D/Beta's
@@ -808,6 +810,7 @@ export function DrivePane() {
         />
         </Show>
       </Show>
+      <Show when={machineCaps().cardDrive}>{(slot) => <CardDrive slot={slot()} />}</Show>
     </Pane>
   );
 }

@@ -1,7 +1,7 @@
 /**
- * The NC100's and NC200's service surface. Neither has a cassette and only the
- * NC200 has a floppy, so those services are null; media routing puts card images
- * in the memory-card slot, and snapshots are zx84's own `.nc100state`.
+ * The NC100's and NC200's service surface. Neither has a cassette. The drives are
+ * the memory-card slot and, on the NC200, a floppy. Snapshots are zx84's own
+ * `.nc100state`.
  */
 
 import type { MachineHost, MachineServices } from '@/machines/machine.ts';
@@ -20,7 +20,7 @@ export interface Nc100Services extends MachineServices {
   readonly media: Nc100MediaService;
   readonly roms: SingleRomService<Nc100Machine>;
   readonly tape: null;
-  readonly disks: NcDiskService | null;
+  readonly disks: NcDiskService;
   readonly snapshots: NativeSnapshotService;
   readonly input: Nc100InputService;
   readonly probe: Nc100FrameProbe;
@@ -32,7 +32,7 @@ export function createNc100Services(
   host: () => MachineHost | null,
 ): Nc100Services {
   const snapshots = new NativeSnapshotService(NC100_STATE, m, host);
-  const disks = m.board.floppy ? new NcDiskService(m) : null;
+  const disks = new NcDiskService(m);
   return {
     media: new Nc100MediaService(m, snapshots, disks),
     roms: new SingleRomService(m, host),

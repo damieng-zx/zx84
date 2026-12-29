@@ -61,7 +61,7 @@ one is taken for an NC100's, and a 512 KB one for an NC200's if it says so insid
 | Beeper | ✅ | Two square-wave channels, ports 50h–53h. [`beeper.ts`](../../src/machines/nc100/beeper.ts) |
 | TC8521 clock (NC100), MC146818 clock (NC200) | ✅ | Follows the host's time from wherever the user sets it, whether the page is open or not. Its alarm switches the machine on. [`tc8521.ts`](../../src/cores/tc8521.ts), [`mc146818.ts`](../../src/cores/mc146818.ts) |
 | µPD765A disk controller (NC200) | ✅ | Shared core with one drive at E0h–E1h; its Terminal Count and motor lines are on ports 20h and 30h. [`upd765a.ts`](../../src/cores/upd765a.ts) |
-| Memory-card slot | ✅ | Cards of 16 KB to 1 MB, with the write-protect switch. The battery warnings always read healthy |
+| Memory-card slot | ✅ | A drive: cards of 16 KB to 1 MB, with the write-protect switch. The battery warnings always read healthy |
 | µPD71051 serial port | ◐ | The chip and its interrupts work; nothing is on the other end |
 | Parallel port | ◐ | Bytes are accepted and collected, but not printed or saved |
 
@@ -71,7 +71,7 @@ one is taken for an NC100's, and a 512 KB one for an NC200's if it says so insid
 
 | Extension | Kind | Device | Load | Save | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `.card`, `.crd` | Memory card | Card slot | ✅ | ✅ | A plain image of the card. Insert, eject, protect and save it in the Hardware pane |
+| `.card`, `.crd` | Memory card | Card slot | ✅ | ✅ | A plain image of the card. The slot is in the Drives pane with the NC200's A:, and makes blank cards too, for the firmware to format |
 | `.img`, `.ima` | PC disk | NC200 drive A: | ✅ | ✅ | 720 KB disks, as a PC reads them |
 | `.dsk` | Disk | NC200 drive A: | ✅ | ✅ | What anything but a plain PC disk saves as, the firmware's own program disks included |
 | `.hfe`, `.scp`, `.td0` | Disk | NC200 drive A: | ✅ | ◐ | HFE saves as HFE; the others as `.img` or `.dsk` |
