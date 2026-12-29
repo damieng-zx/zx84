@@ -13,8 +13,8 @@ type Spectrum = Uint8Array<ArrayBuffer>;
 const SMOOTHING = 0.5;
 /** The spectrum's scale. A full-scale sine reads about -14 dB (halved between its
  *  two frequencies, then the Blackman window's 0.42), so that sits near the top. */
-const MIN_DB = -75;
-const MAX_DB = -10;
+export const MIN_DB = -75;
+export const MAX_DB = -10;
 
 interface Graph {
   source: AudioNode;
@@ -28,7 +28,12 @@ interface Graph {
 
 export class AudioTap {
   private graph: Graph | null = null;
-  private readonly spectrum: Spectrum = new Uint8Array(FFT_SIZE / 2);
+  private readonly spectrum: Spectrum;
+
+  /** A larger `fftSize` tells low notes apart better, but answers later. */
+  constructor(private readonly fftSize = FFT_SIZE) {
+    this.spectrum = new Uint8Array(fftSize / 2);
+  }
 
   get sampleRate(): number { return this.graph?.source.context.sampleRate ?? 0; }
 
@@ -42,11 +47,11 @@ export class AudioTap {
     const moved = source !== (this.graph?.source ?? null);
     if (moved) {
       this.detach();
-      if (source) this.graph = connect(source);
+      if (source) this.graph = connect(source, this.fftSize);
     }
     if (this.graph && channels !== (this.graph.channels?.analysers.length ?? 0)) {
       disconnectChannels(this.graph);
-      if (channels > 0 && channelSource) this.graph.channels = connectChannels(channelSource, channels);
+      if (channels > 0 && channelSource) this.graph.channels = connectChannels(channelSource, channels, this.fftSize);
     }
     return moved;
   }
@@ -81,10 +86,10 @@ function disconnectChannels(graph: Graph): void {
   try { channels.source.disconnect(channels.splitter); } catch { /* already gone */ }
 }
 
-function connectChannels(source: AudioNode, count: number): Graph['channels'] {
+function connectChannels(source: AudioNode, count: number, fftSize: number): Graph['channels'] {
   const splitter = source.context.createChannelSplitter(count);
   const analysers = Array.from({ length: count }, (_, i) => {
-    const node = createAnalyser(source.context);
+    const node = createAnalyser(source.context, fftSize);
     splitter.connect(node, i);
     return node;
   });
@@ -92,20 +97,21 @@ function connectChannels(source: AudioNode, count: number): Graph['channels'] {
   return { source, splitter, analysers };
 }
 
-function createAnalyser(ctx: BaseAudioContext): AnalyserNode {
+function createAnalyser(ctx: BaseAudioContext, fftSize: number): AnalyserNode {
   const node = ctx.createAnalyser();
-  node.fftSize = FFT_SIZE;
+  node.fftSize = fftSize;
   node.smoothingTimeConstant = SMOOTHING;
   node.minDecibels = MIN_DB;
   node.maxDecibels = MAX_DB;
   return node;
 }
 
-function connect(source: AudioNode): Graph {
+function connect(source: AudioNode, fftSize: number): Graph {
   const ctx = source.context;
   const graph: Graph = {
     source, splitter: ctx.createChannelSplitter(2),
-    left: createAnalyser(ctx), right: createAnalyser(ctx), mono: createAnalyser(ctx), channels: null,
+    left: createAnalyser(ctx, fftSize), right: createAnalyser(ctx, fftSize), mono: createAnalyser(ctx, fftSize),
+    channels: null,
   };
   source.connect(graph.splitter);
   graph.splitter.connect(graph.left, 0);
