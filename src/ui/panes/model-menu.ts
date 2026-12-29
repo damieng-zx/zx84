@@ -95,6 +95,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   coco2b: 'TRS-80 Color Computer 2B',
   coco3: 'Tandy Color Computer 3',
   nc100: 'NC100 Notepad',
+  nc150: 'NC150 Notepad',
   nc200: 'NC200 Notebook',
 };
 
@@ -121,6 +122,7 @@ export const LOCALE_LABELS: Record<MachineLocale, string> = {
   uk: 'English',
   es: 'Español',
   fr: 'Français',
+  it: 'Italiano',
   us: 'NTSC',
 };
 
@@ -133,6 +135,8 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   'zx128kplus3': ['es'],
   cpc464: ['fr', 'es'],
   cpc6128: ['fr'],
+  // Sold in no other country; French is what the bare name gives.
+  nc150: ['fr', 'it'],
   // The Atari's locales are TV standards: 'uk' is the PAL machine (50 Hz,
   // 312 lines), 'us' the NTSC one (60 Hz, 262 lines). Both are listed, since
   // neither is a "default" a user would assume from the bare name.
@@ -154,6 +158,9 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   c16: ['uk', 'us'],
 };
 
+/** The language of a model that never came in English, when none is chosen. */
+export const MODEL_NATIVE_LOCALE: Partial<Record<MachineModel, MachineLocale>> = { nc150: 'fr' };
+
 /** Models whose locale variants are TV standards rather than languages. */
 const TV_STANDARD_MODELS: ReadonlySet<MachineModel> = new Set<MachineModel>([
   'atari400', 'atari800', 'atari600xl', 'atari800xl', 'atari1200xl',
@@ -169,18 +176,19 @@ export function localeLabelFor(model: MachineModel, locale: MachineLocale): stri
 }
 
 /** Suffix for the model button, or null when the bare model name says it
- *  all. TV-standard models always show theirs; others only a non-default
- *  locale they actually offer. */
+ *  all. TV-standard models always show theirs, and so do those that never came
+ *  in English; others only a non-default locale they actually offer. */
 export function modelLocaleSuffix(model: MachineModel, locale: MachineLocale): string | null {
   if (TV_STANDARD_MODELS.has(model)) return localeLabelFor(model, locale === 'us' ? 'us' : 'uk');
-  if (locale === 'uk' || !MODEL_LOCALES[model]?.includes(locale)) return null;
-  return LOCALE_LABELS[locale];
+  const offered = MODEL_LOCALES[model]?.includes(locale) ? locale : MODEL_NATIVE_LOCALE[model];
+  return offered === undefined || offered === 'uk' ? null : LOCALE_LABELS[offered];
 }
 
 const FLAG_EMOJI: Record<MachineLocale, string> = {
   uk: '🇬🇧',
   es: '🇪🇸',
   fr: '🇫🇷',
+  it: '🇮🇹',
   us: '🇺🇸',
 };
 
@@ -238,6 +246,7 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('pcw9256'),
       modelEntry('pcw9512'),
       modelEntry('nc100'),
+      modelEntry('nc150'),
       modelEntry('nc200'),
     ],
   },

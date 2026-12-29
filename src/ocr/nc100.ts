@@ -1,5 +1,5 @@
 /**
- * Amstrad NC100 and NC200 screen OCR.
+ * Amstrad NC100, NC150 and NC200 screen OCR.
  *
  * The LCD is a bitmap in RAM with no character file behind it, but nearly
  * everything the firmware and BBC BASIC print sits on one grid: 80 columns of

@@ -1,5 +1,5 @@
 /**
- * Amstrad NC100 and NC200 descriptor — pure metadata plus the machine factory.
+ * Amstrad NC100, NC150 and NC200 descriptor — pure metadata plus the machine factory.
  *
  * Imported only by `registry.ts`; stays headless-safe (no solid-js, no reactive
  * state).
@@ -10,7 +10,7 @@ import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
-import type { Nc100Model } from './models.ts';
+import { ncLanguage, type Nc100Model } from './models.ts';
 import { Nc100Machine } from './nc100-machine.ts';
 import { ncBoard } from './board.ts';
 import { CARD_EXTENSIONS, NC100_LCD_WIDTH, NC100_ROM_SIZE, NC200_ROM_SIZE } from './constants.ts';
@@ -64,7 +64,8 @@ export function nc100Descriptor(
   return {
     kind: 'nc100',
     model,
-    locale,
+    // The NC150's keyboard and firmware are French unless they are Italian.
+    locale: model === 'nc150' ? ncLanguage(model, locale) : locale,
     cpuFamily: 'z80',
     screen: {
       width: NC100_LCD_WIDTH,
@@ -79,29 +80,31 @@ export function nc100Descriptor(
   };
 }
 
-/** Where the NC200's firmware keeps the name it answers a program asking which
- *  machine this is. */
-const NC200_NAME_AT = 0x4010;
+/** Where the 512K firmwares keep the name they answer a program asking which
+ *  machine this is: at 400Ch on the NC150, 4012h on the NC200. */
+const NAME_FROM = 0x4000, NAME_TO = 0x4030;
 
-function isNc200Rom(rom: Uint8Array): boolean {
-  return String.fromCharCode(...rom.subarray(NC200_NAME_AT, NC200_NAME_AT + 24)).includes('Amstrad NC200');
+function modelNamedIn(rom: Uint8Array): Nc100Model | null {
+  const text = String.fromCharCode(...rom.subarray(NAME_FROM, NAME_TO));
+  return (['nc150', 'nc200'] as const).find(model => text.includes(ncBoard(model).name)) ?? null;
 }
 
 export const nc100Entry = {
   kind: 'nc100',
-  models: ['nc100', 'nc200'] as const,
+  models: ['nc100', 'nc150', 'nc200'] as const,
   descriptor: nc100Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new Nc100Machine(model as Nc100Model, display);
+  create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
+    return new Nc100Machine(model as Nc100Model, display, ncLanguage(model as Nc100Model, locale));
   },
-  /** The firmware is one image: 256K, or 512K for the NC200. */
-  romSources(model: MachineModel) {
+  /** The firmware is one image: 256K, or 512K for the NC150 and NC200. */
+  romSources(model: MachineModel, locale?: MachineLocale) {
+    if (model === 'nc150') return [`amstrad/nc150-${ncLanguage(model, locale)}.rom`];
     return [model === 'nc200' ? 'amstrad/nc200.rom' : 'amstrad/nc100.rom'];
   },
   /** A 256K image is an NC100's ROM, and a 128K one repeats to fill the socket. A
-   *  512K one may be an NC150's or another machine's, so the NC200's has to say so. */
+   *  512K one may be another machine's, so the NC150's or NC200's has to say so. */
   detectModelForRom(data: Uint8Array): MachineModel | null {
-    if (data.length === NC200_ROM_SIZE) return isNc200Rom(data) ? 'nc200' : null;
+    if (data.length === NC200_ROM_SIZE) return modelNamedIn(data);
     return data.length === NC100_ROM_SIZE || data.length === NC100_ROM_SIZE / 2 ? 'nc100' : null;
   },
 } satisfies MachineEntry;

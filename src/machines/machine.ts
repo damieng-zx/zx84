@@ -33,7 +33,7 @@ export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mt
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
-export type MachineLocale = 'uk' | 'es' | 'fr' | 'us';
+export type MachineLocale = 'uk' | 'es' | 'fr' | 'it' | 'us';
 
 /**
  * A Hardware-pane gate on a capability: the SettingsView key whose value says

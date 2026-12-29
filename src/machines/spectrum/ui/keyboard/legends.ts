@@ -148,6 +148,7 @@ export const LOCALE_LETTERS: Record<MachineLocale, Record<string, LetterLegend>>
   uk: UK_LETTERS,
   es: ES_LETTERS,
   fr: FR_LETTERS,
+  it: UK_LETTERS, // no Italian Spectrum; 'it' exists for the NC150
   us: UK_LETTERS, // no US Spectrum; 'us' exists for the NTSC Atari
 };
 
@@ -155,6 +156,7 @@ export const LOCALE_NUMBERS: Record<MachineLocale, Record<string, NumberLegend>>
   uk: UK_NUMBERS,
   es: ES_NUMBERS,
   fr: FR_NUMBERS,
+  it: UK_NUMBERS,
   us: UK_NUMBERS,
 };
 

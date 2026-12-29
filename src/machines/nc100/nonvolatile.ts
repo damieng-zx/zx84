@@ -1,8 +1,9 @@
 /**
- * What the NC100 and NC200 keep on their batteries: the internal RAM (which holds
+ * What the NC100, NC150 and NC200 keep on their batteries: the internal RAM (which holds
  * the user's files, so a power cycle must not lose it), the clock chip, and the
  * memory card. The host stores them under these keys (MachineHost.persistMedia),
- * and each model has its own: neither's firmware can use the other's memory.
+ * and each firmware has its own: none can use another's memory, nor the French
+ * NC150's the Italian one's.
  *
  * The RAM and the clock go together. When the firmware switches on it looks for
  * a signature it left in RAM as it switched off, and the NC100's for another in
@@ -13,7 +14,7 @@
  * disk, so it is given longer then.
  */
 
-import type { Nc100Model } from './models.ts';
+import { ncLanguage, type Nc100Model, type NcLanguage } from './models.ts';
 
 export interface NvKeys {
   readonly ram: string;
@@ -22,8 +23,9 @@ export interface NvKeys {
   readonly clock: string;
 }
 
-export function nvKeys(model: Nc100Model): NvKeys {
-  return { ram: `${model}-ram`, card: `${model}-card`, clock: `${model}-clock` };
+export function nvKeys(model: Nc100Model, language: NcLanguage = ncLanguage(model)): NvKeys {
+  const name = language === ncLanguage(model) ? model : `${model}-${language}`;
+  return { ram: `${name}-ram`, card: `${name}-card`, clock: `${name}-clock` };
 }
 
 /** Longest a stored clock is wound on, in seconds: ten years. */

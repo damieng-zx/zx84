@@ -1,5 +1,5 @@
 /**
- * zx84's native Amstrad NC100 and NC200 snapshot (`.nc100state`).
+ * zx84's native Amstrad NC100, NC150 and NC200 snapshot (`.nc100state`).
  *
  * The shared native container (`machines/shared/native-state.ts`, magic
  * 'ZXNC') around the machine's own sections, written by
@@ -8,7 +8,7 @@
  *   CPU   the Z80 (`Z80.saveState`)
  *   MACH  f64 frame start, frame end and frame number (the beam grid); bool the
  *         program has run since the last reset
- *   MEM   the internal RAM (64K, or 128K on the NC200), then the four paging ports
+ *   MEM   the internal RAM (64K, or 128K on the NC150 and NC200), then the four paging ports
  *   CARD  bool: the memory card follows — bool fitted, then bool write-protected,
  *         its name and its contents; a refresh state has none, since the machine
  *         keeps the card itself
@@ -29,7 +29,9 @@
  */
 
 import type { NativeStateSpec } from '@/machines/shared/native-state.ts';
+import type { MachineModel } from '@/models.ts';
 import { ncBoard } from '../board.ts';
+import { isNc100Model, type Nc100Model } from '../models.ts';
 
 export const NC100_STATE: NativeStateSpec = {
   ext: '.nc100state',
@@ -38,5 +40,5 @@ export const NC100_STATE: NativeStateSpec = {
   machineName: 'Amstrad NC',
   // 128K of RAM, a card of up to 1MB and a disk.
   maxBody: 8 << 20,
-  modelName: model => (model === 'nc100' || model === 'nc200' ? ncBoard(model).name : null),
+  modelName: model => (isNc100Model(model as MachineModel) ? ncBoard(model as Nc100Model).name : null),
 };

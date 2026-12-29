@@ -1,5 +1,5 @@
 /**
- * NC100 and NC200 Hardware-pane section: the power button and the battery-backed
+ * NC100, NC150 and NC200 Hardware-pane section: the power button and the battery-backed
  * RAM. "On/Off" is the machine's own button. "Clear memory" wipes the RAM, as taking
  * the batteries out would. The memory card is in the Drives pane.
  */

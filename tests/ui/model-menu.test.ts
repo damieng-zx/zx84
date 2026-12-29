@@ -10,7 +10,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { entryForModel, registry } from '@/machines/registry.ts';
-import { MODEL_LABELS, MODEL_LOCALES, MODEL_MENU, menuLabel, menuModels } from '@/ui/panes/model-menu.ts';
+import {
+  MODEL_LABELS, MODEL_LOCALES, MODEL_MENU, MODEL_NATIVE_LOCALE, menuLabel, menuModels, modelLocaleSuffix,
+} from '@/ui/panes/model-menu.ts';
 import type { MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 
 const registered = registry.flatMap(entry => entry.models);
@@ -39,11 +41,22 @@ describe('model menu', () => {
     const uk = Object.entries(MODEL_LOCALES).flatMap(([name, locales]) => {
       const model = name as keyof typeof MODEL_LABELS;
       const roms = entryForModel(model).romSources;
-      return locales.filter(l => l === 'es' || l === 'fr')
+      // A model that never came in English has no UK ROMs to be given instead.
+      return locales.filter(l => l !== 'uk' && l !== 'us' && l !== MODEL_NATIVE_LOCALE[model])
         .filter(l => roms(model, l).join() === roms(model).join())
         .map(l => `${model}:${l}`);
     });
     expect(uk).toEqual([]);
+  });
+
+  it('has the NC150 in French and Italian, and says which it is', () => {
+    const { romSources } = entryForModel('nc150');
+    expect(romSources('nc150')).toEqual(['amstrad/nc150-fr.rom']);
+    expect(romSources('nc150', 'fr')).toEqual(['amstrad/nc150-fr.rom']);
+    expect(romSources('nc150', 'it')).toEqual(['amstrad/nc150-it.rom']);
+    expect(modelLocaleSuffix('nc150', 'uk')).toBe('Français');
+    expect(modelLocaleSuffix('nc150', 'it')).toBe('Italiano');
+    expect(modelLocaleSuffix('nc100', 'it')).toBeNull();
   });
 
   it('has a Spanish 128K but no French one; a saved French choice gets the UK ROMs', () => {
