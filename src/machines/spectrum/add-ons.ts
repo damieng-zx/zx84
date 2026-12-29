@@ -50,7 +50,7 @@ export function spectrumAddOns(model: MachineModel): PeripheralInfo[] {
   });
   if (isSaaCardCapable(m)) {
     list.push({
-      id: 'saa1099', label: 'SAA1099 sound card', category: 'sound', setting: 'saa1099', fit: 'live',
+      id: 'saa1099', label: 'SAA1099 sound', category: 'sound', setting: 'saa1099', fit: 'live',
       title: 'SAA1099 sound card — the SAM Coupé\'s six-channel stereo chip on ports 0x00FF / 0x01FF, as on the ZXM-SoundCard',
       // Both answer OUTs to port 0xFF.
       excludes: ['vtx5000'],
