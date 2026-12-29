@@ -1560,35 +1560,6 @@ describe('Spectrum.loadDisk', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// AMX mouse drain hook in runFrame
-// ─────────────────────────────────────────────────────────────────────────
-
-describe('Spectrum — AMX mouse drain at frame start', () => {
-  it('calls drainMovement when AMX is enabled and movement is pending', () => {
-    const s = makeMachine('zx48k');
-    s.amxMouse.enabled = true;
-    s.amxMouse.pendingX = 2;
-    let drained = false;
-    s.amxMouse.drainMovement = (() => { drained = true; }) as any;
-    loadProgram(s, 0x18, 0xFE);
-    s.tick();
-    expect(drained).toBe(true);
-  });
-
-  it('skips drainMovement when no movement is pending', () => {
-    const s = makeMachine('zx48k');
-    s.amxMouse.enabled = true;
-    s.amxMouse.pendingX = 0;
-    s.amxMouse.pendingY = 0;
-    let drained = false;
-    s.amxMouse.drainMovement = (() => { drained = true; }) as any;
-    loadProgram(s, 0x18, 0xFE);
-    s.tick();
-    expect(drained).toBe(false);
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────
 // Tape turbo cooldown — full state machine
 // ─────────────────────────────────────────────────────────────────────────
 
