@@ -1,5 +1,5 @@
 /**
- * Nc100Machine — the Amstrad NC100 Notepad motherboard.
+ * Nc100Machine — the Amstrad NC100 Notepad and NC200 Notebook motherboards.
  *
  * A Z80 at 4.606MHz behind a gate array that pages 256K of ROM, 64K of
  * battery-backed RAM and a PCMCIA memory card through four 16K windows (see
@@ -8,13 +8,17 @@
  * read straight out of RAM (nc100-video.ts). A µPD71051 USART and a TC8521
  * clock sit on the I/O bus (nc100-io.ts); both are commodity cores.
  *
+ * The NC200 has twice the ROM, RAM and screen, a backlight, a µPD765A with one
+ * 3.5" drive, and an MC146818 for its clock. board.ts lists the differences; the
+ * chips a model does not have are there but nothing reaches them.
+ *
  * There is no display interrupt and no raster, so the frame is only a
  * presentation period: the CPU runs for 1/50s, the key-scan timer fires twice
  * inside it, and the LCD is drawn from RAM at the end.
  *
  * Powering off (port 70h) stops the CPU and blanks the LCD; RAM, the clock and
  * the card keep their contents, as they do on the battery. The On/Off button is
- * an NMI while the machine runs, on which the firmware puts its state away and
+ * an NMI while the machine runs (on the NC200 one more maskable interrupt), on which the firmware puts its state away and
  * switches itself off, and the reset line while it is off, on which the firmware
  * finds that state and carries on. The clock's alarm switches it on the same way:
  * the firmware sets one for its next alarm call as the last thing it does.
@@ -25,6 +29,8 @@
 import { Z80 } from '@/cores/z80.ts';
 import { I8251 } from '@/cores/i8251.ts';
 import { Tc8521 } from '@/cores/tc8521.ts';
+import { Mc146818, type ClockTime } from '@/cores/mc146818.ts';
+import { UPD765A } from '@/cores/upd765a.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
@@ -33,25 +39,27 @@ import { Z80Trace } from '@/debug/z80/trace.ts';
 import type { HardwareColors } from '@/display/recolor.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import {
-  NC100_CELL_HEIGHT, NC100_CELL_WIDTH, NC100_INVERSE, NC100_OCR_COLS, NC100_OCR_ROWS,
+  NC100_CELL_HEIGHT, NC100_CELL_WIDTH, NC100_INVERSE, NC100_OCR_COLS,
   nc100CellsHtml, nc100CellsText, nc100Font, nc100ScreenCells,
   type Nc100Font, type Nc100OcrCells,
 } from '@/ocr/nc100.ts';
-import type { OcrGridName } from '@/ocr/ocr.ts';
+import type { Nc100OcrGrid, OcrGridName } from '@/ocr/ocr.ts';
 import type {
   BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
 import {
-  NC100_CARD_MAX, NC100_CPU_CLOCK, NC100_LCD_BYTES, NC100_LCD_HEIGHT,
-  NC100_LCD_WIDTH, NC100_PAGE_SIZE, NC100_RAM_SIZE, NC100_TSTATES_PER_FRAME,
+  NC100_CARD_MAX, NC100_CPU_CLOCK, NC100_LCD_WIDTH, NC100_PAGE_SIZE, NC100_TSTATES_PER_FRAME,
+  PORT_KEYBOARD,
 } from './constants.ts';
+import { ncBoard, type NcBoard } from './board.ts';
 import {
-  CLOCK_CATCH_UP_LIMIT, NV_CARD, NV_CLOCK, NV_FLUSH_FRAMES, NV_RAM, POWER_DOWN_LIMIT, nvChecksum,
+  CLOCK_CATCH_UP_LIMIT, NV_FLUSH_FRAMES, NV_FLUSH_FRAMES_BUSY, nvChecksum, nvKeys, type NvKeys,
 } from './nonvolatile.ts';
+import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import { StateReader, StateWriter, crc32 } from '@/machines/shared/state-io.ts';
 import type { Nc100Model } from './models.ts';
 import { Nc100Memory } from './nc100-memory.ts';
-import { Nc100Keyboard } from './nc100-keyboard.ts';
+import { Nc100Keyboard, ncKeys } from './nc100-keyboard.ts';
 import { Nc100Video } from './nc100-video.ts';
 import { Nc100Asic } from './asic.ts';
 import { nc100PortIn, nc100PortOut, wireNc100PortIO } from './nc100-io.ts';
@@ -64,28 +72,44 @@ const NO_PSG = { setSampleRate(_rate: number): void { /* no PSG fitted */ } };
 /** Serial output kept for inspection, so a program that never stops printing cannot grow without bound. */
 const SERIAL_OUT_CAP = 0x10000;
 
+/** What the machine asks of its clock chip, whichever it has. */
+interface ClockChip {
+  setTime(t: ClockTime): void;
+  advance(seconds: number): void;
+  takeAlarm(): boolean;
+  saveState(w: StateSink): void;
+  loadState(r: StateSource): void;
+}
+
 export class Nc100Machine extends Z80MachineBase implements Machine {
   readonly kind: MachineKind = 'nc100';
   readonly model: Nc100Model;
+  readonly board: NcBoard;
   readonly clock = NC100_CPU_CLOCK;
   private readonly tPerFrame = NC100_TSTATES_PER_FRAME;
 
   readonly services: Nc100Services;
 
   readonly cpu = new Z80();
-  readonly memory = new Nc100Memory();
-  readonly keyboard = new Nc100Keyboard();
-  readonly video = new Nc100Video();
+  readonly memory: Nc100Memory;
+  readonly keyboard: Nc100Keyboard;
+  readonly video: Nc100Video;
   private flatPanel = false;
   readonly uart = new I8251();
+  /** The NC100's clock. */
   readonly rtc = new Tc8521();
+  /** The NC200's clock. */
+  readonly cmos = new Mc146818();
+  private readonly clockChip: ClockChip;
+  /** The NC200's floppy controller. */
+  readonly fdc = new UPD765A();
   readonly asic: Nc100Asic;
 
   readonly mixer: AudioMixer;
   readonly audio = new Audio();
   display: IScreenRenderer | null;
 
-  readonly activity = { kbdReads: 0, beeps: 0 };
+  readonly activity = { kbdReads: 0, beeps: 0, fdcAccesses: 0 };
 
   /** Bytes the program has sent out of the serial port. */
   readonly serialOut: number[] = [];
@@ -101,6 +125,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   private readonly _pixels: Uint8Array;
 
   // Non-volatile state: see restorePersisted() and flushNonVolatile().
+  private readonly nv: NvKeys;
   private nvReady = false;
   private nvRamSum = -1;
   private nvCardSum = -1;
@@ -113,9 +138,16 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   constructor(model: Nc100Model, display: IScreenRenderer | null = null) {
     super();
     this.model = model;
+    this.board = ncBoard(model);
+    this.nv = nvKeys(model);
     this.display = display;
+    this.memory = new Nc100Memory(this.board.romSize, this.board.ramSize);
+    this.keyboard = new Nc100Keyboard(ncKeys(model));
+    this.video = new Nc100Video(this.board);
+    this.clockChip = this.board.clock === 'mc146818' ? this.cmos : this.rtc;
+    this.fdc.connected[1] = false;
     this.mixer = new AudioMixer(this.clock);
-    this.asic = new Nc100Asic(this.uart);
+    this.asic = new Nc100Asic(this.uart, this.board);
     this._pixels = new Uint8Array(this.video.pixels.buffer);
 
     this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
@@ -144,15 +176,17 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   get descriptor(): MachineDescriptor { return nc100Descriptor(this.model); }
   get pixels(): Uint8Array { return this._pixels; }
   get frameWidth(): number { return NC100_LCD_WIDTH; }
-  get frameHeight(): number { return NC100_LCD_HEIGHT; }
+  get frameHeight(): number { return this.board.lcdLines; }
   get tStatesPerFrame(): number { return this.tPerFrame; }
   get cpuClockHz(): number { return this.clock; }
 
   attachHost(host: MachineHost): void { this.host = host; }
-  applySettings(_view: SettingsView): void { /* no Hardware-pane options yet */ }
+  applySettings(view: SettingsView): void {
+    this.fdc.writeProtect[0] = view.get('write-protect-a', false);
+  }
   setBorderSize(_mode: BorderMode): void { /* the LCD has no border */ }
 
-  /** Install the system ROM (256K; a smaller image repeats to fill it). */
+  /** Install the system ROM (256K, or 512K on the NC200; a smaller image repeats to fill it). */
   loadROM(data: Uint8Array): void {
     this.memory.loadRom(data);
     this.font = undefined;
@@ -169,7 +203,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     const down = this.poweredDownState();
     if (down) {
       this.memory.ram.set(down.ram);
-      this.rtc.loadState(new StateReader(down.clock));
+      this.clockChip.loadState(new StateReader(down.clock));
     }
     this.resetPin();
   }
@@ -177,32 +211,37 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   /** Reset pin: the CPU and gate array restart. RAM, the card and the clock are
    *  on the battery and keep what they hold. */
   private resetPin(): void {
-    this.hasRun = false;
-    this.cpu.reset();
-    this.memory.reset();
+    this.restart();
     this.keyboard.reset();
-    this.uart.reset();
-    this.asic.reset(this.cpu.tStates);
     this.mixer.reset();
     this.resetFrameCount();
     this.activity.kbdReads = 0;
     this.activity.beeps = 0;
+    this.activity.fdcAccesses = 0;
+  }
+
+  /** The CPU and what is reset along with it. A key held down stays down. */
+  private restart(): void {
+    this.hasRun = false;
+    this.cpu.reset();
+    this.memory.reset();
+    this.uart.reset();
+    this.fdc.reset();
+    this.asic.reset(this.cpu.tStates);
+    this.fdc.setMotor(false);
   }
 
   // ── Power ──────────────────────────────────────────────────────────────
 
   /** Press the On/Off button. */
   pressPower(): void {
-    if (!this.asic.poweredOff) {
-      this.cpu.nmi();
-      return;
-    }
-    // Only the gate array and the CPU restart: a key held down stays down.
-    this.cpu.reset();
-    this.memory.reset();
-    this.uart.reset();
-    this.asic.reset(this.cpu.tStates);
-    this.hasRun = false;
+    if (this.asic.poweredOff) this.restart();
+    else this.askToSwitchOff();
+  }
+
+  private askToSwitchOff(): void {
+    if (this.board.irq.power !== 0) this.asic.powerButton();
+    else this.cpu.nmi();
   }
 
   /**
@@ -216,18 +255,24 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   private poweredDownState(): { ram: Uint8Array; clock: Uint8Array } | null {
     const take = () => {
       const w = new StateWriter();
-      this.rtc.saveState(w);
+      this.clockChip.saveState(w);
       return { ram: this.memory.ram.slice(), clock: w.finish() };
     };
     if (this.asic.poweredOff) return take();
     if (!this.hasRun) return null;
 
-    const { cpu, asic } = this;
+    const { cpu, asic, board, fdc } = this;
     const before = new StateWriter();
     before.section('CPU ', () => cpu.saveState(before));
     before.section('ASIC', () => asic.saveState(before));
     before.section('UART', () => this.uart.saveState(before));
-    before.section('RTC ', () => this.rtc.saveState(before));
+    before.section('RTC ', () => this.clockChip.saveState(before));
+    if (board.floppy) {
+      before.section('NC20', () => asic.saveNc200State(before));
+      before.section('FDC ', () => fdc.saveState(before));
+    }
+    const diskProtected = fdc.writeProtect[0];
+    fdc.writeProtect[0] = true;                         // so the disk needs no copy either
     const { memory } = this;
     const ram = memory.ram.slice();
     const ports = memory.ports.slice();
@@ -242,13 +287,23 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     cpu.onInterrupt = null;
     cpu.read8 = (addr) => memory.readByte(addr);
     cpu.write8 = (addr, value) => memory.writeByte(addr, value);
-    cpu.portInHandler = (port) => nc100PortIn(this, port & 0xff);
+    // The NC200 leaves by way of its interrupt handler, which reads the keys. It
+    // finds none down: a key being typed is for the program to have, not this.
+    const interrupts = board.irq.power !== 0;
+    cpu.portInHandler = (port) => (interrupts && (port & 0xf0) === PORT_KEYBOARD ? 0 : nc100PortIn(this, port & 0xff));
     cpu.portOutHandler = (port, value) => nc100PortOut(this, port & 0xff, value & 0xff);
-    const limit = cpu.tStates + POWER_DOWN_LIMIT;
+    const limit = cpu.tStates + (asic.motorOn ? board.powerDownLimitBusy : board.powerDownLimit);
     let state: { ram: Uint8Array; clock: Uint8Array } | null = null;
     try {
-      cpu.nmi();
-      while (!asic.poweredOff && cpu.tStates < limit) cpu.step();
+      this.askToSwitchOff();
+      while (!asic.poweredOff && cpu.tStates < limit) {
+        if (interrupts && asic.irqLine) cpu.interrupt();
+        cpu.step();
+        if (interrupts) {
+          asic.scan(cpu.tStates);
+          asic.tickFdc(cpu.tStates);
+        }
+      }
       if (asic.poweredOff) state = take();
     } finally {
       Object.assign(cpu, { portInHandler, portOutHandler, read8, write8, onInterrupt });
@@ -256,7 +311,12 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
       cpu.loadState(r.section('CPU '));
       asic.loadState(r.section('ASIC'));
       this.uart.loadState(r.section('UART'));
-      this.rtc.loadState(r.section('RTC '));
+      this.clockChip.loadState(r.section('RTC '));
+      if (board.floppy) {
+        asic.loadNc200State(r.section('NC20'));
+        fdc.loadState(r.section('FDC '));
+      }
+      fdc.writeProtect[0] = diskProtected;
       memory.ram.set(ram);
       if (card) memory.setCard(card, cardWriteProtected);
       ports.forEach((value, slot) => memory.setPort(slot, value));
@@ -292,7 +352,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     this.memory.setCard(null);
     this.cardName = '';
     this.nvCardSum = -1;
-    if (this.nvReady) this.host?.persistMedia(NV_CARD, null, '');
+    if (this.nvReady) this.host?.persistMedia(this.nv.card, null, '');
   }
 
   /** Slide the card's write-protect switch. */
@@ -317,15 +377,15 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     const host = this.host;
     if (!host?.restoreMedia) return;
     try {
-      const ram = await host.restoreMedia(NV_RAM);
-      if (ram && ram.data.length === NC100_RAM_SIZE) {
+      const ram = await host.restoreMedia(this.nv.ram);
+      if (ram && ram.data.length === this.board.ramSize) {
         this.memory.ram.set(ram.data);
-        const clock = await host.restoreMedia(NV_CLOCK);
+        const clock = await host.restoreMedia(this.nv.clock);
         if (clock) this.restoreClock(new StateReader(clock.data));
         // It is about to be switched on anyway, whatever alarms have passed.
-        this.rtc.takeAlarm();
+        this.clockChip.takeAlarm();
       }
-      const card = await host.restoreMedia(NV_CARD);
+      const card = await host.restoreMedia(this.nv.card);
       if (card) {
         this.memory.setCard(card.data.slice());
         this.cardName = card.name;
@@ -345,15 +405,15 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     if (force || ramSum !== this.nvRamSum) {
       // As the firmware leaves it when it switches off, or as it stands if it won't.
       const down = this.poweredDownState();
-      host.persistMedia(NV_RAM, down?.ram ?? this.memory.ram.slice(), 'battery-ram');
-      host.persistMedia(NV_CLOCK, this.clockImage(down?.clock), 'clock');
+      host.persistMedia(this.nv.ram, down?.ram ?? this.memory.ram.slice(), 'battery-ram');
+      host.persistMedia(this.nv.clock, this.clockImage(down?.clock), 'clock');
       this.nvRamSum = ramSum;
     }
     const card = this.memory.card;
     if (card) {
       const cardSum = nvChecksum(card);
       if (force || cardSum !== this.nvCardSum) {
-        host.persistMedia(NV_CARD, card.slice(), this.cardName || 'card.card');
+        host.persistMedia(this.nv.card, card.slice(), this.cardName || 'card.card');
         this.nvCardSum = cardSum;
       }
     }
@@ -378,10 +438,13 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
 
   // ── Clock ──────────────────────────────────────────────────────────────
 
-  /** Set the TC8521 to the host's local time and let it run. */
+  /** Set the clock to the host's local time and let it run. */
   private setClockToHostTime(): void {
     const now = new Date(this.wallClock());
-    this.rtc.setTime({
+    // The NC200's firmware takes the time to be in binary, by the 24-hour clock.
+    this.cmos.select(0x0b);
+    this.cmos.writeData(0x06);
+    this.clockChip.setTime({
       year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate(),
       weekday: now.getDay(), hour: now.getHours(), min: now.getMinutes(), sec: now.getSeconds(),
     });
@@ -394,7 +457,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     const w = new StateWriter();
     w.f64(this.wallClock());
     if (state) w.raw(state);
-    else this.rtc.saveState(w);
+    else this.clockChip.saveState(w);
     return w.finish();
   }
 
@@ -403,9 +466,9 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   private restoreClock(r: StateReader): void {
     const takenAt = r.f64();
     const now = this.wallClock();
-    this.rtc.loadState(r);
+    this.clockChip.loadState(r);
     const seconds = (now - takenAt) / 1000;
-    if (seconds > 0) this.rtc.advance(Math.min(seconds, CLOCK_CATCH_UP_LIMIT));
+    if (seconds > 0) this.clockChip.advance(Math.min(seconds, CLOCK_CATCH_UP_LIMIT));
     this.lastWall = now;
   }
 
@@ -415,7 +478,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     const now = this.wallClock();
     const seconds = (now - this.lastWall) / 1000;
     this.lastWall = now;
-    if (seconds > 0) this.rtc.advance(Math.min(seconds, CLOCK_CATCH_UP_LIMIT));
+    if (seconds > 0) this.clockChip.advance(Math.min(seconds, CLOCK_CATCH_UP_LIMIT));
   }
 
   // ── Snapshot state (.nc100state) ───────────────────────────────────────
@@ -441,6 +504,13 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     w.section('ASIC', () => this.asic.saveState(w));
     w.section('UART', () => this.uart.saveState(w));
     w.section('RTC ', () => w.raw(this.clockImage()));
+    if (!this.board.floppy) return;
+    w.section('NC20', () => this.asic.saveNc200State(w));
+    w.section('DISK', () => {
+      w.bool(withMedia);
+      if (withMedia) this.services.disks?.saveState(w);
+    });
+    w.section('FDC ', () => this.fdc.saveState(w));
   }
 
   /** Restore a state written by {@link saveState}. The frame loop must be stopped. */
@@ -470,6 +540,12 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     this.asic.loadState(r.section('ASIC'));
     this.uart.loadState(r.section('UART'));
     this.restoreClock(r.section('RTC '));
+    if (this.board.floppy) {
+      this.asic.loadNc200State(r.section('NC20'));
+      const s = r.section('DISK');
+      if (s.bool()) this.services.disks?.loadState(s);
+      this.fdc.loadState(r.section('FDC '));
+    }
 
     // What the state does not hold: nothing is part-way through a frame, and no
     // key is down.
@@ -485,11 +561,15 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
 
   /** Draw the LCD from RAM as it stands, and show it. */
   drawScreen(): void {
+    this.video.setBacklight(this.asic.backlight);
     if (this.asic.poweredOff) this.video.blank();
-    else this.video.render(this.memory.ram, Nc100Video.displayStart(this.asic.displayPort));
+    else this.video.render(this.memory.ram, this.displayStart);
     this.needsDisplay = true;
     if (this.display) this.display.updateTexture(this._pixels);
   }
+
+  /** RAM address of the display's first byte. */
+  get displayStart(): number { return this.video.displayStart(this.asic.displayPort); }
 
   setFlatPanel(on: boolean): boolean {
     if (on === this.flatPanel) return false;
@@ -506,22 +586,23 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   private screenCells(): Nc100OcrCells | null {
     if (this.font === undefined) this.font = nc100Font(this.memory.rom);
     if (this.font === null) return null;
-    return nc100ScreenCells(this.memory.ram, Nc100Video.displayStart(this.asic.displayPort), this.font);
+    return nc100ScreenCells(this.memory.ram, this.displayStart, this.font, this.board.lcdLines / NC100_CELL_HEIGHT);
   }
 
   ocrScreenForMcp(_mode?: string): string {
-    if (this.asic.poweredOff) return '[nc100] The machine is switched off.';
+    if (this.asic.poweredOff) return `[${this.model}] The machine is switched off.`;
     const cells = this.screenCells();
-    return cells ? nc100CellsText(cells) : OCR_UNAVAILABLE;
+    return cells ? nc100CellsText(cells) : ocrUnavailable(this.model);
   }
 
   /** The TEXT overlay's view of the screen. The cells it covers are painted out
    *  of the picture, dark where the text is inverse. */
   transcribe(): { text: string; html: string; grid: OcrGridName } {
     const cells = this.asic.poweredOff ? null : this.screenCells();
-    if (!cells) return { text: '', html: '', grid: '80x8' };
+    const grid: Nc100OcrGrid = this.model === 'nc200' ? '80x16' : '80x8';
+    if (!cells) return { text: '', html: '', grid };
     const pixels = this.video.pixels;
-    for (let row = 0; row < NC100_OCR_ROWS; row++) {
+    for (let row = 0; row < cells.rows; row++) {
       for (let col = 0; col < NC100_OCR_COLS; col++) {
         const i = row * NC100_OCR_COLS + col;
         if (!cells.mask[i]) continue;
@@ -536,7 +617,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     return {
       text: nc100CellsText(cells),
       html: nc100CellsHtml(cells, cssColour(this.video.on), cssColour(this.video.off)),
-      grid: '80x8',
+      grid,
     };
   }
 
@@ -544,10 +625,10 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
 
   protected override tracer = new Z80Trace(this);
 
-  /** The LCD's 4K block of RAM, for the `screenExport`. */
+  /** The LCD's block of RAM, for the `screenExport`. */
   screenExportBytes(): Uint8Array {
-    const start = Nc100Video.displayStart(this.asic.displayPort);
-    return this.memory.ram.slice(start, start + NC100_LCD_BYTES);
+    const start = this.displayStart;
+    return this.memory.ram.slice(start, start + this.video.bytes);
   }
 
   /** Raw internal RAM for the `.bin` save. */
@@ -562,14 +643,15 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   // ── Beam ───────────────────────────────────────────────────────────────
 
   /** The LCD has no raster to report; the beam is the cycle count within the
-   *  presentation frame, divided into the 64 display lines for convenience. */
+   *  presentation frame, divided into the display lines for convenience. */
   beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
+    const lines = this.board.lcdLines;
     return {
-      cyclesPerLine: this.tPerFrame / NC100_LCD_HEIGHT,
-      linesPerFrame: NC100_LCD_HEIGHT,
+      cyclesPerLine: this.tPerFrame / lines,
+      linesPerFrame: lines,
       displayStart: 0,
-      note: 'the LCD scans RAM continuously and raises no display interrupt; a frame is a 1/50s presentation period and a line is 1/64 of it. The 10ms key-scan interrupt falls twice in each frame',
+      note: `the LCD scans RAM continuously and raises no display interrupt; a frame is a 1/50s presentation period and a line is 1/${lines} of it. The 10ms key-scan interrupt falls twice in each frame`,
     };
   }
 
@@ -585,8 +667,9 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     if (!this.openFrame(this.tPerFrame)) {
       this.activity.kbdReads = 0;
       this.activity.beeps = 0;
+      this.activity.fdcAccesses = 0;
       this.syncClock();
-      if (this.rtc.takeAlarm() && this.asic.poweredOff) this.pressPower();
+      if (this.clockChip.takeAlarm() && this.asic.poweredOff) this.pressPower();
     }
     this.portWatchHit = null;
     this.memWatchHit = null;
@@ -618,6 +701,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
         asic.scan(cpu.tStates);
         this.keyboard.scan();
       }
+      if (cpu.tStates >= asic.fdcIrqAt) asic.tickFdc(cpu.tStates);
 
       if (!skipAudio) {
         const elapsed = cpu.tStates - lastAudioT;
@@ -637,15 +721,17 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
 
     this.drawScreen();
 
-    if (++this.nvFrames >= NV_FLUSH_FRAMES) {
+    // The firmware takes its time to switch off with the drive running, so a save
+    // waits for it to stop — though not for ever.
+    if (++this.nvFrames >= (this.asic.motorOn ? NV_FLUSH_FRAMES_BUSY : NV_FLUSH_FRAMES)) {
       this.nvFrames = 0;
       this.flushNonVolatile();
     }
   }
 }
 
-const OCR_UNAVAILABLE =
-  '[nc100] OCR unavailable: this ROM does not have the Amstrad firmware\'s fonts, '
+const ocrUnavailable = (model: Nc100Model): string =>
+  `[${model}] OCR unavailable: this ROM does not have the Amstrad firmware's fonts, `
   + 'so the screen cannot be transcribed.';
 
 /** An ABGR pixel as a CSS colour. */

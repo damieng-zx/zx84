@@ -1,5 +1,6 @@
 /**
- * Where everything is on the NC100's face, traced from a photograph.
+ * Where everything is on the NC100's face and the NC200's, traced from
+ * photographs.
  *
  * Every row of keys is 15 units long:
  *
@@ -12,12 +13,14 @@
  * On the case above them is the panel that surrounds the screen. The screen
  * itself is the emulator's display, so the panel closes up over it, and so does
  * the wrist rest between the panel and the keys; what is printed keeps its size
- * and its place from left to right.
+ * and its place from left to right. The NC200's keys are laid out the same way,
+ * under a lid whose screen has the name above it and the key guide below, and a
+ * hinge with the sounder and the power button.
  */
 
 import type { SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import { openingsFor } from '@/ui/components/cap-shape.ts';
-import { NC100_KEY_ROWS_DRAWN, type Nc100KeyDef } from './layout.ts';
+import { NC100_KEY_ROWS_DRAWN, NC200_KEY_ROWS_DRAWN, type Nc100KeyDef } from './layout.ts';
 
 export interface PlacedNc100Key {
   readonly key: Nc100KeyDef;
@@ -48,6 +51,11 @@ export const NC100_PANEL = {
 export const NC100_SPEAKER: SceneBox = { x: 482, y: 5, width: 50, height: 26 };
 export const NC100_POWER: SceneBox = { x: 556, y: 7, width: 24, height: 21 };
 
+/** The NC200's case, from the name on the lid down to the keys. */
+export const NC200_CASE: SceneBox = { x: 0, y: 4, width: NC100_SCENE.width, height: 100 };
+/** Its round power button and the words beside it. */
+export const NC200_POWER: SceneBox = { x: 112, y: 88, width: 56, height: 16 };
+
 const WIDTHS: Readonly<Partial<Record<Nc100KeyDef['id'], number>>> = {
   Tab: 1.5, Return: 1.5, CapsLock: 1.75, ShiftLeft: 2.25, ShiftRight: 1.75, Function: 2, Space: 6,
 };
@@ -63,8 +71,11 @@ const STEP_Y = pct(CAP / RETURN_HEIGHT);
 const RETURN_CLIP =
   `polygon(0 0, 100% 0, 100% 100%, ${STEP_X} 100%, ${STEP_X} ${STEP_Y}, 0 ${STEP_Y})`;
 
-export function placeNc100Keys(): PlacedNc100Key[] {
-  return NC100_KEY_ROWS_DRAWN.flatMap((row, y) => {
+export const placeNc100Keys = (): PlacedNc100Key[] => place(NC100_KEY_ROWS_DRAWN);
+export const placeNc200Keys = (): PlacedNc100Key[] => place(NC200_KEY_ROWS_DRAWN);
+
+function place(rows: readonly (readonly Nc100KeyDef[])[]): PlacedNc100Key[] {
+  return rows.flatMap((row, y) => {
     let x = 0;
     return row.map((key): PlacedNc100Key => {
       const units = WIDTHS[key.id] ?? 1;

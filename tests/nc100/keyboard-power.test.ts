@@ -8,14 +8,20 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { Nc100Machine } from '@/machines/nc100/nc100-machine.ts';
-import { NV_CLOCK, NV_RAM } from '@/machines/nc100/nonvolatile.ts';
+import { nvKeys } from '@/machines/nc100/nonvolatile.ts';
 import { NC100_ROM_SIZE } from '@/machines/nc100/constants.ts';
 import type { HostKeyEvent, MachineHost } from '@/machines/machine.ts';
 
+const { ram: NV_RAM, clock: NV_CLOCK } = nvKeys('nc100');
+
 const ev = (code: string, key: string, shift = false): HostKeyEvent => ({ code, key, shift, ctrl: false, alt: false });
 const inp = (m: Nc100Machine, port: number) => m.cpu.portIn(port) & 0xff;
-/** One pass over the ten key bytes, as the interrupt handler makes it. */
-const scan = (m: Nc100Machine) => Array.from({ length: 10 }, (_, i) => inp(m, 0xb0 + i));
+/** What the interrupt handler finds in the ten key bytes. The next scan follows. */
+const scan = (m: Nc100Machine) => {
+  const rows = Array.from({ length: 10 }, (_, i) => inp(m, 0xb0 + i));
+  m.keyboard.scan();
+  return rows;
+};
 const only = (row: number, value: number) => Array.from({ length: 10 }, (_, i) => (i === row ? value : 0));
 
 describe('NC100 host keys', () => {

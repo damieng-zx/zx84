@@ -1,15 +1,15 @@
 /**
- * Amstrad NC100 model classification.
+ * Amstrad NC100 and NC200 model classification.
  *
- * One model for now. The NC150 is the same board with 128K of ROM, so it can
- * follow as a ROM-only variant; the NC200 has a 480x128 LCD and a floppy drive
- * and is a different machine.
+ * The NC100 Notepad and the NC200 Notebook share a design and most of their
+ * firmware; what differs is in board.ts. The NC150 is the NC100's board with
+ * 128K of ROM more and other languages, and could follow.
  */
 
 import type { MachineModel } from '@/models.ts';
 
-export type Nc100Model = 'nc100';
+export type Nc100Model = 'nc100' | 'nc200';
 
 export function isNc100Model(model: MachineModel): model is Nc100Model {
-  return model === 'nc100';
+  return model === 'nc100' || model === 'nc200';
 }

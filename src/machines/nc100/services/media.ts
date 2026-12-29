@@ -5,25 +5,34 @@
  * `.crd`) file is a card's raw contents and goes in the slot. A card is static
  * RAM: its image is a straight dump of the chips, a power of two from 16K to
  * 1MB. A `.nc100state` is zx84's own snapshot of the whole machine, card
- * included. There is no cassette and no floppy.
+ * included. There is no cassette.
+ *
+ * The NC200 has a floppy drive as well, for the PC's 720K disks: a plain `.img` or
+ * any of the track-level formats.
  */
 
 import type {
   MediaService, MediaTargetId, MediaTypeDescriptor, MountResult,
 } from '@/machines/machine.ts';
 import type { NativeSnapshotService } from '@/machines/shared/native-state.ts';
+import { parseFatFloppy } from '@/media/floppy/fat-image.ts';
 import type { Nc100Machine } from '../nc100-machine.ts';
+import type { NcDiskService } from './disks.ts';
 
 const CARD_EXT = /\.(card|crd)$/i;
+const DISK_EXTS = ['.img', '.ima', '.dsk', '.hfe', '.scp', '.td0'] as const;
+const DISK_EXT = /\.(img|ima|dsk|hfe|scp|td0)$/i;
 
 export class Nc100MediaService implements MediaService {
   constructor(
     private readonly m: Nc100Machine,
     private readonly snapshots: NativeSnapshotService,
+    private readonly disks: NcDiskService | null,
   ) {}
 
   accepts(): MediaTypeDescriptor[] {
     return [
+      ...(this.disks ? DISK_EXTS.map(ext => ({ ext, target: 'a' as const })) : []),
       { ext: '.card', target: 'card' },
       { ext: '.crd', target: 'card' },
       { ext: '.nc100state', target: 'snapshot' },
@@ -38,8 +47,10 @@ export class Nc100MediaService implements MediaService {
         ? { ok: true, target: 'snapshot', mediaChanged: true, message: r.message }
         : { ok: false, message: r.message };
     }
+    if (this.disks && DISK_EXT.test(filename)) return this.mountDisk(this.disks, data, filename);
     if (!CARD_EXT.test(filename)) {
-      return { ok: false, message: `${filename}: the NC100 loads memory-card images (.card or .crd) and .nc100state snapshots` };
+      const floppies = this.disks ? 'disk images (.img, .dsk, .hfe, .scp or .td0), ' : '';
+      return { ok: false, message: `${filename}: the ${this.m.model.toUpperCase()} loads ${floppies}memory-card images (.card or .crd) and .nc100state snapshots` };
     }
     try {
       this.m.insertCard(data, filename);
@@ -47,5 +58,16 @@ export class Nc100MediaService implements MediaService {
       return { ok: false, message: `${filename}: ${(e as Error).message}` };
     }
     return { ok: true, target: 'card', message: `Memory card: ${filename} (${data.length >> 10}K)` };
+  }
+
+  private mountDisk(disks: NcDiskService, data: Uint8Array, filename: string): MountResult {
+    try {
+      const image = parseFatFloppy(data, 'DOS IMG');
+      if (!image) return { ok: false, message: `${filename}: not a disk image this drive can read` };
+      disks.insert('a', image, filename);
+    } catch (e) {
+      return { ok: false, message: `${filename}: ${(e as Error).message}` };
+    }
+    return { ok: true, target: 'a', message: `Drive A: ${filename}` };
   }
 }

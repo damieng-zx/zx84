@@ -1,27 +1,38 @@
 /**
- * What the NC100 keeps on its batteries: the 64K of internal RAM (which holds
+ * What the NC100 and NC200 keep on their batteries: the internal RAM (which holds
  * the user's files, so a power cycle must not lose it), the clock chip, and the
- * memory card. The host stores them under these keys (MachineHost.persistMedia).
+ * memory card. The host stores them under these keys (MachineHost.persistMedia),
+ * and each model has its own: neither's firmware can use the other's memory.
  *
  * The RAM and the clock go together. When the firmware switches on it looks for
- * a signature it left in RAM as it switched off, and for another in the clock
- * chip's own RAM; without both it takes the memory for blank and wipes it.
+ * a signature it left in RAM as it switched off, and the NC100's for another in
+ * the clock chip's own RAM; without them it takes the memory for blank and wipes
+ * it. So what is saved is the state the firmware leaves when asked to switch off;
+ * one that is not going to (no ROM, a crashed program) is given up on after the
+ * board's `powerDownLimit`. The NC200's does not answer while it is using the
+ * disk, so it is given longer then.
  */
 
-export const NV_RAM = 'nc100-ram';
-export const NV_CARD = 'nc100-card';
-/** The clock chip's registers and RAM, after the host time they were taken at. */
-export const NV_CLOCK = 'nc100-clock';
+import type { Nc100Model } from './models.ts';
 
-/** T-states the firmware gets to switch itself off in. The A2 ROM takes about
- *  60,000; one that is not going to (no ROM, a crashed program) is given up on. */
-export const POWER_DOWN_LIMIT = 400_000;
+export interface NvKeys {
+  readonly ram: string;
+  readonly card: string;
+  /** The clock chip's registers and RAM, after the host time they were taken at. */
+  readonly clock: string;
+}
+
+export function nvKeys(model: Nc100Model): NvKeys {
+  return { ram: `${model}-ram`, card: `${model}-card`, clock: `${model}-clock` };
+}
 
 /** Longest a stored clock is wound on, in seconds: ten years. */
 export const CLOCK_CATCH_UP_LIMIT = 10 * 366 * 86400;
 
 /** Frames between checks for changed RAM or card contents (2s at 50Hz). */
 export const NV_FLUSH_FRAMES = 100;
+/** The same while the NC200's drive is running (30s). */
+export const NV_FLUSH_FRAMES_BUSY = 1500;
 
 /**
  * A quick 32-bit digest of `bytes`, to tell whether they changed since last

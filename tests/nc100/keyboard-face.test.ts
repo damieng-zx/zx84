@@ -68,8 +68,11 @@ describe('NC100 on-screen keyboard', () => {
     setMachine(m);
     let pane!: ReturnType<typeof useNc100Keyboard>;
     const dispose = createRoot((d) => { pane = useNc100Keyboard(); return d; });
-    /** A pass over the key bytes, as the firmware makes it. */
-    const scan = () => { for (let i = 0; i < 10; i++) m.cpu.portIn(0xb0 + i); };
+    /** A pass over the key bytes, as the firmware makes it, and the next scan. */
+    const scan = () => {
+      for (let i = 0; i < 10; i++) m.cpu.portIn(0xb0 + i);
+      m.keyboard.scan();
+    };
     const down = ([row, bit]: Nc100Cell) => (m.keyboard.read(row) & (1 << bit)) !== 0;
     return { pane, dispose, scan, down };
   }

@@ -1094,6 +1094,9 @@ export class UPD765A implements FloppyController {
     return this.latchFrames > 0 ? this.latchWriting : false;
   }
 
+  /** Bytes of a sector are going to or from the CPU at this moment. */
+  get transferring(): boolean { return this.phase === Phase.Execution; }
+
   /** Call once per frame to decay the latched display state. */
   tickFrame(): void {
     if (this.latchFrames > 0) this.latchFrames--;

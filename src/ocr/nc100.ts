@@ -1,10 +1,11 @@
 /**
- * Amstrad NC100 screen OCR.
+ * Amstrad NC100 and NC200 screen OCR.
  *
  * The LCD is a bitmap in RAM with no character file behind it, but nearly
  * everything the firmware and BBC BASIC print sits on one grid: 80 columns of
- * 6x8 cells by 8 rows. The A2 (UK) ROM keeps two 256-character fonts, plain and
- * bold, eight bytes a character with the six dots in bits 7-2. The other styles
+ * 6x8 cells by 8 rows, or 16 on the NC200. The A2 (UK) ROM keeps two 256-character fonts, plain and
+ * bold, eight bytes a character with the six dots in bits 7-2, and the NC200's has
+ * them at the same place. The other styles
  * are made from those as they are drawn:
  *
  *   italic     the bottom four rows move one dot left
@@ -108,6 +109,7 @@ function styleCount(style: number): number {
 }
 
 export interface Nc100OcrCells {
+  readonly rows: number;
   /** One entry per cell, row-major; a cell that is not text is a space. */
   readonly chars: string[];
   /** The styles each cell is drawn in. */
@@ -119,14 +121,16 @@ export interface Nc100OcrCells {
   readonly mask: boolean[];
 }
 
-/** Read the screen held at `start` in `ram`: the full 80x8 grid, untrimmed. */
-export function nc100ScreenCells(ram: Uint8Array, start: number, font: Nc100Font): Nc100OcrCells {
-  const count = NC100_OCR_COLS * NC100_OCR_ROWS;
+/** Read the screen held at `start` in `ram`: the full 80-column grid, untrimmed. */
+export function nc100ScreenCells(
+  ram: Uint8Array, start: number, font: Nc100Font, lines = NC100_OCR_ROWS,
+): Nc100OcrCells {
+  const count = NC100_OCR_COLS * lines;
   const chars = new Array<string>(count).fill(' ');
   const styles = new Uint8Array(count);
   const mask = new Array<boolean>(count).fill(false);
   const rows = new Array<number>(8);
-  for (let row = 0; row < NC100_OCR_ROWS; row++) {
+  for (let row = 0; row < lines; row++) {
     let underlined = false;
     for (let col = 0; col < NC100_OCR_COLS; col++) {
       const bit = col * NC100_CELL_WIDTH;
@@ -149,7 +153,7 @@ export function nc100ScreenCells(ram: Uint8Array, start: number, font: Nc100Font
       mask[i] = char.charCodeAt(0) <= 0xff;
     }
   }
-  return { chars, styles, mask };
+  return { rows: lines, chars, styles, mask };
 }
 
 const lineOf = (cells: Nc100OcrCells, row: number): string =>
@@ -157,7 +161,7 @@ const lineOf = (cells: Nc100OcrCells, row: number): string =>
 
 /** Plain text, trailing blanks and blank lines at the bottom trimmed. */
 export function nc100CellsText(cells: Nc100OcrCells): string {
-  const lines = Array.from({ length: NC100_OCR_ROWS }, (_, row) => lineOf(cells, row).trimEnd());
+  const lines = Array.from({ length: cells.rows }, (_, row) => lineOf(cells, row).trimEnd());
   while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
   return lines.join('\n');
 }
@@ -169,7 +173,7 @@ const escapeHtml = (s: string): string =>
  *  paints the cell behind an inverse character dark, so only the text is set. */
 export function nc100CellsHtml(cells: Nc100OcrCells, ink: string, paper: string): string {
   const lines: string[] = [];
-  for (let row = 0; row < NC100_OCR_ROWS; row++) {
+  for (let row = 0; row < cells.rows; row++) {
     const at = row * NC100_OCR_COLS;
     const styleAt = (col: number) => (cells.mask[at + col] ? cells.styles[at + col] : 0);
     const charAt = (col: number) => (cells.mask[at + col] ? cells.chars[at + col] : ' ');
