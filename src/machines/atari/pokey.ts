@@ -116,6 +116,8 @@
  * time POKEY has been advanced to), not at the access's own cycle.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 const IRQ_TIMER1 = 0x01;
@@ -135,6 +137,8 @@ const FIRE_ORDER = [2, 3, 0, 1] as const;
 /** The timer interrupt each channel's fire raises (channel 3 has none). */
 const TIMER_IRQ = [IRQ_TIMER1, IRQ_TIMER2, 0, IRQ_TIMER4];
 
+/** A pot input with nothing charging it: past any count a scan can reach. */
+export const POT_OPEN = 0xFF;
 /** The last count of a pot scan: a slow one stops at 228, a fast one (SKCTL bit
  *  2) at 229. A paddle that never charges past the threshold (none plugged in)
  *  reads that count once the scan is over. */
@@ -168,6 +172,9 @@ const CLOCK_LINKED = 2;
 
 /** Rendered samples kept for the mixer; older ones are dropped. */
 const SAMPLE_BUFFER = 512;
+
+/** A poly pattern repeating slower than this has no pitch to the ear. */
+const RUMBLE_HZ = 20;
 
 /** Output drop of each volume bit, in hundredths of a volt (appendix E.2). */
 const DAC_BIT_CV = [12, 26, 56, 112];
@@ -247,6 +254,18 @@ export class Pokey {
   private potFast = false;
   /** What an unconnected pot reads once the scan is over: the count it stopped at. */
   private potLatch = 0;
+  /** What each pot charges to (1-228), or POT_OPEN with nothing plugged in. */
+  readonly pots = new Uint8Array(8).fill(POT_OPEN);
+  /** The pots as they stood when POTGO started the scan being read. */
+  private readonly potTargets = new Uint8Array(8).fill(POT_OPEN);
+
+  // The keyboard scan, walked key by key where a controller drives it (see
+  // `scanKeypadLine`): the counter, the latched code and the state machine.
+  private kpCount = 0;
+  private kpCompare = 0;
+  private kpState = 0;
+  private kpControl = false;
+  private kpBreak = false;
   /** When initialisation mode last ended: the polys' and prescaler's zero. */
   private initEnd = 0;
 
@@ -260,6 +279,8 @@ export class Pokey {
   private readonly under = new Float64Array(4).fill(Infinity);
   /** Time of the next fire. */
   private readonly fire = new Float64Array(4).fill(Infinity);
+  /** Time of the last fire: where a channel stands against the polys. */
+  private readonly lastFire = new Float64Array(4);
   /** Time of a scheduled reload; until then an AUDF write still counts. */
   private readonly reloadAt = new Float64Array(4).fill(-Infinity);
   /** Counters 3 and 4 held in reset (asynchronous receive, waiting). */
@@ -278,6 +299,8 @@ export class Pokey {
   private sampleAcc = 0;
   private sampleLeft: number;
   private readonly samples = new Float32Array(SAMPLE_BUFFER);
+  readonly channels = new ChannelQueue(
+    ['CH 1', 'CH 2', 'CH 3', 'CH 4'], SAMPLE_BUFFER, (out, at) => this.readNotes(out, at));
   private sampleHead = 0;
   private sampleCount = 0;
   /** The coupling capacitors' levels, and how far each moves a sample. */
@@ -328,6 +351,11 @@ export class Pokey {
     this.irqPending = 0;
     this.skctl = 0;
     this.potScanning = false;
+    this.potTargets.fill(POT_OPEN);
+    this.kpCount = 0;
+    this.kpState = 0;
+    this.kpControl = false;
+    this.kpBreak = false;
     this.potLatch = 0;
     this.kbcode = 0;
     this.keyEvents = 0;
@@ -445,9 +473,9 @@ export class Pokey {
 
   readReg(addr: number): number {
     const a = addr & 0x0F;
-    if (a < 0x08) return this.potCount();
+    if (a < 0x08) return Math.min(this.potCount(), this.potThreshold(a));
     switch (a) {
-      case 0x08: this.potCount(); return this.potScanning ? 0xFF : 0x00; // ALLPOT
+      case 0x08: return this.readAllpot();
       case 0x09: return this.kbcode;
       case 0x0a: return this.random();
       case 0x0d: return this.serin;
@@ -485,8 +513,9 @@ export class Pokey {
   // when its paddle's capacitor has charged past the threshold, leaving the
   // count in POTn; ALLPOT has a bit set for every pot still counting. A slow
   // scan counts once per 15 kHz clock and ends at 228; a fast one (SKCTL bit 2)
-  // counts every cycle and ends at 229. Nothing is plugged into the ports, so
-  // no pot ever stops early: they all count to the end and latch that count.
+  // counts every cycle and ends at 229. The computers have nothing plugged into
+  // their ports, so no pot ever stops early there: they all count to the end and
+  // latch that count. The 5200's sticks set `pots`.
   // (With the 15 kHz clock stopped, as in initialisation mode, a slow scan
   // never moves.)
 
@@ -495,6 +524,23 @@ export class Pokey {
     this.potStart = this.now;
     this.potFast = (this.skctl & 0x04) !== 0;
     this.potLatch = 0;
+    this.potTargets.set(this.pots);
+  }
+
+  /** The count at which pot `i` stops. A pot charges in scanlines, so the fast
+   *  scan's per-cycle count reaches it 114 times later. */
+  private potThreshold(i: number): number {
+    const at = this.potTargets[i];
+    return this.potFast && at !== POT_OPEN ? at * POT_SLOW_PERIOD : at;
+  }
+
+  /** ALLPOT: a bit for every pot still charging, all clear once the scan ends. */
+  private readAllpot(): number {
+    const count = this.potCount();
+    if (!this.potScanning) return 0;
+    let v = 0;
+    for (let i = 0; i < 8; i++) if (count < this.potThreshold(i)) v |= 1 << i;
+    return v;
   }
 
   /** The count a pot scan has reached (settling it, if it is over). */
@@ -624,6 +670,74 @@ export class Pokey {
     }
     this.raise(IRQ_KEYBOARD);
     this.keyEvents++;
+  }
+
+  /**
+   * One line of the keyboard scan with a 5200 controller on the key lines
+   * (Altirra Hardware Reference Manual 5.8 and 13.3). The counter visits one of
+   * 64 codes a line. The keypad's four bits sit on code bits 1-4 with bits 0
+   * and 5 unconnected, so a held key answers at two neighbouring codes, twice a
+   * scan. That is why the 5200 runs with debounce off (SKCTL bit 0 clear): the
+   * scan then confirms a key on the very next code, and reports a held key again
+   * every 32 lines. With debounce on it wants the same code again a whole scan
+   * later and gives up when the neighbour answers first.
+   *
+   * `key` is the pad's code (1-15), 0 for none; `top` is the upper fire button,
+   * which is on the CONTROL, SHIFT and BREAK positions all at once.
+   */
+  scanKeypadLine(key: number, top: boolean): void {
+    if (!this.keyboardScanEnabled) {
+      this.kpCount = 0;
+      this.kpState = 0;
+      this.anyKeyDown = false;
+      return;
+    }
+    const code = this.kpCount;
+    this.kpCount = (code + 1) & 0x3F;
+    if (code === 0x00) this.kpControl = top;
+    else if (code === 0x10) this.shiftDown = top;
+    else if (code === 0x30) {
+      if (top && !this.kpBreak) this.raise(IRQ_BREAK);
+      this.kpBreak = top;
+    }
+    const down = key !== 0 && ((code >> 1) & 0x0F) === key;
+    const match = (this.skctl & 0x01) === 0 || code === this.kpCompare;
+    switch (this.kpState) {
+      case 0:
+        if (down) { this.kpCompare = code; this.kpState = 1; }
+        return;
+      case 1:
+        if (match && down) {
+          this.pressKey(code, this.shiftDown, this.kpControl);
+          this.kpState = 3;
+        } else if (match || down) {
+          this.kpState = 0;
+        }
+        return;
+      case 3:
+        if (match && !down) this.kpState = 2;
+        return;
+      default:
+        if (!match) return;
+        if (down) { this.kpState = 3; return; }
+        this.anyKeyDown = false;
+        this.kpState = 0;
+    }
+  }
+
+  /** Snapshot of the controller side: the pots of the scan being read and the
+   *  keypad scan. Only the 5200 writes it, so the computers' states keep their
+   *  layout. */
+  saveControllerState(w: StateWriter): void {
+    w.raw(this.potTargets);
+    w.u8(this.kpCount); w.u8(this.kpCompare); w.u8(this.kpState);
+    w.bool(this.kpControl); w.bool(this.kpBreak);
+  }
+
+  loadControllerState(r: StateReader): void {
+    r.rawInto(this.potTargets);
+    this.kpCount = r.u8() & 0x3F; this.kpCompare = r.u8() & 0x3F; this.kpState = r.u8() & 0x03;
+    this.kpControl = r.bool(); this.kpBreak = r.bool();
   }
 
   /** The BREAK key is outside the scan matrix but is read by the same scan, so
@@ -850,6 +964,7 @@ export class Pokey {
   /** Counter `c`'s pulse reaches the outputs at time `f`. */
   private fireChannel(c: number, f: number): void {
     this.fire[c] = Infinity;
+    this.lastFire[c] = f;
     // The high-pass filters sample channel 1 at channel 3's fire and
     // channel 2 at channel 4's.
     if (c === 2 && (this.audctl & 0x04) !== 0) this.hp[0] = this.out[0];
@@ -959,6 +1074,75 @@ export class Pokey {
     return (c < 2 ? this.out[c] ^ this.hp[c] : this.out[c]) !== 0;
   }
 
+  // ── Notes ────────────────────────────────────────────────────────────────
+
+  /** The note on each channel. The high-pass filters are not allowed for. */
+  private readNotes(out: ChannelNotes, at: number): void {
+    for (let c = 0; c < 4; c++) {
+      const audc = this.audc[c];
+      const low = this.isLinkedLow(c);
+      const linked = this.clock[c] === CLOCK_LINKED;
+      const stopped = this.frozen(c) || (linked && this.frozen(c - 1));
+      // Volume only: a level the program sets by hand, not a note.
+      if (stopped || (audc & 0x10) !== 0) { out.set(at + c, 0, 0); continue; }
+      const level = (audc & 0x0F) / 15;
+      const noise = (audc & 0x60) === 0;
+      // A pair's low half fires every 256 pulses, but for one uneven gap as the
+      // pair reloads; with nothing in the high half that gap is all there is.
+      const uneven = low && this.audf[c + 1] !== 0;
+      const period = uneven ? 256 * this.pulseCycles(c) : this.firePeriod(low ? c + 1 : c);
+      const fires = noise ? 0 : this.firesPerCycle(c, period);
+      const hz = fires > 0 ? this.clockHz / (period * fires) : 0;
+      // A poly pattern too slow to have a pitch is heard as noise.
+      const rumble = fires > 2 && hz < RUMBLE_HZ;
+      out.set(at + c, hz, level, noise || rumble, uneven);
+    }
+  }
+
+  /** CPU cycles between the clock pulses an unlinked counter gets. */
+  private pulseCycles(c: number): number {
+    if (this.clock[c] === CLOCK_FAST) return 1;
+    return (this.audctl & 0x01) !== 0 ? BASE_15K : BASE_64K;
+  }
+
+  /** CPU cycles between channel `c`'s fires: its own, or the pair's for a high half. */
+  private firePeriod(c: number): number {
+    if (this.clock[c] === CLOCK_LINKED) {
+      const n = (this.audf[c] << 8) | this.audf[c - 1];
+      return this.clock[c - 1] === CLOCK_FAST ? n + 7 : (n + 1) * this.pulseCycles(c - 1);
+    }
+    return this.clock[c] === CLOCK_FAST ? this.audf[c] + 4 : (this.audf[c] + 1) * this.pulseCycles(c);
+  }
+
+  /**
+   * How many fires channel `c`'s output takes to repeat, 0 if it never changes.
+   * A pure tone takes two. The polys run on between fires, so a channel sees
+   * every `period`th bit of them: a pattern as long as the poly, or shorter (even
+   * stuck on one bit) where the period shares a factor with the poly's length.
+   */
+  private firesPerCycle(c: number, period: number): number {
+    const audc = this.audc[c];
+    const toggles = (audc & 0x20) !== 0;
+    const phase = this.polyPos(this.lastFire[c]) - c;
+    const step = this.initMode ? 0 : period;
+
+    let gateFires = 1;
+    let opens = 1;
+    if ((audc & 0x80) === 0 && !this.initMode) {
+      gateFires = patternLength(POLY5, step);
+      opens = 0;
+      for (let i = 0; i < gateFires; i++) opens += polyBit(POLY5, (phase + i * step) % POLY5.length);
+      if (opens === 0) return 0;
+    }
+    // After an odd number of toggles the pattern comes back upside down.
+    if (toggles) return (opens & 1) !== 0 ? 2 * gateFires : gateFires;
+
+    const loads = patternLength(POLY4, step);
+    let ones = 0;
+    for (let i = 0; i < loads; i++) ones += polyBit(POLY4, (phase + i * step) % POLY4.length);
+    return ones === 0 || ones === loads ? 0 : loads * gateFires;
+  }
+
   /** The total volume (0-60) of the channels whose output is on now: the
    *  digital mix, before the DACs. */
   get volumeSum(): number {
@@ -980,6 +1164,14 @@ export class Pokey {
     return OUTPUT_LEVEL[cv];
   }
 
+  /** Each channel's level now, alone on the DACs, held for `time`. */
+  private tapChannels(time: number): void {
+    for (let c = 0; c < 4; c++) {
+      if (this.channelOn(c)) this.channels.add(c, OUTPUT_LEVEL[DAC_CV[this.audc[c] & 0x0F]] * time);
+    }
+    this.channels.weigh(time);
+  }
+
   /** Render the output, at its current level, up to time `t`. */
   private renderTo(t: number): void {
     let dt = t - this.audioT;
@@ -989,6 +1181,7 @@ export class Pokey {
     const ext = this.external;
     while (dt >= this.sampleLeft) {
       dt -= this.sampleLeft;
+      if (this.channels.on) this.tapChannels(this.sampleLeft);
       this.pushSample(
         (this.sampleAcc + level * this.sampleLeft) / this.cyclesPerSample,
         (this.externalAcc + ext * this.sampleLeft) / this.cyclesPerSample,
@@ -997,6 +1190,7 @@ export class Pokey {
       this.externalAcc = 0;
       this.sampleLeft = this.cyclesPerSample;
     }
+    if (this.channels.on) this.tapChannels(dt);
     this.sampleAcc += level * dt;
     this.externalAcc += ext * dt;
     this.sampleLeft -= dt;
@@ -1014,7 +1208,9 @@ export class Pokey {
       this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
       this.sampleCount--;
     }
-    this.samples[(this.sampleHead + this.sampleCount) % SAMPLE_BUFFER] = v;
+    const slot = (this.sampleHead + this.sampleCount) % SAMPLE_BUFFER;
+    this.samples[slot] = v;
+    if (this.channels.on) this.channels.store(slot, this.channelGain);
     this.sampleCount++;
   }
 
@@ -1024,6 +1220,7 @@ export class Pokey {
   generateSampleStereo(): { left: number; right: number } {
     if (this.sampleCount > 0) {
       this.lastSample = this.samples[this.sampleHead];
+      this.channels.take(this.sampleHead);
       this.sampleHead = (this.sampleHead + 1) % SAMPLE_BUFFER;
       this.sampleCount--;
     }
@@ -1058,6 +1255,15 @@ const POLY4 = polyStates(4, 1).bits;   // 1 + x^3 + x^4
 const POLY5 = polyStates(5, 2).bits;   // 1 + x^3 + x^5
 const RANDOM9 = polyStates(9, 5).bytes;    // 1 + x^4 + x^9
 const RANDOM17 = polyStates(17, 5).bytes;  // 1 + x^12 + x^17
+
+/** How many bits of `poly` a channel sees before they repeat, taking one every
+ *  `step` cycles. */
+function patternLength(poly: Uint8Array, step: number): number {
+  let a = poly.length;
+  let b = step % poly.length;
+  while (b !== 0) [a, b] = [b, a % b];
+  return poly.length / a;
+}
 
 /** A poly's output `pos` cycles in, wrapping (pos may be a few below 0). */
 function polyBit(poly: Uint8Array, pos: number): number {

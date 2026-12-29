@@ -10,7 +10,7 @@
  * The file is:
  *
  *   12-byte header ─ 'TD' (stored plain) or 'td' (everything after the header
- *                    is LZHUF-compressed — Teledisk's "advanced compression")
+ *                    has Teledisk's "advanced compression": td0-compression.ts)
  *   comment block  ─ optional, present when header[7] bit 7 is set
  *   track records  ─ until a track whose sector count is 0xFF (end of file)
  *
@@ -27,14 +27,12 @@
 
 import type { DskImage, DskTrack, DskSector } from './disk-image.ts';
 import { detectDiskFormat, detectProtection, isFlippyDisk } from './disk-detect.ts';
+import { decompressTd0 } from './td0-compression.ts';
 
 /** CP/M's formatted-but-empty byte, and the +3/PCW format gap — TD0 records
  *  neither, so mounted images use the same defaults `blankDisk` writes. */
 const FILLER = 0xE5;
 const GAP3 = 82;
-
-/** Guards a corrupt length field from expanding into an unbounded buffer. */
-const MAX_DECOMPRESSED = 8 * 1024 * 1024;
 
 // ── Teledisk CRC-16 ─────────────────────────────────────────────────────────
 
@@ -48,205 +46,6 @@ export function td0Crc(data: Uint8Array): number {
     }
   }
   return crc & 0xFFFF;
-}
-
-// ── LZHUF ("advanced compression") ──────────────────────────────────────────
-//
-// Haruyasu Yoshizaki's LZHUF: LZSS over a 4K ring buffer, with both the
-// literal/length symbol and the match position entropy-coded — the literal by
-// an adaptive Huffman tree that reshapes as it decodes, the position by a
-// static prefix code. Teledisk uses it verbatim, minus LZHUF's own file header:
-// there is no stored output length, so decoding simply runs until the input is
-// exhausted.
-
-const N = 4096;            // ring buffer size
-const F = 60;              // longest match
-const THRESHOLD = 2;       // shortest encoded match
-const N_CHAR = 256 - THRESHOLD + F;  // 314 leaf symbols: 256 literals + lengths
-const T = N_CHAR * 2 - 1;  // 627 tree nodes
-const R = T - 1;           // 626, the root
-const MAX_FREQ = 0x8000;   // rescale the tree when the root reaches this
-
-/** Prefix-code lengths for the 64 possible top-6-bits-of-position symbols. */
-const P_LEN = [
-  3, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6,
-  6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7,
-  7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
-  8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
-];
-
-/** Those codes, left-aligned in a byte. */
-const P_CODE = [
-  0x00, 0x20, 0x30, 0x40, 0x50, 0x58, 0x60, 0x68,
-  0x70, 0x78, 0x80, 0x88, 0x90, 0x94, 0x98, 0x9C,
-  0xA0, 0xA4, 0xA8, 0xAC, 0xB0, 0xB4, 0xB8, 0xBC,
-  0xC0, 0xC2, 0xC4, 0xC6, 0xC8, 0xCA, 0xCC, 0xCE,
-  0xD0, 0xD2, 0xD4, 0xD6, 0xD8, 0xDA, 0xDC, 0xDE,
-  0xE0, 0xE2, 0xE4, 0xE6, 0xE8, 0xEA, 0xEC, 0xEE,
-  0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7,
-  0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF,
-];
-
-// The decoder reads eight bits at once and looks the byte up, so invert the
-// code table into one entry per byte value: every byte sharing a code's leading
-// P_LEN bits maps to that symbol. This reproduces LZHUF.C's hand-written
-// 256-entry d_code/d_len tables exactly, and is checked end to end by decoding
-// a real Teledisk stream in the tests.
-const D_CODE = new Uint8Array(256);
-const D_LEN = new Uint8Array(256);
-for (let i = 0; i < 64; i++) {
-  const span = 1 << (8 - P_LEN[i]);
-  for (let b = P_CODE[i]; b < P_CODE[i] + span; b++) {
-    D_CODE[b] = i;
-    D_LEN[b] = P_LEN[i];
-  }
-}
-
-/** Decompress Teledisk's LZHUF stream. Stops when `src` runs out. */
-export function lzhufDecode(src: Uint8Array): Uint8Array {
-  const freq = new Uint16Array(T + 1);
-  const son = new Uint16Array(T);
-  const prnt = new Uint16Array(T + N_CHAR);
-
-  let getbuf = 0, getlen = 0, pos = 0, eof = false;
-
-  // LZHUF's bit reader keeps a 16-bit window so a byte can be taken whole.
-  function fill(): void {
-    while (getlen <= 8) {
-      let b = 0;
-      if (pos < src.length) b = src[pos++]; else eof = true;
-      getbuf = (getbuf | (b << (8 - getlen))) & 0xFFFF;
-      getlen += 8;
-    }
-  }
-  function getBit(): number {
-    fill();
-    const i = getbuf;
-    getbuf = (getbuf << 1) & 0xFFFF;
-    getlen--;
-    return (i & 0x8000) ? 1 : 0;
-  }
-  function getByte(): number {
-    fill();
-    const i = getbuf;
-    getbuf = (getbuf << 8) & 0xFFFF;
-    getlen -= 8;
-    return (i >> 8) & 0xFF;
-  }
-
-  // Every symbol starts equally likely; internal nodes hold running totals.
-  for (let i = 0; i < N_CHAR; i++) {
-    freq[i] = 1;
-    son[i] = i + T;
-    prnt[i + T] = i;
-  }
-  for (let i = 0, j = N_CHAR; j <= R; i += 2, j++) {
-    freq[j] = freq[i] + freq[i + 1];
-    son[j] = i;
-    prnt[i] = prnt[i + 1] = j;
-  }
-  freq[T] = 0xFFFF;
-  prnt[R] = 0;
-
-  /** Halve every leaf count and rebuild, keeping the tree frequency-ordered. */
-  function reconst(): void {
-    let j = 0;
-    for (let i = 0; i < T; i++) {
-      if (son[i] >= T) {
-        freq[j] = (freq[i] + 1) >> 1;
-        son[j] = son[i];
-        j++;
-      }
-    }
-    for (let i = 0, k = N_CHAR; k < T; i += 2, k++) {
-      const f = freq[k] = freq[i] + freq[i + 1];
-      let l = k - 1;
-      while (f < freq[l]) l--;
-      l++;
-      freq.copyWithin(l + 1, l, k);
-      freq[l] = f;
-      son.copyWithin(l + 1, l, k);
-      son[l] = i;
-    }
-    for (let i = 0; i < T; i++) {
-      const k = son[i];
-      if (k >= T) prnt[k] = i; else prnt[k] = prnt[k + 1] = i;
-    }
-  }
-
-  /** Bump symbol `c`'s count, bubbling it up past any node it now outweighs. */
-  function update(c: number): void {
-    if (freq[R] === MAX_FREQ) reconst();
-    c = prnt[c + T];
-    do {
-      const k = ++freq[c];
-      let l = c + 1;
-      if (k > freq[l]) {
-        while (k > freq[++l]);
-        l--;
-        freq[c] = freq[l];
-        freq[l] = k;
-
-        const i = son[c];
-        prnt[i] = l;
-        if (i < T) prnt[i + 1] = l;
-
-        const j = son[l];
-        son[l] = i;
-        prnt[j] = c;
-        if (j < T) prnt[j + 1] = c;
-
-        son[c] = j;
-        c = l;
-      }
-    } while ((c = prnt[c]) !== 0);
-  }
-
-  /** Walk the tree one bit at a time to a leaf: a literal, or a match length. */
-  function decodeChar(): number {
-    let c = son[R];
-    while (c < T) {
-      c += getBit();
-      c = son[c];
-    }
-    c -= T;
-    update(c);
-    return c;
-  }
-
-  /** Top six bits of the match position come from the static code, the rest raw. */
-  function decodePosition(): number {
-    let i = getByte();
-    const c = D_CODE[i] << 6;
-    let j = D_LEN[i] - 2;
-    while (j--) i = ((i << 1) + getBit()) & 0xFFFF;
-    return c | (i & 0x3F);
-  }
-
-  const text = new Uint8Array(N).fill(0x20);
-  const out: number[] = [];
-  let r = N - F;
-
-  while (!eof) {
-    const c = decodeChar();
-    if (c < 256) {
-      out.push(c);
-      text[r++] = c;
-      r &= N - 1;
-    } else {
-      const start = (r - decodePosition() - 1) & (N - 1);
-      const len = c - 255 + THRESHOLD;
-      for (let k = 0; k < len; k++) {
-        const b = text[(start + k) & (N - 1)];
-        out.push(b);
-        text[r++] = b;
-        r &= N - 1;
-      }
-    }
-    if (out.length > MAX_DECOMPRESSED) throw new Error('TD0: compressed stream too large');
-  }
-
-  return Uint8Array.from(out);
 }
 
 // ── Sector data encodings ───────────────────────────────────────────────────
@@ -359,7 +158,7 @@ function parseHeader(data: Uint8Array): Td0Header {
 /** Parse a Teledisk image into a DskImage. Throws on a malformed file. */
 export function parseTd0(data: Uint8Array): DskImage {
   const head = parseHeader(data);
-  const body = head.compressed ? lzhufDecode(data.subarray(12)) : data.subarray(12);
+  const body = head.compressed ? decompressTd0(data.subarray(12)) : data.subarray(12);
 
   let p = 0;
   if (head.hasComment) {

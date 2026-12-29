@@ -9,7 +9,8 @@
  *            half the CPU clock
  *   $06      CR1: TEST, ECM, BMM, DEN, RSEL (24/25 rows), YSCROLL
  *   $07      CR2: REVERSE, PAL/NTSC, STOP, MCM, CSEL (38/40 columns), XSCROLL
- *   $08      keyboard: which matrix rows are enabled, and the joystick gates
+ *   $08      keyboard latch: a write scans the eight column lines (and picks a
+ *            joystick by its bits 1 and 2), a read gives them
  *   $09      interrupt status: raster, timer 1/2/3, light pen, and bit 7 "any"
  *   $0A      interrupt mask, plus bit 8 of the raster compare line
  *   $0B      read: the raster counter; write: the raster compare line
@@ -24,7 +25,7 @@
  *   $1F      blink counter and vertical character position
  *   $3E/$3F  write: the ROM is visible over `$8000-$FFFF` / the RAM is
  *
- * Unused register bits read back as 1 (the chip's own table, `UNUSED_BITS`).
+ * Unused register bits read back as 1 (`IMPLEMENTED_BITS`).
  *
  * The picture is drawn one raster line at a time: a register written mid-line
  * takes effect from the next line. That serves the KERNAL, BASIC 3.5 and the
@@ -50,17 +51,57 @@ import {
 } from './constants.ts';
 import { PLUS4_PALETTE } from './palette.ts';
 
-/** A read of a register ORs in its unused bits, which always read 1. */
-const UNUSED_BITS: readonly number[] = [
-  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0xA0, 0x00, 0xFC, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00, 0x07, 0x80, 0x80, 0x80,
-  0x80, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF,
+/**
+ * The bits each register has, from the register map ("TED 7360R0 Preliminary
+ * Data Sheet", TED Register Description; the bit layouts at oxyron.de and in
+ * the Plus/4 Encyclopedia, "TED registers").
+ */
+const IMPLEMENTED_BITS: readonly number[] = [
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,  // $00-$05 timers
+  0xFF, 0xFF,                          // $06-$07 control
+  0xFF,                                // $08 keyboard latch
+  0xDE,                                // $09 IRQ, timer 3, -, timer 2, timer 1, light pen, raster, -
+  0x5F,                                // $0A the same sources' masks, and the raster compare's bit 8
+  0xFF,                                // $0B raster compare
+  0x03, 0xFF,                          // $0C-$0D cursor position, 10 bits
+  0xFF, 0xFF, 0x03,                    // $0E-$10 voice 1 low, voice 2 low, voice 2 high
+  0xFF,                                // $11 sound control
+  0x3F,                                // $12 bitmap base, ROM/RAM fetch, voice 1 high
+  0xFF,                                // $13 character base, single clock, ROM status
+  0xF8,                                // $14 video matrix base
+  0x7F, 0x7F, 0x7F, 0x7F, 0x7F,        // $15-$19 colours: luminance 3 bits, colour 4
+  0x03, 0xFF,                          // $1A-$1B character position reload, 10 bits
+  0x01, 0xFF,                          // $1C-$1D vertical line, 9 bits
+  0xFF,                                // $1E horizontal position
+  0x7F,                                // $1F blink count 4 bits, line in the row 3 bits
 ];
+
+/**
+ * What a read of a register ORs in: a bit it does not have reads 1 ($12 written
+ * to $FF15 reads back as $92: Plus/4 Encyclopedia, "TED registers"). $20-$3F
+ * have no register behind them at all ($3E and $3F only act on a write), so
+ * here they read $FF.
+ */
+const UNUSED_BITS: readonly number[] =
+  Array.from({ length: 64 }, (_, reg) => ~(IMPLEMENTED_BITS[reg] ?? 0) & 0xFF);
+
+/**
+ * The joysticks share the keyboard's column lines. Each port's switches join
+ * their column to the port's common line instead of to ground, and that common
+ * is the output of a gate whose input is one data bus line: D2 for port 1, D1
+ * for port 2 (L. Harsfalvi, "Joystick interface for C-16, C-116 and Plus/4").
+ */
+const JOY1_COMMON = 0x04;
+const JOY2_COMMON = 0x02;
+/** Up, down, left and right are on columns 0-3 for both ports; each fire button
+ *  has a column of its own. */
+const JOY_DIRECTIONS = 0x0F;
+const JOY_FIRE = 0x10;
+const JOY1_FIRE_COLUMN = 0x40;
+const JOY2_FIRE_COLUMN = 0x80;
+
+/** The blink counter's 4 bits: it overflows every 16 frames. */
+const BLINK_MASK = 0x0F;
 
 /** Interrupt status/mask bits. */
 export const TED_IRQ_RASTER = 0x02;
@@ -135,12 +176,14 @@ export class Ted {
   irqStatus = 0;
   irqMask = 0;
 
-  /** Cursor position, and the flash phase the chip advances each frame. */
+  /** Cursor position; the blink counter the chip steps each frame (4 bits, in
+   *  `$FF1F`), and whether the cursor is in the shown half of its blink. */
   cursorPos = 0;
-  cursorPhase = 0;
-  cursorVisible = false;
+  blinkCount = 0;
+  blinkOn = false;
 
-  /** The keyboard write (`$FF08`): the joystick gates are its bits 2 and 3. */
+  /** The byte last written to `$FF08`: a 0 in bit 2 selects the joystick on port
+   *  1, a 0 in bit 1 the one on port 2. */
   keyboardLatch = 0xFF;
   /** The value the keyboard register returned, as the debugger reads it. */
   keyboardValue = 0xFF;
@@ -180,8 +223,8 @@ export class Ted {
     this.irqStatus = 0;
     this.irqMask = 0;
     this.cursorPos = 0;
-    this.cursorPhase = 0;
-    this.cursorVisible = false;
+    this.blinkCount = 0;
+    this.blinkOn = false;
     this.keyboardLatch = 0xFF;
     this.keyboardValue = 0xFF;
     this.now = 0;
@@ -212,13 +255,13 @@ export class Ted {
         this.keyboardValue = this.keyboardByte();
         return this.keyboardValue;
       }
-      case 0x09: return this.irqStatus & 0xFF;
+      case 0x09: return this.irqStatus | UNUSED_BITS[0x09];
       case 0x0A: return this.irqMask | UNUSED_BITS[0x0A];
       case 0x0C: return ((this.cursorPos >> 8) & 3) | UNUSED_BITS[0x0C];
-      case 0x1C: return (this.raster >> 8) & 1;
+      case 0x1C: return ((this.raster >> 8) & 1) | UNUSED_BITS[0x1C];
       case 0x1D: return this.raster & 0xFF;
       case 0x1E: return 0;
-      case 0x1F: return (this.subLine() & 7) | ((this.cursorPhase & 0x0F) << 3);
+      case 0x1F: return (this.subLine() & 7) | ((this.blinkCount & BLINK_MASK) << 3) | UNUSED_BITS[0x1F];
       default: return this.regs[reg] | UNUSED_BITS[reg];
     }
   }
@@ -274,19 +317,28 @@ export class Ted {
     }
   }
 
-  /** The eight column lines from the rows the PIO selects and the joystick gates. */
+  /**
+   * The eight column lines, which the TED pulls up and a closed switch can only
+   * pull down: a key does it through the row PIO 2 holds low, a joystick
+   * through its port's common. The common is low only while the byte written to
+   * `$FF08` has its data line at 0; with it high the switches do nothing.
+   *
+   * The chip samples the lines when `$FF08` is written. Here a read sees them as
+   * they stand, with the commons as that write left them: the same for a program
+   * that writes before each read, as the KERNAL's scan does.
+   */
   private keyboardByte(): number {
-    let val = this.bus.keyboardColumns();
-    const joy = this.bus.joystickBits();
-    if ((this.keyboardLatch & 0x04) === 0) {
-      val &= ~(joy.joy1 & 0x0F);
-      if ((joy.joy1 & 0x10) !== 0) val &= ~0x40;
+    const { joy1, joy2 } = this.bus.joystickBits();
+    let pulledLow = 0;
+    if ((this.keyboardLatch & JOY1_COMMON) === 0) {
+      pulledLow |= joy1 & JOY_DIRECTIONS;
+      if ((joy1 & JOY_FIRE) !== 0) pulledLow |= JOY1_FIRE_COLUMN;
     }
-    if ((this.keyboardLatch & 0x02) === 0) {
-      val &= ~(joy.joy2 & 0x0F);
-      if ((joy.joy2 & 0x10) !== 0) val &= ~0x80;
+    if ((this.keyboardLatch & JOY2_COMMON) === 0) {
+      pulledLow |= joy2 & JOY_DIRECTIONS;
+      if ((joy2 & JOY_FIRE) !== 0) pulledLow |= JOY2_FIRE_COLUMN;
     }
-    return val & 0xFF;
+    return this.bus.keyboardColumns() & ~pulledLow & 0xFF;
   }
 
   /** The TED's `$FF08` read: the column lines of the rows the PIO selects. */
@@ -430,13 +482,23 @@ export class Ted {
     if (this.raster >= this.timing.linesPerFrame) {
       this.raster = 0;
       this.rowFetched = -1;
-      this.cursorPhase = (this.cursorPhase + 1) & 0x1F;
-      this.cursorVisible = (this.cursorPhase & 0x10) !== 0;
+      this.stepBlink();
       // The buffer starts `rasterOffset` lines into the frame, so its first
       // rows are the previous frame's last (overscan) lines: all border.
       const end = Math.min(this.timing.rasterOffset, this.height) * this.width;
       this.pixels.fill(PLUS4_PALETTE[this.border], 0, end);
     }
+  }
+
+  /**
+   * The blink counter goes up once a screen, and its overflow turns the cursor
+   * and the flashing characters over (TED data sheet, Register 31). That is 16
+   * frames shown and 16 hidden: 1.9 Hz on NTSC and 1.6 Hz on PAL, which the data
+   * sheet rounds to 2 Hz.
+   */
+  private stepBlink(): void {
+    this.blinkCount = (this.blinkCount + 1) & BLINK_MASK;
+    if (this.blinkCount === 0) this.blinkOn = !this.blinkOn;
   }
 
   /** Fetch row `row`'s 40 screen bytes and colour bytes. */
@@ -612,7 +674,7 @@ export class Ted {
     w.raw(this.regs);
     w.f64(this.now); w.u16(this.raster); w.u16(this.rasterIrqLine);
     w.u8(this.irqStatus); w.u8(this.irqMask);
-    w.u16(this.cursorPos); w.u8(this.cursorPhase); w.bool(this.cursorVisible);
+    w.u16(this.cursorPos); w.u8(this.blinkCount); w.bool(this.blinkOn);
     w.u8(this.keyboardLatch); w.u8(this.keyboardValue); w.u8(this.busValue);
     for (const t of this.timers) { w.u16(t.latch); w.f64(t.remaining); w.bool(t.running); }
   }
@@ -621,7 +683,7 @@ export class Ted {
     r.rawInto(this.regs);
     this.now = r.f64(); this.raster = r.u16(); this.rasterIrqLine = r.u16();
     this.irqStatus = r.u8(); this.irqMask = r.u8();
-    this.cursorPos = r.u16(); this.cursorPhase = r.u8(); this.cursorVisible = r.bool();
+    this.cursorPos = r.u16(); this.blinkCount = r.u8(); this.blinkOn = r.bool();
     this.keyboardLatch = r.u8(); this.keyboardValue = r.u8(); this.busValue = r.u8();
     for (const t of this.timers) { t.latch = r.u16(); t.remaining = r.f64(); t.running = r.bool(); }
     this.beginFrame(this.now);

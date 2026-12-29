@@ -92,80 +92,187 @@ function isAscii16(m: MsxMapper): boolean {
   return m === 'ascii16' || m === 'ascii16-sram2' || m === 'ascii16-sram8';
 }
 
-/**
- * Where a plain (non-mapper) cartridge image starts in the Z80 address space,
- * from its "AB" header(s). Every 16KB boundary of the image is checked for
- * "AB"; each non-zero pointer in the header (INIT, STATEMENT, DEVICE, TEXT)
- * votes for the page the image must start at so the pointer lands inside its
- * own 16KB block. 0x4000 is preferred, then 0x0000, then 0x8000; no header at
- * all defaults to 0x4000.
- */
-export function guessCartBase(rom: Uint8Array): number {
-  const votes = [0, 0, 0];
-  for (let i = 0; i + 0x10 <= rom.length; i += PAGE_SIZE) {
-    if (rom[i] !== 0x41 || rom[i + 1] !== 0x42) continue;   // "AB"
-    for (let j = 0; j < 4; j++) {
-      const w = rom[i + 2 + j * 2] | (rom[i + 3 + j * 2] << 8);
-      if (w === 0) continue;
-      const page = (w >> 14) - (i >> 14);
-      if (page >= 0 && page <= 2) votes[page]++;
-    }
-  }
-  if (votes[1] && votes[1] >= votes[0] && votes[1] >= votes[2]) return 0x4000;
-  if (votes[0] && votes[0] >= votes[2]) return 0x0000;
-  if (votes[2]) return 0x8000;
-  return 0x4000;
+/** Little-endian word at `off` (0 past the end of the image). */
+function word(rom: Uint8Array, off: number): number {
+  return (rom[off] ?? 0) | ((rom[off + 1] ?? 0) << 8);
+}
+
+/** "AB" at `off`: the ID that opens a cartridge header. */
+function hasHeader(rom: Uint8Array, off: number): boolean {
+  return rom[off] === 0x41 && rom[off + 1] === 0x42;
 }
 
 /**
- * Guess a mega-ROM's mapper from its code. Games switch banks by storing to
- * the bank registers, with `LD (nnnn),A` (32 nn nn) or `LD HL,nnnn` followed
- * by `LD (HL),A` (21 nn nn 77); count those stores to each mapper's register
- * addresses and pick the most-hit mapper. Ties go to Konami SCC, then Konami,
- * ASCII16, ASCII8; ASCII8's count is docked by one (6000h and 7000h are
- * shared with the others), and no hits at all falls back to ASCII8.
+ * Where a plain (non-mapper) cartridge image starts in the Z80 address space:
+ * 0x0000, 0x4000 or 0x8000.
  *
- * Two boards are recognised outright: a 384KB image is R-Type (the only
- * 384KB mega-ROM), and a 64KB image storing to 4045h is Cross Blaim. The
- * SRAM variants cannot be told from the code; pick them with the mapper
- * selector.
+ * The BIOS looks for the "AB" ID at 4000h and 8000h only. The header (MSX2
+ * Technical Handbook, chapter 5) then gives INIT at +2, the start routine, and
+ * TEXT at +8, a tokenised BASIC program that has to lie in 8000h–BFFFh. 0000h
+ * means the field is not used. The page that address is in is the page the
+ * code was assembled for.
  */
-export function guessMegaRomMapper(rom: Uint8Array): Exclude<MsxMapper, 'plain'> {
-  if (rom.length === 0x60000) return 'rtype';
-  let ascii8 = 0, ascii16 = 0, konami = 0, konamiScc = 0, crossBlaim = 0;
-  for (let i = 0; i + 3 < rom.length; i++) {
-    const op = rom[i];
-    let addr: number;
-    if (op === 0x32) addr = rom[i + 1] | (rom[i + 2] << 8);
-    else if (op === 0x21 && rom[i + 3] === 0x77) addr = rom[i + 1] | (rom[i + 2] << 8);
-    else continue;
-    switch (addr) {
-      case 0x5000: case 0x9000: case 0xB000: konamiScc++; break;
-      case 0x4000: case 0x8000: case 0xA000: konami++; break;
-      case 0x6800: case 0x7800: ascii8++; break;
-      case 0x6000: konami++; ascii8++; ascii16++; break;
-      case 0x7000: konamiScc++; ascii8++; ascii16++; break;
-      case 0x77FF: ascii16++; break;
-      case 0x4045: crossBlaim++; break;
+export function guessCartBase(rom: Uint8Array): number {
+  const at = hasHeader(rom, 0) ? 0 : hasHeader(rom, PAGE_SIZE) ? PAGE_SIZE : -1;
+  if (at < 0) return 0x4000;
+  const entry = word(rom, at + 2) || word(rom, at + 8);
+  const inPage2 = entry >= 0x8000 && entry < 0xC000;
+  if (at === PAGE_SIZE) {
+    // The header is in the image's second page: 8000h for a 32KB image with
+    // its code there, else 4000h, with the first page at 0000h.
+    return inPage2 && rom.length < 0xA000 ? 0x4000 : 0x0000;
+  }
+  if (entry > 0 && entry < 0x4000) return 0x0000;
+  // A 32KB image cannot start at 8000h: page 3 is the work area's.
+  return inPage2 && rom.length < 0x8000 ? 0x8000 : 0x4000;
+}
+
+/**
+ * Whether an image needs a mega-ROM mapper. Up to 32KB fits at 4000h–BFFFh. A
+ * plain image of 40–64KB has its header in its second page, which lands at
+ * 4000h. With the header in the first page and an entry point at 4000h or
+ * above, the image starts at 4000h and the part past 32KB is out of reach
+ * without bank switching. A few extra bytes on the end of a dump do not count.
+ */
+export function isMegaRom(rom: Uint8Array): boolean {
+  if (rom.length < 0xA000) return false;
+  return rom.length > 0x10000 || (hasHeader(rom, 0) && guessCartBase(rom) !== 0);
+}
+
+/** A store in the image's code: the address, and the value if it is known. */
+interface Store { readonly addr: number; readonly value: number | null }
+
+/**
+ * The stores to fixed addresses in the image: `LD (nn),A`, `LD (HL),A` and
+ * `LD (HL),n`, with A and HL followed through the constant loads just before
+ * them. Any other instruction may change A or HL, so it forgets both; data
+ * soon does the same, which keeps most of it out of the list.
+ */
+function findStores(rom: Uint8Array): Store[] {
+  const stores: Store[] = [];
+  let a: number | null = null;
+  let hl: number | null = null;
+  let p = 0;
+  while (p < rom.length - 2) {
+    switch (rom[p]) {
+      case 0x3E: a = rom[p + 1]; p += 2; break;                             // LD A,n
+      case 0xAF: a = 0; p++; break;                                         // XOR A
+      case 0x3C: if (a !== null) a = (a + 1) & 0xFF; p++; break;            // INC A
+      case 0x3D: if (a !== null) a = (a - 1) & 0xFF; p++; break;            // DEC A
+      case 0x21: hl = word(rom, p + 1); p += 3; break;                      // LD HL,nn
+      case 0x32: stores.push({ addr: word(rom, p + 1), value: a }); p += 3; break;   // LD (nn),A
+      case 0x77: if (hl !== null) stores.push({ addr: hl, value: a }); p++; break;   // LD (HL),A
+      case 0x36: if (hl !== null) stores.push({ addr: hl, value: rom[p + 1] }); p += 2; break;   // LD (HL),n
+      case 0x00: case 0xF3: case 0xFB: p++; break;                          // NOP, DI, EI
+      default: a = hl = null; p++;
     }
   }
-  if (rom.length === 0x10000 && crossBlaim > 0) return 'crossblaim';
-  if (ascii8 > 0) ascii8--;
-  let best: Exclude<MsxMapper, 'plain'> = 'ascii8';
-  let bestCount = ascii8;
-  const rivals = [['ascii16', ascii16], ['konami', konami], ['konami-scc', konamiScc]] as const;
-  for (const [type, count] of rivals) {
-    if (count > 0 && count >= bestCount) { best = type; bestCount = count; }
+  return stores;
+}
+
+/** How a board's registers look from the program's side. */
+interface Board {
+  readonly id: 'ascii16' | 'konami-scc' | 'ascii8' | 'konami';
+  readonly bankSize: number;
+  /** Whether a write to `addr` reaches a bank register. */
+  readonly decodes: (addr: number) => boolean;
+  /** Address bits that are 0 at the address the register is documented at. */
+  readonly lowBits: number;
+  /** A value that is not a ROM bank but means something to the board. */
+  readonly special: (value: number, banks: number) => boolean;
+}
+
+/**
+ * The four common boards (MSX Wiki, "MegaROM Mappers"). The windows overlap,
+ * so on a tie the first wins: the one that decodes the fewest addresses.
+ */
+const BOARDS: readonly Board[] = [
+  { id: 'ascii16', bankSize: 0x4000, lowBits: 0x7FF,
+    decodes: a => (a & 0xE800) === 0x6000,
+    special: (v, banks) => v === banks || (v === 0x10 && banks <= 0x10) },
+  { id: 'konami-scc', bankSize: 0x2000, lowBits: 0x7FF,
+    decodes: a => a >= 0x5000 && a < 0xC000 && (a & 0x1800) === 0x1000,
+    special: v => v === 0x3F },
+  { id: 'ascii8', bankSize: 0x2000, lowBits: 0x7FF,
+    decodes: a => (a & 0xE000) === 0x6000,
+    special: (v, banks) => v === banks || (v === 0x80 && banks <= 0x80) },
+  { id: 'konami', bankSize: 0x2000, lowBits: 0x1FFF,
+    decodes: a => a >= 0x6000 && a < 0xC000,
+    special: () => false },
+];
+
+/** Whole 8KB blocks in the image: a few bytes too many in a dump do not count. */
+function wholeBlocks(rom: Uint8Array): number {
+  return Math.max(1, Math.floor(rom.length / SEG_SIZE));
+}
+
+/** The number of banks a board's registers select from: the next power of two. */
+function bankCount(rom: Uint8Array, bankSize: number): number {
+  let banks = 1;
+  while (banks * bankSize < wholeBlocks(rom) * SEG_SIZE) banks <<= 1;
+  return banks;
+}
+
+/**
+ * How strongly a store looks like a write to one of the board's registers: 2
+ * at the documented address, 1 at the other addresses in the window that
+ * programs are seen to use (60FFh, 67F8h, 67FFh and the like). The rest of a
+ * window counts for nothing: those stores are nearly all to variables of
+ * programs copied to RAM.
+ */
+function registerWeight(board: Board, addr: number): number {
+  if (!board.decodes(addr)) return 0;
+  const low = addr & board.lowBits;
+  if (low === 0) return 2;
+  return board.lowBits === 0x7FF && (low === 0xFF || low === 0x7F8 || low === 0x7FF) ? 1 : 0;
+}
+
+/** The board whose registers the stores fit best, or null when none fits. */
+function bestBoard(rom: Uint8Array, stores: readonly Store[]): Board | null {
+  let best: Board | null = null;
+  let bestScore = 0;
+  for (const board of BOARDS) {
+    if (wholeBlocks(rom) * SEG_SIZE % board.bankSize !== 0) continue;   // a 40KB image has no 16KB banks
+    const banks = bankCount(rom, board.bankSize);
+    let score = 0;
+    for (const { addr, value } of stores) {
+      if (value !== null && value >= banks && !board.special(value, banks)) continue;
+      score += registerWeight(board, addr);
+    }
+    if (score > bestScore) { best = board; bestScore = score; }
   }
   return best;
 }
 
-/** Whether an image needs a mega-ROM mapper: anything over 64KB, or a 64KB
- *  image that starts with an "AB" header (a header-less 64KB image is a plain
- *  ROM filling all four pages). */
-export function isMegaRom(rom: Uint8Array): boolean {
-  if (rom.length > 0x10000) return true;
-  return rom.length === 0x10000 && rom[0] === 0x41 && rom[1] === 0x42;
+/**
+ * Which board a mega-ROM image needs, from the bank numbers its code writes
+ * and where it writes them. An image that shows nothing gets ASCII8.
+ */
+export function guessMegaRomMapper(rom: Uint8Array): Exclude<MsxMapper, 'plain'> {
+  // R-Type's board fixes 16KB segment 0Fh at 4000h, so its header is there.
+  if (!hasHeader(rom, 0) && hasHeader(rom, 0x0F * PAGE_SIZE)) return 'rtype';
+
+  const stores = findStores(rom);
+  if (rom.length === 0x10000 && stores.some(s => s.addr === 0x4045)) return 'crossblaim';
+
+  // Each bank number a program is seen to write to an address counts once, or
+  // a value used in a loop of similar code would outweigh the rest. 0 is left
+  // out: clearing a variable looks the same.
+  const known = new Map<number, Store>();
+  for (const s of stores) if (s.value) known.set((s.addr << 8) | s.value, s);
+  const banked = [...known.values()];
+  // Failing that, the stores whose value comes from elsewhere in the program.
+  const board = bestBoard(rom, banked) ?? bestBoard(rom, stores);
+  if (!board) return 'ascii8';
+
+  // A bank number past the ROM that switches SRAM in gives the SRAM away.
+  const banks = bankCount(rom, board.bankSize);
+  const writes = (value: number) =>
+    banked.some(s => s.value === value && registerWeight(board, s.addr) > 0);
+  if (board.id === 'ascii16' && banks <= 0x10 && writes(0x10)) return 'ascii16-sram2';
+  if (board.id === 'ascii8' && writes(banks)) return 'ascii8-sram8';
+  if (board.id === 'ascii8' && banks < 0x80 && writes(0x80)) return 'ascii8-sram8-b7';
+  return board.id;
 }
 
 export class MsxCartridge {
@@ -236,15 +343,19 @@ export class MsxCartridge {
    * A plain image starts where its "AB" header says ({@link guessCartBase})
    * and covers as many 16KB pages as it needs, up to 0xFFFF. An 8KB image
    * mirrors across its 16KB page (only A0–A12 are decoded). A 64KB image
-   * fills all four pages.
+   * fills all four pages. An image of up to 16KB whose code runs in page 0
+   * repeats through the whole space: the BIOS finds its header at 4000h, then
+   * calls the same bytes at 0000h.
    */
   private buildPlain(rom: Uint8Array): void {
     const size = rom.length;
     const base = size >= 0x10000 ? 0 : guessCartBase(rom);
-    const pages = Math.min(Math.ceil(size / PAGE_SIZE), 4 - (base >> 14));
+    const mirrored = base === 0 && size <= PAGE_SIZE;
+    const pages = mirrored ? 4 : Math.min(Math.ceil(size / PAGE_SIZE), 4 - (base >> 14));
     const image = new Uint8Array(pages * PAGE_SIZE).fill(0xFF);
     image.set(rom.subarray(0, image.length));
-    if (size <= SEG_SIZE) image.set(rom, SEG_SIZE);
+    if (size <= SEG_SIZE) image.copyWithin(SEG_SIZE, 0, SEG_SIZE);
+    if (mirrored) for (let p = 1; p < pages; p++) image.copyWithin(p * PAGE_SIZE, 0, PAGE_SIZE);
     const firstSeg = base >> 13;
     for (let i = 0; i < pages * 2; i++) {
       this.seg[firstSeg + i] = image.subarray(i * SEG_SIZE, (i + 1) * SEG_SIZE);

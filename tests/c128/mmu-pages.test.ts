@@ -5,7 +5,7 @@
  * one of their questions asked of the memory map directly.
  *
  * The pointers P0 and P1 swap a page with the page they name; the stack (P1)
- * wins over page 0; the common RAM arms come first; a swap back needs the
+ * wins over page 0; bottom common RAM keeps both in block 0; a swap back needs the
  * target to be RAM in the block the CPU is looking at; in C64 mode nothing
  * moves forward but the swap back stays; and page 0/1 never follow CR bit 6
  * until a pointer moves them (they are block 0's).

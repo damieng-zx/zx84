@@ -11,25 +11,27 @@
 import type { MachineServices } from '@/machines/machine.ts';
 import { M6502DebugService } from '@/debug/m6502/service.ts';
 import { NativeSnapshotService } from '@/machines/shared/native-state.ts';
+import { CbmFrameProbe } from '@/machines/shared/cbm/frame-probe.ts';
+import type { CbmRomService } from '@/machines/shared/cbm/rom-service.ts';
 import { CbmTapeService } from '@/machines/shared/cbm/tape-service.ts';
 import { CbmDiskService } from '@/machines/shared/cbm/disk-service.ts';
 import { tapFormat } from '@/media/tape/c64-tap.ts';
+import type { Plus4Cartridge } from '../cartridge.ts';
 import type { Plus4Machine } from '../plus4-machine.ts';
 import { PLUS4_STATE } from '../snapshots/plus4-state.ts';
-import { Plus4FrameProbe } from './frame-probe.ts';
 import { Plus4Inspection } from './inspect.ts';
 import { Plus4InputService } from './input.ts';
 import { Plus4MediaService } from './media.ts';
-import { Plus4RomService } from './roms.ts';
+import { plus4RomService } from './roms.ts';
 
 export interface Plus4Services extends MachineServices {
   readonly media: Plus4MediaService;
-  readonly roms: Plus4RomService;
+  readonly roms: CbmRomService<Plus4Cartridge>;
   readonly tape: CbmTapeService;
   readonly disks: CbmDiskService;
   readonly snapshots: NativeSnapshotService;
   readonly input: Plus4InputService;
-  readonly probe: Plus4FrameProbe;
+  readonly probe: CbmFrameProbe<Plus4Machine>;
   readonly inspect: Plus4Inspection;
 }
 
@@ -45,12 +47,12 @@ export function createPlus4Services(m: Plus4Machine): Plus4Services {
   const disks = new CbmDiskService(m.iec, () => m.host);
   return {
     media: new Plus4MediaService(m, tape, disks, snapshots),
-    roms: new Plus4RomService(m, () => m.host),
+    roms: plus4RomService(m),
     tape,
     disks,
     snapshots,
     input: new Plus4InputService(m),
-    probe: new Plus4FrameProbe(m),
+    probe: new CbmFrameProbe(m),
     inspect: new Plus4Inspection(m),
     debug: new M6502DebugService(m),
   };

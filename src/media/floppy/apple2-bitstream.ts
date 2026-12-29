@@ -16,7 +16,7 @@
  */
 
 import {
-  APPLE2_TRACK_NIBBLES, decodeNibbleSectors, layoutTrack, type Apple2TrackGaps,
+  APPLE2_TRACK_NIBBLES, decodeNibbleSectors, layoutTrack,
 } from './apple2.ts';
 
 /** Quarter-track positions the head can stop on: tracks 0 to 39.75. */
@@ -100,10 +100,6 @@ export class Apple2BitWriter {
   }
 }
 
-/** Gaps of a nibblized track: gap 3 is short enough that 16 sectors, with
- *  ten-cell sync bytes, fit in one {@link APPLE2_TRACK_BITS} revolution. */
-const BIT_TRACK_GAPS: Apple2TrackGaps = { gap1: 48, gap2: 6, gap3: 20 };
-
 /**
  * Nibblize a formatted track (physical sector order) into bit cells, with real
  * ten-cell self-sync bytes in the gaps, padded with more sync to one revolution.
@@ -115,7 +111,7 @@ export function encodeTrackBits(
   sectorsPerTrack: 13 | 16,
 ): Apple2BitTrack {
   const w = new Apple2BitWriter();
-  layoutTrack(w, sectors, track, volume, sectorsPerTrack, BIT_TRACK_GAPS);
+  layoutTrack(w, sectors, track, volume, sectorsPerTrack);
   while (w.bitCount + 10 <= APPLE2_TRACK_BITS) w.sync(1);
   return w.finish();
 }

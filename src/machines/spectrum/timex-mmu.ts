@@ -1,5 +1,5 @@
 /**
- * The Timex 2068's horizontal memory mapper.
+ * The Timex SCLD's horizontal memory mapper: the 2068's, and the TC2048's.
  *
  * The 64K address space is eight 8K chunks. Port 0xF4 has a bit for each chunk
  * (bit 0 is 0x0000-0x1FFF, bit 7 is 0xE000-0xFFFF): a clear bit leaves the chunk
@@ -12,7 +12,9 @@
  * The EXROM chip is not decoded to a single chunk: it answers wherever it is
  * selected, so one 8K image shows in every chunk whose bit is set. A chunk that
  * the DOCK selects but the cartridge does not populate (or with no cartridge at
- * all) reads 0xFF and ignores writes.
+ * all) reads 0xFF and ignores writes. The TC2048's SCLD has the same mapper but the
+ * board has no dock connector and no EXROM, so every chunk it swaps reads 0xFF,
+ * whichever alternate is selected.
  *
  * The CPU's view lives in the machine's flat 64K array (see memory.ts), so this
  * swaps a chunk's bytes in and out of it: the HOME bytes it displaces are kept in
@@ -57,7 +59,8 @@ export class TimexMmu {
   /** Port 0xFF bit 7: the alternate bank is the EXROM (true) or the DOCK (false). */
   exrom = false;
 
-  /** The EXROM ROM: 8K, shown in every chunk that selects the EXROM. */
+  /** The EXROM ROM: 8K, shown in every chunk that selects the EXROM. All 0xFF, an
+   *  open bus, on a machine without the chip. */
   readonly exromImage = new Uint8Array(CHUNK_SIZE);
 
   /** Per chunk: 1 when the CPU's writes land, 0 when they are discarded. Stable
@@ -74,7 +77,10 @@ export class TimexMmu {
   /** The HOME bytes of every engaged chunk. */
   private readonly shadow = new Uint8Array(CHUNK_SIZE * CHUNK_COUNT);
 
-  constructor(private readonly flat: Uint8Array) {
+  /** @param hasExrom False on a TC2048, which has the mapper but neither the EXROM
+   *  nor a dock. */
+  constructor(private readonly flat: Uint8Array, readonly hasExrom = true) {
+    if (!hasExrom) this.exromImage.fill(0xFF);
     this.refreshWritable();
   }
 

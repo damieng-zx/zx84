@@ -112,7 +112,8 @@ describe('SpectrumFrameProbe.sample', () => {
     s.interface1.enabled = true;
     await s.services.media.mount(new Uint8Array(BLOCK_LEN * 2), 'probe.mdr');
     s.interface1.drives[0].motorOn = true;
-    s.interface1.drives[0].headPos = BLOCK_LEN + 15;
+    // Read all of sector 0 and into sector 1.
+    for (let i = 0; i <= BLOCK_LEN; i++) s.interface1.drives[0].readByte();
     const ind = createFrameIndicators();
 
     s.services.probe.sample(ind);

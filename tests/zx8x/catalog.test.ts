@@ -20,6 +20,7 @@ describe('ZX80/ZX81 catalog schema', () => {
       genre: 'Arcade Game: Action',
       publisher: 'Sinclair Research Ltd',
       file: '/maze.p.zip',
+      denied: false,
       screen: '',
       ramKb: null,
       hiRes: null,
@@ -33,6 +34,15 @@ describe('ZX80/ZX81 catalog schema', () => {
     expect(game.model).toBe('zx80');
     expect(game.year).toBeNull();
     expect(game.genre).toBe('');
+  });
+
+  it('lists a distribution-denied title with its details and screen but no file', () => {
+    const catalog: RawZx8xCatalog = { genres: [], publishers: ['Artic Computing Ltd'], games: [] };
+    const game = resolveZx8xGame({ i: 2, t: 'Denied', m: 81, p: 0, d: 1, s: '/denied.gif' }, catalog);
+    expect(game.denied).toBe(true);
+    expect(game.file).toBe('');
+    expect(game.publisher).toBe('Artic Computing Ltd');
+    expect(game.screen).toBe('/denied.gif');
   });
 
   it('keeps the ZX80 and ZX81 libraries strictly separate', () => {

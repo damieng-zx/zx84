@@ -10,13 +10,39 @@
  */
 
 import { dbLoad, dbSave, getSaved, setSaved } from '@/store/persistence.ts';
-import { is128kClass, isPlus3, isTimexClass, hasBuiltinBetaDisk, type SpectrumModel, type MachineModel } from '@/models.ts';
+import { is128kClass, isPlus3, isTimexClass, isTimex2068Class, hasBuiltinBetaDisk, type SpectrumModel, type MachineModel } from '@/models.ts';
 import { gunzip } from '@/utils/compress.ts';
 
-/** One game in the compact on-wire schema. Short keys keep the JSON small. Each
- *  slot retains one preferred file for a format and its native machine class.
- *  The UI derives format and compatible-machine filters from these slots. */
-export interface RawGame {
+/** The media slots of the compact on-wire schema. Each retains one preferred file
+ *  for a format and its native machine class. The UI derives format and
+ *  compatible-machine filters from these slots. */
+export interface RawMedia {
+  a?: string;   // 16K/16K-48K tape file_link (.tzx preferred, else .tap)
+  f?: string;   // 48K tape file_link
+  k?: string;   // 128K tape file_link
+  d?: string;   // disk file_link (.dsk) — side A / disk 1
+  ds?: [string, string][]; // extra disk sides: [file_link, label]
+  b?: string;   // Beta Disk (TR-DOS) image file_link (.trd preferred, else .scl)
+  m?: string;   // MGT +D disk file_link for 48K-class machines (.mgt/.img)
+  mk?: string;  // MGT +D disk file_link for 128K-class machines
+  u?: string;   // Interface 1 microdrive file_link for 48K-class machines (.mdr/.mdv)
+  uk?: string;  // Interface 1 microdrive file_link for 128K-class machines
+  tf?: string;  // Timex TC2048 tape file_link (.tzx preferred, else .tap)
+  tn?: string;  // Timex TC2048 snapshot file_link
+  tx?: string;  // Timex 2068 (TS2068/TC2068) tape file_link; the same file as `tf` when it runs on both
+  txn?: string; // Timex 2068 snapshot file_link
+  dk?: string;  // Timex 2068 dock cartridge file_link (.dck)
+  n16?: string; // 16K/16K-48K snapshot file_link (.szx/.z80/.sna)
+  n?: string;   // 48K snapshot file_link
+  nk?: string;  // 128K snapshot file_link
+  r?: string;   // ZX Interface 2 ROM cartridge file_link (.rom), 16K/48K only
+}
+
+/** A title's files in one language: the index `l` into RawCatalog.languages. */
+export interface RawVariant extends RawMedia { l: number }
+
+/** One game in the compact on-wire schema. Short keys keep the JSON small. */
+export interface RawGame extends RawMedia {
   i: number;    // ZXDB entry id
   t: string;    // title
   y?: number;   // release year
@@ -24,23 +50,10 @@ export interface RawGame {
   p?: number;   // publisher — index into RawCatalog.publishers
   s?: string;   // screen image file_link (.scr, or raster .gif/.png/.jpg)
   sm?: string;  // multicolour screen file_link (.mlt): preferred to a raster `s`
-  a?: string;   // 16K/16K-48K tape file_link (.tzx preferred, else .tap)
-  f?: string;   // 48K tape file_link
-  k?: string;   // 128K tape file_link
-  d?: string;   // disk file_link (.dsk) — side A / disk 1
-  ds?: [string, string][]; // extra disk sides: [file_link, label]
-  b?: string;   // Beta Disk (TR-DOS) image file_link (.trd preferred, else .scl)
   c?: number;   // clone tags, bitmask (CLONE_PENTAGON | CLONE_SCORPION): tagged for that machine in ZXDB
-  m?: string;   // MGT +D disk file_link for 48K-class machines (.mgt/.img)
-  mk?: string;  // MGT +D disk file_link for 128K-class machines
-  u?: string;   // Interface 1 microdrive file_link for 48K-class machines (.mdr/.mdv)
-  uk?: string;  // Interface 1 microdrive file_link for 128K-class machines
-  tf?: string;  // Timex TC2048 tape file_link (.tzx preferred, else .tap)
-  tn?: string;  // Timex TC2048 snapshot file_link
-  n16?: string; // 16K/16K-48K snapshot file_link (.szx/.z80/.sna)
-  n?: string;   // 48K snapshot file_link
-  nk?: string;  // 128K snapshot file_link
-  r?: string;   // ZX Interface 2 ROM cartridge file_link (.rom), 16K/48K only
+  l?: number[]; // languages it can be played in — indices into RawCatalog.languages, absent when ZXDB names none
+  v?: RawVariant[]; // its files for each of those languages the slots above do not serve
+  x?: number;   // distribution denied: no media slots at all, and this is the smallest machine it runs on (16, 48, 128, or 3 for a +3)
 }
 
 /** `RawGame.c` bits: the ZXDB machine type of the entry or of one of its files. */
@@ -50,17 +63,13 @@ export const CLONE_SCORPION = 2;
 export interface RawCatalog {
   genres: string[];
   publishers: string[];
+  /** Language names. Absent in catalogs built before the Language filter. */
+  languages?: string[];
   games: RawGame[];
 }
 
-/** A catalog entry resolved for the UI (dictionary indices expanded). */
-export interface Game {
-  /** ZXDB entry id — stable key. */
-  id: number;
-  title: string;
-  year: number | null;
-  genre: string;
-  publisher: string;
+/** A title's media slots, resolved for the UI. */
+export interface GameMedia {
   /** ZXDB file_link for a 16K/16K-48K tape, '' when none. */
   tape16: string;
   /** ZXDB file_link for the 48K tape, '' when none. */
@@ -73,8 +82,6 @@ export interface Game {
   diskSides: [string, string][];
   /** ZXDB file_link for a Beta Disk (TR-DOS) image, '' when none. */
   betaDisk: string;
-  /** Bitmask of CLONE_PENTAGON / CLONE_SCORPION: the clones ZXDB tags it for. */
-  clones: number;
   /** ZXDB file_link for an MGT +D disk on a 48K-class machine, '' when none. */
   mgt48: string;
   /** ZXDB file_link for an MGT +D disk on a 128K-class machine, '' when none. */
@@ -88,20 +95,50 @@ export interface Game {
   tapeTimex: string;
   /** ZXDB file_link for a Timex Computer 2048 snapshot, '' when none. */
   snapTimex: string;
+  /** ZXDB file_link for a Timex 2068 tape, '' when none. The 2068's BASIC and ROM
+   *  are its own, so this need not run on a TC2048: a file that runs on both is in
+   *  `tapeTimex` too. */
+  tape2068: string;
+  /** ZXDB file_link for a Timex 2068 snapshot, '' when none. */
+  snap2068: string;
+  /** ZXDB file_link for a Timex 2068 dock cartridge, '' when none. Starts by itself,
+   *  so on a 2068 it is preferred to a tape, as `rom` is on a 48K. */
+  dock: string;
   /** ZXDB file_link for a 16K/16K-48K snapshot, '' when none. */
   snap16: string;
   /** ZXDB file_link for a 48K snapshot, '' when none. */
   snap48: string;
   /** ZXDB file_link for a 128K snapshot, '' when none. */
   snap128: string;
+  /** ZXDB file_link for a ZX Interface 2 ROM cartridge, '' when none (16K/48K
+   *  only). Takes priority over every other slot when present. */
+  rom: string;
+}
+
+/** A catalog entry resolved for the UI (dictionary indices expanded). */
+export interface Game extends GameMedia {
+  /** ZXDB entry id — stable key. */
+  id: number;
+  title: string;
+  year: number | null;
+  genre: string;
+  publisher: string;
+  /** Bitmask of CLONE_PENTAGON / CLONE_SCORPION: the clones ZXDB tags it for. */
+  clones: number;
+  /** Languages it can be played in, by name; empty when ZXDB names none. */
+  languages: string[];
+  /** Its files in one of `languages`, where they differ from the slots here (see
+   *  inLanguage). Undefined for the many titles with nothing of the kind. */
+  variants?: ReadonlyMap<string, GameMedia>;
   /** ZXDB file_link for a screen image — a native .scr dump or a raster
    *  .gif/.png/.jpg loading/in-game screen ('' when none). */
   screen: string;
   /** ZXDB file_link for a multicolour .mlt screen, '' when none. */
   screenMlt: string;
-  /** ZXDB file_link for a ZX Interface 2 ROM cartridge, '' when none (16K/48K
-   *  only). Takes priority over every other slot when present. */
-  rom: string;
+  /** 0 for a playable title. Otherwise its owner denied distribution: it is listed
+   *  for its details and screen, has no files, and this is the smallest machine it
+   *  runs on (16, 48, 128, or 3 for a +3). */
+  denied: number;
 }
 
 // Game files are tried CDN-first, Worker-second:
@@ -197,33 +234,46 @@ export function shortPublisher(name: string): string {
   return s || name;
 }
 
-/** Resolve a compact RawGame against the catalog dictionaries for display. */
-export function resolveGame(raw: RawGame, cat: RawCatalog): Game {
+function resolveMedia(raw: RawMedia): GameMedia {
   return {
-    id: raw.i,
-    title: raw.t,
-    year: raw.y ?? null,
-    genre: raw.g != null ? cat.genres[raw.g] ?? '' : '',
-    publisher: raw.p != null ? cat.publishers[raw.p] ?? '' : '',
     tape16: raw.a ?? '',
     tape48: raw.f ?? '',
     tape128: raw.k ?? '',
     plus3Disk: raw.d ?? '',
     diskSides: raw.ds ?? [],
     betaDisk: raw.b ?? '',
-    clones: raw.c ?? 0,
     mgt48: raw.m ?? '',
     mgt128: raw.mk ?? '',
     microdrive48: raw.u ?? '',
     microdrive128: raw.uk ?? '',
     tapeTimex: raw.tf ?? '',
     snapTimex: raw.tn ?? '',
+    tape2068: raw.tx ?? '',
+    snap2068: raw.txn ?? '',
+    dock: raw.dk ?? '',
     snap16: raw.n16 ?? '',
     snap48: raw.n ?? '',
     snap128: raw.nk ?? '',
+    rom: raw.r ?? '',
+  };
+}
+
+/** Resolve a compact RawGame against the catalog dictionaries for display. */
+export function resolveGame(raw: RawGame, cat: RawCatalog): Game {
+  const language = (index: number) => cat.languages?.[index] ?? '';
+  return {
+    id: raw.i,
+    title: raw.t,
+    year: raw.y ?? null,
+    genre: raw.g != null ? cat.genres[raw.g] ?? '' : '',
+    publisher: raw.p != null ? cat.publishers[raw.p] ?? '' : '',
+    ...resolveMedia(raw),
+    clones: raw.c ?? 0,
+    languages: (raw.l ?? []).map(language),
+    variants: raw.v && new Map(raw.v.map(v => [language(v.l), resolveMedia(v)])),
     screen: raw.s ?? '',
     screenMlt: raw.sm ?? '',
-    rom: raw.r ?? '',
+    denied: raw.x ?? 0,
   };
 }
 
@@ -264,10 +314,31 @@ function betaPlan(game: Game, current: MachineModel): LoadPlan | null {
   return { target, link: game.betaDisk, kind: 'beta-disk', boot: 'trdos' };
 }
 
+/** A Timex title's dock cartridge ('rom'), tape or snapshot, trying `kinds` in order.
+ *  A Timex plays its own files, and on one a plain 48K file goes to the TC2048 (the 2068's ROM is not the
+ *  48K's); only then does it change to the other Timex. From any other machine a
+ *  title goes to the TC2048 if it runs there, else to the 2068. */
+function timexPlan(game: Game, current: MachineModel, kinds: readonly ('rom' | 'tape' | 'snapshot')[]): LoadPlan | null {
+  const onTimex = isTimexClass(current);
+  const tc2048 = {
+    target: 'tc2048' as const,
+    rom: '',   // no dock
+    tape: game.tapeTimex || (onTimex ? game.tape48 || game.tape16 : ''),
+    snapshot: game.snapTimex || (onTimex ? game.snap48 || game.snap16 : ''),
+  };
+  const ts2068 = { target: 'ts2068' as const, rom: game.dock, tape: game.tape2068, snapshot: game.snap2068 };
+  for (const files of isTimex2068Class(current) ? [ts2068, tc2048] : [tc2048, ts2068]) {
+    for (const kind of kinds) {
+      if (files[kind]) return { target: files.target, link: files[kind], kind, boot: kind === 'tape' ? 'rom48k' : kind };
+    }
+  }
+  return null;
+}
+
 /** Select a specific requested media format while preserving the current model
  * where it can run that format. Used when the library Format filter is active. */
 function planFormat(game: Game, current: MachineModel, format: LibraryFormat): LoadPlan | null {
-  const { tape16, tape48, tape128, plus3Disk, mgt48, mgt128, microdrive48, microdrive128, snap16, snap48, snap128, rom, tapeTimex, snapTimex } = game;
+  const { tape16, tape48, tape128, plus3Disk, mgt48, mgt128, microdrive48, microdrive128, snap16, snap48, snap128, rom } = game;
   const peripheral = (kind: 'mgt-disk' | 'microdrive', link48: string, link128: string): LoadPlan | null => {
     const peripheralName = kind === 'mgt-disk' ? 'plusd' : 'interface1';
     const boot = kind === 'mgt-disk' ? 'plusd' : 'peripheral';
@@ -282,9 +353,9 @@ function planFormat(game: Game, current: MachineModel, format: LibraryFormat): L
 
   switch (format) {
     case 'tape':
-      // A Timex stays a Timex: its own tape first, then any 48K one.
-      if (isTimexClass(current) && (tapeTimex || tape48 || tape16)) {
-        return { target: 'tc2048', link: tapeTimex || tape48 || tape16, kind: 'tape', boot: 'rom48k' };
+      if (isTimexClass(current)) {
+        const timex = timexPlan(game, current, ['tape']);
+        if (timex) return timex;
       }
       if (isPlus3(current)) {
         if (tape128 || tape48 || tape16) return { target: 'zx128kplus3', link: tape128 || tape48 || tape16, kind: 'tape', boot: 'menu' };
@@ -295,21 +366,25 @@ function planFormat(game: Game, current: MachineModel, format: LibraryFormat): L
       }
       if (tape48 || tape16) return { target: 'zx48k', link: tape48 || tape16, kind: 'tape', boot: 'rom48k' };
       if (tape128) return { target: 'zx128k', link: tape128, kind: 'tape', boot: 'menu' };
-      if (tapeTimex) return { target: 'tc2048', link: tapeTimex, kind: 'tape', boot: 'rom48k' };
-      return null;
+      return timexPlan(game, current, ['tape']);
     case 'plus3-disk':
       return plus3Disk ? { target: 'zx128kplus3', link: plus3Disk, kind: 'plus3-disk', boot: 'menu' } : null;
     case 'mgt-disk': return peripheral('mgt-disk', mgt48, mgt128);
     case 'beta-disk': return betaPlan(game, current);
     case 'snapshot':
-      if (isTimexClass(current) && (snapTimex || snap48 || snap16)) {
-        return { target: 'tc2048', link: snapTimex || snap48 || snap16, kind: 'snapshot', boot: 'snapshot' };
+      if (isTimexClass(current)) {
+        const timex = timexPlan(game, current, ['snapshot']);
+        if (timex) return timex;
       }
       if (snap128) return { target: 'zx128k', link: snap128, kind: 'snapshot', boot: 'snapshot' };
       if (snap48) return { target: 'zx48k', link: snap48, kind: 'snapshot', boot: 'snapshot' };
       if (snap16) return { target: 'zx16k', link: snap16, kind: 'snapshot', boot: 'snapshot' };
-      return snapTimex ? { target: 'tc2048', link: snapTimex, kind: 'snapshot', boot: 'snapshot' } : null;
-    case 'rom': return rom ? { target: current === 'zx16k' ? 'zx16k' : 'zx48k', link: rom, kind: 'rom', boot: 'rom' } : null;
+      return timexPlan(game, current, ['snapshot']);
+    case 'rom':
+      if (rom && !(isTimex2068Class(current) && game.dock)) {
+        return { target: current === 'zx16k' ? 'zx16k' : 'zx48k', link: rom, kind: 'rom', boot: 'rom' };
+      }
+      return timexPlan(game, current, ['rom']);
     case 'microdrive': return peripheral('microdrive', microdrive48, microdrive128);
   }
 }
@@ -333,14 +408,13 @@ export function planLoad(game: Game, current: MachineModel, preferredFormats: It
     const preferred = planFormat(game, current, format);
     if (preferred) return preferred;
   }
-  const { tape16, tape48, tape128, plus3Disk, mgt48, mgt128, microdrive48, microdrive128, snap16, snap48, snap128, rom, tapeTimex, snapTimex } = game;
-  // The TC2048 has no Interface 2 slot and takes none of the Spectrum peripherals:
-  // on one, play its own tape (else a plain 48K tape), then a snapshot, and stay on it.
+  const { tape16, tape48, tape128, plus3Disk, mgt48, mgt128, microdrive48, microdrive128, snap16, snap48, snap128, rom } = game;
+  // The TC2048 has no Interface 2 slot and takes none of the Spectrum peripherals, nor
+  // does a 2068: on either, its own cartridge, a tape and then a snapshot come before
+  // anything else.
   if (isTimexClass(current)) {
-    const tape = tapeTimex || tape48 || tape16;
-    if (tape) return { target: 'tc2048', link: tape, kind: 'tape', boot: 'rom48k' };
-    const snap = snapTimex || snap48 || snap16;
-    if (snap) return { target: 'tc2048', link: snap, kind: 'snapshot', boot: 'snapshot' };
+    const timex = timexPlan(game, current, ['rom', 'tape', 'snapshot']);
+    if (timex) return timex;
   }
   if (rom) return { target: current === 'zx16k' ? 'zx16k' : 'zx48k', link: rom, kind: 'rom', boot: 'rom' };
   const anyTape = tape128 || tape48 || tape16;
@@ -376,26 +450,24 @@ export function planLoad(game: Game, current: MachineModel, preferredFormats: It
   if (snap128) return { target: 'zx128k', link: snap128, kind: 'snapshot', boot: 'snapshot' };
   if (snap48) return { target: 'zx48k', link: snap48, kind: 'snapshot', boot: 'snapshot' };
   if (snap16) return { target: 'zx16k', link: snap16, kind: 'snapshot', boot: 'snapshot' };
-  // Only a Timex file is left: it needs a TC2048.
-  if (tapeTimex) return { target: 'tc2048', link: tapeTimex, kind: 'tape', boot: 'rom48k' };
-  if (snapTimex) return { target: 'tc2048', link: snapTimex, kind: 'snapshot', boot: 'snapshot' };
-  return null;
+  // Only a Timex file is left: it needs a Timex.
+  return timexPlan(game, current, ['rom', 'tape', 'snapshot']);
 }
 
 export type LibraryFormat = 'tape' | 'plus3-disk' | 'mgt-disk' | 'beta-disk' | 'snapshot' | 'rom' | 'microdrive';
-/** Machine filter values. 'pentagon', 'scorpion' and 'tc2048' are only offered while
- *  that machine is the current model (see LibraryBrowser). */
-export type LibraryMachine = '16' | '48' | '128' | '+3' | 'pentagon' | 'scorpion' | 'tc2048';
+/** Machine filter values. 'pentagon', 'scorpion', 'tc2048' and 'ts2068' are only offered
+ *  while such a machine is the current model (see LibraryBrowser). */
+export type LibraryMachine = '16' | '48' | '128' | '+3' | 'pentagon' | 'scorpion' | 'tc2048' | 'ts2068';
 
 /** Whether a title has a retained image of the requested media format. */
 export function hasFormat(game: Game, format: LibraryFormat): boolean {
   switch (format) {
-    case 'tape': return !!(game.tape16 || game.tape48 || game.tape128 || game.tapeTimex);
+    case 'tape': return !!(game.tape16 || game.tape48 || game.tape128 || game.tapeTimex || game.tape2068);
     case 'plus3-disk': return !!game.plus3Disk;
     case 'mgt-disk': return !!(game.mgt48 || game.mgt128);
     case 'beta-disk': return !!game.betaDisk;
-    case 'snapshot': return !!(game.snap16 || game.snap48 || game.snap128 || game.snapTimex);
-    case 'rom': return !!game.rom;
+    case 'snapshot': return !!(game.snap16 || game.snap48 || game.snap128 || game.snapTimex || game.snap2068);
+    case 'rom': return !!(game.rom || game.dock);
     case 'microdrive': return !!(game.microdrive48 || game.microdrive128);
   }
 }
@@ -406,8 +478,20 @@ export function availableFormats(game: Game): LibraryFormat[] {
   return formats.filter(format => hasFormat(game, format));
 }
 
-/** Whether at least one retained image can run on this Spectrum model. */
+/** Whether at least one retained image can run on this Spectrum model. A denied
+ *  title has no images, so it goes by the machine ZXDB lists it for. */
 export function supportsMachine(game: Game, machine: LibraryMachine): boolean {
+  if (game.denied) {
+    switch (machine) {
+      case '16': return game.denied === 16;
+      case '48': case 'tc2048': return game.denied === 16 || game.denied === 48;
+      case '128': return game.denied !== 3;
+      case '+3': return true;
+      case 'pentagon': return !!(game.clones & CLONE_PENTAGON);
+      case 'scorpion': return !!(game.clones & CLONE_SCORPION);
+      case 'ts2068': return false;   // the catalog lists none (see build-catalog.ts)
+    }
+  }
   switch (machine) {
     case '16': return !!(game.tape16 || game.snap16 || game.rom);
     case '48': return !!(game.tape16 || game.tape48 || game.snap16 || game.snap48 || game.rom || game.mgt48 || game.microdrive48);
@@ -418,9 +502,62 @@ export function supportsMachine(game: Game, machine: LibraryMachine): boolean {
     // A TC2048 runs its own tapes and snapshots and any plain 48K tape or snapshot
     // (not the Interface 2 cartridges or the Spectrum's disk peripherals).
     case 'tc2048': return !!(game.tapeTimex || game.snapTimex || game.tape16 || game.tape48 || game.snap16 || game.snap48);
+    // The 2068's own files only: its ROM is not the 48K's, so few 48K titles run.
+    case 'ts2068': return !!(game.dock || game.tape2068 || game.snap2068);
     case 'pentagon': return !!(game.clones & CLONE_PENTAGON || game.betaDisk);
     case 'scorpion': return !!(game.clones & CLONE_SCORPION || game.betaDisk);
   }
+}
+
+/** Language filter value for titles ZXDB gives no language. */
+export const UNKNOWN_LANGUAGE = '';
+
+/** `game` with only its files in `language`, or null when it has none. */
+export function inLanguage(game: Game, language: string): Game | null {
+  if (language === UNKNOWN_LANGUAGE) return game.languages.length === 0 ? game : null;
+  if (!game.languages.includes(language)) return null;
+  const media = game.variants?.get(language);
+  return media ? { ...game, ...media } : game;
+}
+
+/** The library menu's filters. An empty set does not filter. Each set is ORed
+ *  internally, and the non-empty ones are ANDed. */
+export interface LibraryFilters {
+  languages: ReadonlySet<string>;
+  formats: ReadonlySet<LibraryFormat>;
+  machines: ReadonlySet<LibraryMachine>;
+}
+
+/** `game` as it should be played under `filters`, or null when it does not match
+ *  them. With a language selected, the files are those in that language, and the
+ *  format and machine have to be met by one language's files: a Spanish tape and an
+ *  English disk do not make a Spanish disk. */
+export function applyFilters(game: Game, filters: LibraryFilters): Game | null {
+  const { languages, formats, machines } = filters;
+  const fits = (g: Game) =>
+    (formats.size === 0 || [...formats].some(format => hasFormat(g, format)))
+    && (machines.size === 0 || [...machines].some(machine => supportsMachine(g, machine)));
+  if (languages.size === 0) return fits(game) ? game : null;
+  for (const language of languages) {
+    const files = inLanguage(game, language);
+    if (files && fits(files)) return files;
+  }
+  return null;
+}
+
+/** Every language with a title in `games`, by name, with its number of titles.
+ *  Titles with no language are counted under UNKNOWN_LANGUAGE, which sorts last. */
+export function languageCounts(games: readonly Game[]): { language: string; titles: number }[] {
+  const counts = new Map<string, number>();
+  for (const game of games) {
+    for (const language of game.languages.length ? game.languages : [UNKNOWN_LANGUAGE]) {
+      counts.set(language, (counts.get(language) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .map(([language, titles]) => ({ language, titles }))
+    .sort((a, b) => Number(a.language === UNKNOWN_LANGUAGE) - Number(b.language === UNKNOWN_LANGUAGE)
+      || a.language.localeCompare(b.language));
 }
 
 // ── Catalog fetch / cache ─────────────────────────────────────────────────

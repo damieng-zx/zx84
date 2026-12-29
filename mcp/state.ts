@@ -11,6 +11,7 @@
 import type { Machine, MachineLocale } from '../src/machines/machine.ts';
 import { entryForModel } from '../src/machines/registry.ts';
 import type { MachineModel } from '../src/models.ts';
+import type { AtariFirmware } from '../src/machines/atari/models.ts';
 import { SymbolTable } from '../src/debug/symbols.ts';
 import { fetchROM, fetchBootCartridge } from './rom-fetch.ts';
 import { wireFdcLog } from './fdc-log.ts';
@@ -45,7 +46,12 @@ export const symbols = new SymbolTable();
 export interface InitMachineOptions {
   /** Dragon 32 disk controller cartridge. */
   dragonDos?: boolean;
+  /** SAM Coupé internal RAM. Defaults to 512K. */
+  samRam?: '256k' | '512k';
   atariVbxe?: 'none' | 'd640' | 'd740';
+  /** Whose OS and BASIC (or 5200 BIOS) an Atari starts with; the model's
+   *  default when absent. */
+  atariFirmware?: AtariFirmware;
   /** Build the machine for this locale. TV-standard models default to PAL. */
   locale?: MachineLocale;
   /** ZX80/ZX81 RAM pack. Ignored by other machine families. */
@@ -76,7 +82,7 @@ export async function initMachine(m: MachineModel, options: InitMachineOptions =
   // returns needsReplay immediately afterwards and touches nothing more.
   state.spec?.destroy();
   state.model = m;
-  state.romData = await fetchROM(m);
+  state.romData = await fetchROM(m, options.atariFirmware);
   // Machines with no on-board ROM (CPC Plus / GX4000) have empty romSources and
   // boot from a hidden default cartridge instead; fetch it via the generic
   // entry hook and install it as the boot image (loadROM routes a .CPR through

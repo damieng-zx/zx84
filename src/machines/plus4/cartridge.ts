@@ -1,13 +1,16 @@
 /**
- * Plus/4 cartridges: ROM on the expansion port, in the two 16K banks the TED
- * selects (`$8000-$BFFF` low and `$C000-$FFFF` high, chosen at `$FDD0-$FDDF`).
+ * Plus/4 cartridges: ROM on the expansion port, in the two 16K windows the ROMs
+ * share (`$8000-$BFFF` low and `$C000-$FFFF` high). The port has two selects for
+ * each window, C1 and C2, and `$FDD0-$FDDF` picks one of them or the machine's own
+ * ROMs.
  *
  * The files come two ways:
  *
- *  - VICE's `.crt`: a "C64 CARTRIDGE " header then CHIP packets. The header's
- *    hardware type names the board:
+ *  - A `.crt`: a header, then a CHIP packet for each ROM. Files say "PLUS4
+ *    CARTRIDGE" since version 2.0 of the format, and "C64 CARTRIDGE" before it.
+ *    The header's hardware type names the board:
  *
- *      0  a plain ROM: bank 0 is the low 16K, bank 1 the high 16K
+ *      0  plain ROMs: bank 0 is C1 and bank 1 is C2, low or high by load address
  *      1  the c264 "magic cart": 128K-2MB, bank chosen at `$FDFE`
  *      2  the Plus/4 multi cart: 2MB or 4MB, low and high halves, bank at `$FDA0`
  *      3  the JACINT 1MB: 64 banks at `$8000-$BFFF`, bank chosen at `$FE00`
@@ -15,8 +18,8 @@
  *
  *    On the banked boards every chip is a 16K bank loaded at `$8000` (the
  *    multi cart's high-half chips load at `$C000`).
- *  - A raw image: 16K, 32K or 64K of ROM, placed from `$8000` upward, which is
- *    how the Plus/4 cartridge files in the wild are usually shipped (`.bin`).
+ *  - A raw image of up to 64K: C1 low, C1 high, C2 low and C2 high, which is how
+ *    the Plus/4 cartridge files in the wild are usually shipped (`.bin`).
  *
  * The ROMs are 16K banks; a smaller image is padded with `$FF`, which is what
  * an empty bank reads as.
@@ -30,51 +33,71 @@ export type Plus4CartType = 'normal' | 'magic' | 'multi' | 'jacint';
 export interface Plus4CartSource {
   readLow(addr: number): number;
   readHigh(addr: number): number;
+  /** The ROM on the C2 selects, in either window, or null where there is none. */
+  readSecond(addr: number): number | null;
 }
 
+const BANK = 0x4000;
+
+/** The register that picks the bank on each banked board. Each is one address,
+ *  fully decoded, and holds the whole byte written to it. */
+const BANK_REGISTER: Readonly<Record<Plus4CartType, number | null>> = {
+  normal: null, magic: 0xFDFE, multi: 0xFDA0, jacint: 0xFE00,
+};
+
 /**
- * One cartridge's ROM and its bank register. `normal` reads the two 16K banks
- * directly; the banked boards map 16K windows of a larger image.
+ * One cartridge's ROM and its bank register.
+ *
+ * On a banked board the register is a latch that drives the ROM's address lines
+ * from A14 up, while the expansion port supplies A0-A13. A ROM has no use for
+ * the bits above its top address line, so its banks repeat through the numbers
+ * past its last one. The magic cart and the JACINT have one ROM on the port's
+ * C1 LOW select ($8000). The multi cart's banks are 32K: a second ROM, on
+ * C1 HIGH ($C000), takes the same bank number, and follows the first in `rom`.
+ *
+ * The magic cart's board is described at https://github.com/msolajic/c264-magic-cart.
  */
 export class Plus4CartridgeMapper implements Plus4CartSource {
-  /** The bank the board's register selects (power-on 0). */
-  bank = 0;
+  private selected = 0;
 
   constructor(
     readonly type: Plus4CartType,
-    /** The whole image for a banked board, empty for a plain one. */
+    /** The whole image for a banked board. For a plain one, the 32K on C2 (low and
+     *  then high), or empty. */
     readonly rom: Uint8Array,
-    /** The plain board's two banks. */
-    readonly low: Uint8Array | null,
-    readonly high: Uint8Array | null,
-  ) {}
+    /** The 16K in each window, or null where no ROM answers. A plain board's
+     *  stay as they are given; a banked board's follow its register. */
+    private low: Uint8Array | null,
+    private high: Uint8Array | null,
+  ) { this.select(0); }
 
-  reset(): void { this.bank = 0; }
+  /** The byte in the bank register (power-on 0). */
+  get bank(): number { return this.selected; }
 
-  readLow(addr: number): number {
-    if (this.type === 'normal') return this.low ? this.low[addr & 0x3FFF] : 0xFF;
-    if (this.type === 'multi') {
-      const half = this.rom.length >> 1;
-      return this.rom[(((addr & 0x3FFF) + this.bank * 0x4000) & (half - 1))];
-    }
-    return this.rom[(((addr & 0x3FFF) + this.bank * 0x4000) & (this.rom.length - 1))];
+  select(bank: number): void {
+    this.selected = bank;
+    if (this.type === 'normal') return;
+    const chip = this.type === 'multi' ? this.rom.length / 2 : this.rom.length;
+    const start = (bank * BANK) % chip;
+    this.low = this.rom.subarray(start, start + BANK);
+    this.high = this.type === 'multi' ? this.rom.subarray(chip + start, chip + start + BANK) : null;
   }
 
-  readHigh(addr: number): number {
-    if (this.type === 'normal') return this.high ? this.high[addr & 0x3FFF] : 0xFF;
-    if (this.type === 'multi') {
-      const half = this.rom.length >> 1;
-      return this.rom[half + (((addr & 0x3FFF) + this.bank * 0x4000) & (half - 1))];
-    }
-    return 0xFF;   // magic cart and JACINT answer only in the low half
+  reset(): void { this.select(0); }
+
+  readLow(addr: number): number { return this.low ? this.low[addr & 0x3FFF] : 0xFF; }
+
+  readHigh(addr: number): number { return this.high ? this.high[addr & 0x3FFF] : 0xFF; }
+
+  readSecond(addr: number): number | null {
+    return this.type === 'normal' && this.rom.length > 0 ? this.rom[addr & 0x7FFF] : null;
   }
 
-  /** The board's bank register, where it has one. */
+  /** A write to the board's bank register, where it has one. */
   writeRegister(addr: number, value: number): boolean {
-    if (this.type === 'jacint' && addr === 0xFE00) { this.bank = value; return true; }
-    if (this.type === 'magic' && addr === 0xFDFE) { this.bank = value; return true; }
-    if (this.type === 'multi' && addr === 0xFDA0) { this.bank = value; return true; }
-    return false;
+    if (addr !== BANK_REGISTER[this.type]) return false;
+    this.select(value);
+    return true;
   }
 }
 
@@ -93,27 +116,24 @@ export function makePlus4Cartridge(
   rom: Uint8Array, bank = 0,
 ): Plus4Cartridge {
   const mapper = new Plus4CartridgeMapper(type, rom, low, high);
-  mapper.bank = bank;
+  mapper.select(bank);
   return { name, low, high, mapper };
 }
 
 /** The extensions a Plus/4 cartridge comes in. */
 export const PLUS4_CART_PATTERN = /\.(crt|bin)$/i;
 
-const BANK = 0x4000;
+/** A cartridge of plain ROMs, from the 64K of C1 low, C1 high, C2 low and C2 high. */
+function plainCartridge(name: string, image: Uint8Array, hasSecond: boolean): Plus4Cartridge {
+  return makePlus4Cartridge(name, 'normal', image.slice(0, BANK), image.slice(BANK, 2 * BANK),
+    hasSecond ? image.slice(2 * BANK) : new Uint8Array(0));
+}
 
-/** Place `bytes` at CPU address `addr`, in the bank the address falls in. */
-function place(low: Uint8Array | null, high: Uint8Array | null, addr: number, bytes: Uint8Array):
-  { low: Uint8Array | null; high: Uint8Array | null } | string {
-  const end = addr + bytes.length;
-  if (addr < 0x8000 || end > 0x10000) return `ROM at $${addr.toString(16).toUpperCase()} is outside the cartridge banks`;
-  const lowOut = low ? low.slice() : new Uint8Array(BANK).fill(0xFF);
-  const highOut = high ? high.slice() : new Uint8Array(BANK).fill(0xFF);
-  for (let a = addr; a < end; a++) {
-    if (a < 0xC000) lowOut[a & 0x3FFF] = bytes[a - addr];
-    else highOut[a & 0x3FFF] = bytes[a - addr];
-  }
-  return { low: lowOut, high: highOut };
+/** The signatures a Plus/4 `.crt` starts with. */
+const CRT_SIGNATURES = ['PLUS4 CARTRIDGE', 'C64 CARTRIDGE'];
+
+function hasCrtSignature(data: Uint8Array): boolean {
+  return CRT_SIGNATURES.some(s => String.fromCharCode(...data.subarray(0, s.length)) === s);
 }
 
 interface Chip { bank: number; addr: number; size: number; bytes: Uint8Array }
@@ -122,7 +142,7 @@ function parseCrt(data: Uint8Array, name: string): Plus4Cartridge | { error: str
   const be32 = (at: number) => ((data[at] << 24) | (data[at + 1] << 16) | (data[at + 2] << 8) | data[at + 3]) >>> 0;
   const be16 = (at: number) => (data[at] << 8) | data[at + 1];
   if (data.length < 0x40) return { error: 'the .crt file is cut short' };
-  if (String.fromCharCode(...data.subarray(0, 13)) !== 'C64 CARTRIDGE') return { error: 'not a .crt (no "C64 CARTRIDGE" header)' };
+  if (!hasCrtSignature(data)) return { error: 'not a Plus/4 .crt (no "PLUS4 CARTRIDGE" or "C64 CARTRIDGE" header)' };
   const headerLen = be32(0x10);
   const type = be16(0x16);
   const chips: Chip[] = [];
@@ -132,8 +152,9 @@ function parseCrt(data: Uint8Array, name: string): Plus4Cartridge | { error: str
     const len = be32(at + 4);
     const size = be16(at + 0x0E);
     if (len < 0x10 || at + 0x10 + size > data.length) return { error: 'a CHIP packet of the .crt is cut short' };
+    // The packet's fields: chip type at $08, bank at $0A, load address at $0C.
     chips.push({
-      bank: be16(at + 8), addr: be16(at + 0x0C), size,
+      bank: be16(at + 0x0A), addr: be16(at + 0x0C), size,
       bytes: data.subarray(at + 0x10, at + 0x10 + size),
     });
     at += len;
@@ -143,23 +164,21 @@ function parseCrt(data: Uint8Array, name: string): Plus4Cartridge | { error: str
 
   switch (type) {
     case 0: {
-      // The plain board: bank 0 is the low half, bank 1 the high half.
-      let low: Uint8Array | null = null;
-      let high: Uint8Array | null = null;
+      // Plain ROMs: bank 0 is on C1, bank 1 on C2.
+      const image = new Uint8Array(4 * BANK).fill(0xFF);
       for (const chip of chips) {
-        const target = chip.bank === 0 ? 0x8000 : 0xC000;
-        if (chip.addr !== target) return { error: `a CHIP of the .crt loads at $${chip.addr.toString(16).toUpperCase()} in bank ${chip.bank}` };
-        const placed = place(low, high, target, chip.bytes);
-        if (typeof placed === 'string') return { error: placed };
-        low = placed.low; high = placed.high;
+        if (chip.bank > 1 || chip.addr < 0x8000 || chip.addr + chip.size > 0x10000) {
+          return { error: `a CHIP of the .crt loads ${chip.size} bytes at $${chip.addr.toString(16).toUpperCase()} in bank ${chip.bank}` };
+        }
+        image.set(chip.bytes, chip.bank * 2 * BANK + chip.addr - 0x8000);
       }
-      return makePlus4Cartridge(base, 'normal', low, high, new Uint8Array(0));
+      return plainCartridge(base, image, chips.some(c => c.bank === 1));
     }
     case 1: {
       // c264 magic cart: 8/16/32/64/128 banks of 16K at $8000.
       const banks = chips.length;
       if (![8, 16, 32, 64, 128].includes(banks)) return { error: `a magic cart is 8-128 banks, not ${banks}` };
-      if (chips.some(c => c.addr !== 0x8000 || c.size !== BANK || c.bank >= 128)) return { error: 'a magic cart CHIP must be 16K at $8000 in bank 0-127' };
+      if (chips.some(c => c.addr !== 0x8000 || c.size !== BANK || c.bank >= banks)) return { error: `a CHIP of this magic cart must be 16K at $8000 in bank 0-${banks - 1}` };
       const rom = new Uint8Array(banks * BANK).fill(0xFF);
       for (const chip of chips) rom.set(chip.bytes, chip.bank * BANK);
       return makePlus4Cartridge(base, 'magic', rom.slice(0, BANK), null, rom);
@@ -168,11 +187,12 @@ function parseCrt(data: Uint8Array, name: string): Plus4Cartridge | { error: str
       // The multi cart: 128 or 256 chips, the first half low and the second high.
       const total = chips.length;
       if (total !== 128 && total !== 256) return { error: `a multi cart is 128 or 256 banks, not ${total}` };
-      const half = (total >> 1) * BANK;
+      const banks = total >> 1;
+      const half = banks * BANK;
       const rom = new Uint8Array(half * 2).fill(0xFF);
       for (const chip of chips) {
-        if (chip.size !== BANK || chip.bank >= 128 || (chip.addr !== 0x8000 && chip.addr !== 0xC000)) {
-          return { error: 'a multi cart CHIP must be 16K at $8000 or $C000 in bank 0-127' };
+        if (chip.size !== BANK || chip.bank >= banks || (chip.addr !== 0x8000 && chip.addr !== 0xC000)) {
+          return { error: `a CHIP of this multi cart must be 16K at $8000 or $C000 in bank 0-${banks - 1}` };
         }
         rom.set(chip.bytes, (chip.addr === 0x8000 ? 0 : half) + chip.bank * BANK);
       }
@@ -198,19 +218,17 @@ function parseCrt(data: Uint8Array, name: string): Plus4Cartridge | { error: str
  */
 export function parsePlus4Cartridge(data: Uint8Array, name: string): { cart: Plus4Cartridge } | { error: string } {
   const base = name.replace(/^.*[\\/]/, '');
-  if (/\.crt$/i.test(base) || String.fromCharCode(...data.subarray(0, 13)) === 'C64 CARTRIDGE') {
+  if (/\.crt$/i.test(base) || hasCrtSignature(data)) {
     const cart = parseCrt(data, base);
     return 'error' in cart ? cart : { cart };
   }
-  // A raw image: 16K, 32K or 64K from `$8000` up.
-  if (data.length === 0 || data.length > 0x8000) {
-    return { error: `a cartridge ROM is 16K, 32K or 64K, not ${data.length} bytes` };
+  // A raw image: C1 low, C1 high, C2 low and C2 high, as far as it goes.
+  if (data.length === 0 || data.length > 4 * BANK) {
+    return { error: `a cartridge ROM is at most 64K, not ${data.length} bytes` };
   }
-  const image = new Uint8Array(0x8000).fill(0xFF);
-  image.set(data.subarray(0, 0x8000));
-  const low = image.subarray(0, 0x4000).slice();
-  const high = image.subarray(0x4000, 0x8000).slice();
-  return { cart: makePlus4Cartridge(base.replace(/\.[^.]+$/, ''), 'normal', low, high, new Uint8Array(0)) };
+  const image = new Uint8Array(4 * BANK).fill(0xFF);
+  image.set(data);
+  return { cart: plainCartridge(base.replace(/\.[^.]+$/, ''), image, data.length > 2 * BANK) };
 }
 
 /** Whether a `.bin` is a cartridge rather than something else: any ROM image of
@@ -235,12 +253,16 @@ export function saveCartridge(w: StateWriter, cart: Plus4Cartridge | null): void
   if (cart.high) w.raw(cart.high);
 }
 
+/** Read what `saveCartridge` wrote, from a reader that holds nothing after it. */
 export function loadCartridge(r: StateReader): Plus4Cartridge | null {
   if (!r.bool()) return null;
   const name = r.str();
   const type = r.str() as Plus4CartType;
   const bank = r.u8();
-  const rom = new Uint8Array(0);
+  // The image's length is not written. It is what is left once the windows, each
+  // with its flag, are taken off: two of them, or one where there is no high ROM.
+  const windows = type === 'magic' || type === 'jacint' ? 1 : 2;
+  const rom = new Uint8Array(Math.max(0, r.remaining - 2 - windows * BANK));
   r.rawInto(rom);
   let low: Uint8Array | null = null;
   let high: Uint8Array | null = null;

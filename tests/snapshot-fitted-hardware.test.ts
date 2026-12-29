@@ -9,6 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { Plus4Machine } from '@/machines/plus4/plus4-machine.ts';
 import { Coco3Machine } from '@/machines/coco/coco3-machine.ts';
+import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 import { AtomMachine } from '@/machines/atom/atom-machine.ts';
 import type { MachineHost, SettingsView } from '@/machines/machine.ts';
 
@@ -72,6 +73,26 @@ describe('CoCo 3 RAM', () => {
 
     expect(b.ramSize).toBe(512);
     expect(b.memory.ram[0x1234]).toBe(0x77);
+  });
+});
+
+describe('SAM Coupé RAM', () => {
+  it.each([['256k', '512k', 256], ['512k', '256k', 512]] as const)('of a %s snapshot stays fitted on a %s machine', async (saved, fitted, kb) => {
+    const a = new SamCoupeMachine('sam-coupe');
+    a.applySettings(viewOf({ 'sam-ram': saved, 'sam-one-meg': true }));
+    a.memory.getRamBank(kb / 16 - 1)[5] = 0x77;
+    a.memory.getRamBank(kb / 16 + 63)[5] = 0x78;
+
+    const settings: Settings = { 'sam-ram': fitted, 'sam-one-meg': false };
+    const b = new SamCoupeMachine('sam-coupe');
+    b.applySettings(viewOf(settings));
+    b.attachHost(hostFor(b, settings));
+    expect(await b.services.snapshots!.restoreSync!(a.services.snapshots!.saveSync!()!)).toBe(true);
+    b.applySettings(viewOf({ ...settings, volume: 10 }));
+
+    expect(b.memory.ramKb).toBe(kb);
+    expect(b.memory.getRamBank(kb / 16 - 1)[5]).toBe(0x77);
+    expect(b.memory.getRamBank(kb / 16 + 63)[5]).toBe(0x78);
   });
 });
 

@@ -34,6 +34,25 @@ describe('inflateZlibSync', () => {
     expect(inflateZlibSync(deflateSync(new Uint8Array(0)), 16).length).toBe(0);
   });
 
+  // Streams put together bit by bit from RFC 1951, after a 78 01 header.
+  const inflate = (...deflate: number[]) => Array.from(inflateZlibSync(Uint8Array.from([0x78, 0x01, ...deflate]), 64));
+
+  it('reads the fixed code first bit first', () => {
+    // 1 (last), 01 (fixed), 'a' = 0x30 + 0x61 = 10010001, end = 0000000.
+    expect(inflate(0x4B, 0x04, 0x00)).toEqual([0x61]);
+  });
+
+  it('takes a stored block from the next whole byte', () => {
+    // An empty fixed block (10 bits), then 1 (last), 00 (stored): the length
+    // starts at byte 2.
+    expect(inflate(0x02, 0x04, 0x02, 0x00, 0xFD, 0xFF, 0xAA, 0xBB)).toEqual([0xAA, 0xBB]);
+  });
+
+  it('refuses more codes of a length than there can be', () => {
+    // A dynamic block that gives four symbols a code of one bit.
+    expect(() => inflate(0x05, 0x00, 0x92, 0x04, 0, 0, 0, 0)).toThrow('Invalid deflate code lengths');
+  });
+
   it('refuses output beyond the cap', () => {
     const src = new Uint8Array(10_000);
     expect(() => inflateZlibSync(deflateSync(src), 9_999)).toThrow(/exceeds/);

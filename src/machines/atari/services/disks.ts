@@ -26,7 +26,7 @@ import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { atrFromDskImage, parseAtariDisk, type AtariDisk } from '@/media/floppy/atr.ts';
 import {
-  ATARI_MAX_DRIVES, DEFAULT_DRIVE_MODEL, driveReads, normalizeDriveModels, percomBlock, percomStatusBits,
+  ATARI_MAX_DRIVES, DEFAULT_DRIVE_MODEL, driveReads, normalizeDriveModels, percomReport, percomStatusBits,
   type AtariDriveModel,
 } from '../drive-models.ts';
 
@@ -295,7 +295,7 @@ export class AtariDiskService implements DiskService {
    *   0  drive status: bit 2 the last read or write failed, bit 3 write
    *      protected, bit 5 double density (sectors above 255 bytes), bit 6 two
    *      sides, bit 7 enhanced density (26 sectors a track). The format bits
-   *      follow the PERCOM block a program has set, else the disk's own
+   *      are those of the PERCOM block the drive reports
    *   1  the controller's status register, inverted: $FF when all is well;
    *      bit 6 low while the disk is write protected, bit 7 low with no disk
    *   2  the format timeout the OS stores in DSKTIM ($E0; $FE on an XF551)
@@ -312,7 +312,7 @@ export class AtariDiskService implements DiskService {
     if (state.writeProtected) { out[0] |= 0x08; out[1] &= ~0x40; }
     if (state.lastOpFailed) out[0] |= 0x04;
     // A program that configured the drive has told it the format.
-    const bits = percomStatusBits(state.percom ?? percomBlock(disk));
+    const bits = percomStatusBits(percomReport(state.model, disk, state.percom));
     out[0] |= bits & (state.model === '810' ? 0x20 : 0xe0);
     return out;
   }

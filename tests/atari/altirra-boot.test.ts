@@ -82,7 +82,8 @@ function type(m: AtariMachine, text: string): void {
   }
 }
 
-describe.each(ATARI_MODELS)('Atari %s on AltirraOS + Altirra BASIC', { timeout: 30_000 }, (model: AtariModel) => {
+// The 5200 has neither an OS nor BASIC (see console-5200.test.ts).
+describe.each(ATARI_MODELS.filter(m => m !== 'atari5200'))('Atari %s on AltirraOS + Altirra BASIC', { timeout: 30_000 }, (model: AtariModel) => {
   const info = atariInfo(model);
   const os = info.xl ? OS_XL : OS_800;
 

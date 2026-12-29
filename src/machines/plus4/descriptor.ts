@@ -11,59 +11,34 @@ import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
+import { CBM_1551_DRIVES } from '@/machines/shared/cbm/drive/drive-unit.ts';
 import { plus4IsNtsc, plus4RomSize, plus4RomSources, type Plus4Model } from './models.ts';
 import { Plus4Machine } from './plus4-machine.ts';
 import { PLUS4_JOY_PORT1, PLUS4_JOY_PORT2 } from './services/input.ts';
 import { plus4PixelAspect, plus4Screen, plus4Timing } from './constants.ts';
 import { PLUS4_ADD_ONS } from './add-ons.ts';
+import { CBM_UI, CBM_DRIVE_CHOICES } from '@/machines/shared/cbm/ui-capabilities.ts';
 
 const PLUS4_UI: MachineUiCapabilities = {
-  hiddenPanes: ['microdrive-panel', 'sysvar-panel', 'font-panel'],
-  memoryLayout: true,
-  trace: true,
-  traceModes: ['full', 'portio'],
-  // The TED's 128 colours are fixed (palette.ts).
-  accuracy: false,
-  // The drive is on the serial bus; the Hardware pane plugs it in or out.
-  builtinDisk: true,
+  ...CBM_UI,
+  // No colour choice: the TED's 128 colours are fixed (palette.ts).
   requires: { builtinDisk: 'plus4-drive' },
-  builtinDrives: 4,
-  builtinDriveLabels: ['Drive 8', 'Drive 9', 'Drive 10', 'Drive 11'],
   driveModels: [
-    { value: '1541', label: '1541', title: '5.25" GCR disks: .d64, .g64' },
-    { value: '1571', label: '1571', title: '5.25" double-sided GCR disks: .d71, and the 1541\'s .d64, .g64' },
-    { value: '1581', label: '1581', title: '3.5" 800K disks: .d81' },
+    ...CBM_DRIVE_CHOICES,
+    {
+      value: '1551', label: '1551', firstDrives: CBM_1551_DRIVES,
+      title: 'The Plus/4 and C16\'s own fast drive, on the expansion port (device 8 or 9): .d64, .g64',
+    },
   ],
-  defaultDriveModels: ['1541'],
   // Two control ports, read through the TED's keyboard register.
-  joystick: true,
-  fixedJoystick: false,
   joystickTypes: [
     { id: PLUS4_JOY_PORT1, label: 'Control port 1' },
     { id: PLUS4_JOY_PORT2, label: 'Control port 2' },
   ],
-  joystickFireButtons: 1,
   mouseTypes: [],
-  // ROM in the two banked halves at $8000 and $C000; fitting one is a power
-  // cycle, and `$FDD0` selects it.
-  cartridge: true,
-  bootCartridge: true,
   systemRomLabel: 'KERNAL + BASIC + 3+1',
-  romPages: 0,
-  beeper: false,
   soundChip: 'TED',
-  psgControls: [],
-  statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
   peripherals: PLUS4_ADD_ONS,
-  keyboardBus: 'matrix',
-  tape: 'deck',
-  tapeSound: true,
-  tapeExtensions: ['.tap', '.t64', '.prg', '.zip'],
-  saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
-  zipPolicy: 'media',
-  persistMedia: false,
-  bootDisk: false,
-  library: false,
   memoryRegions: [
     { value: 'rom-bottom', label: 'ROM low bank (BASIC)' },
     { value: 'rom-top', label: 'ROM high bank (KERNAL)' },
@@ -71,8 +46,6 @@ const PLUS4_UI: MachineUiCapabilities = {
     { value: 'rom-func-high', label: '3+1 high ROM' },
     { value: 'colour-ram', label: 'Colour RAM' },
   ],
-  charset: 'spectrum',
-  memoryMappedIo: true,
 };
 
 export function plus4Descriptor(model: MachineModel, locale: MachineLocale = 'uk'): MachineDescriptor {

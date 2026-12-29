@@ -13,6 +13,7 @@
  * timing in the video phase; `pixels` is allocated but not yet drawn into.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { UPD765A } from '@/cores/upd765a.ts';
@@ -59,6 +60,7 @@ import {
   CPC_AY_CLOCK, CPC_CPU_CLOCK, CPC_T_PER_CHAR,
   CPC_SCREEN_WIDTH, CPC_SCREEN_HEIGHT, CPC_BORDER_TOP, CPC_BORDER_LEFT,
   CPC_PALETTES,
+  cpcFirmwareColors,
 } from '@/machines/cpc/constants.ts';
 
 /** Cassette read-cadence thresholds (CPU T-states between consecutive Port B
@@ -471,6 +473,11 @@ export class CpcMachine extends Z80MachineBase implements Machine {
   // base default (a fixed per-rAF budget).
 
   /** The RGBA frame buffer the rAF driver uploads to the display. */
+  get hardwareColors(): HardwareColors | undefined { return this.config.isPlus ? undefined : cpcFirmwareColors(this.gateArray.palette); }
+  // A Plus draws in the plain Gate Array's colours until a program unlocks its
+  // own programmable ones.
+  protected override get mappedColors(): HardwareColors { return this.gateArray.palette; }
+  protected override get drawnInMappedColors(): boolean { return !this.config.isPlus || (this.gateArray as Asic).locked; }
   protected framePixels(): Uint8Array { return this._pixels; }
 
   /** Turbo engaged for UI fast-forward, or while a cassette is actively loading. */
@@ -609,7 +616,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
           // Plus DMA sound: each HSYNC, every enabled channel runs one
           // instruction (LOAD/PAUSE/REPEAT/LOOP/INT/STOP) — driving the AY for
           // sample playback without burning CPU time on tight timing loops.
-          if (plusActive) asic!.dmaCycle();
+          if (plusActive) asic!.stepDma();
           // Post-VSYNC interrupt re-sync on the 2nd HSYNC after VSYNC onset
           // (the onset line's own HSYNC is the 1st).
           if (this.vsyncResyncCountdown > 0 && --this.vsyncResyncCountdown === 0) {
@@ -752,12 +759,12 @@ export class CpcMachine extends Z80MachineBase implements Machine {
 
       if (ga.interruptRequested && this.cpu.iff1 && !this.cpu.eiDelay) {
         // Plus IM 2: the ASIC supplies a vector byte encoding the interrupt
-        // source (raster > DMA2 > DMA1 > DMA0). Non-Plus / non-IM-2 paths
+        // source (raster, then DMA 2, 1, 0). Non-Plus / non-IM-2 paths
         // fall through to the plain INT ack (RST 38h on IM 1). The ack is
         // held by the Gate Array's /WAIT like any bus cycle (IM 1 = 5µs, or
         // 4µs straight after an instruction ending in internal cycles).
         const t = cpcAcknowledgeInterrupt(this.cpu,
-          (plusActive && this.cpu.im === 2) ? asic!.consumeInterruptVector() : -1);
+          (plusActive && this.cpu.im === 2) ? asic!.interruptVector() : -1);
         if (t > 0) ga.acknowledgeInterrupt();
       }
 

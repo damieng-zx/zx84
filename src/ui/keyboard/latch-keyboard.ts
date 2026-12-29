@@ -81,7 +81,7 @@ export type CellKey = readonly LatchCell[];
 
 export function useLatchKeyboard<K>(
   options: LatchKeyboardOptions<K>,
-): KeyboardController<LatchCell> {
+): KeyboardController<LatchCell> & { releaseAll(): void } {
   const {
     keyboard, rows: readRows, setKey,
     rowCount = 8, released = 0xff,
@@ -220,5 +220,5 @@ export function useLatchKeyboard<K>(
   raf = requestAnimationFrame(frame);
   onCleanup(() => { cancelAnimationFrame(raf); releaseAll(); });
 
-  return { isDown, onDown, onUp };
+  return { isDown, onDown, onUp, releaseAll };
 }

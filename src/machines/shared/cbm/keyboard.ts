@@ -66,6 +66,12 @@ export class CbmKeyboard {
   private readonly held = new Map<string, number[]>();
   /** RESTORE is down. */
   restore = false;
+  /** The keys as the machine reads them: the same arrays as the host's, unless
+   *  the machine takes them at a moment of its own ({@link latched}). */
+  private seenColumns: Uint8Array;
+  private seenRows: Uint16Array;
+  /** RESTORE as {@link latch} last took it. */
+  seenRestore = false;
   /** Matrix reads this frame (the KBD LED). */
   reads = 0;
 
@@ -79,11 +85,34 @@ export class CbmKeyboard {
     this.holds = new Uint8Array(matrix.length * 8);
     this.columns = new Uint8Array(matrix.length);
     this.rows = new Uint16Array(8);
+    this.seenColumns = this.columns;
+    this.seenRows = this.rows;
     matrix.forEach((rows, col) => rows.forEach((name, row) => this.cellOf.set(name, col * 8 + row)));
     for (const [alias, name] of Object.entries(aliases)) {
       const cell = this.cellOf.get(name);
       if (cell !== undefined) this.cellOf.set(alias, cell);
     }
+  }
+
+  /** Whether the machine reads the keys as {@link latch} last took them (the
+   *  C64 and C128, see `input-latch.ts`) and not as they are now. */
+  set latched(on: boolean) {
+    this.seenColumns = on ? this.columns.slice() : this.columns;
+    this.seenRows = on ? this.rows.slice() : this.rows;
+    this.seenRestore = this.restore;
+  }
+
+  /** Show the machine the keys as they are now. True when that changed any. */
+  latch(): boolean {
+    let changed = this.seenRestore !== this.restore;
+    for (let col = 0; col < this.columns.length; col++) {
+      if (this.seenColumns[col] !== this.columns[col]) { changed = true; break; }
+    }
+    if (!changed) return false;
+    this.seenColumns.set(this.columns);
+    this.seenRows.set(this.rows);
+    this.seenRestore = this.restore;
+    return true;
   }
 
   /** The cell index (column × 8 + row) of a named key. */
@@ -119,7 +148,7 @@ export class CbmKeyboard {
   rowsFor(columnsDriven: number): number {
     let v = 0xFF;
     for (let col = 0; col < this.columns.length; col++) {
-      if (((columnsDriven >> col) & 1) === 0) v &= ~this.columns[col];
+      if (((columnsDriven >> col) & 1) === 0) v &= ~this.seenColumns[col];
     }
     return v;
   }
@@ -128,7 +157,7 @@ export class CbmKeyboard {
   columnsFor(rowsDriven: number): number {
     let v = 0xFF;
     for (let row = 0; row < 8; row++) {
-      if (((rowsDriven >> row) & 1) === 0) v &= ~this.rows[row];
+      if (((rowsDriven >> row) & 1) === 0) v &= ~this.seenRows[row];
     }
     return v;
   }

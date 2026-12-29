@@ -24,12 +24,13 @@ const STEREO_MODES: { value: AYStereoMode; label: string }[] = [
   { value: 'CBA',  label: 'Stereo CBA' },
 ];
 
-// Anti-alias strategy for ultrasonic AY tones (see AYAntialiasMode).
+// How a sound chip's output is resampled (see PsgOutputStage.antialias).
 const ANTIALIAS_MODES: { value: AYAntialiasMode; label: string }[] = [
-  { value: 'mute',    label: 'Mute ultrasonic' },
-  { value: 'box',     label: 'Box filter' },
-  { value: 'lowpass', label: 'Low-pass' },
-  { value: 'none',    label: 'None (raw)' },
+  { value: 'bandlimited', label: 'Band-limited' },
+  { value: 'box',         label: 'Box filter' },
+  { value: 'mute',        label: 'Mute ultrasonic' },
+  { value: 'lowpass',     label: 'Low-pass' },
+  { value: 'none',        label: 'None (raw)' },
 ];
 
 /** The sound devices to draw a volume slider for: all those fitted, but only when

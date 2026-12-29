@@ -5,6 +5,8 @@
     - setRegisters(regs)         — bulk frame load (YM file driven)
 */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
+import { ChannelQueue } from '@/cores/channel-tap.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import { PsgOutputStage } from '@/cores/psg-output.ts';
 import type { PsgAntialiasMode } from '@/cores/psg-output.ts';
@@ -33,6 +35,14 @@ const REG_READ_MASK: readonly number[] = [
   0xFF, 0x0F, 0xFF, 0x0F, 0xFF, 0x0F, 0x1F, 0xFF,
   0x1F, 0x1F, 0x1F, 0xFF, 0xFF, 0x0F, 0xFF, 0xFF,
 ];
+
+/** A channel's level on its own: what a hard-panned one adds to its side. */
+const CHANNEL_LEVEL = 0.5;
+
+/** A repeating envelope this fast is heard as a tone, not as a tremolo. */
+const ENVELOPE_TONE_HZ = 20;
+/** Past this a tone is only a level, as when a program parks its period at 0. */
+const HIGHEST_TONE_HZ = 20_000;
 
 export type AYStereoMode = 'MONO' | 'ABC' | 'ACB' | 'BAC' | 'BCA' | 'CAB' | 'CBA';
 
@@ -83,6 +93,8 @@ export class AY3891x {
 
   // Stereo panning mode
   stereoMode: AYStereoMode;
+
+  readonly channels = new ChannelQueue(['A', 'B', 'C'], 1, (out, at) => this.readNotes(out, at));
 
   /** The shared AC-coupling / anti-alias output stage (see psg-output.ts). */
   private readonly out: PsgOutputStage;
@@ -289,6 +301,27 @@ export class AY3891x {
     }
   }
 
+  /**
+   * The note on each channel. Tone f = clock / (16·TP). A repeating envelope is
+   * a tone generator too, and with the channel's own tone off (or too high to
+   * hear) it is the one that plays: a ramp lasts 256·EP / clock, and the
+   * triangles (shapes 10 and 14) take two for a cycle.
+   */
+  private readNotes(out: ChannelNotes, at: number): void {
+    const repeats = this.envContinue && !this.envHold;
+    const envHz = repeats ? this.chipFreq / ((this.envAlternate ? 512 : 256) * this.envPeriod) : 0;
+    const envIsTone = envHz >= ENVELOPE_TONE_HZ;
+    for (let ch = 0; ch < 3; ch++) {
+      const amp = this.amplitude[ch];
+      const toneHz = ((this.mixer >> ch) & 1) === 0 ? this.chipFreq / (16 * this.tonePeriod[ch]) : 0;
+      const toneHeard = toneHz > 0 && toneHz <= HIGHEST_TONE_HZ;
+      const noise = ((this.mixer >> (ch + 3)) & 1) === 0;
+      if ((amp & 0x10) === 0) out.set(at + ch, toneHeard ? toneHz : 0, amp / 15, noise);
+      else if (envIsTone) out.set(at + ch, toneHeard ? toneHz : envHz, 1, noise);
+      else out.set(at + ch, toneHeard ? toneHz : 0, this.envVolume / 31, noise);
+    }
+  }
+
   clock(): void {
     for (let ch = 0; ch < 3; ch++) {
       this.toneCounter[ch]++;
@@ -366,8 +399,11 @@ export class AY3891x {
   output(): number {
     let sum = 0;
     for (let ch = 0; ch < 3; ch++) {
-      sum += this.getChannelOutput(ch);
+      const level = this.getChannelOutput(ch);
+      sum += level;
+      if (this.channels.on) this.channels.add(ch, level);
     }
+    if (this.channels.on) this.channels.weigh(1);
     return sum / 3 * 0.75;
   }
 
@@ -380,6 +416,12 @@ export class AY3891x {
     const b = this.getChannelOutput(1);
     const c = this.getChannelOutput(2);
     const out = this._stereoOut;
+    if (this.channels.on) {
+      this.channels.add(0, a);
+      this.channels.add(1, b);
+      this.channels.add(2, c);
+      this.channels.weigh(1);
+    }
 
     switch (this.stereoMode) {
       case 'MONO':
@@ -414,7 +456,26 @@ export class AY3891x {
     return out;
   }
 
+  /** 'bandlimited': the channels after a clock `age` output samples ago. */
+  private stepChannels(age: number): void {
+    for (let ch = 0; ch < 3; ch++) this.channels.step(ch, this.getChannelOutput(ch), age);
+  }
+
   generateSample(): number {
+    if (this.antialias === 'bandlimited') {
+      this.cycleFrac += this.cyclesPerSample;
+      for (let ticks = Math.floor(this.cycleFrac); ticks > 0; ticks--) {
+        this.cycleFrac--;
+        this.clock();
+        // What is left of cycleFrac is how long ago this clock was.
+        const age = this.cycleFrac / this.cyclesPerSample;
+        this.out.stepMonoTo(this.output(), age);
+        if (this.channels.on) this.stepChannels(age);
+      }
+      if (this.channels.on) this.channels.storeSteps(0, CHANNEL_LEVEL);
+      return this.out.finishMono();
+    }
+
     let raw: number;
     if (this.antialias === 'box') {
       // Average the chip output across every clock in this output sample
@@ -437,10 +498,25 @@ export class AY3891x {
       }
       raw = this.output();
     }
+    if (this.channels.on) this.channels.store(0, CHANNEL_LEVEL);
     return this.out.processMono(raw);
   }
 
   generateSampleStereo(): { left: number; right: number } {
+    if (this.antialias === 'bandlimited') {
+      this.cycleFrac += this.cyclesPerSample;
+      for (let ticks = Math.floor(this.cycleFrac); ticks > 0; ticks--) {
+        this.cycleFrac--;
+        this.clock();
+        const o = this.outputStereo();
+        const age = this.cycleFrac / this.cyclesPerSample;
+        this.out.stepStereoTo(o.left, o.right, age);
+        if (this.channels.on) this.stepChannels(age);
+      }
+      if (this.channels.on) this.channels.storeSteps(0, CHANNEL_LEVEL);
+      return this.out.finishStereo();
+    }
+
     let l: number, r: number;
     if (this.antialias === 'box') {
       // Box-filter decimation per channel (see generateSample)
@@ -472,6 +548,7 @@ export class AY3891x {
       l = o.left;
       r = o.right;
     }
+    if (this.channels.on) this.channels.store(0, CHANNEL_LEVEL);
     return this.out.processStereo(l, r);
   }
 

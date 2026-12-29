@@ -177,7 +177,7 @@ ACIA Hardware-pane options; the Plus/4 keyboard pane.
 
 The Datasette on the 7501 port bits (`$01`: read bit 4, write bit 1, motor bit
 3) and PIO 1 bit 2 for PLAY, reusing `CbmTapeService`; the IEC bus bit-banged
-on the port (ATN bit 7, CLK bit 6, DATA bit 5 out, and the same two in) with the
+on the port (DATA, CLK and ATN out on bits 0 to 2, CLK and DATA in on bits 6 and 7) with the
 shared 1541/1571/1581; `.crt` cartridges (the generic type's four 16K banks).
 
 ### Phase 4: tools and polish

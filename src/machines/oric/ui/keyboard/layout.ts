@@ -16,8 +16,8 @@
  * deck has 58 caps and the machine has 58 keys.
  *
  * Cells are `[row, column]` in the 8x8 matrix: the row is what the ROM drives on
- * VIA port B bits 0-2, the column is the bit the PSG's port A clears. They come
- * from MAME's `tangerine/oric.cpp` and agree with the hardware reference's own
+ * VIA port B bits 0-2, the column is the bit the PSG's port A clears. They are
+ * the ones in `oric-keyboard.ts`, and agree with the hardware reference's own
  * matrix table (oric.free.fr, "Hardware Programming on the Oric").
  */
 

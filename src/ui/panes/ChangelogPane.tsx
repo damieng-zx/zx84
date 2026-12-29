@@ -2,6 +2,26 @@ import { createSignal, Show } from 'solid-js';
 
 const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.14.0',
+    items: [
+      'New machine: SAM Coupé 256K and 512K, with stereo SAA1099 sound, two disk drives, cassette and the SAMCo mouse',
+      'New machines: Amstrad NC100 Notepad and NC200 Notebook, with files, clock and alarms that keep, memory cards, and the NC200\'s 720K disks',
+      'New machine: Atari 5200 console, with analogue sticks and keypad',
+      'New: graphic equalizer, with ten bands, a preamp, presets and stereo controls',
+      'New: spectrum analyzer, for the whole mix or each sound channel',
+      'New: music notes, showing the note each channel is playing over a piano keyboard',
+      'New: LCD and orange plasma screens in the Monitor pane, and rebuilt CRT looks',
+      'New: Commodore 1551 drive for the Plus/4 and C16, whose serial drives now work too',
+      'New: SAA1099 sound card for the Spectrum',
+      'New: choose Atari or Altirra firmware on every Atari',
+      'Library: filter Spectrum titles by language, and play Timex 2068 tapes and cartridges',
+      'Cleaner AY and SN76489 sound, and C64 SID filters modelled on real chips',
+      'More tapes, disks and cartridges load on the Spectrum, C64, MSX, Plus/4 and Apple II',
+      'Closer to the real hardware: Spectrum timing, C64 input, CPC Plus interrupts and BBC Mode 7',
+      'Fixed: the Spectrum AMX mouse, and Multiface and Memotech CP/M downloads',
+      'Removed: the HQx and SAA5050 upscalers, and the BBC Micro printer and RS423 ports',
+    ]
+  }, {
     version: '0.13.0',
     items: [
       'Add the GCE Vectrex: a vector display with a cycle-by-cycle analogue board, analogue sticks and four fire buttons, AY and DAC sound, and a library browser',

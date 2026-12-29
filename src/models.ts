@@ -20,6 +20,7 @@ export type { MsxModel } from '@/machines/msx/models.ts';
 export type { Zx8xModel } from '@/machines/zx8x/models.ts';
 export type { MtxModel } from '@/machines/mtx/models.ts';
 export type { LynxModel } from '@/machines/lynx/models.ts';
+export type { SamCoupeModel } from '@/machines/sam-coupe/models.ts';
 export type { JupiterAceModel } from '@/machines/jupiter-ace/models.ts';
 export type { PcwModel } from '@/machines/pcw/models.ts';
 export type { BbcModel } from '@/machines/bbc/models.ts';
@@ -36,6 +37,7 @@ export type { OricModel } from '@/machines/oric/models.ts';
 export type { Plus4Model } from '@/machines/plus4/models.ts';
 export type { Trs80Model } from '@/machines/trs80/models.ts';
 export type { CocoModel } from '@/machines/coco/models.ts';
+export type { Nc100Model } from '@/machines/nc100/models.ts';
 
 // ── Per-family classification helpers (re-exported from each machine folder) ─
 export {
@@ -64,6 +66,7 @@ export { isMsxModel } from '@/machines/msx/models.ts';
 export { isZx8xModel } from '@/machines/zx8x/models.ts';
 export { isMtxModel } from '@/machines/mtx/models.ts';
 export { isLynxModel } from '@/machines/lynx/models.ts';
+export { isSamCoupeModel } from '@/machines/sam-coupe/models.ts';
 export { isJupiterAceModel } from '@/machines/jupiter-ace/models.ts';
 export { isPcwModel } from '@/machines/pcw/models.ts';
 export { isBbcModel } from '@/machines/bbc/models.ts';
@@ -80,6 +83,7 @@ export { isOricModel } from '@/machines/oric/models.ts';
 export { isPlus4Model, isC16Model } from '@/machines/plus4/models.ts';
 export { isTrs80Model } from '@/machines/trs80/models.ts';
 export { isCocoModel } from '@/machines/coco/models.ts';
+export { isNc100Model } from '@/machines/nc100/models.ts';
 
 // ── System-ROM slot geometry (dispatches per family) ───────────────────────
 //
@@ -159,6 +163,7 @@ import type { MsxModel } from '@/machines/msx/models.ts';
 import type { Zx8xModel } from '@/machines/zx8x/models.ts';
 import type { MtxModel } from '@/machines/mtx/models.ts';
 import type { LynxModel } from '@/machines/lynx/models.ts';
+import type { SamCoupeModel } from '@/machines/sam-coupe/models.ts';
 import type { JupiterAceModel } from '@/machines/jupiter-ace/models.ts';
 import type { PcwModel } from '@/machines/pcw/models.ts';
 import type { BbcModel } from '@/machines/bbc/models.ts';
@@ -177,6 +182,7 @@ import type { Plus4Model } from '@/machines/plus4/models.ts';
 import type { Trs80Model } from '@/machines/trs80/models.ts';
 import type { VectrexModel } from '@/machines/vectrex/models.ts';
 import type { CocoModel } from '@/machines/coco/models.ts';
+import type { Nc100Model } from '@/machines/nc100/models.ts';
 
 /** Any machine ZX84 can emulate. */
 export type MachineModel =
@@ -188,6 +194,7 @@ export type MachineModel =
   | MtxModel
   | LynxModel
   | JupiterAceModel
+  | SamCoupeModel
   | PcwModel
   | BbcModel
   | ElectronModel
@@ -205,4 +212,5 @@ export type MachineModel =
   | Trs80Model
   | VectrexModel
   | CocoModel
-  | 'dragon32' | 'dragon64';
+  | 'dragon32' | 'dragon64'
+  | Nc100Model;

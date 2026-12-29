@@ -38,7 +38,7 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
     this.memory.scsRead = addr => this.fdcPresent ? this.dos.read(addr) : 0xFF;
     this.memory.scsPeek = addr => this.fdcPresent ? this.dos.peek(addr) : 0xFF;
     this.memory.scsWrite = (addr, value) => { if (this.fdcPresent) this.dos.write(addr, value); };
-    this.video.artifact = ntsc ? 'red-blue' : 'off';
+    this.setArtifact(ntsc ? 'red-blue' : 'off');
     this.services = createDragonServices(this);
   }
 
@@ -57,7 +57,7 @@ export class DragonMachine extends SamMachine<DragonMemory> implements Machine {
     super.applySettings(view);
     if (this.ntsc) {
       const phase = view.get<string>('dragon-artifact', 'red-blue');
-      this.video.artifact = phase === 'off' || phase === 'blue-red' ? phase : 'red-blue';
+      this.setArtifact(phase === 'off' || phase === 'blue-red' ? phase : 'red-blue');
     }
     if (this.fdcFitted && !view.get('dragon-fdc', false)) this.setFdcFitted(false);
   }

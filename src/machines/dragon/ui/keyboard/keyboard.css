@@ -18,7 +18,10 @@
 .dragon-key {
   --cap: #2a2d38;
   color: #f7f5ec;
+  font-family: var(--font-keycap-wide);
 }
+/* The 64's letters are narrower. */
+.dragon-keyboard--64 .dragon-key { font-family: var(--font-keycap); }
 .dragon-key__legend {
   position: absolute;
   inset: 0;
@@ -32,5 +35,5 @@
 .dragon-key__main { font-size: calc(16 * var(--u)); }
 .dragon-key__shift { font-size: calc(12 * var(--u)); }
 .dragon-key--shifted .dragon-key__main { font-size: calc(13 * var(--u)); }
-.dragon-key--word .dragon-key__main { font-size: calc(7.2 * var(--u)); font-weight: bold; }
+.dragon-key--word .dragon-key__main { font-family: var(--font-keycap); font-size: calc(7.2 * var(--u)); -webkit-text-stroke: calc(0.1 * var(--u)) currentColor; }
 .dragon-key--arrow .dragon-key__main { font-size: calc(19 * var(--u)); }

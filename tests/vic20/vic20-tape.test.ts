@@ -135,4 +135,19 @@ describe('VIC-20 Datasette wiring', () => {
     expect(m.services.tape.files[0]?.name).toBe('DEMO');
     m.destroy();
   });
+
+  it('keeps PLAY down for the 5 seconds of blank leader after a tape runs out', () => {
+    const m = machine(firmware());
+    m.services.tape.mount(tap(1, 0, new Array(200).fill(0x30)), 'x.tap');
+    m.memory.writeByte(0x911C, 0x0C);                 // motor on
+    m.services.tape.play();
+    // 200 pulses of 384 cycles are over within 4 frames; a PAL VIC-20 draws 50 a second.
+    for (let f = 0; f < 10; f++) m.tick();
+    expect(m.tape.playing, 'the recording has run out').toBe(false);
+    for (let f = 0; f < 200; f++) m.tick();
+    expect(m.memory.readByte(0x9111) & 0x40, '4 s on: PLAY still down').toBe(0);
+    for (let f = 0; f < 60; f++) m.tick();
+    expect(m.memory.readByte(0x9111) & 0x40, 'past 5 s: PLAY has come up').toBe(0x40);
+    m.destroy();
+  });
 });

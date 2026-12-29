@@ -7,27 +7,11 @@
  * decode, the disk service and the frame probe stay controller-agnostic.
  */
 
-import type { FloppyController } from '@/cores/floppy-controller.ts';
-import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
+import type { AcornDiscController } from '@/machines/shared/acorn/disc-controller.ts';
 
-export interface BbcDiscController extends FloppyController {
+export interface BbcDiscController extends AcornDiscController {
   /** Read a register in the floppy window (0xFE80-0xFE87). */
   read(addr: number): number;
   /** Write a register in the floppy window. */
   write(addr: number, val: number): void;
-  /** Full controller reset (register/file state, not the mounted media). */
-  reset(): void;
-  /** Advance by `cycles` at the 1 MHz disc clock (command-completion timers). */
-  tick(cycles: number): void;
-
-  /** Fit the first `count` drives; the rest have no drive wired to their select
-   *  line (the controller reports them not-ready / not at track 0). */
-  setDriveCount(count: number): void;
-
-  /** Last drive addressed — the drive-panel LED's active unit. */
-  readonly currentDrive: number;
-
-  /** Snapshot: the controller's state, taken after the discs are restored. */
-  saveState(w: StateWriter): void;
-  loadState(r: StateReader): void;
 }

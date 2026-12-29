@@ -192,6 +192,18 @@ const FIVE_AND_THREE_VALUES = 410;
 /** Groups of five bytes in a sector (the 256th byte is carried on its own). */
 const GROUPS_53 = 51;
 
+/** Where the top five bits of byte `k` of group `g` go in the data field: after
+ *  the 154 secondaries, all the A bytes and then all the B bytes and so on, each
+ *  run starting from the last group. */
+const primaryAt = (k: number, g: number): number => 154 + k * GROUPS_53 + (GROUPS_53 - 1 - g);
+/** Where group `g`'s secondary value `n` goes: after the odd byte's, all the
+ *  third ones, then the second and the first, each run from the first group. */
+const secondaryAt = (n: number, g: number): number => 1 + (2 - n) * GROUPS_53 + g;
+/** The odd 256th byte: its secondary is the first value of the field, and its
+ *  primary the last before the checksum. */
+const ODD_SECONDARY = 0;
+const ODD_PRIMARY = FIVE_AND_THREE_VALUES - 1;
+
 /**
  * 5-and-3 encode a 256-byte sector into the 411 five-bit values a 13-sector
  * data field carries (410 plus the checksum).
@@ -203,23 +215,26 @@ const GROUPS_53 = 51;
  * the first, second and third. The final byte's low three bits are a 154th
  * secondary. The 154 secondaries go first, then the 256 primaries, and as in
  * 6-and-2 the disk holds the running XOR with a closing checksum value.
+ *
+ * *Beneath Apple DOS* (chapter 3) describes the split. The order of the values
+ * within the field is the one on a DOS 3.2 disk, which is also the order the
+ * 13-sector boot PROM reads them in.
  */
 export function encodeSector5and3(sector: Uint8Array): Uint8Array {
   if (sector.length !== APPLE2_SECTOR_SIZE) {
     throw new Error(`Apple II sector must be 256 bytes, got ${sector.length}`);
   }
   const raw = new Uint8Array(FIVE_AND_THREE_VALUES);
-  const second = 0, primary = 154;
   for (let g = 0; g < GROUPS_53; g++) {
     const at = g * 5;
     const [a, b, c, d, e] = [sector[at], sector[at + 1], sector[at + 2], sector[at + 3], sector[at + 4]];
-    for (let k = 0; k < 5; k++) raw[primary + k * GROUPS_53 + g] = sector[at + k] >> 3;
-    raw[second + g] = ((a & 7) << 2) | (((d >> 2) & 1) << 1) | ((e >> 2) & 1);
-    raw[second + GROUPS_53 + g] = ((b & 7) << 2) | (((d >> 1) & 1) << 1) | ((e >> 1) & 1);
-    raw[second + 2 * GROUPS_53 + g] = ((c & 7) << 2) | ((d & 1) << 1) | (e & 1);
+    for (let k = 0; k < 5; k++) raw[primaryAt(k, g)] = sector[at + k] >> 3;
+    raw[secondaryAt(0, g)] = ((a & 7) << 2) | (((d >> 2) & 1) << 1) | ((e >> 2) & 1);
+    raw[secondaryAt(1, g)] = ((b & 7) << 2) | (((d >> 1) & 1) << 1) | ((e >> 1) & 1);
+    raw[secondaryAt(2, g)] = ((c & 7) << 2) | ((d & 1) << 1) | (e & 1);
   }
-  raw[primary + 255] = sector[255] >> 3;
-  raw[second + 153] = sector[255] & 7;
+  raw[ODD_PRIMARY] = sector[255] >> 3;
+  raw[ODD_SECONDARY] = sector[255] & 7;
 
   const out = new Uint8Array(FIVE_AND_THREE_VALUES + 1);
   let prev = 0;
@@ -237,19 +252,18 @@ export function decodeSector5and3(values: Uint8Array): Uint8Array {
   let acc = 0;
   for (let k = 0; k < FIVE_AND_THREE_VALUES; k++) { acc ^= values[k]; raw[k] = acc & 0x1F; }
   const out = new Uint8Array(APPLE2_SECTOR_SIZE);
-  const primary = 154;
   for (let g = 0; g < GROUPS_53; g++) {
-    const s0 = raw[g], s1 = raw[GROUPS_53 + g], s2 = raw[2 * GROUPS_53 + g];
+    const s0 = raw[secondaryAt(0, g)], s1 = raw[secondaryAt(1, g)], s2 = raw[secondaryAt(2, g)];
     const at = g * 5;
-    out[at] = (raw[primary + g] << 3) | (s0 >> 2);
-    out[at + 1] = (raw[primary + GROUPS_53 + g] << 3) | (s1 >> 2);
-    out[at + 2] = (raw[primary + 2 * GROUPS_53 + g] << 3) | (s2 >> 2);
-    out[at + 3] = (raw[primary + 3 * GROUPS_53 + g] << 3)
+    out[at] = (raw[primaryAt(0, g)] << 3) | (s0 >> 2);
+    out[at + 1] = (raw[primaryAt(1, g)] << 3) | (s1 >> 2);
+    out[at + 2] = (raw[primaryAt(2, g)] << 3) | (s2 >> 2);
+    out[at + 3] = (raw[primaryAt(3, g)] << 3)
       | (((s0 >> 1) & 1) << 2) | (((s1 >> 1) & 1) << 1) | ((s2 >> 1) & 1);
-    out[at + 4] = (raw[primary + 4 * GROUPS_53 + g] << 3)
+    out[at + 4] = (raw[primaryAt(4, g)] << 3)
       | ((s0 & 1) << 2) | ((s1 & 1) << 1) | (s2 & 1);
   }
-  out[255] = (raw[primary + 255] << 3) | (raw[153] & 7);
+  out[255] = (raw[ODD_PRIMARY] << 3) | (raw[ODD_SECONDARY] & 7);
   return out;
 }
 
@@ -270,18 +284,30 @@ export interface Apple2TrackSink {
   sync(count: number): void;
 }
 
-/** Gap lengths, in self-sync bytes, of a synthesised track. */
-export interface Apple2TrackGaps {
-  /** Before the first sector. */
-  gap1: number;
-  /** Between a sector's address field and its data field. */
-  gap2: number;
-  /** After each data field. */
-  gap3: number;
-}
-
-/** The gaps the nibble encoder has always used (6656-nibble tracks). */
-export const APPLE2_NIBBLE_GAPS: Apple2TrackGaps = { gap1: 48, gap2: 6, gap3: 27 };
+/**
+ * Gap lengths, in self-sync bytes: gap 1 comes before the first sector, gap 2
+ * between a sector's address field and its data field, gap 3 after each data
+ * field. The last gap 3 runs on into gap 1 as the disk turns.
+ *
+ * *Beneath Apple DOS* (chapter 3) puts gap 2 at 5 to 10 bytes and gap 3 at 14
+ * to 24 on a 16-sector disk, and gap 1 usually at more than 40 once the last
+ * sector has overwritten part of it. Within that, these are what DOS 3.3 and
+ * DOS 3.2 leave on a drive turning at 300 RPM, measured from disks each of them
+ * formatted here with INIT:
+ *
+ *   DOS 3.3   gap 2 about 5.8   gap 3 about 20.6   gap 1 about 66
+ *   DOS 3.2   gap 2 about 12.2  gap 3 about 36.7   gap 1 about 32
+ *
+ * Gap 1 takes up what is left of a revolution, which is 51,136 bit cells of
+ * 4 µs. A disk byte is 8 cells and a self-sync byte 10:
+ *
+ *   16 sectors × (363 × 8 + (6 + 20) × 10)  = 50,624, leaving  512 cells
+ *   13 sectors × (431 × 8 + (12 + 36) × 10) = 51,064, leaving   72 cells
+ */
+const TRACK_GAPS = {
+  16: { gap1: 51, gap2: 6, gap3: 20 },
+  13: { gap1: 7, gap2: 12, gap3: 36 },
+} as const;
 
 /**
  * Lay out one formatted track (physical sector order, r = 0..n-1) the way
@@ -300,8 +326,8 @@ export function layoutTrack(
   track: number,
   volume: number,
   sectorsPerTrack: 13 | 16,
-  gaps: Apple2TrackGaps,
 ): void {
+  const gaps = TRACK_GAPS[sectorsPerTrack];
   const thirteen = sectorsPerTrack === APPLE2_SECTORS_PER_TRACK_13;
   sink.sync(gaps.gap1);
   for (let phys = 0; phys < sectorsPerTrack; phys++) {
@@ -342,7 +368,7 @@ export function encodeTrack(
   layoutTrack({
     byte: (b) => { out.push(b & 0xFF); },
     sync: (n) => { for (let i = 0; i < n; i++) out.push(0xFF); },
-  }, sectors, track, volume, 16, APPLE2_NIBBLE_GAPS);
+  }, sectors, track, volume, 16);
   // Pad (or trim) to a uniform track length.
   while (out.length < APPLE2_TRACK_NIBBLES) out.push(0xFF);
   return Uint8Array.from(out.slice(0, APPLE2_TRACK_NIBBLES));

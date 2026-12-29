@@ -1,7 +1,7 @@
 /**
  * The 8580 option of the SID: the C64C's chip is centred (no DC level for the
- * volume register to scale), its filter cutoff is a near-straight line to
- * 12.5 kHz where the 6581's is an S-curve, and the machine takes the choice
+ * volume register to scale), its filter cutoff is a straight line to
+ * 13.55 kHz where the 6581's is an S-curve, and the machine takes the choice
  * from the `c64-sid` setting.
  */
 
@@ -78,7 +78,7 @@ describe('the SID model', () => {
   });
 
   it('cuts a 2 kHz saw far harder at a low cutoff on the 6581 than the 8580, where the cutoff is higher', () => {
-    // FC 512: about 420 Hz on the 6581, about 3.3 kHz on the 8580.
+    // FC 512: about 790 Hz on the 6581, about 3.4 kHz on the 8580.
     const a = rms(sawThroughLowPass('6581', 512));
     const b = rms(sawThroughLowPass('8580', 512));
     expect(b).toBeGreaterThan(a * 2.5);

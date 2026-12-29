@@ -38,6 +38,7 @@ import type { FloppyController } from '@/cores/floppy-controller.ts';
 import {
   locateTrack, readDskSector, trackAt, writeDskSector,
 } from '@/media/floppy/disk-state.ts';
+import { crcCcitt } from '@/utils/crc-ccitt.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
 export interface WD179xOptions {
@@ -72,8 +73,9 @@ export interface WD179xOptions {
    * the status register and leave this unset.
    */
   readonly onInterrupt?: (asserted: boolean) => void;
-  /** Per-byte delay in the host's tick units for interrupt transfers. */
-  readonly byteCycles?: number;
+  /** How many of the units given to `tick` make a second, which paces interrupt
+   *  transfers. Defaults to a 1 MHz clock. */
+  readonly tickHz?: number;
   /** Delay the first DRQ status bit until the byte-ready interrupt edge.
    * The Acorn interface exposes the first byte immediately to polling. */
   readonly deferFirstDrq?: boolean;
@@ -94,15 +96,8 @@ export interface WD179xOptions {
    * does to find where the head is, turns it on.
    */
   readonly addressCrc?: boolean;
-}
-
-/** CRC-16/CCITT-FALSE of `bytes` from `crc`, as the controller computes it over a field. */
-function crcCcitt(bytes: readonly number[], crc = 0xFFFF): number {
-  for (const b of bytes) {
-    crc ^= b << 8;
-    for (let i = 0; i < 8; i++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
-  }
-  return crc;
+  /** A clocked front end can miss the first DRQ before the write gate opens. */
+  readonly deferWriteMark?: boolean;
 }
 
 // ── Status register bits ────────────────────────────────────────────────────
@@ -124,8 +119,11 @@ const ST_BIT7      = 0x80;
 
 /** Frames the activity LED / sector readout lingers after a transfer. */
 const LATCH_FRAMES = 25;
-/** Frames the motor keeps spinning after the last command. */
-const MOTOR_FRAMES = 50;
+/** Frames the head stays loaded after the last command. */
+const HEAD_LOAD_FRAMES = 50;
+/** The WD1770/1772 turns its MOTOR ON output off after nine idle revolutions:
+ *  1.8 seconds at 300 rpm, in 50 Hz frames. */
+const MOTOR_FRAMES = 90;
 
 // INDEX pulse emulation. G+DOS / TR-DOS confirm a disk is spinning by watching
 // status bit 1 (INDEX, in Type I status) transition 0→1. We synthesise that
@@ -142,13 +140,27 @@ const INDEX_WIDTH = 4;
 const BUSY_PULSE_READS = 4;
 
 /**
- * Cycles (1 MHz disc clock) between successive bytes of an interrupt-driven
- * transfer. A host that reads each byte from its NMI handler (the Acorn 1770
- * DFS) must finish the handler before the next byte is offered, or the next
- * edge would nest inside it — so the byte is offered from `tick`, not
- * synchronously from the data-register read.
+ * Seconds between successive bytes of an interrupt-driven transfer. The WD177X-00
+ * data sheet (page 1-1) gives 125 kbit/s in single density and 250 kbit/s in
+ * double: 8 bits take 64 µs or 32 µs. The FD179x runs at the same rates with the
+ * 1 MHz clock of a 5.25" drive.
+ *
+ * A host that reads each byte from its NMI handler (the Acorn 1770 DFS) must
+ * finish the handler before the next byte is offered, or the next edge would nest
+ * inside it — so the byte is offered from `tick`, not synchronously from the
+ * data-register read.
  */
-const BYTE_CYCLES = 80;
+const BYTE_SECONDS_FM = 64e-6;
+const BYTE_SECONDS_MFM = 32e-6;
+
+/** Byte times from the host taking the last byte of READ SECTOR to INTRQ: the two
+ *  CRC bytes go by first. */
+const READ_TAIL_BYTES = 2;
+/** Byte times from the host giving the last byte of WRITE SECTOR to INTRQ. The
+ *  byte before it is still being written; then come the last byte, two CRC bytes
+ *  and the 24 µs that the data sheet gives for MFM on page 1-13, taken as three
+ *  quarters of a byte so that it doubles in single density like the others. */
+const WRITE_TAIL_BYTES = 1 + 1 + 2 + 24 / 32;
 
 /** What {@link WD179x.debugState} reports. */
 export interface Wd179xDebugState {
@@ -174,11 +186,13 @@ export class WD179x implements FloppyController {
   private readonly statusBit7Mode: WD179xOptions['statusBit7'];
   private formatSectorsPerTrack: number;
   private readonly hasSideCompare: boolean;
-  private readonly byteCycles: number;
+  private readonly tickHz: number;
   private readonly deferFirstDrq: boolean;
   private readonly onInterrupt?: (asserted: boolean) => void;
   private readonly lostDataPolls: number;
   private readonly addressCrc: boolean;
+  private readonly deferWriteMark: boolean;
+  private pendingWrite: DskSector | null = null;
   /** An FD1771 (see WD179xOptions.variant). */
   readonly is1771: boolean;
   /** A write command has raised DRQ and the first byte has not arrived yet. */
@@ -197,10 +211,11 @@ export class WD179x implements FloppyController {
     // The 1771 has no MFM: it reads and writes single density only.
     if (this.is1771) this.singleDensity = true;
     this.onInterrupt = options.onInterrupt;
-    this.byteCycles = options.byteCycles ?? BYTE_CYCLES;
+    this.tickHz = options.tickHz ?? 1_000_000;
     this.deferFirstDrq = options.deferFirstDrq ?? false;
     this.lostDataPolls = options.lostDataPolls ?? 0;
     this.addressCrc = options.addressCrc ?? false;
+    this.deferWriteMark = options.deferWriteMark ?? false;
   }
 
   // ── Registers ─────────────────────────────────────────────────────────
@@ -246,6 +261,13 @@ export class WD179x implements FloppyController {
    *  line TR00 never asserts, so RESTORE and SEEK end in a seek error, and
    *  the 1793's READY line stays low. */
   connected = [true, true, true, true];
+  /** The host selects a drive. A host whose select lines can all be off clears
+   *  this then: step pulses reach no drive, and none drives TR00, WRITE PROTECT
+   *  or INDEX. */
+  driveSelected = true;
+  /** The drives report "write protected" with no disk in, as Sony's OA-D32
+   *  does. */
+  emptyProtected = false;
   flipSide = [0, 0, 0, 0];
   /** Optional command-log sink (parity with the uPD765A's `logFn` so the MCP
    *  fdc-log tool can attach through the shared `Machine.fdc`). Unused by the
@@ -259,7 +281,7 @@ export class WD179x implements FloppyController {
       case 'motor-on': return this.motorOn ? ST_BIT7 : 0;
       // HLD stays up while commands keep arriving and drops after the idle
       // timeout; motorOn models that window (every command sets it and it
-      // lapses MOTOR_FRAMES after the last), so NOT READY is its inverse.
+      // lapses HEAD_LOAD_FRAMES after the last), so NOT READY is its inverse.
       case 'head-load': return this.motorOn ? 0 : ST_BIT7;
       default:
         return this.disks[this.currentDrive] === null || !this.connected[this.currentDrive] ? ST_BIT7 : 0;
@@ -271,6 +293,15 @@ export class WD179x implements FloppyController {
    * UI layer after it refreshes disk metadata. -1 = nothing pending.
    */
   formattedUnit = -1;
+
+  /** The selected drive, if there is one on the line. */
+  private get wired(): boolean { return this.driveSelected && this.connected[this.currentDrive]; }
+
+  /** The WRITE PROTECT input is active. */
+  get protectLine(): boolean {
+    const u = this.currentDrive;
+    return this.wired && (this.writeProtect[u] || (this.emptyProtected && this.disks[u] === null));
+  }
 
   // ── Data-transfer buffer ──────────────────────────────────────────────
   private buffer: Uint8Array | null = null;
@@ -329,6 +360,7 @@ export class WD179x implements FloppyController {
   private motorFrames = 0;
 
   reset(): void {
+    this.pendingWrite = null;
     this.lastCommand = -1;
     this.statusReg = 0;
     this.trackReg = 0;
@@ -391,12 +423,18 @@ export class WD179x implements FloppyController {
 
   // ── Disk management ───────────────────────────────────────────────────
   // The FD179x drives two select lines, so four units (A-D).
-  insertDisk(image: DskImage, unit = 0): void { this.disks[unit & 3] = image; this.dirty[unit & 3] = false; }
+  insertDisk(image: DskImage, unit = 0, dirty = false): void {
+    this.disks[unit & 3] = image;
+    this.dirty[unit & 3] = dirty;
+  }
   ejectDisk(unit = 0): void { this.disks[unit & 3] = null; this.dirty[unit & 3] = false; }
   getDiskImage(unit: number): DskImage | null { return this.disks[unit & 3]; }
 
   /** True if the disk in `unit` has unsaved writes since insert/save. */
   isDirty(unit: number): boolean { return this.dirty[unit & 3]; }
+
+  /** A clocked controller must reopen the write gate for each sector. */
+  get waitingForWriteGate(): boolean { return this.pendingWrite !== null; }
 
   /** Clear the dirty flag — called once the modified image has been saved. */
   clearDirty(unit: number): void { this.dirty[unit & 3] = false; }
@@ -483,21 +521,27 @@ export class WD179x implements FloppyController {
     this.onInterrupt?.(level);
   }
 
-  /** Offer a transfer byte (or finish) after a short delay, so the host's NMI
+  /** `count` byte times in the host's tick units, in the density that is set. */
+  private byteTimes(count: number): number {
+    return Math.round(count * this.tickHz * (this.singleDensity ? BYTE_SECONDS_FM : BYTE_SECONDS_MFM));
+  }
+
+  /** Offer a transfer byte (or finish) after `bytes` byte times, so the host's NMI
    *  handler for the previous byte has returned before the next edge. */
-  private scheduleByte(after: 'next' | 'readDone' | 'writeDone' | 'formatDone'): void {
+  private scheduleByte(after: 'next' | 'readDone' | 'writeDone' | 'formatDone', bytes = 1): void {
     this.setDataRequest(false);
     if (this.deferFirstDrq) this.statusReg &= ~ST_DRQ;
-    this.byteDelay = this.byteCycles;
+    this.byteDelay = this.byteTimes(bytes);
     this.afterByte = after;
   }
 
   /** Raise the completion edge after a delay, so the code that issued the
-   *  command finishes before its NMI handler runs — as on real hardware,
-   *  where even an immediately-failing command takes some time to complete. */
+   *  command finishes before its NMI handler runs. The data sheet (page 1-16)
+   *  has the status valid 64 µs after a command in single density and 32 µs in
+   *  double, which is one byte time. */
   private scheduleCompletion(): void {
     this.setDataRequest(false);
-    this.byteDelay = this.byteCycles;
+    this.byteDelay = this.byteTimes(1);
     this.afterByte = 'complete';
   }
 
@@ -542,7 +586,7 @@ export class WD179x implements FloppyController {
     this.searchCmd = cmd;
     this.searchLooks = 0;
     this.statusReg = this.base() | ST_BUSY;
-    this.byteDelay = this.byteCycles;
+    this.byteDelay = this.byteTimes(1);
     this.afterByte = 'search';
     return true;
   }
@@ -577,10 +621,11 @@ export class WD179x implements FloppyController {
     // Reading the status acknowledges a completed command (the host's NMI
     // handler clears the completion edge here).
     if (this.completionIrq) this.setCompletion(false);
-    // NOT READY is not latched: the datasheet makes bit 7 an inverted copy of
-    // the READY input, so it follows the line between commands too (a disk
-    // going in or out, or the Beta 128's head unloading after its timeout).
-    if (this.statusBit7Mode !== 'motor-on') this.statusReg = (this.statusReg & ~ST_BIT7) | this.statusBit7();
+    // Bit 7 is not latched. The datasheets make it an inverted copy of the
+    // READY input, or on the 1770/1772 the state of the MOTOR ON output, so it
+    // follows the line between commands too (a disk going in or out, the Beta
+    // 128's head unloading after its timeout, the motor stopping).
+    this.statusReg = (this.statusReg & ~ST_BIT7) | this.statusBit7();
     // Type I BUSY pulse: hold BUSY set for the first few reads after the command,
     // then reveal the completed status (see endTypeI / pulseBusy).
     if (this.busyCountdown > 0) {
@@ -588,7 +633,7 @@ export class WD179x implements FloppyController {
       return this.statusReg;
     }
     if (this.typeICmd && (this.statusReg & ST_BUSY) === 0
-        && this.motorOn && this.disks[this.currentDrive] !== null) {
+        && this.motorOn && this.driveSelected && this.disks[this.currentDrive] !== null) {
       this.indexCounter = (this.indexCounter + 1) % INDEX_PERIOD;
       if (this.indexCounter < INDEX_WIDTH) this.statusReg |= ST_INDEX;
       else this.statusReg &= ~ST_INDEX;
@@ -604,7 +649,7 @@ export class WD179x implements FloppyController {
    * poll, no index-pulse advance). Bit 7 is worked out as a read would.
    */
   debugState(): Wd179xDebugState {
-    const status = this.statusBit7Mode === 'motor-on' ? this.statusReg : (this.statusReg & ~ST_BIT7) | this.statusBit7();
+    const status = (this.statusReg & ~ST_BIT7) | this.statusBit7();
     return {
       status, track: this.trackReg, sector: this.sectorReg, data: this.dataReg,
       command: this.lastCommand, typeI: this.typeICmd, drive: this.currentDrive, side: this.side,
@@ -650,6 +695,10 @@ export class WD179x implements FloppyController {
     this.awaitingFirstByte = false;
     if (this.formatting) { this.formatByte(v); return; }
     if (this.buffer !== null && this.writing) {
+      if (this.pendingWrite) {
+        this.markWritten(this.pendingWrite);
+        this.pendingWrite = null;
+      }
       this.buffer[this.bufPos++] = v;
       if (this.interruptDriven) this.statusReg &= ~ST_DRQ;
       if (this.bufPos >= this.buffer.length) this.finishWrite();
@@ -668,8 +717,9 @@ export class WD179x implements FloppyController {
     // (e.g. a driver bug, or racing the DRQ polling loop) would silently
     // overwrite the in-flight one instead of being dropped.
     if ((this.statusReg & ST_BUSY) !== 0 && hi !== 0xD) return;
+    this.pendingWrite = null;
     this.motorOn = true;
-    this.motorFrames = MOTOR_FRAMES;
+    this.motorFrames = this.statusBit7Mode === 'motor-on' ? MOTOR_FRAMES : HEAD_LOAD_FRAMES;
     this.busyCountdown = 0; // drop any pending Type I BUSY pulse from a prior cmd
     // A new command supersedes any pending completion or in-flight byte offer.
     this.byteDelay = 0;
@@ -716,7 +766,7 @@ export class WD179x implements FloppyController {
 
   // ── Type I: Restore / Seek / Step ─────────────────────────────────────
   private restore(cmd: number): void {
-    this.headTrack[this.currentDrive] = 0;
+    if (this.driveSelected) this.headTrack[this.currentDrive] = 0;
     this.trackReg = 0;
     this.endTypeI(cmd);
   }
@@ -735,7 +785,7 @@ export class WD179x implements FloppyController {
     const delta = target - this.trackReg;
     if (delta !== 0) this.stepDir = delta > 0 ? 1 : -1;
     const cur = this.headTrack[this.currentDrive];
-    this.headTrack[this.currentDrive] = Math.min(0xFF, Math.max(0, cur + delta));
+    if (this.driveSelected) this.headTrack[this.currentDrive] = Math.min(0xFF, Math.max(0, cur + delta));
     this.trackReg = target;
     this.endTypeI(cmd);
   }
@@ -747,8 +797,9 @@ export class WD179x implements FloppyController {
     // the head (or its internal position) past the physical track-0 stop —
     // it just stays there. Without this, stepping out at track 0 wraps the
     // 8-bit position to 255 instead of staying put.
-    const next = (this.stepDir < 0 && cur === 0) ? 0 : (cur + this.stepDir) & 0xFF;
-    this.headTrack[this.currentDrive] = next;
+    let next = (this.stepDir < 0 && cur === 0) ? 0 : (cur + this.stepDir) & 0xFF;
+    if (this.driveSelected) this.headTrack[this.currentDrive] = next;
+    else next = (this.trackReg + this.stepDir) & 0xFF; // no head moves; the register counts
     if (cmd & 0x10) this.trackReg = next; // 'u' update-track-register flag
     this.endTypeI(cmd);
   }
@@ -756,9 +807,9 @@ export class WD179x implements FloppyController {
   private endTypeI(cmd: number): void {
     let s = ST_RECTYPE; // head loaded / spin-up complete
     s |= this.statusBit7();
-    const wired = this.connected[this.currentDrive];
+    const wired = this.wired;
     if (wired && this.headTrack[this.currentDrive] === 0) s |= ST_TRACK0;
-    if (this.writeProtect[this.currentDrive]) s |= ST_WRITEPROT;
+    if (this.protectLine) s |= ST_WRITEPROT;
     if (!wired) s |= ST_RNF;       // seek error: the head never finds TR00 or an ID
     if (wired && (cmd & 0x04)) {
       // V (verify, bit 2): the controller reads ID fields on the destination
@@ -796,7 +847,7 @@ export class WD179x implements FloppyController {
   // ── Type II: Read / Write sector ──────────────────────────────────────
   private locateTrack(): DskTrack | null {
     const disk = this.disks[this.currentDrive];
-    if (!disk) return null;
+    if (!disk || !this.driveSelected) return null;
     const track = disk.tracks[this.headTrack[this.currentDrive]]?.[this.side] ?? null;
     // In the wrong density the data separator never locks onto an address
     // mark: the track reads as unformatted. Untagged tracks read in either.
@@ -893,29 +944,30 @@ export class WD179x implements FloppyController {
     if (this.interruptDriven) this.scheduleByte('next');
   }
 
+  private markWritten(sec: DskSector): void {
+    setSectorDam(sec, this.writeMark);
+    sec.copies = undefined;
+    this.dirty[this.currentDrive] = true;
+  }
+
   private writeSectorCmd(multi: boolean, mark: number, sideCompare: boolean, sideExpected: number): void {
-    if (this.writeProtect[this.currentDrive]) { this.failCommand(ST_WRITEPROT); return; }
+    if (this.protectLine) { this.failCommand(ST_WRITEPROT); return; }
     const track = this.locateTrack();
     if (!track) { this.failCommand(ST_RNF); return; }
     this.sideCompare = sideCompare;
     this.sideExpected = sideExpected;
     const sec = this.findSector(track, sideCompare, sideExpected);
     if (!sec) { this.failCommand(ST_RNF); return; }
-    // The command picks the address mark laid down with the sector — see
-    // writeMark. Applied up front: the mark precedes the data field on the
-    // physical track, and multi-sector writes reuse the same mark.
+    // Multi-sector writes reuse this mark. The clocked interface opens
+    // the write gate only when the host supplies the first byte.
     this.writeMark = mark;
-    setSectorDam(sec, mark);
-    // A real write lays down one deterministic bit pattern, destroying any
-    // weak-bit variation the sector had — drop stale `copies` so a later
-    // read doesn't still randomly return pre-write data (see readCopy).
-    sec.copies = undefined;
+    if (this.deferWriteMark) this.pendingWrite = sec;
+    else this.markWritten(sec);
     this.buffer = sec.data;      // written into the image in place
     this.bufPos = 0;
     this.writing = true;
     this.multi = multi;
     this.curTrack = track;
-    this.dirty[this.currentDrive] = true;
     this.statusReg = this.base() | ST_BUSY | ST_DRQ;
     this.latch(true);
     this.awaitFirstByte();
@@ -923,7 +975,9 @@ export class WD179x implements FloppyController {
   }
 
   private finishRead(): void {
-    if (this.interruptDriven) { this.scheduleByte('readDone'); return; }
+    // READ ADDRESS has handed over its CRC bytes, and READ TRACK checks none.
+    const tail = this.lastCommand >= 0xC0 ? 1 : READ_TAIL_BYTES;
+    if (this.interruptDriven) { this.scheduleByte('readDone', tail); return; }
     this.completeRead();
   }
 
@@ -947,7 +1001,7 @@ export class WD179x implements FloppyController {
   }
 
   private finishWrite(): void {
-    if (this.interruptDriven) { this.scheduleByte('writeDone'); return; }
+    if (this.interruptDriven) { this.scheduleByte('writeDone', WRITE_TAIL_BYTES); return; }
     this.completeWrite();
   }
 
@@ -975,8 +1029,8 @@ export class WD179x implements FloppyController {
     const sec = this.curTrack ? this.findSector(this.curTrack, this.sideCompare, this.sideExpected) : null;
     if (this.curTrack && sec) {
       if (writing) {
-        setSectorDam(sec, this.writeMark);
-        sec.copies = undefined; // see writeSectorCmd — a write kills weak-bit variation
+        if (this.deferWriteMark) this.pendingWrite = sec;
+        else this.markWritten(sec);
         this.buffer = sec.data;
         this.recFlags = 0;
       } else {
@@ -1057,7 +1111,7 @@ export class WD179x implements FloppyController {
   }
 
   private writeTrackCmd(): void {
-    if (this.writeProtect[this.currentDrive]) { this.failCommand(ST_WRITEPROT); return; }
+    if (this.protectLine) { this.failCommand(ST_WRITEPROT); return; }
     // Begin parsing the MFM byte stream the CPU writes (ID marks 0xFE, data
     // marks 0xFB/0xF8, CRC request 0xF7). We rebuild standard sectors from it.
     this.formatting = true;
@@ -1155,8 +1209,8 @@ export class WD179x implements FloppyController {
     this.setDataRequest(false);
     this.setCompletion(false);
     let s = this.base();
-    if (this.headTrack[this.currentDrive] === 0) s |= ST_TRACK0;
-    if (this.writeProtect[this.currentDrive]) s |= ST_WRITEPROT;
+    if (this.wired && this.headTrack[this.currentDrive] === 0) s |= ST_TRACK0;
+    if (this.protectLine) s |= ST_WRITEPROT;
     this.statusReg = s; // BUSY cleared
     // D0 cancels the transfer silently. Only I3 requests an immediate edge.
     if (cmd & 0x08) {
@@ -1259,9 +1313,13 @@ export class WD179x implements FloppyController {
     this.writeMark = r.bool() ? DAM_DELETED : DAM_DATA;
     // The stream keeps only deleted-or-not; a write in flight laid its mark
     // on the sector up front, so the 1771's FA/F9 come back from there.
+    this.pendingWrite = null;
     if (kind === 1 && this.writing && buf !== null) {
       const sec = this.curTrack?.sectors.find(x => x.data === buf);
-      if (sec) this.writeMark = sectorDam(sec);
+      // A clocked writer waiting for byte zero has not committed its new
+      // mark yet. Keep the command's mark and re-arm the deferred write.
+      if (this.deferWriteMark && this.bufPos === 0) this.pendingWrite = sec ?? null;
+      else if (sec) this.writeMark = sectorDam(sec);
     }
     this.sideCompare = r.bool(); this.sideExpected = r.u8();
     this.addressRotation = r.u16();

@@ -52,6 +52,8 @@ export class Vic {
   potX = 0xFF;
   potY = 0xFF;
 
+  /** The sixteen colours, as 32-bit pixels. A display setting, not state. */
+  palette: Uint32Array = VIC20_PALETTE;
   /** CPU cycle the frame being drawn started at, and how far it is drawn. */
   private frameStart = 0;
   private drawn = 0;
@@ -77,7 +79,7 @@ export class Vic {
   reset(): void {
     this.regs.fill(0);
     this.busValue = 0xFF;
-    this.pixels.fill(VIC20_PALETTE[0]);
+    this.pixels.fill(this.palette[0]);
     this.beginFrame(this.frameStart);
   }
 
@@ -184,10 +186,10 @@ export class Vic {
     }
     if (!visible) return;
 
-    const px = this.pixels;
+    const px = this.pixels, palette = this.palette;
     const rowBase = y * this.width;
     if (!inText) {
-      const colour = VIC20_PALETTE[border];
+      const colour = palette[border];
       for (let i = 0; i < 4; i++) this.put(px, rowBase, x0 + i, colour);
       return;
     }
@@ -197,15 +199,15 @@ export class Vic {
     const cc = this.colour;
     if ((cc & 8) === 0) {
       const reverse = (regs[15] & 8) === 0;
-      const on = VIC20_PALETTE[reverse ? bg : cc & 7];
-      const off = VIC20_PALETTE[reverse ? cc & 7 : bg];
+      const on = palette[reverse ? bg : cc & 7];
+      const off = palette[reverse ? cc & 7 : bg];
       for (let i = 0; i < 4; i++) this.put(px, rowBase, x0 + i, (bits & (8 >> i)) !== 0 ? on : off);
     } else {
       const aux = regs[14] >> 4;
       for (let i = 0; i < 4; i += 2) {
         const pair = (bits >> (2 - i)) & 3;
         const idx = pair === 0 ? bg : pair === 1 ? border : pair === 2 ? cc & 7 : aux;
-        const colour = VIC20_PALETTE[idx];
+        const colour = palette[idx];
         this.put(px, rowBase, x0 + i, colour);
         this.put(px, rowBase, x0 + i + 1, colour);
       }

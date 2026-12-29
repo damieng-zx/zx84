@@ -43,9 +43,12 @@ non-UK locale falls back to the UK set when no ROM exists for it.
 | Model | UK | Spanish (`es`) | French (`fr`) |
 | --- | --- | --- | --- |
 | 16K / 48K | `48.rom` | 48K only | — |
-| 128K | `128-0/1.rom` | ✅ | ✅ |
+| 128K | `128-0/1.rom` | ✅ | — |
 | +2 | `plus2-0/1.rom` | ✅ | ✅ |
 | +2A / +3 | `plus3-41-0…3.rom` | ✅ | — |
+
+The Spanish 128K has no boot menu: it starts in 128 BASIC, so library tapes are
+started by typing `LOAD ""` there.
 
 Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 64 KB → +2A (the current model is kept when it is already that class).
@@ -58,12 +61,13 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | --- | --- | --- | --- |
 | Z80A CPU | all | ✅ | Shared core [`src/cores/`](../../src/cores/); M1 refresh cycle never contended (per azesmbog) |
 | Ferranti ULA | 16K, 48K, 128K, +2 | ✅ | Display, border, beeper, EAR/MIC, keyboard. Contention pattern 6,5,4,3,2,1,0,0 |
-| Amstrad gate array | +2A, +3 | ✅ | Contention pattern 1,0,7,6,5,4,3,2; banks 4–7 contended |
+| Amstrad gate array | +2A, +3 | ✅ | Contention pattern 1,0,7,6,5,4,3,2 for 129T of each display line; banks 4–7 contended |
 | Memory contention | all | ✅ | 48K: 0x4000–0x7FFF. 128K/+2: odd banks. +2A/+3: banks 4–7 |
-| Floating bus | all | ✅ | Ferranti: any unattached port. +2A/+3: only `0000 xxxx xxxx xx01` ports while paging is unlocked |
-| 128K paging (7FFD) | 128K-class | ✅ | Bank, screen, ROM select, lock bit |
+| Floating bus | all | ✅ | Ferranti: any unattached port, first pixel byte at T14338 (48K) or T14364 (128K/+2). +2A/+3: only `0000 xxxx xxxx xx01` ports while paging is unlocked, first pixel byte at T14367; bit 0 reads 1, and between fetches and through the borders it holds the last byte moved to or from contended memory by the gate array or the CPU (opcode fetches, reads and writes) |
+| Frame interrupt | all | ✅ | INT stays low for its full pulse (32T; 36T on the 128K/+2) even after the CPU accepts it, so a very short handler is entered twice |
+| 128K paging (7FFD) | 128K-class | ✅ | Bank, screen, ROM select, lock bit. On the 128K/+2 a read of the port pages too, latching the byte on the bus |
 | +2A/+3 paging (1FFD) | +2A, +3 | ✅ | 4-page ROM select and the special RAM configurations |
-| AY-3-8912 | 128K-class | ✅ | Stereo placement (ABC by default), ultrasonic filter, DC block, beeper/AY mix |
+| AY-3-8912 | 128K-class | ✅ | Stereo placement (ABC by default), anti-aliasing filter, DC block, beeper/AY mix |
 | Beeper / EAR / MIC | all | ✅ | Speaker level mixed from EAR and MIC through the ULA's two resistor paths |
 | Board issue (port FE bit 6) | all | ✅ | What `IN 0xFE` bit 6 reads back after an `OUT` with no tape signal, per the ULA pin-28 measurements: 16K/48K can be fitted as **Issue 1/2** (bit 6 follows OUT bit 3 or bit 4) or **Issue 3** (bit 4 alone, the default), chosen in the Hardware pane and saved; 128K and +2 behave as Issue 3; +2A/+3 always read 0 with no signal. A playing tape overrides all of them |
 | Keyboard matrix | all | ✅ | Host keyboard mapping plus on-screen keyboards (rubber-key and +2/+3 legends) |
@@ -87,13 +91,15 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | Beta Disk (TR-DOS) | Disk | 48K, 128K, +2 | ✅ | WD1793, auto-paging at 0x3D00–0x3DFF, drives A:/B: |
 | VTX-5000 | Viewdata modem | 48K | ◐ | 8 KB ROM and 8251 USART; no network connection behind it |
 | Cheetah SpecDrum | Sound (DAC) | all | ✅ | Write-only 8-bit ZN428E DAC on port 0xDF (high byte ignored); needs no ROM; own volume slider in the Sound pane |
+| SAA1099 sound card | Sound (six-channel stereo) | all | ✅ | The SAM Coupé's sound chip, as on the [ZXM-SoundCard](http://micklab.ru/My%20Soundcard/ZXMSoundCard.htm): register select on 0x01FF, data on 0x00FF, its own 8 MHz crystal. After a reset the chip is silent until software sends 0xF6 to 0xFFFD; 0xFE stops it again. Needs no ROM; off by default; own volume slider in the Sound pane. The card's two AY-compatible chips are not emulated, and the chip's state is not kept in snapshots |
 | ULAplus | Video (64-colour palette) | all | ✅ | Register port 0xBF3B, data port 0xFF3B (both fully decoded); 64 G3R3B2 entries in four CLUTs picked by FLASH/BRIGHT, border from entry 8 + n, Timex hi-res from 24-31. Needs no ROM; off by default. Reset turns the palette off and keeps the entries. The optional Timex modes on non-Timex models and the ZX-Uno Radastan mode are not implemented (see `docs/plans/ula-plus-graphics.md`) |
-| Currah µSpeech | Speech synthesiser | 16K, 48K, 128K, +2 | ✅ | SP0256-AL2 allophone chip (`src/cores/sp0256.ts`) behind a 2 KB ROM that pages in on any opcode fetch at 0x0038; `LET s$="…"` speaks. Memory-mapped at 0x1000 (status/allophone) and 0x3000/1 (pitch); needs `currah-uspeech.rom` and `sp0256-al2.rom` on the ROM host. Only opcode fetches at 0x0038 toggle the latch (the hardware also decodes data and port cycles there, which no software uses); reset drops the unit out |
+| Currah µSpeech | Speech synthesiser | 16K, 48K, 128K, +2 | ✅ | SP0256-AL2 allophone chip (`src/cores/sp0256.ts`) behind a 2 KB ROM that any access to 0x0038 (fetch, read, write, IN or OUT) switches in or out; `LET s$="…"` speaks. Registers at 0x1000–0x1FFF (status/allophone) and 0x3000–0x3FFF (pitch, by address bit 0), for memory and port cycles alike; needs `currah-uspeech.rom` and `sp0256-al2.rom` on the ROM host. Reset drops the unit out. On a 128K/+2 its ROM leaves the menu for the 48K editor, so auto-loading starts those in 48 BASIC with paging unlocked. With a +D fitted too, the +D waits for its interrupt routine to finish |
 
 **Combination rules:** Interface 1, MGT +D and Beta Disk all overlay slot 0 and
 cannot be fitted together; Beta Disk wins when more than one is enabled. The +D
 is also excluded from the +2A/+3, which have their own FDC and a different
-paging scheme.
+paging scheme. The SAA1099 card and the VTX-5000 both answer port 0xFF, so fitting one
+removes the other.
 
 ---
 
@@ -137,9 +143,9 @@ ULAplus palette is on, the `.scr` carries its 64 palette bytes too (6976, 12352 
 | Feature | Status | Notes |
 | --- | --- | --- |
 | T-state contention | ✅ | Per-model patterns and contended regions (see Built-in hardware) |
-| Rainbow / multicolour rendering | ✅ | Three render modes: per-instruction mid-line, per-scanline, or once per frame (fastest) |
+| Rainbow / multicolour rendering | ✅ | Three render modes: per-instruction mid-line, per-scanline, or once per frame (fastest). Border colours change on 8-pixel cells; on the 48K and 128K/+2 each cell takes the colour set 1T before it is shown |
 | Border size | ✅ | None / small (24px) / normal (48px) |
-| Fast ROM loading | ✅ | Traps LD-BYTES when the 48K BASIC ROM is paged in; falls back to real-speed loading for anything that doesn't match |
+| Fast ROM loading | ✅ | Traps LD-BYTES when the 48K BASIC ROM is paged in; falls back to real-speed loading for anything that doesn't match. Leaves the registers as the ROM does, a bad checksum is a loading error, and a loader that takes part of a block can read on from there |
 | Turbo loading | ✅ | Runs the CPU flat out while a custom loader polls EAR |
 | Tape sound | ✅ | |
 | Loader detection | ✅ | Auto play/stop when the ROM or a loader starts or stops reading EAR |
@@ -157,9 +163,9 @@ ULAplus palette is on, the `.scr` carries its 64 palette bytes too (6976, 12352 
 | Trace | ✅ | Full execution, port I/O and ZXTrace; repeated loops coalesced |
 | Screen OCR / TEXT overlay | ✅ | Reads the ROM character set or a custom font found in RAM |
 | BASIC tools | ✅ | BASIC listing, BASIC variables, system-variables pane |
-| Software library | ✅ | ZXDB-derived search with screenshots; picks the right model automatically |
-| On-screen keyboard | ✅ | 48K rubber-key, 128K (with its heatsink) and +2/+3 faces |
-| MCP tools | ✅ | All generic tools, plus `multiface`, `vtx5000`, `specdrum`, `uspeech`, `plusd`, `betadisk`, `disk_trace`, `fdc_log`, `sector_read`, `track_geometry`, `disk_geometry`, `weak`, `frame_trace`, `reset_trap` |
+| Software library | ✅ | ZXDB-derived search with screenshots; picks the right model automatically. Filters by media format, machine, language and genre; under a language, a title loads its files in that language |
+| On-screen keyboard | ✅ | 48K rubber-key, 128K and +2/+3 faces |
+| MCP tools | ✅ | All generic tools, plus `multiface`, `vtx5000`, `specdrum`, `saa1099`, `uspeech`, `plusd`, `betadisk`, `disk_trace`, `fdc_log`, `sector_read`, `track_geometry`, `disk_geometry`, `weak`, `frame_trace`, `reset_trap` |
 | Drive count | ✅ | +3 internal drives, and the +D and Beta Disk pairs: one or two, from **Drive count** in the first drive's options menu; saved, rebuilds the machine. Unconnected units give a seek error (WD179x) or equipment check (uPD765A) |
 
 ---

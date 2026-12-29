@@ -271,6 +271,10 @@ export const PCW_GREEN_PAPER = 0xFF0C1C0C | 0;
 export const PCW_WHITE_INK = 0xFFF0F0F0 | 0;
 export const PCW_WHITE_PAPER = 0xFF101010 | 0;
 
+/** Either paper on a flat panel, which has no tube face to look grey or green:
+ *  the panel gives its unlit pixels a shade of their own. */
+export const PCW_FLAT_PAPER = 0xFF000000 | 0;
+
 /** Selectable phosphor colours, keyed by the `pcw-phosphor` setting. */
 export const PCW_PHOSPHORS: Record<string, { ink: number; paper: number }> = {
   green: { ink: PCW_GREEN_INK, paper: PCW_GREEN_PAPER },

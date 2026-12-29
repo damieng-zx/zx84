@@ -1,9 +1,10 @@
 /**
- * Sidebar container that renders ordered panes and handles DnD drop zone.
+ * Sidebar container that renders ordered panes, and the drag-and-drop that moves
+ * panes within and between the columns (the sidebars and the centre).
  */
 
 import type { JSX } from 'solid-js';
-import { movePaneTo } from '@/ui/panes.ts';
+import { canDockIn, movePaneTo, type PaneColumn } from '@/ui/panes.ts';
 
 interface SidebarProps {
   id: string;
@@ -18,9 +19,12 @@ let draggedPaneId: string | null = null;
 const dropIndicator = document.createElement('div');
 dropIndicator.className = 'drop-indicator';
 
-export function Sidebar(props: SidebarProps) {
-  let sidebarRef!: HTMLDivElement;
-
+/**
+ * Drag-and-drop handlers for one column. Spread them on the element that should
+ * accept the drop; `container` is the element whose children are the panes, which
+ * may be smaller (the centre column takes a drop anywhere over the screen).
+ */
+export function paneDropZone(side: PaneColumn, container: () => HTMLElement) {
   function onDragStart(e: DragEvent) {
     const pane = (e.target as HTMLElement).closest('.pane') as HTMLElement;
     if (!pane) return;
@@ -54,12 +58,11 @@ export function Sidebar(props: SidebarProps) {
 
   function onDragOver(e: DragEvent) {
     e.preventDefault();
-    if (!draggedPaneId) return;
+    if (!draggedPaneId || !canDockIn(draggedPaneId, side)) return;
     e.stopPropagation();
     e.dataTransfer!.dropEffect = 'move';
 
-    const sidebar = sidebarRef;
-    if (!sidebar) return;
+    const sidebar = container();
 
     const panes = Array.from(sidebar.querySelectorAll(':scope > .pane'));
     const y = e.clientY;
@@ -81,35 +84,37 @@ export function Sidebar(props: SidebarProps) {
   }
 
   function onDragLeave(e: DragEvent) {
-    if (!sidebarRef.contains(e.relatedTarget as Node)) {
+    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) {
       dropIndicator.remove();
     }
   }
 
   function onDrop(e: DragEvent) {
+    if (!draggedPaneId || !canDockIn(draggedPaneId, side)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!draggedPaneId) return;
 
     // Figure out which pane we're inserting before
     const indicatorNext = dropIndicator.nextElementSibling;
     const beforeId = indicatorNext?.classList.contains('pane') ? indicatorNext.id : null;
 
     // Move in the signal store (Solid re-render handles DOM)
-    movePaneTo(draggedPaneId, props.side, beforeId);
+    movePaneTo(draggedPaneId, side, beforeId);
     dropIndicator.remove();
   }
+
+  return { onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop };
+}
+
+export function Sidebar(props: SidebarProps) {
+  let sidebarRef!: HTMLDivElement;
 
   return (
     <div
       id={props.id}
       class="sidebar"
       ref={sidebarRef}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
+      {...paneDropZone(props.side, () => sidebarRef)}
     >
       {props.extra}
       {props.children}

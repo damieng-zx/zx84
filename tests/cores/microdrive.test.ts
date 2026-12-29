@@ -9,9 +9,7 @@ function refChecksum(bytes: number[]): number {
 // ── ZX Microdrive checksum ───────────────────────────────────────────────
 // The IF1 microdrive checksum is the 8-bit sum of the covered bytes taken
 // modulo 255 (NOT 256). It therefore yields 0..254 and never 255 — the value
-// the Interface 1 returns for a blank/corrupt block. Verified against
-// libspectrum's `microdrive.c` DO_CHECK macro, which is a byte-wise
-// end-around-carry implementation of exactly `sum % 255`.
+// the Interface 1 returns for a blank/corrupt block.
 describe('microdriveChecksum', () => {
   it('sums small byte runs directly when below 255', () => {
     expect(microdriveChecksum(Uint8Array.of(1, 2, 3))).toBe(6);
@@ -111,117 +109,67 @@ describe('Microdrive cartridge', () => {
     md.loadMDR(raw);
     expect(md.writeProtected).toBe(true);
   });
-});
 
-// ── Transfer state machine (head stepping, GAP/SYNC, read/write) ──────────
-// Modelled on Fuse `if1.c`: a continuously-moving head, re-aligned to a block
-// sub-boundary on each restart(), streaming bytes through dataIn()/dataOut().
-const RECORD_MAX = HEAD_LEN + 512 + 1; // 528: max_bytes for the record sub-block
-
-/** A small cartridge whose every byte equals its loop offset (mod 256). */
-function rampCartridge(sectors: number): Microdrive {
-  const raw = new Uint8Array(sectors * BLOCK_LEN + 1);
-  for (let i = 0; i < sectors * BLOCK_LEN; i++) raw[i] = i & 0xff;
-  const md = new Microdrive();
-  md.loadMDR(raw);
-  return md;
-}
-
-describe('Microdrive transfer FSM', () => {
-  it('restart() at the loop start selects the 15-byte header sub-block', () => {
-    const md = rampCartridge(4);
+  it('knows its sector only while the motor runs with a cartridge in', () => {
+    const md = new Microdrive();
     md.motorOn = true;
-    md.restart();
-    expect(md.headPos % BLOCK_LEN).toBe(0);
-    expect(md.maxBytes).toBe(HEAD_LEN);
-    expect(md.transfered).toBe(0);
-  });
-
-  it('restart() mid-header advances the head to the record sub-boundary', () => {
-    const md = rampCartridge(4);
-    md.motorOn = true;
-    md.headPos = 7;            // partway through sector 0's header
-    md.restart();
-    expect(md.headPos).toBe(HEAD_LEN); // offset 15 within the sector
-    expect(md.maxBytes).toBe(RECORD_MAX);
-  });
-
-  it('restart() mid-record advances the head to the next sector header', () => {
-    const md = rampCartridge(4);
-    md.motorOn = true;
-    md.headPos = 200;          // inside sector 0's record block
-    md.restart();
-    expect(md.headPos).toBe(BLOCK_LEN); // start of sector 1
-    expect(md.maxBytes).toBe(HEAD_LEN);
-  });
-
-  it('dataIn() streams the header bytes then clamps at maxBytes', () => {
-    const md = rampCartridge(4);
-    md.motorOn = true;
-    md.restart();              // headPos 0, maxBytes 15
-    for (let i = 0; i < HEAD_LEN; i++) expect(md.dataIn()).toBe(i & 0xff);
-    expect(md.headPos).toBe(HEAD_LEN);
-    // Past maxBytes: returns the last byte read, head does not advance.
-    expect(md.dataIn()).toBe((HEAD_LEN - 1) & 0xff);
-    expect(md.headPos).toBe(HEAD_LEN);
-  });
-
-  it('a second restart() reads the record sub-block bytes', () => {
-    const md = rampCartridge(4);
-    md.motorOn = true;
-    md.restart();
-    for (let i = 0; i < HEAD_LEN; i++) md.dataIn(); // consume header → headPos 15
-    md.restart();              // now at offset 15, record phase
-    expect(md.maxBytes).toBe(RECORD_MAX);
-    expect(md.dataIn()).toBe(HEAD_LEN & 0xff); // byte at loop offset 15
-  });
-
-  it('the head wraps around at the end of the loop', () => {
-    const md = rampCartridge(2);
-    md.motorOn = true;
-    md.headPos = 2 * BLOCK_LEN - 1; // last byte of the loop
-    md.dataIn();                    // reads it, then wraps
-    expect(md.headPos).toBe(0);
-  });
-
-  it('an inactive drive contributes nothing (reads 0xFF, status 0xFF)', () => {
-    const md = rampCartridge(4);
+    expect(md.currentSector).toBe(-1);
+    md.loadMDR(new Uint8Array(3 * BLOCK_LEN));
+    expect(md.currentSector).toBe(0);
+    for (let i = 0; i <= BLOCK_LEN; i++) md.readByte();
+    expect(md.currentSector).toBe(1);
     md.motorOn = false;
-    expect(md.dataIn()).toBe(0xff);
-    expect(md.statusIn()).toBe(0xff);
+    expect(md.currentSector).toBe(-1);
   });
 
-  it('a formatted block signals block-present (GAP & SYNC low) on the first status read', () => {
-    const md = rampCartridge(4);
+  it('reads every byte of the loop in order and comes round again', () => {
+    const raw = new Uint8Array(3 * BLOCK_LEN).map((_, i) => (i * 13 + 5) & 0xff);
+    const md = new Microdrive();
+    md.loadMDR(raw);
     md.motorOn = true;
-    md.restart();
-    // Bits 1 (SYNC) and 2 (GAP) are pulled low when a formatted block is under the head.
-    expect(md.statusIn() & 0x06).toBe(0);
+    expect(raw.map(() => md.readByte())).toEqual(raw);
+    expect(md.readByte()).toBe(raw[0]);
   });
 
-  it('reflects write-protect in status bit 0 only when active', () => {
-    const md = rampCartridge(4);
-    md.writeProtected = true;
-    md.motorOn = true;
-    md.restart();
-    expect(md.statusIn() & 0x01).toBe(0); // WP pulls bit 0 low
+  it('a block of 9 zeros and FF FF is not recognised, and one of 10 is', () => {
+    // The ROM's PREAMBLE is ten 00 bytes and two FF bytes.
+    const read = (zeros: number): number => {
+      const md = new Microdrive();
+      md.loadMDR(new Uint8Array(BLOCK_LEN).fill(0x33));
+      md.motorOn = true;
+      md.setHeads(true, true);
+      for (const b of [...Array(zeros).fill(0), 0xff, 0xff, 0x77]) md.writeByte(b);
+      md.setHeads(false, false);
+      for (let i = 0; i < 528; i++) md.readByte(); // the record
+      return md.readByte();                        // the header, if it is there
+    };
+    expect(read(9)).toBe(0x33);
+    expect(read(10)).toBe(0x77);
   });
 
-  it('dataOut() recognises a preamble, marks the block formatted and stores data', () => {
-    const md = rampCartridge(4); // start from a known cartridge
-    md.modified = false;
+  it('a header only half written has a wrong checksum in the MDR file', () => {
+    const md = new Microdrive();
+    md.format('x');
     md.motorOn = true;
-    md.restart();                // headPos 0, header phase
-    // 12-byte preamble: 10 × 0x00 then 2 × 0xFF.
-    for (let i = 0; i < 10; i++) md.dataOut(0x00);
-    md.dataOut(0xff);
-    md.dataOut(0xff);
-    // Now the 15 header bytes are written to the loop starting at headPos 0.
-    for (let i = 0; i < HEAD_LEN; i++) md.dataOut(0xa0 + i);
-    expect(md.modified).toBe(true);
-    expect(md.headPos).toBe(HEAD_LEN); // head advanced past the 15 written bytes
+    md.setHeads(true, true);
+    for (const b of [...Array(10).fill(0), 0xff, 0xff, 1, 9]) md.writeByte(b);
+    md.setHeads(false, false);
     const mdr = md.toMDR();
-    expect(mdr[0]).toBe(0xa0);
-    expect(mdr[HEAD_LEN - 1]).toBe(0xa0 + HEAD_LEN - 1);
+    expect([mdr[0], mdr[1]]).toEqual([1, 9]);
+    expect(mdr[14]).not.toBe(refChecksum([...mdr.subarray(0, 14)]));
+    expect(md.modified).toBe(true);
+  });
+
+  it('eject and a new cartridge clear the modified flag', () => {
+    const md = new Microdrive();
+    md.format('x');
+    md.motorOn = true;
+    md.setHeads(true, false);
+    md.writeByte(0);
+    expect(md.modified).toBe(true);
+    md.eject();
+    expect(md.modified).toBe(false);
+    expect(md.inserted).toBe(false);
+    expect(md.readByte()).toBe(0xff);
   });
 });

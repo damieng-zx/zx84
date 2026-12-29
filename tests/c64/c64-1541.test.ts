@@ -212,16 +212,17 @@ const basic = romImage('basic-901226-01.rom');
 const kernal = romImage('kernal-901227-03.rom');
 const chargen = romImage('chargen-901225-01.rom');
 const dos = romImage('dos1541-325302-01-901229-05.rom');
+const dosII = romImage('dos1541ii-251968-03.rom');
 const haveRoms = !!(basic && kernal && chargen && dos);
 
-function withDrive(disk?: Uint8Array): C64Machine {
+function withDrive(disk?: Uint8Array, model: '1541' | '1541-II' = '1541'): C64Machine {
   const rom = new Uint8Array(0x5000);
   rom.set(basic!, 0);
   rom.set(kernal!, 0x2000);
   rom.set(chargen!, 0x4000);
   const m = new C64Machine('c64', null);
   m.loadROM(rom);
-  m.installDrive(dos!);
+  m.installDrive(model === '1541-II' ? dosII! : dos!, model);
   if (disk) d1541(m).insertDisk(parseD64(disk), false, 'test.d64');
   m.reset();
   for (let f = 0; f < 150; f++) m.tick();
@@ -398,6 +399,106 @@ describe.skipIf(!haveRoms)('C64 with a 1541 and the Commodore ROMs', () => {
     typeText(m, 'LOAD"$",8\n');
     for (let f = 0; f < 200; f++) m.tick();            // part-way through the load
     await expectExactFromFile(m, withDrive(), '.c64state', 8);
+  });
+});
+
+// ── The 1541-II ────────────────────────────────────────────────────────────
+
+describe('fitting a 1541-II', () => {
+  const view = (values: Record<string, unknown>) => ({ get: <T>(key: string, fallback: T): T => (key in values ? values[key] as T : fallback) });
+  const rom = (fill: number): Uint8Array => new Uint8Array(DRIVE_ROM_SIZE).fill(fill);
+
+  it('is a 1541 with a DOS ROM of its own, which a 1541 beside it does not share', () => {
+    const m = new C64Machine('c64', null);
+    const requests = m.prepare(view({ 'drive-models:c64': ['1541', '1541-II'] }));
+    expect(requests.map(r => r.source)).toEqual([
+      'c64/dos1541-325302-01-901229-05.rom', 'c64/dos1541ii-251968-03.rom',
+    ]);
+    expect(new Set(requests.map(r => r.cacheKey)).size, 'cached apart').toBe(2);
+    expect(m.drives.map(d => d.model)).toEqual(['1541', '1541-II']);
+    expect(m.drives[1]).toBeInstanceOf(Drive1541);
+    requests[1].apply(rom(0x22));
+    expect(m.drives.map(d => d.hasRom)).toEqual([false, true]);
+    requests[0].apply(rom(0x11));
+    expect(m.drives.map(d => d.rom[0])).toEqual([0x11, 0x22]);
+    m.destroy();
+  });
+
+  it('has a ROM socket after the others, so their stored overrides keep their places', () => {
+    const m = new C64Machine('c64', null);
+    m.fitDrives(['1541', '1581', '1571', '1541-II']);
+    expect(m.services.roms.sidewaysSlots!.map(s => `${s.index}:${s.title}`))
+      .toEqual(['0:1541 DOS', '1:1581 DOS', '2:1571 DOS', '3:1541-II DOS']);
+    m.destroy();
+  });
+
+  it('takes the 1541\'s disks, and says what it reads when given another', async () => {
+    const m = new C64Machine('c64', null);
+    m.installDrive(rom(0), '1541-II');
+    expect(await m.services.media.mount(d64WithFiles([]), 'a.d64')).toMatchObject({ ok: true, target: 'a' });
+    const wrong = await m.services.media.mount(new Uint8Array(819_200), 'b.d81');
+    expect(wrong).toMatchObject({ ok: false, needsDriveModel: { index: 0, model: '1581' } });
+    expect(wrong.message).toContain('is a 1541-II, which reads .d64 and .g64 disks');
+    const bad = await m.services.media.mount(new Uint8Array(100), 'junk.d64');
+    expect(bad.message).toContain('a 1541-II reads .d64 and .g64 disks');
+    m.destroy();
+  });
+});
+
+describe.skipIf(!haveRoms || !dosII)('C64 with a 1541-II and the Commodore ROMs', () => {
+  const disk = () => d64WithFiles([{ name: 'HELLO', data: PRINT_B_PRG }]);
+
+  it('lists a disk, then SAVEs, reads back and runs a program', { timeout: 180_000 }, () => {
+    const m = withDrive(disk(), '1541-II');
+    typeText(m, 'LOAD"$",8\n');
+    runUntil(m, loaded);
+    typeText(m, 'LIST\n');
+    for (let f = 0; f < 60; f++) m.tick();
+    expect(screen(m)).toContain('0 "DEVDISK         " 99 2A');
+    expect(screen(m)).toContain('663 BLOCKS FREE.');
+    typeText(m, 'NEW\n');
+    typeText(m, '10 PRINT "SAVED OK"\n');
+    typeText(m, 'SAVE"TEST",8\n');
+    runUntil(m, /SAVING TEST\s+READY\.\s*$/);
+    for (let f = 0; f < 100; f++) m.tick();
+    expect(exportD64(d1541(m).disk!), 'every sector still decodes').not.toBeNull();
+    typeText(m, 'NEW\n');
+    typeText(m, 'LOAD"TEST",8\n');
+    runUntil(m, loaded);
+    typeText(m, 'RUN\n');
+    for (let f = 0; f < 40; f++) m.tick();
+    expect(screen(m)).toMatch(/RUN\nSAVED OK\n/);
+  });
+
+  it('formats a disk with N:, by the write routine this ROM changed', { timeout: 400_000 }, () => {
+    const m = withDrive(undefined, '1541-II');
+    d1541(m).insertDisk(blankC64Disk('OLD', '00'), false, 'blank.d64');
+    for (let f = 0; f < 150; f++) m.tick();
+    typeText(m, 'OPEN15,8,15,"N:FRESH,42":CLOSE15\n');
+    let still = 0;
+    for (let f = 0; f < 8000 && still < 100; f++) {
+      m.tick();
+      still = m.drive!.motorOn || f < 300 ? 0 : still + 1;
+    }
+    expect(still, 'the format finished').toBeGreaterThanOrEqual(100);
+    typeText(m, 'LOAD"$",8\n');
+    runUntil(m, loaded);
+    typeText(m, 'LIST\n');
+    for (let f = 0; f < 60; f++) m.tick();
+    expect(screen(m)).toContain('0 "FRESH           " 42 2A');
+    expect(screen(m)).toContain('664 BLOCKS FREE.');
+    expect(exportD64(d1541(m).disk!), 'every track was rewritten readably').not.toBeNull();
+  });
+
+  it('restores exactly from a snapshot, which a plain 1541 refuses', { timeout: 120_000 }, async () => {
+    const m = withDrive(disk(), '1541-II');
+    typeText(m, 'LOAD"$",8\n');
+    for (let f = 0; f < 200; f++) m.tick();
+    const file = await m.services.snapshots!.save('.c64state');
+    const refused = await withDrive().services.snapshots!.apply(file, 'ii.c64state');
+    expect(refused.ok).toBe(false);
+    expect(refused.message).toContain('1541-II');
+    await expectExactFromFile(m, withDrive(undefined, '1541-II'), '.c64state', 8);
   });
 });
 

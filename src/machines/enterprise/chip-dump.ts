@@ -18,6 +18,10 @@ import { wd179xLines } from '@/debug/chips/wd179x.ts';
 import { EP_CPU_CLOCK } from './constants.ts';
 import type { DaveIntSource } from './dave.ts';
 import type { EnterpriseMachine } from './enterprise-machine.ts';
+import {
+  LATCH_CHANGE_RESET, LATCH_IN_USE, LATCH_SIDE_1, LATCH_SINGLE_DENSITY,
+  STATUS_DRQ, STATUS_INTRQ, STATUS_NOT_CHANGED, STATUS_NOT_READY,
+} from './exdos.ts';
 import { segmentName } from './services/inspect.ts';
 
 // ── Colours ────────────────────────────────────────────────────────────────
@@ -171,13 +175,37 @@ function dumpNick(m: EnterpriseMachine): string {
 
 const DRIVES = ['A', 'B', 'C', 'D'] as const;
 
+/** The card's status byte in words (exdos.ts has the bits). Bits 2-5 are not
+ *  driven, so they are left out. */
+function cardStatus(st: number): string {
+  return [
+    st & STATUS_NOT_READY ? 'drive not ready' : 'drive ready',
+    `INTRQ ${st & STATUS_INTRQ ? 'set' : 'clear'}`,
+    st & STATUS_NOT_CHANGED ? 'disk not changed' : 'disk changed',
+    `DRQ ${st & STATUS_DRQ ? 'set' : 'clear'}`,
+  ].join(', ');
+}
+
+/** The card's control latch in words. */
+function cardLatch(latch: number): string {
+  const drives = DRIVES.filter((_, u) => latch & (1 << u)).map(d => `${d}:`);
+  return [
+    drives.length === 0 ? 'no drive selected' : `${drives.join(' and ')} selected`,
+    `side ${latch & LATCH_SIDE_1 ? 1 : 0}`,
+    `${latch & LATCH_SINGLE_DENSITY ? 'single' : 'double'} density`,
+    latch & LATCH_CHANGE_RESET ? 'disk change reset on' : '',
+    latch & LATCH_IN_USE ? 'IN USE on' : '',
+  ].filter(Boolean).join(', ');
+}
+
 function dumpFdc(m: EnterpriseMachine): string {
   const card = m.exdos!;
   const st = card.peekStatus();
   return [
     ...wd179xLines(card.fdc, hx, DRIVES.slice(0, m.driveCount)),
-    `card status (18-1F) ${hx(st)}: drive ${st & 0x01 ? 'not ready' : 'ready'}, INTRQ bit ${st & 0x02 ? 'set (the WD1770 is not busy)' : 'clear (the WD1770 is busy)'}, ` +
-      `disk ${st & 0x40 ? 'not changed' : 'changed'}, DRQ ${st & 0x80 ? 'set' : 'clear'}`,
+    ...(card.waitingCommand >= 0 ? [`busy with command ${hx(card.waitingCommand)}: waiting for a disk to turn at speed`] : []),
+    `card latch (18-1F, write) ${hx(card.control)}  ${cardLatch(card.control)}`,
+    `card status (18-1F, read) ${hx(st)}  ${cardStatus(st)}`,
   ].join('\n');
 }
 
@@ -187,7 +215,7 @@ export function enterpriseChips(m: EnterpriseMachine): ChipSection[] {
     { name: 'nick', description: 'Nick (80-83): border, FIXBIAS and the line parameter table', dump: () => dumpNick(m) },
   ];
   if (m.exdos) {
-    chips.push({ name: 'fdc', description: 'The EXDOS card\'s WD1770 (10-13) and its control latch (18-1F)', dump: () => dumpFdc(m) });
+    chips.push({ name: 'fdc', description: 'The EXDOS card\'s WD1770 (10-17) and its control latch and status (18-1F)', dump: () => dumpFdc(m) });
   }
   return chips;
 }

@@ -9,8 +9,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { registry } from '@/machines/registry.ts';
-import { MODEL_LABELS, MODEL_MENU, menuLabel, menuModels } from '@/ui/panes/model-menu.ts';
+import { entryForModel, registry } from '@/machines/registry.ts';
+import { MODEL_LABELS, MODEL_LOCALES, MODEL_MENU, menuLabel, menuModels } from '@/ui/panes/model-menu.ts';
 import type { MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 
 const registered = registry.flatMap(entry => entry.models);
@@ -32,6 +32,24 @@ describe('model menu', () => {
     expect(item?.flags?.map(f => [f.locale, f.value])).toEqual([
       ['PAL', model + ':uk'], ['NTSC', model + ':us'],
     ]);
+  });
+
+  it('offers a language only where that machine has ROMs of its own for it', () => {
+    // An unregistered language quietly boots the UK ROMs under a foreign flag.
+    const uk = Object.entries(MODEL_LOCALES).flatMap(([name, locales]) => {
+      const model = name as keyof typeof MODEL_LABELS;
+      const roms = entryForModel(model).romSources;
+      return locales.filter(l => l === 'es' || l === 'fr')
+        .filter(l => roms(model, l).join() === roms(model).join())
+        .map(l => `${model}:${l}`);
+    });
+    expect(uk).toEqual([]);
+  });
+
+  it('has a Spanish 128K but no French one; a saved French choice gets the UK ROMs', () => {
+    expect(MODEL_LOCALES['zx128k']).toEqual(['es']);
+    const { romSources } = entryForModel('zx128k');
+    expect(romSources('zx128k', 'fr')).toEqual(['sinclair/128-0.rom', 'sinclair/128-1.rom']);
   });
 
   it('lists each model once', () => {
@@ -81,6 +99,7 @@ describe('model menu', () => {
       'einstein-tc01', 'einstein-256',
       'mtx500', 'mtx512', 'rs128',
       'lynx48', 'lynx96', 'lynx128',
+      'sam-coupe',
       'jupiter-ace',
       'ep64', 'ep128',
       'atmos', 'oric1',
@@ -91,6 +110,7 @@ describe('model menu', () => {
       'Einstein TC-01', 'Einstein 256',
       'Memotech MTX500', 'Memotech MTX512', 'Memotech RS128',
       'Camputers Lynx 48K', 'Camputers Lynx 96K', 'Camputers Lynx 128K',
+      'SAM Coupé',
       'Jupiter Ace',
       'Enterprise 64', 'Enterprise 128',
       'Oric Atmos', 'Oric-1',

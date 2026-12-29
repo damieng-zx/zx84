@@ -27,9 +27,8 @@ export default defineConfig(({ mode }) => ({
     },
   },
   server: {
-    // HMR disabled — saves require a manual browser refresh. The SZX snapshot
-    // saved on `beforeunload` (see saveRefreshState) makes that refresh resume the
-    // machine where it left off.
+    // With HMR off, changes require a manual refresh. Machines that support
+    // saveRefreshState take a synchronous snapshot on beforeunload.
     hmr: false,
     headers: {
       // Required for SharedArrayBuffer (AudioWorklet ring buffer)

@@ -68,6 +68,7 @@ export class Drive1571 extends Drive1541 {
   get cpuHz(): number { return this.fast ? 2_000_000 : 1_000_000; }
 
   protected override get minRomSize(): number { return DRIVE_1571_ROM_SIZE; }
+  protected override get quartersPerCycle(): number { return this.fast ? 2 : 4; }
 
   // ── The fast serial bus ─────────────────────────────────────────────────
 
@@ -103,7 +104,7 @@ export class Drive1571 extends Drive1541 {
     try {
       disk = parseC64Disk71(data);
     } catch (e) {
-      throw new Error(`a 1571 reads .d71, .d64 and .g64 disks (${e instanceof Error ? e.message : String(e)})`);
+      throw new Error(`a 1571 reads .d71, .d64 and .g64 disks; ${e instanceof Error ? e.message : String(e)}`);
     }
     this.insertDisk(disk, this.writeProtected, name, silent);
   }
@@ -209,7 +210,7 @@ export class Drive1571 extends Drive1541 {
       cia.advanceTo(cpu.tStates - this.stall);
       // At 1 MHz every cycle takes two ticks of the time base.
       if (!this.fast) { cpu.tStates += n; this.stall += n; }
-      this.advanceQuarters(this.fast ? n * 2 : n * 4);
+      this.advanceHead(n);
       this.fdcTicks += this.fast ? n : n * 2;
       if (this.fdcTicks >= FDC_TICK_CYCLES) {
         this.fdcTicks -= FDC_TICK_CYCLES;

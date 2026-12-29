@@ -9,41 +9,39 @@
  *     byte written is the interrupt mask.
  *   • Bits 3:0 = 0011 → interrupt enable word; D7 sets the enable flip-flop.
  *
- * Movement injection (drainMovement) is integration-tested via the
- * Spectrum frame loop; here we cover state and pure logic.
+ * Delivery to a running program is tested on a whole Spectrum in
+ * amx-mouse-delivery.test.ts; here we cover state and pure logic.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { AmxMouse } from '@/machines/spectrum/peripherals/amx-mouse.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { IOActivity } from '@/machines/spectrum/spectrum.ts';
 
-/**
- * Build a minimal Z80 ready to service IM 2 interrupts:
- *   • IM 2, IFF1 enabled
- *   • I=0x40 so the vector table lives at 0x4000-0x40FF
- *   • SP=0xFF00 so push16 has room
- *   • Backing 64K RAM with a vector-table entry pointing every vector at 0x8000
- *   • halted=true so drainMovement's CPU loop never tries to decode instructions
- */
-function makeCpu(): { cpu: Z80; mem: Uint8Array } {
+const FRAME_LEN = 69888;
+
+/** A Z80 with interrupts on, in IM 2: the port with vector 0x40 has its handler
+ *  at 0x8040, 0x42 at 0x8042 and so on. */
+function makeCpu(): Z80 {
   const cpu = new Z80();
   const mem = new Uint8Array(0x10000);
   cpu.read8 = (a: number) => mem[a & 0xFFFF];
   cpu.write8 = (a: number, v: number) => { mem[a & 0xFFFF] = v & 0xFF; };
-  cpu.iff1 = true;
+  for (let v = 0; v < 256; v += 2) { mem[0x4000 + v] = v; mem[0x4001 + v] = 0x80; }
+  cpu.iff1 = cpu.iff2 = true;
   cpu.im = 2;
   cpu.i = 0x40;
   cpu.sp = 0xFF00;
-  cpu.pc = 0x8000;
-  // Vector table entry at 0x4000-0x40FF all points to 0x8000 — interrupt() will
-  // read 2 bytes from i:vector regardless of which vector AMX picks.
-  for (let v = 0; v < 256; v += 2) {
-    mem[0x4000 + v] = 0x00;
-    mem[0x4001 + v] = 0x80;
-  }
-  cpu.halted = true; // critical: drainMovement won't call step() while halted
-  return { cpu, mem };
+  cpu.pc = 0xC000;
+  return cpu;
+}
+
+/** Offer a frame's first steps, all due by its end, and say where the CPU went. */
+function offer(m: AmxMouse, cpu = makeCpu(), activity = new IOActivity()): number {
+  m.beginFrame(cpu.tStates, FRAME_LEN);
+  cpu.tStates += FRAME_LEN;
+  m.service(cpu, activity);
+  return cpu.pc;
 }
 
 describe('AmxMouse — initial state', () => {
@@ -177,201 +175,101 @@ describe('AmxMouse — PIO control state machine', () => {
   });
 });
 
-describe('AmxMouse — interrupt enable word (xxxx0011, Zilog UM0081)', () => {
-  const FRAME_LEN = 69888;
-
-  function armedCpu(): Z80 {
-    const cpu = makeCpu().cpu;
-    const real = cpu.interruptWithVector.bind(cpu);
-    cpu.interruptWithVector = (v: number) => { const r = real(v); cpu.iff1 = true; return r; };
-    return cpu;
-  }
-
-  it('0x83 arms a port that was never armed, so queued movement vectors', () => {
-    // Typical driver: vector, mode word, then 0x83 (enable). No 0x87 word.
-    const m = new AmxMouse();
-    const cpu = armedCpu();
+describe('AmxMouse — interrupt enable (Zilog UM0081)', () => {
+  let m: AmxMouse;
+  beforeEach(() => {
+    m = new AmxMouse();
     m.pioControlWrite('A', 0x40);
-    m.pioControlWrite('A', 0x4F);
-    m.pioControlWrite('A', 0x83);
-    m.queueMovement(3, 0);
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    m.drainMovement(cpu, FRAME_LEN, new IOActivity());
-    expect(spy).toHaveBeenCalledTimes(3);
-    expect(spy.mock.calls[0][0]).toBe(0x40);
+    m.pioControlWrite('B', 0x42);
   });
 
-  it('0x03 disarms an armed port, and only the addressed port', () => {
-    const m = new AmxMouse();
-    const cpu = armedCpu();
+  it('both ports power up disabled: movement interrupts nothing', () => {
+    m.queueMovement(3, -2);
+    expect(offer(m)).toBe(0xC000);
+  });
+
+  it.each([
+    ['enable word', 0x83],
+    ['control word', 0x87],
+  ])('the interrupt %s arms the addressed port only', (_name, word) => {
+    m.pioControlWrite('A', word);
+    m.queueMovement(0, 1);
+    expect(offer(m)).toBe(0xC000);
+    m.queueMovement(1, 0);
+    expect(offer(m)).toBe(0x8040);
+  });
+
+  it.each([
+    ['enable word', 0x03],
+    ['control word', 0x07],
+  ])('the interrupt %s with D7=0 disarms the addressed port only', (_name, word) => {
     m.pioControlWrite('A', 0x83);
     m.pioControlWrite('B', 0x83);
-    m.pioControlWrite('A', 0x03);
-    m.queueMovement(2, 2);
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    m.drainMovement(cpu, FRAME_LEN, new IOActivity());
-    // Port A is disabled: the first X step is refused and draining stops.
-    expect(spy).not.toHaveBeenCalled();
+    m.pioControlWrite('A', word);
+    m.queueMovement(1, 1);
+    expect(offer(m)).toBe(0x8042);
   });
 
-  it('consumes no follow-up byte (the next write is a fresh vector)', () => {
-    const m = new AmxMouse();
+  it('the enable word consumes no follow-up byte (the next write is a fresh vector)', () => {
     m.pioControlWrite('B', 0x83);
     m.pioControlWrite('B', 0x60);
     expect(m.pioVectorB).toBe(0x60);
   });
 });
 
-describe('AmxMouse — drainMovement', () => {
+describe('AmxMouse — service', () => {
   let m: AmxMouse;
-  let cpu: Z80;
-  let activity: IOActivity;
-  const FRAME_LEN = 69888;
-
   beforeEach(() => {
     m = new AmxMouse();
-    cpu = makeCpu().cpu;
-    activity = new IOActivity();
-    m.pioVectorA = 0x40;
-    m.pioVectorB = 0x42;
-    // A real Z80 PIO powers up with interrupts disabled; arm both ports via
-    // an interrupt control word (D7=1 enable, D3:0=0111, no mask follow).
-    m.pioControlWrite('A', 0x87);
-    m.pioControlWrite('B', 0x87);
-    // iff1 must be re-armed between interrupts — drainMovement relies on the
-    // guest's ISR to EI before RETI. In test we just keep it true.
-    const realInterrupt = cpu.interruptWithVector.bind(cpu);
-    cpu.interruptWithVector = (v: number) => {
-      const r = realInterrupt(v);
-      cpu.iff1 = true;
-      return r;
-    };
+    for (const [port, vector] of [['A', 0x40], ['B', 0x42]] as const) {
+      m.pioControlWrite(port, vector);
+      m.pioControlWrite(port, 0x83);
+    }
   });
 
-  it('returns immediately when nothing is queued (no interrupts, no activity)', () => {
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    m.drainMovement(cpu, FRAME_LEN, activity);
-    expect(spy).not.toHaveBeenCalled();
-    expect(activity.mouseReads).toBe(0);
+  it.each([
+    ['right', 1, 0, 'dirX', 0],
+    ['left', -1, 0, 'dirX', 1],
+    ['up', 0, -1, 'dirY', 0],
+    ['down', 0, 1, 'dirY', 1],
+  ] as const)('%s: takes one step from the queue and sets its direction bit', (_name, dx, dy, bit, want) => {
+    m[bit] = 1 - want;
+    m.queueMovement(dx * 3, dy * 3);
+    const activity = new IOActivity();
+    offer(m, makeCpu(), activity);
+    expect(m[bit]).toBe(want);
+    expect([m.pendingX, m.pendingY]).toEqual([dx * 2, dy * 2]);
+    expect(activity.mouseReads).toBe(1);
   });
 
-  it('fires one interrupt per queued X step using the port-A vector', () => {
-    m.queueMovement(5, 0);
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    m.drainMovement(cpu, FRAME_LEN, activity);
-    expect(spy).toHaveBeenCalledTimes(5);
-    for (const call of spy.mock.calls) expect(call[0]).toBe(0x40);
-    expect(activity.mouseReads).toBe(5);
-  });
-
-  it('fires one interrupt per queued Y step using the port-B vector', () => {
-    m.queueMovement(0, -4);
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    m.drainMovement(cpu, FRAME_LEN, activity);
-    expect(spy).toHaveBeenCalledTimes(4);
-    for (const call of spy.mock.calls) expect(call[0]).toBe(0x42);
-    expect(activity.mouseReads).toBe(4);
-  });
-
-  it('sets dirX = 0 for positive X (right) and dirX = 1 for negative X (left)', () => {
-    m.queueMovement(3, 0);
-    m.drainMovement(cpu, FRAME_LEN, activity);
-    expect(m.dirX).toBe(0);
-
-    const cpu2 = makeCpu().cpu;
-    cpu2.interruptWithVector = (v: number) => { const r = Z80.prototype.interruptWithVector.call(cpu2, v); cpu2.iff1 = true; return r; };
-    const m2 = new AmxMouse();
-    m2.pioVectorA = 0x40;
-    m2.queueMovement(-3, 0);
-    m2.drainMovement(cpu2, FRAME_LEN, new IOActivity());
-    expect(m2.dirX).toBe(1);
-  });
-
-  it('sets dirY = 1 for positive Y (down) and dirY = 0 for negative Y (up)', () => {
-    m.queueMovement(0, 3);
-    m.drainMovement(cpu, FRAME_LEN, activity);
-    expect(m.dirY).toBe(1);
-
-    const cpu2 = makeCpu().cpu;
-    cpu2.interruptWithVector = (v: number) => { const r = Z80.prototype.interruptWithVector.call(cpu2, v); cpu2.iff1 = true; return r; };
-    const m2 = new AmxMouse();
-    m2.pioVectorB = 0x42;
-    m2.queueMovement(0, -3);
-    m2.drainMovement(cpu2, FRAME_LEN, new IOActivity());
-    expect(m2.dirY).toBe(0);
-  });
-
-  it('clears pending counters after draining', () => {
-    m.queueMovement(7, 3);
-    m.drainMovement(cpu, FRAME_LEN, activity);
+  it('keeps a step the CPU refuses, and offers it again', () => {
+    const cpu = makeCpu();
+    cpu.iff1 = false;
+    m.queueMovement(1, 0);
+    expect(offer(m, cpu)).toBe(0xC000);
+    expect(m.pendingX).toBe(1);
+    cpu.iff1 = true;
+    m.service(cpu, new IOActivity());
+    expect(cpu.pc).toBe(0x8040);
     expect(m.pendingX).toBe(0);
-    expect(m.pendingY).toBe(0);
   });
 
-  it('caps each axis at 200 steps per frame (real mouse upper bound)', () => {
-    m.queueMovement(5000, 0);
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    m.drainMovement(cpu, FRAME_LEN, activity);
-    expect(spy.mock.calls.length).toBeLessThanOrEqual(200);
-    expect(spy.mock.calls.length).toBeGreaterThan(100);
+  it('does nothing before a step is due', () => {
+    const cpu = makeCpu();
+    m.queueMovement(1, 1);
+    m.beginFrame(cpu.tStates, FRAME_LEN);
+    cpu.tStates += FRAME_LEN / 2 - 1;      // one step an axis: due half-way
+    m.service(cpu, new IOActivity());
+    expect(cpu.pc).toBe(0xC000);
+    cpu.tStates += 1;
+    m.service(cpu, new IOActivity());
+    expect(cpu.pc).toBe(0x8040);
   });
 
-  it('caps Y axis at 200 steps per frame', () => {
-    m.queueMovement(0, -5000);
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    m.drainMovement(cpu, FRAME_LEN, activity);
-    expect(spy.mock.calls.length).toBeLessThanOrEqual(200);
-    expect(spy.mock.calls.length).toBeGreaterThan(100);
-    expect(m.dirY).toBe(0); // negative Y → up
-  });
-
-  it('interleaves X and Y so both axes drain within one frame', () => {
-    m.queueMovement(4, 4);
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    m.drainMovement(cpu, FRAME_LEN, activity);
-    const aCount = spy.mock.calls.filter(c => c[0] === 0x40).length;
-    const bCount = spy.mock.calls.filter(c => c[0] === 0x42).length;
-    expect(aCount).toBe(4);
-    expect(bCount).toBe(4);
-  });
-
-  it('with interrupts never enabled (real PIO power-up state), movement updates direction but never vectors an interrupt', () => {
-    // A fresh AmxMouse (no pioControlWrite arming at all) mirrors a real Z80
-    // PIO that has just been reset: INT E/D flip-flops both clear.
-    const fresh = new AmxMouse();
-    fresh.pioVectorA = 0x40;
-    fresh.pioVectorB = 0x42;
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    fresh.queueMovement(3, -2);
-    fresh.drainMovement(cpu, FRAME_LEN, activity);
-    expect(spy).not.toHaveBeenCalled();
-    expect(fresh.dirX).toBe(0); // still updated: positive X → right
-    expect(fresh.dirY).toBe(0); // still updated: negative Y → up
-    expect(fresh.pendingX).toBe(3);
-    expect(fresh.pendingY).toBe(-2);
-  });
-
-  it('an interrupt control word with D7=0 disables interrupts again', () => {
-    m.pioControlWrite('A', 0x07); // D7=0 → disable, no mask follow
-    m.queueMovement(3, 0);
-    const spy = vi.spyOn(cpu, 'interruptWithVector');
-    m.drainMovement(cpu, FRAME_LEN, activity);
-    expect(spy).not.toHaveBeenCalled();
-    expect(m.dirX).toBe(0);
-  });
-
-  it('retains movement when the CPU rejects the interrupt', () => {
-    const fresh = new AmxMouse();
-    fresh.pioVectorA = 0x40;
-    const first = makeCpu().cpu;
-    fresh.queueMovement(1, 0);
-    fresh.drainMovement(first, FRAME_LEN, activity);
-    expect(fresh.pendingX).toBe(1);
-
-    fresh.pioControlWrite('A', 0x87);
-    const second = makeCpu().cpu;
-    fresh.drainMovement(second, FRAME_LEN, activity);
-    expect(fresh.pendingX).toBe(0);
+  it('caps the queue at 200 steps an axis', () => {
+    m.queueMovement(5000, -5000);
+    m.beginFrame(0, FRAME_LEN);
+    expect([m.pendingX, m.pendingY]).toEqual([200, -200]);
   });
 });
 
@@ -383,6 +281,8 @@ describe('AmxMouse — reset', () => {
     m.dirX = 1; m.dirY = 1;
     m.pioVectorA = 0x42; m.pioVectorB = 0x22;
     m.queueMovement(50, -50);
+    m.pioControlWrite('A', 0x83);
+    offer(m);                     // port A's handler is running
     m.pioControlWrite('A', 0xCF); // park in await_io
 
     m.reset();
@@ -398,5 +298,11 @@ describe('AmxMouse — reset', () => {
     // Post-reset the state machine is back to 'normal' — a vector write lands.
     m.pioControlWrite('A', 0x40);
     expect(m.pioVectorA).toBe(0x40);
+
+    // Interrupts are off again, and no handler is thought to be running.
+    m.queueMovement(1, 0);
+    expect(offer(m)).toBe(0xC000);
+    m.pioControlWrite('A', 0x83);
+    expect(offer(m)).toBe(0x8040);
   });
 });

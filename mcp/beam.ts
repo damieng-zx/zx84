@@ -142,7 +142,9 @@ export function beamHeader(spec: Machine, log: BeamLog, opts: { relDisplay: bool
       'boundary, so cycles after a WSYNC run about 9 later than the Altirra manual / hardware; DMA cycles are ' +
       'interpolated.');
   }
-  if (spec.services.debug.cpuFamily === 'm6502') {
+  if (info?.accessNote) {
+    lines.push(info.accessNote);
+  } else if (spec.services.debug.cpuFamily === 'm6502') {
     lines.push('6502 accesses: opcode and operand fetches, loads, stores and read-modify-write reads are stamped on ' +
       'their own cycle of the instruction; stack, vector and interrupt-entry accesses on its last.');
   } else if (spec.services.debug.cpuFamily === 'm6809') {

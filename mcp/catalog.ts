@@ -67,12 +67,19 @@ export async function loadCatalog(refresh = false): Promise<RawCatalog> {
   return cached;
 }
 
+/** Distribution-denied entries have no file, so they are returned only when nothing
+ *  playable shares the title. */
+function preferPlayable<T extends { denied: number | boolean }>(games: T[]): T[] {
+  const playable = games.filter(game => !game.denied);
+  return playable.length > 0 ? playable : games;
+}
+
 /** Resolve every catalog entry whose title matches `title` exactly (case-
  *  insensitive). ZXDB can hold several entries under one title, hence an array. */
 export async function findGames(title: string, refresh = false): Promise<Game[]> {
   const cat = await loadCatalog(refresh);
   const want = title.trim().toLowerCase();
-  return cat.games.filter(g => g.t.toLowerCase() === want).map(g => resolveGame(g, cat));
+  return preferPlayable(cat.games.filter(g => g.t.toLowerCase() === want).map(g => resolveGame(g, cat)));
 }
 
 /** Up to `limit` titles containing `query` (case-insensitive), for "did you
@@ -123,9 +130,9 @@ export async function findZx8xGames(title: string, model: Zx8xModel, refresh = f
   const catalog = await loadZx8xCatalog(refresh);
   const want = title.trim().toLowerCase();
   const numericModel = model === 'zx80' ? 80 : 81;
-  return catalog.games
+  return preferPlayable(catalog.games
     .filter(game => game.m === numericModel && game.t.toLowerCase() === want)
-    .map(game => resolveZx8xGame(game, catalog));
+    .map(game => resolveZx8xGame(game, catalog)));
 }
 
 export async function suggestZx8xTitles(query: string, model: Zx8xModel, limit = 15): Promise<string[]> {

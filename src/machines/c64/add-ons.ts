@@ -10,6 +10,6 @@ import type { PeripheralInfo } from '@/machines/machine.ts';
 export const C64_ADD_ONS: readonly PeripheralInfo[] = [
   {
     id: 'drive', label: 'Disk drive', category: 'storage', setting: 'c64-drive', fit: 'rebuild',
-    title: 'Plug a disk drive (device 8) into the serial bus: a 1541, 1571 or 1581, chosen in the Drives pane',
+    title: 'Plug a disk drive (device 8) into the serial bus: a 1541, 1541-II, 1571 or 1581, chosen in the Drives pane',
   },
 ];

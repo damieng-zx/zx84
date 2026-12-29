@@ -18,6 +18,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { BaseMachine } from '@/machines/base-machine.ts';
+import type { MachineDescriptor } from '@/machines/machine.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 
@@ -50,6 +51,8 @@ class MockScriptProcessor {
 }
 
 class MockWorkletNode {
+  posted: any[] = [];
+  port = { postMessage: (m: any) => { this.posted.push(m); } };
   static lastOptions: any = null;
   connectedTo: unknown[] = [];
   disconnectCount = 0;
@@ -174,7 +177,7 @@ describe('Audio.init — worklet path', () => {
     await a.init();
     expect(MockWorkletNode.lastOptions.processorOptions.size).toBe(RING_SIZE);
     expect(MockWorkletNode.lastOptions.processorOptions.buf).toBe(ring(a).buffer);
-    expect(MockWorkletNode.lastOptions.outputChannelCount).toEqual([2]);
+    expect(MockWorkletNode.lastOptions.outputChannelCount).toEqual([2, 16]);
   });
 
   it('falls back to ScriptProcessorNode if AudioWorkletNode construction throws', async () => {
@@ -225,6 +228,106 @@ describe('Audio.init — worklet path', () => {
   });
 });
 
+describe('Audio.output — the analyzer tap point', () => {
+  it('is the node feeding the volume control, on either path, and null once destroyed', async () => {
+    for (const fallback of [false, true]) {
+      workletNodeShouldThrow = fallback;
+      const a = await freshAudio();
+      expect(a.output).toBeNull();
+      await a.init();
+      const source = a.output as unknown as { connectedTo: unknown[] };
+      expect(source).toBeInstanceOf(fallback ? MockScriptProcessor : MockWorkletNode);
+      expect(source.connectedTo).toEqual([currentCtx!.gains[0]]);
+      a.destroy();
+      expect(a.output).toBeNull();
+    }
+  });
+});
+
+describe('Audio.openChannels — separate channels beside the mix', () => {
+  /** The worklet's own processor, built from the source the page gives it. */
+  async function withProcessor() {
+    let source: Blob | null = null;
+    (URL as any).createObjectURL = (b: Blob) => { source = b; return 'blob:fake'; };
+    const a = await freshAudio();
+    await a.init();
+    let Processor: any = null;
+    const text = await source!.text();
+    new Function('AudioWorkletProcessor', 'registerProcessor', text)(
+      class { port = { onmessage: null }; }, (_: string, c: any) => { Processor = c; });
+    const processor = new Processor({ processorOptions: MockWorkletNode.lastOptions.processorOptions });
+    const node = a.output as any;
+    const deliver = () => { for (const data of node.posted.splice(0)) processor.port.onmessage({ data }); };
+    const play = () => {
+      const outputs = [2, 16].map(n => Array.from({ length: n }, () => new Float32Array(128)));
+      processor.process([], outputs);
+      return outputs;
+    };
+    return { a, node, deliver, play };
+  }
+
+  it('plays each channel in step with the mix, across the ring\'s end', async () => {
+    const { a, deliver, play } = await withProcessor();
+    a.openChannels(3);
+    deliver();
+    for (let block = 0; block < 70; block++) {        // 8960 samples: past the 8192-slot end
+      for (let i = 0; i < 128; i++) {
+        const v = block * 128 + i;
+        a.pushSample(v, -v, new Float32Array([v + 0.25, v + 0.5, v + 0.75]));
+      }
+      const [mix, channels] = play();
+      for (let i = 0; i < 128; i += 127) {
+        const v = block * 128 + i;
+        expect([mix[0][i], mix[1][i], channels[0][i], channels[1][i], channels[2][i], channels[3][i]])
+          .toEqual([v, -v, v + 0.25, v + 0.5, v + 0.75, 0]);
+      }
+    }
+  });
+
+  it('is silent where the ring runs dry', async () => {
+    const { a, deliver, play } = await withProcessor();
+    a.openChannels(1);
+    deliver();
+    for (let i = 0; i < 5; i++) a.pushSample(1, 1, new Float32Array([1]));
+    const [, channels] = play();
+    expect([...channels[0].slice(3, 8)]).toEqual([1, 1, 0, 0, 0]);
+  });
+
+  it('keeps no channels, and shares no memory, until asked', async () => {
+    const { a, node, play } = await withProcessor();
+    a.pushSample(1, 1);
+    expect(node.posted).toEqual([]);
+    expect(play()[1].every(c => c.every(v => v === 0))).toBe(true);
+  });
+
+  it('remembers channels opened before the output exists', async () => {
+    const a = await freshAudio();
+    a.openChannels(4);
+    await a.init();
+    expect((a.output as any).posted.at(-1).count).toBe(4);
+  });
+
+  it('closes them again', async () => {
+    const { a, node, deliver, play } = await withProcessor();
+    a.openChannels(1);
+    deliver();
+    a.openChannels(0);
+    expect(node.posted.at(-1).count).toBe(0);
+    deliver();
+    a.pushSample(1, 1);
+    expect(play()[1][0][0]).toBe(0);
+  });
+
+  it('plays the mix alone on the fallback node', async () => {
+    workletNodeShouldThrow = true;
+    const a = await freshAudio();
+    await a.init();
+    a.openChannels(2);
+    a.pushSample(0.5, 0.5, new Float32Array([1, 1]));
+    expect(a.bufferedSamples()).toBe(1);
+  });
+});
+
 describe('Audio.init — ScriptProcessor fallback (no SharedArrayBuffer)', () => {
   it('uses fallback when SharedArrayBuffer is unavailable', async () => {
     (globalThis as any).__sabBackup = (globalThis as any).SharedArrayBuffer;
@@ -267,6 +370,7 @@ class PacedAudioMachine extends BaseMachine {
   mixer = new AudioMixer(3_500_000);
   display = null;
   frames = 0;
+  descriptor = {} as MachineDescriptor;
   protected audioChip = { setSampleRate() {} };
   protected framePixels() { return new Uint8Array(0); }
   protected inTurbo() { return false; }

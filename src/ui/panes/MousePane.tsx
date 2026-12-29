@@ -7,6 +7,7 @@ export function MousePane() {
   const [captured, setCaptured] = createSignal<MouseMode>(null);
   const [hint, setHint] = createSignal('');
   let activeMode: MouseMode = null;
+  let pending: MouseMode = null;
 
   function onMouseMove(e: MouseEvent) {
     if (!activeMode) return;
@@ -16,7 +17,13 @@ export function MousePane() {
   }
 
   function onMouseDown(e: MouseEvent) {
-    if (activeMode) setMouseButton(e.button, true, activeMode);
+    if (!activeMode) return;
+    e.preventDefault(); // Middle click belongs to the guest, including on Firefox.
+    setMouseButton(e.button, true, activeMode);
+  }
+
+  function onContextMenu(e: MouseEvent) {
+    e.preventDefault();
   }
 
   function onMouseUp(e: MouseEvent) {
@@ -30,39 +37,53 @@ export function MousePane() {
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mousedown', onMouseDown);
     document.addEventListener('mouseup', onMouseUp);
+    document.addEventListener('contextmenu', onContextMenu);
   }
 
   function deactivate() {
     document.removeEventListener('mousemove', onMouseMove);
     document.removeEventListener('mousedown', onMouseDown);
     document.removeEventListener('mouseup', onMouseUp);
+    document.removeEventListener('contextmenu', onContextMenu);
     activeMode = null;
     setMouseMode(null);
     setCaptured(null);
   }
 
   function onPointerLockChange() {
-    if (!document.pointerLockElement) deactivate();
+    if (pending && document.pointerLockElement?.id === 'screen') {
+      setHint('');
+      activate(pending);
+      pending = null;
+    } else if (activeMode && !document.pointerLockElement) deactivate();
+  }
+
+  function onPointerLockError() {
+    if (!pending) return;
+    pending = null;
+    setHint('Click again — browser needs a moment after ESC');
   }
 
   document.addEventListener('pointerlockchange', onPointerLockChange);
+  document.addEventListener('pointerlockerror', onPointerLockError);
   onCleanup(() => {
+    pending = null;
+    document.removeEventListener('pointerlockerror', onPointerLockError);
     document.removeEventListener('pointerlockchange', onPointerLockChange);
     deactivate();
   });
 
   function capture(mode: MouseMode) {
     const canvas = document.getElementById('screen') as HTMLCanvasElement | null;
-    if (!canvas) return;
-    const result = canvas.requestPointerLock() as unknown as Promise<void> | void;
-    if (result && typeof (result as Promise<void>).then === 'function') {
-      (result as Promise<void>).then(() => { setHint(''); activate(mode); }).catch(() => {
-        setHint('Click again — browser needs a moment after ESC');
-      });
-    } else {
-      // Fallback for browsers where requestPointerLock doesn't return a promise
-      activate(mode);
+    if (!canvas || pending) return;
+    if (!canvas.requestPointerLock) {
+      setHint('This browser does not support mouse capture');
+      return;
     }
+    // Firefox can return void. Only intercept clicks once the browser
+    // confirms the lock through pointerlockchange.
+    pending = mode;
+    canvas.requestPointerLock()?.catch(onPointerLockError);
   }
 
   return (

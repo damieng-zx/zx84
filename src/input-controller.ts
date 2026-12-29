@@ -158,7 +158,7 @@ function isBindingAlreadyUsed(binding: GamepadBinding, config: Partial<GamepadCo
 
 export class InputController {
   private gamepadPrevState: Array<Record<string, boolean>> = [{}, {}];
-  private gamepadDetected: boolean[] = [false, false];
+  private gamepadMode: (string | null)[] = [null, null];
   /** Last analogue position sent per player and axis (0 = centred). */
   private analogPrev: Array<{ x: number; y: number }> = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
 
@@ -198,10 +198,11 @@ export class InputController {
     for (let p = 0; p < 2; p++) {
       const mapMode = joyMapSelectors[p]();
       const keyMap = KEY_MAP_FOR_MODE[mapMode];
-      if (!keyMap || joySelectors[p]() === 'none') continue;
+      // Fixed ports have no interface selector. Ignore its saved value.
+      if (!keyMap || (joySelectors[p]() === 'none' && !machine.descriptor?.ui.fixedJoystick)) continue;
       const joyDir = keyMap[e.code];
       if (joyDir) {
-        joyPressForType(joyDir, pressed, joySelectors[p](), p);
+        joyPressForType(joyDir, pressed, joySelectors[p](), p, e.code);
         setDpadHighlight(p, joyDir, pressed);
         handled = true;
       }
@@ -247,24 +248,25 @@ export class InputController {
     const svc = machine?.services?.input;
     if (!svc) return;
     svc.releaseAll();
-    // Release any gamepad-driven joystick directions still tracked as held.
-    // Zeroing prev state alone is not enough: the press was forwarded to the
-    // Spectrum's joystick/keyboard, and only a matching release will clear
-    // those bits — otherwise a button held at blur time becomes a stuck press.
-    const joySelectors = [joyP1, joyP2];
-    for (let p = 0; p < 2; p++) {
-      const prev = this.gamepadPrevState[p];
-      const mode = joySelectors[p]();
-      for (const dir of BINDING_DIRS) {
-        if (prev[dir]) {
-          joyPressForType(dir, false, mode, p);
-          setDpadHighlight(p, dir, false);
-          prev[dir] = false;
-        }
-      }
-      this.centreAnalog(p);
-    }
+    for (let p = 0; p < 2; p++) this.releaseGamepad(p);
   };
+
+  // Release through the same interface that received the press, even when
+  // the pad has disappeared or the user has changed the mapping.
+  private releaseGamepad(p: number): void {
+    const mode = this.gamepadMode[p];
+    if (mode === null) return;
+    const prev = this.gamepadPrevState[p];
+    for (const dir of BINDING_DIRS) {
+      if (prev[dir]) {
+        joyPressForType(dir, false, mode, p, 'gamepad');
+        setDpadHighlight(p, dir, false);
+        prev[dir] = false;
+      }
+    }
+    this.centreAnalog(p);
+    this.gamepadMode[p] = null;
+  }
 
   // ── Gamepad configuration ─────────────────────────────────────────────
 
@@ -384,33 +386,19 @@ export class InputController {
     for (let p = 0; p < 2; p++) {
       const gp = gamepads[p] ?? null;
 
-      if (gp && !this.gamepadDetected[p]) {
-        this.gamepadDetected[p] = true;
-      } else if (!gp && this.gamepadDetected[p]) {
-        this.gamepadDetected[p] = false;
-      }
-      if (!gp) continue;
-
-      const mapValue = joyMapSelectors[p]();
-      if (mapValue !== 'gamepad') continue;
-
-      const config = (p === 0 ? gamepadConfigP1 : gamepadConfigP2)();
-      if (!config) continue;
-
-      const prev = this.gamepadPrevState[p];
-      const mode = joySelectors[p]();
-
-      if (mode === 'none') {
-        for (const dir of BINDING_DIRS) {
-          if (prev[dir]) {
-            joyPressForType(dir, false, mode, p);
-            setDpadHighlight(p, dir, false);
-            prev[dir] = false;
-          }
-        }
-        this.centreAnalog(p);
+      if (!gp || joyMapSelectors[p]() !== 'gamepad') {
+        this.releaseGamepad(p);
         continue;
       }
+      const config = (p === 0 ? gamepadConfigP1 : gamepadConfigP2)();
+      const mode = joySelectors[p]();
+      if (!config || (mode === 'none' && !machine.descriptor?.ui.fixedJoystick)) {
+        this.releaseGamepad(p);
+        continue;
+      }
+      if (mode !== this.gamepadMode[p]) this.releaseGamepad(p);
+      this.gamepadMode[p] = mode;
+      const prev = this.gamepadPrevState[p];
 
       const dirs: Record<string, boolean> = {
         up: isBindingActive(gp, config.up, config.deadzone),
@@ -436,7 +424,7 @@ export class InputController {
 
       for (const dir of BINDING_DIRS) {
         if (dir in dirs && dirs[dir] !== (prev[dir] ?? false)) {
-          joyPressForType(dir, dirs[dir], mode, p);
+          joyPressForType(dir, dirs[dir], mode, p, 'gamepad');
           setDpadHighlight(p, dir, dirs[dir]);
           prev[dir] = dirs[dir];
         }

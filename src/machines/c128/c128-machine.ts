@@ -18,63 +18,39 @@
  * while the Z80 runs, its T-states (two to a phi2 cycle) advance it.
  */
 
-import { M6502 } from '@/cores/m6502.ts';
 import { Z80 } from '@/cores/z80.ts';
-import { Mos6526 } from '@/cores/mos6526.ts';
-import { Mos6581 } from '@/cores/mos6581.ts';
-import {
-  EV_SPRITE_DMA, EV_SPRITE_MCB, EV_VC, VicII,
-} from '@/cores/vic-ii.ts';
-import { Audio } from '@/audio.ts';
-import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
-import { m6502ReturnAddress, z80ReturnAddress, type BeamInfo, type BeamPos } from '@/debug/beam-log.ts';
-import { accessTime, baseCycles, instructionLength, isReadModifyWrite } from '@/debug/m6502/bus-cycles.ts';
+import { m6502ReturnAddress, z80ReturnAddress, type BeamInfo } from '@/debug/beam-log.ts';
+import { baseCycles, instructionLength, isReadModifyWrite } from '@/debug/m6502/bus-cycles.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
-import { C128Trace } from './trace.ts';
-import { busByte, layOut } from './fast-clock.ts';
-import { CbmDatasette } from '@/machines/shared/cbm/datasette.ts';
-import type { TapeDeck } from '@/media/tape/tap.ts';
-import type { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
-import type { C64Program } from '@/media/tape/t64.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
-import { VIC_PALETTE } from '@/machines/shared/cbm/vic-ii-board.ts';
-import { CbmSerialBus, IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
-import {
-  normalizeDriveModels, type CbmDriveModel, type CbmDriveUnit,
-} from '@/machines/shared/cbm/drive/drive-unit.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
-  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, SettingsView,
+  AuxRomRequest, BorderMode, Machine, MachineDescriptor, SettingsView,
 } from '@/machines/machine.ts';
-import type { C128Model } from './models.ts';
-import { C128Memory } from './memory.ts';
 import { parseCrt, type C64Cartridge } from '@/machines/shared/cbm/cartridge.ts';
+import type { CbmDriveModel } from '@/machines/shared/cbm/drive/drive-unit.ts';
+import { C64_BASIC, type CbmBasicLayout } from '@/machines/shared/cbm/program-start.ts';
+import { VicIIMachineBase } from '@/machines/shared/cbm/vic-ii-machine.ts';
+import type { C64Program } from '@/media/tape/t64.ts';
+import type { C64OcrResult } from '@/ocr/c64.ts';
+import { C128_ROM_CHIP_SIZES, type C128Model } from './models.ts';
+import { C128Trace } from './trace.ts';
+import { busByte, layOut } from './fast-clock.ts';
+import { C128Memory } from './memory.ts';
 import { C128FunctionRom } from './function-rom.ts';
 import { C128Keyboard } from './keyboard.ts';
 import { Vdc, VDC_RAM_16K, VDC_RAM_64K } from './vdc.ts';
-import { c128ScreenText, vdcScreenText } from './screen-text.ts';
+import { vdcScreenText } from './screen-text.ts';
 import {
   renderVdc, vdcGeometry, VDC_FRAME_HEIGHT, VDC_FRAME_WIDTH, VDC_PIXEL_ASPECT_X, VDC_PALETTE,
 } from './vdc-display.ts';
 import { vdcOcrGrid } from './vdc-ocr.ts';
-import { c64OcrGrid, type C64OcrResult } from '@/ocr/c64.ts';
-import {
-  C128_ACTIVE_HEIGHT, C128_ACTIVE_WIDTH, C128_BORDER_LEFT, C128_CHARGEN_128_OFFSET,
-  C128_SCREEN_WIDTH, c128Timing, type C128Timing,
-} from './constants.ts';
-import { C128_ROM_CHIP_SIZES } from './models.ts';
+import { C128_CHARGEN_128_OFFSET, C128_SCREEN_WIDTH } from './constants.ts';
 import { c128Descriptor } from './descriptor.ts';
 import { c128Chips } from './chip-dump.ts';
 import { createC128Services, type C128Services } from './services/index.ts';
-
-/** Indices into the line's events (see `lineEvents`), in the order they fall. */
-const EVT_VC = 0;
-const EVT_SPRITE_MCB = 1;
-const EVT_SPRITE_DMA = 2;
-const EVT_LINE_END = 3;
 
 /** The Z80 runs at two T-states to the 8502's phi2 cycle. */
 const Z80_TSTATES_PER_CYCLE = 2;
@@ -85,126 +61,37 @@ const CPU_RESET_CYCLES = 7;
  *  choice (`auto`), or one of them whatever the key says. */
 export type C128DisplayMode = 'auto' | '40' | '80';
 
-/** Joystick directions as CIA port bits (active low on the port). */
-const JOY_BITS: Readonly<Record<string, number>> = {
-  up: 0x01, down: 0x02, left: 0x04, right: 0x08, fire: 0x10,
-};
+/** What goes on the expansion port: a 64 cartridge (the 64's boards; the BIOS
+ *  starts the machine in C64 mode for it) or a 128 function ROM (the MMU maps it
+ *  as the external function ROM). */
+export type C128CartridgeItem = C64Cartridge | C128FunctionRom;
 
-/** Frames after a reset by which BASIC is ready, in either mode. */
-const BOOT_FRAMES = 260;
 /** Frames the C= key is held for a start in C64 mode (the BIOS reads it at once). */
 const C64_KEY_HOLD_FRAMES = 30;
-/** Serial bus writes in a frame that mean a file is moving (a byte is dozens). */
-const IEC_BUSY_WRITES = 8;
 
-/** Where BASIC keeps its pointers and its keyboard queue, and where a program
- *  starts, in C128 mode (BASIC 7.0, program text at $1C01 in RAM block 0) and
- *  in C64 mode (BASIC V2 at $0801). */
-interface BasicLayout {
-  readonly txttab: number;
-  readonly vartab: number;
-  readonly arytab: number;
-  readonly strend: number;
-  readonly keyBuf: number;
-  readonly keyCount: number;
-  readonly start: number;
-}
-const BASIC7: BasicLayout = {
-  txttab: 0x2D, vartab: 0x2F, arytab: 0x31, strend: 0x33, keyBuf: 0x034A, keyCount: 0xD0, start: 0x1C01,
-};
-const BASIC2: BasicLayout = {
-  txttab: 0x2B, vartab: 0x2D, arytab: 0x2F, strend: 0x31, keyBuf: 0x0277, keyCount: 0xC6, start: 0x0801,
+/** BASIC 7.0 (C128 mode), program text at $1C01 in RAM block 0. C64 mode has
+ *  the 64's own BASIC V2. */
+const C128_BASIC: CbmBasicLayout = {
+  txttab: 0x2D, vartab: 0x2F, arytab: 0x31, strend: 0x33, keyBuf: 0x034A, keyCount: 0xD0, starts: [0x1C01],
 };
 
-export class C128Machine extends M6502MachineBase implements Machine {
+export class C128Machine extends VicIIMachineBase<C128Memory, C128Keyboard, C128CartridgeItem> implements Machine {
   readonly kind = 'c128' as const;
   readonly model: C128Model = 'c128';
-  host: MachineHost | null = null;
   readonly services: C128Services;
 
-  readonly cpu = new M6502();
   readonly z80 = new Z80();
-  readonly memory = new C128Memory();
-  readonly vic: VicII;
-  /** PAL or NTSC: the clock, the line and frame, the visible lines. */
-  readonly timing: C128Timing;
-  readonly sid: Mos6581;
-  readonly cia1 = new Mos6526();
-  readonly cia2 = new Mos6526();
   readonly vdc = new Vdc();
-  readonly keyboard = new C128Keyboard();
   /** The character ROM's 128-mode glyph set (the VDC's font comes from it), for reading text off the VDC by shape. */
   private readonly vdcGlyphs = this.memory.chargen.subarray(C128_CHARGEN_128_OFFSET, C128_CHARGEN_128_OFFSET + 0x1000);
-  /** The Datasette's tape, played through the shared pulse deck. */
-  get tape(): TapeDeck { return this.datasette.tape; }
-  /** Edges of the cassette write line since the last reset (what SAVE wrote). */
-  get tapeRecorder(): PulseRecorder { return this.datasette.recorder; }
-  /** The serial bus and the disk drives on it. CIA 2 port A drives the bus as
-   *  on the 64 (ATN, CLK and DATA out on bits 3-5), and CIA 1's shift register
-   *  is the fast serial port, which the MMU's mode register bit 3 points out
-   *  or in. The 128's own drive is a 1571. */
-  readonly iec = new CbmSerialBus(() => {
-    const driven = this.cia2.drivenA;
-    return ((driven & 0x08) ? IEC_ATN : 0) | ((driven & 0x10) ? IEC_CLK : 0) | ((driven & 0x20) ? IEC_DATA : 0);
-  });
-  /** The disk drives on the serial bus, device 8 first; none while unplugged. */
-  get drives(): readonly CbmDriveUnit[] { return this.iec.drives; }
-  /** The first drive (device 8), or null when none is fitted. */
-  get drive(): CbmDriveUnit | null { return this.iec.drive; }
-  /** The drives set up, one model each: what the next build fits. */
-  get driveModels(): readonly CbmDriveModel[] { return this.iec.driveModels; }
-  /** The model of the first drive in that setup. */
-  get driveModel(): CbmDriveModel { return this.iec.driveModel; }
-
-  /** The shared Commodore Datasette: the deck and the whole transport state
-   *  machine. This board supplies the cassette lines and the counters. */
-  readonly datasette: CbmDatasette;
-
-  readonly mixer: AudioMixer;
-  readonly audio = new Audio();
-  display: IScreenRenderer | null;
-  private readonly _pixels: Uint8Array;
   private readonly vdcPixels32 = new Uint32Array(VDC_FRAME_WIDTH * VDC_FRAME_HEIGHT);
   private readonly vdcPixels = new Uint8Array(this.vdcPixels32.buffer);
   private displayMode: C128DisplayMode = 'auto';
   /** Which chip's frame the canvas was last told about. */
   private announced80 = false;
   private borderMode: BorderMode = 2;
-
-  readonly activity = { kbdReads: 0, sidWrites: 0, tapeEdges: 0, joyReads: 0 };
-
-  /** Joystick bits held (active high here), port 1 and port 2. */
-  private joy1 = 0;
-  private joy2 = 0;
-
-  /** The 1351 mouse: the control port it is plugged into (0 = none), its two
-   *  6-bit position counters (what the SID's POT lines read) and its buttons
-   *  (bit 0 left, bit 1 right). */
-  private mousePort: 0 | 1 | 2 = 0;
-  private mouseX = 0;
-  private mouseY = 0;
-  private mouseButtons = 0;
-
-  // Tape transport: the shared Commodore Datasette (above) owns the deck and
-  // the transport state machine; this board supplies the lines and counters.
-  /** CIA 1 interrupt-flag reads this frame (the tape-turbo signal), taken
-   *  by the datasette at each frame's end. */
-  private icrReads = 0;
-  /** Writes to the serial bus this frame: a drive sending or taking a file. */
-  private iecWrites = 0;
-
-  /** A program waiting for BASIC to be ready before it is put in memory. */
-  private pendingProgram: { prog: C64Program; run: boolean } | null = null;
-  private framesSinceReset = 0;
   /** Frames left of C= held for a start in C64 mode. */
   private c64KeyFrames = 0;
-
-  /** A state without its disks (the browser-refresh copy) was restored: the
-   *  shell then puts the persisted disk back, which must not look like a disk
-   *  change to the drive. Cleared by any reset. */
-  refreshResumed = false;
-
-  get tapeTurboActive(): boolean { return this.datasette.turboActive; }
 
   /** VIC-IIe registers $D02F (the keyboard lines it selects, bits 0-2) and
    *  $D030 (bit 0 is the 2 MHz mode). */
@@ -239,58 +126,9 @@ export class C128Machine extends M6502MachineBase implements Machine {
   /** The 8502 has run since power-on: a later hand-over resumes it rather than resetting it. */
   private cpu8502Started = false;
   private irqLine = false;
-  // NMI is edge-triggered from the wired-OR of CIA 2 and RESTORE.
-  private nmiLevel = false;
-
-  // Frame-in-progress state (carried over a stop).
-  private fLine = 0;
-  private fEvent = 0;
-  private lineLive = false;
-  private lastInsnStart = 0;
-  private insnStart = 0;
-  private insnOp = -1;
-  private insnRmw = false;
-  private rmwAddr = -1;
-  private rmwValue = 0;
-  private audioLastT = 0;
-
-  /** The line cycles at which the frame loop hands over to the VIC-II, in order. */
-  private readonly lineEvents: readonly number[];
 
   constructor(display: IScreenRenderer | null = null, ntsc = false) {
-    super();
-    this.display = display;
-    this.timing = c128Timing(ntsc);
-    this.sid = new Mos6581(this.timing.clockHz);
-    this.mixer = new AudioMixer(this.timing.clockHz);
-    this.datasette = new CbmDatasette({
-      motor: () => this.memory.motorOn,
-      cassetteWrite: () => this.memory.cassetteWrite,
-      read: (level) => {
-        if (level === 0) { this.cia1.flag(); this.activity.tapeEdges++; }
-      },
-      takePolls: () => {
-        const polls = this.memory.portReads;
-        this.memory.portReads = 0;
-        return polls;
-      },
-      takeFlagReads: () => {
-        const reads = this.icrReads;
-        this.icrReads = 0;
-        return reads;
-      },
-      transportChanged: () => {
-        this.memory.cassetteSense = this.tapeSense;
-        this.memory.pinsChanged();
-      },
-      releaseTurbo: () => { this.sid.flush(); this.mixer.reset(); },
-      pressedPlay: () => this.setStatus('PLAY pressed on the Datasette'),
-    }, this.timing.clockHz);
-    this.lineEvents = [EV_VC, EV_SPRITE_MCB, EV_SPRITE_DMA, this.timing.lineEndCycle, this.timing.cyclesPerLine];
-    this.vic = new VicII(this.memory, this.timing, VIC_PALETTE);
-    this._pixels = new Uint8Array(this.vic.pixels.buffer);
-    this.mixer.beeperGain = 1;
-    this.mixer.psgGain = 1;
+    super(display, ntsc, new C128Memory(), new C128Keyboard());
 
     this.cpu.onInterrupt = (vector) => this.noteInterrupt(this.cpu.pc, vector === 0xFFFA);
     // The Z80's interrupts (it has the IRQ only) go in the same log.
@@ -338,29 +176,13 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.services = createC128Services(this);
   }
 
-  // ── Disk drives ──────────────────────────────────────────────────────────
-
-  /** Fit these drives, device 8 first (see `CbmSerialBus.fitDrives`). */
-  fitDrives(models: readonly CbmDriveModel[]): void { this.iec.fitDrives(models); }
-
-  /** Put the DOS ROM in every drive of that model. */
-  installDriveRom(model: CbmDriveModel, rom: Uint8Array): void { this.iec.installDriveRom(model, rom); }
-
-  /** Fit a drive running the DOS in `rom`, or take every drive off the bus
-   *  (null); see `CbmSerialBus.installDrive`. The default is a 1571. */
-  installDrive(rom: Uint8Array | null, model: CbmDriveModel = '1571'): void {
-    this.iec.installDrive(rom, model);
-  }
-
-  /** Bring the drives up to the machine's cycle `t`. */
-  private syncDrive(t: number): void { this.iec.syncTo(t, this.timing.clockHz); }
-
   // ── Wiring ───────────────────────────────────────────────────────────────
 
   /** The cycle a register access of the instruction in progress lands on. */
-  private accessT(addr: number, write: boolean): number {
+  protected override accessT(addr: number, write: boolean): number {
     if (!this.running8502) return this.cpu.tStates;
-    const t = accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false);
+    // As if its cycles were 1 MHz ones, then halved when they are not.
+    const t = super.accessT(addr, write);
     return this.fastNow ? this.insnStart + ((t - this.insnStart) >> 1) : t;
   }
 
@@ -371,64 +193,33 @@ export class C128Machine extends M6502MachineBase implements Machine {
     if (!this.fastNow || !this.running8502) return;
     const cycle = this.insnOp < 0
       ? 1
-      : accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false) - this.insnStart + 1;
+      : super.accessT(addr, write) - this.insnStart + 1;
     this.fastIoCycles.push(cycle);
-    if (!write && this.insnRmw) this.fastIoCycles.push(cycle + 1);
+    if (!write && this.insnRmw && !this.extraRead) this.fastIoCycles.push(cycle + 1);
   }
+
+  /** The keyboard has three more lines than the 64's: the ones $D02F selects. */
+  protected override rowsFor(columns: number): number { return this.keyboard.rowsForLines(columns, this.kbdLines); }
 
   private wireIo(): void {
     const { memory, vic, sid, cia1, cia2, keyboard, vdc } = this;
     const mmu = memory.mmu;
 
-    // CIA 1: port A drives the keyboard columns, port B reads the rows (and
-    // the extra lines $D02F selects are part of the columns).
-    cia1.portAIn = (driven) => {
-      const joy = this.joyBits(2);
-      if (joy !== 0) this.activity.joyReads++;
-      return driven & ~joy & keyboard.columnsFor(cia1.drivenB & ~this.joyBits(1));
-    };
-    cia1.portBIn = (driven) => {
-      this.activity.kbdReads++;
-      return driven & ~this.joyBits(1)
-        & keyboard.rowsForLines(cia1.drivenA & ~this.joyBits(2), this.kbdLines);
-    };
-    // The paddle lines of the control port CIA 1 port A bits 6-7 select
-    // (bit 6 port 1, bit 7 port 2) go to the SID; a 1351 answers on its own.
-    sid.potRead = (axis) => {
-      const sel = cia1.drivenA & 0xC0;
-      const selected = sel === 0x40 ? 1 : sel === 0x80 ? 2 : 0;
-      if (this.mousePort === 0 || selected !== this.mousePort) return 0xFF;
-      return ((axis === 0 ? this.mouseX : this.mouseY) & 0x3F) << 1;
-    };
-    // CIA 2 port A: VIC bank (bits 0-1), the serial bus outputs through
-    // inverters (ATN 3, CLK 4, DATA 5) and inputs (CLK 6, DATA 7). A line is
-    // low while the machine or any drive pulls it.
-    cia2.portAIn = (driven) => {
-      const clkLow = (driven & 0x10) !== 0 || this.iec.clkLow;
-      const dataLow = (driven & 0x20) !== 0 || this.iec.dataLow;
-      return (driven & 0x3F) | (clkLow ? 0 : 0x40) | (dataLow ? 0 : 0x80);
-    };
-    cia2.onPortWrite = (port) => {
-      if (port !== 0) return;
-      const bank = (~cia2.drivenA) & 3;
-      if ((bank << 14) !== memory.vicBase) {
-        vic.drawTo(this.cpu.tStates);
-        memory.setVicBank(bank);
-      }
-    };
-    memory.setVicBank((~cia2.drivenA) & 3);
-
     // The 40/80 key is read through the MMU's mode register.
     mmu.displayKeyUp = !keyboard.display80;
 
+    // Where nothing answers a read the CPU gets what the VIC-IIe left on the
+    // data bus.
+    const openBus = (addr: number): number => vic.phi1(this.accessT(addr, false));
     const ioRead = (addr: number): number => {
       switch ((addr >> 8) & 0x0F) {
         case 0x0: case 0x1: case 0x2: case 0x3: {
           const r = addr & 0x3F;
           if (r === 0x2F) return 0xF8 | this.kbdLines;
           if (r === 0x30) return 0xFC | this.vicClockReg;
-          if (r === 0x1E || r === 0x1F) vic.drawTo(this.accessT(addr, false));
-          return vic.read(addr);
+          const t = this.accessT(addr, false);
+          if (r === 0x1E || r === 0x1F) vic.drawTo(t);
+          return vic.read(addr, t);
         }
         case 0x4:
           sid.advanceTo(this.accessT(addr, false));
@@ -441,26 +232,36 @@ export class C128Machine extends M6502MachineBase implements Machine {
         case 0x6:
           return vdc.read(addr & 1);
         case 0x8: case 0x9: case 0xA: case 0xB:
-          return (memory.colorRead(addr) & 0x0F) | (vic.read(0x12) & 0xF0);
+          return (memory.colorRead(addr) & 0x0F) | (openBus(addr) & 0xF0);
         case 0xC: {
           const t = this.accessT(addr, false);
           cia1.advanceTo(t);
-          if ((addr & 0x0F) === 0x0D) this.icrReads++;
+          if ((addr & 0x0F) === 0x0D) this.flagReads++;
           // The fast serial port's bits arrive from the drive as it runs.
-          if (this.iec.fitted && ((addr & 0x0F) === 0x0C || (addr & 0x0F) === 0x0D)) this.syncDrive(t);
+          if (this.iec.fitted && ((addr & 0x0F) === 0x0C || (addr & 0x0F) === 0x0D)) this.syncDrives(t);
           return cia1.read(addr);
         }
         case 0xD: {
           const t = this.accessT(addr, false);
           cia2.advanceTo(t);
-          if (this.iec.fitted && (addr & 0x0F) === 0) this.syncDrive(t);
+          if (this.iec.fitted && (addr & 0x0F) === 0) this.syncDrives(t);
           return cia2.read(addr);
         }
         // The expansion port's two I/O areas, where a 64 cartridge keeps its registers.
-        case 0xE: return mmu.c64Mode ? (memory.cart ? memory.cart.io1Read(addr) : 0xFF) : (memory.extRom ? memory.extRom.ioRead(addr) : 0xFF);
-        case 0xF: return mmu.c64Mode ? (memory.cart ? memory.cart.io2Read(addr) : 0xFF) : (memory.extRom ? memory.extRom.ioRead(addr) : 0xFF);
+        case 0xE: return mmu.c64Mode ? (memory.cart ? memory.cart.io1Read(addr, openBus(addr)) : openBus(addr)) : (memory.extRom ? memory.extRom.ioRead(addr) : openBus(addr));
+        case 0xF: return mmu.c64Mode ? (memory.cart ? memory.cart.io2Read(addr, openBus(addr)) : openBus(addr)) : (memory.extRom ? memory.extRom.ioRead(addr) : openBus(addr));
         default: return 0xFF;
       }
+    };
+    // The extra read of an indexed instruction reaches the chips like any
+    // other: STA $DD00,X on the interrupt control register reads it, and so
+    // clears it, before the write.
+    this.cpu.onExtraRead = (addr) => {
+      if ((addr >> 12) !== 0xD || !memory.ioIn) return;
+      this.extraRead = true;
+      this.noteFastIo(addr, false);
+      ioRead(addr);
+      this.extraRead = false;
     };
     memory.ioRead = (addr) => {
       this.noteFastIo(addr, false);
@@ -497,7 +298,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
         case 0x4:
           sid.advanceTo(t);
           sid.write(addr, value);
-          this.activity.sidWrites++;
+          this.activity.soundWrites++;
           break;
         case 0x5:
           if (!mmu.c64Mode) mmu.write(addr & 0xFF, value);
@@ -513,14 +314,14 @@ export class C128Machine extends M6502MachineBase implements Machine {
           // The shift register and its control: the drive's end must be as
           // far on as ours when a byte is sent or the direction changes.
           const fast = this.iec.fitted && ((addr & 0x0F) === 0x0C || (addr & 0x0F) === 0x0E);
-          if (fast) this.syncDrive(t);
+          if (fast) this.syncDrives(t);
           cia1.write(addr, value);
           break;
         }
         case 0xD: {
           cia2.advanceTo(t);
           const bus = this.iec.fitted && ((addr & 0x0F) === 0 || (addr & 0x0F) === 2);
-          if (bus) { this.syncDrive(t); this.iecWrites++; }
+          if (bus) { this.iec.syncToWrite(t, this.timing.clockHz); this.iecWrites++; }
           cia2.write(addr, value);
           if (bus) this.iec.update();
           break;
@@ -539,22 +340,9 @@ export class C128Machine extends M6502MachineBase implements Machine {
       if (this.running8502 && this.insnRmw && addr === this.rmwAddr) ioWrite(addr, this.rmwValue, t - 1);
       ioWrite(addr, value, t);
     };
-    memory.onPortChange = () => this.portChanged();
-  }
-
-  /** The 8502 port changed: follow the motor and the write line. */
-  private portChanged(): void {
-    this.datasette.portsChanged(this.cpu.tStates);
   }
 
   // ── Reset ────────────────────────────────────────────────────────────────
-
-  reset(): void {
-    this.stop();
-    this.resetHardware();
-    this.resetFrameCount();
-    this.setStatus('Reset');
-  }
 
   /**
    * Install the system ROM as the ROM host serves it: the six images end to
@@ -586,143 +374,36 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.memory.loadRoms(basicLo, basicHi, kernal, chargen, basic64, kernal64);
   }
 
-  // ── Cartridge ────────────────────────────────────────────────────────────
-
-  /** What is on the expansion port: a 64 cartridge (the 64's boards; the BIOS
-   *  starts the machine in C64 mode for it) or a 128 function ROM (the MMU
-   *  maps it as the external function ROM), or null. */
-  get cartridge(): C64Cartridge | C128FunctionRom | null { return this.memory.cart ?? this.memory.extRom; }
-
-  /** Take whatever is on the port off, and fit `cart` or `rom` (or neither). */
-  setCartridge(cart: C64Cartridge | null, rom: C128FunctionRom | null = null): void {
-    this.memory.extRom = rom;
-    this.memory.setCartridge(cart, () => this.cpu.tStates);
-    if (cart === null && rom === null) this.cartridgeFile = '';
-  }
-
-  /** The file the cartridge came from, for the ROM pane ('' when it came
-   *  with a snapshot). */
-  cartridgeFile = '';
-
-  /** Change what is on the expansion port the way a person must: with the
-   *  power off, so the machine starts over with it. */
-  swapCartridge(change: () => void): void {
-    const wasActive = this.running || this.starting;
-    this.stop();
-    change();
-    this.reset();
-    if (wasActive) void this.start();
-  }
-
-  /** Plug a cartridge in (a 64 board or a 128 function ROM) and start over with it. */
-  mountCartridge(cart: C64Cartridge | C128FunctionRom, file: string): void {
-    this.swapCartridge(() => {
-      if (cart instanceof C128FunctionRom) this.setCartridge(null, cart);
-      else this.setCartridge(cart);
-      this.cartridgeFile = file;
-    });
-    this.setStatus(`Cartridge: ${file || cart.name}`);
-  }
-
-  /** Take the cartridge out and start over without it. */
-  ejectCartridge(): void {
-    this.swapCartridge(() => this.setCartridge(null));
-    this.setStatus('Cartridge ejected');
-  }
-
   /** The machine is in C64 mode (the MMU's mode register bit 6). */
   get c64Mode(): boolean { return this.memory.mmu.c64Mode; }
 
   /** Power on: the Z80 is the CPU, with the MMU cleared, and starts at $0000. */
-  private resetHardware(): void {
+  protected resetHardware(): void {
     this.memory.reset();
     this.vdc.reset();
-    this.vic.reset();
-    this.sid.reset();
-    this.cia1.reset();
-    this.cia2.reset();
-    this.memory.setVicBank((~this.cia2.drivenA) & 3);
-    this.keyboard.reset();
     this.kbdLines = 0x07;
     this.vicClockReg = 0;
-    this.fastNow = false;
-    this.fastIoCycles.length = 0;
-    this.fastCarry = 0;
+    this.settleClock();
     this.z80Half = 0;
-    this.joy1 = this.joy2 = 0;
+    this.resetChips();
     this.memory.capsLockDown = this.keyboard.capsLock;
-    this.memory.cassetteSense = this.tapeSense;
-    this.memory.pinsChanged();
     this.memory.mmu.displayKeyUp = !this.keyboard.display80;
     this.cpu.reset();
-    this.z80.reset();
+    this.z80.powerOn();
     // The cartridge starts over with the clock it keeps time by.
     this.memory.resetCartridge();
-    this.iec.reset();
-    this.datasette.reset(this.cpu.tStates);
-    this.framesSinceReset = 0;
-    this.pendingProgram = null;
     this.c64KeyFrames = 0;
-    this.refreshResumed = false;
     this.running8502 = false;
     this.cpu8502Started = false;
     this.irqLine = false;
-    this.nmiLevel = false;
-    this.midFrame = false;
-    this.fLine = 0;
-    this.fEvent = 0;
-    this.lineLive = false;
-    this.clearInterrupts();
-    this.syncChipClocks();
-    this.mixer.reset();
-    this.audio.reset();
-    this.needsDisplay = true;
+    this.resetShared();
   }
 
-  /** The chips' own clocks follow the CPU's (it restarts at 0 on reset). */
-  private syncChipClocks(): void {
-    const t = this.cpu.tStates;
-    this.cia1.now = t;
-    this.cia2.now = t;
-    this.sid.now = t;
-    this.sid.flush();
-    this.datasette.syncClock(t);
-    this.audioLastT = t;
-  }
-
-  // ── Datasette ────────────────────────────────────────────────────────────
-
-  /** A button is down on the deck. A mounted tape has PLAY down until the
-   *  user stops it; an empty deck stands for a blank cassette with RECORD and
-   *  PLAY down, so SAVE goes straight to the recorder (and LOAD searches, as
-   *  it would on a blank tape). */
-  private get tapeSense(): boolean { return !this.tape.loaded || this.tape.playing; }
-
-  /** The tape was mounted, ejected, played or stopped: PLAY follows it, and
-   *  the deck runs only while the motor is on. */
-  tapeTransportChanged(): void {
-    this.memory.cassetteSense = this.tapeSense;
-    this.memory.pinsChanged();
-    this.datasette.transportChanged(this.cpu.tStates);
-  }
-
-  /** Mounting a tape leaves PLAY up (with it down the KERNAL would run the
-   *  motor at the READY prompt and wind the tape on); PLAY goes down by
-   *  itself the first time software sits waiting for it. */
-  armAutoPlay(): void { this.datasette.armAutoPlay(); }
-
-  /** Turbo while the KERNAL (or a loader) is reading the tape — the motor
-   *  is on and the deck is moving — or saving to the empty deck, or a disk is
-   *  busy. */
-  private updateTapeTurbo(): void {
-    // A disk is busy while a motor runs and either the controller moves bytes
-    // or the serial bus is carrying them (a 1581 reads a sector in a blink and
-    // then spends the best part of a second sending it).
-    let diskBusy = false;
-    const busy = this.iecWrites >= IEC_BUSY_WRITES;
-    this.iecWrites = 0;
-    for (const d of this.drives) if ((d.takeActivity() > 0 || busy) && d.motorOn) diskBusy = true;
-    this.datasette.updateTurbo(diskBusy);
+  /** No fast instruction is part-way through. */
+  private settleClock(): void {
+    this.fastNow = false;
+    this.fastIoCycles.length = 0;
+    this.fastCarry = 0;
   }
 
   /** The MMU's mode register handed the bus to the other CPU. Each carries on
@@ -742,6 +423,26 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.cpu.setIRQ(this.irqLine);
   }
 
+  // ── Cartridge ────────────────────────────────────────────────────────────
+
+  get cartridge(): C128CartridgeItem | null { return this.memory.cart ?? this.memory.extRom; }
+
+  /** Take whatever is on the port off, and fit `item` (or nothing). */
+  setCartridge(item: C128CartridgeItem | null): void {
+    const rom = item instanceof C128FunctionRom ? item : null;
+    this.memory.extRom = rom;
+    this.memory.setCartridge(item instanceof C128FunctionRom ? null : item, () => this.cpu.tStates);
+    if (item === null) this.cartridgeFile = '';
+  }
+
+  // ── Datasette ────────────────────────────────────────────────────────────
+
+  /** The sense line is an input of the 8502's port, which the map follows. */
+  protected override tapeSenseChanged(): void {
+    super.tapeSenseChanged();
+    this.memory.pinsChanged();
+  }
+
   // ── Frame ────────────────────────────────────────────────────────────────
 
   /** Whether the canvas is showing the VDC (80 columns) rather than the VIC-IIe.
@@ -750,16 +451,10 @@ export class C128Machine extends M6502MachineBase implements Machine {
     return this.displayMode === 'auto' ? this.keyboard.display80 && !this.c64Mode : this.displayMode === '80';
   }
 
-  get pixels(): Uint8Array { return this.showing80 ? this.vdcPixels : this._pixels; }
+  get pixels(): Uint8Array { return this.showing80 ? this.vdcPixels : this.vicPixels; }
   get frameWidth(): number { return this.showing80 ? VDC_FRAME_WIDTH : C128_SCREEN_WIDTH; }
   get frameHeight(): number { return this.showing80 ? VDC_FRAME_HEIGHT : this.timing.screenHeight; }
-  get tStatesPerFrame(): number { return this.timing.cyclesPerFrame; }
-  get cpuClockHz(): number { return this.timing.clockHz; }
-  protected override get frameHz(): number { return this.timing.clockHz / this.timing.cyclesPerFrame; }
-
-  protected get audioChip(): Mos6581 { return this.sid; }
-  protected framePixels(): Uint8Array { return this.pixels; }
-  protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
+  protected override get drawnInMappedColors(): boolean { return !this.showing80; }
   protected override interruptEntryPending(): boolean {
     if (this.running8502) return this.cpu.interruptPending();
     return this.irqLine && this.z80.iff1 && !this.z80.eiDelay;
@@ -770,66 +465,12 @@ export class C128Machine extends M6502MachineBase implements Machine {
   /** Which CPU is running: the 8502 once the BIOS has handed over. */
   get cpuIs8502(): boolean { return this.running8502; }
 
-  protected runFrame(): void {
-    const skipAudio = this.speedMultiplier !== 1 || this.datasette.turboActive;
-    this.sid.audible = !skipAudio;
-    if (!this.openFrame(this.timing.cyclesPerFrame)) {
-      this.activity.kbdReads = 0;
-      this.activity.sidWrites = 0;
-      this.activity.tapeEdges = 0;
-      this.activity.joyReads = 0;
-      this.fLine = 0;
-      this.fEvent = 0;
-      this.lineLive = false;
-    }
-    this.memWatchHit = null;
-    const vic = this.vic;
+  protected override lineStarted(line: number): void { this.vdc.setBeam(line / this.timing.linesPerFrame); }
 
-    const events = this.lineEvents;
-    for (; this.fLine < this.timing.linesPerFrame; this.fLine++) {
-      const lineStart = this.frameStartT + this.fLine * this.timing.cyclesPerLine;
-      if (!this.lineLive) {
-        this.lineLive = true;
-        this.fEvent = 0;
-        vic.startLine(this.fLine, lineStart);
-        this.vdc.setBeam(this.fLine / this.timing.linesPerFrame);
-        this.updateInterrupts();
-      }
-      for (; this.fEvent < events.length; this.fEvent++) {
-        const at = events[this.fEvent];
-        if (!this.runCpuTo(lineStart + at)) {
-          this.midFrame = true;
-          this.needsDisplay = true;
-          return;
-        }
-        switch (this.fEvent) {
-          case EVT_VC: vic.loadCounters(); break;
-          case EVT_SPRITE_MCB: vic.spriteRowAdvance(); break;
-          case EVT_SPRITE_DMA:
-            vic.spriteDmaCheck();
-            this.cpu.tStates += vic.stretch(this.lastInsnStart, this.cpu.tStates, false);
-            break;
-          case EVT_LINE_END: vic.endOfLineFetches(); break;
-          default: vic.endLine(); break;
-        }
-        this.updateInterrupts();
-      }
-      this.lineLive = false;
-      if (!skipAudio) this.pumpAudio();
-    }
-
-    this.cia1.todTick();
-    this.cia2.todTick();
-    this.framesSinceReset++;
+  protected override fieldEnded(): void {
     if (this.c64KeyFrames > 0 && --this.c64KeyFrames === 0) this.keyboard.setKey('cbm', false);
-    if (this.pendingProgram && this.basicReady()) this.applyPendingProgram();
-    if (skipAudio) { this.audioLastT = this.cpu.tStates; this.sid.advanceTo(this.cpu.tStates); }
-    this.syncDrive(this.cpu.tStates);
     this.vdc.tickFrame();
     this.drawVdc();
-    this.datasette.checkAutoPlay(this.cpu.tStates);
-    this.updateTapeTurbo();
-    this.needsDisplay = true;
   }
 
   /** Draw the VDC's frame when the canvas shows it, and tell the canvas when
@@ -845,19 +486,8 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.onScreenChange?.();
   }
 
-  /** Feed the SID's samples to the mixer up to now. */
-  private pumpAudio(): void {
-    const now = this.cpu.tStates;
-    this.sid.advanceTo(now);
-    const elapsed = now - this.audioLastT;
-    this.audioLastT = now;
-    if (elapsed <= 0) return;
-    this.mixer.accumulateLevel(this.datasette.audioLevel(), elapsed);
-    this.mixer.generateSamples(this.audio, this.sid, true);
-  }
-
   /** Run the CPU in charge to cycle `target`. False when a stop left it part-way. */
-  private runCpuTo(target: number): boolean {
+  protected runCpuTo(target: number): boolean {
     const cpu = this.cpu;
     const vic = this.vic;
     while (cpu.tStates < target) {
@@ -958,21 +588,19 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.afterStep();
   }
 
-  /** After each instruction: the tape, the CIAs and the interrupt lines. */
-  private afterStep(): void {
-    const now = this.cpu.tStates;
-    this.datasette.step(now);
-    this.cia1.advanceTo(now);
-    this.cia2.advanceTo(now);
-    this.updateInterrupts();
+  /** The poll comes half as long before the end of a 2 MHz instruction. */
+  protected override missedPoll(at: number): boolean {
+    return at > this.insnEnd - (this.fastNow ? this.cpu.pollLead / 2 : this.cpu.pollLead);
   }
 
-  private updateInterrupts(): void {
-    this.irqLine = this.cia1.irq || this.vic.irq;
-    const nmi = this.cia2.irq || this.keyboard.restore;
+  protected override updateInterrupts(): void {
+    const { cpu, cia1, cia2, vic } = this;
+    this.irqLine = cia1.irq || vic.irq;
+    const nmi = cia2.irq || this.keyboard.seenRestore;
     if (this.running8502) {
-      this.cpu.setIRQ(this.irqLine);
-      if (nmi && !this.nmiLevel) this.cpu.nmi();
+      cpu.setIRQ(this.irqLine, this.irqLine && !cpu.irqLine
+        && this.missedPoll(Math.min(cia1.irq ? cia1.irqAt : Infinity, vic.irq ? vic.irqAt : Infinity)));
+      if (nmi && !this.nmiLevel) cpu.nmi(cia2.irq && this.missedPoll(cia2.irqAt));
     }
     // The Z80 has no NMI: the line is not connected to it.
     this.nmiLevel = nmi;
@@ -1003,102 +631,31 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.needsDisplay = true;
   }
 
-  /** A joystick direction or fire on control port 1 or 2. */
-  joystickPress(dir: string, pressed: boolean, port: 1 | 2): void {
-    const bit = JOY_BITS[dir];
-    if (!bit) return;
-    if (port === 1) this.joy1 = pressed ? this.joy1 | bit : this.joy1 & ~bit;
-    else this.joy2 = pressed ? this.joy2 | bit : this.joy2 & ~bit;
-  }
-
-  releaseJoysticks(): void { this.joy1 = this.joy2 = 0; }
-
-  /** The bits a port reads as held: its joystick, and a mouse's buttons (the
-   *  left is the fire button, the right reads as up). */
-  private joyBits(port: 1 | 2): number {
-    const joy = port === 1 ? this.joy1 : this.joy2;
-    if (this.mousePort !== port || this.mouseButtons === 0) return joy;
-    return joy | ((this.mouseButtons & 1) !== 0 ? 0x10 : 0) | ((this.mouseButtons & 2) !== 0 ? 0x01 : 0);
-  }
-
-  // ── 1351 mouse ───────────────────────────────────────────────────────────
-
-  /** Plug the mouse into a control port, or take it out (0). */
-  setMousePort(port: 0 | 1 | 2): void {
-    this.mousePort = port;
-    if (port === 0) this.mouseButtons = 0;
-  }
-
-  /** Move the mouse: the counters the POT lines read count the motion, 6 bits
-   *  wrapping, and the driver works out the difference between two reads.
-   *  `dy` is screen-down, as the host reports it; the 1351 counts up. */
-  moveMouse(dx: number, dy: number): void {
-    // A driver reads about once a frame and cannot tell more than half a turn
-    // of the counter from a move the other way: a flick is cut to that.
-    const cut = (v: number) => Math.max(-31, Math.min(31, Math.round(v)));
-    this.mouseX = (this.mouseX + cut(dx)) & 0x3F;
-    this.mouseY = (this.mouseY - cut(dy)) & 0x3F;
-  }
-
-  setMouseButton(index: number, pressed: boolean): void {
-    const bit = index === 0 ? 1 : index === 2 ? 2 : 0;
-    if (bit === 0) return;
-    this.mouseButtons = pressed ? this.mouseButtons | bit : this.mouseButtons & ~bit;
-  }
-
   // ── Programs (.prg / .t64) ───────────────────────────────────────────────
 
+  protected readonly bootFrames = 260;
+  protected get basicLayout(): CbmBasicLayout { return this.c64Mode ? C64_BASIC : C128_BASIC; }
+  protected override get programMode(): string { return this.c64Mode ? ' (C64 mode)' : ' (C128 mode)'; }
+
   /**
-   * Start a program the way LOAD and RUN would on a freshly switched-on 128:
-   * the machine is reset (so whatever was running cannot be overwritten
-   * under it) and the program goes into memory once BASIC is at READY. A
-   * program at the start of BASIC gets BASIC's pointers set and, with `run`,
-   * RUN typed for it. A BASIC program says which machine it is for by where it
-   * starts: $1C01 is BASIC 7.0's (C128 mode), $0801 the 64's, for which the
-   * machine starts in C64 mode, as it does with C= held. Machine code stays in
-   * the mode the machine is in. Safe while running: it only touches the
-   * hardware between frames.
+   * A BASIC program says which machine it is for by where it starts: $1C01 is
+   * BASIC 7.0's (C128 mode), $0801 the 64's, for which the machine starts in C64
+   * mode, as it does with C= held. Machine code stays in the mode the machine is
+   * in.
    */
-  injectProgram(prog: C64Program, run: boolean): void {
-    const want64 = prog.start === BASIC2.start ? true : prog.start === BASIC7.start ? false : this.c64Mode;
-    this.resetHardware();
-    if (want64) {
-      this.keyboard.setKey('cbm', true);
-      this.c64KeyFrames = C64_KEY_HOLD_FRAMES;
-    }
-    this.pendingProgram = { prog, run };
+  override injectProgram(prog: C64Program, run: boolean): void {
+    const want64 = C64_BASIC.starts.includes(prog.start)
+      || (!C128_BASIC.starts.includes(prog.start) && this.c64Mode);
+    super.injectProgram(prog, run);
+    if (!want64) return;
+    this.keyboard.setKey('cbm', true);
+    this.syncInput();
+    this.c64KeyFrames = C64_KEY_HOLD_FRAMES;
   }
 
   /** BASIC is ready once the 8502 has had the time to finish starting. */
-  private basicReady(): boolean {
-    return this.running8502 && this.framesSinceReset >= BOOT_FRAMES;
-  }
-
-  private applyPendingProgram(): void {
-    const pending = this.pendingProgram;
-    if (!pending) return;
-    this.pendingProgram = null;
-    const { prog, run } = pending;
-    const layout = this.c64Mode ? BASIC2 : BASIC7;
-    const mode = this.c64Mode ? 'C64 mode' : 'C128 mode';
-    const ram = this.memory.ram;
-    const end = Math.min(0x10000, prog.start + prog.data.length);
-    ram.set(prog.data.subarray(0, end - prog.start), prog.start);
-    const isBasic = prog.start === (ram[layout.txttab] | (ram[layout.txttab + 1] << 8)) || prog.start === layout.start;
-    if (isBasic) {
-      for (const ptr of [layout.vartab, layout.arytab, layout.strend]) {
-        ram[ptr] = end & 0xFF;
-        ram[ptr + 1] = end >> 8;
-      }
-      if (run) {
-        const keys = [0x52, 0x55, 0x4E, 0x0D];   // R U N <return>
-        ram.set(keys, layout.keyBuf);
-        ram[layout.keyCount] = keys.length;
-      }
-      this.setStatus(`Loaded "${prog.name}" (${mode})${run ? ' — RUN' : ''}`);
-    } else {
-      this.setStatus(`Loaded "${prog.name}" at $${prog.start.toString(16).toUpperCase()} (${mode}) — start it with SYS`);
-    }
+  protected override basicReady(): boolean {
+    return this.running8502 && this.framesSinceReset >= this.bootFrames;
   }
 
   // ── Settings and options ─────────────────────────────────────────────────
@@ -1107,56 +664,35 @@ export class C128Machine extends M6502MachineBase implements Machine {
     return c128Descriptor(this.model, this.timing.ntsc ? 'us' : 'uk', this.showing80);
   }
 
-  attachHost(host: MachineHost): void { this.host = host; }
-
-  applySettings(view: SettingsView): void {
-    this.audio.setVolume(view.get('volume', 70) / 100);
-    this.datasette.tapeTurbo = view.get('tape-turbo-load', true);
-    this.datasette.tapeSoundEnabled = view.get('tape-sound', true);
-    this.sid.setModel(view.get<string>('c64-sid', '6581') === '8580' ? '8580' : '6581');
-    this.drives.forEach((d, i) => { d.writeProtected = view.get('write-protect-' + 'abcd'[i], false); });
+  override applySettings(view: SettingsView): void {
+    super.applySettings(view);
     const mode = view.get<string>('c128-display', 'auto');
     this.setDisplayMode(mode === '40' || mode === '80' ? mode : 'auto');
   }
 
-  /** The VDC's RAM and the drives are fitted with the power off: size the one
-   *  and fit the others, and list the DOS ROMs they need (fetched before the
-   *  machine starts). */
-  prepare(view: SettingsView): AuxRomRequest[] {
+  /** The 128's own drive is a 1571. */
+  protected override get defaultDrives(): readonly CbmDriveModel[] { return ['1571']; }
+
+  /** The VDC's RAM is sized with the power off, as the drives are fitted. */
+  override prepare(view: SettingsView): AuxRomRequest[] {
     this.vdc.setRamBytes(view.get<string>('c128-vdc-ram', '16k') === '64k' ? VDC_RAM_64K : VDC_RAM_16K);
     const chip = view.get<string>('c128-vdc-chip', 'r8');
     this.vdc.version = chip === 'r7a' ? 0 : chip === '8568' ? 2 : 1;
-    const models = normalizeDriveModels(view.get<unknown>('drive-models:c128', null) ?? ['1571']);
-    this.iec.driveModels = models;
-    if (!view.get('c128-drive', true)) {
-      this.iec.unplug();
-      return [];
-    }
-    this.iec.fitDrives(models);
-    return this.iec.romRequests('c64-dos');
+    return super.prepare(view);
   }
 
-  /** The border is fully rendered; the setting crops it: Normal shows it
-   *  all, Small half, None just the display window. Both frames are cropped
-   *  to the borders their descriptor reports, which is what the TEXT overlay
-   *  measures from, so the overlay stays on the characters whatever the setting. */
+  /** Both frames are cropped to the borders their descriptor reports, which is
+   *  what the TEXT overlay measures from, so the overlay stays on the
+   *  characters whatever the setting. */
   setBorderSize(mode: BorderMode): void {
     this.borderMode = mode;
     this.applyViewport();
   }
 
-  private applyViewport(): void {
-    if (!this.display) return;
-    const frac = this.borderMode === 2 ? 1 : this.borderMode === 1 ? 0.5 : 0;
-    const { width, height, borderLeft, borderTop } = this.descriptor.screen;
-    const cropX = Math.round(borderLeft * (1 - frac));
-    const cropY = Math.round(borderTop * (1 - frac));
-    this.display.setViewport(cropX, cropY, width - cropX * 2, height - cropY * 2);
-  }
+  private applyViewport(): void { this.cropBorder(this.borderMode, this.descriptor.screen); }
 
   // ── Beam / debug ─────────────────────────────────────────────────────────
 
-  beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: this.timing.cyclesPerLine,
@@ -1208,72 +744,48 @@ export class C128Machine extends M6502MachineBase implements Machine {
 
   /** The text screen the canvas shows, as text: 80 columns from the VDC's
    *  RAM, or 40 from the VIC-IIe's matrix. */
-  ocrScreenForMcp(_mode?: string): string {
-    return this.showing80 ? vdcScreenText(this.vdc, this.vdcGlyphs) : c128ScreenText(this.memory, this.vic.regs);
+  override ocrScreenForMcp(mode?: string): string {
+    return this.showing80 ? vdcScreenText(this.vdc, this.vdcGlyphs) : super.ocrScreenForMcp(mode);
   }
 
   // ── TEXT overlay ─────────────────────────────────────────────────────────
 
-  /** Styled OCR (text, coloured HTML, match mask) for the chip on screen. */
-  ocrScreenStyled(): C64OcrResult {
-    return this.showing80 ? vdcOcrGrid(this.vdc, this.vdcGlyphs) : this.vicOcrGrid();
-  }
-
-  /** The VIC-IIe's 40×25 grid, read the way the 64's is. `c64OcrGrid` takes
-   *  the character ROM as the *reference* to match the glyphs the chip fetches,
-   *  so it gets the 4K set the VIC-IIe is copying from: the 128's own (the
-   *  second half of the character ROM) in C128 mode, the 64's in 64 mode. */
-  private vicOcrGrid(): C64OcrResult {
-    const mem = this.memory;
-    const from = this.c64Mode ? 0x0000 : C128_CHARGEN_128_OFFSET;
-    return c64OcrGrid({
-      regs: this.vic.regs,
-      chargen: mem.chargen.subarray(from, from + 0x1000),
-      palette: VIC_PALETTE,
-      vicRead: a => mem.vicRead(a),
-      colour: i => mem.colorRam[i],
-    });
-  }
-
   /**
-   * Where the text sits in the frame buffer, in buffer pixels. The 40-column
-   * screen is the 320×200 window moved by the scroll registers, as on the 64;
-   * the 80-column one is the VDC's own grid, which the register-derived
-   * geometry places and sizes.
+   * Styled OCR (text, coloured HTML, match mask) for the chip on screen. The
+   * VIC-IIe's grid is read the way the 64's is, against the 4K set the chip is
+   * copying from: the 128's own (the second half of the character ROM) in C128
+   * mode, the 64's in 64 mode.
    */
-  get textField(): { x: number; y: number; width: number; height: number } {
-    if (this.showing80) {
-      const g = vdcGeometry(this.vdc);
-      // The smooth scrolls move the picture (right with the horizontal, up with
-      // the vertical), and the grid goes with it.
-      return {
-        x: g.x0 + g.shiftX, y: g.y0 - g.vScroll,
-        width: g.cols * g.cellTotalW, height: g.rows * g.rowTotal,
-      };
-    }
-    const regs = this.vic.regs;
+  ocrScreenStyled(): C64OcrResult {
+    if (this.showing80) return vdcOcrGrid(this.vdc, this.vdcGlyphs);
+    const from = this.c64Mode ? 0x0000 : C128_CHARGEN_128_OFFSET;
+    return this.vicOcrGrid(this.memory.chargen.subarray(from, from + 0x1000));
+  }
+
+  /** The 40-column screen sits where the 64's does; the 80-column one is the
+   *  VDC's own grid, which the register-derived geometry places and sizes. */
+  override get textField(): { x: number; y: number; width: number; height: number } {
+    if (!this.showing80) return super.textField;
+    const g = vdcGeometry(this.vdc);
+    // The smooth scrolls move the picture (right with the horizontal, up with
+    // the vertical), and the grid goes with it.
     return {
-      x: C128_BORDER_LEFT + (regs[0x16] & 7),
-      y: this.timing.borderTop - 3 + (regs[0x11] & 7),
-      width: C128_ACTIVE_WIDTH,
-      height: C128_ACTIVE_HEIGHT,
+      x: g.x0 + g.shiftX, y: g.y0 - g.vScroll,
+      width: g.cols * g.cellTotalW, height: g.rows * g.rowTotal,
     };
   }
 
   /** Paint the overlay's matched cells out of the frame, each in its `paper`. */
-  blankCells(mask: readonly boolean[], paper: readonly number[]): void {
-    const field = this.textField;
-    if (this.showing80) this.blankVdcCells(mask, paper, field);
-    else this.blankVicCells(mask, paper, field);
+  override blankCells(mask: readonly boolean[], paper: readonly number[]): void {
+    if (this.showing80) this.blankVdcCells(mask, paper);
+    else super.blankCells(mask, paper);
     this.needsDisplay = true;
   }
 
-  private blankVdcCells(
-    mask: readonly boolean[], paper: readonly number[],
-    field: { x: number; y: number; width: number; height: number },
-  ): void {
+  private blankVdcCells(mask: readonly boolean[], paper: readonly number[]): void {
     const g = vdcGeometry(this.vdc);
     if (!g.ok) return;
+    const field = this.textField;
     const px = this.vdcPixels32;
     for (let row = 0; row < g.rows; row++) {
       const top = field.y + row * g.rowTotal;
@@ -1296,28 +808,6 @@ export class C128Machine extends M6502MachineBase implements Machine {
     }
   }
 
-  private blankVicCells(
-    mask: readonly boolean[], paper: readonly number[],
-    field: { x: number; y: number; width: number; height: number },
-  ): void {
-    const px = this.vic.pixels;
-    const w = C128_SCREEN_WIDTH;
-    for (let row = 0; row < 25; row++) {
-      const top = field.y + row * 8;
-      if (top + 8 > this.timing.screenHeight) break;
-      for (let col = 0; col < 40; col++) {
-        if (!mask[row * 40 + col]) continue;
-        const left = field.x + col * 8;
-        if (left + 8 > w) continue;
-        const colour = VIC_PALETTE[paper[row * 40 + col] & 0x0F];
-        for (let y = 0; y < 8; y++) {
-          const base = (top + y) * w + left;
-          px.fill(colour, base, base + 8);
-        }
-      }
-    }
-  }
-
   // ── Snapshots (.c128state) ───────────────────────────────────────────────
 
   /** CRC-32s of the six ROMs: BASIC low and high, the system ROM, the character
@@ -1333,7 +823,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     w.section('CPU ', () => this.cpu.saveState(w));
     w.section('Z80 ', () => this.z80.saveState(w));
     w.section('MACH', () => {
-      w.f64(this.frameStartT); w.f64(this.frameEndT); w.f64(this.frameNumber);
+      this.saveFrameClock(w);
       w.bool(this.nmiLevel); w.bool(this.running8502);
       w.u8(this.kbdLines); w.u8(this.vicClockReg);
       w.bool(this.keyboard.capsLock); w.bool(this.keyboard.display80);
@@ -1348,10 +838,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     });
     w.section('MEM ', () => this.memory.saveState(w));
     w.section('VDC ', () => this.vdc.saveState(w));
-    w.section('VIC ', () => this.vic.saveState(w));
-    w.section('SID ', () => this.sid.saveState(w));
-    w.section('CIA1', () => this.cia1.saveState(w));
-    w.section('CIA2', () => this.cia2.saveState(w));
+    this.saveChips(w);
     w.section('SERI', () => {
       this.cia1.saveSerial(w);
       for (const d of this.drives.filter(x => x.hasRom)) {
@@ -1368,15 +855,12 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.z80.loadState(r.section('Z80 '));
     {
       const s = r.section('MACH');
-      this.frameStartT = s.f64(); this.frameEndT = s.f64(); this.frameNumber = s.f64();
+      this.loadFrameClock(s);
       this.nmiLevel = s.bool(); this.running8502 = s.bool(); this.cpu8502Started = true;
       this.kbdLines = s.u8(); this.vicClockReg = s.u8();
       this.keyboard.capsLock = s.bool(); this.keyboard.display80 = s.bool();
     }
-    const ntsc = r.section('TV  ').bool();
-    if (ntsc !== this.timing.ntsc) {
-      throw new Error(`This is a ${ntsc ? 'NTSC' : 'PAL'} snapshot: choose the ${ntsc ? 'NTSC' : 'PAL'} Commodore 128 first`);
-    }
+    this.checkTv(r.section('TV  ').bool(), 'Commodore 128');
     // States from before cartridges carry no CART section: nothing was fitted.
     {
       const kind = r.peekSection('CART') ? r.section('CART') : null;
@@ -1387,7 +871,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
         this.setCartridge(parsed.cart);
         parsed.cart.loadState(kind);
       } else if (what === 2 && kind) {
-        this.setCartridge(null, C128FunctionRom.loadState(kind));
+        this.setCartridge(C128FunctionRom.loadState(kind));
       } else if (this.cartridge) {
         this.setCartridge(null);
       }
@@ -1395,10 +879,7 @@ export class C128Machine extends M6502MachineBase implements Machine {
     }
     this.memory.loadState(r.section('MEM '));
     this.vdc.loadState(r.section('VDC '));
-    this.vic.loadState(r.section('VIC '));
-    this.sid.loadState(r.section('SID '));
-    this.cia1.loadState(r.section('CIA1'));
-    this.cia2.loadState(r.section('CIA2'));
+    this.loadChips(r);
     const serial = r.section('SERI');
     this.cia1.loadSerial(serial);
     const withMedia = this.iec.loadState(r);
@@ -1411,31 +892,12 @@ export class C128Machine extends M6502MachineBase implements Machine {
     this.iec.fastHostTransmits = this.memory.mmu.fastSerialOut;
     this.memory.capsLockDown = this.keyboard.capsLock;
     this.memory.mmu.displayKeyUp = !this.keyboard.display80;
-    this.fastNow = false;
-    this.fastIoCycles.length = 0;
-    this.fastCarry = 0;
-    this.memory.cassetteSense = this.tapeSense;
-    this.memory.pinsChanged();
-    this.memory.setVicBank((~this.cia2.drivenA) & 3);
-    this.midFrame = false;
-    this.fLine = 0;
-    this.fEvent = 0;
-    this.lineLive = false;
+    this.settleClock();
+    this.followVicBank();
     this.irqLine = false;
-    this.clearInterrupts();
-    this.keyboard.reset();
-    this.keyboard.capsLock = this.memory.capsLockDown;
-    this.joy1 = this.joy2 = 0;
-    this.framesSinceReset = BOOT_FRAMES;
-    this.pendingProgram = null;
     this.c64KeyFrames = 0;
-    this.datasette.resync(this.cpu.tStates);
-    this.audioLastT = this.cpu.tStates;
-    this.audio.reset();
-    this.mixer.reset();
-    this.refreshResumed = !withMedia;
+    this.settleLoaded(withMedia);
     this.drawVdc();
-    this.needsDisplay = true;
   }
 }
 

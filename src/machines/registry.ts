@@ -36,6 +36,7 @@ import { msxEntry } from '@/machines/msx/descriptor.ts';
 import { zx8xEntry } from '@/machines/zx8x/descriptor.ts';
 import { mtxEntry } from '@/machines/mtx/descriptor.ts';
 import { lynxEntry } from '@/machines/lynx/descriptor.ts';
+import { samCoupeEntry } from '@/machines/sam-coupe/descriptor.ts';
 import { aceEntry } from '@/machines/jupiter-ace/descriptor.ts';
 import { pcwEntry } from '@/machines/pcw/descriptor.ts';
 import { bbcEntry } from '@/machines/bbc/descriptor.ts';
@@ -55,6 +56,7 @@ import { trs80Entry } from '@/machines/trs80/descriptor.ts';
 import { vectrexEntry } from '@/machines/vectrex/descriptor.ts';
 import { dragonEntry } from '@/machines/dragon/descriptor.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
+import { nc100Entry } from '@/machines/nc100/descriptor.ts';
 
 /**
  * The catalog in literal form. `as const satisfies` keeps each entry's own type
@@ -72,14 +74,17 @@ const entries = [
   mtxEntry,
   lynxEntry,
   aceEntry,
+  samCoupeEntry,
   pcwEntry,
   bbcEntry,
   electronEntry,
-  acornSystemEntry,
   apple2Entry,
   apple1Entry,
   enterpriseEntry,
   atariEntry,
+  // After the Atari, whose 5200 BIOS is known by its contents: the System
+  // takes any 2K image.
+  acornSystemEntry,
   c64Entry,
   vic20Entry,
   c128Entry,
@@ -89,6 +94,7 @@ const entries = [
   trs80Entry,
   vectrexEntry,
   cocoEntry,
+  nc100Entry,
 ] as const satisfies readonly MachineEntry[];
 
 /** The parts catalog every consumer binds to. */

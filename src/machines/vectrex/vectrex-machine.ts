@@ -183,7 +183,7 @@ export class VectrexMachine extends M6809MachineBase implements Machine {
    *  devices). The speaker is mono, so the AY's stereo layout does not apply;
    *  its anti-alias filter does. */
   applySettings(view: SettingsView): void {
-    this.psg.ay.antialias = view.get<AYAntialiasMode>('ay-antialias', 'mute');
+    this.psg.ay.antialias = view.get<AYAntialiasMode>('ay-antialias', 'bandlimited');
     this.audio.setVolume(view.get('volume', 70) / 100);
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
     this.mixer.psgGain = gains.psg ?? 1;

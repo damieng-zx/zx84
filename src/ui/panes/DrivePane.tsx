@@ -1,5 +1,6 @@
 import { Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
+import { CardDrive } from '@/ui/panes/CardDrive.tsx';
 import { DropDownMenuButton } from '@/ui/components/DropDownMenuButton.tsx';
 import { HiOutlineEllipsisVertical, HiOutlineDocumentPlus, HiOutlineArrowDownTray, HiOutlineArrowPath } from 'solid-icons/hi';
 import { machine } from '@/shell/context.ts';
@@ -501,7 +502,7 @@ export function DrivePane() {
     const options = machineCaps().driveModels;
     if (!models || !options) return undefined;
     return {
-      models: options,
+      models: options.filter(o => o.firstDrives === undefined || unit < o.firstDrives),
       current: models[unit] ?? options[0].value,
       onModel: (model: string) => setBuiltinDriveModel(unit, model),
       onAdd: models.length < builtinMax() ? () => addBuiltinDrive(unit) : undefined,
@@ -519,14 +520,27 @@ export function DrivePane() {
       void switchModel(currentModel());
     },
   };
+  // Native blank images use the same parsing and persistence path as a file.
+  function newBuiltinDisk(value: string, unit: number) {
+    const native = machineCaps().blankDisk;
+    if (native && value === 'native-blank') {
+      void loadFile(native.create(), native.name, unit);
+      return;
+    }
+    const blank = blankForValue(value);
+    if (blank) insertBlankDisk(blank.image, blank.label, unit);
+  }
+
   // Use each drive's preferred blank format when extensions overlap.
   const builtinDiskItems = (unit = 0) => {
+    const native = machineCaps().blankDisk;
+    if (native) return [{ value: 'native-blank', label: native.label }];
     const accepts = machine?.services.media.accepts() ?? [];
-    // The 64's drives are a 1541, 1571 or 1581 each, with a disk format of its own.
+    // A Commodore's drives are a 1541, 1541-II, 1551, 1571 or 1581 each, with a disk format of its own.
     const model = driveSetupModels()?.[unit];
     if (model === '1581') return C64_D81_NEW_ITEMS;
     if (model === '1571') return C64_D71_NEW_ITEMS;
-    if (model === '1541') return C64_NEW_ITEMS;
+    if (model === '1541' || model === '1541-II' || model === '1551') return C64_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ldf')) return LYNX_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ssd')) return DFS_NEW_ITEMS;
     const format = machine?.services.disks?.blankDiskFormat;
@@ -540,9 +554,10 @@ export function DrivePane() {
   };
 
   return (
-    <Pane id="drive-panel" label="Drives" mono visible={builtinDisk() || plusDActive() || betaDiskActive()} onResetSettings={() => {
+    <Pane id="drive-panel" label="Drives" mono visible={builtinDisk() || plusDActive() || betaDiskActive() || !!machineCaps().cardDrive} onResetSettings={() => {
       // Eject any loaded disk in each drive — +3/CPC A:/B: and the +D/Beta's
-      // shared C:/D: signals. Guarded so empty drives don't fire a toast.
+      // shared C:/D: signals. Guarded so empty drives don't fire a toast. A RAM
+      // card stays in: what is on it is kept nowhere else.
       if (currentDiskName()) ejectDisk(0);
       if (currentDiskNameB()) ejectDisk(1);
       // C:/D: are the Lynx's third/fourth built-in drives, or the +D/Beta's
@@ -556,12 +571,12 @@ export function DrivePane() {
       else if (activeCount() !== countBefore) void switchModel(currentModel());
       const disks = machine?.services.disks;
       if (disks) {
-        disks.setWriteProtect('a', false); disks.setWriteProtect('b', false);
-        disks.setForceReady?.('b', false);
+        // Only fitted drives have valid service IDs on this machine.
+        for (const drive of disks.drives) {
+          disks.setWriteProtect(drive.id, false);
+          if (drive.id === 'b') disks.setForceReady?.('b', false);
+        }
         disks.setRealTiming?.(false);
-        if (builtinFourDrives()) { disks.setWriteProtect('c', false); disks.setWriteProtect('d', false); }
-        disks.setWriteProtect('plusd:0', false); disks.setWriteProtect('plusd:1', false);
-        disks.setWriteProtect('beta:0', false); disks.setWriteProtect('beta:1', false);
       }
     }}>
       <Show when={builtinDisk()}>
@@ -579,10 +594,7 @@ export function DrivePane() {
           driveCount={driveSetupModels() ? undefined : countMenu(builtinMax(), builtinCount())}
           driveSetup={driveSetupFor(0)}
           newItems={builtinDiskItems(0)}
-          onNewDisk={(value) => {
-            const blank = blankForValue(value);
-            if (blank) insertBlankDisk(blank.image, blank.label, 0);
-          }}
+          onNewDisk={value => newBuiltinDisk(value, 0)}
           onSave={() => saveDisk(0)}
           onEject={() => ejectDisk(0)}
           onInsert={() => handleInsertDisk(0)}
@@ -611,10 +623,7 @@ export function DrivePane() {
           showRealTiming={machineCaps().diskTiming}
           driveSetup={driveSetupFor(1)}
           newItems={builtinDiskItems(1)}
-          onNewDisk={(value) => {
-            const blank = blankForValue(value);
-            if (blank) insertBlankDisk(blank.image, blank.label, 1);
-          }}
+          onNewDisk={value => newBuiltinDisk(value, 1)}
           onSave={() => saveDisk(1)}
           onEject={() => ejectDisk(1)}
           onInsert={() => handleInsertDisk(1)}
@@ -627,11 +636,11 @@ export function DrivePane() {
             persistSetting('write-protect-b', writeProtectB() ? 'on' : 'off');
             syncWriteProtect(1, writeProtectB());
           }}
-          onToggleForceReady={() => {
+          onToggleForceReady={machine?.services.disks?.setForceReady ? () => {
             setDriveBForceReady(!driveBForceReady());
             persistSetting('drive-b-force-ready', driveBForceReady() ? 'on' : 'off');
             syncForceReady(1, driveBForceReady());
-          }}
+          } : undefined}
         />
         </Show>
         <Show when={builtinFourDrives() && builtinCount() >= 3}>
@@ -645,10 +654,7 @@ export function DrivePane() {
             showTurbo
             driveSetup={driveSetupFor(2)}
             newItems={builtinDiskItems(2)}
-            onNewDisk={(value) => {
-              const blank = blankForValue(value);
-              if (blank) insertBlankDisk(blank.image, blank.label, 2);
-            }}
+            onNewDisk={value => newBuiltinDisk(value, 2)}
             onSave={() => saveDisk(2)}
             onEject={() => ejectDisk(2)}
             onInsert={() => handleInsertDisk(2)}
@@ -674,10 +680,7 @@ export function DrivePane() {
             showTurbo
             driveSetup={driveSetupFor(3)}
             newItems={builtinDiskItems(3)}
-            onNewDisk={(value) => {
-              const blank = blankForValue(value);
-              if (blank) insertBlankDisk(blank.image, blank.label, 3);
-            }}
+            onNewDisk={value => newBuiltinDisk(value, 3)}
             onSave={() => saveDisk(3)}
             onEject={() => ejectDisk(3)}
             onInsert={() => handleInsertDisk(3)}
@@ -807,6 +810,7 @@ export function DrivePane() {
         />
         </Show>
       </Show>
+      <Show when={machineCaps().cardDrive}>{(slot) => <CardDrive slot={slot()} />}</Show>
     </Pane>
   );
 }

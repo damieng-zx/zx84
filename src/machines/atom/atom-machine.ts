@@ -13,6 +13,7 @@
  * can drop to the 2 KB machine.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { M6522 } from '@/cores/m6522.ts';
 import { I8255 } from '@/cores/i8255.ts';
@@ -305,6 +306,7 @@ export class AtomMachine extends M6502MachineBase implements Machine {
     this.drawFrame();
   }
 
+  get hardwareColors(): HardwareColors | undefined { return [...new Set(this.vdg.palette)]; }
   protected framePixels(): Uint8Array { return this.video.pixels; }
   protected inTurbo(): boolean { return this.turbo; }
   protected override exitTurbo(): void { this.mixer.reset(); }

@@ -32,7 +32,10 @@ function firmware(read = true): Uint8Array {
   a.label('reset').b(OP.SEI, OP.CLD, OP.LDX_IMM, 0xFF, OP.TXS);
   sta(0x00, 0xFE02);
   sta(0x18, 0xFE03);                      // screen at $3000
-  sta(0x48, 0xFE07);                      // Mode 1, cassette in, motor on
+  // Mode 4, cassette in, motor on. Modes 0-3 stop the CPU for most of each picture
+  // line, too long for an NMI handler with a byte to take every 32 µs, so the real
+  // ADFS leaves those modes while it reads. This does the same.
+  sta(0x60, 0xFE07);
   sta(0x0C, 0xFE00);                      // interrupts: RTC and display end
   a.b(OP.LDA_IMM, 0x00, OP.STA_ZP, 0x70, OP.STA_ZP, 0x71, OP.STA_ZP, 0x72, OP.STA_ZP, 0x76, OP.STA_ZP, 0x77);
   a.b(OP.LDA_IMM, 0x30, OP.STA_ZP, 0x73);
@@ -58,10 +61,10 @@ function firmware(read = true): Uint8Array {
   // Every 256th pass, swap the ULA between sound and cassette input.
   a.b(OP.LDA_ZP, 0x71).br(OP.BNE, 'loop');
   a.b(OP.LDA_ZP, 0x70, OP.AND_IMM, 0x01).br(OP.BEQ, 'tapein');
-  sta(0x4A, 0xFE07);
+  sta(0x62, 0xFE07);
   a.abs(OP.JMP, 'loop');
   a.label('tapein');
-  sta(0x48, 0xFE07);
+  sta(0x60, 0xFE07);
   a.abs(OP.JMP, 'loop');
 
   a.label('startread');

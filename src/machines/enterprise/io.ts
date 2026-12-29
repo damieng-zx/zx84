@@ -2,7 +2,7 @@
  * Enterprise port decode. Only the low byte of the port address counts.
  *
  *   0x10-0x17  EXDOS card: WD1770 registers (mirrored every four)
- *   0x18-0x1F  EXDOS card: drive/side/density latch and status
+ *   0x18-0x1F  EXDOS card: control latch (write), status (read)
  *   0x80-0x8F  Nick (four registers, mirrored)
  *   0xA0-0xAF  Dave sound registers (write only)
  *   0xB0-0xB3  Dave page registers (read back)

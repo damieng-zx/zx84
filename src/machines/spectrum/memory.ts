@@ -18,7 +18,7 @@
  */
 
 import type { SpectrumModel } from '@/models.ts';
-import { isTimex2068Class, pagingScheme, ramBankCountFor, type PagingScheme } from '@/machines/spectrum/models.ts';
+import { isTimexClass, isTimex2068Class, pagingScheme, ramBankCountFor, type PagingScheme } from '@/machines/spectrum/models.ts';
 import { CHUNK_SIZE, TimexMmu } from '@/machines/spectrum/timex-mmu.ts';
 import type { IMachineMemory } from '@/machines/machine.ts';
 import { BANK_SIZE } from '@/utils/bank-size.ts';
@@ -96,8 +96,9 @@ export class SpectrumMemory implements IMachineMemory {
    *  can carry it. */
   cpuTurbo = false;
 
-  /** The Timex 2068's horizontal mapper (ports 0xF4 / 0xFF bit 7): 8K chunks of the
-   *  address space swapped for the dock or the EXROM. Null on every other model. */
+  /** The Timex SCLD's horizontal mapper (ports 0xF4 / 0xFF bit 7): 8K chunks of the
+   *  address space swapped for the dock or the EXROM (for nothing at all on a TC2048,
+   *  which has neither). Null on every other model. */
   readonly timexMmu: TimexMmu | null;
 
   /** How 7FFD (and, on the Scorpion, 1FFD) form the RAM and ROM page numbers. */
@@ -137,7 +138,7 @@ export class SpectrumMemory implements IMachineMemory {
     this.is128K = opts?.hasBanking ?? (model !== 'zx48k' && model !== 'zx16k');
     this.is16K = opts?.is16K ?? (model === 'zx16k');
     this.scheme = pagingScheme(model);
-    this.timexMmu = isTimex2068Class(model) ? new TimexMmu(this.flat) : null;
+    this.timexMmu = isTimexClass(model) ? new TimexMmu(this.flat, isTimex2068Class(model)) : null;
 
     // Create the RAM banks (cold storage)
     this._ramBanks = [];
@@ -208,8 +209,9 @@ export class SpectrumMemory implements IMachineMemory {
    */
   isBasicRomActive(): boolean {
     if (this.specialPaging || this.externalRomPaged || this.ramAtZero) return false;
-    // The 2068's HOME ROM is not the 48K's: its tape routines moved into the EXROM.
-    if (this.timexMmu !== null) return false;
+    // The 2068's HOME ROM is not the 48K's: its tape routines moved into the EXROM. A
+    // TC2048's is, while nothing is swapped over it (or over the RAM it would load to).
+    if (this.timexMmu !== null) return !this.timexMmu.hasExrom && this.timexMmu.engagedMask === 0;
     if (!this.is128K) return true;
     return this.currentROM === this.basicRomPage;
   }
@@ -437,7 +439,7 @@ export class SpectrumMemory implements IMachineMemory {
     // A 2068's ROM image is the 16K HOME ROM followed by the 8K EXROM.
     if (mmu !== null) {
       mmu.release();
-      if (data.length >= BANK_SIZE + CHUNK_SIZE) mmu.exromImage.set(data.subarray(BANK_SIZE, BANK_SIZE + CHUNK_SIZE));
+      if (mmu.hasExrom && data.length >= BANK_SIZE + CHUNK_SIZE) mmu.exromImage.set(data.subarray(BANK_SIZE, BANK_SIZE + CHUNK_SIZE));
     }
     if (data.length >= 65536 && this.romPages.length === 4) {
       for (let i = 0; i < 4; i++) {

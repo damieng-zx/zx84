@@ -15,17 +15,20 @@ function plus4MemoryMap(m: Plus4Machine): MemoryMapSnapshot {
       case 0: return 'BASIC ROM';
       case 1: return '3+1 function ROM';
       case 2: return 'Cartridge ROM';
-      default: return 'Empty';
+      default: return m.cartridge?.mapper.readSecond(0x8000) != null ? 'Cartridge ROM (C2)' : 'Empty';
     }
   };
   const low = bankName(mem.bankSelect & 3);
   const high = bankName((mem.bankSelect >> 2) & 3);
+  const paddle = (device: 8 | 9): string => (m.drives1551(device).length > 0 ? `1551 drive ${device}` : `I/O (1551 drive ${device})`);
   const ram = mem.romVisible ? `${high} / RAM` : 'RAM (ROMs banked out)';
   return {
     slots: [
       { range: 'FF40-FFFF', read: ram },
       { range: 'FF00-FF3F', read: 'TED registers' },
-      { range: 'FE00-FEFF', read: 'I/O (1551)' },
+      { range: 'FEE0-FEFF', read: paddle(8) },
+      { range: 'FEC0-FEDF', read: paddle(9) },
+      { range: 'FE00-FEBF', read: 'I/O' },
       { range: 'FD00-FDFF', read: m.aciaFitted ? 'ACIA, PIO 1, PIO 2, bank select' : 'PIO 1, PIO 2, bank select' },
       { range: 'FC00-FCFF', read: 'KERNAL' },
       { range: 'C000-FBFF', read: `${high}, else RAM` },

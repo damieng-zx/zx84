@@ -134,20 +134,52 @@ describe('ZX80/ZX81 machine family', () => {
     expect(machine.screenExportBytes()[0]).toBe(0x80);
   });
 
-  it('restores the ZX81 post-LOAD state without selecting IM 2', () => {
+  it('leaves a mounted ZX81 program where the ROM\'s LOAD ends, for each RAM size', () => {
+    for (const [model, pack, ramTop] of [
+      ['zx81', false, 0x4400], ['zx81', true, 0x8000], ['ts1000', false, 0x4800], ['ts1500', false, 0x8000],
+    ] as const) {
+      const machine = new Zx8xMachine(model);
+      if (pack) machine.memory.set16kExpansion(true);
+      machine.loadProgram(new Uint8Array([0x00, 0x5a]), 0x4009);
+      const word = (addr: number): number => machine.memory.readByte(addr) | (machine.memory.readByte(addr + 1) << 8);
+      const { cpu } = machine;
+      expect(word(0x4009)).toBe(0x5a00);
+      // The ROM's start-up ($03E5-$03FC): I the character set page, IM 1, IY the
+      // system variables; the end test's exit is SLOW/FAST at $0207.
+      expect([cpu.pc, cpu.i, cpu.im, cpu.iy, cpu.iff1]).toEqual([0x0207, 0x1e, 1, 0x4000, false]);
+      // $3E at RAMTOP-1 ends the GOSUB stack; below it the command line's return
+      // address, $0676 (after CALL $0CC1 at $0673), which ERR_SP points at.
+      expect(machine.memory.readByte(ramTop - 1)).toBe(0x3e);
+      expect([cpu.sp, word(cpu.sp)]).toEqual([ramTop - 4, 0x0676]);
+      expect([word(0x4002), word(0x4004)]).toEqual([ramTop - 4, ramTop]);   // ERR_SP, RAMTOP
+      // ERR_NR $FF ($0CC7), FLAGS $80 ($0667), PPC -2 ($063E-$0640), MODE 0.
+      expect([machine.memory.readByte(0x4000), machine.memory.readByte(0x4001)]).toEqual([0xff, 0x80]);
+      expect([word(0x4007), machine.memory.readByte(0x4006)]).toEqual([0xfffe, 0]);
+    }
+  });
+
+  it('leaves a mounted ZX80 program where the ROM\'s LOAD ends, for each RAM size', () => {
+    for (const [pack, ramTop] of [[false, 0x4400], [true, 0x8000]] as const) {
+      const machine = new Zx8xMachine('zx80');
+      if (pack) machine.memory.set16kExpansion(true);
+      machine.loadProgram(new Uint8Array([0x12, 0x34, 0x56]), 0x4000);
+      const { cpu } = machine;
+      // The system variables are the image's own, from $4000.
+      expect(Array.from(machine.memory.readBlock(0x4000, 3))).toEqual([0x12, 0x34, 0x56]);
+      // Start-up ($026B-$0273): one word pushed, its high byte the $3F RETURN
+      // looks for; I, IM 1, IY. LOAD ends in the editor at $0283.
+      expect([cpu.pc, cpu.i, cpu.im, cpu.iy, cpu.iff1]).toEqual([0x0283, 0x0e, 1, 0x4000, false]);
+      expect([cpu.sp, machine.memory.readByte(ramTop - 1)]).toEqual([ramTop - 2, 0x3f]);
+    }
+  });
+
+  it('turns the hi-res boards\' pictures off on reset', () => {
     const machine = new Zx8xMachine('zx81');
-    machine.memory.set16kExpansion(true);
-
-    machine.loadProgram(new Uint8Array([0x00]), 0x4009);
-
-    expect(machine.cpu.pc).toBe(0x0207);
-    expect(machine.cpu.sp).toBe(0x7ffc);
-    expect(machine.cpu.im).toBe(1);
-    expect(Array.from(machine.memory.snapshot().slice(0x4000, 0x4009))).toEqual([
-      0xff, 0x80, 0xfc, 0x7f, 0x00, 0x80, 0x00, 0xfe, 0xff,
-    ]);
-    expect(Array.from(machine.memory.snapshot().slice(0x7ffc, 0x8000))).toEqual([
-      0x76, 0x06, 0x00, 0x3e,
-    ]);
+    machine.memory.setQuickSilvaHrg(true);
+    machine.cpu.read8(0x2000);                       // picture on
+    machine.reset();
+    machine.memory.writeByte(0xa000, 0x80);
+    (machine as unknown as { renderCurrentVideo(): void }).renderCurrentVideo();
+    expect(machine.screenExportBytes()[0]).toBe(0);
   });
 });

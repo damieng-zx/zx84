@@ -431,7 +431,7 @@ vector renderer**, crisp at any window size, not a raster scaled up.
   gets `VectorRenderer`; otherwise the normal `CanvasRenderer`/`WebGLRenderer`
   showing the CPU raster. That one branch on a flag is the whole shell change.
 - **Display pane.** The controls that mean nothing on a vector screen
-  (scanlines, mask type, dot pitch, scaling mode, the HQx/xBR upscalers) are
+  (scanlines, mask type, dot pitch, scaling mode, the upscalers) are
   hidden through a new capability list, e.g. `ui.displayControls`, read by
   the pane — not by testing the kind. Brightness, contrast, gamma, phosphor
   tint, curvature, noise and smoothing (repurposed as bloom) stay.

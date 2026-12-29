@@ -60,19 +60,24 @@ export const CPC_BORDER_TOP = (CPC_SCREEN_HEIGHT - 200) >> 1;  // 36
  * command (0–31); value = packed ABGR (0xAABBGGRR — the word order the canvas /
  * WebGL renderers consume, matching `PALETTES` in cores/ula.ts).
  *
- * Three variants are offered, analogous to the Spectrum's basic/measured/vivid:
+ * Five variants are offered, analogous to the Spectrum's basic/measured/vivid:
  *   - `basic`      — idealized levels: the ASIC 12-bit register value (G/R/B
  *                    nibbles 0/6/F) expanded to 24 bits. Clean, what most
  *                    emulators show.
  *   - `gate-array` — measured RGB output of the original Gate Array (the colour
  *                    a real 464/664/6128 monitor produces).
  *   - `asic`       — measured RGB output of the Plus ASIC (40226).
+ *   - `cpcec`      — the CPCEC emulator's normal setting: `basic` with the half
+ *                    level at 0xB4, which its author calls empirical. The
+ *                    brightest of them.
+ *   - `magazine`   — ZX84's own, with the feel of the Spectrum's palette of
+ *                    that name rather than any machine's levels.
  *
  * Source: grimware Gate-Array/ASIC colour table. The rows there are keyed by the
  * firmware colour number; the tables below are re-keyed to the hardware value
  * (the BASIC register byte & 0x1F) so they index directly off `pens[]`.
  */
-export type CpcColorMap = 'basic' | 'gate-array' | 'asic';
+export type CpcColorMap = 'basic' | 'gate-array' | 'asic' | 'cpcec' | 'magazine';
 
 const packRgb = (hex: number): number =>
   ((0xFF000000 | ((hex & 0xFF) << 16) | (hex & 0xFF00) | ((hex >> 16) & 0xFF)) >>> 0);
@@ -83,7 +88,7 @@ const buildCpcPalette = (rgb: readonly number[]): Uint32Array => {
   return out;
 };
 
-// All three arrays are indexed 0–31 by hardware value (not firmware colour).
+// All five arrays are indexed 0–31 by hardware value (not firmware colour).
 export const CPC_PALETTES: Record<CpcColorMap, Uint32Array> = {
   basic: buildCpcPalette([
     0x666666, 0x666666, 0x00FF66, 0xFFFF66, 0x000066, 0xFF0066, 0x006666, 0xFF6666,
@@ -103,7 +108,31 @@ export const CPC_PALETTES: Record<CpcColorMap, Uint32Array> = {
     0x03045E, 0x03F361, 0x04F502, 0x04F5F1, 0x020702, 0x0507F1, 0x046703, 0x0567F1,
     0x680764, 0x68F564, 0x68F500, 0x68F5F1, 0x670600, 0x6807F1, 0x686704, 0x6867F1,
   ]),
+  cpcec: buildCpcPalette([
+    0xB4B4B4, 0xB4B4B4, 0x00FFB4, 0xFFFFB4, 0x0000B4, 0xFF00B4, 0x00B4B4, 0xFFB4B4,
+    0xFF00B4, 0xFFFFB4, 0xFFFF00, 0xFFFFFF, 0xFF0000, 0xFF00FF, 0xFFB400, 0xFFB4FF,
+    0x0000B4, 0x00FFB4, 0x00FF00, 0x00FFFF, 0x000000, 0x0000FF, 0x00B400, 0x00B4FF,
+    0xB400B4, 0xB4FFB4, 0xB4FF00, 0xB4FFFF, 0xB40000, 0xB400FF, 0xB4B400, 0xB4B4FF,
+  ]),
+  magazine: buildCpcPalette([
+    0x81786D, 0x81786D, 0x8DBF9C, 0xD2C091, 0x2D3C5A, 0xC56160, 0x397A87, 0xC79D7B,
+    0xC56160, 0xD2C091, 0xD9BB68, 0xCED3D9, 0xC2614B, 0xC8708D, 0xC17E4F, 0xCB929D,
+    0x2D3C5A, 0x8DBF9C, 0x92BB8F, 0x97BED3, 0x1C121B, 0x476093, 0x467959, 0x5C81B3,
+    0x7C3958, 0xA4BE9E, 0x9DC190, 0xA8C0CD, 0x7C3623, 0x735E9D, 0x90731E, 0x7D83AC,
+  ]),
 };
+
+/**
+ * The 27 colours in BASIC's order, each as the one or two hardware values that
+ * give it. BASIC numbers them 9 x green + 3 x red + blue, at three levels each.
+ */
+export function cpcFirmwareColors(palette: Uint32Array): number[][] {
+  const level = [0x00, 0x66, 0xFF];
+  return Array.from({ length: 27 }, (_, n) => {
+    const rgb = (level[Math.floor(n / 3) % 3] << 16) | (level[Math.floor(n / 9)] << 8) | level[n % 3];
+    return Array.from(palette).filter((_c, i) => CPC_PALETTES.basic[i] === packRgb(rgb));
+  });
+}
 
 /** Default CPC palette (measured Gate Array). Kept as the fallback for code
  *  paths that don't track the selected colour map (debug/OCR defaults, tests). */

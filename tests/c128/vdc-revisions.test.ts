@@ -189,6 +189,14 @@ describe('VDC RAM addressing (R28 bit 4)', () => {
     }
   });
 
+  it('leaves A14 off a 64K chip in 16K mode, and puts A15 on the top column line', () => {
+    const v = new Vdc(VDC_RAM_64K);
+    setReg(v, 28, 0);
+    for (const [address, physical] of [[0x4000, 0x0000], [0x8000, 0x8000], [0x3FFF, 0x7FFF], [0xFFFF, 0xFFFF]] as const) {
+      expect(v.phys(address), `$${address.toString(16)}`).toBe(physical);
+    }
+  });
+
   it('drops bit 8 of the address and halves the page on a 16K chip in 64K mode: pages come in pairs', () => {
     const v = new Vdc(0x4000);
     setReg(v, 28, 0x10);
@@ -215,6 +223,24 @@ describe('VDC registers the light pen owns and the bits that read as 1', () => {
       setReg(v, reg, 0);
       expect(getReg(v, reg), `R${reg}`).toBe(ones);
     }
+  });
+
+  it('reads the unused bits of R5, R10, R11, R28 and R36 as 1, and keeps the ones they have', () => {
+    const v = new Vdc();
+    for (const [reg, ones] of [[5, 0xE0], [10, 0x80], [11, 0xE0], [28, 0x0F], [36, 0xF0]] as const) {
+      setReg(v, reg, 0);
+      expect(getReg(v, reg), `R${reg} clear`).toBe(ones);
+      setReg(v, reg, 0x5A);
+      expect(getReg(v, reg), `R${reg}`).toBe(0x5A | ones);
+    }
+  });
+
+  it('has R37 on the 8568 only, two bits of it', () => {
+    const v = new Vdc();
+    setReg(v, 37, 0x40);
+    expect(getReg(v, 37), 'the 8563 has no such register').toBe(0xFF);
+    v.version = 2;
+    expect(getReg(v, 37)).toBe(0x7F);
   });
 
   it('leaves the last byte it copied as the byte a fill writes next', () => {

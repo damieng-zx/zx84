@@ -2,8 +2,9 @@
  * BBC hardware tests: SAA5050 teletext generation, the sheila IO decode, the
  * IC32 addressable latch, the keyboard links and the video ULA registers.
  *
- * Expectations for the SAA5050 come from the teletext control-code rules and
- * the mosaic cell geometry, not from the implementation.
+ * Expectations for the SAA5050 come from the teletext control-code rules (ETS
+ * 300 706 section 12.2, table 26) and the mosaic cell geometry, not from the
+ * implementation.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -28,6 +29,24 @@ function saaRow(...bytes: number[]) {
   return cells;
 }
 
+/** Decode consecutive rows of one field; returns copies of each row's cells. */
+function saaRows(...rows: number[][]) {
+  const saa = new Saa5050();
+  return rows.map((bytes) => {
+    const cells = createSaa5050Cells(bytes.length);
+    saa.renderRow(Uint8Array.from(bytes), bytes.length, cells);
+    return cells;
+  });
+}
+
+const blank = (cell: { pixels: Uint16Array }): boolean => cell.pixels.every(p => p === 0);
+const lines = (cell: { pixels: Uint16Array }): number[] => Array.from(cell.pixels);
+
+/** The 20 lines of a mosaic from its three block rows (3, 4 and 3 dot lines). */
+const mosaicLines = (top: number, middle: number, bottom: number): number[] => [
+  ...Array(6).fill(top), ...Array(8).fill(middle), ...Array(6).fill(bottom),
+];
+
 describe('saa5050 — alpha', () => {
   it('doubles the 5x9 glyph to a 12x20 cell', () => {
     const cells = saaRow(0x41); // 'A'
@@ -36,13 +55,16 @@ describe('saa5050 — alpha', () => {
     // subset of the (diagonally rounded) output.
     const base = (0x41 - 0x20) * SAA5050_GLYPH_ROWS;
     for (let ra = 0; ra < 20; ra++) {
-      const row = ra >> 1;
-      const src = row < SAA5050_GLYPH_ROWS ? SAA5050_FONT[base + row] & 0x1F : 0;
+      // The nine glyph rows sit under a blank first line of the ten-line cell.
+      const row = (ra >> 1) - 1;
+      const src = row >= 0 && row < SAA5050_GLYPH_ROWS ? SAA5050_FONT[base + row] & 0x1F : 0;
       let doubled = 0;
       for (let i = 0; i < 5; i++) if (src & (1 << i)) doubled |= 3 << (2 * i);
       expect(cells[0].pixels[ra] & doubled).toBe(doubled);
       expect(cells[0].pixels[ra]).toBeLessThanOrEqual(0xFFF);
     }
+    // 'E' starts with a full bar: nothing on the blank line, then the bar.
+    expect(lines(saaRow(0x45)[0]).slice(0, 4)).toEqual([0, 0, 0x3FF, 0x3FF]);
     // Default teletext colours are white on black.
     expect(cells[0].fg).toBe(7);
     expect(cells[0].bg).toBe(0);
@@ -68,32 +90,72 @@ describe('saa5050 — alpha', () => {
     expect(cells[2].bg).toBe(2);
   });
 
-  it('0x0C/0x0D select normal and double height, not a colour', () => {
-    // Double height is not a colour code: the cell keeps the colour set before
-    // it (yellow here) instead of turning into a graphics colour.
-    const cells = saaRow(0x03, 0x0D, 0x41);
-    expect(cells[1].fg).toBe(3);
-    expect(cells[1].dh).toBe(true);
-    expect(cells[2].fg).toBe(3);
-    expect(cells[2].dh).toBe(true);
-    // 0x0C goes back to single height from that cell on.
-    const normal = saaRow(0x0D, 0x41, 0x0C, 0x42);
-    expect(normal[1].dh).toBe(true);
-    expect(normal[3].dh).toBe(false);
+  it('draws the English character set, not ASCII', () => {
+    // MOS prints '#' as 0x5F and '£' as 0x23 because that is where the SAA5050
+    // keeps them. Dot rows, bit 0 = left.
+    const glyph = (code: number): number[] => {
+      const base = (code - 0x20) * SAA5050_GLYPH_ROWS;
+      return Array.from(SAA5050_FONT.subarray(base, base + SAA5050_GLYPH_ROWS));
+    };
+    expect(glyph(0x5F)).toEqual([0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A, 0, 0]);   // #
+    expect(glyph(0x5B)).toEqual([0, 0x04, 0x02, 0x1F, 0x02, 0x04, 0, 0, 0]);         // left arrow
+    expect(glyph(0x60)).toEqual([0, 0, 0, 0x1F, 0, 0, 0, 0, 0]);                     // long dash
+    expect(glyph(0x7C)).toEqual([0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0, 0]);   // double bar
+    expect(glyph(0x7F)).toEqual([0x1F, 0x1F, 0x1F, 0x1F, 0x1F, 0x1F, 0x1F, 0, 0]);   // filled box
   });
 
-  it('a double-height row is followed by the bottom half drawn on next row', () => {
-    const saa = new Saa5050();
-    const cells = createSaa5050Cells(6);
-    saa.renderRow(Uint8Array.from([0x07, 0x0D, 0x41, 0x20, 0x20, 0x20]), 6, cells);
-    expect(cells[2].dh).toBe(true);
-    // The row below carries the bottom halves, not its own characters.
-    saa.renderRow(Uint8Array.from([0x41, 0x41, 0x41, 0x41, 0x41, 0x41]), 6, cells);
-    expect(cells.every(c => c.pixels.every(p => p === 0))).toBe(true);
-    // ...and the row after that is single height again, drawing its own text.
-    saa.renderRow(Uint8Array.from([0x41, 0x20, 0x20, 0x20, 0x20, 0x20]), 6, cells);
-    expect(cells[0].dh).toBe(false);
-    expect(cells[0].pixels.some(p => p !== 0)).toBe(true);
+  it('starts every row afresh as white alpha on black', () => {
+    // Row 0 leaves yellow separated mosaics on a red background, held.
+    const [, row1] = saaRows([0x11, 0x1D, 0x13, 0x1A, 0x1E], [0x45, 0x20, 0x20, 0x20, 0x20]);
+    expect(row1[0].fg).toBe(7);
+    expect(row1[0].bg).toBe(0);
+    expect(lines(row1[0])).toEqual(lines(saaRow(0x45)[0]));
+  });
+
+  it('conceal does not reach the next row', () => {
+    const [row0, row1] = saaRows([0x18, 0x45], [0x45, 0x20]);
+    expect(blank(row0[1])).toBe(true);
+    expect(blank(row1[0])).toBe(false);
+  });
+
+  it('0x00 and 0x10 do nothing: the chip has no black foreground', () => {
+    const alpha = saaRow(0x03, 0x00, 0x45);
+    expect(alpha[2].fg).toBe(3);
+    expect(blank(alpha[2])).toBe(false);
+    expect(lines(saaRow(0x10, 0x35)[1])).toEqual(lines(saaRow(0x35)[0]));   // still '5'
+  });
+
+  it('double height stretches the top half here and the bottom half below', () => {
+    const plain = lines(saaRow(0x45)[0]);
+    const stretched = plain.flatMap(p => [p, p]);
+    const line = [0x0D, 0x45];
+    const [upper, lower, next] = saaRows(line, line, line);
+    expect(lines(upper[1])).toEqual(stretched.slice(0, 20));
+    expect(lines(lower[1])).toEqual(stretched.slice(20));
+    expect(lines(next[1])).toEqual(stretched.slice(0, 20));      // a new pair
+  });
+
+  it('the lower row has its own codes: its colour and characters', () => {
+    // Cyan above, green below, as BBC programs do for a two-colour heading.
+    const [upper, lower] = saaRows([0x0D, 0x06, 0x45], [0x0D, 0x02, 0x46]);
+    expect(upper[2].fg).toBe(6);
+    expect(lower[2].fg).toBe(2);
+    const f = lines(saaRow(0x46)[0]);
+    expect(lines(lower[2])).toEqual(f.slice(10).flatMap(p => [p, p]));
+  });
+
+  it('normal-height characters on the lower row show only background', () => {
+    const [, lower, next] = saaRows(
+      [0x0D, 0x45, 0x20, 0x20], [0x04, 0x1D, 0x45, 0x45], [0x45, 0x20, 0x20, 0x20]);
+    expect(lower.every(blank)).toBe(true);
+    expect(lower[2].bg).toBe(4);
+    expect(lines(next[0])).toEqual(lines(saaRow(0x45)[0]));       // single height again
+  });
+
+  it('0x0C returns to normal height in the same row', () => {
+    const cells = saaRow(0x0D, 0x45, 0x0C, 0x45);
+    expect(lines(cells[3])).toEqual(lines(saaRow(0x45)[0]));
+    expect(lines(cells[1])).not.toEqual(lines(cells[3]));
   });
 
   it('0x18 conceals until the next colour code', () => {
@@ -105,27 +167,66 @@ describe('saa5050 — alpha', () => {
 });
 
 describe('saa5050 — mosaics', () => {
-  it('renders a contiguous 2×3 mosaic from the six bits', () => {
-    const cells = saaRow(0x13, 0x3F); // graphics yellow, all six blocks
-    expect(cells[1].fg).toBe(3);
-    for (let r = 0; r < 20; r++) expect(cells[1].pixels[r]).toBe(0xFFF);
+  it('takes the six blocks from bits 0-4 and 6', () => {
+    const block = (code: number): number[] => lines(saaRow(0x13, code)[1]);
+    expect(saaRow(0x13, 0x7F)[1].fg).toBe(3);
+    // Bit 5 marks the code as a mosaic; on its own (a space) it lights nothing.
+    expect(block(0x20)).toEqual(mosaicLines(0, 0, 0));
+    expect(block(0x21)).toEqual(mosaicLines(0x03F, 0, 0));       // top left
+    expect(block(0x22)).toEqual(mosaicLines(0xFC0, 0, 0));       // top right
+    expect(block(0x24)).toEqual(mosaicLines(0, 0x03F, 0));       // middle left
+    expect(block(0x28)).toEqual(mosaicLines(0, 0xFC0, 0));       // middle right
+    expect(block(0x30)).toEqual(mosaicLines(0, 0, 0x03F));       // bottom left
+    expect(block(0x60)).toEqual(mosaicLines(0, 0, 0xFC0));       // bottom right
+    expect(block(0x7F)).toEqual(mosaicLines(0xFFF, 0xFFF, 0xFFF));
   });
 
-  it('a separated mosaic leaves gaps', () => {
-    const cells = saaRow(0x13, 0x1A, 0x3F); // graphics yellow, separated, all six blocks
-    expect(cells[2].fg).toBe(3);
-    // Top block row: columns 0,1 and 4,5 lit -> 0x33 doubled to 0xF0F.
-    expect(cells[2].pixels[0]).toBe(0xF0F);
-    expect(cells[2].pixels[2]).toBe(0xF0F);
-    // The one-line gap below the top block lands on doubled rows 4-5.
-    expect(cells[2].pixels[4]).toBe(0x000);
+  it('still draws the capitals 0x40-0x5F in graphics mode', () => {
+    expect(lines(saaRow(0x13, 0x45)[1])).toEqual(lines(saaRow(0x45)[0]));
   });
 
-  it('graphics colour codes keep the chosen separated style', () => {
-    // 0x1A selects separated, 0x12 is a graphics colour: still separated.
-    const cells = saaRow(0x1A, 0x12, 0x3F);
-    expect(cells[2].fg).toBe(2);
-    expect(cells[2].pixels[4]).toBe(0x000);
+  it('a separated mosaic loses the left dot and bottom line of each block', () => {
+    const cells = saaRow(0x13, 0x1A, 0x7F);
+    const lit = 0xF3C;                                           // dots 1, 2, 4 and 5
+    expect(lines(cells[2])).toEqual([
+      lit, lit, lit, lit, 0, 0,
+      lit, lit, lit, lit, lit, lit, 0, 0,
+      lit, lit, lit, lit, 0, 0,
+    ]);
+  });
+
+  it('0x19 and 0x1A choose the style without selecting graphics', () => {
+    expect(lines(saaRow(0x1A, 0x35)[1])).toEqual(lines(saaRow(0x35)[0]));
+    expect(lines(saaRow(0x1A, 0x12, 0x7F)[2])).toEqual(lines(saaRow(0x13, 0x1A, 0x7F)[2]));
+  });
+
+  it('hold mosaics follows the worked example of ETS 300 706 annex G.3.3', () => {
+    const cells = saaRow(0x17, 0x66, 0x1E, 0x39, 0x1A, 0x1F, 0x66);
+    const contiguous66 = lines(saaRow(0x17, 0x66)[1]);
+    const contiguous39 = lines(saaRow(0x17, 0x39)[1]);
+    const separated66 = lines(saaRow(0x17, 0x1A, 0x66)[2]);
+    expect(blank(cells[0])).toBe(true);
+    expect(lines(cells[1])).toEqual(contiguous66);
+    expect(lines(cells[2])).toEqual(contiguous66);               // hold acts at once
+    expect(lines(cells[3])).toEqual(contiguous39);
+    expect(lines(cells[4])).toEqual(contiguous39);               // keeps its first form
+    expect(lines(cells[5])).toEqual(contiguous39);               // release acts after
+    expect(lines(cells[6])).toEqual(separated66);
+  });
+
+  it('a held colour change shows the mosaic in the old colour', () => {
+    const cells = saaRow(0x11, 0x1E, 0x7F, 0x12, 0x7F);
+    expect(cells[3].fg).toBe(1);
+    expect(lines(cells[3])).toEqual(mosaicLines(0xFFF, 0xFFF, 0xFFF));
+    expect(cells[4].fg).toBe(2);
+  });
+
+  it('a space in held graphics is a space, and alpha drops the held mosaic', () => {
+    const cells = saaRow(0x11, 0x1E, 0x7F, 0x20, 0x7F, 0x01, 0x11, 0x12);
+    expect(blank(cells[3])).toBe(true);
+    expect(blank(cells[5])).toBe(false);                         // still graphics here
+    expect(blank(cells[6])).toBe(true);                          // alpha
+    expect(blank(cells[7])).toBe(true);                          // graphics, nothing held
   });
 });
 
@@ -509,34 +610,6 @@ describe('bbc — layout follows the display scale', () => {
     }
   });
 
-  it('supplies raw, unrounded dots in the 1x layout when the SAA5050 upscaler is on', () => {
-    const saaView: SettingsView = {
-      get: <T>(k: string, fallback: T) => (k === 'saa-scaler' ? true as T : fallback),
-    };
-    const { d } = makeDisplay(2);                      // even scale: would be hi-res otherwise
-    const m = new BbcMachine('bbc-b', d);
-    try {
-      m.applySettings(saaView);
-      expect(m.frameHeight).toBe(288);                 // stays the 1x layout at any scale
-      mode7(m, 0x41);                                  // 'A'
-      m.video.render(m);
-      // Expected from the font itself: each glyph row of 5 dots is doubled to 10
-      // pixels, with the dot columns offset one dot into the 6-dot cell and no
-      // rounding, one buffer line per glyph row.
-      const base = (0x41 - 0x20) * SAA5050_GLYPH_ROWS;
-      const x0 = 80, y0 = 3;
-      for (let r = 0; r < SAA5050_GLYPH_ROWS; r++) {
-        const bits = SAA5050_FONT[base + r] & 0x1F;
-        for (let x = 0; x < 12; x++) {
-          const want = (x < 10 && (bits >> (x >> 1)) & 1) ? 255 : 0;
-          expect(rgbAt(m, x0 + x, y0 + r, 16), `row ${r} x ${x}`).toEqual([want, want, want]);
-        }
-      }
-    } finally {
-      m.destroy();
-    }
-  });
-
   it('draws each bitmap scanline twice at 2x', () => {
     const m = new BbcMachine('bbc-b', makeDisplay(2).d);
     try {
@@ -773,17 +846,16 @@ describe('bbc — Mode 7 rendering', () => {
     }
   });
 
-  it('resets the SAA5050 colour state each field', () => {
+  it('starts each field on an upper row', () => {
     const m = makeBbc();
     try {
       setupMode7(m);
-      // First field: row 0 begins with an alpha-black control code, so a glyph
-      // on row 1 renders black. Replacing it and rendering again must recover
-      // (a stale per-frame colour state would keep it black).
-      m.memory.ram[0x7C00] = 0x00;
-      m.memory.ram[0x7C28] = 0x41;
+      // First field: the last row (24) is double height, so a row after it would
+      // be the lower half of a pair. The next field's row 0 must not be.
+      m.memory.ram[0x7C00 + 24 * 40] = 0x0D;
+      m.memory.ram[0x7C00] = 0x41;
       m.video.render(m);
-      m.memory.ram[0x7C00] = 0x20;
+      m.memory.ram[0x7C00 + 24 * 40] = 0x20;
       m.video.render(m);
       expect(nonBlackPixels(m)).toBeGreaterThan(0);
     } finally {
@@ -795,12 +867,9 @@ describe('bbc — Mode 7 rendering', () => {
     const m = makeBbc();
     try {
       setupMode7(m);
-      // Row 0: white, double height, then 'A'. Row 1 holds spaces only, so any
-      // ink in its band must be the bottom half of row 0's glyph, which is how
-      // a teletext double-height line gets its second half.
-      m.memory.ram[0x7C00] = 0x07;
-      m.memory.ram[0x7C01] = 0x0D;
-      m.memory.ram[0x7C02] = 0x41;
+      // The line is printed on both rows, as BBC programs must: the SAA5050
+      // only ever sees the row's own bytes.
+      for (const row of [0x7C00, 0x7C28]) m.memory.ram.set([0x07, 0x0D, 0x41], row);
       m.video.render(m);
       const bandInk = (rowTop: number): number => {
         let n = 0;

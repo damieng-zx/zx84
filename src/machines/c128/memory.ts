@@ -45,8 +45,9 @@
  * LORAM or HIRAM is high. The port's bits 0-2 are those three lines, not the
  * colour RAM banks (colour RAM is bank 0 for both chips), the VIC-II sees
  * the character ROM only in banks 0 and 2, the MMU's $FF00-$FF04 are plain
- * memory, and page 0 and 1 relocation is off (the C64 mode start-up leaves
- * the pointers at their defaults). The 128's own ROMs are out of the map.
+ * memory, and pages 0 and 1 stay put, though a page a pointer names still
+ * swaps back (the C64 mode start-up leaves the pointers at their defaults).
+ * The 128's own ROMs are out of the map.
  *
  * The expansion port holds either a 64 cartridge (`cart`) or a 128 function ROM
  * (`extRom`). In C64 mode the cartridge's /GAME and /EXROM lines make the 64's
@@ -462,18 +463,18 @@ export class C128Memory implements IMachineMemory, VicBus {
 
   /** A write in C64 mode: to I/O when it is in view, otherwise to the RAM under whatever is. */
   private c64Store(addr: number, v: number): void {
+    if ((addr >> 12) === 0xD && this.c64Plane === C64_IO) { this.ioWrite(addr, v); return; }
+    // Ultimax has no RAM above $1000 (ROM where the KERNAL goes).
+    if (addr >= 0x1000 && this.ultimax) return;
     const mmu = this.mmu;
     if (mmu.relocated) {
       const page = addr >> 8;
       if (page <= 1 || page === mmu.p0l || page === mmu.p1l) {
         const phys = mmu.relocate(addr, true);
-        if (phys >= 0 && (page <= 1 || this.c64ShowsRam(addr))) { this.ram[phys] = v; return; }
+        if (phys >= 0) { this.ram[phys] = v; return; }
       }
     }
-    if ((addr >> 12) === 0xD && this.c64Plane === C64_IO) { this.ioWrite(addr, v); return; }
-    // Ultimax has no RAM above $1000 (ROM where the KERNAL goes).
-    if (addr >= 0x1000 && this.ultimax) return;
-    this.ram[this.mmu.ramAddress(addr, this.mmu.ramBlock)] = v;
+    this.ram[mmu.ramAddress(addr, mmu.ramBlock)] = v;
   }
 
   readBlock(addr: number, len: number): Uint8Array {

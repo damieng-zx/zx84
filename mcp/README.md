@@ -163,6 +163,7 @@ These use the active +3 or CPC uPD765A where fitted.
 | `multiface` | `action`: `on`, `off`, `nmi`, `status` | Control MF1/MF128/MF3 and trigger NMI. |
 | `vtx5000` | `action`: `on`, `off`, `status` | Control the 48K VTX-5000 Viewdata modem. |
 | `specdrum` | `action`: `on`, `off`, `status` | Fit/remove the SpecDrum 8-bit DAC (port 0xDF); status shows the last DAC code. |
+| `saa1099` | `action`: `on`, `off`, `status` | Fit/remove the SAA1099 sound card (ports 0x01FF / 0x00FF, started by 0xF6 to 0xFFFD); `chip_state` shows its registers. |
 | `uspeech` | `action`: `on`, `off`, `status` | Control the Currah µSpeech speech synthesiser (SP0256-AL2). |
 | `plusd` | `action`: `on`, `off`, `status` | Control the MGT +D interface. |
 | `betadisk` | `action`: `on`, `off`, `status` | Control Beta Disk/TR-DOS. |
@@ -177,7 +178,7 @@ These use the active +3 or CPC uPD765A where fitted.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
-| `c64drive` | `action`: `on`, `off`, `status`; `model`: `1541`, `1571`, `1581`, or `models`: a list of one to four (for `on`) | Fit or remove the disk drives on the serial bus: up to four, devices 8 to 11 (a single 1541 is fitted by default; the DOS ROMs are fetched from the cache/CDN). A 1581 reads `.d81`, a 1571 `.d71` and the 1541's disks, a 1541 `.d64`/`.g64` (a 1571 is a 1541 to a 64 until `OPEN15,8,15,"U0>M1"`); a drive in its place with the same model keeps its disk. `load` and `eject` take `drive` 0-3 or A-D for the device. Mount with `load`, list with `LOAD"$",8`; `chip_state` chip `drive` shows its CPU, head and VIAs. |
+| `c64drive` | `action`: `on`, `off`, `status`; `model`: `1541`, `1541-II`, `1571`, `1581`, `1551`, or `models`: a list of one to four (for `on`) | Fit or remove the disk drives of a 64, 128, Plus/4 or C16: up to four, devices 8 to 11 (a single 1541 is fitted by default; the DOS ROMs are fetched from the cache/CDN). A 1581 reads `.d81`, a 1571 `.d71` and the 1541's disks, a 1541 `.d64`/`.g64`, as does a 1551, which only a Plus/4 or C16 takes and only as device 8 or 9 (a 1571 is a 1541 to a 64 until `OPEN15,8,15,"U0>M1"`); a drive in its place with the same model keeps its disk. `load` and `eject` take `drive` 0-3 or A-D for the device. Mount with `load`, list with `LOAD"$",8`; `chip_state` chip `drive` shows its CPU, head and VIAs. |
 | `c64sid` | `model`: `6581`, `8580` (optional) | Show or choose the SID: the original 6581 or the C64C's 8580 (centred, linear filter, no DC level). Takes effect at once; `chip_state` chip `sid` names it. |
 
 ### Memotech MTX Peripherals

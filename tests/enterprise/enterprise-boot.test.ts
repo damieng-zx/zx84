@@ -44,10 +44,11 @@ function runUntil(m: EnterpriseMachine, frames: number, done: () => boolean): bo
 /**
  * An EXOS "new application" (module type 5): a 16-byte header with the code
  * length, then code EXOS loads and starts at 0x0100. This one sets Nick's
- * border to 0x55 and stops.
+ * border to 0x55 and stops, with interrupts off: EXOS's video interrupt
+ * writes its own border colour back.
  */
 function borderProgram(): Uint8Array {
-  const code = [0x3E, 0x55, 0xD3, 0x81, 0x18, 0xFE];    // LD A,55h; OUT (81h),A; JR $
+  const code = [0xF3, 0x3E, 0x55, 0xD3, 0x81, 0x18, 0xFE];    // DI; LD A,55h; OUT (81h),A; JR $
   return Uint8Array.from([0x00, 0x05, code.length, 0x00, ...new Array(12).fill(0), ...code]);
 }
 
@@ -74,5 +75,18 @@ describe.skipIf(!haveRoms)('Enterprise 128 with real ROMs', () => {
     const res = await m.services.media.mount(serializeFatImage(disk!.image), 'border.img');
     expect(res.ok).toBe(true);
     expect(runUntil(m, 4000, () => m.nick.border === 0x55)).toBe(true);
+  });
+
+  // EXDOS says "Not ready" when a read times out with the card's INTRQ clear
+  // (0xDEE3 in its ROM), and "Unformatted disk" for a read that ended in RECORD
+  // NOT FOUND. With no disk to send index pulses a WD1770 never ends the read.
+  it('says an empty drive A: is not ready, then lists the disk put in it', () => {
+    const m = boot(true);
+    m.typeText(':DIR\n', { delayScans: 30, skipSplash: true });
+    expect(runUntil(m, 4000, () => m.ocrScreenForMcp().includes('Retry or abort'))).toBe(true);
+    expect(m.ocrScreenForMcp()).toContain('Not ready -- drive A:');
+    m.services.disks.insert('a', buildFatImage([{ name: 'BORDER.COM', data: borderProgram() }])!.image, 'border.img');
+    m.typeText('R\n');
+    expect(runUntil(m, 1000, () => /BORDER\s+COM/.test(m.ocrScreenForMcp()))).toBe(true);
   });
 });

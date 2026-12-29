@@ -104,56 +104,49 @@ export function percomBlock(disk: AtariDisk): Uint8Array {
   ]);
 }
 
-/** Sector sizes a drive accepts in a PERCOM block. */
-const PERCOM_BYTES = 12;
-const PERCOM_SECTOR_SIZES: readonly number[] = [128, 256, 512, 8192];
-/** The most sectors a PERCOM block may describe (SIO sector numbers are 16-bit). */
-const PERCOM_MAX_SECTORS = 65535;
+/**
+ * The four blocks an XF551 ever reports (Altirra Hardware Reference Manual,
+ * table 80): sectors per track, sides - 1, density and bytes per sector vary,
+ * around 40 tracks, step rate 0 (6 ms), and $01 and $41 in bytes 8 and 9.
+ */
+function xf551Block(sectorsPerTrack: number, sides: number, density: number, sectorSize: number): readonly number[] {
+  return [40, 0, 0, sectorsPerTrack, sides - 1, density, sectorSize >> 8, sectorSize & 0xFF, 0x01, 0x41, 0, 0];
+}
+const XF551_SD = xf551Block(18, 1, 0, 128);
+const XF551_ED = xf551Block(26, 1, 4, 128);
+const XF551_SSDD = xf551Block(18, 1, 4, 256);
+const XF551_DSDD = xf551Block(18, 2, 4, 256);
 
 /**
- * The block a drive keeps when a program writes one, or null when the drive
- * refuses it (the call then fails with a device error).
+ * The block a drive keeps when a program writes `block`, or null when the
+ * drive refuses it. A program finds out what was accepted by reading it back.
  *
- * The XF551 reads only enough of the block to tell single, enhanced and double
- * density apart and fills in the rest itself; every other drive takes any
- * block that describes a possible disk (some tracks, some sectors a track, one
- * or two sides, a usual sector size, no more sectors than a sector number can
- * address) and keeps it as written.
+ * The XF551 (manual, chapter 10.23) refuses nothing. It looks only for what
+ * tells its four formats apart, in this order: 26 sectors a track is enhanced
+ * density, under 256 bytes a sector single, one side single-sided double, and
+ * anything else double-sided double. SIO2PC keeps the block as written.
  */
 export function acceptPercom(model: AtariDriveModel, block: Uint8Array | null): Uint8Array | null {
-  if (!block || block.length < PERCOM_BYTES) return null;
-  if (model === 'xf551') {
-    const kept = new Uint8Array(PERCOM_BYTES);
-    kept[0] = 40;
-    kept[8] = 1;
-    kept[9] = 0x41;
-    if (block[3] === 26) {          // enhanced density: 128-byte sectors, MFM
-      kept[3] = 26; kept[5] = 4; kept[7] = 128;
-    } else if (block[6] === 0) {    // single density
-      kept[3] = 18; kept[7] = 128;
-    } else {                        // double density, one side or both
-      kept[3] = 18; kept[4] = block[4] ? 1 : 0; kept[5] = 4; kept[6] = 1;
-    }
-    return kept;
-  }
-  const tracks = block[0];
+  if (!block || block.length < 12 || !driveHasPercom(model)) return null;
+  if (model !== 'xf551') return block.slice(0, 12);
   const perTrack = (block[2] << 8) | block[3];
-  const sides = block[4];
-  const size = (block[6] << 8) | block[7];
-  if (tracks < 1 || perTrack < 1 || sides > 1 || !PERCOM_SECTOR_SIZES.includes(size)) return null;
-  if (tracks * perTrack * (sides + 1) > PERCOM_MAX_SECTORS) return null;
-  return block.slice(0, PERCOM_BYTES);
+  if (perTrack === 26) return new Uint8Array(XF551_ED);
+  if (block[6] === 0) return new Uint8Array(XF551_SD);
+  return new Uint8Array(block[4] === 0 ? XF551_SSDD : XF551_DSDD);
 }
 
 /**
- * The configuration block a drive reports: the one a program last wrote to it,
- * else the one that describes the disk in it. The XF551 always shows a zero
- * step rate and an active drive.
+ * The block a drive reports: the one a program last wrote to it, else the one
+ * that describes the disk in it. The XF551 cannot tell how many sides a
+ * double-density disk uses, and takes every one to be double-sided.
  */
 export function percomReport(model: AtariDriveModel, disk: AtariDisk, written: Uint8Array | null): Uint8Array {
-  const block = written ? written.slice() : percomBlock(disk);
-  if (model === 'xf551') { block[1] = 0; block[8] = 1; }
-  return block;
+  // Taken as this drive would, in case it was written to the model fitted before.
+  const kept = acceptPercom(model, written);
+  if (kept) return kept;
+  if (model !== 'xf551') return percomBlock(disk);
+  if (disk.sectorSize >= 256) return new Uint8Array(XF551_DSDD);
+  return new Uint8Array(isEnhancedDensity(disk) ? XF551_ED : XF551_SD);
 }
 
 /** The format bits of the drive status byte for a PERCOM block: bit 5 for a

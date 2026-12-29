@@ -13,9 +13,12 @@
  * catalogue, the signals and their defaults agree.
  */
 
-import { createSignal, createMemo, createRoot, type Signal } from 'solid-js';
+import { batch, createSignal, createMemo, createRoot, type Signal } from 'solid-js';
 import { getSaved, setSaved } from '@/store/persistence.ts';
+import { parsePanel } from '@/display/lcd.ts';
 import { parsePhosphor } from '@/display/phosphor.ts';
+import { parseSignal } from '@/display/look.ts';
+import { legacyAttributeMask, legacyMonitorSettings, type MonitorSettings } from '@/display/monitor-presets.ts';
 
 /**
  * One persisted setting:
@@ -39,7 +42,9 @@ export const SETTINGS = {
   'border-size': { def: '1', pane: 'display', kind: 'number' },
   'color-map': { def: 'measured', pane: 'display', kind: 'string' },
   'cpc-color-map': { def: 'gate-array', pane: 'display', kind: 'string' },
+  'c64-color-map': { def: 'lemon64', pane: 'display', kind: 'string' },
   'msx-color-map': { def: 'pal', pane: 'display', kind: 'string' },
+  'vic20-color-map': { def: 'mike', pane: 'display', kind: 'string' },
   'einstein-color-map': { def: 'accurate', pane: 'display', kind: 'string' },
   'bbc-color-map': { def: 'pal', pane: 'display', kind: 'string' },
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
@@ -60,15 +65,52 @@ export const SETTINGS = {
   'contrast': { def: '50', pane: 'monitor', kind: 'number' },
   'saturation': { def: '50', pane: 'monitor', kind: 'number' },
   'gamma': { def: '0', pane: 'monitor', kind: 'number' },
+  'attr-grid': { def: '0', pane: 'monitor', kind: 'number' },
   'smoothing': { def: '0', pane: 'monitor', kind: 'number' },
   'curvature': { def: '0', pane: 'monitor', kind: 'number' },
   'scanlines': { def: '0', pane: 'monitor', kind: 'number' },
   'mask-type': { def: '0', pane: 'monitor', kind: 'number' },
-  'dot-pitch': { def: '10', pane: 'monitor', kind: 'number' },
-  'curvature-mode': { def: '0', pane: 'monitor', kind: 'number' },
+  'mask-strength': { def: '60', pane: 'monitor', kind: 'number' },
+  // Hundredths of a millimetre.
+  'mask-pitch': { def: '42', pane: 'monitor', kind: 'number' },
+  'wires': { def: '12', pane: 'monitor', kind: 'number' },
+  'wire-count': { def: '1', pane: 'monitor', kind: 'number' },
+  'curvature-mode': { def: '-1', pane: 'monitor', kind: 'number' },
+  'light-output': { def: '100', pane: 'monitor', kind: 'number' },
+  // Hundreds of kelvin.
+  'white-point': { def: '65', pane: 'monitor', kind: 'number' },
+  'black-level': { def: '0', pane: 'monitor', kind: 'number' },
+  'glow': { def: '0', pane: 'monitor', kind: 'number' },
+  'persistence': { def: '0', pane: 'monitor', kind: 'number' },
+  'convergence': { def: '0', pane: 'monitor', kind: 'number' },
+  'roll': { def: '0', pane: 'monitor', kind: 'number' },
+  'signal': { def: 'rgb', pane: 'monitor', kind: 'string' },
   'noise': { def: '0', pane: 'monitor', kind: 'number' },
-  'monitor': { def: 'raw', pane: 'monitor', kind: 'string' },
+  'cross-talk': { def: '50', pane: 'monitor', kind: 'number' },
+  'chroma-noise': { def: '0', pane: 'monitor', kind: 'number' },
+  'ghosting': { def: '20', pane: 'monitor', kind: 'number' },
+  'detune': { def: '0', pane: 'monitor', kind: 'number' },
   'phosphor': { def: 'color', pane: 'monitor', kind: 'string' },
+  'panel': { def: 'color', pane: 'monitor', kind: 'string' },
+  'invert': { def: '0', pane: 'monitor', kind: 'number' },
+  'subpixels': { def: '0', pane: 'monitor', kind: 'number' },
+  // Milliseconds.
+  'response': { def: '0', pane: 'monitor', kind: 'number' },
+  'view-angle': { def: '0', pane: 'monitor', kind: 'number' },
+  'edge-light': { def: '0', pane: 'monitor', kind: 'number' },
+  'uneven': { def: '0', pane: 'monitor', kind: 'number' },
+  'unlit': { def: '0', pane: 'monitor', kind: 'number' },
+  'shadow': { def: '0', pane: 'monitor', kind: 'number' },
+  'grain': { def: '0', pane: 'monitor', kind: 'number' },
+  // ALL_SHADES (display/lcd.ts).
+  'shades': { def: '17', pane: 'monitor', kind: 'number' },
+  'dither': { def: '0', pane: 'monitor', kind: 'number' },
+  'banding': { def: '0', pane: 'monitor', kind: 'number' },
+  // The monitor last picked (store/monitors.ts); the settings above decide.
+  'monitor-choice': { def: '', pane: 'monitor', kind: 'string' },
+
+  // Which groups of controls the Monitor pane shows behind its presets.
+  'monitor-open': { def: '', pane: 'misc', kind: 'string' },
 
   // ── sound
   'volume': { def: '70', pane: 'sound', kind: 'number' },
@@ -76,12 +118,32 @@ export const SETTINGS = {
   'psg-volume': { def: '100', pane: 'sound', kind: 'number' },
   'ay-stereo': { def: 'ABC', pane: 'sound', kind: 'string' },
   'sn-stereo': { def: 'MONO', pane: 'sound', kind: 'string' },
-  'ay-antialias': { def: 'mute', pane: 'sound', kind: 'string' },
+  'ay-antialias': { def: 'bandlimited', pane: 'sound', kind: 'string' },
   'specdrum-volume': { def: '100', pane: 'sound', kind: 'number' },
   'uspeech-volume': { def: '100', pane: 'sound', kind: 'number' },
+  'saa1099-volume': { def: '100', pane: 'sound', kind: 'number' },
   'scc-volume': { def: '100', pane: 'sound', kind: 'number' },
   'dac-volume': { def: '100', pane: 'sound', kind: 'number' },
   'c64-sid': { def: '6581', pane: 'sound', kind: 'string' },
+
+  // ── analyzer
+  'analyzer-style': { def: 'sonySeq711', pane: 'analyzer', kind: 'string' },
+  'analyzer-channels': { def: 'stereo', pane: 'analyzer', kind: 'string' },
+  'analyzer-labels': { def: 'on', pane: 'analyzer', kind: 'bool' },
+  'analyzer-peaks': { def: 'on', pane: 'analyzer', kind: 'bool' },
+  'analyzer-mirror': { def: 'none', pane: 'analyzer', kind: 'string' },
+  'analyzer-glow': { def: '10', pane: 'analyzer', kind: 'number' },
+  'analyzer-boost': { def: '1.1', pane: 'analyzer', kind: 'number' },
+  'analyzer-gain': { def: '1', pane: 'analyzer', kind: 'number' },
+
+  // ── equalizer
+  'eq-enabled': { def: 'off', pane: 'equalizer', kind: 'bool' },
+  'eq-preamp': { def: '0', pane: 'equalizer', kind: 'number' },
+  'eq-bands': { def: '0,0,0,0,0,0,0,0,0,0', pane: 'equalizer', kind: 'string' },
+  'eq-swap': { def: 'off', pane: 'equalizer', kind: 'bool' },
+  'eq-balance': { def: '0', pane: 'equalizer', kind: 'number' },
+  'eq-crossfeed': { def: '0', pane: 'equalizer', kind: 'number' },
+  'eq-width': { def: '100', pane: 'equalizer', kind: 'number' },
 
   // ── joystick
   'joy-p1': { def: 'kempston', pane: 'joystick', kind: 'string' },
@@ -123,12 +185,17 @@ export const SETTINGS = {
   'tape-sound': { def: 'on', pane: 'tape', kind: 'bool' },
 
   // ── hardware
+  'sam-ram': { def: '512k', pane: 'hardware', kind: 'string' },
+  'sam-one-meg': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'multiface': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'vtx5000': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'specdrum': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'saa1099': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'ulaplus': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'spectrum-issue2': { def: 'off', pane: 'hardware', kind: 'bool' },
   'atari-vbxe': { def: 'none', pane: 'peripherals', kind: 'string' },
+  'atari-firmware': { def: 'altirra', pane: 'hardware', kind: 'string' },
+  'atari5200-firmware': { def: 'atari', pane: 'hardware', kind: 'string' },
   'cpc-parados': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'cpc-crtc-type': { def: '0', pane: 'hardware', kind: 'string' },
   'cpc-ram-expansion': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -236,19 +303,52 @@ const savedNumber = (key: SettingKey): number => getSavedNumber(key, D(key));
 /** An on/off setting, stored as the strings 'on' / 'off'. */
 const savedFlag = (key: SettingKey): boolean => savedText(key) === 'on';
 
+// The chosen monitor used to be stored by name beside the values it had set.
+// Give a saved one its present values, once; nothing reads the name after that.
+const legacyMonitor = getSaved('monitor', '');
+if (legacyMonitor) {
+  setSaved('monitor', '');
+  for (const [key, value] of Object.entries(legacyMonitorSettings(legacyMonitor) ?? {})) {
+    setSaved(key, String(value));
+  }
+}
+
+const legacyMask = legacyAttributeMask(savedNumber('mask-type'), savedNumber('mask-strength'));
+for (const [key, value] of Object.entries(legacyMask ?? {})) setSaved(key, String(value));
+
 export const [scale, setScale] = setting('scale', savedNumber('scale'));
 export const [brightness, setBrightness] = setting('brightness', savedNumber('brightness'));
 export const [contrast, setContrast] = setting('contrast', savedNumber('contrast'));
 export const [saturation, setSaturation] = setting('saturation', savedNumber('saturation'));
 export const [gamma, setGamma] = setting('gamma', savedNumber('gamma'));
+export const [attrGrid, setAttrGrid] = setting('attr-grid', savedNumber('attr-grid'));
 export const [smoothing, setSmoothing] = setting('smoothing', savedNumber('smoothing'));
 export const [curvature, setCurvature] = setting('curvature', savedNumber('curvature'));
 export const [scanlines, setScanlines] = setting('scanlines', savedNumber('scanlines'));
 export const [maskType, setMaskType] = setting('mask-type', savedNumber('mask-type'));
-export const [dotPitch, setDotPitch] = setting('dot-pitch', savedNumber('dot-pitch'));
+export const [maskStrength, setMaskStrength] = setting('mask-strength', savedNumber('mask-strength'));
+export const [maskPitch, setMaskPitch] = setting('mask-pitch', savedNumber('mask-pitch'));
+export const [wires, setWires] = setting('wires', savedNumber('wires'));
+export const [wireCount, setWireCount] = setting('wire-count', savedNumber('wire-count'));
+export const [lightOutput, setLightOutput] = setting('light-output', savedNumber('light-output'));
+export const [whitePoint, setWhitePoint] = setting('white-point', savedNumber('white-point'));
+export const [blackLevel, setBlackLevel] = setting('black-level', savedNumber('black-level'));
+export const [glow, setGlow] = setting('glow', savedNumber('glow'));
+export const [persistence, setPersistence] = setting('persistence', savedNumber('persistence'));
+export const [convergence, setConvergence] = setting('convergence', savedNumber('convergence'));
+export const [roll, setRoll] = setting('roll', savedNumber('roll'));
+export const [signalType, setSignalType] = setting('signal', parseSignal(savedText('signal')));
 export const [curvatureMode, setCurvatureMode] = setting('curvature-mode', savedNumber('curvature-mode'));
 export const [noise, setNoise] = setting('noise', savedNumber('noise'));
-export const [scalingMode, setScalingMode] = setting('scaling-mode', savedNumber('scaling-mode'));
+export const [crossTalk, setCrossTalk] = setting('cross-talk', savedNumber('cross-talk'));
+export const [chromaNoise, setChromaNoise] = setting('chroma-noise', savedNumber('chroma-noise'));
+export const [ghosting, setGhosting] = setting('ghosting', savedNumber('ghosting'));
+export const [detune, setDetune] = setting('detune', savedNumber('detune'));
+// What browsers may have saved that is no longer offered: HQ2x to HQ4x, and the
+// SAA5050 rounding.
+const DROPPED_UPSCALERS = [1, 2, 3, 6];
+const savedScalingMode = savedNumber('scaling-mode');
+export const [scalingMode, setScalingMode] = setting('scaling-mode', DROPPED_UPSCALERS.includes(savedScalingMode) ? 0 : savedScalingMode);
 
 // The Apple II's old 'green' video mode is now the generic green phosphor over its
 // mono picture: migrate the saved choice once.
@@ -258,25 +358,50 @@ if (legacyApple2Green) {
   if (getSaved('phosphor', '') === '') setSaved('phosphor', 'green');
 }
 
+/** The groups of Monitor sliders left unfolded, by name with spaces between. */
+export const [monitorOpen, setMonitorOpen] = setting('monitor-open', savedText('monitor-open'));
+export const [monitorChoice, setMonitorChoice] = setting('monitor-choice', savedText('monitor-choice'));
 export const [phosphor, setPhosphor] = setting('phosphor', parsePhosphor(savedText('phosphor')));
-export const [monitor, setMonitor] = setting('monitor', savedText('monitor'));
+export const [panel, setPanel] = setting('panel', parsePanel(savedText('panel')));
+export const [subpixels, setSubpixels] = setting('subpixels', savedNumber('subpixels'));
+export const [response, setResponse] = setting('response', savedNumber('response'));
+export const [viewAngle, setViewAngle] = setting('view-angle', savedNumber('view-angle'));
+export const [edgeLight, setEdgeLight] = setting('edge-light', savedNumber('edge-light'));
+export const [invert, setInvert] = setting('invert', savedNumber('invert'));
+export const [uneven, setUneven] = setting('uneven', savedNumber('uneven'));
+export const [unlit, setUnlit] = setting('unlit', savedNumber('unlit'));
+export const [shadow, setShadow] = setting('shadow', savedNumber('shadow'));
+export const [grain, setGrain] = setting('grain', savedNumber('grain'));
+export const [shades, setShades] = setting('shades', savedNumber('shades'));
+export const [dither, setDither] = setting('dither', savedNumber('dither'));
+export const [banding, setBanding] = setting('banding', savedNumber('banding'));
 export const [borderSize, setBorderSize] = setting('border-size', savedNumber('border-size'));
 export const [renderer, setRenderer] = setting('renderer', savedText('renderer') as 'webgl' | 'canvas');
 
 // Runtime-only: cleared when WebGL context creation fails so the UI can
 // hide the option and emulator.ts can avoid retrying.
 export const [webglAvailable, setWebglAvailable] = signal(true);
-export const [colorMap, setColorMap] = setting('color-map', savedText('color-map') as 'basic' | 'measured' | 'vivid');
-export const [cpcColorMap, setCpcColorMap] = setting('cpc-color-map', savedText('cpc-color-map') as 'basic' | 'gate-array' | 'asic');
-export const [msxColorMap, setMsxColorMap] = setting('msx-color-map', savedText('msx-color-map') as 'pal' | 'ntsc');
+export const [colorMap, setColorMap] = setting('color-map', savedText('color-map'));
+export const [cpcColorMap, setCpcColorMap] = setting('cpc-color-map', savedText('cpc-color-map') as 'basic' | 'gate-array' | 'asic' | 'cpcec' | 'magazine');
+/** The VIC-II's colours, on the C64 and the C128's 40-column screen. */
+export const [c64ColorMap, setC64ColorMap] = setting('c64-color-map', savedText('c64-color-map'));
+export const [msxColorMap, setMsxColorMap] = setting('msx-color-map', savedText('msx-color-map') as 'pal' | 'ntsc' | 'damieng' | 'magazine');
+export const [vic20ColorMap, setVic20ColorMap] = setting('vic20-color-map', savedText('vic20-color-map'));
 
-export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-map', savedText('einstein-color-map') as 'mame' | 'accurate' | 'naive');
+export const [einsteinColorMap, setEinsteinColorMap] = setting('einstein-color-map', savedText('einstein-color-map') as 'mame' | 'accurate' | 'naive' | 'damieng' | 'magazine');
 
 /** Atari palette id (see machines/atari/palette.ts); the machine falls back
  *  to its region's default for an id that region does not offer. */
 export const [atariVbxe, setAtariVbxe] = setting('atari-vbxe', savedText('atari-vbxe'));
 export const [atariVbxeAspect, setAtariVbxeAspect] = setting('atari-vbxe-aspect', savedText('atari-vbxe-aspect'));
 export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', savedText('atari-color-map'));
+/** Whose firmware the Atari computers start with, and the 5200: 'atari' or
+ *  'altirra' (see machines/atari/models.ts). */
+export const [atariFirmware, setAtariFirmware] = setting('atari-firmware', savedText('atari-firmware'));
+export const [atari5200Firmware, setAtari5200Firmware] = setting('atari5200-firmware', savedText('atari5200-firmware'));
+/** SAM Coupé internal RAM. */
+export const [samRam, setSamRam] = setting('sam-ram', savedText('sam-ram') as '256k' | '512k');
+export const [samOneMeg, setSamOneMeg] = setting('sam-one-meg', savedFlag('sam-one-meg'));
 /** CoCo NTSC artifact colours in PMODE 4 (see machines/coco/video.ts). */
 export const [cocoArtifact, setCocoArtifact] = setting('coco-artifact', savedText('coco-artifact'));
 export const [dragonArtifact, setDragonArtifact] = setting('dragon-artifact', savedText('dragon-artifact'));
@@ -317,6 +442,7 @@ export const [snStereo, setSnStereo] = setting('sn-stereo', savedText('sn-stereo
 export const [ayAntialias, setAyAntialias] = setting('ay-antialias', savedText('ay-antialias'));
 export const [specdrumVolume, setSpecdrumVolume] = setting('specdrum-volume', savedNumber('specdrum-volume'));
 export const [uspeechVolume, setUspeechVolume] = setting('uspeech-volume', savedNumber('uspeech-volume'));
+export const [saa1099Volume, setSaa1099Volume] = setting('saa1099-volume', savedNumber('saa1099-volume'));
 export const [sccVolume, setSccVolume] = setting('scc-volume', savedNumber('scc-volume'));
 export const [dacVolume, setDacVolume] = setting('dac-volume', savedNumber('dac-volume'));
 
@@ -328,9 +454,37 @@ export const DEVICE_VOLUMES: Readonly<Record<string, readonly [() => number, (v:
   'psg-volume': [psgVolume, setPsgVolume],
   'specdrum-volume': [specdrumVolume, setSpecdrumVolume],
   'uspeech-volume': [uspeechVolume, setUspeechVolume],
+  'saa1099-volume': [saa1099Volume, setSaa1099Volume],
   'scc-volume': [sccVolume, setSccVolume],
   'dac-volume': [dacVolume, setDacVolume],
 };
+
+// ── Spectrum analyzer settings ──────────────────────────────────────────
+
+/** Style id (see ui/analyzer/styles.ts). */
+export const [analyzerStyleId, setAnalyzerStyleId] = setting('analyzer-style', savedText('analyzer-style'));
+/** 'stereo', 'mono', 'chip' (bars for each of the sound chip's channels) or 'all'
+ *  (and for the beeper and anything else). See ui/analyzer/channels.ts. */
+export const [analyzerChannels, setAnalyzerChannels] = setting('analyzer-channels', savedText('analyzer-channels'));
+export const [analyzerLabels, setAnalyzerLabels] = setting('analyzer-labels', savedFlag('analyzer-labels'));
+export const [analyzerPeaks, setAnalyzerPeaks] = setting('analyzer-peaks', savedFlag('analyzer-peaks'));
+/** Which channels run high to low: 'none', 'left', 'right' or 'both'. */
+export const [analyzerMirror, setAnalyzerMirror] = setting('analyzer-mirror', savedText('analyzer-mirror'));
+export const [analyzerGlow, setAnalyzerGlow] = setting('analyzer-glow', savedNumber('analyzer-glow'));
+/** Treble lift in dB per octave. */
+export const [analyzerBoost, setAnalyzerBoost] = setting('analyzer-boost', savedNumber('analyzer-boost'));
+export const [analyzerGain, setAnalyzerGain] = setting('analyzer-gain', savedNumber('analyzer-gain'));
+
+// ── Equalizer settings (see src/equalizer.ts for the units) ─────────────
+
+export const [eqEnabled, setEqEnabled] = setting('eq-enabled', savedFlag('eq-enabled'));
+export const [eqPreamp, setEqPreamp] = setting('eq-preamp', savedNumber('eq-preamp'));
+/** The ten gains with commas between; read them with `parseBands`. */
+export const [eqBands, setEqBands] = setting('eq-bands', savedText('eq-bands'));
+export const [eqSwap, setEqSwap] = setting('eq-swap', savedFlag('eq-swap'));
+export const [eqBalance, setEqBalance] = setting('eq-balance', savedNumber('eq-balance'));
+export const [eqCrossfeed, setEqCrossfeed] = setting('eq-crossfeed', savedNumber('eq-crossfeed'));
+export const [eqWidth, setEqWidth] = setting('eq-width', savedNumber('eq-width'));
 
 // ── Joystick settings ───────────────────────────────────────────────────
 
@@ -632,6 +786,8 @@ export const [zx8xVsyncSound, setZx8xVsyncSound] = setting('zx8x-vsync-sound', s
 export const [aceRamPack, setAceRamPack] = setting('ace-ram-pack', savedText('ace-ram-pack') as 'none' | '16k' | '48k');
 export const [vtx5000Enabled, setVtx5000Enabled] = setting('vtx5000', savedFlag('vtx5000'));
 export const [specdrumEnabled, setSpecdrumEnabled] = setting('specdrum', savedFlag('specdrum'));
+/** SAA1099 sound card fitted to the Spectrum (ports 0x00FF / 0x01FF). */
+export const [saa1099Enabled, setSaa1099Enabled] = setting('saa1099', savedFlag('saa1099'));
 /** ULAplus 64-colour palette fitted to the Spectrum (ports 0xBF3B / 0xFF3B). */
 export const [ulaPlusEnabled, setUlaPlusEnabled] = setting('ulaplus', savedFlag('ulaplus'));
 /** 16K/48K board issue: on = Issue 1/2 (port 0xFE bit 6 follows OUT bits 3 and 4),
@@ -682,6 +838,16 @@ export function setTextSetting(key: string, value: string): boolean {
   SIGNALS.get(key)?.set(value);
   persistSetting(key, value);
   return true;
+}
+
+/** Set and persist every value of a monitor. */
+export function applyMonitorSettings(values: MonitorSettings): void {
+  batch(() => {
+    for (const [key, value] of Object.entries(values)) {
+      SIGNALS.get(key)?.set(value);
+      persistSetting(key, value);
+    }
+  });
 }
 
 /** Reset every setting in a named pane group back to its default. */

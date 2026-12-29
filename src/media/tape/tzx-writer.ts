@@ -13,9 +13,10 @@
  *                              sample rate BYTE[3], compression BYTE (1 = RLE),
  *                              stored pulses DWORD, RLE data
  *   0x20 Pause                 pause WORD (ms; 0 would mean "stop the tape")
+ *   0x2B Set Signal Level      length DWORD (1), level BYTE
  *   0x30 Text Description      length BYTE, ASCII
  *
- * Every multi-byte field is little-endian. Pulse lengths are T-states of the
+ * Every multi-byte field is little-endian. Except for CSW captures, pulse lengths use the
  * 3.5 MHz reference clock; a .cdt (Amstrad CPC) is the same container with
  * the same reference, so a 4 MHz machine scales its own clock to it.
  */
@@ -34,9 +35,9 @@ export type TzxOutBlock =
     pilot: number; sync1: number; sync2: number; bit0: number; bit1: number;
     pilotCount: number; usedBits: number;
   }
-  /** Exact pulse widths in 3.5 MHz T-states, stored as an RLE CSW at a
-   *  3.5 MHz sample rate so every width survives unchanged. */
-  | { kind: 'csw'; pulses: ArrayLike<number>; pause: number }
+  /** RLE pulses in ticks of the supplied capture clock (default 3.5 MHz). */
+  | { kind: 'csw'; pulses: ArrayLike<number>; pause: number; sampleRate?: number }
+  | { kind: 'set-level'; level: 0 | 1 }
   | { kind: 'pause'; ms: number }
   | { kind: 'text'; text: string };
 
@@ -74,13 +75,14 @@ class Sink {
 
 const word = (v: number): number => Math.max(0, Math.min(0xFFFF, Math.round(v)));
 
-function writeCsw(out: Sink, pulses: ArrayLike<number>, pause: number): void {
+function writeCsw(out: Sink, pulses: ArrayLike<number>, pause: number, rate = TAPE_REF_HZ): void {
+  if (!Number.isInteger(rate) || rate < 1 || rate > 0xffffff) throw new Error('Invalid CSW sample rate');
   out.u8(0x18);
   const lenAt = out.length;
   out.u32(0);                       // block length, patched below
   const bodyStart = out.length;
   out.u16(word(pause));
-  out.u24(TAPE_REF_HZ);             // one sample per reference T-state
+  out.u24(rate);
   out.u8(1);                        // compression: RLE
   out.u32(pulses.length);
   for (let i = 0; i < pulses.length; i++) {
@@ -120,7 +122,12 @@ export function encodeTzx(blocks: readonly TzxOutBlock[]): Uint8Array {
         out.bytes(b.data);
         break;
       case 'csw':
-        writeCsw(out, b.pulses, b.pause);
+        writeCsw(out, b.pulses, b.pause, b.sampleRate);
+        break;
+      case 'set-level':
+        out.u8(0x2b);
+        out.u32(1);
+        out.u8(b.level);
         break;
       case 'pause':
         // 0 means "stop the tape" in a 0x20 block; a recorded gap is never that.

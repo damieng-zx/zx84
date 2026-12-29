@@ -4,7 +4,9 @@
  * A `floatable` pane can also be torn out of the layout by its title bar and
  * left free-floating over the app. The keyboard is the pane that wants this:
  * it is far wider than it is tall, so a column is a poor place for it and its
- * own scale is set by the width it is given.
+ * own scale is set by the width it is given. A pane can be `reorderable` as
+ * well: its title bar then drags it between and within the columns like any
+ * other pane, and only the button floats it.
  *
  * Undocked it drops the pane chrome entirely — no title bar, no border — so
  * what floats is the machine's case and nothing else. The case is then the
@@ -44,6 +46,8 @@ interface PaneProps {
   labelExtra?: JSX.Element;
   /** Allow the pane to be dragged out of the layout and float. */
   floatable?: boolean;
+  /** Floatable from its button only; the title bar moves it between columns. */
+  reorderable?: boolean;
   /** If provided, the pane appears in the toolbar Reset menu. */
   onResetSettings?: () => void;
   children?: JSX.Element;
@@ -64,9 +68,9 @@ export function Pane(props: PaneProps) {
   }
 
   function onLabelMouseDown(e: MouseEvent) {
-    // Floatable panes drag themselves with pointer events below; the rest hand
-    // off to the sidebar's HTML5 drag-and-drop reordering.
-    if (props.floatable) return;
+    // Floatable panes drag themselves with pointer events below; the rest, and
+    // the reorderable, hand off to the sidebar's HTML5 drag-and-drop.
+    if (props.floatable && !props.reorderable) return;
     if ((e.target as HTMLElement).closest('select, button')) return;
     const pane = (e.currentTarget as HTMLElement).closest('.pane') as HTMLElement;
     if (pane) {
@@ -78,7 +82,7 @@ export function Pane(props: PaneProps) {
   /** Drag from the title bar: how a docked pane is torn out of the layout. */
   function onLabelPointerDown(e: PointerEvent) {
     dragged = false;
-    if (!props.floatable || e.button !== 0) return;
+    if (!props.floatable || props.reorderable || e.button !== 0) return;
     if ((e.target as HTMLElement).closest('select, button')) return;
     beginDrag(e);
   }
@@ -89,7 +93,7 @@ export function Pane(props: PaneProps) {
    */
   function onPanePointerDown(e: PointerEvent) {
     if (!props.floatable || !float() || e.button !== 0) return;
-    if ((e.target as HTMLElement).closest('.keyboard-scene__key, select, button')) return;
+    if ((e.target as HTMLElement).closest('.keyboard-scene__key, select, button, input, label')) return;
     const pane = paneRef;
     if (pane && inResizeGrip(pane.getBoundingClientRect(), e.clientX, e.clientY)) return;
     dragged = false;
@@ -218,7 +222,7 @@ export function Pane(props: PaneProps) {
         <Show when={props.floatable}>
           <button
             class="pane-dock"
-            title={float() ? 'Put back below the screen' : 'Float this pane'}
+            title={!float() ? 'Float this pane' : props.reorderable ? 'Put back in the layout' : 'Put back below the screen'}
             aria-label={float() ? 'Dock pane' : 'Float pane'}
             onClick={(e) => {
               e.stopPropagation();

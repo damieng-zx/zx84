@@ -10,7 +10,7 @@ Section 4's items are done as follows. Nothing here was checked in a browser.
 
 - **1 Z80 timing:** T-states / 2 with the odd one carried; no NMI to the Z80. `tests/c128/c128-z80-timing.test.ts`.
 - **2 `$D030`/`$D02F` in C64 mode:** live; the MMU registers are hidden at `$D5xx` there.
-- **4 page 0/1:** VICE's algorithm ported into `Mmu.relocate` (the Z80 variant has no port exemption). All 18
+- **4 page 0/1:** `Mmu.relocate`, rewritten on 2026-12-25 from the test programs and their real-machine results. All 18
   `c64modemmu` and all 22 `mmuswap` PRGs run green on the real code (they were run, not just ported);
   `tests/c128/mmu-pages.test.ts` holds the cases. Page 0/1 are block 0's until a pointer moves them.
 - **`tstz80bk` (the open decision):** the Z80's `IN`/`OUT` reach `$Dxxx` whatever CR bit 0 says. That is the reading
@@ -297,10 +297,8 @@ The `c64modemmu` tests are the real-hardware data, and they settle it (H for tes
   except reset.
 
 Ours passes 11 of the 18 tests; the seven failures (03, 04, 06, 07, 10, 12, 13) are precisely the missing reverse
-translation. The researcher ported VICE's page 0/1 algorithm to TypeScript as a throwaway patch, and with it **all 18
-`c64modemmu` tests and all 22 `mmuswap` tests pass**. The algorithm is summarised at the end of
-`05-mmu-variants.md` and is a drop-in fix. Real units differ on four `mmuswap` tests (04, 06, 20, 21); VICE and ours
-follow the majority.
+translation. With it in place **all 18 `c64modemmu` tests and all 22 `mmuswap` tests pass**. Real units differ on
+four `mmuswap` tests (04, 06, 20, 21); VICE and ours follow the majority.
 
 ### Q7. Browser verification
 
@@ -420,8 +418,8 @@ Sizes are the researchers' estimates. Everything marked **H** has real-hardware 
 1. Z80 half-cycle carry (5 lines, `c128-machine.ts` only; H). Add hardware-derived tests from the timing table.
 2. Remove the C64-mode masks on `$D030` and `$D02F`; flip the test and the docs (H).
 3. Hide the MMU at `$D500-$D5FF` in C64 mode (V).
-4. Port VICE's page 0/1 algorithm, including the reverse arms in C64 mode and shared mode, and the Z80 variant with no
-   `< 2` guard (H). Add the 18 `c64modemmu` and 22 `mmuswap` cases as headless tests.
+4. Page 0/1 relocation as the test programs show it, including the swap back in C64 mode and with common RAM, and the
+   Z80 with no exemption for the 8502's port (H). Add the 18 `c64modemmu` and 22 `mmuswap` cases as headless tests.
 5. Drop the Z80 NMI branch (V).
 6. CIA timer B mode 3 counts like mode 2 (V, data sheet).
 7. Cartridge mirroring: short images, 16K at both halves, Warpspeed and Partner copied to `$C000` (V + R).

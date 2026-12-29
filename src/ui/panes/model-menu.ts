@@ -49,6 +49,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   lynx96: 'Camputers Lynx 96K',
   lynx128: 'Camputers Lynx 128K',
   'jupiter-ace': 'Jupiter Ace',
+  'sam-coupe': 'SAM Coupé',
   pcw8256: 'PCW 8256',
   pcw8512: 'PCW 8512',
   pcw9256: 'PCW 9256',
@@ -75,8 +76,9 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   atari800xl: 'Atari 800XL',
   atari1200xl: 'Atari 1200XL',
   atari65xe: 'Atari 65XE',
-  atari800xe: 'Atari 800XE',
   atari130xe: 'Atari 130XE',
+  atari800xe: 'Atari 800XE',
+  atari5200: 'Atari 5200',
   c64: 'Commodore 64',
   vic20: 'Commodore VIC-20',
   c128: 'Commodore 128',
@@ -92,6 +94,8 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   coco2: 'TRS-80 Color Computer 2',
   coco2b: 'TRS-80 Color Computer 2B',
   coco3: 'Tandy Color Computer 3',
+  nc100: 'NC100 Notepad',
+  nc200: 'NC200 Notebook',
 };
 
 /**
@@ -123,7 +127,7 @@ export const LOCALE_LABELS: Record<MachineLocale, string> = {
 /** Models that have locale-specific ROM variants, and which locales. */
 export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   'zx48k': ['es'],
-  'zx128k': ['fr', 'es'],
+  'zx128k': ['es'],
   'zx128kplus2': ['fr', 'es'],
   'zx128kplus2a': ['es'],
   'zx128kplus3': ['es'],
@@ -138,8 +142,8 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   atari800xl: ['uk', 'us'],
   atari1200xl: ['uk', 'us'],
   atari65xe: ['uk', 'us'],
-  atari800xe: ['uk', 'us'],
   atari130xe: ['uk', 'us'],
+  atari800xe: ['uk', 'us'],
   c64: ['uk', 'us'],
   dragon32: ['uk', 'us'],
   dragon64: ['uk', 'us'],
@@ -153,7 +157,7 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
 /** Models whose locale variants are TV standards rather than languages. */
 const TV_STANDARD_MODELS: ReadonlySet<MachineModel> = new Set<MachineModel>([
   'atari400', 'atari800', 'atari600xl', 'atari800xl', 'atari1200xl',
-  'atari65xe', 'atari800xe', 'atari130xe', 'c64', 'vic20', 'c128', 'ts2068', 'plus4', 'c16',
+  'atari65xe', 'atari130xe', 'atari800xe', 'c64', 'vic20', 'c128', 'ts2068', 'plus4', 'c16',
   'dragon32', 'dragon64',
 ]);
 const TV_STANDARD_LABELS: Partial<Record<MachineLocale, string>> = { uk: 'PAL', us: 'NTSC' };
@@ -233,6 +237,8 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('pcw8512'),
       modelEntry('pcw9256'),
       modelEntry('pcw9512'),
+      modelEntry('nc100'),
+      modelEntry('nc200'),
     ],
   },
   {
@@ -257,8 +263,9 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('atari800xl'),
       modelEntry('atari1200xl'),
       modelEntry('atari65xe'),
-      modelEntry('atari800xe'),
       modelEntry('atari130xe'),
+      modelEntry('atari800xe'),
+      modelEntry('atari5200'),
     ],
   },
   {
@@ -351,6 +358,8 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('lynx48', true),
       modelEntry('lynx96', true),
       modelEntry('lynx128', true),
+      // Miles Gordon Technology.
+      modelEntry('sam-coupe', true),
       // Jupiter Cantab.
       modelEntry('jupiter-ace', true),
       // Enterprise.

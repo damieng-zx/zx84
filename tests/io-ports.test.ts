@@ -270,8 +270,7 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     const s = makeMachine('zx128k');
     s.contention.frameStartTStates = 0;
     s.memory.screenBank[0] = 0x42; // pixel byte at line 0, char col 0
-    // 128K timing: contentionStart=14361, floatingBusAdjust=+1 → offset 0 at T=14360 (phase 0, pixel byte).
-    s.cpu.tStates = 14360;
+    s.cpu.tStates = 14364; // first pixel byte on a 128K (see contention.test.ts)
     const val = s.cpu.portIn(0x00FF) & 0xFF;
     expect(val).toBe(0x42);
   });
@@ -283,7 +282,7 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     expect(s.variant.hasFloatingBus).toBe(false);
     s.contention.frameStartTStates = 0;
     s.memory.screenBank[0] = 0x42;
-    s.cpu.tStates = 14360; // offset 0 of the display fetch (+1 adjust)
+    s.cpu.tStates = 14367; // first pixel byte of the display fetch
     expect(s.cpu.portIn(0x00FF) & 0xFF).toBe(0xFF);
   });
 
@@ -293,10 +292,10 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     s.memory.screenBank[0] = 0x42;       // pixel byte, line 0 col 0
     s.memory.screenBank[0x1800] = 0x47;  // attr col 0
     s.memory.screenBank[0x1801] = 0x48;  // attr col 1
-    // +2A timing: contentionStart=14361, adjust +1 → offset 0 at T=14360.
-    s.cpu.tStates = 14360;
-    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x42);
-    s.cpu.tStates = 14361;
+    // First pixel byte at T14367; the gate array always reads back bit 0 set.
+    s.cpu.tStates = 14367;
+    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x43);
+    s.cpu.tStates = 14368;
     expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x47);
   });
 
@@ -304,15 +303,16 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     const s = makeMachine('zx128kplus2a');
     s.contention.frameStartTStates = 0;
     s.memory.screenBank[0x1801] = 0x48;  // attr col 1 — last fetch of the block
-    s.cpu.tStates = 14360 + 5;           // phase 5: gate array not fetching
-    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x48);
+    s.cpu.tStates = 14367 + 5;           // phase 5: gate array not fetching
+    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x49);
   });
 
-  it('+2A/+3: border time reads 0xFF on the floating-bus port', () => {
+  it('+2A/+3: border time still reads the last fetched byte on the floating-bus port', () => {
     const s = makeMachine('zx128kplus2a');
     s.contention.frameStartTStates = 0;
+    s.memory.screenBank[0x1AFF] = 0x38;  // the picture's last attribute
     s.cpu.tStates = 1000; // top border
-    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0xFF);
+    expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0x39);
   });
 
   it('+2A/+3: locked paging (7FFD bit 5) disables the floating bus', () => {
@@ -320,8 +320,72 @@ describe('Unattached port IN — floating bus vs Amstrad gate array', () => {
     s.contention.frameStartTStates = 0;
     s.memory.screenBank[0] = 0x42;
     s.cpu.portOut(0x7FFD, 0x20);         // lock paging
-    s.cpu.tStates = 14360;
+    s.cpu.tStates = 14367;
     expect(s.cpu.portIn(0x0FFD) & 0xFF).toBe(0xFF);
+  });
+});
+
+// The +2A/+3 bus keeps the last byte moved to or from contended memory (pages
+// 4-7), whoever moved it: the gate array's fetches, or a Z80 opcode fetch, read
+// or write. Sources: the notes to Hikaru's +2A/+3 Floating Bus Test, Woodmass and
+// the WoS measurements in Fuse bug 360, and Ast A. Moore's floating bus guide,
+// whose padding read of an attribute relies on it.
+describe('+2A/+3 floating bus — bytes the CPU moves through contended memory', () => {
+  const LAST_ATTR = 0x38;  // the picture's last fetch, held through the border
+  const IN_A_C = [0xED, 0x78];
+
+  /** Run `code` at `org`, starting `startT` into the frame with BC = 0x0FFD, and
+   *  return A after its last instruction. */
+  function run(code: number[], steps: number, opts: { org?: number; startT?: number; a?: number; page?: number } = {}): number {
+    const { org = 0x8000, startT = 1000, a = 0, page = 0 } = opts;
+    const s = makeMachine('zx128kplus3');
+    s.contention.frameStartTStates = 0;
+    s.memory.getRamBank(5)[0x1AFF] = LAST_ATTR;
+    s.memory.getRamBank(5)[0x1800] = 0x46;   // attribute at 0x5800
+    s.memory.getRamBank(4)[0] = 0x64;        // 0xC000 with page 4 in
+    s.memory.getRamBank(3)[0] = 0x62;        // 0xC000 with page 3 in
+    s.memory.getRamBank(2)[0x1000] = 0x60;   // 0x9000
+    s.cpu.portOut(0x7FFD, page);
+    code.forEach((b, i) => s.memory.writeByte(org + i, b));
+    s.cpu.pc = org;
+    s.cpu.sp = 0xBF00;
+    s.cpu.bc = 0x0FFD;
+    s.cpu.a = a;
+    s.cpu.tStates = startT;
+    for (let i = 0; i < steps; i++) s.cpu.step();
+    return s.cpu.a;
+  }
+
+  it('a read of an attribute replaces the held byte in the border', () => {
+    expect(run([0x3A, 0x00, 0x58, ...IN_A_C], 2)).toBe(0x47);              // LD A,(0x5800)
+  });
+
+  it('a write replaces it too, with bit 0 reading 1', () => {
+    expect(run([0x32, 0x00, 0x60, ...IN_A_C], 2, { a: 0x22 })).toBe(0x23); // LD (0x6000),A
+  });
+
+  it('code running in contended memory reads back its own last opcode byte', () => {
+    // The second byte of IN A,(C) is the last contended fetch before the IN.
+    expect(run(IN_A_C, 1, { org: 0x6000 })).toBe(0x79);
+  });
+
+  it('pages 4-7 count wherever they are paged; page 3 does not', () => {
+    expect(run([0x3A, 0x00, 0xC0, ...IN_A_C], 2, { page: 4 })).toBe(0x65); // LD A,(0xC000)
+    expect(run([0x3A, 0x00, 0xC0, ...IN_A_C], 2, { page: 3 })).toBe(LAST_ATTR | 1);
+  });
+
+  it('ROM and uncontended RAM leave the held byte alone', () => {
+    expect(run([0x3A, 0x00, 0x00, ...IN_A_C], 2)).toBe(LAST_ATTR | 1);     // LD A,(0)
+    expect(run([0x3A, 0x00, 0x90, ...IN_A_C], 2)).toBe(LAST_ATTR | 1);     // LD A,(0x9000)
+  });
+
+  it('the gate array takes the bus back with its next fetch', () => {
+    // The read ends at T14359, before the picture. IN A,(C) samples 11T into
+    // itself: at T14370, the 4th fetch of line 0, which is attribute 1.
+    const s = [0x3A, 0x00, 0x60, ...IN_A_C];
+    expect(run(s, 2, { startT: 14346 })).toBe(0x01);
+    // One T earlier in the frame than the first fetch, the CPU's byte still shows.
+    expect(run([0x32, 0x00, 0x60, ...IN_A_C], 2, { startT: 14342, a: 0x22 })).toBe(0x23);
   });
 });
 
@@ -412,6 +476,50 @@ describe('Memory paging — port 0x7FFD (128K)', () => {
     s.cpu.portOut(0x7FFD, 0x03);
     expect(s.memory.currentBank).toBe(1); // still bank 1
     expect(s.memory.port7FFD & 0x07).toBe(1);
+  });
+
+  // The 128K's paging latch is decoded from the address alone, so a read clocks
+  // in whatever is on the bus (FloatFFD and Fuse's machine tests, on real 128Ks).
+  describe.each(['zx128k', 'zx128kplus2'] as const)('a read on the %s', (model) => {
+    const display = (): Spectrum => {
+      const m = makeMachine(model);
+      m.memory.screenBank.fill(0x13, 0, 0x1B00);     // bank 3, ROM 1
+      m.cpu.tStates = 14364;                         // the ULA is fetching
+      return m;
+    };
+
+    // Ports the ULA does not contend, so the read lands on a fetch at this T-state.
+    it.each([0x3FFD, 0x1FFD])('of port %i pages in the floating byte', (port) => {
+      const m = display();
+      expect(m.cpu.portIn(port) & 0xFF).toBe(0x13);
+      expect([m.memory.currentBank, m.memory.currentROM, m.memory.pagingLocked]).toEqual([3, 1, false]);
+    });
+
+    it('in the border reads FF: bank 7, the second screen, paging locked', () => {
+      const m = makeMachine(model);
+      m.memory.getRamBank(7)[0] = 0xB7;
+      m.cpu.tStates = 1000;
+      expect(m.cpu.portIn(0x7FFD) & 0xFF).toBe(0xFF);
+      expect([m.memory.currentBank, m.memory.currentROM, m.memory.pagingLocked]).toEqual([7, 1, true]);
+      expect(m.memory.screenBank[0]).toBe(0xB7);
+    });
+
+    it('does nothing once paging is locked, or at a port the latch does not decode', () => {
+      const m = display();
+      m.cpu.portIn(0xFFFD);                          // A15 set: the AY
+      m.cpu.portIn(0x7FFF);                          // A1 set
+      expect(m.memory.port7FFD).toBe(0);
+      m.cpu.portOut(0x7FFD, 0x21);
+      m.cpu.tStates = 14364;
+      expect(m.cpu.portIn(0x3FFD) & 0xFF).toBe(0x13);
+      expect(m.memory.currentBank).toBe(1);
+    });
+  });
+
+  it.each(['zx128kplus2a', 'zx128kplus3', 'pentagon128'] as const)('a read does not page on the %s', (model) => {
+    const m = makeMachine(model as SpectrumModel);
+    m.cpu.portIn(0x7FFD);
+    expect(m.memory.port7FFD).toBe(0);
   });
 
   it('reset clears the paging lock', () => {

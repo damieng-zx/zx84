@@ -175,7 +175,7 @@ and ROM ranges are marked, and the paging registers (for example `7FFD` and the
 lock bit on a 128K Spectrum) are listed underneath.
 
 It is available on the 128K-class Spectrums, CPC, Einstein, MSX, MTX, Lynx,
-PCW and Enterprise.
+NC100, NC200, PCW and Enterprise.
 
 <br clear="right">
 
@@ -270,12 +270,12 @@ supports:
 | --- | --- |
 | Snapshot (`.szx`, `.z80`) | Spectrum |
 | Snapshot (`.sna` v2/v3) | CPC |
-| zx84 save state (`.acestate`, `.zx8xstate`, `.lynxstate`, `.mtxstate`, `.msxstate`, `.einstate`, `.pcwstate`, `.epstate`, `.bbcstate`, `.elkstate`, `.a1state`, `.a2state`, `.a8state`, `.c64state`) | Every other machine, each in its own extension |
+| zx84 save state (`.acestate`, `.zx8xstate`, `.lynxstate`, `.mtxstate`, `.msxstate`, `.einstate`, `.nc100state`, `.pcwstate`, `.epstate`, `.bbcstate`, `.elkstate`, `.a1state`, `.a2state`, `.a8state`, `.c64state`) | Every other machine, each in its own extension |
 | Screenshot (`.png`) | All |
 | Screen (`.scr`) | Spectrum, ZX80/ZX81, CPC, Einstein, MSX, MTX, PCW |
 | RAM (`.bin`) | All |
 | Saved tape | Spectrum (`.tzx`), CPC models with a tape deck (`.cdt`), Apple I and II (`.wav`), Lynx (`.tap`), MTX (`.mtx`), ZX80/ZX81 (`.o`, `.p`), BBC Micro, Electron, Jupiter Ace, MSX, Atari, Commodore 64 |
-| Printer output (`.txt`) | BBC Micro (Model B), Electron with the Plus 1, PCW |
+| Printer output (`.txt`) | Electron with the Plus 1, PCW |
 
 Media can also be mounted from URLs at startup — see the
 [README](../README.md#media).
@@ -295,6 +295,7 @@ rest depend on the hardware:
 | MTX | Z80 | ✓ | ✓ | listing | | ✓ | ✓ |
 | Camputers Lynx | Z80 | ✓ | ✓ | | | ✓ | ✓ |
 | Jupiter Ace | Z80 | ✓ | | | | | ✓ |
+| Amstrad NC100, NC200 | Z80 | ✓ | ✓ | | | | ✓ |
 | Amstrad PCW | Z80 | ✓ | ✓ | | | | ✓ |
 | Enterprise | Z80 | ✓ | ✓ | | | ✓ | |
 | BBC Micro, Electron | 6502 | ✓ | | ✓ | | | ✓ |

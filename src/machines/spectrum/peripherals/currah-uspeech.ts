@@ -3,23 +3,25 @@
  * General Instrument SP0256-AL2 allophone chip behind a 2 KB ROM that adds a
  * speech vocabulary to BASIC (`LET s$=…` is spoken from the interrupt routine).
  *
- * The unit is memory-mapped and has no I/O ports. While its ROM is switched in it
- * takes over the whole of 0x0000-0x3FFF:
+ * The unit decodes the address bus alone, so a port cycle reaches it the same as a
+ * memory cycle at that address. While its ROM is switched in it takes over the
+ * whole of 0x0000-0x3FFF:
  *
  *   0x0000-0x07FF  µSpeech ROM            (mirrored at 0x0800-0x0FFF)
  *   0x1000-0x1FFF  SP0256 interface       read: bit 0 = busy (LRQ deasserted)
  *                                         write: bits 0-5 = allophone number
- *   0x3000 / 0x3001  write: pitch select, low / high (bit 6 of the allophone,
- *                                         which the ROM routes to the address that
- *                                         raises the SP0256 clock a few percent)
+ *   0x3000-0x3FFF  write: pitch select, even address low, odd high (bit 6 of the
+ *                                         allophone, which the ROM routes to the
+ *                                         address that raises the SP0256 clock a
+ *                                         few percent); the value is ignored
  *
  * Paging is a toggle on the Z80's own interrupt routine. Any access to address
- * 0x0038 flips a latch: the first RST 38 / IM 1 interrupt maps the ROM in, and the
+ * 0x0038 — a fetch, a data read or write, an IN or an OUT — flips a latch: the first RST 38 / IM 1 interrupt maps the ROM in, and the
  * ROM's last act is to JP 0x0038 again, which flips it back out. The flip lands
  * AFTER the access that caused it — the opcode at 0x0038 is fetched from whichever
  * ROM is current (it is PUSH AF in both, which is how the ROM begins by undoing it
- * with POP AF). Only opcode fetches at 0x0038 are modelled; the real address
- * decode also reacts to data reads, writes and port cycles, which no software uses.
+ * with POP AF). The access list and the register mirrors are T. Busse's
+ * measurements of a real unit (Currah uSpeech Tests, 2017).
  *
  * Slot 0 is overlaid with `setSlot0`, like the other shadow-ROM interfaces. The
  * interface register at 0x1000 is memory-mapped but the CPU's read path is a bare
@@ -29,10 +31,11 @@
  * Both ROMs (the µSpeech's 2 KB and the SP0256-AL2's 2 KB) are external images.
  */
 
+import type { ChannelTap } from '@/cores/channel-tap.ts';
 import { Sp0256, SP0256_CLOCKS_PER_SAMPLE, SP0256_NOMINAL_CLOCK } from '@/cores/sp0256.ts';
 import type { SpectrumMemory } from '@/machines/spectrum/memory.ts';
 
-/** The address whose opcode fetch toggles the unit. */
+/** The address that toggles the unit, whatever kind of access it is. */
 export const USPEECH_TOGGLE_ADDR = 0x0038;
 
 /** SP0256 clock with the pitch register set high, relative to low. */
@@ -43,7 +46,9 @@ const OUTPUT_CUTOFF_HZ = 3800;
 const OUTPUT_GAIN = 2.6;
 
 export class CurrahUSpeech {
-  enabled = false;
+  private _enabled = false;
+  /** Called when the unit is fitted or removed, to connect it to the CPU's bus. */
+  onFitted: ((fitted: boolean) => void) | null = null;
   /** The µSpeech ROM is currently switched in over 0x0000-0x3FFF. */
   pagedIn = false;
   /** The µSpeech ROM image is present. */
@@ -75,6 +80,14 @@ export class CurrahUSpeech {
   private shownBusy = false;
 
   constructor() { this.configure(this.cpuClock, this.audioRate); }
+
+  /** The unit is on the edge connector. */
+  get enabled(): boolean { return this._enabled; }
+  set enabled(on: boolean) {
+    if (on === this._enabled) return;
+    this._enabled = on;
+    this.onFitted?.(on);
+  }
 
   /** Set the CPU clock and the audio sample rate the output is resampled to. */
   configure(cpuClock: number, audioRate: number): void {
@@ -121,13 +134,26 @@ export class CurrahUSpeech {
 
   // ── Paging ──────────────────────────────────────────────────────────────
 
-  /** True if the instruction about to run toggles the unit (opcode fetch at 0x0038). */
-  togglesAt(pc: number): boolean { return this.enabled && this.romLoaded && pc === USPEECH_TOGGLE_ADDR; }
-
-  /** Flip the paging latch; `otherOverlay` is true when another interface owns slot 0. */
+  /** An access to 0x0038 has finished: flip the paging latch. `otherOverlay` is true
+   *  when another interface owns slot 0. A unit without its ROM image does nothing. */
   toggle(memory: SpectrumMemory, otherOverlay: boolean): void {
+    if (!this.enabled || !this.romLoaded) return;
     if (this.pagedIn) this.pageOut(memory);
     else if (!otherOverlay) this.pageIn(memory);
+  }
+
+  /** Attached, with its ROM installed. */
+  get fitted(): boolean { return this.enabled && this.romLoaded; }
+
+  /** The µSpeech ROM has yet to set BASIC up. It does so on the interrupt when
+   *  FRAMES reaches 5: it takes 256 bytes from the top of RAM for its buffer and
+   *  restarts the editor. Like that code (ROM 0x0047), tell by RAMTOP: still
+   *  0xFF57, or 0x7F57 on a 16K, means it is to come. Half a second on with no
+   *  sign of it, another interface's ROM is keeping it out. */
+  startupPending(memory: SpectrumMemory): boolean {
+    if (!this.fitted || memory.readByte(0x5C78) >= 25 || memory.readByte(0x5C79) !== 0) return false;
+    const ramtop = memory.readByte(0x5CB2) | (memory.readByte(0x5CB3) << 8);
+    return ramtop === 0xFF57 || ramtop === 0x7F57;
   }
 
   private pageIn(memory: SpectrumMemory): void {
@@ -150,7 +176,13 @@ export class CurrahUSpeech {
   /** What a read of the interface page returns: bit 0 set while LRQ is deasserted. */
   private statusByte(): number { return this.shownBusy ? 0xFF : 0xFE; }
 
-  // ── CPU access (only while paged in) ────────────────────────────────────
+  // ── CPU access ──────────────────────────────────────────────────────────
+
+  /** A write cycle, memory or port, below 0x4000. */
+  busWrite(addr: number, val: number, memory: SpectrumMemory, otherOverlay: boolean): void {
+    if (addr === USPEECH_TOGGLE_ADDR) this.toggle(memory, otherOverlay);
+    else if (this.pagedIn) this.write(addr, val, memory);
+  }
 
   /** A write to 0x0000-0x3FFF with the unit paged in; everything but the two
    *  registers is ROM or unmapped and ignores it. */
@@ -161,7 +193,7 @@ export class CurrahUSpeech {
         this.lastCommand = val & 0x3F;
       }
       this.sync(memory);
-    } else if ((addr & 0xFFFE) === 0x3000) {
+    } else if ((addr & 0xF000) === 0x3000) {
       const high = (addr & 1) !== 0;
       if (high !== this.highPitch) {
         this.highPitch = high;
@@ -192,6 +224,11 @@ export class CurrahUSpeech {
     } while (this.phase >= this.tStatesPerChipSample);
     this.sync(memory);
   }
+
+  readonly channels: ChannelTap = {
+    names: ['SPEECH'], aside: true, on: false,
+    read: (out, at) => { out[at] = this.lp * OUTPUT_GAIN; },
+  };
 
   /** Next output sample at the audio rate: interpolated, then low-passed. */
   generateSampleMono(): number {

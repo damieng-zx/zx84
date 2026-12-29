@@ -183,6 +183,9 @@ export class TapeDeck {
    *  resume (see stopTape / advance). */
   private stopped = false;
   private playbackIdx = -1;
+  /** A paused deck set running to finish a part-loaded block (see skipBlock)
+   *  pauses again on reaching this block. -1 when there is none. */
+  private pauseAtBlock = -1;
 
   /** Pilot tone pulses remaining */
   private pilotRemaining = 0;
@@ -250,13 +253,10 @@ export class TapeDeck {
       offset += 2;
 
       if (offset + blockLen > fileData.length) break;
-      // A 0- or 1-byte block cannot hold a flag and a checksum, so it is not
-      // loadable — but its length field is still valid framing. Step over its
-      // bytes and keep reading rather than discarding the rest of the tape.
-      if (blockLen < 2) {
-        offset += blockLen;
-        continue;
-      }
+      // An empty block has nothing on the tape, but its length field is still
+      // valid framing: keep reading. A 1-byte block is a pilot and a flag byte
+      // with no payload or checksum. It cannot load, but it does play.
+      if (blockLen === 0) continue;
 
       const flag = fileData[offset];
       // Payload is everything between flag and checksum
@@ -456,11 +456,36 @@ export class TapeDeck {
   /**
    * Skip the current block (called after ROM trap instant-loads it).
    * Advances the player to start playing the next block.
+   *
+   * `bytesRead` is how much of the block the trap took, counting the flag byte.
+   * A loader can ask for part of a long block and read the rest itself, so if
+   * any is left the tape plays on from that byte. Such a loader is reading
+   * already and expects a moving tape, so a paused deck runs to the end of the
+   * block and its gap, then pauses again.
    */
-  skipBlock(): void {
+  skipBlock(bytesRead = Infinity): void {
     if (!this.playing) {
       this.playing = true;
       this.earBit = 0;
+    }
+    const taken = this.blocks[this.position - 1];
+    if (taken?.kind === 'data' && bytesRead < (taken.rawBytes?.length ?? taken.data.length + 2)) {
+      this.playbackIdx = this.position - 1;
+      this.tInPulse = 0;
+      this.beginDataBlock(taken);
+      this.phase = TapePhase.DATA;
+      // From the low the leader starts on, each of its pulses and the two syncs
+      // flips the line; a bit is two pulses, so every byte starts on the same level.
+      this.earBit = taken.pilotCount & 1;
+      this.byteIdx = bytesRead;
+      this.bitIdx = 7;
+      this.pulseHalf = 0;
+      this.setDataPulseLen();
+      if (this.paused) {
+        this.paused = false;
+        this.pauseAtBlock = this.position;
+      }
+      return;
     }
     // The block we just instant-loaded (blocks[position-1]) carries a trailing
     // pause. On real hardware — and in the real ROM edge loop — the tape keeps
@@ -567,6 +592,8 @@ export class TapeDeck {
   // ── Internal playback mechanics ───────────────────────────────────────
 
   private beginBlock(idx: number): void {
+    if (idx === this.pauseAtBlock) this.paused = true;
+    this.pauseAtBlock = -1;
     this.stopped = false;
     while (idx < this.blocks.length) {
       this.playbackIdx = idx;
@@ -923,6 +950,23 @@ export class TapeDeck {
     w.f64(this.toneRemaining); w.u32(this.pulsesIdx);
     w.f64(this.directTStatesPerSample); w.u32(this.directByteIdx); w.i32(this.directBitIdx);
     w.u8(this.directUsedBitsLast); w.f64(this.directPauseMs);
+  }
+
+  /** Check the saved head against the remounted medium before resuming. */
+  validatePosition(): void {
+    const phase = this.phase;
+    const block = this.blocks[this.playbackIdx];
+    if (this.position > this.blocks.length || this.earBit > 1 || phase > TapePhase.DIRECT ||
+        (this.playing && !this.loaded) || (phase !== TapePhase.IDLE && (!this.playing || !block)) ||
+        (isPulsePhase(phase) && !(this.pulseLen > 0 && this.pulseLen < Infinity)) ||
+        (phase === TapePhase.PULSES && this.pulsesIdx >= this.pulsesLengths.length) ||
+        (phase === TapePhase.DIRECT && (!(this.directTStatesPerSample > 0) || !this.directData ||
+          this.directByteIdx >= this.directData.length)) ||
+        (phase === TapePhase.TONE && (block?.kind !== 'tone' || !(this.toneRemaining > 0))) ||
+        (phase >= TapePhase.PILOT && phase <= TapePhase.DATA && !this.rawData) ||
+        (phase === TapePhase.DATA && (this.byteIdx >= this.rawData!.length || this.bitIdx < 0 || this.bitIdx > 7))) {
+      throw new Error('Invalid tape position');
+    }
   }
 
   /** Restore what `saveState` wrote, onto the same `blocks`. */

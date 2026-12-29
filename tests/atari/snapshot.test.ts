@@ -214,6 +214,31 @@ describe('Atari snapshot service', () => {
     }
   });
 
+  it('restores a jammed CPU jammed, and frees one from a file older than jams', async () => {
+    const src = plain();
+    const dst = plain();
+    try {
+      src.memory.writeByte(0x2000, 0x02); // JAM
+      src.cpu.pc = 0x2000;
+      src.tick();
+      const file = await src.services.snapshots.save('.a8state');
+      expect((await dst.services.snapshots.apply(file, 'x.a8state')).ok).toBe(true);
+      expect(dst.cpu.jammed).toBe(true);
+      const t = dst.cpu.tStates;
+      dst.tick();
+      expect(dst.cpu.pc).toBe(0x2000);
+      expect(dst.cpu.tStates).toBeGreaterThan(t);
+
+      const old = new Uint8Array(readFileSync(resolve(__dirname, 'fixtures/legacy-v1.a8state')));
+      expect((await dst.services.snapshots.apply(old, 'legacy-v1.a8state')).ok).toBe(true);
+      expect(dst.cpu.jammed).toBe(false);
+      expect(dst.cpu.nmiLatched).toBe(false);
+    } finally {
+      src.destroy();
+      dst.destroy();
+    }
+  });
+
   it('rolls back a state the machine refuses part-way instead of resetting', async () => {
     const src = plain();
     const dst = plain();
@@ -257,10 +282,10 @@ describe('Atari snapshot service', () => {
     try {
       const xfd = new Uint8Array(92_160);
       for (let i = 0; i < xfd.length; i++) xfd[i] = i & 0xff;
-      src.services.disks.insert('a', xfd, 'game.xfd');
-      src.services.disks.writeSector(0x31, 5, new Uint8Array(128).fill(0xa5));
-      src.services.disks.setWriteProtect('b', true);
-      src.services.disks.states[0].percom = new Uint8Array([40, 1, 0, 18, 0, 4, 0, 128, 255, 0, 0, 0]);
+      src.services.disks!.insert('a', xfd, 'game.xfd');
+      src.services.disks!.writeSector(0x31, 5, new Uint8Array(128).fill(0xa5));
+      src.services.disks!.setWriteProtect('b', true);
+      src.services.disks!.states[0].percom = new Uint8Array([40, 1, 0, 18, 0, 4, 0, 128, 255, 0, 0, 0]);
 
       src.cassette.writeRecord(new Uint8Array([0xfc, ...new Uint8Array(128).fill(7)]));
       src.cassette.writeRecord(new Uint8Array([0xfe, ...new Uint8Array(128)]));
@@ -271,14 +296,14 @@ describe('Atari snapshot service', () => {
       const file = await src.services.snapshots.save('.a8state');
       expect((await dst.services.snapshots.apply(file, 'x.a8state')).ok).toBe(true);
 
-      const drive = dst.services.disks.drives[0];
+      const drive = dst.services.disks!.drives[0];
       expect(drive.loaded).toBe(true);
       expect(drive.mediaName).toBe('game.xfd');
-      expect([...dst.services.disks.readSector(0x31, 5)!]).toEqual(new Array(128).fill(0xa5));
-      expect([...dst.services.disks.readSector(0x31, 6)!]).toEqual([...xfd.subarray(5 * 128, 6 * 128)]);
-      expect(dst.services.disks.drives[1].writeProtected).toBe(true);
-      expect([...dst.services.disks.states[0].percom!]).toEqual([40, 1, 0, 18, 0, 4, 0, 128, 255, 0, 0, 0]);
-      expect(dst.services.disks.states[1].percom).toBeNull();
+      expect([...dst.services.disks!.readSector(0x31, 5)!]).toEqual(new Array(128).fill(0xa5));
+      expect([...dst.services.disks!.readSector(0x31, 6)!]).toEqual([...xfd.subarray(5 * 128, 6 * 128)]);
+      expect(dst.services.disks!.drives[1].writeProtected).toBe(true);
+      expect([...dst.services.disks!.states[0].percom!]).toEqual([40, 1, 0, 18, 0, 4, 0, 128, 255, 0, 0, 0]);
+      expect(dst.services.disks!.states[1].percom).toBeNull();
       expect(dst.cassette.name).toBe('tape.cas');
       expect(dst.cassette.seconds).toBe(src.cassette.seconds);
       expect(dst.cassette.currentFile()).toBe(src.cassette.currentFile());
@@ -287,11 +312,11 @@ describe('Atari snapshot service', () => {
       // other media must not eject it.
       const other = plain();
       try {
-        other.services.disks.insert('a', xfd, 'other.xfd');
+        other.services.disks!.insert('a', xfd, 'other.xfd');
         other.cassette.mount(cas, 'other.cas');
         const sync = saveNativeStateSync(ATARI_STATE, src);
         expect(await other.services.snapshots.restoreSync(sync)).toBe(true);
-        expect(other.services.disks.drives[0].mediaName).toBe('other.xfd');
+        expect(other.services.disks!.drives[0].mediaName).toBe('other.xfd');
         expect(other.cassette.name).toBe('other.cas');
       } finally {
         other.destroy();

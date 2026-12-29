@@ -654,6 +654,65 @@ describe('TapeDeck — pure-data block playback', () => {
 // ── skipBlock() ────────────────────────────────────────────────────────────
 
 describe('TapeDeck.skipBlock()', () => {
+  /** Play from here and read bytes the way a loader does: time two pulses a bit
+   *  (0 is 855 + 855 T, 1 is 1710 + 1710 T on a standard block). */
+  function readBytes(deck: TapeDeck, count: number): number[] {
+    const out: number[] = [];
+    for (let n = 0; n < count; n++) {
+      let byte = 0;
+      for (let bit = 0; bit < 8; bit++) {
+        let t = 0;
+        for (let edge = 0; edge < 2; edge++) {
+          const level = deck.earBit;
+          do { deck.advance(1); t++; } while (deck.earBit === level && t < 5000);
+        }
+        byte = byte << 1 | (t > 2565 ? 1 : 0);
+      }
+      out.push(byte);
+    }
+    return out;
+  }
+
+  it('plays on from the first byte a partial load left unread', () => {
+    // The ROM asked for 2 of 5 bytes: it has read the flag, 2 bytes and one as
+    // parity. Loaders that read a block in pieces ("Tape Edge") go on from there.
+    const block = makeData(0xFF, [0x11, 0x22, 0x33, 0x44, 0xA5], { pause: 0 });
+    const deck = deckWith(block, makeData(0xFF, [2]));
+    deck.nextDataBlock();
+    deck.skipBlock(4);
+    // An odd leader and two sync pulses from low: every bit starts high.
+    expect(deck.earBit).toBe(1);
+    // Parity FF ^ 11 ^ 22 ^ 33 ^ 44 ^ A5 = 1E
+    expect(readBytes(deck, 3)).toEqual([0x44, 0xA5, 0x1E]);
+    expect((deck as any).playbackIdx).toBe(1);
+  });
+
+  it('runs a paused deck to the end of a part-loaded block, then pauses it again', () => {
+    // The loader is in the middle of the block and needs the tape moving, but
+    // nothing has asked for the block after it.
+    const deck = deckWith(makeData(0xFF, [0x11, 0x22], { pause: 10 }), makeData(0xFF, [2]));
+    deck.startPlayback();
+    deck.paused = true;
+    deck.nextDataBlock();
+    deck.skipBlock(2);
+    expect(deck.paused).toBe(false);
+    expect(readBytes(deck, 2)).toEqual([0x22, 0xCC]);
+    deck.advance(34_999);                   // the 10 ms gap still plays: it ends the last bit
+    expect(deck.paused).toBe(false);
+    deck.advance(1);
+    expect([deck.paused, (deck as any).playbackIdx]).toEqual([true, 1]);
+    deck.paused = false;
+    deck.advance(100);
+    expect(deck.paused).toBe(false);
+  });
+
+  it('a load that took the whole block goes on to its pause as before', () => {
+    const deck = deckWith(makeData(0xFF, [1, 2], { pause: 0 }), makeData(0xFF, [2]));
+    deck.nextDataBlock();
+    deck.skipBlock(4);                      // flag, 2 bytes, parity
+    expect((deck as any).playbackIdx).toBe(1);
+  });
+
   // 1000ms at the 3.5MHz reference clock the test deck runs at.
   const PAUSE_1000MS_T = Math.round(1000 * 3_500_000 / 1000);
 

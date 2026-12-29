@@ -39,7 +39,7 @@ export interface SZXResult {
   /** SCLD chFF: the last byte written to the Timex port 0xFF (screen mode, hi-res
    *  colour, interrupt disable), or undefined when the file has no SCLD block. */
   timexDec?: number;
-  /** SCLD chF4: the last byte written to the Timex 2068's port 0xF4 (which 8K chunks
+  /** SCLD chF4: the last byte written to the Timex port 0xF4 (which 8K chunks
    *  come from the dock or EXROM), or undefined when the file has no SCLD block. */
   timexF4?: number;
   /** PLTT: the ULAplus state, or undefined when the file has no PLTT block. */
@@ -72,7 +72,7 @@ export interface SZXBoard {
   /** Last byte written to the Timex port 0xFF; present only on a Timex, which
    *  adds an SCLD block to the file. */
   timexDec?: number;
-  /** Last byte written to the Timex 2068's port 0xF4, kept in the SCLD block. */
+  /** Last byte written to the Timex port 0xF4, kept in the SCLD block. */
   timexF4?: number;
   /** A Timex 2068 in the NTSC standard (machine id 12, the TS2068) rather than PAL
    *  (9, the TC2068). */
@@ -216,7 +216,7 @@ export async function loadSZX(
         break;
 
       case 'SCLD':
-        // chF4 (the dock/EX-ROM paging port; always 0 on a TC2048), chFF, 6 reserved.
+        // chF4 (the dock/EX-ROM paging port), chFF, 6 reserved.
         if (dwSize >= 2) {
           result.timexF4 = data[blockStart];
           result.timexDec = data[blockStart + 1];

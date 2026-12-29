@@ -20,6 +20,7 @@
  * Snapshots are zx84's own `.einstate` (`snapshots/einstein-state.ts`).
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { WD179x } from '@/cores/wd179x.ts';
@@ -275,7 +276,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
-    this.cpu.reset();
+    this.cpu.powerOn();
     this.cpu.im = 2;              // the Einstein runs in interrupt mode 2
     this.ay.reset();
     this.fdc.reset();
@@ -300,6 +301,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
 
   // start / stop / destroy / tick / runUntil live on BaseMachine.
 
+  get hardwareColors(): HardwareColors | undefined { return this.vdp instanceof Tms9918a ? this.vdp.visiblePalette : undefined; }
   protected framePixels(): Uint8Array { return this._pixels; }
 
   protected inTurbo(): boolean { return this.turbo; }
@@ -492,9 +494,10 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
 
   /**
    * What the TC-01's ADC0844 converts on `channel`: channels 0/1 are joystick
-   * 1's X/Y, 2/3 joystick 2's. X reads 0 at full left and 255 at full right,
-   * Y 255 at full up and 0 at full down, centred 0x80 (MAME's einstein
-   * analogue ports, the only description of the wiring to hand).
+   * 1's X/Y, 2/3 joystick 2's (TC-01 Hardware Manual, page C.1). X reads 0 at
+   * full left and 255 at full right, Y 255 at full up and 0 at full down, as on
+   * the 256, whose port mimics this one (see {@link pseudoAdcRead}). Centred
+   * is half scale, 0x80.
    */
   adcInput(channel: number): number {
     const player = (channel >> 1) & 1;
@@ -516,19 +519,23 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   }
 
   /**
-   * Einstein 256 pseudo-ADC (port 0x38): the digital sticks read as an ADC.
-   * The written selection's b1 picks port A (set; joystick 2) or port B
-   * (joystick 1); b2 with b0 clear asks for X (right 0xFF, left 0x00), with
-   * b0 set for Y (up 0xFF, down 0x00); anything else, or a centred stick,
-   * reads 0x7F (MAME einstein pseudo_adc_r).
+   * Einstein 256 pseudo-ADC (port 0x38), which reads the digital sticks the way
+   * the TC-01 reads analogue ones. The control register takes 4-7 for channels
+   * 0-3, laid out as in {@link adcInput}. A stick reads 0 at left or down, 127
+   * centred and 255 at right or up, "no other values returned" (Einstein 256
+   * Owners Manual, pages 105 and xl). The manual lists no other selections;
+   * they read as centred.
+   *
+   * The manual calls the stick on channels 0-1 joystick 2. It is player 1's
+   * here, because it is the one that programs written for the TC-01 read first.
    */
   pseudoAdcRead(): number {
-    const bits = this.joystickDirBits((this.pseudoAdc & 0x02) ? 1 : 0);
-    switch (this.pseudoAdc & 0x05) {
-      case 0x04: return (bits & 0x08) === 0 ? 0xFF : (bits & 0x04) === 0 ? 0x00 : 0x7F;
-      case 0x05: return (bits & 0x01) === 0 ? 0xFF : (bits & 0x02) === 0 ? 0x00 : 0x7F;
-      default: return 0x7F;
-    }
+    const selection = this.pseudoAdc & 7;
+    if (selection < 4) return 127;
+    const channel = selection - 4;
+    const player = channel >> 1;
+    const deflection = (channel & 1) ? -this.sticks.y(player) : this.sticks.x(player);
+    return deflection >= 0.5 ? 255 : deflection <= -0.5 ? 0 : 127;
   }
 
   /** The 50Hz keyboard scan (MAME keyboard_timer_callback): a key down on

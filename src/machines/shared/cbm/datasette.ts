@@ -23,6 +23,17 @@ export const TAPE_TURBO_COOLDOWN = 25;
 export const AUTO_PLAY_POLLS = 100;
 /** Interrupt-flag register reads in one frame while a loader reads the tape. */
 export const TURBO_TAPE_READS = 10;
+/** Seconds from the end of a tape image until PLAY comes up by itself. The
+ *  recorder stops itself at the end of a cassette, once the blank leader has
+ *  run through. Software Projects' loaders (Jet Set Willy, Hunchback at the
+ *  Olympics) time it, to catch a copy on a longer tape: from the last block
+ *  it has to take between about 4 and 21 seconds. */
+export const TAPE_LEADER_S = 5;
+/** Seconds the tape runs on after the motor is switched off: the motor and its
+ *  flywheel cannot stop at once. An estimate, not a measured figure. What
+ *  depends on it is that a short cut goes unnoticed: Robozone's music turns
+ *  the motor off for 1.2 ms in every frame while the game loads. */
+export const MOTOR_RUN_ON_S = 0.03;
 
 /** The machine's own board, as the Datasette sees it. */
 export interface CbmDatasetteBoard {
@@ -64,10 +75,16 @@ export class CbmDatasette {
   private tapeLastT = 0;
   private prevEar: number = 0;
   private motorWasOn = false;
+  /** The motor is off but the tape still moves: the cycle it stops at (0 =
+   *  not so). */
+  private stopsAt = 0;
   private autoPlayArmed = false;
   private recordedAtFrame = 0;
+  /** The recording has run out and PLAY is still down: cycles of leader left
+   *  (0 = not so). */
+  private leaderLeft = 0;
 
-  constructor(private readonly board: CbmDatasetteBoard, clockHz: number) {
+  constructor(private readonly board: CbmDatasetteBoard, private readonly clockHz: number) {
     this.tape = new TapeDeck(clockHz);
   }
 
@@ -77,7 +94,7 @@ export class CbmDatasette {
    *  user stops it; an empty deck stands for a blank cassette with RECORD and
    *  PLAY down, so SAVE goes straight to the recorder (and LOAD searches, as
    *  it would on a blank tape). */
-  get sense(): boolean { return !this.tape.loaded || this.tape.playing; }
+  get sense(): boolean { return !this.tape.loaded || this.tape.playing || this.leaderLeft > 0; }
 
   /** The EAR line as loading sound, only while the deck actually moves. */
   audioLevel(): number {
@@ -87,6 +104,8 @@ export class CbmDatasette {
   /** The tape was mounted, ejected, played or stopped: PLAY follows it, and
    *  the deck runs only while the motor is on. */
   transportChanged(now: number): void {
+    this.leaderLeft = 0;
+    this.stopsAt = 0;
     this.motorWasOn = this.board.motor();
     this.tapeLastT = now;
     this.prevEar = this.tape.earBit;
@@ -101,8 +120,14 @@ export class CbmDatasette {
     if (motor !== this.motorWasOn) {
       this.motorWasOn = motor;
       if (this.tape.loaded && this.tape.playing) {
-        if (motor) this.tapeLastT = now;
-        this.tape.paused = !motor;
+        if (!motor) {
+          if (!this.tape.paused) this.stopsAt = now + MOTOR_RUN_ON_S * this.clockHz;
+        } else if (this.stopsAt > 0) {
+          this.stopsAt = 0;                 // back on before the tape stopped
+        } else {
+          this.tapeLastT = now;
+          this.tape.paused = false;
+        }
       }
     }
     if (motor) this.recorder.observe(this.board.cassetteWrite() ? 1 : 0, now);
@@ -112,15 +137,32 @@ export class CbmDatasette {
    *  unless the deck is moving; runs once per instruction. */
   step(now: number): void {
     const tape = this.tape;
-    if (!tape.playing || tape.paused) return;
+    if (!tape.playing || tape.paused) {
+      if (this.leaderLeft > 0) this.runLeader(now);
+      return;
+    }
     const gap = now - this.tapeLastT;
     this.tapeLastT = now;
     if (gap > 0) tape.advance(gap);
+    if (!tape.playing) this.leaderLeft = TAPE_LEADER_S * this.clockHz;
     const ear = tape.earBit as 0 | 1;
     if (ear !== this.prevEar) {
       this.prevEar = ear;
       this.board.read(ear);
     }
+    if (this.stopsAt > 0 && now >= this.stopsAt) {
+      this.stopsAt = 0;
+      if (tape.playing) tape.paused = true;
+    }
+  }
+
+  /** The motor pulls the blank leader through, and at its end PLAY comes up. */
+  private runLeader(now: number): void {
+    const gap = now - this.tapeLastT;
+    this.tapeLastT = now;
+    if (!this.motorWasOn) return;
+    this.leaderLeft -= gap;
+    if (this.leaderLeft <= 0) this.transportChanged(now);
   }
 
   /** Mounting a tape leaves PLAY up; it goes down by itself the first time
@@ -139,8 +181,8 @@ export class CbmDatasette {
   }
 
   /** Turbo while the KERNAL (or a loader) reads the tape with the motor on,
-   *  or saves to the empty deck — but never while a disk is busy, whose
-   *  transfer must not be accelerated into corruption. */
+   *  or saves to the empty deck, or while a disk is busy: the drives run off
+   *  the computer's clock, so a transfer keeps its timing at any speed. */
   updateTurbo(diskBusy: boolean): void {
     const flagReads = this.board.takeFlagReads();
     const reading = this.tape.playing && !this.tape.paused && flagReads >= TURBO_TAPE_READS;
@@ -165,14 +207,19 @@ export class CbmDatasette {
 
   /** The driver clock re-anchored at `now` (a seek, a debugger stop): the
    *  deck advances from here. */
-  syncClock(now: number): void { this.tapeLastT = now; }
+  syncClock(now: number): void {
+    if (this.stopsAt > 0) this.stopsAt += now - this.tapeLastT;
+    this.tapeLastT = now;
+  }
 
   /** A reset: an empty recorder, the motor line dropped, a mounted tape
-   *  paused, the turbo off. */
+   *  paused, PLAY up on one that has run out, the turbo off. */
   reset(now: number): void {
     this.recorder.reset();
     this.recordedAtFrame = 0;
     this.motorWasOn = false;
+    this.stopsAt = 0;
+    this.leaderLeft = 0;
     if (this.tape.loaded) this.tape.paused = true;
     this._turboActive = false;
     this.cooldown = 0;
@@ -183,6 +230,9 @@ export class CbmDatasette {
    *  first step after the load advances the deck from here. */
   resync(now: number): void {
     this.motorWasOn = this.board.motor();
+    this.stopsAt = 0;
+    this.leaderLeft = 0;
+    if (this.tape.playing && !this.motorWasOn) this.tape.paused = true;
     this._turboActive = false;
     this.cooldown = 0;
     this.tapeLastT = now;

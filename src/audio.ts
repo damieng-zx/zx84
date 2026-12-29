@@ -12,8 +12,13 @@
  * on both so the writer code is identical.
  */
 
+import { Equalizer, EQ_NEUTRAL, isNeutral, type EqualizerSettings } from '@/equalizer.ts';
+
 const RING_SIZE = 8192;
 const RING_MASK = RING_SIZE - 1;
+/** Channels of the worklet's second output, which carries the machine's sound
+ *  channels one by one for a display. */
+const MAX_CHANNELS = 16;
 
 interface AudioRing {
   l: Float32Array;
@@ -66,6 +71,11 @@ class SpectrumProcessor extends AudioWorkletProcessor {
     this.ringR = new Float32Array(o.buf, o.size * 4, o.size);
     this.pos = new Int32Array(o.buf, o.size * 8, 2);
     this.mask = o.size - 1;
+    this.lanes = [];
+    this.port.onmessage = (e) => {
+      const { buf, count } = e.data;
+      this.lanes = Array.from({ length: count }, (_, c) => new Float32Array(buf, c * o.size * 4, o.size));
+    };
   }
   process(inputs, outputs) {
     const out = outputs[0];
@@ -74,6 +84,7 @@ class SpectrumProcessor extends AudioWorkletProcessor {
     const outR = out[1] || outL;
     let rp = Atomics.load(this.pos, 1);
     const wp = Atomics.load(this.pos, 0);
+    const start = rp;
     for (let i = 0; i < outL.length; i++) {
       if (rp !== wp) {
         outL[i] = this.ringL[rp];
@@ -83,6 +94,11 @@ class SpectrumProcessor extends AudioWorkletProcessor {
         outL[i] = 0;
         outR[i] = 0;
       }
+    }
+    const count = (rp - start) & this.mask;
+    for (let c = 0; c < this.lanes.length; c++) {
+      const from = this.lanes[c], to = outputs[1][c];
+      for (let i = 0; i < count; i++) to[i] = from[(start + i) & this.mask];
     }
     Atomics.store(this.pos, 1, rp);
     return true;
@@ -99,8 +115,16 @@ export class Audio {
   private processor: ScriptProcessorNode | null = null;
   private ring: AudioRing | null = null;
 
+  /** The separate channels' samples, end to end, at the ring's positions. */
+  private channelRing: Float32Array<SharedArrayBuffer> | null = null;
+  private channelCount = 0;
+
   /** Volume set before init() — applied at the end of init(). */
   private pendingVolume = 0.7;
+
+  /** Built the first time it has something to do, and left in the chain. */
+  private equalizer: Equalizer | null = null;
+  private equalizerSettings: EqualizerSettings = EQ_NEUTRAL;
 
   // Default to 48 kHz — the platform default on Windows and most modern
   // DACs. Overwritten by init() with the AudioContext's actual rate.
@@ -139,11 +163,12 @@ export class Audio {
         this.ring = makeRing(true);
         this.workletNode = new AudioWorkletNode(this.ctx, 'spectrum-audio', {
           numberOfInputs: 0,
-          numberOfOutputs: 1,
-          outputChannelCount: [2],
+          numberOfOutputs: 2,
+          outputChannelCount: [2, MAX_CHANNELS],
           processorOptions: { buf: this.ring.buffer, size: RING_SIZE },
         });
         this.workletNode.connect(this.gainNode);
+        this.sendChannels();
       } catch {
         // Drop any SAB we may have allocated so the fallback path doesn't leak it.
         this.ring = null;
@@ -153,6 +178,7 @@ export class Audio {
       this.initScriptProcessor();
     }
 
+    this.setEqualizer(this.equalizerSettings);   // as set before init()
     this.gainNode.connect(this.ctx.destination);
     this.running = true;
   }
@@ -189,8 +215,36 @@ export class Audio {
     Atomics.store(ring.pos, 1, rp);
   }
 
-  pushSample(left: number, right: number): void {
+  /** The node the machine's sound comes out of, ahead of the volume control. Its
+   *  second output, when it has one, carries the open channels. */
+  get output(): AudioNode | null { return this.workletNode ?? this.processor; }
+
+  /** The sound as the volume control gets it, equalized. The separate channels
+   *  leave `output` before the equalizer. */
+  get mix(): AudioNode | null { return this.equalizer?.output ?? this.output; }
+
+  /** Carry `count` separate channels alongside the mix. Needs the worklet: the
+   *  fallback node has a single output. */
+  openChannels(count: number): void {
+    if (count === this.channelCount) return;
+    this.channelCount = Math.min(count, MAX_CHANNELS);
+    this.sendChannels();
+  }
+
+  private sendChannels(): void {
+    if (!this.workletNode || (this.channelCount === 0 && !this.channelRing)) return;
+    this.channelRing ??= new Float32Array(
+      new SharedArrayBuffer(RING_SIZE * MAX_CHANNELS * Float32Array.BYTES_PER_ELEMENT));
+    this.workletNode.port.postMessage({ buf: this.channelRing.buffer, count: this.channelCount });
+  }
+
+  pushSample(left: number, right: number, channels?: Float32Array): void {
     if (!this.ring) return;
+    if (channels && this.channelRing) {
+      // Ahead of ringWrite, which hands the position to the audio thread.
+      const at = Atomics.load(this.ring.pos, 0);
+      for (let c = 0; c < this.channelCount; c++) this.channelRing[c * RING_SIZE + at] = channels[c];
+    }
     ringWrite(this.ring, left, right);
   }
 
@@ -212,6 +266,20 @@ export class Audio {
     if (this.gainNode) this.gainNode.gain.value = clamped;
   }
 
+  setEqualizer(settings: EqualizerSettings): void {
+    this.equalizerSettings = settings;
+    const source = this.output;
+    if (!this.ctx || !this.gainNode || !source) return;
+    if (!this.equalizer) {
+      if (isNeutral(settings)) return;
+      this.equalizer = new Equalizer(this.ctx);
+      source.disconnect(this.gainNode);
+      source.connect(this.equalizer.input);
+      this.equalizer.output.connect(this.gainNode);
+    }
+    this.equalizer.apply(settings);
+  }
+
   reset(): void {
     if (this.ring) ringReset(this.ring);
   }
@@ -225,6 +293,10 @@ export class Audio {
       this.processor.disconnect();
       this.processor = null;
     }
+    if (this.equalizer) {
+      this.equalizer.output.disconnect();
+      this.equalizer = null;
+    }
     if (this.gainNode) {
       this.gainNode.disconnect();
       this.gainNode = null;
@@ -236,6 +308,7 @@ export class Audio {
       this.ctx = null;
     }
     this.ring = null;
+    this.channelRing = null;
     this.running = false;
   }
 }

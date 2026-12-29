@@ -11,7 +11,7 @@
  */
 
 import { batch } from 'solid-js';
-import type { Machine, MountResult, TapeStashState } from '@/machines/machine.ts';
+import type { DriveDescriptor, Machine, MountResult, TapeStashState } from '@/machines/machine.ts';
 import type { MachineKind, SaveMenuItem } from '@/machines/machine.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { parseFloppyImage } from '@/media/floppy/hfe.ts';
@@ -40,8 +40,8 @@ import {
 } from '@/state/disk-state.ts';
 import { setTranscribeMode, transcribeMode } from '@/state/activity-state.ts';
 import { setViewedPicture } from '@/state/display-state.ts';
-import { machine, romData, setStatus, romManager } from '@/shell/context.ts';
-import { unpause } from '@/shell/lifecycle.ts';
+import { machine, romData, setStatus, romManager, selectedFirmware } from '@/shell/context.ts';
+import { autoBootLoad, unpause } from '@/shell/lifecycle.ts';
 import { downloadFile } from '@/shell/download.ts';
 import { reflectPeripheralMount, restorePeripheralDrives } from '@/shell/peripheral-drives.ts';
 
@@ -120,6 +120,18 @@ export function loadableExtensions(): string[] {
   return exts;
 }
 
+/**
+ * File extensions for the cartridge slot's picker: what the machine's
+ * MediaService sends to a cartridge. A slot whose machine names none keeps the
+ * common ones.
+ */
+export function cartridgeExtensions(): string[] {
+  const own = machine?.services.media.accepts().filter(t => t.target === 'cartridge').map(t => t.ext) ?? [];
+  const exts = own.length > 0 ? own : ['.rom', '.cpr', '.crt', '.dck'];
+  if (machine?.descriptor.ui.zipPolicy !== 'none') exts.push('.zip');
+  return exts;
+}
+
 /** One row of the Load/Save pane's Save menu: a label and what it runs. */
 export interface SaveMenuItemView {
   readonly id: string;
@@ -167,10 +179,8 @@ export function saveMenuItems(): SaveMenuItemView[] {
 }
 
 export interface LoadOptions {
-  /** Boot what was just mounted, where that makes sense: a Beta Disk (.trd/.scl)
-   *  in drive A is run through TR-DOS. Set by the Load button and drag-and-drop,
-   *  where the user is opening a program; not by a drive's own insert, which only
-   *  swaps media under a running machine, nor by the library, which boots its own. */
+  /** Load and drop request a boot when the mounted device supports it.
+   *  Drive inserts only swap media. The library handles its own boot. */
   autoBoot?: boolean;
   /** The file was already re-dispatched once after its drive was set to the
    *  model it needs (MountResult.needsDriveModel); not to be tried again. */
@@ -201,8 +211,7 @@ export async function loadFile(data: Uint8Array, filename: string, unit?: number
 /**
  * Reflect a MediaService mount into the shell's signals / persistence / status.
  * Persistence policy is descriptor-declared: tapes persist for every machine
- * (per-kind keys); disks/snapshots only where `ui.persistMedia` is set (the
- * Spectrum — CPC/Einstein disks were always session-only).
+ * (per-kind keys). Disk and snapshot persistence requires `ui.persistMedia`.
  */
 async function reflectMount(
   result: MountResult,
@@ -225,6 +234,7 @@ async function reflectMount(
   }
   const m = machine;
   const persistMedia = m.descriptor.ui.persistMedia;
+  let message = result.message;
   const target = result.target ?? '';
   if (target === 'tape') {
     batch(() => {
@@ -246,6 +256,14 @@ async function reflectMount(
     u.setInfo(m.services.disks?.image?.(target) ?? null);
     u.setName(filename);
     showSide(m, u);
+    const hint = m.descriptor.ui.builtinDriveHints?.[unit];
+    if (unit === 0 && options.autoBoot && result.bootOnOpen && m.armBootTrap) {
+      // Reset clears the last-file entry, so boot before persisting this disk.
+      autoBootLoad('disk');
+      message = `Booting ${filename}…`;
+    } else if (hint) {
+      message = hint;
+    }
     if (persistMedia) {
       if (unit === 0) persistLastFile(data, filename);
       persistDisk(unit, data, filename, m.kind);
@@ -267,19 +285,19 @@ async function reflectMount(
       unpause();
     }
   }
-  setStatus(result.message);
+  setStatus(message);
 }
 
 /**
- * A snapshot that carried its own disks and cassette (the Atari's) has changed
+ * A snapshot that carried its own disks and cassette has changed
  * what is in the drives and on the tape behind the panes' backs: show it, and
  * persist it so a reload does not bring back what was there before.
  */
-function syncMediaFromMachine(m: Machine): void {
+export function syncMediaFromMachine(m: Machine, persist = true): void {
   if (m.services.roms.cartridge) {
     setCartridgeNameSig(m.services.roms.cartridge.name);
     // A snapshot with an empty slot must not bring a stale cartridge back on reload.
-    if (m.descriptor.ui.bootCartridge && !m.services.roms.cartridge.name) clearCartridge(m.kind);
+    if (persist && m.descriptor.ui.bootCartridge && !m.services.roms.cartridge.name) clearCartridge(m.kind);
   }
   const disks = m.services.disks;
   if (disks) {
@@ -293,32 +311,34 @@ function syncMediaFromMachine(m: Machine): void {
         if (bootDiskPhantom) {
           u.setInfo(null);
           u.setName('');
-          clearDisk(unit, m.kind);
+          if (persist) clearDisk(unit, m.kind);
           return;
         }
       }
-      const saved = drive?.loaded ? disks.save(u.id) : null;
+      const saved = persist && drive?.loaded ? disks.save(u.id) : null;
       u.setInfo(drive?.loaded ? disks.image?.(u.id) ?? null : null);
       u.setName(drive?.loaded ? drive.mediaName : '');
-      if (!drive) return;
+      if (!persist || !drive) return;
       if (saved && m.descriptor.ui.persistMedia) persistDisk(unit, saved.data, drive.mediaName || saved.name, m.kind);
       else if (!saved) clearDisk(unit, m.kind);
     });
   }
   const tape = m.services.tape;
   if (!tape) return;
-  const state = tape.loaded ? tape.stashState() : null;
+  const source = tape.loaded ? tape.mountedBytes?.() ?? null : null;
+  const state = tape.loaded && !source ? tape.stashState() : null;
   if (state?.casData) {
     reflectInstantCassette(state.casData, tape.name);
-  } else if (state?.blocks?.length) {
-    // A pulse deck holds the tape as blocks, not as the file it came from. One
-    // the snapshot left alone is still the persisted one; any other cannot be
-    // persisted, so at least the old one must not come back on a reload.
+  } else if (source || state?.blocks?.length) {
+    // A pulse deck holds the tape as blocks. Where it also kept the file they
+    // came from, that is persisted. Otherwise a tape the snapshot left alone is
+    // still the persisted one; any other cannot be persisted, so at least the
+    // old one must not come back on a reload.
     const fileOf = (name: string): string => name.replace(/^.*[\\/]/, '');
     const same = fileOf(tape.name) === fileOf(tapeName());
     batch(() => {
       setTapeLoaded(true);
-      if (!same) setTapeName(tape.name);
+      if (source || !same) setTapeName(tape.name);
       setTapeBlocks([...tape.rawBlocks]);
       setCasBlocks([]);
       setCasPosition(-1);
@@ -326,7 +346,10 @@ function syncMediaFromMachine(m: Machine): void {
       setTapePaused(tape.paused);
       setTapePlaying(tape.playing);
     });
-    if (!same) clearTape(m.kind);
+    if (persist) {
+      if (source) persistTape(m.kind, source, tape.name);
+      else if (!same) clearTape(m.kind);
+    }
   } else {
     batch(() => {
       setTapeLoaded(false);
@@ -338,7 +361,7 @@ function syncMediaFromMachine(m: Machine): void {
       setTapePaused(true);
       setTapePlaying(false);
     });
-    clearTape(m.kind);
+    if (persist) clearTape(m.kind);
   }
 }
 
@@ -583,6 +606,7 @@ function showSide(m: Machine, u: DiskUnitSignals): void {
 
 /** One built-in drive's contents, carried across a machine rebuild. */
 export interface CarriedDisk {
+  readonly dirty?: boolean;
   readonly id: string;
   readonly image: DskImage;
   readonly name: string;
@@ -602,14 +626,24 @@ export function captureBuiltinDisks(): CarriedDisk[] {
   const disks = machine?.services.disks;
   if (!disks) return [];
   const out: CarriedDisk[] = [];
+  const drives = disks.drives;
   for (const u of DISK_UNITS) {
     if (u.id === 'a' && bootDiskPhantom) continue;
-    if (!disks.drives.some(d => d.id === u.id)) continue;
+    const drive = drives.find(d => d.id === u.id);
+    if (!drive) continue;
     const image = disks.image?.(u.id) ?? null;
     if (!image) continue;
-    out.push({ id: u.id, image, name: u.name() });
+    out.push({ id: u.id, image, name: u.name(), dirty: drive.dirty });
   }
   return out;
+}
+
+/** Show just one tip when several drives return together, preferring the boot drive. */
+export function restoredDiskHint(): string | undefined {
+  const hints = machine?.descriptor.ui.builtinDriveHints;
+  if (!hints) return;
+  const drives = machine?.services.disks?.drives;
+  return hints.find((hint, i) => hint && drives?.some(d => d.id === DISK_UNITS[i]?.id && d.loaded));
 }
 
 /** Put `carried` back into the rebuilt machine's drives, and back on the pane.
@@ -622,12 +656,14 @@ export function restoreBuiltinDisks(carried: readonly CarriedDisk[]): void {
     if (!disks.drives.some(d => d.id === c.id)) continue;
     const u = DISK_UNITS.find(x => x.id === c.id);
     if (!u) continue;
-    disks.insert(c.id, c.image, c.name);
+    disks.insert(c.id, c.image, c.name, c.dirty);
     if (c.id === 'a') bootDiskPhantom = false;   // it takes the hidden boot disk's place
     u.setInfo(disks.image?.(c.id) ?? null);
     u.setName(c.name);
     showSide(m, u);
   }
+  const hint = restoredDiskHint();
+  if (hint) setStatus(hint);
 }
 
 // ── Drives set up one at a time (ui.driveModels) ──────────────────────────
@@ -747,6 +783,33 @@ export function insertBlankDisk(image: DskImage, name: string, unit: number): vo
   showSide(machine, u);
 }
 
+// ── RAM-card drive ────────────────────────────────────────────────────────
+//
+// The machine keeps the card's contents itself, so nothing here is persisted.
+
+/** The machine's RAM-card drive as it stands, or null when it has none. */
+export function cardDrive(): DriveDescriptor | null {
+  return machine?.services.disks?.drives.find(d => d.id === 'card') ?? null;
+}
+
+export function insertBlankCard(bytes: number): void {
+  const disks = machine?.services.disks;
+  if (!disks || !cardDrive()) return;
+  disks.insert('card', new Uint8Array(bytes), 'blank.card');
+  setStatus(`Blank ${bytes >> 10}K memory card inserted`);
+}
+
+export function ejectCard(): void {
+  machine?.services.disks?.eject('card');
+  setStatus('Memory card: ejected');
+}
+
+export function saveCard(): void {
+  const saved = machine?.services.disks?.save('card');
+  if (!saved) { setStatus('No memory card in the slot'); return; }
+  downloadFile(saved.data, saved.name);
+}
+
 // ── Hidden default boot disk ──────────────────────────────────────────────
 
 let bootDiskPhantom = false;
@@ -813,7 +876,7 @@ export async function applyBootCartridge(): Promise<void> {
   }
 
   // Otherwise hidden-mount the machine's default firmware cartridge.
-  const source = entryForModel(m.model).bootCartridgeSource?.(m.model, m.descriptor.locale);
+  const source = entryForModel(m.model).bootCartridgeSource?.(m.model, m.descriptor.locale, selectedFirmware(m.model));
   if (!source) return;
   const data = await romManager.fetchBootCartridge(source);
   if (data && machine === m && slot.name === '') {
@@ -891,8 +954,8 @@ export function loadDiskToUnit(data: Uint8Array, filename: string, unit: number)
 
 // ── Joystick / mouse routing ────────────────────────────────────────────
 
-export function joyPressForType(dir: string, pressed: boolean, mode: string, player = 0): void {
-  machine?.services.input.joystick?.press(dir, pressed, mode, player);
+export function joyPressForType(dir: string, pressed: boolean, mode: string, player = 0, source?: string): void {
+  machine?.services.input.joystick?.press(dir, pressed, mode, player, source);
 }
 
 /** The id of the captured mouse interface, from `ui.mouseTypes`, or null. */
@@ -1001,8 +1064,11 @@ export async function restoreMedia(): Promise<void> {
       const u = DISK_UNITS[unit];
       if (!u) continue;
       const id = u.id;
-      // A machine with a variable drive list restores only into drives it has.
-      if (m.descriptor.ui.driveModels && !disks.drives.some(d => d.id === id)) continue;
+      // A machine with a variable drive list restores only into drives it has, and
+      // so does one whose drives are not all floppies: the disks are kept for the
+      // whole family, and an NC100 must not be handed an NC200's.
+      const { driveModels, cardDrive } = m.descriptor.ui;
+      if ((driveModels || cardDrive) && !disks.drives.some(d => d.id === id)) continue;
       const disk = await restoreDisk(unit, m.kind);
       if (!disk) continue;
       // Re-mount through the machine's OWN media service, exactly as a fresh
@@ -1023,6 +1089,8 @@ export async function restoreMedia(): Promise<void> {
     }
 
     await restorePeripheralDrives(disks);
+    const hint = machine === m && restoredDiskHint();
+    if (hint) setStatus(hint);
   }
 }
 

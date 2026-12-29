@@ -44,8 +44,8 @@ describe('settings — initial defaults from getSaved fallbacks', () => {
     // ever return NaN. Asserting Number.isFinite catches accidental NaN
     // contamination across all numeric paths.
     for (const v of [s.scale(), s.brightness(), s.contrast(), s.saturation(), s.gamma(), s.smoothing(),
-                     s.curvature(), s.scanlines(), s.maskType(), s.dotPitch(),
-                     s.curvatureMode(), s.noise(), s.scalingMode(), s.borderSize()]) {
+                     s.curvature(), s.scanlines(), s.maskType(), s.maskStrength(), s.maskPitch(), s.glow(),
+                     s.persistence(), s.convergence(), s.curvatureMode(), s.noise(), s.scalingMode(), s.borderSize()]) {
       expect(Number.isFinite(v)).toBe(true);
     }
   });
@@ -63,7 +63,8 @@ describe('settings — initial defaults from getSaved fallbacks', () => {
     const s = await load();
     expect(s.joyP1()).toBe('kempston');
     expect(s.joyP2()).toBe('sinclair2');
-    expect(s.monitor()).toBe('raw');
+    expect(s.signalType()).toBe('rgb');
+    expect(s.monitorChoice()).toBe('');
     expect(s.renderer()).toBe('webgl');
     expect(s.colorMap()).toBe('measured');
     expect(s.cpcColorMap()).toBe('gate-array');
@@ -91,6 +92,18 @@ describe('settings — numeric parsing', () => {
   });
 });
 
+describe('settings — saved upscaler', () => {
+  it.each(['1', '2', '3', '6'])('one that is no longer offered (%s) becomes none', async saved => {
+    storage.store.set('zx84-scaling-mode', saved);
+    expect((await load()).scalingMode()).toBe(0);
+  });
+
+  it.each(['4', '5', '7', '8', '9'])('one that is still offered (%s) is kept', async saved => {
+    storage.store.set('zx84-scaling-mode', saved);
+    expect((await load()).scalingMode()).toBe(Number(saved));
+  });
+});
+
 describe('settings — stored on/off and text values', () => {
   it("reads a stored 'on' as true for a flag that defaults to off", async () => {
     storage.store.set('zx84-multiface', 'on');
@@ -105,9 +118,9 @@ describe('settings — stored on/off and text values', () => {
   });
 
   it('reads a stored string setting verbatim', async () => {
-    storage.store.set('zx84-monitor', 'green');
+    storage.store.set('zx84-color-map', 'vivid');
     const s = await load();
-    expect(s.monitor()).toBe('green');
+    expect(s.colorMap()).toBe('vivid');
   });
 
   it('keeps a setter bound to its own signal', async () => {
@@ -212,7 +225,7 @@ describe('settings — the catalogue matches the signals', () => {
     const panes = new Set(Object.values(s.SETTINGS).map(d => d.pane));
     // The panes call resetSettingsGroup with these names; a rename on either
     // side would otherwise silently leave a Reset button doing nothing.
-    for (const pane of ['display', 'monitor', 'sound', 'joystick', 'text', 'drive', 'tape', 'hardware', 'font']) {
+    for (const pane of ['display', 'monitor', 'sound', 'analyzer', 'equalizer', 'joystick', 'text', 'drive', 'tape', 'hardware', 'font']) {
       expect(panes.has(pane), `no setting belongs to the '${pane}' reset group`).toBe(true);
     }
   });
@@ -224,6 +237,40 @@ describe('settings — the catalogue matches the signals', () => {
       expect(seen.has(key), `duplicate definition of ${key}`).toBe(false);
       seen.add(key);
     }
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// Monitor presets
+// ─────────────────────────────────────────────────────────────────────────
+
+describe('settings — a monitor saved by an earlier version', () => {
+  it('is given its new settings, once', async () => {
+    storage.store.set('zx84-monitor', 'commodore-1080');
+    storage.store.set('zx84-scanlines', '45');
+    storage.store.set('zx84-contrast', '62');
+    const s = await load();
+    expect((await import('@/store/monitors.ts')).currentMonitor()).toBe('philips-cm8833');
+    expect(s.contrast()).toBe(62);
+    // A change made since must not be undone by the next load.
+    s.setScanlines(20);
+    s.persistSetting('scanlines', 20);
+    vi.resetModules();
+    expect((await load()).scanlines()).toBe(20);
+  });
+
+  it('moves the old attribute-cell mask to its own slider, where it stays moved', async () => {
+    storage.store.set('zx84-mask-type', '5');
+    storage.store.set('zx84-mask-strength', '35');
+    const s = await load();
+    expect([s.maskType(), s.attrGrid()]).toEqual([0, 35]);
+    expect([storage.store.get('zx84-mask-type'), storage.store.get('zx84-attr-grid')]).toEqual(['0', '35']);
+  });
+
+  it('leaves the sliders of someone with no monitor chosen as they were', async () => {
+    storage.store.set('zx84-monitor', 'raw');
+    storage.store.set('zx84-scanlines', '35');
+    expect((await load()).scanlines()).toBe(35);
   });
 });
 
@@ -267,11 +314,11 @@ describe('settings — reset defaults vs initial defaults consistency', () => {
       brightness: s.brightness(), contrast: s.contrast(),
       saturation: s.saturation(), gamma: s.gamma(),
       smoothing: s.smoothing(), curvature: s.curvature(), scanlines: s.scanlines(),
-      maskType: s.maskType(), dotPitch: s.dotPitch(), curvatureMode: s.curvatureMode(),
-      noise: s.noise(), monitor: s.monitor(),
+      maskType: s.maskType(), maskPitch: s.maskPitch(), glow: s.glow(), curvatureMode: s.curvatureMode(),
+      noise: s.noise(), signal: s.signalType(), monitor: s.monitorChoice(),
     };
     // Dirty a few so reset has something to do.
-    s.setBrightness(25); s.setContrast(90); s.setMonitor('greenscreen');
+    s.setBrightness(25); s.setContrast(90); s.setSignalType('rf'); s.setGlow(70); s.setMonitorChoice('arcade');
     s.setSaturation(80); s.setGamma(-20);
     s.setMaskType(3); s.setCurvatureMode(1);
     s.resetSettingsGroup('monitor');
@@ -279,8 +326,8 @@ describe('settings — reset defaults vs initial defaults consistency', () => {
       brightness: s.brightness(), contrast: s.contrast(),
       saturation: s.saturation(), gamma: s.gamma(),
       smoothing: s.smoothing(), curvature: s.curvature(), scanlines: s.scanlines(),
-      maskType: s.maskType(), dotPitch: s.dotPitch(), curvatureMode: s.curvatureMode(),
-      noise: s.noise(), monitor: s.monitor(),
+      maskType: s.maskType(), maskPitch: s.maskPitch(), glow: s.glow(), curvatureMode: s.curvatureMode(),
+      noise: s.noise(), signal: s.signalType(), monitor: s.monitorChoice(),
     };
     expect(after).toEqual(before);
   });
@@ -523,7 +570,7 @@ describe('settings — per-device sound volumes', () => {
 
   it('every volume key a descriptor can name has a signal to drive its slider', async () => {
     const s = await load();
-    expect(Object.keys(s.DEVICE_VOLUMES).sort()).toEqual(['beeper-volume', 'dac-volume', 'psg-volume', 'scc-volume', 'specdrum-volume', 'uspeech-volume']);
+    expect(Object.keys(s.DEVICE_VOLUMES).sort()).toEqual(['beeper-volume', 'dac-volume', 'psg-volume', 'saa1099-volume', 'scc-volume', 'specdrum-volume', 'uspeech-volume']);
     const [get, set] = s.DEVICE_VOLUMES['psg-volume']!;
     set(42);
     expect(get()).toBe(42);

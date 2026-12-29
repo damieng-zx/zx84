@@ -15,8 +15,12 @@
  *    declares them.
  */
 
+import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
+import type { EqualizerSettings } from '@/equalizer.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
+import type { ColourCarrier } from '@/display/look.ts';
+import type { HardwareColors, Recolor } from '@/display/recolor.ts';
 import type { BeamInfo, BeamLog, BeamPos } from '@/debug/beam-log.ts';
 import type { StopReason } from '@/debug/stop-reason.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
@@ -25,7 +29,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -90,6 +94,26 @@ export interface IMachineMemory extends ByteReader {
   reset(): void;
 }
 
+/** One separately viewable part of a machine's sound. */
+export interface AudioChannel {
+  /** Short and in capitals, as it is lettered on a display. */
+  readonly name: string;
+  /** A sound chip's own channel, rather than the speaker, a DAC or speech. */
+  readonly chip: boolean;
+}
+
+/** The notes a machine's sound channels have played, frame by frame. */
+export interface NoteHistory {
+  /** The channels, in order. Empty where no sound chip can tell its notes. */
+  readonly names: readonly string[];
+  /** Frames taken down since these channels were first heard. */
+  readonly frames: number;
+  /** How many of them are still kept. */
+  readonly length: number;
+  /** The notes of `age` frames ago, 0 being the last one run. */
+  at(age: number): ChannelNotes;
+}
+
 export interface Machine {
   readonly kind: MachineKind;
   readonly model: MachineModel;
@@ -99,6 +123,26 @@ export interface Machine {
   display: IScreenRenderer | null;
   /** Live AudioContext once audio is initialised (drive-sound synth attach). */
   readonly audioContext: AudioContext | null;
+  /** The live node carrying the machine's own sound before the equalizer and
+   *  volume control, for the UI to listen in on. Null until audio is initialised. */
+  readonly audioOutput: AudioNode | null;
+  /** The same sound after the equalizer; `audioOutput` itself until one is in use. */
+  readonly audioMix: AudioNode | null;
+  setEqualizer(settings: EqualizerSettings): void;
+  /** Have `audioOutput` carry each sound channel separately on its second output
+   *  (a chip's voices, the speaker, …) as well as the mix on its first. */
+  splitAudioChannels(on: boolean): void;
+  /** The channels that output carries once split, in order. Empty where the
+   *  machine or browser cannot. The same array until they change, as when a
+   *  sound cartridge goes in. */
+  readonly audioChannels: readonly AudioChannel[];
+  /** Whether a sound chip can tell what notes it is playing. False until sound
+   *  has been made, and changes as sound hardware is fitted and removed. */
+  readonly tellsNotes: boolean;
+  /** Take down the notes the sound chip plays as each frame is run, or stop. */
+  followNotes(on: boolean): void;
+  /** What has been taken down; null while the notes are not followed. */
+  readonly noteHistory: NoteHistory | null;
 
   /** RGBA frame buffer the machine renders into. */
   readonly pixels: Uint8Array;
@@ -111,6 +155,11 @@ export interface Machine {
   readonly tStatesPerFrame: number;
   /** Nominal CPU clock in Hz (drives the speed readout). */
   readonly cpuClockHz: number;
+  /** Video frames per second (tells a 50 Hz PAL picture from a 60 Hz NTSC one). */
+  readonly refreshHz: number;
+  /** How the picture falls against the colour subcarrier, on a machine that
+   *  makes both from one crystal. Absent where they drift, or it is not known. */
+  readonly colourCarrier?: ColourCarrier;
 
   // ── Lifecycle / driver ───────────────────────────────────────────────
   start(): Promise<void>;
@@ -125,6 +174,25 @@ export interface Machine {
    *  for pictures that flip between two frames (the Display pane's Frame
    *  blend). What the machine draws, and the debug tools see, is unchanged. */
   setFrameBlend(on: boolean): void;
+  /**
+   * The colours the hardware can show, as they appear in `pixels` (ABGR words)
+   * and in the order its software numbers them; 0 for a number that is never
+   * drawn, and a list for one that can appear as several. A palette file with
+   * as many colours replaces them one for one. Absent on a machine whose
+   * palette is programmable.
+   */
+  readonly hardwareColors?: HardwareColors;
+  /** Show the picture in the colours of a loaded palette, or null for the
+   *  machine's own. As with frame blend, what the machine draws is unchanged. */
+  setRecolor(recolor: Recolor | null): void;
+  /** Show the picture held on screen in the colours the Color map setting now
+   *  gives. Call it after `applySettings`: pixels are only made as a frame
+   *  runs, and a paused machine runs none. Returns whether they changed. */
+  refreshColors(): boolean;
+  /** Told whether the monitor chosen is a flat panel rather than a tube. Only a
+   *  machine whose colours are those of its own screen has any use for it.
+   *  Returns whether its colours changed; `refreshColors` then shows them. */
+  setFlatPanel?(on: boolean): boolean;
   /** Run one frame (headless / test harness). */
   tick(): void;
   /** Run up to maxFrames, stopping early on a breakpoint/watchpoint hit. */
@@ -200,6 +268,11 @@ export interface Machine {
   /** Peripheral-ROM overlays applied AFTER reset, on machine build only (the CPC
    *  ParaDOS overlay needs the firmware ROM set already in place). */
   bootRoms?(view: SettingsView): AuxRomRequest[];
+  /** Reload non-volatile state the machine keeps through the host
+   *  (battery-backed RAM, a memory card). The shell awaits it after the host is
+   *  attached and before the system ROM is installed and the machine reset, so
+   *  the firmware starts on what the battery held. */
+  restorePersisted?(): Promise<void>;
   /** Arm the software library's one-click auto-boot trap: fire the loader once
    *  the freshly-reset ROM reaches its menu/editor key-wait loop. The machine
    *  owns the trap address(es) for its own ROM family — or, for 'disk', its own
@@ -250,6 +323,10 @@ export interface MachineDescriptor {
     /** Buffer lines per displayed line at scale 1 (default 1); see
      *  `IScreenRenderer.setOversample`. */
     readonly oversample?: number;
+    /** The blocks of pixels that share two colours, on a machine that colours
+     *  its picture that way. They line up with the buffer's top left at every
+     *  border size. */
+    readonly colorBlock?: readonly [width: number, height: number];
     /** Active display area (the 256×192 Spectrum window, 640×200 CPC, …). */
     readonly activeWidth: number;
     readonly activeHeight: number;
@@ -539,14 +616,30 @@ export interface MachineUiCapabilities {
   /** Built-in drives fitted, A: onward — defaults to 2 when `builtinDisk`.
    *  The Lynx's FD1793 addresses four. Peripheral drives are not counted. */
   readonly builtinDrives?: number;
+  /** A slot for RAM cards that the machine uses as a drive. The Drives pane shows
+   *  it after any floppies, and `DiskService` has it as drive `card`. The machine
+   *  keeps the card's contents itself (`MachineHost.persistMedia`). */
+  readonly cardDrive?: {
+    readonly label: string;
+    readonly extensions: readonly string[];
+    /** Sizes a new card can have, in bytes. */
+    readonly sizes: readonly number[];
+  };
+  /** A native blank image to mount through the ordinary media path. */
+  readonly blankDisk?: { readonly label: string; readonly name: string; create(): Uint8Array };
   /** Labels of the built-in drives in order, where they are not A:, B:, C:,
    *  D: (the Atari's D1: to D4:). */
   readonly builtinDriveLabels?: readonly string[];
+  /** Brief loading tips for inserted or restored built-in disks, in drive order. */
+  readonly builtinDriveHints?: readonly string[];
   /** Models a built-in drive can be set to, offered in each drive's Model
    *  sub-menu. A machine that lists these also adds and removes drives one at
    *  a time (the drive list, not a separate count, says how many are fitted),
-   *  and implements the `DiskService` hooks for it. */
-  readonly driveModels?: readonly { readonly value: string; readonly label: string; readonly title?: string }[];
+   *  and implements the `DiskService` hooks for it. `firstDrives` limits a model
+   *  to that many drives from the first (a 1551 can only be device 8 or 9). */
+  readonly driveModels?: readonly {
+    readonly value: string; readonly label: string; readonly title?: string; readonly firstDrives?: number;
+  }[];
   /** The drive list when the user has not set one up, one model per drive. */
   readonly defaultDriveModels?: readonly string[];
   /** Joystick pane applies. */
@@ -695,8 +788,10 @@ export interface MachineHost {
    *  .sna for a different CPC). Resolves false if the host declines. The
    *  current machine instance is destroyed on success — treat as terminal. */
   requestModel(model: MachineModel, reason: string): Promise<boolean>;
-  /** Persist (data) or clear (null) a piece of mounted media under a
-   *  machine-chosen key, so a reload can restore it. */
+  /** Persist (data) or clear (null) a piece of non-volatile state — mounted
+   *  media, battery-backed RAM — under a machine-chosen key, so a reload can
+   *  restore it with {@link restoreMedia}. The key is the machine's own; the
+   *  shell never interprets it. Headless hosts may ignore it. */
   persistMedia(kind: string, data: Uint8Array | null, name: string): void;
   /** Record a boolean hardware option the machine itself changed (a snapshot
    *  that carries the board revision), so the panes and the next session agree
@@ -705,6 +800,12 @@ export interface MachineHost {
   /** The same for a setting with a text value (the RAM expansion a program
    *  needs, chosen before the machine is rebuilt for it). Absent headless. */
   setTextSetting?(key: string, value: string): void;
+  /** Reflect a snapshot's fitted drive count in the host's per-family
+   *  drive menu. The machine has already installed the controllers. */
+  setDriveCount?(count: number): void;
+  /** Read back what {@link persistMedia} stored under `kind`, or null. Absent
+   *  on a host that does not persist (a machine then starts with nothing). */
+  restoreMedia?(kind: string): Promise<{ data: Uint8Array; name: string } | null>;
   /** The operator's EPROM box: persistence + rebuild ops backing RomService.
    *  Provided by the shell (rom-manager + model switch); absent headless. */
   roms?: RomHostOps;
@@ -786,6 +887,8 @@ export interface MountResult {
   readonly ok: boolean;
   /** Device the media actually landed in (when ok). */
   readonly target?: MediaTargetId;
+  /** Allow Load and drop to reset and arm the disk boot keys for this mount. */
+  readonly bootOnOpen?: boolean;
   /** Human status line ("Disk A: loaded: game.dsk" / error text). */
   readonly message: string;
   /** Set when the mount triggered a host.requestModel() rebuild (e.g. a 128K
@@ -904,21 +1007,12 @@ export interface TapeService {
   rewind(): void;
   seek(block: number): void;
   eject(): void;
+  /** Original file of a pulse deck carried by a portable snapshot. */
+  mountedBytes?(): Uint8Array | null;
   /** Bytes the machine has written to its cassette port since the last reset,
    *  for the Save menu's 'tape-tap' entry, or null when it has saved nothing.
    *  Omitted by machines that do not record what they save. */
   recordedBytes?(): { data: Uint8Array; filename: string } | null;
-}
-
-/** A printer port whose output the machine keeps, for the Save menu's
- *  Hardware-pane controls; the Save menu's 'printer-txt' entry reads the same
- *  text through `printerExport`. */
-export interface PrinterCaptureService {
-  /** Everything printed since the last reset of the capture, as UTF-8 text,
-   *  or null when nothing has been printed. */
-  capturedText(): { data: Uint8Array; filename: string } | null;
-  /** Throw the captured output away (a fresh sheet of paper). */
-  clearCapture(): void;
 }
 
 export interface DriveDescriptor {
@@ -928,11 +1022,15 @@ export interface DriveDescriptor {
   readonly label: string;
   readonly loaded: boolean;
   readonly mediaName: string;
+  /** Edits that must travel with this image when the board is rebuilt. */
+  readonly dirty?: boolean;
   readonly writeProtected: boolean;
   readonly motorOn: boolean;
   /** Which side of a turned-over ("flippy") disk faces the head: 0 = A, 1 = B.
    *  Only machines with `DiskService.flipSide` report it. */
   readonly side?: number;
+  /** Bytes the media holds, for media with no `image` to work it out from. */
+  readonly capacity?: number;
 }
 
 /** Media a drive accepts: a parsed floppy image, or raw cartridge bytes for
@@ -991,7 +1089,7 @@ export interface DiskService {
   readonly bootDisk?: BootDiskRequest | null;
   /** Live enable switch for profiles whose hidden boot disk is optional. */
   setBootDiskEnabled?(on: boolean): void;
-  insert(id: string, media: DriveMedia, name: string): void;
+  insert(id: string, media: DriveMedia, name: string, dirty?: boolean): void;
   eject(id: string): void;
   /** Serialize the drive's current image for download (the name carries the
    *  format-appropriate extension), or null if the drive is empty. */
@@ -1107,6 +1205,8 @@ export interface SnapshotService {
   apply(data: Uint8Array, filename: string): Promise<SnapshotApplyResult>;
   /** Serialize current state (async: some formats compress). */
   save(ext: string): Promise<Uint8Array>;
+  /** A refresh state whose in-flight transfers bind to already mounted media. */
+  readonly remountBeforeRestore?: boolean;
   /** Synchronous full-state snapshot for the browser-refresh path (must run from
    *  a `beforeunload` handler). null when the machine can't serialise
    *  synchronously; its presence also gates whether the shell attempts refresh
@@ -1288,7 +1388,8 @@ export interface MouseInput {
 /** Joystick delivery: direction/fire press mapped onto the machine's own
  *  joystick hardware (Kempston port, PPI matrix row, …). */
 export interface JoystickInput {
-  press(dir: string, pressed: boolean, mode: string, player: number): void;
+  /** Independent sources may hold the same direction or button together. */
+  press(dir: string, pressed: boolean, mode: string, player: number, source?: string): void;
   /**
    * Proportional stick position, for a machine whose joystick is analogue (a
    * BBC Micro's ADC, the Apple II's paddle timers, …). `value` runs from -1
@@ -1308,7 +1409,13 @@ export interface InputService {
   /** Returns true when the event was consumed (shell then preventDefaults). */
   keyDown(e: HostKeyEvent): boolean;
   keyUp(e: HostKeyEvent): boolean;
-  /** Release everything (window blur). */
+  /** Active-low contact rows for an on-screen keyboard. Pointer holds have
+   *  separate ownership from physical keys and typed text. */
+  readonly keyMatrix?: {
+    readonly rows: ArrayLike<number>;
+    setKey(row: number, bit: number, down: boolean): void;
+  };
+  /** Release held host input on window blur. */
   releaseAll(): void;
   /**
    * Press (or release) the key that produces `char` on this machine, mapped
@@ -1512,8 +1619,6 @@ export interface MachineServices {
   /** On-demand read-only views of machine state (BASIC listings, memory map).
    *  Absent on a machine with nothing to report; hosts then hide the panes. */
   readonly inspect?: MachineInspection;
-  /** The machine's printer port, where it has one that keeps its output. */
-  readonly printer?: PrinterCaptureService | null;
 }
 
 /**
@@ -1522,6 +1627,19 @@ export interface MachineServices {
  * hold those entries to the `MachineKind` union declared above and the
  * `MachineModel` union in `src/models.ts`.
  */
+/**
+ * A choice between firmware sets that fit the same sockets (the Ataris' own
+ * OS and BASIC, or Altirra's). The shell keeps the choice in `setting`, hands
+ * its value to `romSources` and `bootCartridgeSource`, and stores each set (and
+ * any image the user puts over it) apart from the others.
+ */
+export interface FirmwareChoice {
+  readonly setting: string;
+  /** The value used until the user picks one. */
+  readonly default: string;
+  readonly options: readonly { readonly value: string; readonly label: string }[];
+}
+
 export interface MachineEntry {
   readonly kind: MachineKind;
   readonly models: readonly MachineModel[];
@@ -1530,13 +1648,16 @@ export interface MachineEntry {
    *  differs by region (the Atari's NTSC/PAL timing); others ignore it. */
   create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale): Machine;
   /** Default system-ROM image sources, fetched and concatenated in order by the
-   *  shared rom-manager machinery. */
-  romSources(model: MachineModel, locale?: MachineLocale): readonly string[];
+   *  shared rom-manager machinery. `firmware` is one of `firmware(model)`'s
+   *  values; without it, the default set. */
+  romSources(model: MachineModel, locale?: MachineLocale, firmware?: string): readonly string[];
+  /** The firmware sets this model can start with, where there is a choice. */
+  firmware?(model: MachineModel): FirmwareChoice | undefined;
   /** Source (ROM-host name or URL) of the hidden default cartridge to mount when
    *  this model's cartridge slot is empty, or undefined if it has none. Fetched
    *  generically by the rom-manager; keeps the image identity in the machine
    *  that owns it (CPC Plus → plus-system.cpr). Paired with `ui.bootCartridge`. */
-  bootCartridgeSource?(model: MachineModel, locale?: MachineLocale): string | undefined;
+  bootCartridgeSource?(model: MachineModel, locale?: MachineLocale, firmware?: string): string | undefined;
   /** Classify a raw system-ROM image dropped on the ROM pane to the model that
    *  should host it (inferred from its size + the current model), or null when
    *  this machine family can't accept the image. Keeps ROM-size→model knowledge

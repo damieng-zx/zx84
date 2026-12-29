@@ -744,7 +744,8 @@ export class V9938 {
     }
   }
 
-  /** Render and evaluate one sprite scanline, including overflow/collision. */
+  /** Render and evaluate one sprite scanline, including overflow/collision.
+   *  Adapted from MAME's v9938.cpp (BSD-3-Clause; see THIRD_PARTY.md). */
   private renderSprites(
     px: Uint32Array,
     y: number,
@@ -1093,6 +1094,8 @@ export class V9938 {
     }
   }
 
+  // The address and pixel arithmetic in the next three is adapted from MAME's
+  // v9938.cpp (BSD-3-Clause; see THIRD_PARTY.md).
   private commandAddress(mode: CommandMode, expansion: boolean, x: number, y: number): number {
     if (expansion) {
       return EXPANSION_BASE + ((y & 0x1FF) << 7)

@@ -126,6 +126,43 @@ describe('the TED', () => {
     expect(t.read(0x14, 0), 'the matrix base keeps bits 3-7').toBe(0xFF);
   });
 
+  it('reads 1 in the bits the interrupt, sound, scan and blink registers do not have', () => {
+    const t = bareTed();
+    // $09 has no bits 0 and 5; $10 and $1A two bits; $12 six; $1C one; $1F seven.
+    for (const [reg, value] of [[0x09, 0x21], [0x10, 0xFC], [0x12, 0xC0], [0x1A, 0xFC], [0x1C, 0xFE], [0x1F, 0x80]] as const) {
+      expect(t.read(reg, 0), `$FF${reg.toString(16)}`).toBe(value);
+    }
+    for (const reg of [0x20, 0x3D, 0x3E, 0x3F]) expect(t.read(reg, 0), 'no register').toBe(0xFF);
+    // The encyclopedia's example: $12 written to $FF15 reads back as $92.
+    t.write(0x15, 0x12, 0);
+    expect(t.read(0x15, 0)).toBe(0x92);
+    t.raster = 0x100;
+    expect(t.read(0x1C, 0), 'line 256').toBe(0xFF);
+  });
+
+  it('counts frames in $FF1F bits 3-6, and turns the cursor over when the count overflows', () => {
+    const t = bareTed();
+    const frame = plus4Timing(false).cyclesPerFrame;
+    let now = 0;
+    const run = (frames: number): void => {
+      for (let i = 0; i < frames; i++) { t.beginFrame(now); now += frame; t.drawTo(now); }
+    };
+    const count = (): number => (t.read(0x1F, now) >> 3) & 0x0F;
+    const start = t.blinkOn;
+    run(1);
+    expect(count()).toBe(1);
+    run(14);
+    expect(count(), 'the top of its four bits').toBe(15);
+    expect(t.blinkOn).toBe(start);
+    run(1);
+    expect(count(), 'wrapped').toBe(0);
+    expect(t.blinkOn, 'the other half of the blink').toBe(!start);
+    run(15);
+    expect(t.blinkOn).toBe(!start);
+    run(1);
+    expect(t.blinkOn, 'a whole blink is 32 frames').toBe(start);
+  });
+
   it('reports the raster counter the frame wraps at', () => {
     const t = bareTed();
     const tm = plus4Timing(false);
@@ -275,7 +312,7 @@ describe('Plus/4 input', () => {
     m.releaseJoysticks();
   });
 
-  it('gates each control port with the keyboard register bits 2 and 3', () => {
+  it('gates control port 1 with bit 2 of the keyboard register, port 2 with bit 1', () => {
     const m = machine(firmware());
     m.pio2.write(1, 0xFF);
     m.pio2.write(0, 0x00);
@@ -287,6 +324,23 @@ describe('Plus/4 input', () => {
     m.ted.write(0x08, 0x00, 0);
     expect(m.ted.read(0x08, 0) & 0x40).toBe(0x00);
     m.releaseJoysticks();
+  });
+
+  it('gives the answers of the Plus/4 Encyclopedia\'s joystick table', () => {
+    // $FB written selects port 1 and $FD port 2; a closed switch reads 0.
+    const m = machine(firmware());
+    m.pio2.write(1, 0xFF);
+    m.pio2.write(0, 0xFF);              // no keyboard row
+    const read = (select: number): number => { m.ted.write(0x08, select, 0); return m.ted.read(0x08, 0); };
+    const table = [['up', 0xFE, 0xFE], ['down', 0xFD, 0xFD], ['left', 0xFB, 0xFB], ['right', 0xF7, 0xF7], ['fire', 0xBF, 0x7F]] as const;
+    for (const [dir, one, two] of table) {
+      m.joystickPress(dir, true, 1);
+      expect([read(0xFB), read(0xFD), read(0xFF)], `port 1 ${dir}`).toEqual([one, 0xFF, 0xFF]);
+      m.releaseJoysticks();
+      m.joystickPress(dir, true, 2);
+      expect([read(0xFB), read(0xFD), read(0xFF)], `port 2 ${dir}`).toEqual([0xFF, two, 0xFF]);
+      m.releaseJoysticks();
+    }
   });
 });
 

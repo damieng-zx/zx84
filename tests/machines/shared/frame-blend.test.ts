@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { FrameBlender, mixChannel } from '@/machines/shared/frame-blend.ts';
 import { Spectrum } from '@/machines/spectrum/spectrum.ts';
+import { packColors, Recolor } from '@/display/recolor.ts';
 
 /** A frame of `n` pixels all one RGB colour (alpha 255). */
 function solid(n: number, r: number, g: number, b: number): Uint8Array {
@@ -182,6 +183,18 @@ describe('Frame blend on a 128K showing GigaScreen', () => {
     paint(s);   // the reset cleared RAM
     // The first frame after it has nothing to blend with: red, not purple.
     frameOf(s, 1);
+    expect(shown(s)).toEqual([0xCD, 0, 0, 255]);
+  });
+
+  it('mixes the colours of a loaded palette, not the machine\'s before they are replaced', () => {
+    const s = flipping(true);
+    // Blue is closest to the black and red to the white: half of each is #BC.
+    s.setRecolor(new Recolor(packColors([0x000000, 0xFFFFFF])));
+    frameOf(s, 0);
+    frameOf(s, 1);
+    expect(shown(s)).toEqual([188, 188, 188, 255]);
+    // Without it, no frame in the old colours is left in the mix.
+    s.setRecolor(null);
     expect(shown(s)).toEqual([0xCD, 0, 0, 255]);
   });
 

@@ -2,7 +2,8 @@
  * MOS 6526 CIA — timers, interrupts and time of day, against the data sheet:
  * a running timer underflows every latch + 1 clocks and reloads from its
  * latch; one-shot mode stops it at its first underflow; writing a stopped
- * timer's high byte loads the counter; reading the interrupt control register
+ * timer's high byte loads the counter; START acts two clocks after it is
+ * written and a LOAD takes one more clock out; reading the interrupt control register
  * reports the flags (bit 7 when /IRQ is asserted) and clears them; the time
  * of day counts BCD tenths, seconds, minutes and 1-12 hours with an AM/PM
  * flag, and reading the hours freezes what the registers show until the
@@ -11,6 +12,11 @@
 
 import { describe, it, expect } from 'vitest';
 import { Mos6526, CIA_INT_TA, CIA_INT_TB, CIA_INT_FLAG } from '@/cores/mos6526.ts';
+import { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
+
+/** Clocks lost between writing START | LOAD and the counter leaving its latch
+ *  value: two for START to act, one that the load takes out. */
+const STARTUP = 3;
 
 function timerA(latch: number, control: number): Mos6526 {
   const cia = new Mos6526();
@@ -24,13 +30,14 @@ function timerA(latch: number, control: number): Mos6526 {
 describe('6526 interval timers', () => {
   it('underflows every latch + 1 clocks and reloads', () => {
     const cia = timerA(9, 0x11);              // START | LOAD, continuous
-    cia.advanceTo(9);
-    expect(cia.icrFlags & CIA_INT_TA, 'not yet: the counter has only reached 0').toBe(0);
-    expect(cia.read(0x4)).toBe(0);
-    cia.advanceTo(10);
+    cia.advanceTo(STARTUP + 8);
+    expect(cia.read(0x4)).toBe(1);
+    cia.advanceTo(STARTUP + 9);
+    expect(cia.icrFlags & CIA_INT_TA, 'not yet').toBe(0);
+    cia.advanceTo(STARTUP + 10);
     expect(cia.icrFlags & CIA_INT_TA).toBe(CIA_INT_TA);
     expect(cia.read(0x4), 'reloaded from the latch').toBe(9);
-    cia.advanceTo(25);                         // underflows at 10 and 20, then 5 more clocks
+    cia.advanceTo(STARTUP + 25);               // underflows at 10 and 20, then 5 more clocks
     expect(cia.read(0x4)).toBe(4);
   });
 
@@ -60,18 +67,105 @@ describe('6526 interval timers', () => {
     cia.write(0x6, 2);
     cia.write(0x7, 0);
     cia.write(0xF, 0x51);                      // START | LOAD | count TA underflows
-    cia.advanceTo(5);                          // A underflows at 2 and 4
-    expect(cia.read(0x6)).toBe(0);
-    cia.advanceTo(6);                          // the third: B underflows
+    cia.advanceTo(STARTUP + 5);                // A underflows at 2 and 4
+    expect(cia.read(0x6), 'counting underflows, a 0 does show').toBe(0);
+    cia.advanceTo(STARTUP + 6);                // the third: B underflows
     expect(cia.icrFlags & CIA_INT_TB).toBe(CIA_INT_TB);
     expect(cia.read(0x6)).toBe(2);
+  });
+});
+
+/**
+ * How a control register write reaches the counter, clock by clock. From W.
+ * Lorenz, "A Software Model of the CIA6526": the timer starts counting two
+ * clocks after START is set; whenever the counter is reloaded, by an underflow
+ * or by LOAD, the next clock is taken out of the pipeline; so counting phi2 a
+ * latch of 2 reads 2 1 2 2 1 2 and never 0. The write is on clock 0.
+ */
+describe('6526 timer pipeline', () => {
+  /** What the low byte of timer A reads on each of these clocks. */
+  const reads = (cia: Mos6526, from: number, to: number, reg = 0x4): number[] => {
+    const out: number[] = [];
+    for (let t = from; t <= to; t++) { cia.advanceTo(t); out.push(cia.read(reg)); }
+    return out;
+  };
+  const stopped = (latch: number): Mos6526 => timerA(latch, 0);
+
+  it('first counts on the third clock after START', () => {
+    const cia = stopped(100);
+    cia.write(0xE, 0x01);
+    expect(reads(cia, 1, 5)).toEqual([100, 100, 99, 98, 97]);
+  });
+
+  it('first counts on the fourth clock after START with LOAD', () => {
+    expect(reads(timerA(100, 0x11), 2, 6)).toEqual([100, 100, 99, 98, 97]);
+  });
+
+  it('does the same for timer B', () => {
+    const cia = new Mos6526();
+    cia.reset();
+    cia.write(0x6, 100);
+    cia.write(0x7, 0);
+    cia.write(0xF, 0x11);
+    expect(reads(cia, 2, 6, 0x6)).toEqual([100, 100, 99, 98, 97]);
+  });
+
+  it('counts for two more clocks after START is cleared', () => {
+    const cia = timerA(100, 0x11);
+    cia.advanceTo(10);                         // 93
+    cia.write(0xE, 0x00);
+    expect(reads(cia, 11, 14)).toEqual([92, 91, 91, 91]);
+  });
+
+  it('measures the clocks between starting and stopping exactly', () => {
+    const cia = stopped(0xFF);
+    cia.write(0xE, 0x01);
+    cia.advanceTo(40);
+    cia.write(0xE, 0x00);
+    cia.advanceTo(50);
+    expect(0xFF - cia.read(0x4)).toBe(40);
+  });
+
+  it('reloads a running timer on the second clock after LOAD, losing the next', () => {
+    const cia = timerA(100, 0x11);
+    cia.advanceTo(20);                         // 83
+    cia.write(0xE, 0x11);
+    expect(reads(cia, 21, 25)).toEqual([82, 100, 100, 99, 98]);
+  });
+
+  it('does not lose an underflow that LOAD arrives on top of', () => {
+    const cia = timerA(5, 0x11);
+    cia.advanceTo(STARTUP + 3);                // 2: it runs out as the load arrives
+    cia.write(0xE, 0x11);
+    cia.advanceTo(STARTUP + 6);
+    expect(cia.icrFlags & CIA_INT_TA).toBe(CIA_INT_TA);
+  });
+
+  it('never shows 0 while counting phi2', () => {
+    expect(reads(timerA(2, 0x11), 3, 11)).toEqual([2, 1, 2, 2, 1, 2, 2, 1, 2]);
+  });
+
+  it('is the same whether it is run clock by clock or all at once', () => {
+    const cia = timerA(0x100, 0x11);
+    cia.advanceTo(STARTUP + 257 * 3 + 7);
+    expect(cia.read(0x4) | (cia.read(0x5) << 8)).toBe(0x100 - 7);
+  });
+
+  it('survives a snapshot taken with a start on its way', () => {
+    const cia = timerA(100, 0x11);
+    cia.advanceTo(1);
+    const w = new StateWriter();
+    cia.saveState(w);
+    const back = new Mos6526();
+    back.loadState(new StateReader(w.finish()));
+    expect(reads(back, 2, 5)).toEqual([100, 100, 99, 98]);
   });
 });
 
 describe('6526 interrupt control', () => {
   it('asserts /IRQ only for enabled sources and clears on read', () => {
     const cia = timerA(0, 0x11);
-    cia.advanceTo(3);
+    cia.advanceTo(STARTUP + 1);
     expect(cia.irq, 'TA not enabled').toBe(false);
     cia.write(0xD, 0x81);                      // set mask bit 0
     expect(cia.irq, 'enabling a source already flagged asserts /IRQ').toBe(true);
@@ -167,18 +261,18 @@ describe('6526 serial shift register', () => {
   it('sends the byte most significant bit first, a bit per two underflows', () => {
     const { cia, bits } = transmitter(4);
     cia.write(0xC, 0xA5);
-    cia.advanceTo(64);                       // 16 underflows
+    cia.advanceTo(STARTUP + 64);             // 16 underflows
     expect(bits.map(b => b[0])).toEqual([1, 0, 1, 0, 0, 1, 0, 1]);
-    // Underflow k is at cycle 4k; bit i is valid on the rising edge at underflow 2(i+1).
-    expect(bits.map(b => b[1])).toEqual([8, 16, 24, 32, 40, 48, 56, 64]);
+    // Underflow k is 4k clocks after the timer gets going; bit i is valid on the rising edge at underflow 2(i+1).
+    expect(bits.map(b => b[1] - STARTUP)).toEqual([8, 16, 24, 32, 40, 48, 56, 64]);
   });
 
   it('raises SP when the eighth bit has gone, not before', () => {
     const { cia } = transmitter(4);
     cia.write(0xC, 0xFF);
-    cia.advanceTo(63);
+    cia.advanceTo(STARTUP + 63);
     expect(cia.icrFlags & SP).toBe(0);
-    cia.advanceTo(64);
+    cia.advanceTo(STARTUP + 64);
     expect(cia.icrFlags & SP).toBe(SP);
   });
 
@@ -199,9 +293,9 @@ describe('6526 serial shift register', () => {
     cia.write(0xC, 0xF0);
     cia.advanceTo(20);
     cia.write(0xC, 0x0F);                    // queued behind the first
-    cia.advanceTo(128);
+    cia.advanceTo(STARTUP + 128);
     expect(bits.map(b => b[0])).toEqual([1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1]);
-    expect(bits[8][1], 'the second byte starts the underflow after the first ends').toBe(72);
+    expect(bits[8][1] - STARTUP, 'the second byte starts the underflow after the first ends').toBe(72);
     expect(cia.icrFlags & SP).toBe(SP);
   });
 

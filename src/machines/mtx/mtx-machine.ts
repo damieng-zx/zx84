@@ -10,6 +10,7 @@
  * Snapshots are zx84's own `.mtxstate` (snapshots/mtx-state.ts).
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import { Sn76489, type Sn76489AntialiasMode, type Sn76489StereoMode } from '@/cores/sn76489.ts';
 import { Tms9918a, MSX_PALETTES } from '@/cores/tms9918a.ts';
@@ -169,7 +170,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
     // Reuses the Sound panel's shared Filter dropdown — the MTX carries an
     // SN76489 instead of the AY-family PSG the setting is named after, but
     // the anti-alias strategies (see Sn76489AntialiasMode) are equivalent.
-    this.psg.antialias = view.get<Sn76489AntialiasMode>('ay-antialias', 'mute');
+    this.psg.antialias = view.get<Sn76489AntialiasMode>('ay-antialias', 'bandlimited');
     this.psg.setStereoMode(view.get<Sn76489StereoMode>('sn-stereo', 'MONO'));
     this.column80Requested = view.get('mtx-80-column', false);
     this.floppyRequested = view.get('mtx-floppy', true);
@@ -268,7 +269,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
-    this.cpu.reset();
+    this.cpu.powerOn();
     this.memory.reset();
     this.vdp.reset();
     this.ctc.reset();
@@ -375,6 +376,8 @@ export class MtxMachine extends Z80MachineBase implements Machine {
     return true;
   }
 
+  get hardwareColors(): HardwareColors | undefined { return this.vdp.visiblePalette; }
+  protected override get drawnInMappedColors(): boolean { return !this.column80.enabled; }
   protected framePixels(): Uint8Array { return this.pixels; }
   protected inTurbo(): boolean { return this.turbo; }
 

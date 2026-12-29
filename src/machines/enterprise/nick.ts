@@ -3,9 +3,9 @@
  *
  * Nick has no fixed screen. It walks a *line parameter table* (LPT) in video
  * RAM: a list of 16-byte line parameter blocks (LPBs), each of which sets the
- * mode, margins, data pointers and an eight-colour palette for a run of
- * lines. A frame is just however many LPBs EXOS (or a game) chains together,
- * including the one that is in VSYNC mode.
+ * mode, margins, data pointers and an eight-colour palette for a run of 1 to
+ * 256 lines. The programmer supplies the whole frame this way, the vertical
+ * blanking and sync included; Nick only fixes the horizontal timing.
  *
  * LPB layout:
  *   +0      256 - number of lines in this block
@@ -17,13 +17,17 @@
  *   +6/7    LD2 — character font base or attribute-mode bitmap
  *   +8..15  palette entries 0-7 (entries 8-15 come from FIXBIAS, port 0x80)
  *
- * A line is 57 slots of 16 Nick clocks. Slots 0-7 fetch the LPB (once per
- * block) and slots 7-54 are the display area, at 16 pixels a slot in the
- * finest resolution — `renderLine` writes those 768 pixels. Slot ordering and
- * the pointer-reload rules follow ep128emu's `nick.cpp`.
+ * A line is 57 slots, each long enough for two bytes from video RAM. Slots
+ * 0-7 read the LPB, slots 54-56 refresh the RAM, and the 46 between them can
+ * show a picture.
+ *
+ * Sources: "Nick Chip Programmers Guide" (Enterprise Technical Documentation,
+ * ep128.hu), called the Guide below; and "Nick and Dave", a technical
+ * description with notes from users of the real machine (English translation),
+ * called the Notes.
  */
 
-import { EP_FRAME_WIDTH, NICK_FIRST_VISIBLE_SLOT } from './constants.ts';
+import { EP_FRAME_WIDTH, NICK_FIRST_VISIBLE_SLOT, NICK_VISIBLE_SLOTS } from './constants.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 /** Video modes (LPB +1 bits 3-1). */
@@ -35,85 +39,100 @@ const MODE_CH128 = 4;
 const MODE_CH64 = 5;
 const MODE_LPIXEL = 7;
 
+/** The slots that can fetch display bytes (Guide, 5): the LPB takes the eight
+ *  before them and RAM refresh the three after. */
+const FIRST_DISPLAY_SLOT = 8;
+const END_DISPLAY_SLOT = 54;
+
+/** Port 0x83 (LPH) control bits, both 1 in normal use (Guide, 13). */
+const LPH_CLOCK = 0x40;
+const LPH_NO_LOAD = 0x80;
+
+/** LPB +1 bits not decoded into fields. */
+const MB_RELOAD = 0x01;
+const MB_VRES = 0x10;
+const MB_VINT = 0x80;
+
+/** First byte of a saved state, and the length of the states written before
+ *  they had one. */
+const STATE_VERSION = 1;
+const UNVERSIONED_STATE_LENGTH = 46;
+
 /**
- * Nick's eight-bit colour, as ABGR. Each byte is G0 R0 B0 G1 R1 B1 G2 R2
- * (bit 7 down to bit 0): red and green get three bits, blue two, each with
- * its most significant bit lowest in the byte.
+ * Nick's eight-bit colour, as ABGR. Red is bits 0, 3 and 6 with weights 4, 2
+ * and 1 out of 7, green bits 1, 4 and 7 likewise, and blue bits 2 and 5 with
+ * weights 2 and 1 out of 3 (Guide, 12).
  */
-export const NICK_COLOURS = (() => {
-  const out = new Uint32Array(256);
-  for (let v = 0; v < 256; v++) {
-    const r = ((v << 2) & 4) | ((v >> 2) & 2) | ((v >> 6) & 1);
-    const g = ((v << 1) & 4) | ((v >> 3) & 2) | ((v >> 7) & 1);
-    const b = ((v >> 1) & 2) | ((v >> 5) & 1);
-    out[v] = (0xFF000000
-      | (Math.round(b * 255 / 3) << 16)
-      | (Math.round(g * 255 / 7) << 8)
-      | Math.round(r * 255 / 7)) >>> 0;
-  }
-  return out;
-})();
+export const NICK_COLOURS: Uint32Array = Uint32Array.from({ length: 256 }, (_, c) => {
+  const bit = (n: number): number => (c >> n) & 1;
+  const red = Math.round((bit(0) * 4 + bit(3) * 2 + bit(6)) * 255 / 7);
+  const green = Math.round((bit(1) * 4 + bit(4) * 2 + bit(7)) * 255 / 7);
+  const blue = (bit(2) * 2 + bit(5)) * 85;
+  return (0xFF000000 | (blue << 16) | (green << 8) | red) >>> 0;
+});
 
-/** Four-colour pixels: pixel n of a byte is (bit 7-n) | (bit 3-n) << 1. */
-const FOUR = (() => {
-  const t = new Uint8Array(256 * 4);
-  for (let b = 0; b < 256; b++) {
-    for (let p = 0; p < 4; p++) {
-      t[b * 4 + p] = ((b >> (7 - p)) & 1) | (((b >> (3 - p)) & 1) << 1);
-    }
-  }
-  return t;
-})();
+/** The blanking level. */
+const BLACK = NICK_COLOURS[0];
 
-/** Sixteen-colour pixels: pixel 0 is bits 7,3,5,1 (as 1,2,4,8), pixel 1 is
- *  bits 6,2,4,0. */
-const SIXTEEN = (() => {
-  const t = new Uint8Array(256 * 2);
-  for (let b = 0; b < 256; b++) {
-    t[b * 2] = ((b >> 7) & 1) | (((b >> 3) & 1) << 1) | (((b >> 5) & 1) << 2) | (((b >> 1) & 1) << 3);
-    t[b * 2 + 1] = ((b >> 6) & 1) | (((b >> 2) & 1) << 1) | (((b >> 4) & 1) << 2) | ((b & 1) << 3);
-  }
-  return t;
-})();
+/** Colour modes (LPB +1 bits 6-5). */
+const COLOURS_2 = 0;
+const COLOURS_4 = 1;
+const COLOURS_16 = 2;
+
+/**
+ * The first of the two palette entries a two-colour byte uses, from the bits
+ * that pick it (Guide, 7 and 8). Bit 7 of a display byte or character code
+ * moves on from entries 0 and 1 to 2 and 3; bit 0 of a display byte, or bit 6
+ * of a character code, moves on by four.
+ */
+function pairBase(bits: number): number {
+  return ((bits & 0x80) >> 6) | (bits & 0x41 ? 4 : 0);
+}
+
+/** Set `width` pixels to one colour. */
+function fillPixels(row: Uint32Array, x: number, width: number, colour: number): void {
+  for (const end = x + width; x < end; x++) row[x] = colour;
+}
 
 export class Nick {
-  // ── Registers ────────────────────────────────────────────────────────────
-  /** Port 0x80: FIXBIAS, the top five bits of palette entries 8-15. */
+  /** Port 0x80: FIXBIAS. Bits 4-0 are the top five bits of palette entries
+   *  8-15; the rest (external colour priority, speaker off) drive pins that
+   *  nothing here is connected to. */
   fixBias = 0;
   /** Port 0x81: border colour. */
   border = 0;
-  /** Ports 0x82/0x83: LPT base address (always 16-byte aligned). */
+  /** Ports 0x82/0x83: line parameter table base address (16-byte aligned). */
   lptBase = 0;
-  /** Port 0x83 as last written: bit 6 runs the LPT, bit 7 low forces a
-   *  restart at the base. */
+  /** Port 0x83 as last written. */
   port3 = 0xF0;
-  /** Bit 7: restart requested by a 0->1 on port 3 bit 6; bit 6: held at the
-   *  base while bit 7 is low. ep128emu's `lptFlags`. */
-  private lptFlags = 0;
-
-  // ── Current LPB ──────────────────────────────────────────────────────────
+  /** Address of the line parameter block being shown. */
   lptAddr = 0;
-  /** Lines of this block still to run; at zero the next LPB is fetched. */
-  private linesRemaining = 0;
-  private nLines = 1;
-  /** VINT: the interrupt output, straight from the LPB. */
+  /** VINT, as read from the block for this line. */
   interruptFlag = false;
-  private vres = false;
-  private reload = true;
-  private colourMode = 0;
   videoMode = MODE_LPIXEL;
-  private leftMargin = 8;
-  private rightMargin = 54;
-  private lsbAlt = false;
-  private msbAlt = false;
-  private altInd0 = false;
-  private altInd1 = false;
+  private colourMode = 0;
+  /** Which bits pick a pair of palette entries (see `pairBase`): of each
+   *  display byte in the pixel modes, of each character code in the character
+   *  modes. 0 where the ALT flags are clear or have no effect. */
+  private pairMask = 0;
   ld1 = 0;
   ld2 = 0;
   /** Palette entries as Nick colour bytes; 8-15 from FIXBIAS. */
   private readonly palette = new Uint8Array(16);
   /** The last byte Nick put on its bus — what a read of 0x80-0x8F returns. */
   dataBus = 0xFF;
+
+  /** Lines of the current block still to run, this one included; at 0 the
+   *  next line starts the block at `lptAddr`. */
+  private linesLeft = 0;
+  /** LPB bytes 1 to 3 as last read. */
+  private modeByte = 0;
+  private leftByte = 0;
+  private rightByte = 0;
+  /** A forced reload of the table address waiting for the end of the line,
+   *  and the address it loads. */
+  private restartPending = false;
+  private restartAddr = 0;
 
   /** Raised when VINT changes; the machine hands it to Dave's INT1 input. */
   onInterrupt: ((active: boolean) => void) | null = null;
@@ -122,330 +141,367 @@ export class Nick {
     this.reset();
   }
 
+  /**
+   * Nick comes up scanning whatever is in the RAM until software gives it a
+   * table (Guide, 3). The address it starts from is not documented; 0 is
+   * assumed, with port 0x83 as in normal running.
+   */
   reset(): void {
-    this.fixBias = 0;
     this.border = 0;
     this.lptBase = 0;
     this.port3 = 0xF0;
-    this.lptFlags = 0;
     this.lptAddr = 0;
-    this.linesRemaining = 0;
-    this.nLines = 1;
-    this.interruptFlag = false;
-    this.vres = false;
-    this.reload = true;
-    this.colourMode = 0;
-    this.videoMode = MODE_LPIXEL;
-    this.leftMargin = 8;
-    this.rightMargin = 54;
-    this.lsbAlt = this.msbAlt = this.altInd0 = this.altInd1 = false;
-    this.ld1 = this.ld2 = 0;
-    this.palette.fill(0);
+    this.linesLeft = 0;
+    this.restartPending = false;
+    this.restartAddr = 0;
+    this.ld1 = 0;
+    this.ld2 = 0;
     this.dataBus = 0xFF;
+    this.palette.fill(0);
+    this.setFixBias(0);
+    this.setBlockBytes(MODE_LPIXEL << 1, 0, 0);
+    this.interruptFlag = false;
   }
 
-  // ── Ports ────────────────────────────────────────────────────────────────
-
+  /** Ports 0x80-0x83, repeated up to 0x8F. */
   writePort(port: number, value: number): void {
-    this.dataBus = value;
+    const wasHeld = !(this.port3 & LPH_NO_LOAD);
     switch (port & 3) {
-      case 0: {
-        this.fixBias = value;
-        const bias = (value & 0x1F) << 3;
-        for (let i = 0; i < 8; i++) this.palette[8 + i] = bias | i;
-        break;
-      }
+      case 0:
+        this.setFixBias(value);
+        return;
       case 1:
         this.border = value;
-        break;
+        return;
       case 2:
         this.lptBase = (this.lptBase & 0xF000) | (value << 4);
         break;
-      case 3: {
-        this.lptBase = (this.lptBase & 0x0FF0) | ((value & 0x0F) << 12);
-        const changed = (value ^ this.port3) & 0xC0;
+      case 3:
         this.port3 = value;
-        if (changed !== 0) {
-          if (!(value & 0x40)) this.lptFlags = 0;
-          else {
-            if (changed & 0x40) this.lptFlags |= 0x80;
-            if (!(value & 0x80)) this.lptFlags |= 0x40;
-          }
-        }
+        this.lptBase = ((value & 0x0F) << 12) | (this.lptBase & 0x0FF0);
         break;
-      }
+    }
+    // While LPH bit 7 is low the table address follows the base (Guide, 13).
+    // This line's block has been read already, so the next line is the first
+    // to use it. The value held when bit 7 goes high again is the one kept:
+    // later writes wait for a RELOAD block.
+    if (!(this.port3 & LPH_NO_LOAD) && (!wasHeld || this.restartAddr !== this.lptBase)) {
+      this.restartPending = true;
+      this.restartAddr = this.lptBase;
     }
   }
 
+  /** Nick's registers cannot be read: a read finds the state of its bus. */
   readPort(): number { return this.dataBus; }
 
-  // ── Snapshot state ───────────────────────────────────────────────────────
+  private setFixBias(value: number): void {
+    this.fixBias = value;
+    for (let i = 0; i < 8; i++) this.palette[8 + i] = ((value & 0x1F) << 3) | i;
+  }
 
-  /** Every register and latch, and where Nick is in its line parameter
-   *  table. Video RAM is the memory's. */
+  /** Take in LPB bytes 1 (mode), 2 (left margin) and 3 (right margin). */
+  private setBlockBytes(mode: number, left: number, right: number): void {
+    this.modeByte = mode;
+    this.leftByte = left;
+    this.rightByte = right;
+    this.videoMode = (mode >> 1) & 7;
+    this.colourMode = (mode >> 5) & 3;
+    this.pairMask = this.colourMode === COLOURS_2 ? this.decodePairMask(left, right) : 0;
+  }
+
+  /**
+   * MSBALT and LSBALT work in the two-colour pixel modes (Guide, 7), ALTIND1
+   * and ALTIND0 in the two-colour character modes (Guide, 8). The attribute
+   * mode is given neither: its attribute byte names both colours.
+   */
+  private decodePairMask(left: number, right: number): number {
+    switch (this.videoMode) {
+      case MODE_PIXEL:
+      case MODE_LPIXEL:
+        return (left & 0x80) | ((left & 0x40) >> 6);         // MSBALT: bit 7; LSBALT: bit 0
+      case MODE_CH256:
+      case MODE_CH128:
+      case MODE_CH64:
+        return ((right & 0x40) << 1) | ((right & 0x80) >> 1); // ALTIND1: bit 7; ALTIND0: bit 6
+      default:
+        return 0;
+    }
+  }
+
   saveState(w: StateWriter): void {
-    w.u8(this.fixBias); w.u8(this.border); w.u16(this.lptBase); w.u8(this.port3); w.u8(this.lptFlags);
-    w.u16(this.lptAddr); w.i32(this.linesRemaining); w.u16(this.nLines);
-    w.bool(this.interruptFlag); w.bool(this.vres); w.bool(this.reload);
-    w.u8(this.colourMode); w.u8(this.videoMode); w.u8(this.leftMargin); w.u8(this.rightMargin);
-    w.bool(this.lsbAlt); w.bool(this.msbAlt); w.bool(this.altInd0); w.bool(this.altInd1);
+    w.u8(STATE_VERSION);
+    w.u8(this.fixBias); w.u8(this.border); w.u16(this.lptBase); w.u8(this.port3);
+    w.u16(this.lptAddr); w.u16(this.linesLeft);
+    w.bool(this.restartPending); w.u16(this.restartAddr);
+    w.u8(this.modeByte); w.u8(this.leftByte); w.u8(this.rightByte);
     w.u16(this.ld1); w.u16(this.ld2);
-    w.raw(this.palette);
+    for (let i = 0; i < 8; i++) w.u8(this.palette[i]);
     w.u8(this.dataBus);
   }
 
-  /** Restore {@link saveState}. The VINT output is set without telling Dave:
-   *  Dave's own latches are restored with it. */
+  /** Dave's state holds its own copy of the interrupt input, so loading does
+   *  not raise `onInterrupt`. */
   loadState(r: StateReader): void {
-    this.fixBias = r.u8(); this.border = r.u8(); this.lptBase = r.u16(); this.port3 = r.u8(); this.lptFlags = r.u8();
-    this.lptAddr = r.u16(); this.linesRemaining = r.i32(); this.nLines = r.u16();
-    this.interruptFlag = r.bool(); this.vres = r.bool(); this.reload = r.bool();
-    this.colourMode = r.u8() & 3; this.videoMode = r.u8() & 7; this.leftMargin = r.u8(); this.rightMargin = r.u8();
-    this.lsbAlt = r.bool(); this.msbAlt = r.bool(); this.altInd0 = r.bool(); this.altInd1 = r.bool();
+    if (r.remaining === UNVERSIONED_STATE_LENGTH) {
+      this.loadUnversionedState(r);
+      return;
+    }
+    const version = r.u8();
+    if (version !== STATE_VERSION) throw new Error(`Unknown Nick state version ${version}`);
+    this.setFixBias(r.u8()); this.border = r.u8(); this.lptBase = r.u16() & 0xFFF0; this.port3 = r.u8();
+    this.lptAddr = r.u16() & 0xFFF0; this.linesLeft = r.u16();
+    this.restartPending = r.bool(); this.restartAddr = r.u16() & 0xFFF0;
+    this.setBlockBytes(r.u8(), r.u8(), r.u8());
+    this.interruptFlag = (this.modeByte & MB_VINT) !== 0;
     this.ld1 = r.u16(); this.ld2 = r.u16();
-    r.rawInto(this.palette);
+    for (let i = 0; i < 8; i++) this.palette[i] = r.u8();
     this.dataBus = r.u8();
   }
 
-  // ── Line sequencing ──────────────────────────────────────────────────────
+  /** The 46-byte layout, which kept the LPB's fields apart. */
+  private loadUnversionedState(r: StateReader): void {
+    this.setFixBias(r.u8()); this.border = r.u8(); this.lptBase = r.u16() & 0xFFF0; this.port3 = r.u8();
+    this.restartPending = (r.u8() & 0xC0) !== 0;
+    this.restartAddr = this.lptBase;
+    this.lptAddr = r.u16() & 0xFFF0;
+    this.linesLeft = Math.max(0, r.i32());
+    r.u16();                                              // lines in the block
+    let mode = 0;
+    if (r.bool()) mode |= MB_VINT;
+    if (r.bool()) mode |= MB_VRES;
+    if (r.bool()) mode |= MB_RELOAD;
+    mode |= (r.u8() & 3) << 5;
+    mode |= (r.u8() & 7) << 1;
+    let left = r.u8() & 0x3F;
+    let right = r.u8() & 0x3F;
+    if (r.bool()) left |= 0x40;                           // LSBALT
+    if (r.bool()) left |= 0x80;                           // MSBALT
+    if (r.bool()) right |= 0x80;                          // ALTIND0
+    if (r.bool()) right |= 0x40;                          // ALTIND1
+    this.setBlockBytes(mode, left, right);
+    this.interruptFlag = (mode & MB_VINT) !== 0;
+    this.ld1 = r.u16(); this.ld2 = r.u16();
+    for (let i = 0; i < 8; i++) this.palette[i] = r.u8();
+    for (let i = 8; i < 16; i++) r.u8();                  // 8-15 follow FIXBIAS
+    this.dataBus = r.u8();
+  }
 
   /** Lines of the current block still to run (the debugger). */
-  get blockLinesLeft(): number { return this.linesRemaining; }
+  get blockLinesLeft(): number { return this.linesLeft; }
 
   /** True while the current block is a VSYNC block. */
   get inVsync(): boolean { return this.videoMode === MODE_VSYNC; }
 
   /**
-   * Slots 0-7: fetch the LPB fields that are fetched on every line (mode and
-   * margins), reload the data pointers when a new block starts, read the
-   * palette. Called at the start of each line, before the CPU runs it.
+   * The start of a line, before the CPU runs it: slots 0-7, which read the
+   * LPB.
+   *
+   * The block is read again on every one of its lines (Notes, port 0xB4: VINT
+   * is the bit read from the block on that line), so a change to its mode,
+   * margins or palette shows on the next line. Only the line count and, where
+   * they run on from line to line, the data pointers are kept from the
+   * block's first line.
    */
   beginLine(): void {
     const v = this.vram;
-    const a = this.lptAddr;
-    this.nLines = 256 - v[a];
-    const mode = v[(a + 1) & 0xFFFF];
-    const irq = (mode & 0x80) !== 0;
-    this.colourMode = (mode >> 5) & 3;
-    this.vres = (mode & 0x10) !== 0;
-    this.videoMode = (mode >> 1) & 7;
-    this.reload = (mode & 0x01) !== 0;
-    const lm = v[(a + 2) & 0xFFFF];
-    const rm = v[(a + 3) & 0xFFFF];
-    this.leftMargin = lm & 0x3F;
-    this.lsbAlt = (lm & 0x40) !== 0;
-    this.msbAlt = (lm & 0x80) !== 0;
-    this.rightMargin = rm & 0x3F;
-    this.altInd1 = (rm & 0x40) !== 0;
-    this.altInd0 = (rm & 0x80) !== 0;
-    // Slot 2: LD1 reloads with each new block, and on every line unless VRES.
-    if (this.linesRemaining <= 0 || !this.vres) {
-      this.ld1 = v[(a + 4) & 0xFFFF] | (v[(a + 5) & 0xFFFF] << 8);
-    }
-    // Slot 3: the character modes step LD2 to the next font row each line.
-    if (this.videoMode >= MODE_CH256 && this.videoMode <= MODE_CH64) {
+    const a = this.lptAddr;                               // 16-byte aligned: a + 15 cannot wrap
+    const firstLine = this.linesLeft === 0;
+    if (firstLine) this.linesLeft = 256 - v[a];           // 0 means 256 lines
+    this.setBlockBytes(v[a + 1], v[a + 2], v[a + 3]);
+
+    // LD1 goes back to its start on every line unless VRES is set, which
+    // repeats pixels, attributes or character codes down the block (Guide,
+    // 7-9). VRES has no documented effect in the character modes, where it
+    // should be 0; it is taken to work the same way there.
+    if (firstLine || !(this.modeByte & MB_VRES)) this.ld1 = v[a + 4] | (v[a + 5] << 8);
+
+    // LD2 is only loaded once. The attribute mode's bitmap runs on through it
+    // whatever VRES says (Guide, 9). In the character modes it is the font
+    // address above the character code, and each line of the block uses the
+    // next set of font bytes (Guide, 8).
+    if (firstLine) {
+      this.ld2 = v[a + 6] | (v[a + 7] << 8);
+    } else if (this.videoMode >= MODE_CH256 && this.videoMode <= MODE_CH64) {
       this.ld2 = (this.ld2 + 1) & 0xFFFF;
     }
-    if (this.linesRemaining <= 0) {
-      this.ld2 = v[(a + 6) & 0xFFFF] | (v[(a + 7) & 0xFFFF] << 8);
-      this.linesRemaining = this.nLines;
-    }
-    for (let i = 0; i < 8; i++) this.palette[i] = v[(a + 8 + i) & 0xFFFF];
-    this.dataBus = this.palette[7];
 
-    if (irq !== this.interruptFlag) {
-      this.interruptFlag = irq;
-      this.onInterrupt?.(irq);
+    for (let i = 0; i < 8; i++) this.palette[i] = v[a + 8 + i];
+    this.dataBus = v[a + 15];
+
+    const vint = (this.modeByte & MB_VINT) !== 0;
+    if (vint !== this.interruptFlag) {
+      this.interruptFlag = vint;
+      this.onInterrupt?.(vint);
+    }
+  }
+
+  /** The end of a line: draw it into `row` from `rowOffset` (768 pixels, or
+   *  null when it is off screen and only Nick's state moves on), then move
+   *  through the line parameter table. */
+  endLine(row: Uint32Array | null, rowOffset: number): void {
+    if (this.videoMode === MODE_VSYNC) {
+      // The output stays at the blanking level for the whole line; the
+      // margins only time the sync pulse (Guide, 10).
+      if (row) row.fill(BLACK, rowOffset, rowOffset + EP_FRAME_WIDTH);
+    } else {
+      this.drawLine(row, rowOffset);
+    }
+    this.nextLine();
+  }
+
+  /**
+   * Border colour outside the margins, display from the left one up to the
+   * right one; none at all if the right is not beyond the left (Guide, 5).
+   *
+   * The frame is a slot wider at each side than the 46 that can fetch display
+   * bytes. A margin beyond those 46 keeps the border out of the extra slot
+   * but brings in no data. What it shows then is not documented: black is
+   * assumed, and LD1 and LD2 do not step.
+   */
+  private drawLine(row: Uint32Array | null, rowOffset: number): void {
+    const left = this.leftByte & 0x3F;
+    const right = this.rightByte & 0x3F;
+    const slot0 = rowOffset - NICK_FIRST_VISIBLE_SLOT * 16;   // where slot 0 would be
+    if (row) {
+      row.fill(NICK_COLOURS[this.border], rowOffset, rowOffset + EP_FRAME_WIDTH);
+      const from = Math.max(left, NICK_FIRST_VISIBLE_SLOT);
+      const to = Math.min(right, NICK_FIRST_VISIBLE_SLOT + NICK_VISIBLE_SLOTS);
+      if (from < to) row.fill(BLACK, slot0 + from * 16, slot0 + to * 16);
+    }
+    const end = Math.min(right, END_DISPLAY_SLOT);
+    for (let slot = Math.max(left, FIRST_DISPLAY_SLOT); slot < end; slot++) {
+      this.renderSlot(row, slot0 + slot * 16);
+    }
+  }
+
+  /** Count the line off, and pick the block the next one reads. */
+  private nextLine(): void {
+    if (this.linesLeft > 0) this.linesLeft--;
+    if (this.restartPending || !(this.port3 & LPH_NO_LOAD)) {
+      // While it is held at the base, every line starts the first block again.
+      this.lptAddr = this.restartAddr;
+      this.linesLeft = 0;
+      this.restartPending = false;
+    } else if (this.linesLeft === 0 && (this.port3 & LPH_CLOCK)) {
+      // With LPH bit 6 low the table address is not clocked (Guide, 13),
+      // which is taken to mean the same block runs again.
+      this.lptAddr = this.modeByte & MB_RELOAD ? this.lptBase : (this.lptAddr + 16) & 0xFFFF;
     }
   }
 
   /**
-   * Slots 7-56: draw the display area into `row` (768 pixels, or null when
-   * the line is off screen and only the pointers need to advance), then do
-   * the end-of-line LPT bookkeeping.
+   * One display slot: fetch its bytes, move LD1 and LD2 on, leave the last
+   * byte fetched on the bus and, unless `row` is null, draw 16 output pixels
+   * at `x` in it.
    */
-  endLine(row: Uint32Array | null, rowOffset: number): void {
-    let on = false;
-    // Margins are compared from slot 0; a left margin before the visible area
-    // still switches the display on.
-    for (let slot = 0; slot < NICK_FIRST_VISIBLE_SLOT; slot++) {
-      if (slot === this.rightMargin) on = false;
-      else if (slot === this.leftMargin) on = true;
-      if (on) this.advanceBlank();
-    }
-    let x = rowOffset;
-    for (let slot = NICK_FIRST_VISIBLE_SLOT; slot < NICK_FIRST_VISIBLE_SLOT + 48; slot++) {
-      if (slot === this.rightMargin) on = false;
-      else if (slot === this.leftMargin) on = true;
-      if (!on) {
-        if (row) row.fill(NICK_COLOURS[this.border], x, x + 16);
-      } else if (this.videoMode === MODE_VSYNC) {
-        if (row) row.fill(NICK_COLOURS[0], x, x + 16);
-        this.advanceBlank();
-      } else if (slot === NICK_FIRST_VISIBLE_SLOT || slot === 54) {
-        // Slots 7 and 54 are still horizontal blanking: a margin set there
-        // shows palette colour 0 (black in 256 colours) and fetches nothing,
-        // though the pointers move as if it had.
-        if (row) row.fill(this.colourMode === 3 ? NICK_COLOURS[0] : NICK_COLOURS[this.palette[0]], x, x + 16);
-        this.advanceBlank();
-      } else {
-        this.renderSlot(row, x);
-      }
-      x += 16;
-    }
-
-    // Slot 56: count the line off and move on to the next block.
-    this.linesRemaining--;
-    if (this.linesRemaining === 0 || (this.lptFlags & 0x80) !== 0) {
-      if (this.port3 & 0x40) {
-        if (!this.reload && !(this.lptFlags & 0x40)) this.lptAddr = (this.lptAddr + 16) & 0xFFF0;
-        else this.lptAddr = this.lptBase;
-      }
-    }
-    this.lptFlags = (this.port3 & (~this.port3 >> 1)) & 0x40;
-  }
-
-  /** A display slot with no pixels to draw: the pointers still step. */
-  private advanceBlank(): void {
-    this.ld1 = (this.ld1 + (this.videoMode === MODE_PIXEL ? 2 : 1)) & 0xFFFF;
-    if (this.videoMode === MODE_ATTR) this.ld2 = (this.ld2 + 1) & 0xFFFF;
-  }
-
-  /** Draw one display slot: 16 output pixels at `x` in `row`. */
   private renderSlot(row: Uint32Array | null, x: number): void {
-    const v = this.vram;
     switch (this.videoMode) {
-      case MODE_PIXEL: {
-        const b1 = v[this.ld1];
-        const b2 = v[(this.ld1 + 1) & 0xFFFF];
-        this.ld1 = (this.ld1 + 2) & 0xFFFF;
-        this.dataBus = b2;
-        if (row) { this.pixelByte(row, x, b1, 8); this.pixelByte(row, x + 8, b2, 8); }
-        break;
+      case MODE_PIXEL: {                                  // two bytes a slot (Guide, 7)
+        const first = this.fetchLd1();
+        const second = this.fetchLd1();
+        if (row) {
+          this.drawPixelByte(row, x, 1, first);
+          this.drawPixelByte(row, x + 8, 1, second);
+        }
+        return;
       }
-      case MODE_LPIXEL: {
-        const b = v[this.ld1];
-        this.ld1 = (this.ld1 + 1) & 0xFFFF;
-        this.dataBus = b;
-        if (row) this.pixelByte(row, x, b, 16);
-        break;
+      case MODE_LPIXEL: {                                 // one, at half the resolution
+        const byte = this.fetchLd1();
+        if (row) this.drawPixelByte(row, x, 2, byte);
+        return;
       }
       case MODE_ATTR: {
-        const bits = v[this.ld2];
-        const attr = v[this.ld1];
-        this.ld1 = (this.ld1 + 1) & 0xFFFF;
+        // Background entry in the attribute's high four bits, foreground in
+        // the low four (Guide, 9). The order of the two fetches is not
+        // documented: attribute first is assumed, as the character modes must
+        // read their code first. Colour modes other than 2 are documented
+        // only as unpredictable; they are assumed to change nothing.
+        const attribute = this.fetchLd1();
+        const bitmap = this.fetch(this.ld2);
         this.ld2 = (this.ld2 + 1) & 0xFFFF;
-        this.dataBus = bits;
-        if (row) {
-          const paper = NICK_COLOURS[this.palette[attr >> 4]];
-          const ink = NICK_COLOURS[this.palette[attr & 0x0F]];
-          for (let i = 0; i < 8; i++) {
-            const c = (bits << i) & 0x80 ? ink : paper;
-            row[x + i * 2] = c;
-            row[x + i * 2 + 1] = c;
-          }
-        }
-        break;
+        if (row) this.drawTwoColours(row, x, 2, bitmap, attribute >> 4, attribute & 0x0F);
+        return;
       }
-      case MODE_CH256:
-      case MODE_CH128:
-      case MODE_CH64: {
-        const bits = this.videoMode === MODE_CH256 ? 8 : this.videoMode === MODE_CH128 ? 7 : 6;
-        const ch = v[this.ld1];
-        this.ld1 = (this.ld1 + 1) & 0xFFFF;
-        const b = v[((this.ld2 << bits) & 0xFFFF) | (ch & ((1 << bits) - 1))];
-        this.dataBus = b;
-        if (row) this.characterByte(row, x, b, ch);
-        break;
-      }
+      case MODE_CH256: this.renderCharacter(row, x, 8); return;
+      case MODE_CH128: this.renderCharacter(row, x, 7); return;
+      case MODE_CH64: this.renderCharacter(row, x, 6); return;
       default:
-        // Mode 6 is not a mode; treat it as blank display.
-        this.advanceBlank();
-        if (row) row.fill(NICK_COLOURS[0], x, x + 16);
+        // Mode 6 is unused (Guide, 4). It is assumed to read a byte a slot
+        // from LD1 and show nothing: `drawLine` has blacked the slot already.
+        this.fetchLd1();
     }
   }
 
   /**
-   * One byte of PIXEL/LPIXEL data across `width` output pixels. In two
-   * colours LSBALT and MSBALT turn bits 0 and 7 into palette selects (adding
-   * 4 and 2) rather than pixels; in four colours only LSBALT applies.
+   * A character slot (Guide, 8): the code from LD1, then its font byte, whose
+   * address is LD2 above the low `codeBits` bits of the code. ALTIND1 and
+   * ALTIND0 look at the whole code, so in CH256, and for bit 6 in CH128, a bit
+   * can pick both the character and its colours.
    */
-  private pixelByte(row: Uint32Array, x: number, b: number, width: number): void {
-    const pal = this.palette;
-    switch (this.colourMode) {
-      case 0: {
-        let offset = 0;
-        if (this.lsbAlt && (b & 0x01)) { offset |= 4; b &= 0xFE; }
-        if (this.msbAlt && (b & 0x80)) { offset |= 2; b &= 0x7F; }
-        const c0 = NICK_COLOURS[pal[offset]];
-        const c1 = NICK_COLOURS[pal[offset | 1]];
-        const w = width >> 3;
-        for (let i = 0; i < 8; i++) {
-          const c = (b << i) & 0x80 ? c1 : c0;
-          for (let k = 0; k < w; k++) row[x++] = c;
-        }
-        break;
-      }
-      case 1: {
-        let offset = 0;
-        if (this.lsbAlt && (b & 0x01)) { offset = 4; b &= 0xFE; }
-        const w = width >> 2;
-        for (let i = 0; i < 4; i++) {
-          const c = NICK_COLOURS[pal[FOUR[b * 4 + i] | offset]];
-          for (let k = 0; k < w; k++) row[x++] = c;
-        }
-        break;
-      }
-      case 2: {
-        const w = width >> 1;
-        for (let i = 0; i < 2; i++) {
-          const c = NICK_COLOURS[pal[SIXTEEN[b * 2 + i]]];
-          for (let k = 0; k < w; k++) row[x++] = c;
-        }
-        break;
-      }
-      default:
-        row.fill(NICK_COLOURS[b], x, x + width);
-    }
+  private renderCharacter(row: Uint32Array | null, x: number, codeBits: number): void {
+    const code = this.fetchLd1();
+    const byte = this.fetch(((this.ld2 << codeBits) | (code & ((1 << codeBits) - 1))) & 0xFFFF);
+    if (row) this.drawByte(row, x, 2, byte, pairBase(code & this.pairMask));
+  }
+
+  private fetch(address: number): number {
+    return (this.dataBus = this.vram[address]);
+  }
+
+  private fetchLd1(): number {
+    const byte = this.fetch(this.ld1);
+    this.ld1 = (this.ld1 + 1) & 0xFFFF;
+    return byte;
+  }
+
+  /** A byte of the pixel modes. The bits MSBALT and LSBALT take for choosing
+   *  colours are drawn as 0 whichever way they were set (Guide, 7). */
+  private drawPixelByte(row: Uint32Array, x: number, dot: number, byte: number): void {
+    const taken = byte & this.pairMask;
+    this.drawByte(row, x, dot, byte ^ taken, pairBase(taken));
   }
 
   /**
-   * One character-mode font byte across a slot (16 output pixels). The
-   * character code's spare top bits pick an alternative palette: ALTIND1
-   * adds 2 for bit 7, ALTIND0 adds 4 for bit 6 (four colours: ALTIND0 only).
+   * Turn a display byte into 8 * `dot` output pixels as the colour mode says
+   * (Guide, 6). `base` is the entry for a 0 bit in two colours, and is not
+   * used in the others.
+   *
+   * The bits of one pixel are not next to each other in the byte. The Guide
+   * gives them most significant first: in 4 colours b3,b7 for the leftmost
+   * pixel, then b2,b6, b1,b5 and b0,b4; in 16 colours b1,b5,b3,b7, then
+   * b0,b4,b2,b6.
    */
-  private characterByte(row: Uint32Array, x: number, b: number, ch: number): void {
-    const pal = this.palette;
+  private drawByte(row: Uint32Array, x: number, dot: number, byte: number, base: number): void {
     switch (this.colourMode) {
-      case 0: {
-        let offset = 0;
-        if (this.altInd1 && (ch & 0x80)) offset |= 2;
-        if (this.altInd0 && (ch & 0x40)) offset |= 4;
-        const c0 = NICK_COLOURS[pal[offset]];
-        const c1 = NICK_COLOURS[pal[offset | 1]];
-        for (let i = 0; i < 8; i++) {
-          const c = (b << i) & 0x80 ? c1 : c0;
-          row[x++] = c;
-          row[x++] = c;
+      case COLOURS_2:
+        this.drawTwoColours(row, x, dot, byte, base, base + 1);
+        return;
+      case COLOURS_4:
+        for (let shift = 3; shift >= 0; shift--, x += 2 * dot) {
+          const b = byte >> shift;
+          const entry = ((b & 0x01) << 1) | ((b & 0x10) >> 4);
+          fillPixels(row, x, 2 * dot, NICK_COLOURS[this.palette[entry]]);
         }
-        break;
-      }
-      case 1: {
-        const offset = this.altInd0 && (ch & 0x40) ? 4 : 0;
-        for (let i = 0; i < 4; i++) {
-          const c = NICK_COLOURS[pal[FOUR[b * 4 + i] | offset]];
-          row[x++] = c; row[x++] = c; row[x++] = c; row[x++] = c;
+        return;
+      case COLOURS_16:
+        for (let shift = 1; shift >= 0; shift--, x += 4 * dot) {
+          const b = byte >> shift;
+          const entry = ((b & 0x01) << 3) | ((b & 0x10) >> 2) | ((b & 0x04) >> 1) | ((b & 0x40) >> 6);
+          fillPixels(row, x, 4 * dot, NICK_COLOURS[this.palette[entry]]);
         }
-        break;
-      }
-      case 2:
-        for (let i = 0; i < 2; i++) {
-          row.fill(NICK_COLOURS[pal[SIXTEEN[b * 2 + i]]], x, x + 8);
-          x += 8;
-        }
-        break;
-      default:
-        row.fill(NICK_COLOURS[b], x, x + 16);
+        return;
+      default:                                            // 256: the byte is the colour
+        fillPixels(row, x, 8 * dot, NICK_COLOURS[byte]);
+    }
+  }
+
+  /** Eight pixels, each `dot` wide, bit 7 leftmost: palette entry `ink` for a
+   *  1 and `paper` for a 0. */
+  private drawTwoColours(row: Uint32Array, x: number, dot: number, byte: number, paper: number, ink: number): void {
+    const paperColour = NICK_COLOURS[this.palette[paper]];
+    const inkColour = NICK_COLOURS[this.palette[ink]];
+    for (let bit = 0x80; bit !== 0; bit >>= 1, x += dot) {
+      fillPixels(row, x, dot, byte & bit ? inkColour : paperColour);
     }
   }
 }

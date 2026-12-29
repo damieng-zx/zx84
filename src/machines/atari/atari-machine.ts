@@ -11,6 +11,10 @@
  * The XL machines also repurpose GTIA's TRIG3 input as the cartridge-present
  * sense: the XL OS reads it at boot and re-checks it every vertical blank.
  *
+ * The 5200 console is the same board with the computer taken off it: no PIA or
+ * serial bus, its own memory map (memory-5200.ts) and controllers on POKEY's
+ * pot and keyboard lines (controllers-5200.ts).
+ *
  * The frame loop is scanline-based: ANTIC is stepped at the start of each of
  * the 262/312 lines, its DMA steals are charged against the 114 cycles the
  * CPU gets per line, the CPU runs to the line boundary (WSYNC ends it early),
@@ -18,6 +22,7 @@
  * POKEY's IRQ is sampled after every instruction.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6502 } from '@/cores/m6502.ts';
 import { M6820 } from '@/cores/m6820.ts';
 import { Audio } from '@/audio.ts';
@@ -41,8 +46,10 @@ import type { ChipSection } from '@/debug/chip-state.ts';
 import { accessCycle } from '@/debug/m6502/bus-cycles.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
 import { Antic, ANTIC_FIRST_LINE, ANTIC_LAST_LINE, ANTIC_MODES } from './antic.ts';
-import { AtariCartridge, type AtariCartType } from './cartridge.ts';
+import { AtariCartridge, isAtariCartType } from './cartridge.ts';
+import { Controllers5200, keypad5200Key, type Keypad5200Key } from './controllers-5200.ts';
 import { AtariMemory } from './memory.ts';
+import { Atari5200Memory } from './memory-5200.ts';
 import { Vbxe } from './vbxe/vbxe.ts';
 import { AtariVideo } from './atari-video.ts';
 import { ANTIC_VBI_LINE, type AnticLine } from './antic.ts';
@@ -53,13 +60,14 @@ import { Gtia } from './gtia.ts';
 import { LineWrites } from './line-writes.ts';
 import { Pokey } from './pokey.ts';
 import { atariDescriptor } from './descriptor.ts';
+import { AtariDiskService } from './services/disks.ts';
 import { createAtariServices, type AtariServices } from './services/index.ts';
 import { AtariSio, SIO_ENTRY } from './sio.ts';
 import { SioBus } from './sio-bus.ts';
 import { SioDisks } from './sio-disk.ts';
 import {
-  atariInfo, atariIs400, atariModelName, atariTimingFor,
-  type AtariModel, type AtariRegion,
+  atariFirmware, atariFirmwareChoice, atariInfo, atariIs400, atariModelName, atariTimingFor,
+  type AtariFirmware, type AtariModel, type AtariRegion,
 } from './models.ts';
 import {
   ATARI_BORDER_LEFT, ATARI_BORDER_TOP, ATARI_SCREEN_HEIGHT, ATARI_SCREEN_WIDTH,
@@ -74,16 +82,6 @@ import { normalizeDriveModels } from './drive-models.ts';
 import {
   AtariAutostart, compileAutostart, opsNeedBasic, type AutostartHost, type AutostartOp,
 } from './autostart.ts';
-
-/** The cartridge boards a snapshot may name. */
-const CART_TYPES: ReadonlySet<string> = new Set<AtariCartType>([
-  'std8', 'std16', 'oss-m091', 'oss-034m', 'oss-043m', 'oss8',
-  'xegs32', 'xegs64', 'xegs128',
-  'will32', 'will64', 'express64', 'diamond64', 'sdx64', 'sdx128',
-  'atarimax128', 'db32',
-  'mega16', 'mega32', 'mega64', 'mega128', 'mega256', 'mega512', 'mega1024',
-  'bb40',
-]);
 
 /** Cycle of the line at which ANTIC posts NMIST and raises a VBI/DLI NMI. */
 const NMI_CYCLE = 7;
@@ -174,6 +172,11 @@ export class AtariMachine extends BaseMachine implements Machine {
   readonly region: AtariRegion;
   host: MachineHost | null = null;
   readonly services: AtariServices;
+  /** The drives on the serial bus. The 5200 has the object too, with nothing
+   *  that can reach it, and leaves it out of its services. */
+  readonly drives = new AtariDiskService();
+  /** The 5200's controllers; null on a computer. */
+  readonly controllers: Controllers5200 | null;
   /** SIO fast path (see `sio.ts`). */
   readonly sio: AtariSio;
   /** The device end of the serial bus, for programs that drive POKEY's
@@ -221,6 +224,8 @@ export class AtariMachine extends BaseMachine implements Machine {
   /** A user's BASIC image from the ROM pane. Where BASIC is a cartridge it
    *  stands in for the default one the shell mounts under an empty name. */
   basicOverride: Uint8Array | null = null;
+  /** Whose firmware the shell installed, which names the ROM sockets. */
+  firmware: AtariFirmware;
   /** The auto-start script is doing the reset (so reset() must not cancel it). */
   private autostartResetting = false;
 
@@ -293,15 +298,20 @@ export class AtariMachine extends BaseMachine implements Machine {
     super();
     this.model = model;
     this.region = region;
+    this.firmware = atariFirmware(model);
     this.timing = atariTimingFor(region);
     this.display = display ?? null;
 
     const info = atariInfo(model);
-    this.memory = new AtariMemory({
+    this.memory = info.console ? new Atari5200Memory() : new AtariMemory({
       ramSize: info.ramKb * 1024, xl: info.xl, builtinBasic: info.builtinBasic,
       extBanks: info.extBanks,
     });
     this.pokey = new Pokey(this.timing.clockHz);
+    this.controllers = info.console ? new Controllers5200(this.pokey.pots) : null;
+    this.tracer = info.console
+      ? new M6502Trace(this, { io: [[0xC000, 0xCFFF], [0xD400, 0xD4FF], [0xE800, 0xEFFF]], ioLabel: atari5200IoLabel })
+      : new M6502Trace(this, { io: [[0xD000, 0xD7FF]], ioLabel: atariIoLabel });
     this.cassette = new AtariCassette(this.timing.clockHz);
     this.sioBus = new SioBus(new SioDisks(this), this.timing.clockHz);
     // The bus's PROCEED and INTERRUPT lines are the PIA's CA1 and CB1; a device
@@ -338,7 +348,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       // interrupted code had the I flag set (the P the CPU just pushed).
       let why = 0;
       if (nmi && (this.antic.nmist & 0x40) !== 0 && this.interruptLogging) {
-        if (this.memory.readRam(0x42) !== 0) why |= IRQ_CRITIC;
+        if (this.memory.readRam(this.controllers ? 0x03 : 0x42) !== 0) why |= IRQ_CRITIC;
         if ((this.memory.readRam(0x100 | ((this.cpu.sp + 1) & 0xFF)) & 0x04) !== 0) why |= IRQ_I_SET;
       }
       this.noteInterrupt(this.cpu.pc, nmi, nmi ? this.antic.nmist : this.pokey.readReg(0xD20E), why);
@@ -396,7 +406,7 @@ export class AtariMachine extends BaseMachine implements Machine {
   }
 
   get descriptor(): MachineDescriptor {
-    return atariDescriptor(this.model, this.region === 'ntsc' ? 'us' : 'uk', this.vbxe ? this.vbxeAspect : null);
+    return atariDescriptor(this.model, this.region === 'ntsc' && !this.controllers ? 'us' : 'uk', this.vbxe ? this.vbxeAspect : null);
   }
   get pixels(): Uint8Array { return this.vbxe?.video.pixels ?? this.video.pixels; }
   get frameWidth(): number { return this.vbxe ? ATARI_SCREEN_WIDTH * 2 : ATARI_SCREEN_WIDTH; }
@@ -436,16 +446,17 @@ export class AtariMachine extends BaseMachine implements Machine {
    *  disk stays in a drive that is still there; this changes nothing when the
    *  drives already match. */
   private fitDrives(view: SettingsView): void {
-    this.services.disks.configure(normalizeDriveModels(view.get<unknown>('drive-models:atari', null)));
+    this.drives.configure(normalizeDriveModels(view.get<unknown>('drive-models:atari', null)));
   }
 
   /** Fit video and drives before boot, including on a peripheral rebuild. */
   prepare(view: SettingsView): AuxRomRequest[] {
+    this.firmware = atariFirmware(this.model, view.get<unknown>(atariFirmwareChoice(this.model).setting, null));
     this.applyVbxeAspect(view);
     const fit = this.memory.xl ? view.get<string>('atari-vbxe', 'none') : 'none';
     this.fitVbxe(fit === 'd640' ? 0xd640 : fit === 'd740' ? 0xd740 : 0);
     this.fitDrives(view);
-    restoreWriteProtect(this.services.disks, view, 4);
+    restoreWriteProtect(this.drives, view, 4);
     return [];
   }
 
@@ -492,6 +503,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       }
     }
     this.pokey.reset();
+    this.controllers?.select(0);
     this.pia.reset();
     // Reset clears the PIA's line levels, so prime the pulled-up handshake
     // lines again (see the constructor).
@@ -518,8 +530,13 @@ export class AtariMachine extends BaseMachine implements Machine {
     // A warm reset keeps counting so a log that spans it stays in order.
     if (!warm) this.resetFrameCount();
     this.needsDisplay = true;
-    this.setStatus(`Atari ${atariModelName(this.model)} (${this.region.toUpperCase()}) reset`);
+    this.setStatus(this.unpowered
+      ? 'Atari 5200: insert a cartridge to switch it on'
+      : `Atari ${atariModelName(this.model)} (${this.region.toUpperCase()}) reset`);
   }
+
+  /** The 5200 has no power without a cartridge in it. */
+  private get unpowered(): boolean { return this.controllers !== null && this.memory.cart === null; }
 
   // ── Beam seam ────────────────────────────────────────────────────────────
 
@@ -551,7 +568,9 @@ export class AtariMachine extends BaseMachine implements Machine {
       { name: 'antic', description: 'ANTIC: display-list processor (DMACTL, display list, scroll, NMI)', dump: () => this.dumpAntic() },
       { name: 'gtia', description: 'GTIA: colours, players/missiles, priority, console', dump: () => this.dumpGtia() },
       { name: 'pokey', description: 'POKEY: audio, timers, keyboard, serial, IRQ', dump: () => this.dumpPokey() },
-      { name: 'pia', description: 'PIA 6520: joystick ports and the XL memory-control lines', dump: () => this.dumpPia() },
+      ...(this.controllers ? [] : [
+        { name: 'pia', description: 'PIA 6520: joystick ports and the XL memory-control lines', dump: () => this.dumpPia() },
+      ]),
     ];
   }
 
@@ -614,11 +633,15 @@ export class AtariMachine extends BaseMachine implements Machine {
       'COLPM0', 'COLPM1', 'COLPM2', 'COLPM3', 'COLPF0', 'COLPF1', 'COLPF2', 'COLPF3', 'COLBK',
       'PRIOR', 'VDELAY', 'GRACTL',
     ];
-    const rows = names.map((n, i) => `${n.padEnd(7)} D0${h(i)} = ${h(g.regValue(i))}`);
+    const page = this.controllers ? 'C0' : 'D0';
+    const rows = names.map((n, i) => `${n.padEnd(7)} ${page}${h(i)} = ${h(g.regValue(i))}`);
     const prior = g.prior;
     rows.push('', `PRIOR: priority ${prior & 0x0F}${prior & 0x10 ? ', 5th player' : ''}${prior & 0x20 ? ', multicolour players' : ''}, ` +
       `mode ${['normal', '9 (16 luminances)', '10 (9 colours)', '11 (16 colours)'][prior >> 6]}`);
-    rows.push(`CONSOL  D01F = ${h(g.consol)}  (active low: START ${g.consol & 1 ? 'up' : 'down'}, SELECT ${g.consol & 2 ? 'up' : 'down'}, OPTION ${g.consol & 4 ? 'up' : 'down'})`);
+    if (this.controllers) {
+      const out = g.consolWrite;
+      rows.push(`CONSOL  C01F = ${h(out)}  (written: controller ${(out & 3) + 1} selected, sticks ${out & 4 ? 'on' : 'off'})`);
+    } else rows.push(`CONSOL  D01F = ${h(g.consol)}  (active low: START ${g.consol & 1 ? 'up' : 'down'}, SELECT ${g.consol & 2 ? 'up' : 'down'}, OPTION ${g.consol & 4 ? 'up' : 'down'})`);
     rows.push('(The write-only registers above are the chip\'s own values, not the OS shadows.)');
     return rows.join('\n');
   }
@@ -627,14 +650,15 @@ export class AtariMachine extends BaseMachine implements Machine {
     const p = this.pokey;
     const h = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
     const rows: string[] = [];
-    for (let i = 0; i < 4; i++) rows.push(`AUDF${i + 1}  D20${i * 2} = ${h(p.audf[i])}   AUDC${i + 1} D20${i * 2 + 1} = ${h(p.audc[i])}`);
+    const at = this.controllers ? 'E80' : 'D20';
+    for (let i = 0; i < 4; i++) rows.push(`AUDF${i + 1}  ${at}${i * 2} = ${h(p.audf[i])}   AUDC${i + 1} ${at}${i * 2 + 1} = ${h(p.audc[i])}`);
     rows.push(
-      `AUDCTL  D208 = ${h(p.audctl)}`,
-      `IRQEN   D20E = ${h(p.irqen)}  ${[[0x80, 'BREAK'], [0x40, 'KEY'], [0x20, 'SERIN'], [0x10, 'SEROUT'], [0x08, 'SERDONE'], [0x04, 'TIMER4'], [0x02, 'TIMER2'], [0x01, 'TIMER1']]
+      `AUDCTL  ${at}8 = ${h(p.audctl)}`,
+      `IRQEN   ${at}E = ${h(p.irqen)}  ${[[0x80, 'BREAK'], [0x40, 'KEY'], [0x20, 'SERIN'], [0x10, 'SEROUT'], [0x08, 'SERDONE'], [0x04, 'TIMER4'], [0x02, 'TIMER2'], [0x01, 'TIMER1']]
         .filter(([bit]) => (p.irqen & (bit as number)) !== 0).map(([, n]) => n).join(' ')}`,
-      `IRQST   D20E = ${h(p.readReg(0xD20E))}  (active low; pending: ${atariPendingIrq(p.readReg(0xD20E)) || 'none'})`,
-      `SKCTL   D20F = ${h(p.skctl)}   SKSTAT D20F = ${h(p.readReg(0xD20F))}`,
-      `KBCODE  D209 = ${h(p.kbcode)}   SERIN D20D = ${h(p.serin)}`,
+      `IRQST   ${at}E = ${h(p.readReg(0xD20E))}  (active low; pending: ${atariPendingIrq(p.readReg(0xD20E)) || 'none'})`,
+      `SKCTL   ${at}F = ${h(p.skctl)}   SKSTAT ${at}F = ${h(p.readReg(0xD20F))}`,
+      `KBCODE  ${at}9 = ${h(p.kbcode)}   SERIN ${at}D = ${h(p.serin)}`,
     );
     for (let i = 0; i < 4; i++) {
       const t = p.timerInfo(i);
@@ -897,6 +921,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       w.u8(cpu.a); w.u8(cpu.x); w.u8(cpu.y); w.u8(cpu.sp); w.u16(cpu.pc); w.u8(cpu.p);
       w.f64(cpu.tStates);
       w.bool(cpu.irqLine); w.bool(cpu.nmiLatched);
+      w.bool(cpu.jammed);
     });
     w.section('MACH', () => {
       w.f64(this.frameBase);
@@ -935,10 +960,11 @@ export class AtariMachine extends BaseMachine implements Machine {
       for (const seg of xex.segments) { w.u16(seg.start); w.u16(seg.end); w.bytes(seg.data); }
     });
     if (this.vbxe) w.section('VBXE', () => this.vbxe!.saveState(w));
+    if (this.controllers) w.section('CTRL', () => this.pokey.saveControllerState(w));
     w.section('MEDA', () => {
       w.bool(withMedia);
       if (!withMedia) return;
-      this.services.disks.saveState(w);
+      this.drives.saveState(w);
       this.cassette.saveState(w);
     });
   }
@@ -957,7 +983,11 @@ export class AtariMachine extends BaseMachine implements Machine {
       const s = r.section('CPU ');
       cpu.a = s.u8(); cpu.x = s.u8(); cpu.y = s.u8(); cpu.sp = s.u8(); cpu.pc = s.u16(); cpu.p = s.u8();
       cpu.tStates = s.f64();
-      cpu.irqLine = s.bool(); cpu.nmiLatched = s.bool();
+      cpu.irqLine = s.bool();
+      const nmi = s.bool();
+      // Snapshots from before jam opcodes stopped the CPU end here.
+      cpu.jammed = s.remaining > 0 && s.bool();
+      cpu.nmiLatched = nmi;
     }
     {
       const s = r.section('MACH');
@@ -976,11 +1006,11 @@ export class AtariMachine extends BaseMachine implements Machine {
       mem.setPortB(portB);
       if (s.bool()) {
         const type = s.str();
-        if (!CART_TYPES.has(type)) throw new Error(`Snapshot cartridge type ${type} is not supported`);
+        if (!isAtariCartType(type) || type.startsWith('a52') !== (this.controllers !== null)) throw new Error(`Snapshot cartridge type ${type} is not supported`);
         const image = s.bytes();
         const bank = s.i32();
         const name = s.str();
-        const cart = new AtariCartridge(type as AtariCartType, image);
+        const cart = new AtariCartridge(type, image);
         cart.bankState = bank;
         mem.cart = cart;
         this.cartridgeName = name;
@@ -1025,9 +1055,10 @@ export class AtariMachine extends BaseMachine implements Machine {
       } else {
         this.fitVbxe(0);
       }
+      if (this.controllers) this.pokey.loadControllerState(r.section('CTRL'));
       const s = r.section('MEDA');
       if (s.bool()) {
-        this.services.disks.loadState(s);
+        this.drives.loadState(s);
         this.cassette.loadState(s);
       }
     }
@@ -1042,6 +1073,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.joyDir.fill(0);
     this.gtia.trig.fill(1);
     this.senseCartridge();
+    this.controllers?.select(this.gtia.consolWrite);
     this.lineWrites.clear();
     this.pokeyWrites.length = 0;
     this.inStep = false;
@@ -1124,7 +1156,10 @@ export class AtariMachine extends BaseMachine implements Machine {
       this.gtia.writeReg(addr, value);
       // The XL has no internal speaker: CONSOL's goes to the TV sound,
       // joining POKEY's between the amplifier stages.
-      if (a === 0x1F && this.memory.xl) this.pokey.setExternal(this.xlSpeakerLevel());
+      if (a === 0x1F) {
+        if (this.memory.xl) this.pokey.setExternal(this.xlSpeakerLevel());
+        else this.controllers?.select(this.gtia.consolWrite);
+      }
       return;
     }
     if (addr < 0xD200) return;
@@ -1213,6 +1248,7 @@ export class AtariMachine extends BaseMachine implements Machine {
    *  shell's hidden BASIC cartridge (a cartridge the user chose stays put,
    *  and covers BASIC). */
   canAutostartBasic(): boolean {
+    if (this.controllers) return false;
     if (this.memory.basicRom) return this.memory.cart === null;
     return this.memory.cart !== null ? this.cartridgeName === '' : this.hiddenBasic !== null;
   }
@@ -1423,6 +1459,13 @@ export class AtariMachine extends BaseMachine implements Machine {
     ls.stolen = 0;
     ls.sampled = false;
 
+    const controllers = this.controllers;
+    if (controllers !== null) {
+      this.pokey.scanKeypadLine(controllers.key, controllers.topButton);
+      // With no power the CPU gets no cycles: hold it through the line.
+      if (this.memory.cart === null) this.wsyncCarried = true;
+    }
+
     this.wsyncRequested = false;
     this.lineWrites.clear();
     if (this.wsyncCarried) {
@@ -1550,8 +1593,9 @@ export class AtariMachine extends BaseMachine implements Machine {
       }
       // Service an SIO call natively instead of letting the OS bit-bang it.
       // Only while the OS ROM is mapped: an XL program that switches it out
-      // (Turbo-BASIC XL) keeps its own code in the RAM at $E459.
-      if (cpu.pc === SIO_ENTRY && this.memory.osRomEnabled && this.sio.claims()) {
+      // (Turbo-BASIC XL) keeps its own code in the RAM at $E459. The 5200 has
+      // no SIO.
+      if (cpu.pc === SIO_ENTRY && this.controllers === null && this.memory.osRomEnabled && this.sio.claims()) {
         this.sio.handle();
         continue;
       }
@@ -1697,6 +1741,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.pokey.advance(cycles);
   }
 
+  get hardwareColors(): HardwareColors | undefined { return this.video.paletteTable; }
   protected framePixels(): Uint8Array { return this.pixels; }
   /** A program has just read a record from the tape (the SIO fast path). */
   noteTapeRead(): void {
@@ -1725,7 +1770,20 @@ export class AtariMachine extends BaseMachine implements Machine {
 
   // ── Input helpers (called by the InputService) ───────────────────────────
 
+  /** Press or let go a key on a 5200 controller's keypad. */
+  setKeypadKey(player: number, key: Keypad5200Key, down: boolean): void {
+    this.controllers?.setKey(player, key, down);
+    if (down) this.activity.keyPresses++;
+  }
+
+  private keypadEvent(e: HostKeyEvent, down: boolean): boolean {
+    const key = keypad5200Key(e);
+    if (key) this.setKeypadKey(0, key, down);
+    return key !== null;
+  }
+
   keyDown(e: HostKeyEvent): boolean {
+    if (this.controllers) return this.keypadEvent(e, true);
     const consoleBit = CONSOLE_KEYS[e.code];
     if (consoleBit !== undefined) {
       this.gtia.consol &= ~consoleBit;
@@ -1748,6 +1806,7 @@ export class AtariMachine extends BaseMachine implements Machine {
   }
 
   keyUp(e: HostKeyEvent): boolean {
+    if (this.controllers) return this.keypadEvent(e, false);
     const consoleBit = CONSOLE_KEYS[e.code];
     if (consoleBit !== undefined) {
       this.gtia.consol |= consoleBit;
@@ -1766,6 +1825,12 @@ export class AtariMachine extends BaseMachine implements Machine {
   }
 
   releaseAllKeys(): void {
+    if (this.controllers) {
+      // The scan sees the keys go by itself.
+      this.controllers.release();
+      this.gtia.trig.fill(1);
+      return;
+    }
     this.gtia.consol = 0x07;
     this.keysDown = 0;
     this.pokey.anyKeyDown = false;
@@ -1778,10 +1843,20 @@ export class AtariMachine extends BaseMachine implements Machine {
       this.gtia.setTrigger(port, pressed);
       return;
     }
+    if (this.controllers) {
+      if (dir === 'fire2') this.controllers.setTopButton(port, pressed);
+      else this.controllers.press(dir, pressed, port);
+      return;
+    }
     const bit = JOY_BITS[dir];
     if (bit === undefined) return;
     if (pressed) this.joyDir[port] |= bit;
     else this.joyDir[port] &= ~bit;
+  }
+
+  /** A gamepad's proportional axis on a 5200 stick (-1 left/up, +1 right/down). */
+  analogJoystick(axis: 'x' | 'y', value: number, player: number): void {
+    this.controllers?.analog(axis, value, player);
   }
 
   // ── On-screen keyboard (ui/keyboard) ─────────────────────────────────────
@@ -1821,6 +1896,7 @@ export class AtariMachine extends BaseMachine implements Machine {
    * the key to the CPU's reset line instead; its OS then warm-starts too.
    */
   pressSystemReset(): void {
+    if (this.controllers) return; // the console has no such key
     if (this.memory.xl) {
       this.reset(true);
       return;
@@ -1839,7 +1915,7 @@ export class AtariMachine extends BaseMachine implements Machine {
 
   /** Execution trace: BaseMachine's startTrace/stopTrace drive it and
    *  beforeInsn feeds it (debug/m6502/trace.ts). */
-  protected override tracer = new M6502Trace(this, { io: [[0xD000, 0xD7FF]], ioLabel: atariIoLabel });
+  protected override tracer: M6502Trace;
 
   /** True while the TEXT overlay is showing (gates the per-frame OCR). */
   transcribing = false;
@@ -1857,7 +1933,7 @@ export class AtariMachine extends BaseMachine implements Machine {
 
   private ocrInput(): AtariOcrInput {
     return {
-      dlist: this.antic.dlist,
+      dlist: this.antic.dlist, romFont: this.controllers ? 0xF800 : 0xE000,
       dmactl: this.antic.dmactl,
       chbase: this.antic.chbase,
       chactl: this.antic.chactl,
@@ -1874,6 +1950,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       const start = Number(value[5]) << 16;
       return { data: this.vbxe.ram.subarray(start, start + 65536), baseAddr: 0 };
     }
+    if (this.controllers) return value === 'rom-bios' ? { data: mem.osRom, baseAddr: mem.osBase } : null;
     // OS image base is $D800 (400/800) or $C000 (XL).
     const fp = 0xD800 - mem.osBase;
     switch (value) {
@@ -1902,7 +1979,8 @@ export class AtariMachine extends BaseMachine implements Machine {
     };
   }
 
-  /** Whose measured video levels the palette uses. */
+  /** Whose measured video levels the palette uses. (The 5200's have not been
+   *  measured; it draws with the 800's.) */
   private get videoBoard(): AtariVideoBoard {
     if (this.memory.xl) return 'xl';
     return this.model === 'atari400' ? '400' : '800';
@@ -1910,6 +1988,11 @@ export class AtariMachine extends BaseMachine implements Machine {
 
   /** The 400's membrane keyboard has no Help/Inv/F keys. */
   get is400(): boolean { return atariIs400(this.model); }
+}
+
+/** The same for the 5200's three chip windows. */
+function atari5200IoLabel(addr: number): string {
+  return addr < 0xD000 ? 'GTIA' : addr < 0xE000 ? 'ANTIC' : 'POKEY';
 }
 
 /** Portio-trace names for the Atari's $D0xx-$D7xx hardware pages. */

@@ -2,8 +2,9 @@
  * C64 tape formats: the raw .tap ("C64-TAPE-RAW") and the .t64 archive.
  *
  * Expectations follow the format definitions: .tap pulse bytes are units of
- * 8 cycles; a zero byte in version 0 is an overflow (taken as 256 units) and
- * in version 1 is followed by the exact length in cycles as 24 bits LE. The
+ * 8 cycles; a zero byte in version 0 is an overflow of unsaid length (about
+ * 20,000 cycles, measured against version 1 dumps of the same tapes) and in
+ * version 1 is followed by the exact length in cycles as 24 bits LE. The
  * KERNAL writes each byte as a long-medium marker then eight data bits and
  * an odd parity bit, LSB first (0 = short-medium, 1 = medium-short), and a
  * block opens with the countdown $89..$81 (a header's payload being 192
@@ -55,9 +56,18 @@ describe('C64 .tap', () => {
     expect(isC64Tap(new Uint8Array(20))).toBe(false);
   });
 
-  it('reads a version-0 zero as an overflow of 256 units', () => {
+  it('reads a version-0 zero as 20,000 cycles', () => {
     const { pulses } = readC64TapPulses(tapFile(0, [0x30, 0x00, 0x42]));
-    expect(Array.from(pulses)).toEqual([0x30 * 8, 2048, 0x42 * 8]);
+    expect(Array.from(pulses)).toEqual([0x30 * 8, 20_000, 0x42 * 8]);
+  });
+
+  it('reads a run of version-0 zeros as one silence', () => {
+    // Shoot Out's 193 zeros are one 4,400,000-cycle pulse in its version 1
+    // dump: a silence has no edges for a loader to see.
+    const body = [0x30, ...new Array<number>(200).fill(0), 0x42, 0x00, 0x30];
+    const { pulses } = readC64TapPulses(tapFile(0, body));
+    expect(Array.from(pulses)).toEqual([0x30 * 8, 4_000_000, 0x42 * 8, 20_000, 0x30 * 8]);
+    expect(parseC64Tap(tapFile(0, body)).blocks.length).toBe(3);
   });
 
   it('reads a version-1 zero as an exact 24-bit cycle count', () => {

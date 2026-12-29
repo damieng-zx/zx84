@@ -32,26 +32,22 @@
  * writes and to the end of the frame. The VIC never holds the CPU.
  */
 
-import { M6502 } from '@/cores/m6502.ts';
+import type { HardwareColors } from '@/display/recolor.ts';
 import { M6522 } from '@/cores/m6522.ts';
-import { Audio } from '@/audio.ts';
-import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
-import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
+import type { BeamInfo } from '@/debug/beam-log.ts';
 import { accessTime } from '@/debug/m6502/bus-cycles.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
 import type { C64Program } from '@/media/tape/t64.ts';
-import { CbmDatasette } from '@/machines/shared/cbm/datasette.ts';
-import type { TapeDeck } from '@/media/tape/tap.ts';
-import type { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
-import { normalizeDriveModels, type CbmDriveUnit } from '@/machines/shared/cbm/drive/drive-unit.ts';
-import { CbmSerialBus } from '@/machines/shared/cbm/serial-bus.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
-  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
+  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
+import { CbmMachineBase } from '@/machines/shared/cbm/cbm-machine.ts';
+import { VIC20_BASIC } from '@/machines/shared/cbm/program-start.ts';
+import { IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
+import { splitBasicKernalChars } from '@/machines/shared/cbm/system-rom.ts';
 import { readVic20Expansion, vic20BasicStart } from './options.ts';
 import type { Vic20Model } from './models.ts';
 import { Vic20Memory, type Vic20RamExpansion } from './memory.ts';
@@ -64,29 +60,14 @@ import { createVic20Services, type Vic20Services } from './services/index.ts';
 import { vic20ScreenText } from './screen-text.ts';
 import { vic20OcrGrid } from '@/ocr/vic20.ts';
 import type { C64OcrResult } from '@/ocr/c64.ts';
-import { VIC20_PALETTE } from './palette.ts';
+import { vic20Palette } from './palette.ts';
 import { loadCartridge, saveCartridge, type Vic20Cartridge } from './cartridge.ts';
-import {
-  VIC20_BASIC_SIZE, VIC20_CHARGEN_SIZE, VIC20_KERNAL_SIZE, VIC20_PIXEL_DOUBLE, vic20Screen,
-  vic20Timing, type Vic20Timing,
-} from './constants.ts';
+import { VIC20_PIXEL_DOUBLE, vic20Screen, vic20Timing, type Vic20Timing } from './constants.ts';
 
 /** Joystick directions as port bits (active low on the pins): up, down, left
  *  and fire on VIA 1 port A, right on VIA 2 port B. */
 const JOY_VIA1: Readonly<Record<string, number>> = { up: 0x04, down: 0x08, left: 0x10, fire: 0x20 };
 const JOY_RIGHT = 0x80;
-
-/** BASIC's pointers, set when a program is loaded at the start of BASIC, and
- *  the KERNAL's keyboard buffer (the same places as on the C64). */
-const TXTTAB = 0x2B;
-const VARTAB = 0x2D;
-const ARYTAB = 0x2F;
-const STREND = 0x31;
-const KEYBUF = 0x0277;
-const KEYBUF_COUNT = 0xC6;
-/** Frames after a reset by which BASIC is ready whatever the ROMs (the real
- *  KERNAL gets there in under two seconds). */
-const BOOT_FRAMES = 300;
 
 /** The VIA's CA2/CB2 is an output held high (PCR mode 7) — through the
  *  inverter, its serial line is pulled low. */
@@ -97,55 +78,23 @@ function cb2High(via: M6522): boolean { return ((via.pcr >> 5) & 7) === 7; }
 function drivenA(via: M6522): number { return ((via.ora & via.ddra) | (~via.ddra & 0xFF)) & 0xFF; }
 function drivenB(via: M6522): number { return ((via.orb & via.ddrb) | (~via.ddrb & 0xFF)) & 0xFF; }
 
-export class Vic20Machine extends M6502MachineBase implements Machine {
+export class Vic20Machine extends CbmMachineBase<Vic20Timing, Vic20Cartridge> implements Machine {
   readonly kind: MachineKind = 'vic20';
-  readonly model: Vic20Model;
-  host: MachineHost | null = null;
   readonly services: Vic20Services;
 
-  readonly cpu = new M6502();
   readonly memory = new Vic20Memory();
-  readonly timing: Vic20Timing;
   readonly vic: Vic;
   /** The VIC's voices, run from its registers. */
   readonly sound: VicSound;
   readonly via1 = new M6522();
   readonly via2 = new M6522();
   readonly keyboard = new Vic20Keyboard();
-  /** The serial bus and the disk drives on it; the VIC-20's side of it is
-   *  `serialOut` (bits ATN 1, CLK 2, DATA 4, as the bus counts them). */
-  readonly iec = new CbmSerialBus(() => this.serialOut);
-  /** The disk drives on the serial bus, device 8 first; none while unplugged. */
-  get drives(): readonly CbmDriveUnit[] { return this.iec.drives; }
-  /** A state without its disks (the browser-refresh copy) was restored: the
-   *  shell then puts the persisted disk back, which must not look like a disk
-   *  change to the drive. Cleared by any reset. */
-  refreshResumed = false;
-  /** The Datasette's tape, played through the shared pulse deck. */
-  get tape(): TapeDeck { return this.datasette.tape; }
-  /** Edges of the cassette write line since the last reset (what SAVE wrote). */
-  get tapeRecorder(): PulseRecorder { return this.datasette.recorder; }
-
-  /** The shared Commodore Datasette: the deck and the whole transport state
-   *  machine. This board supplies the cassette lines and the counters. */
-  readonly datasette: CbmDatasette;
-
-  readonly mixer: AudioMixer;
-  readonly audio = new Audio();
-  display: IScreenRenderer | null;
-  private readonly _pixels: Uint8Array;
+  readonly pixels: Uint8Array;
   protected get audioChip(): VicSound { return this.sound; }
 
-  readonly activity = { kbdReads: 0, joyReads: 0, soundWrites: 0, tapeEdges: 0 };
-
-  // Tape transport: the shared Commodore Datasette (above) owns the deck and
-  // the transport state machine; this board supplies the lines and counters.
-  /** This frame's reads of the PLAY sense line and of VIA 2's flags, taken
-   *  by the datasette at each frame's end (for auto-play and turbo). */
-  private senseReads = 0;
-  private ifrReads = 0;
-
-  get tapeTurboActive(): boolean { return this.datasette.turboActive; }
+  protected readonly basicLayout = VIC20_BASIC;
+  /** (The real KERNAL gets there in under two seconds.) */
+  protected readonly bootFrames = 300;
 
   /** Joystick directions held: `up`/`down`/`left`/`fire` bits for VIA 1 and
    *  the right bit for VIA 2, active high here. */
@@ -161,46 +110,11 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
   /** The cycle the VIAs have been brought up to. */
   private viaT = 0;
 
-  /** A program waiting for BASIC to be ready before it is put in memory. */
-  private pendingProgram: { prog: C64Program; run: boolean } | null = null;
-  private framesSinceReset = 0;
-
-  // The instruction in progress, for timing its register accesses.
-  private insnStart = 0;
-  private insnOp = -1;
-
-  constructor(model: Vic20Model, display: IScreenRenderer | null = null, ntsc = false) {
-    super();
-    this.model = model;
-    this.display = display;
-    this.timing = vic20Timing(ntsc);
-    this.mixer = new AudioMixer(this.timing.clockHz);
-    this.mixer.beeperGain = 1;
-    this.mixer.psgGain = 1;
+  constructor(readonly model: Vic20Model, display: IScreenRenderer | null = null, ntsc = false) {
+    super(display, vic20Timing(ntsc));
     this.vic = new Vic(this.memory, this.timing);
     this.sound = new VicSound(this.vic.regs, this.timing.clockHz);
-    this.datasette = new CbmDatasette({
-      motor: () => this.motorOn,
-      cassetteWrite: () => this.cassetteWrite,
-      read: (level) => {
-        this.via2.setCA1(level !== 0);
-        if (level === 0) this.activity.tapeEdges++;
-      },
-      takePolls: () => {
-        const polls = this.senseReads;
-        this.senseReads = 0;
-        return polls;
-      },
-      takeFlagReads: () => {
-        const reads = this.ifrReads;
-        this.ifrReads = 0;
-        return reads;
-      },
-      transportChanged: () => {},
-      releaseTurbo: () => { this.sound.flush(); this.mixer.reset(); },
-      pressedPlay: () => this.setStatus('PLAY pressed on the Datasette'),
-    }, this.timing.clockHz);
-    this._pixels = new Uint8Array(this.vic.pixels.buffer);
+    this.pixels = new Uint8Array(this.vic.pixels.buffer);
 
     this.cpu.onInterrupt = (vector) => this.noteInterrupt(this.cpu.pc, vector === 0xFFFA);
     this.cpu.read = (addr) => {
@@ -232,9 +146,10 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     this.viaT = t;
   }
 
-  /** The serial lines the VIC-20 pulls low itself, as bits (ATN 1, CLK 2, DATA 4). */
   get serialOut(): number {
-    return ((drivenA(this.via1) & 0x80) !== 0 ? 1 : 0) | (ca2High(this.via2) ? 2 : 0) | (cb2High(this.via2) ? 4 : 0);
+    return ((drivenA(this.via1) & 0x80) !== 0 ? IEC_ATN : 0)
+      | (ca2High(this.via2) ? IEC_CLK : 0)
+      | (cb2High(this.via2) ? IEC_DATA : 0);
   }
 
   /** Set the VIA port inputs to what the keyboard, joystick and serial bus
@@ -245,8 +160,8 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     // sense (low while a button is down), ATN out reads as driven.
     const out = this.serialOut;
     let a1 = this.tapeSense ? 0xBF : 0xFF;
-    if ((out & 2) !== 0 || this.iec.clkLow) a1 &= ~0x01;
-    if ((out & 4) !== 0 || this.iec.dataLow) a1 &= ~0x02;
+    if ((out & IEC_CLK) !== 0 || this.iec.clkLow) a1 &= ~0x01;
+    if ((out & IEC_DATA) !== 0 || this.iec.dataLow) a1 &= ~0x02;
     a1 &= ~(this.joyVia1 | ((this.paddleButtons & 1) !== 0 ? JOY_VIA1.left : 0));
     via1.portAInput = a1;
     via1.portBInput = 0xFF;
@@ -284,7 +199,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
       }
       if (sel2) {
         if (reg === 1 || reg === 15) { this.activity.kbdReads++; this.keyboard.reads++; }
-        if (reg === 13) this.ifrReads++;
+        if (reg === 13) this.flagReads++;
         v &= via2.read(reg);
       }
       this.updateInterrupts();
@@ -307,11 +222,11 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
       // ATN is VIA 1's PA7 (ORA, DDRA); CLK and DATA out VIA 2's CA2 and CB2 (PCR).
       const bus = this.iec.fitted && ((addr & 0x10) !== 0 && (reg === 1 || reg === 3 || reg === 15)
         || (addr & 0x20) !== 0 && reg === 12);
-      if (bus) this.syncDrives(t);
+      if (bus) { this.syncDrives(t); this.iecWrites++; }
       if (addr & 0x10) via1.write(reg, value);
       if (addr & 0x20) via2.write(reg, value);
       if (bus) this.iec.update();
-      this.cassettePortsChanged(t);
+      this.datasette.portsChanged(t);
       this.updateInterrupts();
     };
 
@@ -325,39 +240,13 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     };
   }
 
-  // ── Disk drives ──────────────────────────────────────────────────────────
-
-  /** Bring the drives up to the VIC-20's cycle `t`. */
-  private syncDrives(t: number): void {
-    if (this.iec.fitted) this.iec.syncTo(t, this.timing.clockHz);
-  }
-
   // ── Datasette ────────────────────────────────────────────────────────────
 
   /** The motor runs while VIA 1 holds CA2 low (PCR mode 6). */
   get motorOn(): boolean { return ((this.via1.pcr >> 1) & 7) === 6; }
   /** The cassette write line: VIA 2 PB3 as driven. */
   get cassetteWrite(): boolean { return (drivenB(this.via2) & 0x08) !== 0; }
-
-  /** A button is down on the deck. A mounted tape has PLAY down until the
-   *  user stops it; an empty deck stands for a blank cassette with RECORD and
-   *  PLAY down, so SAVE goes straight to the recorder. */
-  get tapeSense(): boolean { return !this.tape.loaded || this.tape.playing; }
-
-  /** A VIA was written at cycle `t`: follow the motor and the write line. */
-  private cassettePortsChanged(t: number): void {
-    this.datasette.portsChanged(t);
-  }
-
-  /** The tape was mounted, ejected, played or stopped: PLAY follows it, and
-   *  the deck runs only while the motor is on. */
-  tapeTransportChanged(): void {
-    this.datasette.transportChanged(this.cpu.tStates);
-  }
-
-  /** Mounting a tape leaves PLAY up; it goes down by itself the first time
-   *  software sits waiting for it (PRESS PLAY ON TAPE). */
-  armAutoPlay(): void { this.datasette.armAutoPlay(); }
+  protected override tapeLevel(level: 0 | 1): void { this.via2.setCA1(level !== 0); }
 
   /** Raise or drop the interrupt lines from the VIAs. */
   private updateInterrupts(): void {
@@ -371,20 +260,13 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
   // ── Machine SPI ──────────────────────────────────────────────────────────
 
   get descriptor(): MachineDescriptor { return vic20Descriptor(this.model, this.timing.ntsc ? 'us' : 'uk'); }
-  get pixels(): Uint8Array { return this._pixels; }
+  get hardwareColors(): HardwareColors | undefined { return this.vic.palette; }
   get frameWidth(): number { return this.vic.width; }
   get frameHeight(): number { return this.vic.height; }
-  get tStatesPerFrame(): number { return this.timing.cyclesPerFrame; }
-  get cpuClockHz(): number { return this.timing.clockHz; }
-  protected override get frameHz(): number { return this.timing.clockHz / this.timing.cyclesPerFrame; }
 
-  attachHost(host: MachineHost): void { this.host = host; }
-
-  applySettings(view: SettingsView): void {
-    this.audio.setVolume(view.get('volume', 70) / 100);
-    this.datasette.tapeTurbo = view.get('tape-turbo-load', true);
-    this.datasette.tapeSoundEnabled = view.get('tape-sound', true);
-    this.drives.forEach((d, i) => { d.writeProtected = view.get('write-protect-' + 'abcd'[i], false); });
+  override applySettings(view: SettingsView): void {
+    super.applySettings(view);
+    this.vic.palette = vic20Palette(view);
   }
 
   /** The border is fully rendered; the setting crops it: Normal shows it
@@ -401,23 +283,11 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     this.display?.setViewport(cropX, cropY, s.width - cropX - cropR, s.height - cropY - cropB);
   }
 
-  /**
-   * Install the system ROM: BASIC, KERNAL and the character ROM at an 8K
-   * stride, as the ROM host serves them (20K). An 8K image on its own
-   * replaces just the KERNAL, and 16K is BASIC and KERNAL.
-   */
+  /** Install the system ROM: BASIC, KERNAL and the character ROM end to end,
+   *  as the ROM host serves them, or just a KERNAL. */
   loadROM(data: Uint8Array): void {
-    if (data.length === VIC20_KERNAL_SIZE) {
-      this.memory.loadRoms(null, data, null);
-    } else {
-      const kernalAt = VIC20_BASIC_SIZE;
-      const charAt = kernalAt + VIC20_KERNAL_SIZE;
-      this.memory.loadRoms(
-        data.subarray(0, VIC20_BASIC_SIZE),
-        data.length >= charAt ? data.subarray(kernalAt, charAt) : null,
-        data.length >= charAt + VIC20_CHARGEN_SIZE ? data.subarray(charAt, charAt + VIC20_CHARGEN_SIZE) : null,
-      );
-    }
+    const { basic, kernal, chars } = splitBasicKernalChars(data);
+    this.memory.loadRoms(basic, kernal, chars);
     this.setStatus(`VIC-20 ROMs loaded (${data.length} bytes)`);
   }
 
@@ -427,84 +297,35 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     this.memory.setExpansion(exp);
   }
 
-  // ── Cartridge ────────────────────────────────────────────────────────────
+  /** The expansion RAM is fitted with the power off, as the drives are. */
+  override prepare(view: SettingsView): AuxRomRequest[] {
+    this.setRamExpansion(readVic20Expansion(view));
+    return super.prepare(view);
+  }
 
   /** The cartridge on the expansion port, or null. */
   get cartridge(): Vic20Cartridge | null { return this.memory.cart; }
-  /** The file the cartridge came from, for the ROM pane ('' when it came
-   *  with a snapshot). */
-  cartridgeFile = '';
 
-  /** Change what is on the expansion port the way a person must: with the
-   *  power off, so the machine starts over with it (and the KERNAL finds a
-   *  cartridge's autostart signature). */
-  private swapCartridge(change: () => void): void {
-    const wasActive = this.running || this.starting;
-    this.stop();
-    change();
-    this.reset();
-    if (wasActive) void this.start();
+  /** Fit a cartridge (null takes it off). */
+  setCartridge(cart: Vic20Cartridge | null): void {
+    this.memory.setCartridge(cart);
+    if (cart === null) this.cartridgeFile = '';
   }
 
-  /** Plug a cartridge in and start over with it. */
-  mountCartridge(cart: Vic20Cartridge, file: string): void {
-    this.swapCartridge(() => { this.memory.setCartridge(cart); this.cartridgeFile = file; });
-    this.setStatus(`Cartridge: ${file || cart.name}`);
-  }
-
-  /** Take the cartridge out and start over without it. */
-  ejectCartridge(): void {
-    this.swapCartridge(() => { this.memory.setCartridge(null); this.cartridgeFile = ''; });
-    this.setStatus('Cartridge ejected');
-  }
-
-  /** Fit the expansion RAM and the disk drives the Hardware pane and the
-   *  Drives pane ask for, and list the DOS ROMs the drives need (the same
-   *  files, and the same cache, as the C64's). */
-  prepare(view: SettingsView): AuxRomRequest[] {
-    this.setRamExpansion(readVic20Expansion(view));
-    const models = normalizeDriveModels(view.get<unknown>('drive-models:vic20', null));
-    this.iec.driveModels = models;
-    if (!view.get('vic20-drive', true)) {
-      this.iec.unplug();
-      return [];
-    }
-    this.iec.fitDrives(models);
-    return this.iec.romRequests('c64-dos');
-  }
-
-  reset(): void {
-    this.stop();
-    this.resetHardware();
-    this.resetFrameCount();
-    this.setStatus('Reset');
-  }
-
-  private resetHardware(): void {
+  protected resetHardware(): void {
     this.memory.reset();
     this.vic.reset();
     this.via1.reset();
     this.via2.reset();
     this.keyboard.reset();
-    this.joyVia1 = 0;
-    this.joyRight = false;
+    this.releaseJoysticks();
     this.cpu.reset();
     this.sound.reset();
-    this.sound.now = this.cpu.tStates;
+    this.sound.syncClocks(this.cpu.tStates);
     this.viaT = this.cpu.tStates;
     this.nmiLevel = false;
-    this.midFrame = false;
-    this.framesSinceReset = 0;
-    this.pendingProgram = null;
-    this.datasette.reset(this.cpu.tStates);
-    this.senseReads = this.ifrReads = 0;
-    this.iec.reset();
-    this.refreshResumed = false;
-    this.clearInterrupts();
+    this.resetShared();
     this.updatePins();
-    this.mixer.reset();
-    this.audio.reset();
-    this.needsDisplay = true;
   }
 
   // ── Programs (.prg / .t64) ───────────────────────────────────────────────
@@ -514,48 +335,12 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
    *  alone, else $1001. */
   get basicStart(): number { return vic20BasicStart(this.memory.expansion); }
 
-  /**
-   * Start a program the way LOAD and RUN would on a freshly switched-on
-   * VIC-20: the machine is reset and the program goes into memory once BASIC
-   * is at READY. A program at the start of BASIC gets BASIC's pointers set
-   * and, with `run`, RUN typed for it. Bytes that fall where no RAM is fitted
-   * are dropped, as the bus would drop them. Safe while running: it only
-   * touches the hardware between frames.
-   */
-  injectProgram(prog: C64Program, run: boolean): void {
-    this.resetHardware();
-    this.pendingProgram = { prog, run };
-  }
-
-  private basicReady(): boolean {
-    if (this.framesSinceReset >= BOOT_FRAMES) return true;
-    return this.framesSinceReset >= 10 && /(^|\n)READY\./.test(vic20ScreenText(this.memory, this.vic));
-  }
-
-  private applyPendingProgram(): void {
-    const pending = this.pendingProgram;
-    if (!pending) return;
-    this.pendingProgram = null;
-    const { prog, run } = pending;
+  /** Bytes that fall where no RAM is fitted are dropped, as the bus would drop
+   *  them. */
+  protected override storeProgram(prog: C64Program, end: number): void {
     const mem = this.memory;
-    const end = Math.min(0x10000, prog.start + prog.data.length);
     for (let a = prog.start; a < end; a++) {
       if (mem.isRam(a)) mem.ram[a] = prog.data[a - prog.start];
-    }
-    const ram = mem.ram;
-    if (prog.start === (ram[TXTTAB] | (ram[TXTTAB + 1] << 8))) {
-      for (const ptr of [VARTAB, ARYTAB, STREND]) {
-        ram[ptr] = end & 0xFF;
-        ram[ptr + 1] = end >> 8;
-      }
-      if (run) {
-        const keys = [0x52, 0x55, 0x4E, 0x0D];   // R U N <return>
-        ram.set(keys, KEYBUF);
-        ram[KEYBUF_COUNT] = keys.length;
-      }
-      this.setStatus(`Loaded "${prog.name}"${run ? ' — RUN' : ''}`);
-    } else {
-      this.setStatus(`Loaded "${prog.name}" at $${prog.start.toString(16).toUpperCase()} — start it with SYS`);
     }
   }
 
@@ -600,22 +385,15 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
 
   // ── Frame ────────────────────────────────────────────────────────────────
 
-  protected framePixels(): Uint8Array { return this._pixels; }
-  protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
-
   protected runFrame(): void {
-    const skipAudio = this.speedMultiplier !== 1 || this.datasette.turboActive;
+    const skipAudio = this.audioSkipped;
     if (this.sound.audible === skipAudio) {
       // Turbo on or off: what was queued no longer lines up with the mixer.
       this.sound.audible = !skipAudio;
       this.sound.flush();
     }
     if (!this.openFrame(this.timing.cyclesPerFrame)) {
-      this.activity.kbdReads = 0;
-      this.activity.joyReads = 0;
-      this.activity.soundWrites = 0;
-      this.activity.tapeEdges = 0;
-      this.keyboard.reads = 0;
+      this.clearActivity();
       this.vic.beginFrame(this.frameStartT);
     }
     this.memWatchHit = null;
@@ -652,16 +430,11 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     }
     this.vic.drawTo(endT);
     this.syncDrives(cpu.tStates);
-    this.framesSinceReset++;
-    if (this.pendingProgram && this.basicReady()) this.applyPendingProgram();
-    this.datasette.checkAutoPlay(cpu.tStates);
-    this.datasette.updateTurbo(false);
-    this.needsDisplay = true;
+    this.finishFrame();
   }
 
   // ── Beam / debug ─────────────────────────────────────────────────────────
 
-  beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: this.timing.cyclesPerLine,
@@ -676,10 +449,6 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
   }
 
   protected override tracer = new M6502Trace(this, { io: [[0x9000, 0x93FF]], ioLabel: vic20IoLabel });
-
-  ramExportBytes(): { data: Uint8Array; filename: string } {
-    return { data: this.memory.ram.slice(), filename: `${this.model}-ram-64k.bin` };
-  }
 
   resolveMemoryRegion(value: string): { data: Uint8Array; baseAddr: number } | null {
     switch (value) {
@@ -705,7 +474,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     return vic20OcrGrid({
       regs: this.vic.regs,
       chargen: mem.chargen,
-      palette: VIC20_PALETTE,
+      palette: this.vic.palette,
       vicRead: a => mem.vicRead(a),
       colour: a => mem.vicColour(a),
     });
@@ -734,7 +503,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
       if (!mask[i]) continue;
       const left = field.x + (i % cols) * 8 * VIC20_PIXEL_DOUBLE;
       const top = field.y + Math.floor(i / cols) * 8;
-      const colour = VIC20_PALETTE[paper[i] & 0x0F];
+      const colour = this.vic.palette[paper[i] & 0x0F];
       for (let y = Math.max(0, top); y < Math.min(h, top + 8); y++) {
         const x0 = Math.max(0, left), x1 = Math.min(w, left + 8 * VIC20_PIXEL_DOUBLE);
         if (x1 > x0) px.fill(colour, y * w + x0, y * w + x1);
@@ -769,7 +538,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     w.section('CART', () => saveCartridge(w, this.memory.cart));
     w.section('CPU ', () => this.cpu.saveState(w));
     w.section('MACH', () => {
-      w.f64(this.frameStartT); w.f64(this.frameEndT); w.f64(this.frameNumber);
+      this.saveFrameClock(w);
       w.bool(this.nmiLevel);
     });
     w.section('MEM ', () => this.memory.saveState(w));
@@ -783,13 +552,10 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
   loadState(r: StateReader): void {
     {
       const s = r.section('CONF');
-      const ntsc = s.bool();
+      this.checkTv(s.bool(), 'VIC-20');
       const exp: Vic20RamExpansion = {
         ram123: s.bool(), blk1: s.bool(), blk2: s.bool(), blk3: s.bool(), blk5: s.bool(),
       };
-      if (ntsc !== this.timing.ntsc) {
-        throw new Error(`This is a ${ntsc ? 'NTSC' : 'PAL'} snapshot: choose the ${ntsc ? 'NTSC' : 'PAL'} VIC-20 first`);
-      }
       const have = this.memory.expansion;
       const same = exp.ram123 === have.ram123 && exp.blk1 === have.blk1 && exp.blk2 === have.blk2
         && exp.blk3 === have.blk3 && exp.blk5 === have.blk5;
@@ -807,7 +573,7 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     this.cpu.loadState(r.section('CPU '));
     {
       const s = r.section('MACH');
-      this.frameStartT = s.f64(); this.frameEndT = s.f64(); this.frameNumber = s.f64();
+      this.loadFrameClock(s);
       this.nmiLevel = s.bool();
     }
     this.memory.loadState(r.section('MEM '));
@@ -818,20 +584,10 @@ export class Vic20Machine extends M6502MachineBase implements Machine {
     // One DRVM, DRV and MEDA section for each drive, device 8 first.
     const withMedia = this.iec.loadState(r);
     this.viaT = this.cpu.tStates;
-    this.midFrame = false;
-    this.pendingProgram = null;
-    this.framesSinceReset = BOOT_FRAMES;
-    this.refreshResumed = !withMedia;
-    this.datasette.resync(this.cpu.tStates);
-    this.clearInterrupts();
-    this.keyboard.reset();
-    this.joyVia1 = 0;
-    this.joyRight = false;
     // The VIAs' pin inputs come back with their state; the next access
     // recomputes them. The VIC starts drawing at the next frame.
-    this.audio.reset();
-    this.mixer.reset();
-    this.needsDisplay = true;
+    this.settleLoaded(withMedia);
+    this.releaseJoysticks();
   }
 }
 

@@ -36,6 +36,8 @@ export class IOActivity {
   mouseReads = 0;
   /** Number of SpecDrum DAC writes this frame */
   specdrumWrites = 0;
+  /** Number of SAA1099 card writes this frame */
+  saaWrites = 0;
 
   reset(): void {
     this.ulaReads = 0;
@@ -50,5 +52,6 @@ export class IOActivity {
     this.attrWrites = 0;
     this.mouseReads = 0;
     this.specdrumWrites = 0;
+    this.saaWrites = 0;
   }
 }

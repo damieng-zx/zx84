@@ -3,8 +3,8 @@
  * loop: the 800 (BASIC cartridge) and each XL (built-in BASIC, or the
  * cartridge on the 1200XL).
  *
- * Needs Atari's own OS and BASIC images, which are not redistributable and
- * which the emulator does not ship (it runs AltirraOS; see altirra-boot.test.ts).
+ * Needs Atari's own OS and BASIC images, which are not in the tree
+ * (firmware.test.ts boots every model on both firmware sets).
  * They are looked up in ATARI_ROM_DIR, else mcp/.cache/, as atariosb.rom,
  * atari800xl.rom, ataribas.rom, ... The XL images are also found under their common dump names
  * (REV01.ROM = 600XL, REV02.ROM = 800XL, REV10.ROM = 1200XL). Each case is
@@ -38,6 +38,8 @@ const OS_NAMES: Record<AtariModel, readonly string[]> = {
   atari65xe: ['atari800xl.rom', 'REV02.ROM'],
   atari800xe: ['atari800xl.rom', 'REV02.ROM'],
   atari130xe: ['atari800xl.rom', 'REV02.ROM'],
+  // The console takes no part in these: it has no OS or BASIC.
+  atari5200: [],
 };
 function osPath(model: AtariModel): string | null {
   for (const n of OS_NAMES[model]) {

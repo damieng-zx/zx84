@@ -31,6 +31,10 @@ export interface Z80DebugHost {
   /** Execute one instruction inside the machine's frame loop (chips clocked,
    *  the master clock charged), when it has one. */
   stepInstruction?(): void;
+  /** UI HALT stepping for boards that can wait for a real interrupt source. */
+  stepHalted?(): void;
+  /** Name the next step when it will not execute the opcode at PC. */
+  stepEvent?(): string | null;
   startTrace(mode?: string): void;
   stopTrace(): string;
   traceSession(): MachineTraceMode | null;
@@ -54,12 +58,16 @@ export function z80Cpu(m: Machine): Z80 | null {
   return m.descriptor.cpuFamily === 'z80' ? (m as Z80DebugTarget).cpu : null;
 }
 
-/** When the CPU is halted with interrupts enabled, fire the frame interrupt so
- *  a step lands on the handler's first instruction instead of spinning on the
- *  HALT (the maskable interrupt is normally raised only at the frame boundary).
- *  Returns false when parked in a DI HALT — the caller falls back to a step. */
-function wakeHaltedIntoInterrupt(cpu: Z80): boolean {
-  if (cpu.halted && cpu.iff1 && !cpu.eiDelay) {
+/** A board with timed interrupt sources can advance to the actual wake-up.
+ *  Other boards keep the immediate interrupt shortcut for an enabled HALT. */
+function wakeHaltedIntoInterrupt(host: Z80DebugHost): boolean {
+  const { cpu } = host;
+  if (!cpu.halted) return false;
+  if (host.stepHalted) {
+    host.stepHalted();
+    return true;
+  }
+  if (cpu.iff1 && !cpu.eiDelay) {
     cpu.interrupt();
     return true;
   }
@@ -217,7 +225,7 @@ export class Z80DebugService implements DebugService {
 
   /** UI step-into: wake a halted CPU into the interrupt handler first. */
   stepInto(): void {
-    if (!wakeHaltedIntoInterrupt(this.m.cpu)) this.step1();
+    if (!wakeHaltedIntoInterrupt(this.m)) this.step1();
   }
 
   /**
@@ -228,7 +236,7 @@ export class Z80DebugService implements DebugService {
    */
   stepOver(): void {
     const cpu = this.m.cpu;
-    if (wakeHaltedIntoInterrupt(cpu)) return;
+    if (wakeHaltedIntoInterrupt(this.m)) return;
     const op = this.m.memory.readByte(cpu.pc);
 
     // Block repeats: ED B0..B3 / ED B8..BB — `1011 0xxx` ignoring bit 3.
@@ -322,7 +330,7 @@ export class Z80DebugService implements DebugService {
   /** `PC  mnemonic  A=.. F=.. BC=.. DE=.. HL=.. SP=..  T=..` (one traced step). */
   stepLine(): string {
     const cpu = this.m.cpu;
-    const mnem = this.disasm(cpu.pc, 1)[0].text.padEnd(20);
+    const mnem = (this.m.stepEvent?.() ?? this.disasm(cpu.pc, 1)[0].text).padEnd(20);
     return (
       `${hex16(cpu.pc)}  ${mnem}` +
       `A=${hex8(cpu.a)} F=${hex8(cpu.f)} ` +

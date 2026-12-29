@@ -37,6 +37,7 @@ export const PAIRS: readonly ImagePair[] = [
   { sheet: 'msx', screen: 'The Toshiba HX-10 at the MSX BASIC boot screen', keyboard: 'The Toshiba HX-10 keyboard' },
   { sheet: 'memotech-mtx', screen: 'The MTX512 at the READY prompt', keyboard: 'The MTX512 keyboard, with its cursor keypad' },
   { sheet: 'camputers-lynx', screen: 'The Lynx 48K at its prompt', keyboard: 'The Lynx 48K keyboard, with its numeric keypad' },
+  { sheet: 'sam-coupe', screen: 'SAM Coupé colour bars and 512K startup message', keyboard: null },
   { sheet: 'jupiter-ace', screen: 'The Ace at power-on: it clears to paper white and waits at the FORTH prompt for input', keyboard: 'The Jupiter Ace keyboard, with its FORTH word legends' },
   { sheet: 'enterprise', screen: 'The Enterprise 128 showing its animated EXOS copyright screen', keyboard: null },
   { sheet: 'acorn-system', screen: 'The Acorn System 5 at the Acorn DOS prompt', keyboard: 'The ASCII keyboard deck the System machines used' },

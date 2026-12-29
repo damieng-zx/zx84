@@ -71,7 +71,7 @@ function boot(unlocked: boolean): CpcMachine {
   if (unlocked) {
     const asic = m.gateArray as Asic;
     asic.locked = false;
-    asic.interruptSl = 100;    // a Plus programmable raster interrupt
+    asic.rasterInterruptLine = 100;    // a Plus programmable raster interrupt
   }
   return m;
 }

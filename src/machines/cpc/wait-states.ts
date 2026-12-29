@@ -15,13 +15,15 @@ import type { Z80 } from '@/cores/z80.ts';
  *   interrupt acknowledge      2nd auto-TW (4th)    2
  *
  * (phase = T-state mod 4, with 0 = the clock whose T2 lands on the one READY
- * clock of the µs). A cycle that would start off-phase is held in wait states
+ * clock of the µs; the sample points are in the Z80 CPU User Manual, UM008005,
+ * pages 11, 14 and 17). A cycle that would start off-phase is held in wait states
  * until it lines up; internal (non-bus) cycles are never stretched. Applying
  * this to the Z80's per-cycle breakdown reproduces the published CPC "NOP"
  * timing table for every instruction — e.g. PUSH rr 11T → 4µs (5T M1 then two
  * aligned writes), EX (SP),HL 19T → 6µs, OUT (C),r 12T → 4µs, CPI 16T → 4µs,
- * IM 1 acknowledge 13T → 5µs (4µs after an instruction ending in internal
- * cycles, Caprice32's `iWSAdjust`).
+ * IM 1 acknowledge 13T → 5µs (4µs after an instruction that leaves two or three
+ * T-states of its last µs, such as INC rr: the acknowledge samples /WAIT late
+ * enough to start in them).
  *
  * The same rule is used by MAME (`amstrad_cpc_mem_r/w` round each access up
  * to a 4-cycle boundary) and floooh's chips (`am40010_tick` READY = 3 of 4).

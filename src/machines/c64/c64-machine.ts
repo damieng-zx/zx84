@@ -21,203 +21,41 @@
  * the motor moves it. Its read line's falling edges set CIA 1's FLAG.
  */
 
-import { M6502 } from '@/cores/m6502.ts';
-import { Mos6526 } from '@/cores/mos6526.ts';
-import { Mos6581 } from '@/cores/mos6581.ts';
-import { Audio } from '@/audio.ts';
-import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { M6502MachineBase } from '@/machines/shared/m6502-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
-import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
-import { accessTime, isReadModifyWrite } from '@/debug/m6502/bus-cycles.ts';
+import type { BeamInfo } from '@/debug/beam-log.ts';
+import { isReadModifyWrite } from '@/debug/m6502/bus-cycles.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
-import type { TapeDeck } from '@/media/tape/tap.ts';
-import type { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
-import type { C64Program } from '@/media/tape/t64.ts';
-import { CbmDatasette } from '@/machines/shared/cbm/datasette.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
-import type {
-  AuxRomRequest, BorderMode, Machine, MachineDescriptor, MachineHost, MachineKind, SettingsView,
-} from '@/machines/machine.ts';
+import type { BorderMode, Machine, MachineDescriptor, MachineKind } from '@/machines/machine.ts';
+import { C64_BASIC } from '@/machines/shared/cbm/program-start.ts';
+import { splitBasicKernalChars } from '@/machines/shared/cbm/system-rom.ts';
+import { VicIIMachineBase } from '@/machines/shared/cbm/vic-ii-machine.ts';
+import type { C64OcrResult } from '@/ocr/c64.ts';
 import type { C64Model } from './models.ts';
 import { C64Memory } from './memory.ts';
 import { C64Keyboard } from './keyboard.ts';
-import {
-  EV_SPRITE_DMA, EV_SPRITE_MCB, EV_VC, VicII,
-} from '@/cores/vic-ii.ts';
 import { c64Descriptor } from './descriptor.ts';
 import { c64Chips } from './chip-dump.ts';
 import { parseCrt, type C64Cartridge } from './cartridge.ts';
 import { createC64Services, type C64Services } from './services/index.ts';
-import { c64ScreenText } from './screen-text.ts';
-import { c64OcrGrid, type C64OcrResult } from '@/ocr/c64.ts';
-import {
-  normalizeDriveModels, type CbmDriveModel, type CbmDriveUnit,
-} from '@/machines/shared/cbm/drive/drive-unit.ts';
-import { CbmSerialBus, IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
-import { C64_PALETTE } from './palette.ts';
-import {
-  C64_ACTIVE_HEIGHT, C64_ACTIVE_WIDTH, C64_BASIC_SIZE, C64_BORDER_LEFT, C64_CHARGEN_SIZE,
-  C64_KERNAL_SIZE, C64_SCREEN_WIDTH, c64Timing, type C64Timing,
-} from './constants.ts';
-
-/** Indices into the line's events (see `lineEvents`), in the order they fall. */
-const EVT_VC = 0;
-const EVT_SPRITE_MCB = 1;
-const EVT_SPRITE_DMA = 2;
-const EVT_LINE_END = 3;
-
-/** Joystick directions as CIA port bits (active low on the port). */
-const JOY_BITS: Readonly<Record<string, number>> = {
-  up: 0x01, down: 0x02, left: 0x04, right: 0x08, fire: 0x10,
-};
+import { C64_BORDER_LEFT, C64_SCREEN_WIDTH } from './constants.ts';
 
 /** The KERNAL's wait for a key in BASIC's direct mode (901227-02 and -03):
  *  reaching it means the machine has finished starting and is at READY. */
 const KERNAL_KEY_WAIT_START = 0xE5CD;
 const KERNAL_KEY_WAIT_END = 0xE5D5;
-/** Frames after a reset by which BASIC is ready whatever the KERNAL. */
-const BOOT_FRAMES = 200;
-/** Serial bus writes in a frame that mean a file is moving (a byte is dozens). */
-const IEC_BUSY_WRITES = 8;
 
-/** BASIC's pointers set when a program is loaded at the start of BASIC. */
-const TXTTAB = 0x2B;
-const VARTAB = 0x2D;
-const ARYTAB = 0x2F;
-const STREND = 0x31;
-const KEYBUF = 0x0277;
-const KEYBUF_COUNT = 0xC6;
-const BASIC_START = 0x0801;
-
-export class C64Machine extends M6502MachineBase implements Machine {
+export class C64Machine extends VicIIMachineBase<C64Memory, C64Keyboard, C64Cartridge> implements Machine {
   readonly kind: MachineKind = 'c64';
-  readonly model: C64Model;
-  host: MachineHost | null = null;
   readonly services: C64Services;
+  readonly pixels: Uint8Array;
+  protected readonly basicLayout = C64_BASIC;
+  protected readonly bootFrames = 200;
 
-  readonly cpu = new M6502();
-  readonly memory = new C64Memory();
-  readonly vic: VicII;
-  /** PAL or NTSC: the clock, the line and frame, the visible lines. */
-  readonly timing: C64Timing;
-  readonly sid: Mos6581;
-  readonly cia1 = new Mos6526();
-  readonly cia2 = new Mos6526();
-  readonly keyboard = new C64Keyboard();
-  /** The serial bus and the disk drives on it. CIA 2 port A drives the 64's
-   *  side through inverters: ATN bit 3, CLK bit 4, DATA bit 5. */
-  readonly iec = new CbmSerialBus(() => {
-    const driven = this.cia2.drivenA;
-    return ((driven & 0x08) ? IEC_ATN : 0) | ((driven & 0x10) ? IEC_CLK : 0) | ((driven & 0x20) ? IEC_DATA : 0);
-  });
-  /** The disk drives on the serial bus, device 8 first; none while unplugged. */
-  get drives(): readonly CbmDriveUnit[] { return this.iec.drives; }
-  /** The first drive (device 8), or null when none is fitted. */
-  get drive(): CbmDriveUnit | null { return this.iec.drive; }
-  /** The drives the Drives pane has set up, one model each: what the next build fits. */
-  get driveModels(): readonly CbmDriveModel[] { return this.iec.driveModels; }
-  /** The model of the first drive in that setup. */
-  get driveModel(): CbmDriveModel { return this.iec.driveModel; }
-  /** The Datasette's tape, played through the shared pulse deck. */
-  get tape(): TapeDeck { return this.datasette.tape; }
-  /** Edges of the cassette write line since the last reset (what SAVE wrote). */
-  get tapeRecorder(): PulseRecorder { return this.datasette.recorder; }
-
-  readonly mixer: AudioMixer;
-  readonly audio = new Audio();
-  display: IScreenRenderer | null;
-  private readonly _pixels: Uint8Array;
-
-  readonly activity = { kbdReads: 0, sidWrites: 0, tapeEdges: 0, joyReads: 0 };
-
-  /** Joystick bits held (active high here), port 1 and port 2. */
-  private joy1 = 0;
-  private joy2 = 0;
-
-  /** The 1351 mouse: the control port it is plugged into (0 = none), its two
-   *  6-bit position counters (what the SID's POT lines read) and its buttons
-   *  (bit 0 left, bit 1 right). */
-  private mousePort: 0 | 1 | 2 = 0;
-  private mouseX = 0;
-  private mouseY = 0;
-  private mouseButtons = 0;
-
-  // Tape transport: the shared Commodore Datasette (above) owns the deck and
-  // the transport state machine; this board supplies the lines and counters.
-  readonly datasette: CbmDatasette;
-  /** CIA 1 interrupt-flag reads this frame (the tape-turbo signal), taken
-   *  by the datasette at each frame's end. */
-  private icrReads = 0;
-  /** Writes to the serial bus this frame: a drive sending or taking a file. */
-  private iecWrites = 0;
-
-  // NMI is edge-triggered from the wired-OR of CIA 2 and RESTORE.
-  private nmiLevel = false;
-
-  // Frame-in-progress state (carried over a stop).
-  private fLine = 0;
-  private fEvent = 0;
-  private lineLive = false;
-  /** Where the instruction last run started, for stretching it over a hold
-   *  registered at an event it had already overrun. */
-  private lastInsnStart = 0;
-  private insnStart = 0;
-  private insnOp = -1;
-  /** The instruction in progress is a read-modify-write, and the I/O
-   *  address it read (-1 for none) with the value it got. */
-  private insnRmw = false;
-  private rmwAddr = -1;
-  private rmwValue = 0;
-  private audioLastT = 0;
-
-  /** A program waiting for BASIC to be ready before it is put in memory. */
-  private pendingProgram: { prog: C64Program; run: boolean } | null = null;
-  private framesSinceReset = 0;
-
-  /** A state without its disks (the browser-refresh copy) was restored: the
-   *  shell then puts the persisted disk back, which must not look like a disk
-   *  change to the drive. Cleared by any reset. */
-  refreshResumed = false;
-
-  get tapeTurboActive(): boolean { return this.datasette.turboActive; }
-
-  /** The line cycles at which the frame loop hands over to the VIC-II, in order. */
-  private readonly lineEvents: readonly number[];
-
-  constructor(model: C64Model, display: IScreenRenderer | null = null, ntsc = false) {
-    super();
-    this.model = model;
-    this.display = display;
-    this.timing = c64Timing(ntsc);
-    this.sid = new Mos6581(this.timing.clockHz);
-    this.datasette = new CbmDatasette({
-      motor: () => this.memory.motorOn,
-      cassetteWrite: () => this.memory.cassetteWrite,
-      read: (level) => {
-        if (level === 0) { this.cia1.flag(); this.activity.tapeEdges++; }
-      },
-      takePolls: () => {
-        const polls = this.memory.portReads;
-        this.memory.portReads = 0;
-        return polls;
-      },
-      takeFlagReads: () => {
-        const reads = this.icrReads;
-        this.icrReads = 0;
-        return reads;
-      },
-      transportChanged: () => { this.memory.cassetteSense = this.tapeSense; },
-      releaseTurbo: () => { this.sid.flush(); this.mixer.reset(); },
-      pressedPlay: () => this.setStatus('PLAY pressed on the Datasette'),
-    }, this.timing.clockHz);
-    this.mixer = new AudioMixer(this.timing.clockHz);
-    this.lineEvents = [EV_VC, EV_SPRITE_MCB, EV_SPRITE_DMA, this.timing.lineEndCycle, this.timing.cyclesPerLine];
-    this.vic = new VicII(this.memory, this.timing, C64_PALETTE);
-    this._pixels = new Uint8Array(this.vic.pixels.buffer);
-    this.mixer.beeperGain = 1;
-    this.mixer.psgGain = 1;
+  constructor(readonly model: C64Model, display: IScreenRenderer | null = null, ntsc = false) {
+    super(display, ntsc, new C64Memory(), new C64Keyboard());
+    this.pixels = this.vicPixels;
 
     this.cpu.onInterrupt = (vector) => this.noteInterrupt(this.cpu.pc, vector === 0xFFFA);
     this.cpu.read = (addr) => {
@@ -235,74 +73,47 @@ export class C64Machine extends M6502MachineBase implements Machine {
 
   // ── Wiring ───────────────────────────────────────────────────────────────
 
-  /** The cycle a register access of the instruction in progress lands on. */
-  private accessT(addr: number, write: boolean): number {
-    return accessTime(this.insnStart, this.insnOp, this.insnPc, addr, write, false);
-  }
-
   private wireIo(): void {
-    const { memory, vic, sid, cia1, cia2, keyboard } = this;
+    const { memory, vic, sid, cia1, cia2 } = this;
 
-    cia1.portAIn = (driven) => {
-      const joy = this.joyBits(2);
-      if (joy !== 0) this.activity.joyReads++;
-      return driven & ~joy & keyboard.columnsFor(cia1.drivenB & ~this.joyBits(1));
-    };
-    cia1.portBIn = (driven) => {
-      this.activity.kbdReads++;
-      return driven & ~this.joyBits(1) & keyboard.rowsFor(cia1.drivenA & ~this.joyBits(2));
-    };
-    // The paddle lines of the control port CIA 1 port A bits 6-7 select
-    // (bit 6 port 1, bit 7 port 2) go to the SID; a 1351 answers on its own.
-    sid.potRead = (axis) => {
-      const sel = cia1.drivenA & 0xC0;
-      const selected = sel === 0x40 ? 1 : sel === 0x80 ? 2 : 0;
-      if (this.mousePort === 0 || selected !== this.mousePort) return 0xFF;
-      return ((axis === 0 ? this.mouseX : this.mouseY) & 0x3F) << 1;
-    };
-    // CIA 2 port A: VIC bank (bits 0-1), serial bus outputs through
-    // inverters (ATN 3, CLK 4, DATA 5) and inputs (CLK 6, DATA 7). A line is
-    // low while the 64 or any drive pulls it.
-    cia2.portAIn = (driven) => {
-      const clkLow = (driven & 0x10) !== 0 || this.iec.clkLow;
-      const dataLow = (driven & 0x20) !== 0 || this.iec.dataLow;
-      return (driven & 0x3F) | (clkLow ? 0 : 0x40) | (dataLow ? 0 : 0x80);
-    };
-    cia2.onPortWrite = (port) => {
-      if (port !== 0) return;
-      const bank = (~cia2.drivenA) & 3;
-      if ((bank << 14) !== memory.vicBase) {
-        vic.drawTo(this.cpu.tStates);
-        memory.setVicBank(bank);
-      }
-    };
-    memory.setVicBank((~cia2.drivenA) & 3);
-
+    // Where nothing answers a read (the expansion port's I/O areas, the high
+    // half of colour RAM) the CPU gets what the VIC-II left on the data bus.
+    const openBus = (addr: number): number => vic.phi1(this.accessT(addr, false));
     const ioRead = (addr: number): number => {
       switch ((addr >> 8) & 0x0F) {
         case 0x0: case 0x1: case 0x2: case 0x3: {
           const r = addr & 0x3F;
-          if (r === 0x1E || r === 0x1F) vic.drawTo(this.accessT(addr, false));
-          return vic.read(addr);
+          const t = this.accessT(addr, false);
+          if (r === 0x1E || r === 0x1F) vic.drawTo(t);
+          return vic.read(addr, t);
         }
         case 0x4: case 0x5: case 0x6: case 0x7:
           sid.advanceTo(this.accessT(addr, false));
           return sid.read(addr);
         case 0x8: case 0x9: case 0xA: case 0xB:
-          return (memory.colorRam[addr & 0x3FF] & 0x0F) | (vic.read(0x12) & 0xF0);
+          return (memory.colorRam[addr & 0x3FF] & 0x0F) | (openBus(addr) & 0xF0);
         case 0xC:
           cia1.advanceTo(this.accessT(addr, false));
-          if ((addr & 0x0F) === 0x0D) this.icrReads++;
+          if ((addr & 0x0F) === 0x0D) this.flagReads++;
           return cia1.read(addr);
         case 0xD: {
           const t = this.accessT(addr, false);
           cia2.advanceTo(t);
-          if (this.iec.fitted && (addr & 0x0F) === 0) this.syncDrive(t);
+          if (this.iec.fitted && (addr & 0x0F) === 0) this.syncDrives(t);
           return cia2.read(addr);
         }
-        case 0xE: return memory.cart ? memory.cart.io1Read(addr) : 0xFF;
-        default: return memory.cart ? memory.cart.io2Read(addr) : 0xFF;
+        case 0xE: return memory.cart ? memory.cart.io1Read(addr, openBus(addr)) : openBus(addr);
+        default: return memory.cart ? memory.cart.io2Read(addr, openBus(addr)) : openBus(addr);
       }
+    };
+    // The extra read of an indexed instruction reaches the chips like any
+    // other: STA $DD00,X on the interrupt control register reads it, and so
+    // clears it, before the write.
+    this.cpu.onExtraRead = (addr) => {
+      if ((addr >> 12) !== 0xD || !memory.ioIn) return;
+      this.extraRead = true;
+      ioRead(addr);
+      this.extraRead = false;
     };
     memory.ioRead = (addr) => {
       const value = ioRead(addr);
@@ -327,7 +138,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
         case 0x4: case 0x5: case 0x6: case 0x7:
           sid.advanceTo(t);
           sid.write(addr, value);
-          this.activity.sidWrites++;
+          this.activity.soundWrites++;
           break;
         case 0x8: case 0x9: case 0xA: case 0xB:
           memory.colorRam[addr & 0x3FF] = value & 0x0F;
@@ -339,7 +150,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
         case 0xD: {
           cia2.advanceTo(t);
           const bus = this.iec.fitted && ((addr & 0x0F) === 0 || (addr & 0x0F) === 2);
-          if (bus) { this.syncDrive(t); this.iecWrites++; }
+          if (bus) { this.iec.syncToWrite(t, this.timing.clockHz); this.iecWrites++; }
           cia2.write(addr, value);
           if (bus) this.iec.update();
           break;
@@ -356,114 +167,40 @@ export class C64Machine extends M6502MachineBase implements Machine {
       if (this.insnRmw && addr === this.rmwAddr) ioWrite(addr, this.rmwValue, t - 1);
       ioWrite(addr, value, t);
     };
-    memory.onPortChange = () => this.portChanged();
-  }
-
-  /** The 6510 port changed: follow the motor and the write line. */
-  private portChanged(): void {
-    this.datasette.portsChanged(this.cpu.tStates);
   }
 
   // ── Machine SPI ──────────────────────────────────────────────────────────
 
   get descriptor(): MachineDescriptor { return c64Descriptor(this.model, this.timing.ntsc ? 'us' : 'uk'); }
-  get pixels(): Uint8Array { return this._pixels; }
   get frameWidth(): number { return C64_SCREEN_WIDTH; }
   get frameHeight(): number { return this.timing.screenHeight; }
-  get tStatesPerFrame(): number { return this.timing.cyclesPerFrame; }
-  get cpuClockHz(): number { return this.timing.clockHz; }
-  protected override get frameHz(): number { return this.timing.clockHz / this.timing.cyclesPerFrame; }
 
-  attachHost(host: MachineHost): void { this.host = host; }
-
-  applySettings(view: SettingsView): void {
-    this.audio.setVolume(view.get('volume', 70) / 100);
-    this.datasette.tapeTurbo = view.get('tape-turbo-load', true);
-    this.datasette.tapeSoundEnabled = view.get('tape-sound', true);
-    this.sid.setModel(view.get<string>('c64-sid', '6581') === '8580' ? '8580' : '6581');
-    this.drives.forEach((d, i) => { d.writeProtected = view.get('write-protect-' + 'abcd'[i], false); });
-  }
-
-  /** The border is fully rendered; the setting crops it: Normal shows it
-   *  all, Small half, None just the display window. */
   setBorderSize(mode: BorderMode): void {
-    const frac = mode === 2 ? 1 : mode === 1 ? 0.5 : 0;
-    const cropX = Math.round(C64_BORDER_LEFT * (1 - frac));
-    const cropY = Math.round(this.timing.borderTop * (1 - frac));
-    this.display?.setViewport(cropX, cropY, C64_SCREEN_WIDTH - cropX * 2, this.timing.screenHeight - cropY * 2);
+    this.cropBorder(mode, {
+      width: C64_SCREEN_WIDTH, height: this.timing.screenHeight,
+      borderLeft: C64_BORDER_LEFT, borderTop: this.timing.borderTop,
+    });
   }
 
-  /**
-   * Install the system ROM: BASIC, KERNAL and the character ROM end to end,
-   * as the ROM host serves them. An 8K image on its own replaces just the
-   * KERNAL (JiffyDOS and the like), and 16K is BASIC and KERNAL.
-   */
+  /** Install the system ROM: BASIC, KERNAL and the character ROM end to end,
+   *  as the ROM host serves them, or just a KERNAL (JiffyDOS and the like). */
   loadROM(data: Uint8Array): void {
-    if (data.length === C64_KERNAL_SIZE) {
-      this.memory.loadRoms(null, data, null);
-    } else {
-      const kernalAt = C64_BASIC_SIZE;
-      const charAt = kernalAt + C64_KERNAL_SIZE;
-      this.memory.loadRoms(
-        data.subarray(0, C64_BASIC_SIZE),
-        data.length >= charAt ? data.subarray(kernalAt, charAt) : null,
-        data.length >= charAt + C64_CHARGEN_SIZE ? data.subarray(charAt, charAt + C64_CHARGEN_SIZE) : null,
-      );
-    }
+    const { basic, kernal, chars } = splitBasicKernalChars(data);
+    this.memory.loadRoms(basic, kernal, chars);
     this.setStatus(`C64 ROMs loaded (${data.length} bytes)`);
   }
 
-  reset(): void {
-    this.stop();
-    this.resetHardware(true);
-    this.resetFrameCount();
-    this.setStatus('Reset');
-  }
-
-  private resetHardware(power: boolean): void {
-    if (power) this.memory.reset();
-    this.memory.cassetteSense = this.tapeSense;
-    this.vic.reset();
-    this.sid.reset();
-    this.cia1.reset();
-    this.cia2.reset();
-    this.memory.setVicBank((~this.cia2.drivenA) & 3);
-    this.keyboard.reset();
-    this.joy1 = this.joy2 = 0;
+  protected resetHardware(): void {
+    this.memory.reset();
+    this.resetChips();
     this.cpu.reset();
     // The cartridge starts over with the clock it keeps time by.
-    if (power) this.memory.resetCartridge();
-    this.iec.reset();
-    this.nmiLevel = false;
-    this.midFrame = false;
-    this.fLine = 0;
-    this.fEvent = 0;
-    this.lineLive = false;
-    this.clearInterrupts();
-    this.datasette.reset(this.cpu.tStates);
-    this.framesSinceReset = 0;
-    this.pendingProgram = null;
-    this.refreshResumed = false;
-    this.syncChipClocks();
-    this.mixer.reset();
-    this.audio.reset();
-    this.needsDisplay = true;
+    this.memory.resetCartridge();
+    this.resetShared();
   }
-
-  // ── Cartridge ────────────────────────────────────────────────────────────
 
   /** The cartridge on the expansion port, or null. */
   get cartridge(): C64Cartridge | null { return this.memory.cart; }
-
-  /** Change what is on the expansion port the way a person must: with the
-   *  power off, so the machine starts over with it. */
-  swapCartridge(change: () => void): void {
-    const wasActive = this.running || this.starting;
-    this.stop();
-    change();
-    this.reset();
-    if (wasActive) void this.start();
-  }
 
   /** Fit a cartridge (null takes it off). */
   setCartridge(cart: C64Cartridge | null): void {
@@ -471,249 +208,15 @@ export class C64Machine extends M6502MachineBase implements Machine {
     if (cart === null) this.cartridgeFile = '';
   }
 
-  /** The file the cartridge came from, for the ROM pane ('' when it came
-   *  with a snapshot). */
-  cartridgeFile = '';
-
-  /** Plug a cartridge in and start over with it. */
-  mountCartridge(cart: C64Cartridge, file: string): void {
-    this.swapCartridge(() => { this.setCartridge(cart); this.cartridgeFile = file; });
-    this.setStatus(`Cartridge: ${file || cart.name}`);
-  }
-
-  /** Take the cartridge out and start over without it. */
-  ejectCartridge(): void {
-    this.swapCartridge(() => this.setCartridge(null));
-    this.setStatus('Cartridge ejected');
-  }
-
-  // ── Disk drive ───────────────────────────────────────────────────────────
-
-  /** Fit these drives, device 8 first (see `CbmSerialBus.fitDrives`). */
-  fitDrives(models: readonly CbmDriveModel[]): void { this.iec.fitDrives(models); }
-
-  /** Put the DOS ROM in every drive of that model. */
-  installDriveRom(model: CbmDriveModel, rom: Uint8Array): void { this.iec.installDriveRom(model, rom); }
-
-  /** Fit a drive running the DOS in `rom`, or take every drive off the bus
-   *  (null); see `CbmSerialBus.installDrive`. */
-  installDrive(rom: Uint8Array | null, model: CbmDriveModel = this.driveModel): void {
-    this.iec.installDrive(rom, model);
-  }
-
-  /** Fit or remove the drives the Hardware pane and the Drives pane ask for,
-   *  and list the DOS ROMs they need (fetched before the machine starts). */
-  prepare(view: SettingsView): AuxRomRequest[] {
-    const models = normalizeDriveModels(view.get<unknown>('drive-models:c64', null));
-    this.iec.driveModels = models;
-    if (!view.get('c64-drive', true)) {
-      this.iec.unplug();
-      return [];
-    }
-    this.iec.fitDrives(models);
-    return this.iec.romRequests('c64-dos');
-  }
-
-  /** Bring the drives up to the 64's cycle `t`. */
-  private syncDrive(t: number): void { this.iec.syncTo(t, this.timing.clockHz); }
-
-  /** The chips' own clocks follow the CPU's (it restarts at 0 on reset). */
-  private syncChipClocks(): void {
-    const t = this.cpu.tStates;
-    this.cia1.now = t;
-    this.cia2.now = t;
-    this.sid.now = t;
-    this.sid.flush();
-    this.datasette.syncClock(t);
-    this.audioLastT = t;
-  }
-
-  /** A button is down on the deck. A mounted tape has PLAY down until the
-   *  user stops it; an empty deck stands for a blank cassette with RECORD and
-   *  PLAY down, so SAVE goes straight to the recorder (and LOAD searches, as
-   *  it would on a blank tape). */
-  private get tapeSense(): boolean { return !this.tape.loaded || this.tape.playing; }
-
-  /** The tape was mounted, ejected, played or stopped: PLAY follows it, and
-   *  the deck runs only while the motor is on. */
-  tapeTransportChanged(): void {
-    this.datasette.transportChanged(this.cpu.tStates);
-  }
-
-  /** Mounting a tape leaves PLAY up (with it down the KERNAL would run the
-   *  motor at the READY prompt and wind the tape on); PLAY goes down by
-   *  itself the first time software sits waiting for it. */
-  armAutoPlay(): void { this.datasette.armAutoPlay(); }
-
-  // ── Input ────────────────────────────────────────────────────────────────
-
-  /** A joystick direction or fire on control port 1 or 2. */
-  joystickPress(dir: string, pressed: boolean, port: 1 | 2): void {
-    const bit = JOY_BITS[dir];
-    if (!bit) return;
-    if (port === 1) this.joy1 = pressed ? this.joy1 | bit : this.joy1 & ~bit;
-    else this.joy2 = pressed ? this.joy2 | bit : this.joy2 & ~bit;
-  }
-
-  releaseJoysticks(): void { this.joy1 = this.joy2 = 0; }
-
-  /** The bits a port reads as held: its joystick, and a mouse's buttons (the
-   *  left is the fire button, the right reads as up). */
-  private joyBits(port: 1 | 2): number {
-    const joy = port === 1 ? this.joy1 : this.joy2;
-    if (this.mousePort !== port || this.mouseButtons === 0) return joy;
-    return joy | ((this.mouseButtons & 1) !== 0 ? 0x10 : 0) | ((this.mouseButtons & 2) !== 0 ? 0x01 : 0);
-  }
-
-  // ── 1351 mouse ───────────────────────────────────────────────────────────
-
-  /** Plug the mouse into a control port, or take it out (0). */
-  setMousePort(port: 0 | 1 | 2): void {
-    this.mousePort = port;
-    if (port === 0) this.mouseButtons = 0;
-  }
-
-  /** Move the mouse: the counters the POT lines read count the motion, 6 bits
-   *  wrapping, and the driver works out the difference between two reads.
-   *  `dy` is screen-down, as the host reports it; the 1351 counts up. */
-  moveMouse(dx: number, dy: number): void {
-    // A driver reads about once a frame and cannot tell more than half a turn
-    // of the counter from a move the other way: a flick is cut to that.
-    const cut = (v: number) => Math.max(-31, Math.min(31, Math.round(v)));
-    this.mouseX = (this.mouseX + cut(dx)) & 0x3F;
-    this.mouseY = (this.mouseY - cut(dy)) & 0x3F;
-  }
-
-  setMouseButton(index: number, pressed: boolean): void {
-    const bit = index === 0 ? 1 : index === 2 ? 2 : 0;
-    if (bit === 0) return;
-    this.mouseButtons = pressed ? this.mouseButtons | bit : this.mouseButtons & ~bit;
-  }
-
-  // ── Programs (.prg / .t64) ───────────────────────────────────────────────
-
-  /**
-   * Start a program the way LOAD and RUN would on a freshly switched-on 64:
-   * the machine is reset (so whatever was running cannot be overwritten
-   * under it) and the program goes into memory once BASIC is at READY. A
-   * program at the start of BASIC gets BASIC's pointers set and, with `run`,
-   * RUN typed for it. Safe while running: it only touches the hardware
-   * between frames.
-   */
-  injectProgram(prog: C64Program, run: boolean): void {
-    this.resetHardware(true);
-    this.pendingProgram = { prog, run };
-  }
-
-  private basicReady(): boolean {
+  /** BASIC waits for a key, or has had long enough to get there. */
+  protected override basicReady(): boolean {
     const pc = this.cpu.pc;
-    return (pc >= KERNAL_KEY_WAIT_START && pc < KERNAL_KEY_WAIT_END) || this.framesSinceReset >= BOOT_FRAMES;
-  }
-
-  private applyPendingProgram(): void {
-    const pending = this.pendingProgram;
-    if (!pending) return;
-    this.pendingProgram = null;
-    const { prog, run } = pending;
-    const ram = this.memory.ram;
-    const end = Math.min(0x10000, prog.start + prog.data.length);
-    ram.set(prog.data.subarray(0, end - prog.start), prog.start);
-    const isBasic = prog.start === (ram[TXTTAB] | (ram[TXTTAB + 1] << 8)) || prog.start === BASIC_START;
-    if (isBasic) {
-      for (const ptr of [VARTAB, ARYTAB, STREND]) {
-        ram[ptr] = end & 0xFF;
-        ram[ptr + 1] = end >> 8;
-      }
-      if (run) {
-        const keys = [0x52, 0x55, 0x4E, 0x0D];   // R U N <return>
-        ram.set(keys, KEYBUF);
-        ram[KEYBUF_COUNT] = keys.length;
-      }
-      this.setStatus(`Loaded "${prog.name}"${run ? ' — RUN' : ''}`);
-    } else {
-      this.setStatus(`Loaded "${prog.name}" at $${prog.start.toString(16).toUpperCase()} — start it with SYS`);
-    }
+    return (pc >= KERNAL_KEY_WAIT_START && pc < KERNAL_KEY_WAIT_END) || this.framesSinceReset >= this.bootFrames;
   }
 
   // ── Frame ────────────────────────────────────────────────────────────────
 
-  protected get audioChip(): Mos6581 { return this.sid; }
-  protected framePixels(): Uint8Array { return this._pixels; }
-  protected inTurbo(): boolean { return this.turbo || this.datasette.turboActive; }
-
-  protected runFrame(): void {
-    const skipAudio = this.speedMultiplier !== 1 || this.datasette.turboActive;
-    this.sid.audible = !skipAudio;
-    if (!this.openFrame(this.timing.cyclesPerFrame)) {
-      this.activity.kbdReads = 0;
-      this.activity.sidWrites = 0;
-      this.activity.tapeEdges = 0;
-      this.activity.joyReads = 0;
-      this.fLine = 0;
-      this.fEvent = 0;
-      this.lineLive = false;
-    }
-    this.memWatchHit = null;
-    const vic = this.vic;
-
-    const events = this.lineEvents;
-    for (; this.fLine < this.timing.linesPerFrame; this.fLine++) {
-      const lineStart = this.frameStartT + this.fLine * this.timing.cyclesPerLine;
-      if (!this.lineLive) {
-        this.lineLive = true;
-        this.fEvent = 0;
-        vic.startLine(this.fLine, lineStart);
-        this.updateInterrupts();
-      }
-      for (; this.fEvent < events.length; this.fEvent++) {
-        const at = events[this.fEvent];
-        if (!this.runCpuTo(lineStart + at)) {
-          this.midFrame = true;
-          this.needsDisplay = true;
-          return;
-        }
-        switch (this.fEvent) {
-          case EVT_VC: vic.loadCounters(); break;
-          case EVT_SPRITE_MCB: vic.spriteRowAdvance(); break;
-          case EVT_SPRITE_DMA:
-            vic.spriteDmaCheck();
-            // An instruction that ran past the start of the new sprite holds
-            // pays them (the bad line's was charged as it ran).
-            this.cpu.tStates += vic.stretch(this.lastInsnStart, this.cpu.tStates, false);
-            break;
-          case EVT_LINE_END: vic.endOfLineFetches(); break;
-          default: vic.endLine(); break;
-        }
-        this.updateInterrupts();
-      }
-      this.lineLive = false;
-      if (!skipAudio) this.pumpAudio();
-    }
-
-    this.syncDrive(this.cpu.tStates);
-    this.cia1.todTick();
-    this.cia2.todTick();
-    this.framesSinceReset++;
-    if (this.pendingProgram && this.basicReady()) this.applyPendingProgram();
-    if (skipAudio) { this.audioLastT = this.cpu.tStates; this.sid.advanceTo(this.cpu.tStates); }
-    this.datasette.checkAutoPlay(this.cpu.tStates);
-    this.updateTapeTurbo();
-    this.needsDisplay = true;
-  }
-
-  /** Feed the SID's samples to the mixer up to now. */
-  private pumpAudio(): void {
-    const now = this.cpu.tStates;
-    this.sid.advanceTo(now);
-    const elapsed = now - this.audioLastT;
-    this.audioLastT = now;
-    if (elapsed <= 0) return;
-    this.mixer.accumulateLevel(this.datasette.audioLevel(), elapsed);
-    this.mixer.generateSamples(this.audio, this.sid, true);
-  }
-
-  /** Run the CPU to cycle `target`. False when a stop left it part-way. */
-  private runCpuTo(target: number): boolean {
+  protected runCpuTo(target: number): boolean {
     const cpu = this.cpu;
     const vic = this.vic;
     while (cpu.tStates < target) {
@@ -738,39 +241,8 @@ export class C64Machine extends M6502MachineBase implements Machine {
     return true;
   }
 
-  /** After each instruction: the tape, the CIAs and the interrupt lines. */
-  private afterStep(): void {
-    const now = this.cpu.tStates;
-    this.datasette.step(now);
-    this.cia1.advanceTo(now);
-    this.cia2.advanceTo(now);
-    this.updateInterrupts();
-  }
-
-  private updateInterrupts(): void {
-    this.cpu.setIRQ(this.cia1.irq || this.vic.irq);
-    const nmi = this.cia2.irq || this.keyboard.restore;
-    if (nmi && !this.nmiLevel) this.cpu.nmi();
-    this.nmiLevel = nmi;
-  }
-
-  /** Turbo while the KERNAL (or a loader) is reading the tape — the motor
-   *  is on and the deck is moving — or saving to the empty deck. */
-  private updateTapeTurbo(): void {
-    // The drive is busy while its motor runs and bytes move under the head.
-    // A disk is busy while a motor runs and either the controller moves bytes
-    // or the serial bus is carrying them (a 1581 reads a sector in a blink and
-    // then spends the best part of a second sending it).
-    let diskBusy = false;
-    const busy = this.iecWrites >= IEC_BUSY_WRITES;
-    this.iecWrites = 0;
-    for (const d of this.drives) if ((d.takeActivity() > 0 || busy) && d.motorOn) diskBusy = true;
-    this.datasette.updateTurbo(diskBusy);
-  }
-
   // ── Beam / debug ─────────────────────────────────────────────────────────
 
-  beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: this.timing.cyclesPerLine,
@@ -785,10 +257,6 @@ export class C64Machine extends M6502MachineBase implements Machine {
   }
 
   protected override tracer = new M6502Trace(this, { io: [[0xD000, 0xDFFF]], ioLabel: c64IoLabel });
-
-  ramExportBytes(): { data: Uint8Array; filename: string } {
-    return { data: this.memory.ram.slice(), filename: `${this.model}-ram-64k.bin` };
-  }
 
   resolveMemoryRegion(value: string): { data: Uint8Array; baseAddr: number } | null {
     switch (value) {
@@ -805,59 +273,8 @@ export class C64Machine extends M6502MachineBase implements Machine {
   /** The custom chips (and the drive), for the debugger's `chip_state`. */
   chips(): readonly ChipSection[] { return c64Chips(this); }
 
-  // ── Screen text ──────────────────────────────────────────────────────────
-
-  /** The text screen as the VIC-II shows it (text modes only). */
-  ocrScreenForMcp(_mode?: string): string {
-    return c64ScreenText(this.memory, this.vic.regs);
-  }
-
   /** The 40x25 TEXT-overlay grid over the character screen. */
-  ocrScreenStyled(): C64OcrResult {
-    const mem = this.memory;
-    return c64OcrGrid({
-      regs: this.vic.regs,
-      chargen: mem.chargen,
-      palette: C64_PALETTE,
-      vicRead: a => mem.vicRead(a),
-      colour: i => mem.colorRam[i],
-    });
-  }
-
-  /**
-   * Where the character screen sits in the frame buffer: the 320x200 window,
-   * moved by the scroll registers (the first text row starts YSCROLL lines
-   * below raster line 48, the first column XSCROLL pixels in).
-   */
-  get textField(): { x: number; y: number; width: number; height: number } {
-    const regs = this.vic.regs;
-    return {
-      x: C64_BORDER_LEFT + (regs[0x16] & 7),
-      y: this.timing.borderTop - 3 + (regs[0x11] & 7),
-      width: C64_ACTIVE_WIDTH,
-      height: C64_ACTIVE_HEIGHT,
-    };
-  }
-
-  /** Paint the overlay's matched cells out of the frame, each in its `paper`. */
-  blankCells(mask: readonly boolean[], paper: readonly number[]): void {
-    const px = this.vic.pixels;
-    const field = this.textField;
-    for (let row = 0; row < 25; row++) {
-      const top = field.y + row * 8;
-      if (top + 8 > this.timing.screenHeight) break;
-      for (let col = 0; col < 40; col++) {
-        if (!mask[row * 40 + col]) continue;
-        const left = field.x + col * 8;
-        if (left + 8 > C64_SCREEN_WIDTH) continue;
-        const colour = C64_PALETTE[paper[row * 40 + col] & 0x0F];
-        for (let y = 0; y < 8; y++) {
-          const base = (top + y) * C64_SCREEN_WIDTH + left;
-          px.fill(colour, base, base + 8);
-        }
-      }
-    }
-  }
+  ocrScreenStyled(): C64OcrResult { return this.vicOcrGrid(this.memory.chargen); }
 
   // ── Snapshots (.c64state) ────────────────────────────────────────────────
 
@@ -870,10 +287,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
   saveState(w: StateWriter, withMedia: boolean): void {
     this.completeFrame();
     w.section('CPU ', () => this.cpu.saveState(w));
-    w.section('MACH', () => {
-      w.f64(this.frameStartT); w.f64(this.frameEndT); w.f64(this.frameNumber);
-      w.bool(this.nmiLevel);
-    });
+    w.section('MACH', () => { this.saveFrameClock(w); w.bool(this.nmiLevel); });
     w.section('TV  ', () => w.bool(this.timing.ntsc));
     w.section('CART', () => {
       const cart = this.memory.cart;
@@ -881,10 +295,7 @@ export class C64Machine extends M6502MachineBase implements Machine {
       if (cart) { w.bytes(cart.image); cart.saveState(w); }
     });
     w.section('MEM ', () => this.memory.saveState(w));
-    w.section('VIC ', () => this.vic.saveState(w));
-    w.section('SID ', () => this.sid.saveState(w));
-    w.section('CIA1', () => this.cia1.saveState(w));
-    w.section('CIA2', () => this.cia2.saveState(w));
+    this.saveChips(w);
     this.iec.saveState(w, withMedia);
   }
 
@@ -892,14 +303,11 @@ export class C64Machine extends M6502MachineBase implements Machine {
     this.cpu.loadState(r.section('CPU '));
     {
       const s = r.section('MACH');
-      this.frameStartT = s.f64(); this.frameEndT = s.f64(); this.frameNumber = s.f64();
+      this.loadFrameClock(s);
       this.nmiLevel = s.bool();
     }
     // States from before NTSC existed carry no TV section: they are PAL.
-    const ntsc = r.peekSection('TV  ') ? r.section('TV  ').bool() : false;
-    if (ntsc !== this.timing.ntsc) {
-      throw new Error(`This is a ${ntsc ? 'NTSC' : 'PAL'} snapshot: choose the ${ntsc ? 'NTSC' : 'PAL'} Commodore 64 first`);
-    }
+    this.checkTv(r.peekSection('TV  ') ? r.section('TV  ').bool() : false, 'Commodore 64');
     // States from before cartridges carry no CART section: nothing was fitted.
     if (r.peekSection('CART')) {
       const c = r.section('CART');
@@ -916,28 +324,10 @@ export class C64Machine extends M6502MachineBase implements Machine {
       this.setCartridge(null);
     }
     this.memory.loadState(r.section('MEM '));
-    this.vic.loadState(r.section('VIC '));
-    this.sid.loadState(r.section('SID '));
-    this.cia1.loadState(r.section('CIA1'));
-    this.cia2.loadState(r.section('CIA2'));
+    this.loadChips(r);
     // One DRVM (the model; absent before the 1581 existed: a 1541), DRV and
     // MEDA section for each drive, device 8 first.
-    const withMedia = this.iec.loadState(r);
-    this.memory.cassetteSense = this.tapeSense;
-    this.midFrame = false;
-    this.fLine = 0;
-    this.fEvent = 0;
-    this.lineLive = false;
-    this.clearInterrupts();
-    this.keyboard.reset();
-    this.joy1 = this.joy2 = 0;
-    this.framesSinceReset = BOOT_FRAMES;
-    this.datasette.resync(this.cpu.tStates);
-    this.audioLastT = this.cpu.tStates;
-    this.audio.reset();
-    this.mixer.reset();
-    this.refreshResumed = !withMedia;
-    this.needsDisplay = true;
+    this.settleLoaded(this.iec.loadState(r));
   }
 }
 

@@ -9,6 +9,7 @@
  * emulator locked to real-time without drift.
  */
 
+import type { HardwareColors } from '@/display/recolor.ts';
 import { Z80 } from '@/cores/z80.ts';
 import type { DisasmLine } from '@/debug/z80/disasm.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
@@ -22,10 +23,11 @@ import { TapeDeck } from '@/media/tape/tap.ts';
 import { UPD765A } from '@/cores/upd765a.ts';
 import { CF2_40, DD35_80 } from '@/cores/floppy-drive.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
-import { Contention } from '@/machines/spectrum/contention.ts';
+import type { ColourCarrier } from '@/display/look.ts';
+import { COLOUR_CARRIER_128K, Contention } from '@/machines/spectrum/contention.ts';
 import { ScreenText, OCR_GRIDS, HIRES_GRID_KEYS, detectGrid } from '@/ocr/spectrum.ts';
 import type { FontSource, OcrResult, OcrGridName, SpectrumOcrGrid } from '@/ocr/ocr.ts';
-import { trapTapeLoad } from '@/machines/spectrum/tape-loader.ts';
+import { tapeBytesRead, trapTapeLoad } from '@/machines/spectrum/tape-loader.ts';
 import { LoaderDetector } from '@/media/tape/loader-detector.ts';
 import { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import { installMemoryHooks, wirePortIO } from '@/machines/spectrum/io.ts';
@@ -37,11 +39,12 @@ import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { Multiface } from '@/machines/spectrum/peripherals/multiface.ts';
 import { VTX5000 } from '@/machines/spectrum/peripherals/vtx5000.ts';
 import { SpecDrum } from '@/machines/spectrum/peripherals/specdrum.ts';
+import { SaaCard } from '@/machines/spectrum/peripherals/saa-card.ts';
 import { Interface2 } from '@/machines/spectrum/peripherals/interface2.ts';
 import { MgtPlusD } from '@/machines/spectrum/peripherals/mgt-plusd.ts';
 import { Interface1 } from '@/machines/spectrum/peripherals/interface1.ts';
 import { BetaDisk } from '@/machines/spectrum/peripherals/beta-disk.ts';
-import { CurrahUSpeech, USPEECH_TOGGLE_ADDR } from '@/machines/spectrum/peripherals/currah-uspeech.ts';
+import { CurrahUSpeech } from '@/machines/spectrum/peripherals/currah-uspeech.ts';
 import { DISPLAY_WIDTH, DISPLAY_HEIGHT } from '@/machines/spectrum/ula.ts';
 import { createVariant, type MachineVariant } from '@/machines/spectrum/variants/index.ts';
 import type { Machine, MachineKind, MachineHost, MachineDescriptor, MachineLocale, SettingsView, AuxRomRequest } from '@/machines/machine.ts';
@@ -52,7 +55,7 @@ import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
 import { buildSpectrumAuxRoms } from '@/machines/spectrum/aux-roms.ts';
 import { createSpectrumServices, type SpectrumServices } from '@/machines/spectrum/services/index.ts';
 import { SpectrumTrace } from '@/machines/spectrum/trace.ts';
-import { bootWaitPc } from '@/machines/spectrum/boot-trap.ts';
+import { bootWaitPc, findEditorWait } from '@/machines/spectrum/boot-trap.ts';
 import type { RzxPlayer } from '@/machines/spectrum/rzx-player.ts';
 
 // Re-export model type and helpers from their canonical home (models.ts)
@@ -74,7 +77,7 @@ const UNVERIFIED_DISPLAY_START: ReadonlySet<string> = new Set([
 ]);
 
 import type { SpectrumModel } from '@/models.ts';
-import { betaRomInSystemRom, hasBoardIssueOption, isPentagonClass, isPlus2AClass, isScorpionClass, isTimex2068Class, isTimexClass, timex2068IsNtsc } from '@/machines/spectrum/models.ts';
+import { betaRomInSystemRom, hasBoardIssueOption, isPentagonClass, isPlus2AClass, isSaaCardCapable, isScorpionClass, isSingleCrystal, isTimex2068Class, isTimexClass, timex2068IsNtsc } from '@/machines/spectrum/models.ts';
 import { withTrdosMenuEntry } from '@/machines/spectrum/pentagon-menu.ts';
 import { ScorpionBoard } from '@/machines/spectrum/scorpion.ts';
 import { Scld } from '@/machines/spectrum/scld.ts';
@@ -99,12 +102,18 @@ const K_SYM: readonly [number, number] = [7, 1];   // SYMBOL SHIFT
 const K_P: readonly [number, number] = [5, 0];     // P (with SYM = ")
 const K_CAPS: readonly [number, number] = [0, 0];  // CAPS SHIFT (with SYM = extended mode)
 const K_R: readonly [number, number] = [2, 3];     // RUN keyword in K-mode
+const K_L: readonly [number, number] = [6, 1];
+const K_O: readonly [number, number] = [5, 1];
+const K_A: readonly [number, number] = [1, 0];
+const K_D: readonly [number, number] = [1, 2];
 const K_6: readonly [number, number] = [4, 4];     // 6 (with CAPS = cursor down)
 
-/** 128K/+2/+2A/+3 boot menu: hold ENTER on the default "Loader" option. The
- *  menu ignores input for ~100 frames while it draws, so the hold must be long. */
+/** 128K/+2/+2A/+3 boot menu: ENTER on the default "Loader" option. The trap
+ *  fires with the menu already waiting, so a short press is enough. It must be
+ *  short: a tape can load in a few frames, and a program that quits or skips
+ *  its title on a keypress would see ENTER still down. */
 function menuEnterSequence(): BootKeyStep[] {
-  return [{ keys: [K_ENTER], frames: 175 }];
+  return [{ keys: [K_ENTER], frames: 5 }];
 }
 
 /** 48K editor: type `LOAD ""` then ENTER. `"` is SYMBOL SHIFT + P. Each key is
@@ -113,15 +122,36 @@ function menuEnterSequence(): BootKeyStep[] {
  *  accepts the second press after KSTATE has cleared and re-debounced, so a short
  *  gap drops it. REPGAP gives that margin before the repeat. */
 function load48kSequence(): BootKeyStep[] {
-  const HOLD = 5, GAP = 5, REPGAP = 12;
+  const HOLD = 5, GAP = 5;
   return [
     { keys: [K_J], frames: HOLD },          // LOAD
     { keys: [], frames: GAP },
+    ...quotesEnterSequence(),
+  ];
+}
+
+/** 128 BASIC editor: `LOAD ""` then ENTER. It has no keyword entry, so LOAD is
+ *  spelled out. The Spanish 128K starts here instead of in a boot menu. */
+function load128Sequence(): BootKeyStep[] {
+  const HOLD = 5, GAP = 5;
+  return [
+    ...[K_L, K_O, K_A, K_D].flatMap((k): BootKeyStep[] =>
+      [{ keys: [k], frames: HOLD }, { keys: [], frames: GAP }]),
+    ...quotesEnterSequence(),
+  ];
+}
+
+/** `""` then ENTER, at either editor. ENTER is a short press for the reason given
+ *  at menuEnterSequence: the ROM takes it on the first frame, and the loader is
+ *  running within two. */
+function quotesEnterSequence(): BootKeyStep[] {
+  const HOLD = 5, GAP = 5, REPGAP = 12, ENTER = 2;
+  return [
     { keys: [K_SYM, K_P], frames: HOLD },   // "
     { keys: [], frames: REPGAP },           // longer gap before the repeated key
     { keys: [K_SYM, K_P], frames: HOLD },   // "
     { keys: [], frames: GAP },
-    { keys: [K_ENTER], frames: HOLD },      // ENTER → run LOAD
+    { keys: [K_ENTER], frames: ENTER },     // ENTER → run LOAD
   ];
 }
 
@@ -203,6 +233,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
 
   /** Cheetah SpecDrum 8-bit DAC (port 0xDF, write-only) */
   specdrum = new SpecDrum();
+
+  /** SAA1099 sound card (ports 0x00FF / 0x01FF, switched through 0xFFFD). */
+  readonly saaCard = new SaaCard();
 
   /** Audio mixer peripheral (beeper + AY mixing, DC filter) */
   mixer!: AudioMixer;
@@ -387,7 +420,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  trap PC is the ROM's menu/editor key-wait loop — a Spectrum-family address
    *  (see boot-trap.ts; the +2A/+3 one is found in the installed ROM 0), so it
    *  lives here, not the shell.
-   *  'menu' holds Enter on the 128K boot menu; 'rom48k' types LOAD "" on 48K;
+   *  'menu' holds Enter on the 128K boot menu, or types LOAD "" where the ROM
+   *  starts in 128 BASIC; 'rom48k' types LOAD "" on 48K;
    *  'trdos' boots the Beta Disk in drive A: the Scorpion's menu starts TR-DOS
    *  itself and RUN is typed. Elsewhere 48 BASIC is selected (by hardware state
    *  where 7FFD bit 4 picks the ROM, else from the menu), TR-DOS is entered with
@@ -397,20 +431,32 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  cleared (so no G+DOS system is left from an earlier disk, and RUN does the
    *  full boot), 48 BASIC is selected on the 128K/+2, and RUN is typed at the
    *  editor. G+DOS then loads the disk's system file (or the supplied one) and
-   *  its AUTO file. */
+   *  its AUTO file.
+   *  With a µSpeech fitted the 128K/+2 menu is never usable: the unit's ROM
+   *  drops into the 48K ROM's editor as the menu comes up, with the 128 editor's
+   *  flags still set, where LOAD "" types wrongly or crashes. The machine is
+   *  then started in 48 BASIC, paging unlocked, and every kind goes on from there
+   *  as on a 48K. Call right after reset(). */
   armBootTrap(kind: 'menu' | 'rom48k' | 'trdos' | 'plusd'): void {
+    const skipMenu = !this.variant.is48K && this.currah.fitted;
+    const hasMenu = !this.variant.is48K && !skipMenu;
     if (kind === 'plusd') {
       if (!this.mgtPlusD.enabled) return;
       this.mgtPlusD.clearRam(this.memory);
-      const hasMenu = !this.variant.is48K;
+      if (skipMenu) this.coldStart48Basic();
       this.bootTrapKind = hasMenu ? 'plusd-menu' : 'plusd-run';
       this.bootTrapPc = hasMenu ? bootWaitPc(this.model, this.memory.romPages[0]) : EDITOR_KEY_WAIT;
       return;
     }
+    if (skipMenu) this.coldStart48Basic();
     if (kind === 'trdos') {
-      const hasMenu = !this.variant.is48K;
       this.bootTrapKind = hasMenu ? 'trdos-menu' : 'trdos-run';
       this.bootTrapPc = hasMenu ? bootWaitPc(this.model, this.memory.romPages[0]) : EDITOR_KEY_WAIT;
+      return;
+    }
+    if (skipMenu) {
+      this.bootTrapKind = 'rom48k';
+      this.bootTrapPc = EDITOR_KEY_WAIT;
       return;
     }
     this.bootTrapKind = kind;
@@ -437,6 +483,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     });
     this.cpu = new Z80();
     this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
+    this.cpu.onReti = () => this.amxMouse.reti();
     this.keyboard = new SpectrumKeyboard();
     this.ula = new ULA(this.keyboard);
     this.timex = isTimexClass(model) ? new Scld() : null;
@@ -507,6 +554,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
   /** Nominal CPU clock (48K 3.5 MHz, 128K family 3.5469 MHz). */
   get cpuClockHz(): number { return this.tape.cpuClock; }
 
+  get colourCarrier(): ColourCarrier | undefined { return isSingleCrystal(this.model) ? COLOUR_CARRIER_128K : undefined; }
+
   /**
    * The screen on show as a file. `scr` is the 6912-byte dump, or the Timex /
    * multicolour size that holds the whole picture: 12288 bytes for an attribute
@@ -566,7 +615,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
    * here reads keys the Spectrum alone cares about.
    */
   applySettings(view: SettingsView): void {
-    this.ula.palette = PALETTES[view.get('color-map', 'measured') as keyof typeof PALETTES];
+    // A saved name that is no longer offered shows as the first in the list.
+    this.ula.palette = PALETTES[view.get('color-map', 'measured') as keyof typeof PALETTES] ?? PALETTES.basic;
     this.audio.setVolume(view.get('volume', 70) / 100);
     // One volume per sound device, from the descriptor's soundDevices.
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
@@ -574,9 +624,11 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.mixer.ayGain = gains.psg ?? 1;
     this.mixer.auxGain = gains.specdrum;
     this.mixer.monoGain = gains.uspeech ?? 1;
+    this.mixer.boardGain = gains.saa1099 ?? 1;
     // The SpecDrum needs no ROM, so it is fitted/removed live here (and read once
     // at build by prepare()).
     this.setSpecdrumFitted(view.get('specdrum', false));
+    this.setSaaCardFitted(view.get('saa1099', false));
     this.setUlaPlusFitted(view.get('ulaplus', false));
     this.tapeFastRom = view.get('tape-instant-rom', true);
     this.tapeTurbo = view.get('tape-turbo-load', true);
@@ -626,6 +678,15 @@ export class Spectrum extends Z80MachineBase implements Machine {
     if (!on) this.specdrum.reset();
   }
 
+  /** Fit or remove the SAA1099 card live. A Timex board has the SCLD at port
+   *  0xFF, so the card cannot be fitted there. */
+  setSaaCardFitted(on: boolean): void {
+    const fit = on && isSaaCardCapable(this.model);
+    if (fit === this.saaCard.fitted) return;
+    this.saaCard.fitted = fit;
+    if (!fit) this.saaCard.reset();
+  }
+
   /** Configure fitted peripherals from settings (VTX-5000, Multiface, +D, IF1,
    *  Beta Disk) and return the peripheral-ROM loads the shell must fulfil before
    *  the system ROM is loaded and the machine reset. */
@@ -642,6 +703,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       this.fdc.timing = view.get('disk-real-timing', false) ? 'real' : 'instant';
     }
     this.specdrum.enabled = view.get('specdrum', false);
+    this.setSaaCardFitted(view.get('saa1099', false));
     this.setUlaPlusFitted(view.get('ulaplus', false));
     const reqs = buildSpectrumAuxRoms(this, view);
     // How many drives of the active disk subsystem (the +3's built-in pair, or
@@ -742,8 +804,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
   get pixels(): Uint8Array { return this.ula.pixels; }
 
   setBorderSize(mode: BorderMode): void {
+    const { pixels } = this.ula;
     this.ula.setBorderMode(mode);
-    this.ula.renderFrame(this.memory.screenBank, 0x4000);
+    // Only a new, empty buffer needs drawing. Every settings change comes
+    // through here, and drawing a paused picture again would lose what the beam
+    // drew part-way through the frame, such as border stripes.
+    if (this.ula.pixels !== pixels) this.ula.renderFrame(this.memory.screenBank, 0x4000);
     if (this.display) this.display.resize(this.ula.screenWidth, this.ula.screenHeight);
   }
 
@@ -755,7 +821,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.bootKeySteps = [];
     this.bootStepKeys = [];
     this.bootStepFrames = 0;
-    this.cpu.reset();
+    this.cpu.powerOn();
     this.ay.reset();
     this.ula.reset();
     this.micRecorder.reset();
@@ -782,6 +848,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.kempstonMouse.reset();
     this.amxMouse.reset();
     this.specdrum.reset();
+    this.saaCard.reset();
     this.mixer.reset();
     this.multiface.reset();
     // +D shadow ROM boots at 0x0000: page it in at reset so its init runs. Its
@@ -806,6 +873,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.currah.reset();
     this.loaderDetector.reset();
     this.contention.frameStartTStates = 0;
+    this.contention.clearCpuByte();
     this.resumeSkipPc = -1;
     this.frameLive = false;
     this.resetFrameCount();
@@ -818,7 +886,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  may well want the banks): select the 48K ROM and cold-start it. Only for
    *  machines whose ROM is chosen by 7FFD bit 4 alone, not the +2A/+3. */
   private coldStart48Basic(): void {
-    this.memory.bankSwitch(0x10);
+    this.memory.bankSwitch(0x10, this.hasSlot0Overlay);   // the +D is paged in at reset
     this.cpu.pc = 0x0000;
   }
 
@@ -842,10 +910,16 @@ export class Spectrum extends Z80MachineBase implements Machine {
    *  the same address in another ROM (128 BASIC, or the +D's own ROM, which
    *  overlays slot 0 when paged in) is a different routine. */
   private bootTrapReady(): boolean {
+    // The µSpeech restarts the editor shortly after it first appears, which
+    // would wipe what had been typed.
+    if (this.bootTrapPc === EDITOR_KEY_WAIT && this.currah.startupPending(this.memory)) return false;
     switch (this.bootTrapKind) {
       case 'trdos-run': case 'trdos-ready': return this.memory.isBasicRomActive();
+      case 'rom48k': return !this.memory.is128K || this.memory.isBasicRomActive();
       case 'plusd-run': return this.memory.isBasicRomActive() && !this.mgtPlusD.pagedIn;
-      default: return true;
+      // The 128K ROMs run 48K ROM code before their menu is up, and that ROM
+      // has other code at the menu's address.
+      default: return !this.memory.is128K || this.memory.currentROM === 0;
     }
   }
 
@@ -867,6 +941,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
   get tapeTurboActive(): boolean { return this._tapeTurboActive; }
 
   /** The RGBA frame buffer the rAF driver uploads to the display. */
+  get hardwareColors(): HardwareColors | undefined { return this.ula.palette; }
+  protected override get drawnInMappedColors(): boolean { return this.ula.plus === null; }
   protected framePixels(): Uint8Array { return this.ula.pixels; }
 
   /** Turbo engaged for UI fast-forward, or while a tape is fast-loading. */
@@ -1032,6 +1108,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // Apply any deferred combo keys (modifier was pressed last frame).
       this.keyboard.processPending();
       if (this.currah.enabled) this.currah.ensureRates(this.contention.timing.cpuClock, this.audio.sampleRate);
+      if (this.saaCard.fitted) this.saaCard.ensureRates(this.contention.timing.cpuClock, this.mixer.sampleRate);
       // Reset activity counters for this frame
       this.activity.reset();
     }
@@ -1080,8 +1157,11 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // Fire interrupt (IM 1 = 13T, IM 2 = 19T — consumed from the frame budget).
     // On real hardware, INT is held LOW for a model-dependent window:
     //   48K: 32T, 128K/+2: 36T, +2A/+3: 32T
-    // If IFF1 is false (DI), the interrupt stays pending until EI re-enables it,
-    // but only within the INT window — after that, it's lost until the next frame.
+    // The ULA times that pulse itself and does not see the CPU accept it. So INT
+    // is tried after every instruction until the window closes: under DI it waits
+    // for an EI, and a handler short enough to re-enable interrupts and return
+    // before the window closes is entered again. After that it's lost until the
+    // next frame.
     // A mid-frame resume past the INT window must not take an interrupt now.
     //
     // RZX playback takes the interrupt only where a recorded frame starts: a
@@ -1094,16 +1174,15 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // without one).
     const rzxNoInt = rzx !== null && rzx.firstFrame;
     if (rzx !== null && !rzxNoInt && !resuming) this.cpu.eiDelay = false;
-    let intT = !resuming && !rzxNoInt && this.cpu.tStates < intWindowEnd ? this.cpu.interrupt() : 0;
-    // intT === 0 means the ack didn't take this attempt — could be DI (iff1=false)
-    // OR EI delay (eiDelay=true at the frame edge). Either way the INT line is still
-    // held LOW for the model's int window; retry until it fires or the window closes.
-    let intPending = resuming ? this.intPendingF : rzx === null && intT === 0 && this.cpu.tStates < intWindowEnd;
+    if (!resuming && !rzxNoInt && this.cpu.tStates < intWindowEnd) this.cpu.interrupt();
+    let intPending = resuming ? this.intPendingF : rzx === null && this.cpu.tStates < intWindowEnd;
 
-    // AMX mouse: drain queued movement steps as PIO interrupts spread across frame
-    if (!resuming && rzx === null && this.amxMouse.enabled && (this.amxMouse.pendingX !== 0 || this.amxMouse.pendingY !== 0)) {
-      this.amxMouse.drainMovement(this.cpu, frameEnd, this.activity);
-    }
+    // AMX mouse: queued movement steps are PIO interrupts spread across the
+    // frame, offered between instructions in the loop below. Null when there is
+    // no movement, which is all an idle mouse costs. The queue only grows
+    // between frames.
+    const amx = rzx === null && this.amxMouse.enabled && this.amxMouse.moving ? this.amxMouse : null;
+    if (amx !== null && !resuming) amx.beginFrame(this.cpu.tStates, frameEnd - this.cpu.tStates);
 
     // Cache accuracy level as integer for zero-cost hot-path checks
     const sa = this._scanlineAccuracy;
@@ -1131,10 +1210,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
       this.nextPixelX = 0;
       this.nextDisplayCol = 0;
       // displayOrigin = T-state of the first display pixel (varies by model).
-      // Left border starts borderLeft/2 T-states before that on each line.
+      // Left border starts borderLeft/2 T-states before that on each line. On the
+      // Ferranti ULAs the whole grid runs borderLatchLead early.
       this.nextRenderT = this.contention.frameStartTStates
                         + this.contention.timing.displayOrigin
                         - borderTop * this.contention.timing.tStatesPerLine
+                        - this.contention.timing.borderLatchLead
                         - (borderLeft >> 1);
     }
 
@@ -1164,7 +1245,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // instruction (before any branch) so the +D maps itself in at its RST/
       // entry-point traps and can intercept G+DOS commands (and supply the
       // system file to a disk booted without one). See mgt-plusd.ts.
-      if (this.mgtPlusD.enabled) this.mgtPlusD.checkM1Page(this.cpu, this.memory);
+      // While the µSpeech has slot 0 the +D waits. Both want the IM 1 routine: the
+      // µSpeech from the fetch at 0x0038, the +D at 0x003A, two bytes into the
+      // µSpeech's own code. That ends by jumping back to 0x0038 and paging itself
+      // out, so the +D then gets its turn. We know of no real pairing to match:
+      // both units answering at once would clash on the bus.
+      if (this.mgtPlusD.enabled && !this.currah.pagedIn) this.mgtPlusD.checkM1Page(this.cpu, this.memory);
 
       // Interface 1 shadow-ROM paging: page IN before the instruction at
       // 0x0008 / 0x1708 (so it runs from the IF1 ROM). Page OUT is deferred to
@@ -1181,11 +1267,6 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // fetch in 0x3Dxx (48K BASIC live), out on a fetch at >= 0x4000. See
       // beta-disk.ts.
       if (this.betaDisk.enabled) this.betaDisk.checkPage(this.cpu.pc, this.memory);
-
-      // Currah µSpeech: an opcode fetch at 0x0038 (the IM 1 interrupt routine, or
-      // the ROM's own JP 0038) flips its ROM in or out AFTER that fetch, so the
-      // toggle is applied once the instruction has run. See currah-uspeech.ts.
-      const uspeechToggle = this.cpu.pc === USPEECH_TOGGLE_ADDR && this.currah.togglesAt(USPEECH_TOGGLE_ADDR);
 
       // One-shot auto-boot trap (software-library play): the ROM has reached its
       // menu / 48K editor key-wait loop, so queue the loader keystrokes and
@@ -1215,7 +1296,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
             if (this.callTrdos()) { this.bootTrapKind = 'trdos-ready'; this.bootTrapPc = EDITOR_KEY_WAIT; }
             break;
           case 'trdos-ready': this.bootKeySteps = runSequence(); break;
-          default: this.bootKeySteps = menuEnterSequence();
+          default:
+            this.bootKeySteps = findEditorWait(this.memory.romPages[0]) >= 0
+              ? load128Sequence() : menuEnterSequence();
         }
         this.advanceBootStep();        // press the first step now
       }
@@ -1242,8 +1325,10 @@ export class Spectrum extends Z80MachineBase implements Machine {
           this.tape.paused = false;
           this.tape.startPlayback();
         }
+        const read = tapeBytesRead(this.cpu.de);
         if (trapTapeLoad(this.cpu, this.tape)) {
-          this.tape.skipBlock(); // advance player past the consumed block
+          this.tape.skipBlock(read); // play on from what the ROM left unread
+          this.resetTapeAdvance();   // from this T-state, not from the last poll
           trapHandled = true;
         }
         // Trap declined → fall through to normal CPU step so the real ROM
@@ -1298,8 +1383,6 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // IF1 ROM), map the IF1 ROM back out so the return lands in normal memory.
       if (if1PageOut) this.interface1.pageOut(this.memory);
 
-      if (uspeechToggle) this.currah.toggle(this.memory, this.hasSlot0Overlay);
-
       // Clear EI delay one instruction after EI set it, for the trapHandled /
       // halted fast paths that bypass core.ts's step() (see the comment at
       // eiBefore's declaration above). A real step() already handled this
@@ -1308,21 +1391,20 @@ export class Spectrum extends Z80MachineBase implements Machine {
         this.cpu.eiDelay = false;
       }
 
-      // Pending interrupt: INT is only held LOW for a limited window.
-      // If EI re-enables interrupts within the window, fire the interrupt.
-      // After the window closes, the interrupt is lost until the next frame.
+      // INT is still low until the window closes, whether or not the CPU has
+      // already taken it this frame.
       // (While eiDelay is still set — the instruction after EI hasn't run —
       // interrupt() refuses and the INT stays pending for the next retry.)
       if (intPending) {
         if (this.cpu.tStates >= intWindowEnd) {
           intPending = false;
         } else if (this.cpu.iff1) {
-          intT = this.cpu.interrupt();
-          if (intT > 0) {
-            intPending = false;
-          }
+          this.cpu.interrupt();
         }
       }
+      // After the frame interrupt, which is lost if it is not taken at once; a
+      // PIO request is held, and is offered again after the next instruction.
+      if (amx !== null) amx.service(this.cpu, this.activity);
 
       // Render display cells up to the current beam position.
       // High (2): partial-scanline render every instruction (multicolor/rainbow).
@@ -1352,12 +1434,17 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // sample after turbo would be normalised against the wrong span and click).
       if (skipAudio) {
         this.mixer.discardPending();
+        if (this.saaCard.fitted) this.saaCard.discardPending();
       } else {
         this.mixer.accumulateLevel(this.ula.getAudioLevel(this.tapeSoundEnabled), elapsed);
         // The DAC holds its last code between OUTs, so the level over this
         // instruction is the latched one — within one instruction of exact.
         if (this.specdrum.enabled) this.mixer.accumulateAux(this.specdrum.signedLevel, elapsed);
-        this.mixer.generateSamples(this.audio, this.ay, this.variant.hasAY, this.currah.enabled ? this.currah : null);
+        if (this.saaCard.fitted) this.saaCard.advance(elapsed);
+        this.mixer.generateSamples(
+          this.audio, this.ay, this.variant.hasAY,
+          this.currah.enabled ? this.currah : null, this.saaCard.fitted ? this.saaCard : null,
+        );
       }
     }
 
@@ -1537,9 +1624,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // 2 pixels per T-state, floored to an 8-pixel (4T) boundary: the ULA
       // / gate array latches the border colour once per 8-pixel character
       // period, so a border OUT takes effect at a character boundary, never
-      // mid-character. Line start is displayOrigin - borderLeft/2 and
-      // borderLeft is a multiple of 8, so these boundaries line up with the
-      // display cells. Display-cell emission is unaffected (it uses >> 3).
+      // mid-character. Line start is displayOrigin - borderLatchLead -
+      // borderLeft/2 and borderLeft is a multiple of 8, so these boundaries
+      // line up with the display cells. Display-cell emission is unaffected (it uses >> 3).
       const beamX = Math.min(w, (lineRelT << 1) & ~7);
       if (beamX <= this.nextPixelX) break;
 

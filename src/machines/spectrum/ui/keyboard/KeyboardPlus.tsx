@@ -321,13 +321,11 @@ export function KeyboardPlus(props: { sparse?: boolean; amstrad?: boolean }) {
         ),
       };
     }
-    // Right of the 128's keys the case runs on, grooved in line with their rows
-    // and with "128K" and the stripes beside the last of them, up to the finned
-    // heatsink that makes up its whole right-hand side.
-    const right = metrics().width;
+    // The 128's "128K" and stripes are beside the last row of keys on its case,
+    // before the heatsink. Neither that strip nor the heatsink is drawn, as they
+    // push the keys off centre, so the two end the line of the name instead.
     return {
       top: 44,
-      right: 166,
       trim: (
         <>
           <SceneElement box={{ x: 14, y: 6, width: 160, height: 22 }} class="case-badge toastrack-badge">
@@ -336,14 +334,8 @@ export function KeyboardPlus(props: { sparse?: boolean; amstrad?: boolean }) {
           <SceneElement box={{ x: 13, y: 30, width: 160, height: 11 }} class="case-badge toastrack-badge">
             <span>ZX Spectrum+</span>
           </SceneElement>
-          <For each={[1, 2, 3, 4]}>
-            {(row) => (
-              <SceneElement box={{ x: right + 3, y: 44 + 1 + row * 48, width: 87, height: 1.2 }} class="toastrack-groove" />
-            )}
-          </For>
-          <SceneElement box={{ x: 0, y: 0, width: right + 166, height: metrics().height + 44 }} class="toastrack-heatsink" />
           <SceneElement
-            box={{ x: right + 6, y: 252, width: 84, height: 24 }}
+            box={{ x: metrics().width - 98, y: 16, width: 84, height: 24 }}
             class="case-badge toastrack-badge toastrack-badge--end"
           >
             <b>128K</b><i />

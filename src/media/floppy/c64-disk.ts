@@ -431,16 +431,33 @@ export function serializeG64(disk: C64Disk): Uint8Array {
 
 // ── Any image ───────────────────────────────────────────────────────────────
 
+/** The sizes in `table` for a message: "1,000 or 2,000 (or 1,010 or 2,020 with error bytes)". */
+function sizesText(table: ReadonlyMap<number, { errors: boolean }>): string {
+  const list = (errors: boolean): string => {
+    const sizes = [...table].filter(([, info]) => info.errors === errors).map(([size]) => size.toLocaleString('en-US'));
+    return sizes.length > 1 ? `${sizes.slice(0, -1).join(', ')} or ${sizes[sizes.length - 1]}` : sizes.join('');
+  };
+  return `${list(false)} (or ${list(true)} with error bytes)`;
+}
+
+/** Why a file is no disk image: a D64 or D71 is known only by its size, a G64 by its signature. */
+function notADisk(data: Uint8Array, d71: boolean): Error {
+  const sizes = `a D64 is ${sizesText(D64_SIZES)}${d71 ? `, a D71 is ${sizesText(D71_SIZES)}` : ''}`;
+  return new Error(`this file is ${data.length.toLocaleString('en-US')} bytes, but ${sizes}, and it has no G64 signature`);
+}
+
 /** Parse a `.d64` or `.g64`, whichever the contents are. */
 export function parseC64Disk(data: Uint8Array): C64Disk {
   if (isG64(data)) return parseG64(data);
   if (isD64(data)) return parseD64(data);
-  throw new Error('not a D64 or G64 disk image');
+  throw notADisk(data, false);
 }
 
 /** What a 1571 reads: a `.d71` as well as the 1541's `.d64` and `.g64`. */
 export function parseC64Disk71(data: Uint8Array): C64Disk {
-  return isD71(data) ? parseD71(data) : parseC64Disk(data);
+  if (isD71(data)) return parseD71(data);
+  if (!isG64(data) && !isD64(data)) throw notADisk(data, true);
+  return parseC64Disk(data);
 }
 
 /** The disk as a file in the format it came in, falling back to `.g64` when a

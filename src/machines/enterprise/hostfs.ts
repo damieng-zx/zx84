@@ -7,10 +7,10 @@
  * This file builds a tiny EXOS extension ROM declaring a device called FILE:
  * and serves its entry points from the host: the machine traps the CPU at
  * each entry, `perform()` does the work on the Z80's registers, and the ROM's
- * own code then returns to EXOS. ep128emu and Clock Signal take the same
- * approach (EXOS was designed to be extended this way); the ROM below is our
- * own, laid out per the EXOS 2.1 technical manual's ROM-extension and device
- * descriptor chapters.
+ * own code then returns to EXOS. The handling of the calls is adapted from Clock
+ * Signal's HostFSHandler.cpp by Thomas Harte (MIT; see THIRD_PARTY.md); the ROM
+ * below is our own, laid out per the EXOS 2.1 technical manual's ROM-extension
+ * and device descriptor chapters.
  *
  * ROM layout, executed at 0xC000 (EXOS reads the descriptor through page 1,
  * so pointers EXOS follows are 0x4000-based):

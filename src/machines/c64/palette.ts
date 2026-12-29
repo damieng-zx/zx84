@@ -5,7 +5,7 @@
 
 import { VIC_COLOUR_NAMES, VIC_PALETTE } from '@/machines/shared/cbm/vic-ii-board.ts';
 
-/** The palette as 32-bit pixels for a little-endian RGBA frame buffer. */
+/** The default palette as 32-bit pixels for a little-endian RGBA frame buffer. */
 export const C64_PALETTE: Uint32Array = VIC_PALETTE;
 
 /** Colour names, for the debugger. */

@@ -11,6 +11,7 @@ import type { Mos6526 } from '@/cores/mos6526.ts';
 import type { Mos6581 } from '@/cores/mos6581.ts';
 import type { VicII } from '@/cores/vic-ii.ts';
 import { hex8, hex16 } from '@/utils/hex.ts';
+import type { CbmDriveUnit } from './drive/drive-unit.ts';
 
 export const bits = (v: number, names: readonly string[]): string => {
   const on = names.filter((_, i) => names[i] && (v & (1 << i)) !== 0);
@@ -112,4 +113,17 @@ export function dumpCia(c: Mos6526, base: number, portNotes: (c: Mos6526) => str
     `TOD     ${tod(c.todHr, c.todMin, c.todSec, c.todTenths)}  alarm ${tod(c.alarmHr, c.alarmMin, c.alarmSec, c.alarmTenths)}`,
     `SDR     ${hx(c.sdr)}`,
   ].join('\n');
+}
+
+/** CIA 2 as the 64 and the 128 wire it: the VIC bank, the serial bus, NMI. */
+export function dumpCia2(m: { readonly cia2: Mos6526; readonly drive: CbmDriveUnit | null }): string {
+  const drive = m.drive;
+  return dumpCia(m.cia2, 0xDD00, (c) => {
+    const a = c.drivenA;
+    return [
+      `        VIC bank ${(~a) & 3}   serial bus out: ATN ${a & 8 ? 'low' : 'high'}  CLK ${a & 0x10 ? 'low' : 'high'}  DATA ${a & 0x20 ? 'low' : 'high'}` +
+        `${drive ? `   drive pulls: CLK ${drive.clkAsserted ? 'low' : 'high'}  DATA ${drive.dataAsserted ? 'low' : 'high'}` : ''}`,
+      `        NMI source (with RESTORE): ${c.irq ? 'CIA 2' : 'none'}`,
+    ];
+  });
 }

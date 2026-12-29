@@ -52,6 +52,7 @@ export interface VicBus {
  */
 export interface VicTiming {
   readonly cyclesPerLine: number;
+  readonly linesPerFrame: number;
   /** First raster line in the frame buffer, and how many lines it holds. */
   readonly firstLine: number;
   readonly screenHeight: number;
@@ -79,6 +80,10 @@ export const EV_SPRITE_DMA = 54;  // cycles 55-56: sprite DMA switched on
 /** First and last cycle the CPU is held by a bad line (BA low at Bauer 12). */
 const BADLINE_BA = 11;
 const BADLINE_END = 54;
+/** First cycle of the five memory refresh reads (Bauer 11-15), and of the
+ *  forty g-accesses (16-55) that follow them. */
+const REFRESH_START = 10;
+const G_START = 15;
 
 /**
  * With the CPU on the bus (`fast`) the half cycle of the line, counted from
@@ -104,6 +109,8 @@ export class VicII {
   lineStart = 0;
   irqFlags = 0;
   irqMask = 0;
+  /** The cycle on which the interrupt line last went low. */
+  irqAt = 0;
 
   // Video logic.
   vcBase = 0;
@@ -167,12 +174,12 @@ export class VicII {
   /**
    * @param palette the sixteen colours as 32-bit pixels (`palette[0]` also
    *   fills a reset frame buffer); the chip makes luminance and chroma, so the
-   *   RGB set is the machine's choice.
+   *   RGB set is the machine's choice, and may be changed at any time.
    */
   constructor(
     private readonly mem: VicBus,
     readonly timing: VicTiming,
-    private readonly palette: Uint32Array,
+    public palette: Uint32Array,
   ) {
     this.pixels = new Uint32Array(VIC_SCREEN_WIDTH * timing.screenHeight);
     this.reset();
@@ -210,6 +217,19 @@ export class VicII {
 
   get irq(): boolean { return (this.irqFlags & this.irqMask & 0x0F) !== 0; }
 
+  /** Set an interrupt flag at cycle `t`. */
+  private raise(bit: number, t: number): void {
+    if (!this.irq) this.irqAt = t;
+    this.irqFlags |= bit;
+  }
+
+  /** The line the beam is on at cycle `t` of an instruction that began on this
+   *  one and may run into the next. */
+  private rasterAt(t: number): number {
+    if (t < this.lineStart + this.timing.cyclesPerLine) return this.raster;
+    return this.raster + 1 === this.timing.linesPerFrame ? 0 : this.raster + 1;
+  }
+
   private get den(): boolean { return (this.regs[0x11] & 0x10) !== 0; }
   private get yscroll(): number { return this.regs[0x11] & 7; }
   get rasterCompare(): number { return ((this.regs[0x11] & 0x80) << 1) | this.regs[0x12]; }
@@ -233,7 +253,7 @@ export class VicII {
       this.denSeen = false;
     }
     if (line === 0x30 && this.den) this.denSeen = true;
-    if (line === this.rasterCompare) this.irqFlags |= VIC_IRQ_RASTER;
+    if (line === this.rasterCompare) this.raise(VIC_IRQ_RASTER, t);
     this.badline = this.badlineCondition();
     if (this.badline) {
       this.display = true;
@@ -421,11 +441,11 @@ export class VicII {
 
   // ── Registers ────────────────────────────────────────────────────────────
 
-  read(addr: number): number {
+  read(addr: number, t = this.lineStart): number {
     const r = addr & 0x3F;
     switch (r) {
-      case 0x11: return (this.regs[0x11] & 0x7F) | ((this.raster & 0x100) >> 1);
-      case 0x12: return this.raster & 0xFF;
+      case 0x11: return (this.regs[0x11] & 0x7F) | ((this.rasterAt(t) & 0x100) >> 1);
+      case 0x12: return this.rasterAt(t) & 0xFF;
       case 0x13: case 0x14: return this.regs[r];
       case 0x16: return this.regs[0x16] | 0xC0;
       case 0x18: return this.regs[0x18] | 0x01;
@@ -458,8 +478,8 @@ export class VicII {
       case 0x11: case 0x12: {
         const before = this.rasterCompare;
         this.regs[r] = value;
-        if (this.rasterCompare !== before && this.raster === this.rasterCompare) {
-          this.irqFlags |= VIC_IRQ_RASTER;
+        if (this.rasterCompare !== before && this.rasterAt(t) === this.rasterCompare) {
+          this.raise(VIC_IRQ_RASTER, t);
         }
         if (r === 0x11) this.reevaluateBadline(t);
         return;
@@ -469,7 +489,12 @@ export class VicII {
         for (let n = 0; n < 8; n++) if ((value & (1 << n)) === 0) this.expFF[n] = 1;
         return;
       case 0x19: this.irqFlags &= ~value & 0x0F; return;
-      case 0x1A: this.irqMask = value & 0x0F; return;
+      case 0x1A: {
+        const was = this.irq;
+        this.irqMask = value & 0x0F;
+        if (!was) this.irqAt = t;
+        return;
+      }
       case 0x1E: case 0x1F: return;
       default: this.regs[r] = value;
     }
@@ -518,6 +543,41 @@ export class VicII {
     return this.mem.vicRead(addr);
   }
 
+  /**
+   * The byte the chip reads in the first half of cycle `t`, which it does in
+   * every cycle (the timing diagrams of Bauer 3.6.3): sprite pointers
+   * and the middle byte of a sprite's data, five refresh reads, the g-accesses,
+   * and idle accesses in what is left. A CPU read that nothing answers, in the
+   * second half, still finds it on the data bus. `t` may run over the end of
+   * the line by as much as an instruction does.
+   */
+  phi1(t: number): number {
+    if (this.fast) return 0xFF;        // the CPU has the first half as well
+    const { cyclesPerLine, lineEndCycle } = this.timing;
+    let c = t - this.lineStart;
+    let line = this.raster;
+    let sprites = this.spriteData;     // sprites 3-7: fetched at the end of the last line
+    if (c >= cyclesPerLine) { c -= cyclesPerLine; line++; sprites = this.nextData; }
+    const idle = (this.regs[0x11] & 0x40) !== 0 ? 0x39FF : 0x3FFF;
+    if (c >= G_START && c < G_START + 40) return this.gAccess(c - G_START);
+    if (c >= REFRESH_START && c < G_START) {
+      // The refresh counter starts each frame at $FF and counts down.
+      return this.mem.vicRead(0x3F00 | ((0xFF - line * 5 - (c - REFRESH_START)) & 0xFF));
+    }
+    if (c >= lineEndCycle) sprites = this.nextData;
+    else c += cyclesPerLine;
+    const slot = c - lineEndCycle;     // two cycles a sprite: pointer, then data
+    if (slot < 0 || slot >= 16) return this.mem.vicRead(idle);
+    const n = slot >> 1;
+    if ((slot & 1) === 0) return this.mem.vicRead(this.screenBase | 0x3F8 | n);
+    return this.spriteDma[n] !== 0 ? (sprites[n] >> 8) & 0xFF : this.mem.vicRead(idle);
+  }
+
+  /** False while the frame will not be shown (turbo): no pixels are written,
+   *  but everything a program can read back, the collisions above all, is
+   *  still worked out. */
+  drawing = true;
+
   /** Draw the current line up to absolute cycle `t`. */
   drawTo(t: number): void {
     const target = fbXAt(t - this.lineStart);
@@ -530,7 +590,7 @@ export class VicII {
   private drawSpan(from: number, to: number): void {
     const regs = this.regs;
     const px = this.pixels;
-    const row = this.row;
+    const row = this.drawing ? this.row : -1;
     const leftCmp = (regs[0x16] & 0x08) !== 0 ? 24 : 31;
     const rightCmp = (regs[0x16] & 0x08) !== 0 ? 344 : 335;
     const rsel = (regs[0x11] & 0x08) !== 0;
@@ -542,12 +602,20 @@ export class VicII {
     const sprites = this.lineSprites;
     const display = this.display;
 
+    // Nothing to show and nothing to collide: only the border flip-flops move
+    // (and the matrix, where the 2 MHz bus has to be read as it goes by).
+    if (!this.drawing && sprites === 0 && !this.fast) {
+      const first = from + VIC_FIRST_X;
+      const end = to + VIC_FIRST_X;
+      if (leftCmp >= first && leftCmp < end) this.leftBorderEdge(botCmp, topCmp);
+      if (rightCmp >= first && rightCmp < end) this.mainBorder = true;
+      return;
+    }
+
     for (let p = from; p < to; p++) {
       const x = p + VIC_FIRST_X;
       if (x === leftCmp) {
-        if (this.raster === botCmp) this.vBorder = true;
-        else if (this.raster === topCmp && this.den) this.vBorder = false;
-        if (!this.vBorder) this.mainBorder = false;
+        this.leftBorderEdge(botCmp, topCmp);
       } else if (x === rightCmp) {
         this.mainBorder = true;
       }
@@ -620,6 +688,13 @@ export class VicII {
     }
   }
 
+  /** The beam reaches the left edge of the window. */
+  private leftBorderEdge(botCmp: number, topCmp: number): void {
+    if (this.raster === botCmp) this.vBorder = true;
+    else if (this.raster === topCmp && this.den) this.vBorder = false;
+    if (!this.vBorder) this.mainBorder = false;
+  }
+
   /** Put the sprites over (or under) the graphics at X, noting collisions. */
   private mixSprites(x: number, gColor: number, fg: boolean, mask: number): number {
     const regs = this.regs;
@@ -653,11 +728,11 @@ export class VicII {
     }
     if (hits !== 0) {
       if ((hits & (hits - 1)) !== 0) {
-        if (this.collisionSS === 0) this.irqFlags |= VIC_IRQ_SS;
+        if (this.collisionSS === 0) this.raise(VIC_IRQ_SS, this.lineStart);
         this.collisionSS |= hits;
       }
       if (fg) {
-        if (this.collisionSB === 0) this.irqFlags |= VIC_IRQ_SB;
+        if (this.collisionSB === 0) this.raise(VIC_IRQ_SB, this.lineStart);
         this.collisionSB |= hits;
       }
     }

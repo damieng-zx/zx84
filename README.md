@@ -19,10 +19,11 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Acorn Electron](docs/machines/acorn-electron.md) | Electron | 6502 |
 | [Acorn System](docs/machines/acorn-system.md) | System 2, 3, 4, 5 | 6502 / 6502A |
 | [Amstrad CPC](docs/machines/amstrad-cpc.md) | CPC 464, CPC 664, CPC 6128, 6128 Plus, GX4000 | Z80 |
+| [Amstrad NC100 and NC200](docs/machines/amstrad-nc100.md) | NC100 Notepad, NC200 Notebook | Z80 |
 | [Amstrad PCW](docs/machines/amstrad-pcw.md) | 8256, 8512, 9256, 9512 | Z80 |
 | [Apple I](docs/machines/apple-i.md) | Apple I | 6502 |
 | [Apple II](docs/machines/apple-ii.md) | Apple ][, ][+, //e, Enhanced //e, //c | 6502 / 65C02 |
-| [Atari 8-bit](docs/machines/atari-8bit.md) | 400, 800, 600XL, 800XL, 1200XL, 65XE, 800XE, 130XE | 6502 |
+| [Atari 8-bit](docs/machines/atari-8bit.md) | 400, 800, 600XL, 800XL, 1200XL, 65XE, 130XE, 800XE, 5200 | 6502 |
 | [Camputers Lynx](docs/machines/camputers-lynx.md) | 48K, 96K, 128K | Z80 |
 | [Commodore 64](docs/machines/commodore-64.md) | Commodore 64 (PAL and NTSC) | 6510 |
 | [Commodore 128](docs/machines/commodore-128.md) | Commodore 128 (PAL and NTSC) | 8502 / Z80 |
@@ -31,6 +32,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Dragon Data](docs/machines/dragon.md) | Dragon 32 and Dragon 64 (PAL and NTSC) | 6809 |
 | [Enterprise](docs/machines/enterprise.md) | 64, 128 | Z80 |
 | [GCE Vectrex](docs/machines/gce-vectrex.md) | Vectrex | 6809 |
+| [SAM Coupé](docs/machines/sam-coupe.md) | SAM Coupé (256K or 512K) | Z80 |
 | [Jupiter Ace](docs/machines/jupiter-ace.md) | Jupiter Ace | Z80 |
 | [Memotech MTX](docs/machines/memotech-mtx.md) | MTX500, MTX512, RS128 | Z80 |
 | [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P | Z80 |
@@ -93,25 +95,27 @@ Known models:
 
 `zx16k` `zx48k` `tc2048` `ts2068` `zx128k` `zx128kplus2` `zx128kplus2a` `zx128kplus3`
 `pentagon128` `pentagon512` `pentagon1024` `scorpion256` `zx80` `zx81` `ts1000` `ts1500`
-`cpc464` `cpc664` `cpc6128` `cpc6128plus` `gx4000` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
+`cpc464` `cpc664` `cpc6128` `cpc6128plus` `gx4000` `nc100` `nc200` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
 `einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `mtx500` `mtx512` `rs128`
-`lynx48` `lynx96` `lynx128` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
+`lynx48` `lynx96` `lynx128` `sam-coupe` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
 `atmos` `oric1`
 `bbc-b` `bbc-a` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`
 `trs80m1` `trs80m3` `coco2` `coco2b` `coco3`
-`atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari800xe` `atari130xe`
+`atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200`
 `c64` `c128` `vic20` `plus4` `c16` `vectrex`.
 
 ### Display And Audio
 
-- WebGL CRT shader renderer with a Canvas fallback.
-- Integer scaling plus HQx and xBR upscalers.
+- WebGL2 CRT renderer that models the signal, beam, mask, phosphor and glass in linear light, with a Canvas fallback.
+- Integer scaling plus xBR and ScaleFX/MMPX upscalers, and Depixelize, which redraws pixels as smooth outlines. Contour, for the Spectrum, follows shapes across colour clash and turns dithering into shading.
 - Scanline accuracy controls, Spectrum rainbow rendering, selectable palettes, border cropping, and CPC pixel-aspect correction.
-- CRT controls for brightness, contrast, saturation, gamma, scanlines, softness, noise, dot pitch, curvature, masks, and monitor presets.
-- Shadow-mask, aperture-grille, slot-mask, LCD-grid, and attribute-mask options.
+- RGB, S-Video, composite and aerial connections, with PAL or NTSC dot crawl and colour bleed computed from the encoded signal.
+- CRT controls for brightness, contrast, saturation, gamma, noise, scanlines, softness, glow, afterglow, gun alignment, masks and dot pitch, grille wires, a rolling bar, and curvature.
+- Presets for period colour monitors, televisions and monochrome screens, plus your own, which can be shared as JSON files.
+- Shadow-mask, aperture-grille, slot-mask, LCD, orange-plasma, and attribute-grid options.
 - Web Audio output with AudioWorklet and SharedArrayBuffer paths where available, plus a ScriptProcessor fallback.
-- Master volume, beeper-to-AY mix, AY stereo placement, and ultrasonic-tone filtering.
+- Master volume, beeper-to-AY mix, AY stereo placement, and anti-aliasing filter.
 
 ### Input And Interface
 
@@ -124,7 +128,7 @@ Known models:
 
 - Export standard snapshots where a machine has one (Spectrum `.szx` and `.z80`, CPC `.sna`) and zx84's own exact save states on every other machine, plus screenshots and supported screen/RAM exports.
 - Every machine resumes where it left off after a browser refresh.
-- Record what software SAVEs to cassette and download it as a tape the machine loads back (`.tzx` on the Spectrum, `.cdt` on the CPC, `.wav` on the Apple I and II, and the machine's own format elsewhere), and download what the BBC Micro, Electron and PCW sent to their printers as text.
+- Record what software SAVEs to cassette and download it as a tape the machine loads back (`.tzx` on the Spectrum, `.cdt` on the CPC, `.wav` on the Apple I and II, and the machine's own format elsewhere), and download what the Electron and PCW sent to their printers as text.
 - Persist settings, pane layout, custom ROMs and fonts, and supported media in browser storage.
 - Spectrum and ZX80/ZX81 software libraries with ZXDB-derived search, screenshots, automatic model selection, and cached catalog data.
 
@@ -137,25 +141,102 @@ ZX84 is written in TypeScript with SolidJS and Vite, and runs entirely in the br
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), apart from the third-party work listed in [THIRD_PARTY.md](./THIRD_PARTY.md). The app shows the same notices, with the thanks below, under **Credits and licences** in its menu.
 
 The emulated machines, their names and associated trademarks, and their ROMs are copyright of their respective owners. The ROMs are not included in this repository and are not covered by the MIT licence.
 
 ## Acknowledgments
 
-zx84 stands on decades of work by people who documented, emulated and preserved these machines, and who have shared that work freely. Particular thanks to:
+zx84 stands on decades of work by people who documented, emulated and preserved these machines, and who have shared that work freely. Third-party code and data used in zx84, with their licences, are listed in [THIRD_PARTY.md](./THIRD_PARTY.md).
+
+### Acorn
+
+- **Ben Harris**, for the Bedstead font, which carries the SAA5050 teletext glyphs.
+- **Tom Walker** and the **Atomulator** contributors, for the Acorn Atom ROM set and a clear reference for the 8255/6847 wiring.
+- The authors of **BeebEm** and **beebjit**, whose BBC Micro emulators showed how the hardware behaves.
+
+### Amstrad
+
+- **John Elliott**, for JOYCE, LibDsk and his many emulators, tools and documents on the Amstrad PCW, CPC and disk formats.
+- The **CPCWiki** and **Grimware** contributors, for their CPC hardware references.
+- The authors of **Arnold** and **Caprice32**, whose CPC emulators showed how the hardware behaves.
+- **Cliff Lawson** and **Jacob Nevins**, for their PCW references.
+
+### Apple
+
+- The **AppleWin** developers, whose emulator showed how the Disk ][ steps between tracks.
+
+### Atari
+
+- **Avery Lee**, for AltirraOS, Altirra BASIC and the Altirra 5200 OS, which the Atari models can run in place of Atari's own firmware, and for the Altirra Hardware Reference Manual, which their colour palettes follow.
+
+### Camputers Lynx
+
+- **Robbbert** and **Nigel Barnes**, whose MAME work is the only public description of the machine.
+
+### Color Computer and Dragon
+
+- The author of [6809.org.uk](https://www.6809.org.uk/dragon/hardware.shtml), for the Dragon hardware and timing notes.
+- The **World of Dragon** contributors, for their archive of manuals and software.
+
+### Commodore
+
+- **Christian Bauer**, whose article on the MOS 6567/6569 describes the VIC-II cycle by cycle.
+
+### Enterprise
+
+- **István Varga** for ep128emu and **Thomas Harte** for Clock Signal, whose Enterprise emulation showed how EXOS behaves.
+
+### Jupiter Ace
+
+- **Curt Coder**, **Robbbert** and **Wilbert Pol**, for the Ace work in MAME.
+
+### Memotech MTX
+
+- **Andy Key**, for MEMU and the Memotech MTX community resources, including his transcription of the FDX 80-column character font used in zx84.
+
+### MSX
+
+- **The openMSX team**, whose emulator showed how the MSX and its video chips behave.
+- **Sean Young**, for notes on the TMS9918A, the SCC sound chip and the Z80.
+
+### Oric
+
+- The **Oricutron** developers, whose emulator showed how the keyboard and disk images work.
+
+### SAM Coupé
 
 - **Simon Owen**, for SimCoupe and for his many years of work on SAM Coupé emulation, documentation and tools.
-- **Philip Kendall** and the **Fuse and libspectrum contributors**, for Fuse, one of the most accurate and best-documented Spectrum emulators, and for the libspectrum file-format library.
-- **John Elliott**, for JOYCE, LibDsk and his many emulators, tools and documents on the Amstrad PCW, CPC and disk formats.
-- **Andy Key**, for MEMU and the Memotech MTX community resources, including his transcription of the FDX 80-column character font used in zx84.
-- **Ben Harris**, for the Bedstead font, which carries the SAA5050 teletext glyphs.
-- **Einar Saukas** and the contributors to [ZXDB](https://github.com/zxdb/ZXDB), the open database that powers the software library. The catalogs zx84 builds from it are derived from ZXDB and are meant to stay open.
-- **Hyllian**, for the xBR scaling shaders.
-- **The MAME team**, **the openMSX team** and the authors of Arnold, Caprice32, BeebEm, beebjit, HxC and the other open-source emulators and tools whose published behaviour and documentation taught us how the hardware works.
-- **Sean Young**, **Cliff Lawson**, **Jacob Nevins**, the **Grimware** and **CPCWiki** contributors, and the many people who wrote hardware references, ROM disassemblies and technical notes.
-- **István Varga** for ep128emu and **Thomas Harte** for Clock Signal, whose Enterprise emulation showed how Nick, Dave and EXOS behave.
-- **Tom Walker** and the **Atomulator** contributors, for the Acorn Atom ROM set and a clear reference for the 8255/6847 wiring.
-- The ZX Spectrum, CPC, PCW, Einstein, MSX, MTX, Camputers Lynx, Jupiter Ace, Acorn Atom, Enterprise, SAM Coupé and BBC Micro communities, whose documentation, emulators and tools keep these machines alive.
+- The **World of SAM** contributors, for their archive of ROMs, software and documents.
 
-Third-party code and data used in zx84, with their licences, are listed in [THIRD_PARTY.md](./THIRD_PARTY.md).
+### Sinclair and Timex
+
+- **Philip Kendall** and the **Fuse and libspectrum contributors**, for Fuse, one of the most accurate and best-documented Spectrum emulators, and for the libspectrum file-format library.
+- The authors of **EightyOne**, for their ZX81 emulator and its library of ROMs and example tapes.
+- **r-lyeh**, for the [4bit-palettes](https://github.com/r-lyeh/4bit-palettes) collection, from the Spectral emulator, which the extra Spectrum colour palettes come from.
+
+### Tatung Einstein
+
+- The authors of MAME's Einstein driver, which showed how the machine behaves.
+
+### TRS-80
+
+- The TRS-80 community, whose manuals and disk archives keep the Model I and Model III alive.
+
+### Vectrex
+
+- **Malban**, for Vide and the notes and photographs that show how the beam really draws.
+- The author of [Vectrex_EMU](https://github.com/hugonl31/Vectrex_EMU), whose test cartridges and measurements of a real Vectrex set our timing.
+
+### Every machine
+
+- **The MAME team** and the authors of HxC and the other open-source emulators and tools whose published behaviour and documentation taught us how the hardware works.
+- The many people who wrote hardware references, ROM disassemblies and technical notes.
+- **Einar Saukas** and the contributors to [ZXDB](https://github.com/zxdb/ZXDB), the open database that powers the software library. The catalogs zx84 builds from it are derived from ZXDB and are meant to stay open.
+- The communities around all of these machines, whose documentation, emulators and tools keep them alive.
+
+### The app itself
+
+- **Hyllian**, for the xBR scaling shaders.
+- **Morgan McGuire** and **Mara Gagiu**, for MMPX, and **Sp00kyFox**, for ScaleFX.
+- **Johannes Kopf** and **Dani Lischinski**, whose paper [Depixelizing Pixel Art](https://johanneskopf.de/publications/pixelart) describes the method behind Depixelize.

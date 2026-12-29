@@ -37,6 +37,19 @@ depcheck`, zero exceptions).
   (`cpuCycles`/`stackPointer`/`cpuPc`/`interruptedPc`, the 6502's deferred access
   stamps) from the machine's `cpu`, so a machine supplies only its frame loop,
   port decode and bus hooks.
+- `src/machines/shared/cbm/` — what the Commodore 8-bits share. `cbm-machine.ts`
+  is the base of all four machines (the Datasette, the serial bus and its drives,
+  program loading, turbo, frame end); `vic-ii-machine.ts` adds the board the C64
+  and C128 have in common (VIC-II, SID, both CIAs, their frame loop). The media,
+  input, ROM and frame-probe services are here too, and a machine passes in its
+  own formats and ports. Each machine keeps its own CPU bus hooks and port decode.
+- `src/machines/shared/acorn/` — what the BBC Micro and the Electron share.
+  `acorn-machine.ts` is the base of both (the cassette and its turbo, the
+  analogue joysticks, SHIFT+BREAK, the border, the drive count, frame end, the
+  common part of a snapshot); `wd1770-interface.ts` is their WD1770 disc
+  interface. The disc, media, input, ROM and frame-probe services are here too.
+  Each machine keeps its own chips, frame loop, CPU bus hooks and port decode.
+  Their bitmap-mode text reader is `src/ocr/acorn-bitmap.ts`.
 - `src/machines/registry.ts` — the **parts catalog**: one entry per
   `MachineKind`, with a literal list of that family's `MachineModel`s.
   Compile-time assertions hold it to the `MachineKind` union in
@@ -75,7 +88,7 @@ depcheck`, zero exceptions).
   `Uint8Array`, not `ByteReader`.
 - `src/ocr/` — machine-specific screen OCR engines, each returning neutral text
   and styling data from display memory.
-- `src/display/` — Canvas and WebGL renderers with HQx/xBR upscaling shaders.
+- `src/display/` — Canvas and WebGL renderers with upscaling shaders (xBR, ScaleFX/MMPX, Depixelize, Contour).
 - `src/emulator.ts` — a thin **compatibility shim** (re-exports shell + state),
   retained only because `frame-bridge.ts` and its module-mock tests still import
   from it. New code imports from `@/shell/*` and `@/state/*` directly.

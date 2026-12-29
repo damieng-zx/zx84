@@ -7,7 +7,7 @@
  * machine, so those keys do nothing there.
  */
 
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { openingsFor } from '@/ui/components/cap-shape.ts';
@@ -15,7 +15,7 @@ import {
   C128Power, CbmBadge, CBM_BADGE_SIZE, CommodoreLogo,
 } from '@/machines/shared/ui/cbm-keyboard/CbmBadge.tsx';
 import { PetsciiFront } from '@/machines/shared/ui/cbm-keyboard/petscii-fronts.tsx';
-import { CbmOnScreenKeys } from '@/machines/shared/ui/cbm-keyboard/pad.ts';
+import { useCbmPad } from '@/machines/shared/ui/cbm-keyboard/keyboard-common.tsx';
 import { activeC128 } from '@/machines/c128/ui/active.ts';
 import {
   C128_KEYBOARD_SCENE, C128_KEYS, isLatch, type C128KeyDef,
@@ -87,54 +87,19 @@ function C128Key(props: {
 }
 
 export function KeyboardPane() {
-  const [lit, setLit] = createSignal<ReadonlySet<string>>(new Set());
-  let pad: CbmOnScreenKeys | null = null;
-  let padFor: unknown = null;
-
-  /** The pad for the machine that is running now (a model switch makes a new one). */
-  const current = (): CbmOnScreenKeys | null => {
-    const m = activeC128();
-    if (!m) return null;
-    if (padFor !== m) {
-      pad?.releaseAll();
-      pad = new CbmOnScreenKeys(m.keyboard);
-      padFor = m;
-    }
-    return pad;
-  };
-
-  const isLit = (key: C128KeyDef): boolean => {
-    const m = activeC128();
-    if (!m) return false;
-    if (isLatch(key)) return key.action === 'caps-lock' ? m.keyboard.capsLock : m.keyboard.display80;
-    return current()?.lit(key) ?? false;
-  };
-
-  onMount(() => {
-    let raf = 0;
-    const tick = () => {
-      const next = new Set<string>();
-      for (const key of C128_KEYS) if (isLit(key)) next.add(key.id);
-      const was = lit();
-      let changed = next.size !== was.size;
-      if (!changed) for (const id of next) if (!was.has(id)) { changed = true; break; }
-      if (changed) setLit(next);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    onCleanup(() => {
-      cancelAnimationFrame(raf);
-      pad?.releaseAll();
-    });
+  const { pad, lit } = useCbmPad(activeC128, () => C128_KEYS, (key: C128KeyDef, p) => {
+    if (!isLatch(key)) return p.lit(key);
+    const kbd = activeC128()?.keyboard;
+    return (key.action === 'caps-lock' ? kbd?.capsLock : kbd?.display80) ?? false;
   });
 
   const onDown = (key: C128KeyDef): void => {
-    if (!isLatch(key)) current()?.press(key);
+    if (!isLatch(key)) pad()?.press(key);
     else if (key.action === 'caps-lock') activeC128()?.keyboard.toggleCapsLock();
     else activeC128()?.keyboard.toggleDisplay80();
   };
   const onUp = (key: C128KeyDef): void => {
-    if (!isLatch(key)) current()?.release(key);
+    if (!isLatch(key)) pad()?.release(key);
   };
 
   return (
@@ -163,7 +128,7 @@ export function KeyboardPane() {
       >
         <CaseOpening boxes={OPENINGS} />
         <For each={C128_KEYS}>
-          {(def) => <C128Key def={def} lit={(k) => lit().has(k.id)} onDown={onDown} onUp={onUp} />}
+          {(def) => <C128Key def={def} lit={lit} onDown={onDown} onUp={onUp} />}
         </For>
       </KeyboardScene>
     </Pane>

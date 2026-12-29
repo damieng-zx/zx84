@@ -30,7 +30,7 @@ const SRC = resolve(__dirname, '../../src');
  * value a simple gate can mean.)
  */
 const CHOICES: Readonly<Record<string, readonly string[]>> = {
-  // src/machines/bbc/ui/hardware-section.tsx DISK_OPTIONS
+  // src/machines/bbc/add-ons.ts, the 'disk' slot
   'bbc-disk-system': ['none', 'acorn', '1770'],
 };
 

@@ -79,7 +79,7 @@ reads 0xFF.
 | ASIC analogue inputs | 6128 Plus, GX4000 | ✅ | &6808–&680F in the register window, read-only, 6 bits. ADC0/ADC1 (&6808/&6809) are joystick 1 X/Y, ADC2/ADC3 joystick 2; &00 is left / up, &3F right / down, a centred stick &20. ADC4 and ADC6 read &3F, ADC5 and ADC7 &00 (tied to +5V and ground on a real Plus). The analogue stick's buttons are the digital port's fire buttons |
 | ASIC ghost writes | 6128 Plus, GX4000 | ✅ | An `IN` from the Gate Array or CRTC write ports writes the floating bus value (0xFF) to the register, as on the real ASIC |
 | Intel 8255 PPI | all | ✅ | Port A to the AY data bus; Port B returns VSYNC, the distributor code on LK1-LK3 (Amstrad by default; see the Hardware options), the LK4 refresh bit (50 Hz by default), expansion/printer lines pulled high, and the cassette read bit; Port C carries the keyboard line, AY BDIR/BC1, the cassette motor bit and the cassette write-data bit |
-| AY-3-8912 | all | ✅ | Shared core, 1 MHz clock, stereo placement ABC by default; stereo, ultrasonic filter and DC-block controls in the Sound pane. No beeper |
+| AY-3-8912 | all | ✅ | Shared core, 1 MHz clock, stereo placement ABC by default; stereo and anti-aliasing controls in the Sound pane. No beeper |
 | Keyboard matrix | all | ✅ | Ten lines read through the AY's I/O port A, active low. Typed characters press the key their CPC cap prints, not the PC position — `+` is Shift+`;`, `|` is Shift+`@` (the key left of Z), `:` its own unshifted key, and the `= +` key carries `↑`/`£`. A held SHIFT also appears on its own matrix bit. The numeric keypad gives f0–f9 |
 | Cassette interface | 464, 664, 6128, 6128 Plus | ✅ | Pulse-level playback, and recording of what the firmware (or any saver) writes to the cassette. Absent on the GX4000 |
 | uPD765A FDC + 3" drives | 664, 6128, 6128 Plus; 464 with a DDI-1 | ✅ | Shared core [`src/cores/upd765a.ts`](../../src/cores/upd765a.ts), drives A: and B: on ports &FA7E / &FB7E / &FB7F. Weak-sector copies, per-drive write-protect, drive B force-ready, flippy-disk side flip |
@@ -150,7 +150,7 @@ beneath the ROM overlays).
 | Raster timing | ✅ | HSYNC and VSYNC follow the CRTC registers; the interrupt counter clocks on the HSYNC falling edge and re-syncs on the second HSYNC after VSYNC onset |
 | Mid-frame effects | ✅ | Screen mode, palette, CRTC and (Plus) scroll, split and sprites are applied per scanline |
 | Overscan centring | ✅ | The active area is centred in the 768×272 frame buffer by its displayed width and height, so overscan displays stay centred |
-| Colour maps | ✅ | Display pane: Basic (idealised levels), Gate Array (measured), ASIC (measured) |
+| Colour maps | ✅ | Display pane: Basic (idealised levels), Gate Array (measured), ASIC (measured), CPCEC (brighter half levels), Magazine (muted, ZX84's own) |
 | Border size | ✅ | None / small / normal crop of the frame buffer |
 | Pixel aspect | ✅ | The frame buffer is 2× oversampled horizontally and is displayed at half width |
 | Fast ROM loading | ✅ | Traps the firmware's CAS READ routine (found by signature scan of the lower ROM, so it works across 464/664/6128 ROMs) and delivers the next tape block straight into RAM. CRC-gated: any mismatch, wrong sync byte or custom loader falls through to real pulse-level loading |
@@ -213,7 +213,7 @@ beneath the ROM overlays).
 
 | Reference | Result | Last checked |
 | --- | --- | --- |
-| `tests/cpc/cpc-wait-states.test.ts` | Instruction timings on the 1 µs grid compared with the CPCWiki CPC timing table and Caprice32's cycle tables, for every documented mnemonic group | — |
+| `tests/cpc/cpc-wait-states.test.ts` | Instruction timings on the 1 µs grid: every opcode, prefixed and undocumented ones included, against times worked out from the machine cycles in Zilog's Z80 CPU User Manual, and every documented mnemonic group against the CPCWiki CPC timing table; interrupt response in modes 1 and 2 | — |
 | `tests/cpc/cpc-raster-timing.test.ts`, `crtc-6845.test.ts`, `gate-array.test.ts` | VSYNC, HSYNC and interrupt-counter timing through the real frame loop; CRTC sequencing against the 6845 datasheet and standard CPC register values; 52-line interrupt, VSYNC re-sync and address scramble | — |
 | `tests/cpc/asic.test.ts` | Locked-mode parity with the Gate Array; unlock state machine; RMR2; 12-bit palette; sprites; raster interrupt; soft scroll and split; DMA sound | — |
 | `tests/cpc/cpc-boot.test.ts` | Boots to the BASIC 1.1 banner on 19,968 µs frames, then SAVE and CAT on a formatted disk. Skipped when the firmware ROMs are not in `mcp/.cache` | — |

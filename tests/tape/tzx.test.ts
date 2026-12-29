@@ -268,13 +268,14 @@ describe('TZX — 0x10 Standard Speed Data', () => {
     expect(b.pilotCount).toBe(expected);
   });
 
-  it('drops a block whose declared length is too small for flag+checksum', () => {
-    // length=1 means raw.length=1, extractDataBlock returns null.
-    const corrupt = tzx(
+  it('keeps a one-byte block, which plays its flag, and drops an empty one', () => {
+    const [b, ...rest] = parseTZX(tzx(
       header(),
       [0x10, ...w16(0), ...w16(1), 0xFF],
-    );
-    expect(parseTZX(corrupt)).toEqual([]);
+      [0x10, ...w16(0), ...w16(0)],
+    )) as DataBlock[];
+    expect(rest).toEqual([]);
+    expect([b.flag, b.data.length, Array.from(b.rawBytes!)]).toEqual([0xFF, 0, [0xFF]]);
   });
 });
 

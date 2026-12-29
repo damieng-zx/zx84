@@ -253,6 +253,7 @@ describe('Spectrum port log', () => {
     try {
       // LD BC,$00FE ; loop: OUT (C),A ; JR loop
       [0x01, 0xFE, 0x00, 0xED, 0x79, 0x18, 0xFC].forEach((b, i) => s.memory.writeByte(0x8000 + i, b));
+      s.cpu.a = 0;
       s.cpu.pc = 0x8000;
       s.beamLog = new BeamLog();
       s.portWatchpoints.add(0x00FE);

@@ -17,7 +17,11 @@
  *         host-side, so nothing else would bring them back)
  *   MEDA  bool disks carried, then per drive: in, name, write protect and,
  *         when carried, the disk (`writeDskImage`)
- *   EXDS  the EXDOS card: the WD1770 and the card's latch (when fitted)
+ *   EXDS  the EXDOS card (when fitted): the WD1770, a bool per drive for a
+ *         disk change not yet reset, bool a drive is selected, and the
+ *         control latch, i32 command waiting for a disk, or -1, and i32
+ *         T-states: spin-up left, since the motor started, and since each
+ *         drive's disk went in (older states end at the bools)
  *
  * The HEAD carries seven ROM CRCs: EXOS, the BASIC cartridge, EXDOS and the
  * four extension sockets (0 for an empty one).

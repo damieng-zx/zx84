@@ -1,31 +1,40 @@
 /**
- * Headless drive of the real ZX81 ROM for the cassette, printer and colour
- * tests: boot, press keys, read the screen. Needs zx81-v2.rom in
- * ZX8X_ROM_DIR or mcp/.cache (the tests skip without it).
+ * Headless drive of the real ROMs for the cassette, printer, colour and
+ * program-loading tests: boot, press keys, read the screen. Needs zx81-v2.rom
+ * (some tests also zx81-v1.rom or zx80.rom) in ZX8X_ROM_DIR or mcp/.cache (the
+ * tests skip without it).
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Zx8xMachine } from '@/machines/zx8x/zx8x-machine.ts';
-import type { Zx8xModel } from '@/machines/zx8x/models.ts';
+import { isZx8xNtsc, type Zx8xModel } from '@/machines/zx8x/models.ts';
 
 const DIR = process.env.ZX8X_ROM_DIR ?? resolve(__dirname, '../../mcp/.cache');
 export const ZX81_ROM_PATH = resolve(DIR, 'zx81-v2.rom');
 export const haveZx81Rom = existsSync(ZX81_ROM_PATH);
+export const haveRom = (file: string): boolean => existsSync(resolve(DIR, file));
+export const readRom = (file: string): Uint8Array => new Uint8Array(readFileSync(resolve(DIR, file)));
 
 export type Key = string | string[];
 export type Settings = Record<string, boolean>;
 
-/** A ZX81 (or another ZX81-ROM model) booted to the BASIC prompt with the given settings. */
-export function boot(settings: Settings = {}, model: Zx8xModel = 'zx81'): Zx8xMachine {
+/** A machine with its ROM in and just reset, not yet booted. */
+export function powerOn(settings: Settings = {}, model: Zx8xModel = 'zx81', rom = readRom(model === 'zx80' ? 'zx80.rom' : 'zx81-v2.rom')): Zx8xMachine {
   const m = new Zx8xMachine(model);
   m.prepare({ get: <T>(key: string, fallback: T): T => (key in settings ? settings[key] as T : fallback) });
-  m.loadROM(new Uint8Array(readFileSync(ZX81_ROM_PATH)));
+  m.loadROM(rom);
   m.reset();
-  // With 16K of RAM the ROM's cold start runs to roughly frame 400 (the 1K and
-  // 2K machines are at the prompt well inside 200), and typing before the prompt
-  // is up loses keys.
-  const frames = m.memory.has16kExpansion ? 450 : 200;
+  return m;
+}
+
+/** A machine booted to the BASIC prompt with the given settings. */
+export function boot(settings: Settings = {}, model: Zx8xModel = 'zx81', rom?: Uint8Array): Zx8xMachine {
+  const m = powerOn(settings, model, rom);
+  // With 16K of RAM the ROM's cold start runs to roughly frame 400 (a fifth
+  // more of the shorter 60 Hz frames; the 1K and 2K machines are at the prompt
+  // well inside 200), and typing before the prompt is up loses keys.
+  const frames = !m.memory.has16kExpansion ? 200 : isZx8xNtsc(model) ? 560 : 450;
   for (let f = 0; f < frames; f++) m.tick();
   return m;
 }
@@ -49,10 +58,12 @@ export function type(m: Zx8xMachine, seq: Key[]): void {
  *  every frame. It changes while the ROM is still working and holds still at the
  *  BASIC prompt. */
 function basicStateKey(m: Zx8xMachine): number {
-  const end = Math.min(0x8000, word(m, 0x4014) + 0x60);
+  const zx80 = m.model === 'zx80';
+  const frames = zx80 ? 0x401e : 0x4034;
+  const end = Math.min(0x8000, word(m, zx80 ? 0x400a : 0x4014) + 0x60);
   let h = 0x811c9dc5;
   for (let a = 0x4000; a < end; a++) {
-    if (a === 0x4034 || a === 0x4035) continue;
+    if (a === frames || a === frames + 1) continue;
     h = Math.imul(h ^ m.memory.readByte(a), 0x01000193);
   }
   return h >>> 0;

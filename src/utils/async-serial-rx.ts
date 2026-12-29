@@ -1,5 +1,5 @@
 /**
- * Asynchronous serial receiver: start bit, 7 or 8 data bits LSB first, optional
+ * Asynchronous serial receiver: start bit, 5 to 8 data bits LSB first, optional
  * parity, one or two stop bits — the framing a UART (the 6850 ACIA, the
  * Electron ULA's cassette shifter) recovers from a data line.
  *
@@ -12,7 +12,7 @@
 import type { StateSink, StateSource } from './state-stream.ts';
 
 export interface RxFormat {
-  readonly dataBits: 7 | 8;
+  readonly dataBits: 5 | 6 | 7 | 8;
   readonly parity: 'none' | 'even' | 'odd';
   readonly stopBits: 1 | 2;
 }

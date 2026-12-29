@@ -53,6 +53,7 @@ function loadProgram(s: Spectrum, ...bytes: number[]): void {
   for (let i = 0; i < bytes.length; i++) {
     s.memory.writeByte((0xC000 + i) & 0xFFFF, bytes[i] & 0xFF);
   }
+  s.cpu.af = 0;
   s.cpu.pc = 0xC000;
   s.cpu.sp = 0xFF00;
 }
@@ -163,14 +164,14 @@ describe('Spectrum — construction', () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe('Spectrum.reset', () => {
-  it('clears CPU registers, frame counters, and breakpoint state', () => {
+  it('restores the power-on CPU registers, frame counters, and breakpoint state', () => {
     const s = makeMachine('zx48k');
     s.cpu.a = 0x42;
     s.cpu.tStates = 12345;
     s.contention.frameStartTStates = 999;
     s.breakpointHit = 0xABCD;
     s.reset();
-    expect(s.cpu.a).toBe(0);
+    expect(s.cpu.af).toBe(0xFFFF);   // reset wipes the RAM too: it is a power cycle
     expect(s.cpu.tStates).toBe(0);
     expect(s.contention.frameStartTStates).toBe(0);
     // breakpointHit is intentionally not cleared by reset() — only tick()/runUntil() do
@@ -462,6 +463,26 @@ describe('Spectrum.logPortAccess', () => {
 // ─────────────────────────────────────────────────────────────────────────
 // Tape turbo + cooldown
 // ─────────────────────────────────────────────────────────────────────────
+
+describe('Spectrum — memory full of index prefixes', () => {
+  it('finishes its frames, and never takes the interrupt', () => {
+    // A Z80 looks at INT at the end of an instruction, and a chain of DD/FD
+    // prefixes never ends one (redcode's FDDD test: a real Spectrum sits there
+    // with the border and picture still drawn).
+    const s = new Spectrum('zx48k', null);
+    s.loadROM(Uint8Array.from({ length: 16384 }, (_, i) => (i & 1 ? 0xFD : 0xDD)));
+    for (let a = 0x4000; a < 0x10000; a++) s.memory.writeByte(a, a & 1 ? 0xFD : 0xDD);
+    s.cpu.sp = 0xFF00;
+    s.cpu.im = 1;
+    s.cpu.iff1 = s.cpu.iff2 = true;
+    s.cpu.step();                    // into the chain, before the first interrupt
+    for (let f = 0; f < 3; f++) s.tick();
+    expect(s.cpu.tStates).toBeGreaterThanOrEqual(3 * 69888);
+    expect(s.cpu.tStates).toBeLessThan(3 * 69888 + 1000);
+    expect(s.cpu.sp).toBe(0xFF00);
+    expect(s.cpu.iff1).toBe(true);
+  });
+});
 
 describe('Spectrum — tape turbo engagement', () => {
   function loadedTape(s: Spectrum): void {
@@ -934,6 +955,35 @@ describe('Spectrum — EI / interrupt timing', () => {
     // eiDelay clears after the first instruction; the deferred INT then acks
     // within the window, which disables IFF1.
     expect(s.cpu.iff1).toBe(false);
+  });
+
+  // The ULA holds INT low for a fixed time and does not know the CPU took it,
+  // so a handler that re-enables interrupts and returns before the pulse ends
+  // is entered again. INT is low for 32T on the 48K and +2A/+3, 36T on the
+  // 128K/+2. The handler INC C; NOP x n; EI; RET ends 31 + 4n T into the frame:
+  // 13 for the acknowledge, 4 + 4n + 4 + 10 for the code. EI holds INT off
+  // until RET has run.
+  const PULSE_CASES: { model: SpectrumModel; nops: number; ends: number; entries: number }[] = [
+    { model: 'zx48k', nops: 0, ends: 31, entries: 2 },
+    { model: 'zx48k', nops: 1, ends: 35, entries: 1 },
+    { model: 'zx128k', nops: 1, ends: 35, entries: 2 },
+    { model: 'zx128k', nops: 2, ends: 39, entries: 1 },
+    { model: 'zx128kplus3', nops: 0, ends: 31, entries: 2 },
+    { model: 'zx128kplus3', nops: 1, ends: 35, entries: 1 },
+  ];
+  it.each(PULSE_CASES)('$model: a handler that ends at $ends T is entered $entries time(s)', ({ model, nops, entries }) => {
+    const rom = new Uint8Array(64 * 1024);
+    const handler = [0x0C, ...Array<number>(nops).fill(0x00), 0xFB, 0xC9]; // INC C; NOP...; EI; RET
+    for (let page = 0; page < 4; page++) rom.set(handler, page * 16384 + 0x38);
+    const s = new Spectrum(model, null);
+    s.loadROM(rom);
+    loadProgram(s, 0x18, 0xFE); // JR -2
+    s.cpu.c = 0;
+    s.cpu.im = 1;
+    s.cpu.iff1 = true;
+    s.tick();
+    expect(s.cpu.c).toBe(entries);
+    expect(s.cpu.sp).toBe(0xFF00);
   });
 });
 
@@ -1510,35 +1560,6 @@ describe('Spectrum.loadDisk', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// AMX mouse drain hook in runFrame
-// ─────────────────────────────────────────────────────────────────────────
-
-describe('Spectrum — AMX mouse drain at frame start', () => {
-  it('calls drainMovement when AMX is enabled and movement is pending', () => {
-    const s = makeMachine('zx48k');
-    s.amxMouse.enabled = true;
-    s.amxMouse.pendingX = 2;
-    let drained = false;
-    s.amxMouse.drainMovement = (() => { drained = true; }) as any;
-    loadProgram(s, 0x18, 0xFE);
-    s.tick();
-    expect(drained).toBe(true);
-  });
-
-  it('skips drainMovement when no movement is pending', () => {
-    const s = makeMachine('zx48k');
-    s.amxMouse.enabled = true;
-    s.amxMouse.pendingX = 0;
-    s.amxMouse.pendingY = 0;
-    let drained = false;
-    s.amxMouse.drainMovement = (() => { drained = true; }) as any;
-    loadProgram(s, 0x18, 0xFE);
-    s.tick();
-    expect(drained).toBe(false);
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────
 // Tape turbo cooldown — full state machine
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -1773,6 +1794,37 @@ describe('Spectrum — border colour changes land on 8-pixel (4T) boundaries', (
     expect(px[8]).toBe(cyan);
     expect(px[9]).toBe(cyan);
     expect(px[10]).toBe(cyan);
+  });
+
+  // Which T-states share a cell, from sources outside this code:
+  //  - 48K: the comp.sys.sinclair 48K reference has an OUT to 0xFE ending
+  //    14339-14342 T after INT change the border at the byte column of 0x4000,
+  //    that is x = 48 here. Row 20 is 28 lines (6272 T) higher: 8067-8070.
+  //  - 128K: Woodmass's "IR Contention 128" draws its first bar with OUTs that
+  //    end at T8196 and T8217. The bar is on screen from x = 16 to x = 64, which
+  //    pins both ends of a cell: 8196 is the last T of x = 16's, 8217 the first
+  //    of x = 64's.
+  /** First red pixel of `row` when an OUT (0xFE),A ending at `endT` turns a
+   *  black border red. */
+  function firstRedX(model: SpectrumModel, row: number, endT: number): number {
+    const s = makeMachine(model);
+    s.scanlineAccuracy = 'high';
+    loadProgram(s, 0xD3, 0xFE, 0x18, 0xFE); // OUT (0xFE),A (11T); JR $
+    s.cpu.a = 2;
+    s.ula.borderColor = 0;
+    s.cpu.tStates = endT - 11;
+    s.resumeAtFrameOffset(endT - 11);
+    s.tick();
+    const { ula } = s;
+    const line = new Uint32Array(s.pixels.buffer, s.pixels.byteOffset + row * ula.screenWidth * 4, ula.screenWidth);
+    return line.indexOf(ula.palette[2]);
+  }
+
+  it.each([
+    ['zx48k', 20, 8066, 40], ['zx48k', 20, 8067, 48], ['zx48k', 20, 8070, 48], ['zx48k', 20, 8071, 56],
+    ['zx128k', 21, 8196, 16], ['zx128k', 21, 8197, 24], ['zx128k', 21, 8216, 56], ['zx128k', 21, 8217, 64],
+  ] as const)('%s: row %i, an OUT ending at T%i changes the border from x = %i', (model, row, endT, x) => {
+    expect(firstRedX(model, row, endT)).toBe(x);
   });
 });
 

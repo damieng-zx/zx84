@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { fileUrls, basename, shortPublisher, resolveGame, planLoad, pickScreen, hasFormat, availableFormats, supportsMachine, parseLibraryQuery, CLONE_PENTAGON, CLONE_SCORPION, type RawCatalog } from '@/library/catalog.ts';
+import { fileUrls, basename, shortPublisher, resolveGame, planLoad, pickScreen, hasFormat, availableFormats, supportsMachine, parseLibraryQuery, inLanguage, applyFilters, languageCounts, UNKNOWN_LANGUAGE, type LibraryFormat, type LibraryMachine, CLONE_PENTAGON, CLONE_SCORPION, type RawCatalog } from '@/library/catalog.ts';
 
 const CDN = 'https://zx84files.bitsparse.com/library';
 const PROXY = 'https://zxfileserver.envytech.workers.dev';
@@ -133,8 +133,9 @@ describe('resolveGame', () => {
       id: 7, title: 'Jetpac', year: 1983, genre: 'Arcade: Action', publisher: 'Ultimate',
       tape16: '/pub/a16.tzx.zip', tape48: '/pub/a.tzx.zip', tape128: '/pub/a128.tzx.zip', plus3Disk: '/pub/a.dsk.zip',
       diskSides: [], betaDisk: '', clones: 0, mgt48: '/pub/a.mgt.zip', mgt128: '/pub/a128.mgt.zip', microdrive48: '/pub/a.mdr.zip', microdrive128: '/pub/a128.mdr.zip',
-      tapeTimex: '', snapTimex: '',
-      snap16: '/pub/a16.szx.zip', snap48: '/pub/a.z80.zip', snap128: '/pub/a128.szx.zip', screen: '/pub/a.scr', screenMlt: '', rom: '',
+      tapeTimex: '', snapTimex: '', tape2068: '', snap2068: '', dock: '',
+      snap16: '/pub/a16.szx.zip', snap48: '/pub/a.z80.zip', snap128: '/pub/a128.szx.zip', screen: '/pub/a.scr', screenMlt: '', rom: '', denied: 0,
+      languages: [], variants: undefined,
     });
   });
 
@@ -144,6 +145,15 @@ describe('resolveGame', () => {
     expect(g.snapTimex).toBe('/pub/h.szx.zip');
     expect(g.tape48).toBe('');
     expect(g.snap48).toBe('');
+  });
+
+  it('exposes the Timex 2068 tape and snapshot slots, apart from the TC2048 ones', () => {
+    const g = resolveGame({ i: 12, t: 'Crazybugs', tx: '/pub/c.tzx.zip', txn: '/pub/c.szx.zip' }, cat);
+    expect(g.tape2068).toBe('/pub/c.tzx.zip');
+    expect(g.snap2068).toBe('/pub/c.szx.zip');
+    expect(g.tapeTimex).toBe('');
+    expect(g.snapTimex).toBe('');
+    expect(g.tape48).toBe('');
   });
 
   it('exposes the ROM cartridge slot', () => {
@@ -400,6 +410,132 @@ describe('Timex TC2048 titles', () => {
   });
 });
 
+describe('Timex 2068 titles', () => {
+  const cat: RawCatalog = { genres: [], publishers: [], games: [] };
+  const mk = (raw: Omit<RawCatalog['games'][number], 'i'>) => resolveGame({ i: 1, ...raw }, cat);
+  const only2068 = mk({ t: 'A', tx: '/pub/68.tzx.zip' });
+  const snap2068 = mk({ t: 'S', txn: '/pub/68.szx.zip' });
+  const only2048 = mk({ t: 'B', tf: '/pub/48tx.tzx.zip' });
+  const runsOnBoth = mk({ t: 'C', tf: '/pub/dual.tzx.zip', tx: '/pub/dual.tzx.zip' });
+  const twoVersions = mk({ t: 'D', tf: '/pub/pt.tzx.zip', tx: '/pub/en.tzx.zip' });
+  const plain48 = mk({ t: 'E', f: '/pub/48.tzx.zip' });
+  const spectrumAnd2068 = mk({ t: 'F', f: '/pub/48.tzx.zip', tx: '/pub/68.tzx.zip' });
+  const tape = (target: string, link: string) => ({ target, link, kind: 'tape', boot: 'rom48k' });
+
+  it('play on a 2068 from every machine, never on a TC2048 or a Spectrum', () => {
+    for (const current of ['ts2068', 'tc2048', 'zx16k', 'zx48k', 'zx128k', 'zx128kplus3', 'pentagon128'] as const) {
+      expect(planLoad(only2068, current)).toEqual(tape('ts2068', '/pub/68.tzx.zip'));
+      expect(planLoad(only2068, current, ['tape'])).toEqual(tape('ts2068', '/pub/68.tzx.zip'));
+      const snap = { target: 'ts2068', link: '/pub/68.szx.zip', kind: 'snapshot', boot: 'snapshot' };
+      expect(planLoad(snap2068, current)).toEqual(snap);
+      expect(planLoad(snap2068, current, ['snapshot'])).toEqual(snap);
+    }
+  });
+
+  it('stay on whichever Timex is running when the tape runs on both', () => {
+    expect(planLoad(runsOnBoth, 'ts2068')).toEqual(tape('ts2068', '/pub/dual.tzx.zip'));
+    expect(planLoad(runsOnBoth, 'tc2048')).toEqual(tape('tc2048', '/pub/dual.tzx.zip'));
+    expect(planLoad(runsOnBoth, 'zx48k')).toEqual(tape('tc2048', '/pub/dual.tzx.zip'));
+  });
+
+  it('take the version made for the machine when there are two', () => {
+    expect(planLoad(twoVersions, 'ts2068')).toEqual(tape('ts2068', '/pub/en.tzx.zip'));
+    expect(planLoad(twoVersions, 'tc2048')).toEqual(tape('tc2048', '/pub/pt.tzx.zip'));
+  });
+
+  it('leave the 2068 for a TC2048 when the title does not run on it', () => {
+    expect(planLoad(only2048, 'ts2068')).toEqual(tape('tc2048', '/pub/48tx.tzx.zip'));
+    expect(planLoad(plain48, 'ts2068')).toEqual(tape('tc2048', '/pub/48.tzx.zip'));
+    expect(planLoad(plain48, 'ts2068', ['tape'])).toEqual(tape('tc2048', '/pub/48.tzx.zip'));
+  });
+
+  it('leave a TC2048 or a Spectrum on the plain 48K tape when there is one', () => {
+    expect(planLoad(spectrumAnd2068, 'tc2048')).toEqual(tape('tc2048', '/pub/48.tzx.zip'));
+    expect(planLoad(spectrumAnd2068, 'zx48k')).toEqual(tape('zx48k', '/pub/48.tzx.zip'));
+    expect(planLoad(spectrumAnd2068, 'ts2068')).toEqual(tape('ts2068', '/pub/68.tzx.zip'));
+  });
+
+  it('are offered by the 2068 filter alone', () => {
+    expect(supportsMachine(only2068, 'ts2068')).toBe(true);
+    expect(supportsMachine(snap2068, 'ts2068')).toBe(true);
+    expect(supportsMachine(only2068, 'tc2048')).toBe(false);
+    expect(supportsMachine(only2068, '48')).toBe(false);
+    expect(supportsMachine(only2048, 'ts2068')).toBe(false);
+    expect(supportsMachine(plain48, 'ts2068')).toBe(false);
+    expect(supportsMachine(mk({ t: 'X', x: 48 }), 'ts2068')).toBe(false);
+  });
+
+  it('start a dock cartridge on a 2068 from every machine: nothing else has a dock', () => {
+    const dock = mk({ t: 'G', dk: '/pub/g.dck.zip' });
+    const plan = { target: 'ts2068', link: '/pub/g.dck.zip', kind: 'rom', boot: 'rom' };
+    for (const current of ['ts2068', 'tc2048', 'zx16k', 'zx48k', 'zx128k', 'zx128kplus3', 'pentagon128'] as const) {
+      expect(planLoad(dock, current)).toEqual(plan);
+      expect(planLoad(dock, current, ['rom'])).toEqual(plan);
+    }
+    expect(availableFormats(dock)).toEqual(['rom']);
+    expect(supportsMachine(dock, 'ts2068')).toBe(true);
+    expect(supportsMachine(dock, 'tc2048')).toBe(false);
+    expect(supportsMachine(dock, '48')).toBe(false);
+  });
+
+  it('prefer the cartridge to a tape on a 2068 only', () => {
+    const both = mk({ t: 'H', dk: '/pub/h.dck.zip', f: '/pub/48.tzx.zip', tx: '/pub/68.tzx.zip' });
+    const dock = { target: 'ts2068', link: '/pub/h.dck.zip', kind: 'rom', boot: 'rom' };
+    expect(planLoad(both, 'ts2068')).toEqual(dock);
+    expect(planLoad(both, 'ts2068', ['tape'])).toEqual(tape('ts2068', '/pub/68.tzx.zip'));
+    expect(planLoad(both, 'tc2048')).toEqual(tape('tc2048', '/pub/48.tzx.zip'));
+    expect(planLoad(both, 'zx48k')).toEqual(tape('zx48k', '/pub/48.tzx.zip'));
+    expect(planLoad(both, 'zx48k', ['rom'])).toEqual(dock);
+  });
+
+  it('take the dock cartridge on a 2068 and the Interface 2 one on a Spectrum', () => {
+    const two = mk({ t: 'I', dk: '/pub/i.dck.zip', r: '/pub/i.rom.zip' });
+    for (const formats of [undefined, ['rom'] as const]) {
+      expect(planLoad(two, 'ts2068', formats)?.link).toBe('/pub/i.dck.zip');
+      expect(planLoad(two, 'zx48k', formats)?.link).toBe('/pub/i.rom.zip');
+    }
+  });
+
+  it('count as having a tape or snapshot format', () => {
+    expect(availableFormats(only2068)).toEqual(['tape']);
+    expect(availableFormats(snap2068)).toEqual(['snapshot']);
+  });
+});
+
+describe('distribution-denied titles', () => {
+  const cat: RawCatalog = { genres: ['Arcade Game: Action'], publishers: ['Ultimate Play The Game'], games: [] };
+  const denied = (x: number, extra: Partial<RawCatalog['games'][number]> = {}) =>
+    resolveGame({ i: 9326, t: 'Cookie', y: 1983, g: 0, p: 0, x, ...extra }, cat);
+
+  it('keeps the publisher, year, genre and screen', () => {
+    const g = denied(16, { s: '/cookie.scr' });
+    expect(g).toMatchObject({ id: 9326, year: 1983, publisher: 'Ultimate Play The Game', genre: 'Arcade Game: Action', denied: 16 });
+    expect(pickScreen(g)).toEqual({ link: '/cookie.scr', kind: 'scr' });
+  });
+
+  it('has no format and nothing to load, whatever the current machine or Format filter', () => {
+    expect(availableFormats(denied(48))).toEqual([]);
+    for (const model of ['zx16k', 'zx48k', 'zx128k', 'zx128kplus3', 'pentagon128', 'tc2048'] as const) {
+      expect(planLoad(denied(48), model), model).toBeNull();
+      expect(planLoad(denied(48), model, ['tape', 'snapshot']), model).toBeNull();
+    }
+  });
+
+  it('leaves an ordinary title playable', () => {
+    expect(resolveGame({ i: 1, t: 'Free', f: '/f.tzx.zip' }, cat).denied).toBe(0);
+  });
+
+  it('matches the Machine filter for every machine that could run it', () => {
+    const machines = ['16', '48', '128', '+3', 'tc2048', 'pentagon', 'scorpion'] as const;
+    const matching = (g: ReturnType<typeof denied>) => machines.filter(m => supportsMachine(g, m));
+    expect(matching(denied(16))).toEqual(['16', '48', '128', '+3', 'tc2048']);
+    expect(matching(denied(48))).toEqual(['48', '128', '+3', 'tc2048']);
+    expect(matching(denied(128))).toEqual(['128', '+3']);
+    expect(matching(denied(3))).toEqual(['+3']);
+    expect(matching(denied(128, { c: CLONE_PENTAGON }))).toEqual(['128', '+3', 'pentagon']);
+  });
+});
+
 describe('which screen a title shows', () => {
   const cat: RawCatalog = { genres: [], publishers: [], games: [] };
   const mk = (raw: Omit<RawCatalog['games'][number], 'i'>) => resolveGame({ i: 1, ...raw }, cat);
@@ -419,5 +555,60 @@ describe('which screen a title shows', () => {
 
   it('has none for a title without a screen', () => {
     expect(pickScreen(mk({ t: 'F', f: '/z/f.tzx.zip' }))).toBeNull();
+  });
+});
+
+describe('language filter', () => {
+  const cat: RawCatalog = { genres: [], publishers: [], languages: ['English', 'Spanish', 'Polish'], games: [] };
+  // English by default (tape + disk); the Spanish release is a different tape and no disk.
+  const both = resolveGame({
+    i: 1, t: 'Both', f: '/en.tzx.zip', d: '/en.dsk.zip', l: [0, 1], v: [{ l: 1, f: '/es.tzx.zip' }],
+  }, cat);
+  // One bilingual tape: no variant is stored, the default file serves both.
+  const bilingual = resolveGame({ i: 2, t: 'Bilingual', f: '/enes.tzx.zip', l: [0, 1] }, cat);
+  const polish = resolveGame({ i: 3, t: 'Polish', k: '/pl.tzx.zip', l: [2] }, cat);
+  const unknown = resolveGame({ i: 4, t: 'Unknown', f: '/x.tzx.zip' }, cat);
+  const filters = (languages: string[], formats: LibraryFormat[] = [], machines: LibraryMachine[] = []) =>
+    ({ languages: new Set(languages), formats: new Set(formats), machines: new Set(machines) });
+
+  it('plays the file of the selected language, not the default one', () => {
+    const files = applyFilters(both, filters(['Spanish']))!;
+    expect(planLoad(files, 'zx48k')?.link).toBe('/es.tzx.zip');
+  });
+
+  it('does not carry the default language\'s disk into another language', () => {
+    expect(inLanguage(both, 'Spanish')!.plus3Disk).toBe('');
+    expect(applyFilters(both, filters(['Spanish'], ['plus3-disk']))).toBeNull();
+    expect(applyFilters(both, filters(['Spanish'], [], ['16']))).toBeNull();
+  });
+
+  it('moves on to another selected language when the first lacks the format', () => {
+    expect(applyFilters(both, filters(['Spanish', 'English'], ['plus3-disk']))!.plus3Disk).toBe('/en.dsk.zip');
+  });
+
+  it('finds a bilingual title under each of its languages', () => {
+    expect(applyFilters(bilingual, filters(['English']))!.tape48).toBe('/enes.tzx.zip');
+    expect(applyFilters(bilingual, filters(['Spanish']))!.tape48).toBe('/enes.tzx.zip');
+    expect(applyFilters(bilingual, filters(['Polish']))).toBeNull();
+  });
+
+  it('lists titles without a language only under Unknown', () => {
+    expect(applyFilters(unknown, filters(['English']))).toBeNull();
+    expect(applyFilters(unknown, filters([UNKNOWN_LANGUAGE]))).toBe(unknown);
+    expect(applyFilters(polish, filters([UNKNOWN_LANGUAGE]))).toBeNull();
+  });
+
+  it('keeps the default files when no language is selected', () => {
+    expect(applyFilters(both, filters([]))).toBe(both);
+    expect(applyFilters(both, filters([], ['snapshot']))).toBeNull();
+  });
+
+  it('counts titles per language by name, with Unknown last', () => {
+    expect(languageCounts([both, bilingual, polish, unknown])).toEqual([
+      { language: 'English', titles: 2 },
+      { language: 'Polish', titles: 1 },
+      { language: 'Spanish', titles: 2 },
+      { language: UNKNOWN_LANGUAGE, titles: 1 },
+    ]);
   });
 });

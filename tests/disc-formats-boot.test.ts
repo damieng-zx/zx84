@@ -263,9 +263,10 @@ function enterprise(): EnterpriseMachine {
   return m;
 }
 
-/** An EXOS program that sets Nick's border to 0x55 and stops. */
+/** An EXOS program that sets Nick's border to 0x55 and stops, with interrupts off:
+ *  EXOS's video interrupt writes its own border colour back. */
 function borderProgram(): Uint8Array {
-  const code = [0x3E, 0x55, 0xD3, 0x81, 0x18, 0xFE];
+  const code = [0xF3, 0x3E, 0x55, 0xD3, 0x81, 0x18, 0xFE];    // DI; LD A,55h; OUT (81h),A; JR $
   return Uint8Array.from([0x00, 0x05, code.length, 0x00, ...new Array(12).fill(0), ...code]);
 }
 

@@ -9,7 +9,7 @@ import type { SoundDeviceInfo, StatusLedId } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { isCpcModel } from '@/models.ts';
 import type { SpectrumModel } from './models.ts';
-import { is128kClass, isUspeechCapable, isPlus2AClass, isScorpionClass, isTimexClass, isTimex2068Class, isPlus3, isInterface2Capable, romPageSlotCount } from './models.ts';
+import { is128kClass, isUspeechCapable, isSaaCardCapable, isPlus2AClass, isScorpionClass, isTimexClass, isTimex2068Class, isPlus3, isInterface2Capable, romPageSlotCount } from './models.ts';
 import { TIMEX_JOY_LEFT, TIMEX_JOY_RIGHT } from './peripherals/joysticks.ts';
 import { spectrumAddOns } from './add-ons.ts';
 import { Spectrum } from './spectrum.ts';
@@ -40,12 +40,15 @@ function spectrumStatusLeds(model: MachineModel): StatusLedId[] {
 }
 
 /** The Spectrum's sound devices: the ULA beeper, the 128K's AY, and the fitted
- *  SpecDrum and Currah µSpeech. spectrum.ts reads the same list in applySettings. */
+ *  SpecDrum, SAA1099 card and Currah µSpeech. spectrum.ts reads the same list in applySettings. */
 function spectrumSoundDevices(model: MachineModel): SoundDeviceInfo[] {
   const devices: SoundDeviceInfo[] = [{ id: 'beeper', label: 'Beeper', volumeSetting: 'beeper-volume' }];
   if (is128kClass(model) || isTimex2068Class(model)) devices.push({ id: 'psg', label: 'AY-3-8912', volumeSetting: 'psg-volume' });
   // The DAC may be pushed past the speaker: drum samples use only part of its range.
   devices.push({ id: 'specdrum', label: 'SpecDrum', volumeSetting: 'specdrum-volume', enabledSetting: 'specdrum', maxVolume: 200 });
+  if (isSaaCardCapable(model)) {
+    devices.push({ id: 'saa1099', label: 'SAA1099', volumeSetting: 'saa1099-volume', enabledSetting: 'saa1099', maxVolume: 200 });
+  }
   if (isUspeechCapable(model)) {
     devices.push({ id: 'uspeech', label: 'µSpeech', volumeSetting: 'uspeech-volume', enabledSetting: 'uspeech', maxVolume: 200 });
   }
@@ -74,6 +77,14 @@ function spectrumUi(model: MachineModel): MachineUiCapabilities {
         { value: 'basic', label: 'Basic' },
         { value: 'measured', label: 'Measured' },
         { value: 'vivid', label: 'Vivid' },
+        { value: 'magazine', label: 'Magazine', title: 'Muted and dusky, softened towards purple' },
+        { value: 'endesga', label: 'Endesga', title: 'Clean and natural, on true black' },
+        { value: 'quirkafleeg', label: 'Quirkafleeg', title: 'Night blues, with warm reds and golds' },
+        { value: 'skin', label: 'Skin', title: 'Peach yellows, which suit faces' },
+        { value: 'tic80', label: 'TIC-80', title: 'Soft pastels, after the TIC-80 fantasy console' },
+        { value: 'kid15', label: 'Kid15', title: 'Rich and warm, with cream whites' },
+        { value: 'remixskin', label: 'Remix Skin', title: 'The Remix palette, with the peach yellows of Skin' },
+        { value: 'damieng', label: 'DamienG', title: 'Bold colours and sandy yellows, on true black' },
       ],
     },
     accuracy: 'scanline',
@@ -178,7 +189,6 @@ const ROM_SOURCES: Record<string, string[]> = {
   'zx128kplus3-es':   ['sinclair/plus3-0-es.rom', 'sinclair/plus3-1-es.rom', 'sinclair/plus3-2-es.rom', 'sinclair/plus3-3-es.rom'],
 
   // ── French ───────────────────────────────────────────────────────────────
-  'zx128k-fr': ['sinclair/128-0-fr.rom', 'sinclair/128-1-fr.rom'],
   'zx128kplus2-fr':   ['sinclair/plus2-0-fr.rom', 'sinclair/plus2-1-fr.rom'],
 };
 
@@ -198,6 +208,7 @@ export function spectrumDescriptor(
       width: SCREEN_WIDTH * xScale, height: SCREEN_HEIGHT, pixelAspectX: 1 / xScale,
       activeWidth: 256 * xScale, activeHeight: 192,
       borderLeft: SPECTRUM_BORDER * xScale, borderTop: SPECTRUM_BORDER,
+      colorBlock: [8, 8],
     },
     ui: spectrumUi(model),
   };

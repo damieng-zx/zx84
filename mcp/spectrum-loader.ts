@@ -13,6 +13,7 @@
  */
 
 import * as path from 'node:path';
+import { isTimex2068Class } from '../src/models.ts';
 import type { Spectrum, SpectrumModel } from '../src/machines/spectrum/spectrum.ts';
 import { machineIdOf } from '../src/machines/spectrum/snapshots/szx.ts';
 import { parseFloppyImage } from '../src/media/floppy/hfe.ts';
@@ -164,10 +165,10 @@ async function applySnapshot(spec: Spectrum, data: Uint8Array, filename: string)
  * app's one-shot auto-boot trap, reproducing the exact sequence of
  * emulator.ts `autoBootLoad` + media-manager mounts: put the media on the
  * deck/drive, reset, then trap the ROM's key-wait loop so it injects the
- * loader keystrokes (menu Enter, or a 48K LOAD"" jump). A ZX Interface 2 ROM
- * cartridge self-boots on reset instead — no trap to arm. Snapshots are NOT
- * handled here — they restore running state and route through
- * `loadFileInto`. Returns a status line.
+ * loader keystrokes (menu Enter, or a 48K LOAD"" jump). A ZX Interface 2 ROM or
+ * Timex 2068 dock cartridge self-boots on reset instead — no trap to arm.
+ * Snapshots are NOT handled here — they restore running state and route
+ * through `loadFileInto`. Returns a status line.
  */
 export function mountAndArm(
   spec: Spectrum, data: Uint8Array, innerName: string,
@@ -175,12 +176,21 @@ export function mountAndArm(
 ): string {
   const ext = path.extname(innerName).toLowerCase();
 
+  const slot = spec.services.roms.cartridge;
   if (boot === 'rom') {
+    if (ext === '.dck') {
+      if (!isTimex2068Class(spec.model) || !slot) return 'Dock cartridges need a Timex 2068';
+      slot.insert(data, innerName);
+      return `Mounted dock cartridge ${innerName} — self-booted on reset (no boot trap armed)`;
+    }
     if (ext !== '.rom') return `Unsupported library media type for a ROM cartridge: ${ext}`;
     spec.interface2.insert(data, innerName);
     spec.reset();
     return `Mounted ROM cartridge ${innerName} — self-booted on reset (no boot trap armed)`;
   }
+
+  // A cartridge left in the slot would start instead (mirrors play() in LibraryBrowser).
+  if (slot?.name) slot.eject();
 
   let mounted: string;
 

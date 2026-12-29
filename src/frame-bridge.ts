@@ -33,12 +33,13 @@ import {
   setTapePosition, setCasPosition, tapePaused, setTapePaused, tapePlaying, setTapePlaying, transcribeMode, setTranscribeText, setTranscribeHtml, setTranscribeGrid, setTranscribeField,
   setLedKbd, setLedKemp, setLedEar, setLedLoad, setLedText, setDisplayColumns,
   setReplayFrame, setReplayTotal,
-  setLedBeep, setLedAy, setLedDsk, setLedRainbow, setLedMouse, setLedTapeTurbo,
+  setNotesAvailable, setLedBeep, setLedAy, setLedDsk, setLedRainbow, setLedMouse, setLedTapeTurbo,
   setStatus, setEmulationPaused, setTracing,
   getPendingRunTo, clearPendingRunTo,
 } from '@/emulator.ts';
 
-import { createFrameIndicators, type FrameProbe } from '@/machines/machine.ts';
+import { createFrameIndicators, type FrameProbe, type TranscribeDriver } from '@/machines/machine.ts';
+import { recolorHtml, whenColorsChange } from '@/shell/settings.ts';
 import { hex16 } from '@/utils/hex.ts';
 import { microdriveMotors, setMicrodriveMotors, microdriveCurrentSectors, setMicrodriveCurrentSectors } from '@/state/microdrive-state.ts';
 import type { DriveStatus, DriveLed } from '@/state/disk-state.ts';
@@ -397,11 +398,27 @@ function feedFloppySound(): void {
   floppySoundOn = soundOn;
 }
 
+/** Read the screen into the TEXT overlay. */
+function showTranscribed(transcribe: TranscribeDriver): void {
+  const result = transcribe.run();
+  setTranscribeText(result.text);
+  setTranscribeHtml(recolorHtml(result.html));
+  setTranscribeGrid(result.grid);
+  setTranscribeField(result.field ?? null);
+}
+
+// No frame will come to redraw the overlay while paused.
+whenColorsChange(() => {
+  const transcribe = machine?.services?.probe?.transcribe;
+  if (transcribe?.active && emulationPaused()) batch(() => showTranscribed(transcribe));
+});
+
 export function onFrame(): void {
   if (!machine) return;
   const m = machine;
   // Clock-speed readout applies to every machine.
   updateClockSpeed();
+  setNotesAvailable(m.tellsNotes);
   // Breakpoint / run-to check runs every rAF, even under turbo.
   checkBreakpoint();
 
@@ -539,11 +556,7 @@ export function onFrame(): void {
       const transcribe = probe.transcribe;
       if (transcribeMode() !== 'off' && transcribe) {
         if (!transcribe.active) transcribe.activate(buildExtraFonts());
-        const result = transcribe.run();
-        setTranscribeText(result.text);
-        setTranscribeHtml(result.html);
-        setTranscribeGrid(result.grid);
-        setTranscribeField(result.field ?? null);
+        showTranscribed(transcribe);
       } else if (transcribe?.active) {
         transcribe.deactivate();
       }

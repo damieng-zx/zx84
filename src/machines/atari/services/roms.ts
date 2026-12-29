@@ -1,8 +1,8 @@
 /**
  * Atari ROM service: the OS and BASIC sockets, and the cartridge slot.
  *
- * The OS and BASIC are two sockets in the ROM pane, defaulting to AltirraOS
- * and Altirra BASIC, each replaceable on its own (the shell keeps a user image
+ * The OS and BASIC are two sockets in the ROM pane, defaulting to the chosen
+ * firmware set (Atari's or Altirra's), each replaceable on its own (the shell keeps a user image
  * per socket and per model, and installs it over the default at every build).
  * That matters on the 600XL/800XL/XE, whose default system image is the OS
  * with BASIC appended: a custom OS must not take BASIC away with it.
@@ -13,6 +13,8 @@
  * BASIC is 8K: inside the machine on the 600XL/800XL/XE, but a cartridge on the
  * 400/800/1200XL, where the descriptor's `bootCartridge` mounts it under an
  * empty name when the slot is empty (and a user BASIC takes that place).
+ *
+ * The 5200 has one socket, for its 2K BIOS.
  */
 
 import type {
@@ -20,8 +22,7 @@ import type {
 } from '@/machines/machine.ts';
 import type { AtariMachine } from '../atari-machine.ts';
 import {
-  ALTIRRA_BASIC_LABEL, ALTIRRA_OS_800_LABEL, ALTIRRA_OS_XL_LABEL, ATARI_BASIC_ROM_SIZE,
-  ATARI_OS_SIZE, ATARI_XL_OS_SIZE, atariModelName,
+  ATARI_BASIC, ATARI_BASIC_ROM_SIZE, atariInfo, atariModelName,
 } from '../models.ts';
 
 /** The sockets, in the order the pane lists them. */
@@ -76,18 +77,22 @@ export class AtariRomService implements RomService {
    *  swaps in the label and size of any user image stored for a socket. */
   get sidewaysSlots(): readonly SidewaysRomSlot[] {
     const mem = this.m.memory;
+    const os = atariInfo(this.m.model).os[this.m.firmware].label;
+    if (this.m.controllers) {
+      return [{ index: SOCKET_OS, title: 'BIOS', label: os, size: mem.osRom.length, overridden: false }];
+    }
     return [
       {
         index: SOCKET_OS,
         title: 'OS ROM',
-        label: mem.xl ? ALTIRRA_OS_XL_LABEL : ALTIRRA_OS_800_LABEL,
+        label: os,
         size: mem.osRom.length,
         overridden: false,
       },
       {
         index: SOCKET_BASIC,
         title: 'BASIC ROM',
-        label: ALTIRRA_BASIC_LABEL,
+        label: ATARI_BASIC[this.m.firmware].label,
         size: ATARI_BASIC_ROM_SIZE,
         overridden: false,
       },
@@ -97,14 +102,14 @@ export class AtariRomService implements RomService {
   /** The size a socket's image must be, or 0 for no such socket. */
   private socketSize(index: number): number {
     if (index === SOCKET_OS) return this.m.memory.osRom.length;
-    return index === SOCKET_BASIC ? ATARI_BASIC_ROM_SIZE : 0;
+    return index === SOCKET_BASIC && !this.m.controllers ? ATARI_BASIC_ROM_SIZE : 0;
   }
 
   /** Why `data` cannot go in a socket, or '' when it can. */
   private socketProblem(index: number, data: Uint8Array): string {
     const size = this.socketSize(index);
     if (data.length === size) return '';
-    const what = index === SOCKET_OS
+    const what = this.m.controllers ? 'the 2K BIOS of the Atari 5200' : index === SOCKET_OS
       ? `the ${size >> 10}K OS of the Atari ${atariModelName(this.m.model)}`
       : 'the 8K BASIC';
     return `That ROM is ${data.length} bytes; ${what} needs ${size}`;
@@ -141,9 +146,9 @@ export class AtariRomService implements RomService {
 
   installSystemRom(data: Uint8Array): void {
     if (!this.m.memory.loadRom(data)) {
-      const [size, kb] = this.m.memory.xl ? [ATARI_XL_OS_SIZE, 16] : [ATARI_OS_SIZE, 10];
+      const size = this.m.memory.osRom.length;
       this.m.onStatus?.(
-        `Atari ${atariModelName(this.m.model)} needs the ${kb}K OS image (${size} bytes); got ${data.length}`,
+        `Atari ${atariModelName(this.m.model)} needs the ${size >> 10}K ${this.m.controllers ? 'BIOS' : 'OS'} image (${size} bytes); got ${data.length}`,
       );
     }
   }

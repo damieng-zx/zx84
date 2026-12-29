@@ -33,6 +33,12 @@ export function is128kClass(m: MachineModel): boolean {
     || isPentagonClass(m) || isScorpionClass(m);
 }
 
+/** Returns true for Sinclair's and Amstrad's own 128K machines, not the clones.
+ *  They make the pixels and the colour subcarrier from one 17.7345 MHz crystal. */
+export function isSingleCrystal(m: MachineModel): boolean {
+  return is128kClass(m) && !isPentagonClass(m) && !isScorpionClass(m);
+}
+
 /** Returns true for the Timex machines built around the SCLD, the Timex ULA: the
  *  TC2048 and the TS2068 / TC2068. Their SCLD adds the port-0xFF screen modes,
  *  decodes its ports on the low eight address bits and has no floating bus. */
@@ -107,6 +113,10 @@ export function isPlus3(m: MachineModel): boolean { return m === 'zx128kplus3'; 
 export function isPlusDCapable(m: MachineModel): boolean {
   return m === 'zx48k' || m === 'zx128k' || m === 'zx128kplus2';
 }
+
+/** Returns true for models the SAA1099 sound card can attach to: all but the
+ *  Timex machines, whose SCLD is at the port the card's chip uses (0xFF). */
+export function isSaaCardCapable(m: MachineModel): boolean { return !isTimexClass(m); }
 
 /**
  * Returns true for models the Currah µSpeech can attach to: the Ferranti-ULA

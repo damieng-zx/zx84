@@ -19,14 +19,15 @@ export interface CbmKeyboardController {
 /** The running machine's keyboard, or null when another machine is running. */
 export type ActiveCbmKeyboard = () => { readonly keyboard: CbmKeyboard } | null;
 
-export function useCbmKeyboard(
-  active: ActiveCbmKeyboard, keys: () => readonly CbmKeyDef[],
-): CbmKeyboardController {
+/** The on-screen keys of the machine that is running now (a model switch makes
+ *  new ones), and the set of caps to show lit, polled once a frame. */
+export function useCbmPad<K extends { readonly id: string }>(
+  active: ActiveCbmKeyboard, keys: () => readonly K[], isLit: (key: K, pad: CbmOnScreenKeys) => boolean,
+): { pad(): CbmOnScreenKeys | null; lit(key: K): boolean } {
   const [lit, setLit] = createSignal<ReadonlySet<string>>(new Set());
   let pad: CbmOnScreenKeys | null = null;
   let padFor: unknown = null;
 
-  /** The pad for the machine that is running now (a model switch makes a new one). */
   const current = (): CbmOnScreenKeys | null => {
     const m = active();
     if (!m) return null;
@@ -43,7 +44,7 @@ export function useCbmKeyboard(
     const tick = () => {
       const p = current();
       const next = new Set<string>();
-      if (p) for (const key of keys()) if (p.lit(key)) next.add(key.id);
+      if (p) for (const key of keys()) if (isLit(key, p)) next.add(key.id);
       const was = lit();
       let changed = next.size !== was.size;
       if (!changed) for (const id of next) if (!was.has(id)) { changed = true; break; }
@@ -57,9 +58,16 @@ export function useCbmKeyboard(
     });
   });
 
+  return { pad: current, lit: (key) => lit().has(key.id) };
+}
+
+export function useCbmKeyboard(
+  active: ActiveCbmKeyboard, keys: () => readonly CbmKeyDef[],
+): CbmKeyboardController {
+  const { pad, lit } = useCbmPad(active, keys, (key, p) => p.lit(key));
   return {
-    isDown: (key) => lit().has(key.id),
-    onDown: (key) => current()?.press(key),
-    onUp: (key) => current()?.release(key),
+    isDown: lit,
+    onDown: (key) => pad()?.press(key),
+    onUp: (key) => pad()?.release(key),
   };
 }

@@ -1,7 +1,7 @@
 import { createMemo, createSignal, createEffect, onMount, onCleanup, Show, For } from 'solid-js';
-import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
+import { HiOutlineFunnel, HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
-import { loadFile, ejectDisk } from '@/shell/media.ts';
+import { loadFile, ejectDisk, ejectCartridge } from '@/shell/media.ts';
 import { switchModel, autoBootLoad } from '@/shell/lifecycle.ts';
 import { setStatus } from '@/shell/context.ts';
 import * as settings from '@/store/settings.ts';
@@ -10,9 +10,10 @@ import { isPentagonClass, isScorpionClass, isTimexClass, type MachineModel } fro
 import { tapeName } from '@/state/tape-state.ts';
 import { currentDiskName } from '@/state/disk-state.ts';
 import {
-  fetchCatalog, fileUrls, basename, resolveGame, parseLibraryQuery, planLoad, hasFormat, supportsMachine, pickScreen,
-  type Game, type LibraryFormat, type LibraryMachine,
+  fetchCatalog, fileUrls, basename, resolveGame, parseLibraryQuery, planLoad, applyFilters, languageCounts, pickScreen,
+  UNKNOWN_LANGUAGE, type Game, type LibraryFilters, type LibraryFormat, type LibraryMachine,
 } from '@/library/catalog.ts';
+import { languageFlag } from '@/library/zxdb-languages.ts';
 import { renderScreenToCanvas } from '@/machines/spectrum/screen-to-canvas.ts';
 import {
   catalog, setCatalog, query, setQuery,
@@ -21,6 +22,7 @@ import {
   genreFilter, toggleGenreFilter, toggleGenreGroup,
   formatFilter, toggleFormatFilter, toggleFormatGroup,
   machineFilter, toggleMachineFilter, toggleMachineGroup,
+  languageFilter, toggleLanguageGroup,
 } from '@/state/library-state.ts';
 
 const FORMAT_OPTIONS: { format: LibraryFormat; label: string }[] = [
@@ -41,15 +43,20 @@ const MACHINE_OPTIONS: { machine: LibraryMachine; label: string }[] = [
 ];
 
 /** The Machine filter options on offer: the four Sinclair ones always, plus
- *  Pentagon / Scorpion / TC2048 while running that machine (or while one is still
- *  ticked, so a persisted choice can always be unticked after switching away). */
+ *  Pentagon / Scorpion while running that machine and both Timexes on either (or
+ *  while one is still ticked, so a persisted choice can always be unticked after
+ *  switching away). */
 function machineOptions(model: MachineModel, selected: ReadonlySet<LibraryMachine>): { machine: LibraryMachine; label: string }[] {
   const options = [...MACHINE_OPTIONS];
   if (isPentagonClass(model) || selected.has('pentagon')) options.push({ machine: 'pentagon', label: 'Pentagon' });
   if (isScorpionClass(model) || selected.has('scorpion')) options.push({ machine: 'scorpion', label: 'Scorpion' });
   if (isTimexClass(model) || selected.has('tc2048')) options.push({ machine: 'tc2048', label: 'TC2048' });
+  if (isTimexClass(model) || selected.has('ts2068')) options.push({ machine: 'ts2068', label: 'Timex 2068' });
   return options;
 }
+
+/** Languages with fewer titles than this go in the Language filter's "Other" submenu. */
+const COMMON_LANGUAGE_TITLES = 100;
 
 /** Fetch the first URL that returns 2xx; falls through to the next on error. */
 async function fetchFirst(urls: string[]): Promise<Uint8Array> {
@@ -154,27 +161,47 @@ export function LibraryBrowser() {
     return cat ? cat.games.map(g => resolveGame(g, cat)) : [];
   });
 
+  // The languages on offer, split into the common ones and the rest. None with a
+  // catalog that predates them, which must not have a saved choice hide it all.
+  const languages = createMemo(() => {
+    const counts = catalog()?.languages ? languageCounts(games()) : [];
+    const isCommon = (o: { language: string; titles: number }) => o.language === UNKNOWN_LANGUAGE || o.titles >= COMMON_LANGUAGE_TITLES;
+    return {
+      all: counts.map(o => o.language),
+      common: counts.filter(isCommon).map(o => o.language),
+      other: counts.filter(o => !isCommon(o)).map(o => o.language),
+    };
+  });
+
+  const filters = createMemo<LibraryFilters>(() => ({
+    languages: catalog()?.languages ? languageFilter() : new Set<string>(),
+    formats: formatFilter(),
+    machines: machineFilter(),
+  }));
+
+  // True when any filter (genre / format / machine / language) is set — highlights
+  // the funnel icon so the borderless in-box control still signals it's engaged.
+  const filtersActive = createMemo(() => {
+    const { languages, formats, machines } = filters();
+    return genreFilter().size > 0 || formats.size > 0 || machines.size > 0 || languages.size > 0;
+  });
+
   // Active when any constraint is set: free text, year:/publisher: tokens, or a
-  // genre, format, or machine filter. Inactive → the list shows nothing (just
+  // genre, format, machine, or language filter. Inactive → the list shows nothing (just
   // the search box).
   const isActive = createMemo(() => {
     const { text, negTerms, yearMin, yearMax, publisher } = parseLibraryQuery(query());
-    return text !== '' || negTerms.length > 0 || yearMin !== null || yearMax !== null || publisher !== '' || genreFilter().size > 0 || formatFilter().size > 0 || machineFilter().size > 0;
+    return text !== '' || negTerms.length > 0 || yearMin !== null || yearMax !== null || publisher !== '' || filtersActive();
   });
 
-  // True when any filter (genre / format / machine) is set — highlights the
-  // funnel icon so the borderless in-box control still signals it's engaged.
-  const filtersActive = createMemo(() => genreFilter().size > 0 || formatFilter().size > 0 || machineFilter().size > 0);
-
   // Positive title text + `-word` exclusions + year:/publisher: tokens + genre +
-  // Format and compatible-machine filters, capped for render perf.
+  // Format, compatible-machine and language filters, capped for render perf.
   const filtered = createMemo<Game[]>(() => {
     const { text, negTerms, yearMin, yearMax, publisher } = parseLibraryQuery(query());
     const genres = genreFilter();
-    const formats = formatFilter();
-    const machines = machineFilter();
+    const menuFilters = filters();
     const hasYear = yearMin !== null || yearMax !== null;
-    if (!text && negTerms.length === 0 && !hasYear && !publisher && genres.size === 0 && formats.size === 0 && machines.size === 0) return [];
+    if (!isActive()) return [];
     const out: Game[] = [];
     for (const g of games()) {
       const title = g.title.toLowerCase();
@@ -183,13 +210,30 @@ export function LibraryBrowser() {
       if (hasYear && (g.year === null || (yearMin !== null && g.year < yearMin) || (yearMax !== null && g.year > yearMax))) continue;
       if (publisher && !g.publisher.toLowerCase().includes(publisher)) continue;
       if (genres.size > 0 && !genres.has(g.genre)) continue;
-      if (formats.size > 0 && ![...formats].some(format => hasFormat(g, format))) continue;
-      if (machines.size > 0 && ![...machines].some(machine => supportsMachine(g, machine))) continue;
+      if (!applyFilters(g, menuFilters)) continue;
       out.push(g);
       if (out.length >= RESULT_LIMIT) break;
     }
     return out;
   });
+
+  // Language filter: the common languages, then an "Other" flyout of the rest.
+  function languageItems(): MenuItem[] {
+    const { all, common, other } = languages();
+    if (all.length === 0) return [];
+    const sel = languageFilter();
+    const leaf = (language: string): MenuItem => ({
+      value: `lang:${language}`, label: language === UNKNOWN_LANGUAGE ? 'Unknown' : language, checked: sel.has(language),
+      flag: languageFlag(language),
+    });
+    const group = (value: string, label: string, members: string[], children: MenuItem[]): MenuItem => {
+      const on = members.filter(m => sel.has(m)).length;
+      return { value, label, checked: on === members.length, indeterminate: on > 0 && on < members.length, children };
+    };
+    const children = common.map(leaf);
+    if (other.length) children.push(group('langother', 'Other', other, other.map(leaf)));
+    return [group('langgrp', 'Language', all, children)];
+  }
 
   // Genre filter menu — three levels. ZXDB genres are "Category: Sub-type"
   // strings (e.g. "Arcade Game: Action"). The part after ": " is the innermost
@@ -224,6 +268,7 @@ export function LibraryBrowser() {
         indeterminate: machineOn > 0 && machineOn < machines.length,
         children: machineChildren,
       },
+      ...languageItems(),
       { value: '_sep', label: '', separator: true },
       { value: '_genre', label: 'Genre', heading: true },
     ];
@@ -317,6 +362,9 @@ export function LibraryBrowser() {
     if (value.startsWith('fmt:')) { toggleFormatFilter(value.slice(4) as LibraryFormat); return; }
     if (value === 'machinegrp') { toggleMachineGroup(machineOptions(currentModel(), machineFilter()).map(o => o.machine)); return; }
     if (value.startsWith('machine:')) { toggleMachineFilter(value.slice(8) as LibraryMachine); return; }
+    if (value === 'langgrp') { toggleLanguageGroup(languages().all); return; }
+    if (value === 'langother') { toggleLanguageGroup(languages().other); return; }
+    if (value.startsWith('lang:')) { toggleLanguageGroup([value.slice(5)]); return; }
     if (value.startsWith('g:')) { toggleGenreFilter(value.slice(2)); return; }
     const cat = catalog();
     if (!cat) return;
@@ -355,7 +403,9 @@ export function LibraryBrowser() {
   onMount(ensureCatalog);
 
   async function play(game: Game) {
-    const plan = planLoad(game, currentModel(), formatFilter());
+    // The filters pick the files too: under Spanish, a title loads its Spanish tape.
+    // (A listed title always matches; the fallback covers a filter changed mid-click.)
+    const plan = planLoad(applyFilters(game, filters()) ?? game, currentModel(), formatFilter());
     if (!plan || loadingGame()) return;
     const urls = fileUrls(plan.link);
     if (!urls.length) return;
@@ -363,7 +413,8 @@ export function LibraryBrowser() {
     // next-part multi-load: the multi-file picker opens as usual (inside
     // loadFile), but we mount the chosen file IN PLACE without resetting —
     // so the running program keeps going and reads the freshly-swapped media.
-    const remountOnly = mounted()?.game === game;
+    // Another file of the same game (a different language) is a new load.
+    const remountOnly = mounted()?.game === game && mounted()?.link === plan.link;
     setLoadingGame(game);
     setLibraryError('');
     try {
@@ -389,6 +440,9 @@ export function LibraryBrowser() {
       // machine running. (An active game already runs on the right model, so
       // the model-switch guard below never trips in the remount case.)
       if (plan.target !== currentModel() || plan.peripheral) await switchModel(plan.target);
+      // A cartridge left in the slot starts instead of the new title: take it out. (A new
+      // cartridge replaces it.)
+      if (!remountOnly && plan.boot !== 'rom' && cartridgeName()) ejectCartridge();
       await loadFile(data, basename(plan.link));
       // A snapshot restores running state itself, and a ROM cartridge self-boots
       // on insert (loadFile's .rom routing already resets+starts the machine) —
@@ -404,10 +458,10 @@ export function LibraryBrowser() {
       // Capture the mounted media name before the boot reset so the row stays
       // highlighted until it's ejected or replaced.
       if (isRom) {
-        setMounted({ game, name: cartridgeName(), kind: 'rom' });
+        setMounted({ game, link: plan.link, name: cartridgeName(), kind: 'rom' });
       } else if (!isSnapshot && !isPeripheral) {
         const kind = plan.kind === 'plus3-disk' ? 'disk' : 'tape';
-        setMounted({ game, name: kind === 'disk' ? currentDiskName() : tapeName(), kind });
+        setMounted({ game, link: plan.link, name: kind === 'disk' ? currentDiskName() : tapeName(), kind });
       } else {
         setMounted(null);
       }
@@ -463,7 +517,7 @@ export function LibraryBrowser() {
           <DropDownMenuButton
             size="sm"
             icon={<HiOutlineFunnel />}
-            title="Filter by media format, compatible machine, or genre"
+            title="Filter by media format, compatible machine, language, or genre"
             items={filterItems()}
             onSelect={onFilterSelect}
           />
@@ -498,15 +552,20 @@ export function LibraryBrowser() {
                   >
                     <span class="library-info-i">i</span>
                   </a>
-                  <span
-                    class="library-play"
-                    title={loadingGame() === game ? 'Requesting file…' : 'Load'}
-                    onClick={(e) => { e.stopPropagation(); play(game); }}
+                  <Show
+                    when={!game.denied}
+                    fallback={<span class="library-denied" role="img" title="Distribution denied" aria-label="Distribution denied"><HiOutlineXMark /></span>}
                   >
-                    <Show when={loadingGame() === game} fallback={<HiOutlinePlay />}>
-                      <span class="library-spinner" />
-                    </Show>
-                  </span>
+                    <span
+                      class="library-play"
+                      title={loadingGame() === game ? 'Requesting file…' : 'Load'}
+                      onClick={(e) => { e.stopPropagation(); play(game); }}
+                    >
+                      <Show when={loadingGame() === game} fallback={<HiOutlinePlay />}>
+                        <span class="library-spinner" />
+                      </Show>
+                    </span>
+                  </Show>
                 </div>
                 <Show when={selected() === game}>
                   <GameDetail game={game} />

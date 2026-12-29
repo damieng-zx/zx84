@@ -72,8 +72,16 @@ export function isMgtSize(len: number): boolean {
  */
 export function parseMgt(data: Uint8Array, ext: MgtImageExt): DskImage | null {
   const g = resolveGeometry(data.length);
-  if (!g) return null;
+  return g ? parseMgtGeometry(data, ext, g) : null;
+}
 
+/** A container with an explicit geometry can describe extra cylinders.
+ * Keep size-only detection unchanged for callers with no header. */
+export function parseMgtGeometry(data: Uint8Array, ext: MgtImageExt, g: MgtGeometry): DskImage {
+  if (![g.tracks, g.sides, g.spt].every(v => Number.isInteger(v) && v > 0 && v <= 255)
+      || data.length !== g.tracks * g.sides * g.spt * SECTOR_BYTES) {
+    throw new Error('Invalid raw disk geometry');
+  }
   const tracks: (DskTrack | null)[][] = [];
   for (let c = 0; c < g.tracks; c++) {
     const sides: (DskTrack | null)[] = [];

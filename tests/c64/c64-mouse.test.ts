@@ -20,6 +20,8 @@ function machine(): C64Machine {
 const select = (m: C64Machine, port: 1 | 2): void => { m.cia1.pra = port === 1 ? 0x40 : 0x80; };
 const potX = (m: C64Machine): number => m.sid.read(0x19);
 const potY = (m: C64Machine): number => m.sid.read(0x1A);
+/** A CIA 1 port (0 = A, 1 = B) with the buttons as they are now, not as of the last frame's input line. */
+const portNow = (m: C64Machine, reg: 0 | 1): number => { m.syncInput(); return m.cia1.read(reg); };
 
 describe('the 1351 mouse', () => {
   it('is offered for either control port', () => {
@@ -76,19 +78,19 @@ describe('the 1351 mouse', () => {
     const m = machine();
     m.cia1.ddrb = 0; m.cia1.ddra = 0xC0;
     m.services.input.mice!.setMode(C64_MOUSE_PORT1);    // port 1 is CIA 1 port B
-    expect(m.cia1.read(1) & 0x11).toBe(0x11);
+    expect(portNow(m, 1) & 0x11).toBe(0x11);
     m.services.input.mice!.button(0, true, C64_MOUSE_PORT1);
-    expect(m.cia1.read(1) & 0x11).toBe(0x01);           // fire (bit 4) low
+    expect(portNow(m, 1) & 0x11).toBe(0x01);           // fire (bit 4) low
     m.services.input.mice!.button(2, true, C64_MOUSE_PORT1);
-    expect(m.cia1.read(1) & 0x11).toBe(0x00);           // and up (bit 0)
+    expect(portNow(m, 1) & 0x11).toBe(0x00);           // and up (bit 0)
     m.services.input.mice!.button(0, false, C64_MOUSE_PORT1);
     m.services.input.mice!.button(2, false, C64_MOUSE_PORT1);
-    expect(m.cia1.read(1) & 0x11).toBe(0x11);
+    expect(portNow(m, 1) & 0x11).toBe(0x11);
 
     m.services.input.mice!.setMode(C64_MOUSE_PORT2);    // port 2 is CIA 1 port A
     m.services.input.mice!.button(0, true, C64_MOUSE_PORT2);
-    expect(m.cia1.read(0) & 0x10).toBe(0);
-    expect(m.cia1.read(1) & 0x10).toBe(0x10);
+    expect(portNow(m, 0) & 0x10).toBe(0);
+    expect(portNow(m, 1) & 0x10).toBe(0x10);
     m.destroy();
   });
 
@@ -97,8 +99,9 @@ describe('the 1351 mouse', () => {
     m.cia1.ddrb = 0;
     m.services.input.mice!.setMode(C64_MOUSE_PORT1);
     m.services.input.mice!.button(0, true, C64_MOUSE_PORT1);
+    expect(portNow(m, 1) & 0x10).toBe(0);
     m.services.input.mice!.setMode(null);
-    expect(m.cia1.read(1) & 0x10).toBe(0x10);
+    expect(portNow(m, 1) & 0x10).toBe(0x10);
     select(m, 1);
     expect(potX(m)).toBe(0xFF);
     m.destroy();
