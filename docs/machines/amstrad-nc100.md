@@ -138,6 +138,7 @@ None known.
 - **A cold start asks for the time.** With its memory cleared, the firmware starts at 00:00 on 1 January 1990, and the NC100's opens the clock.
 - **It switches itself off.** After five minutes without a key, as the real one does to save its batteries. The count only starts right with the first key: a cold machine that is never touched takes about fifteen.
 - **The NC200's backlight setting waits.** Changing it in the system settings takes effect at the next switch-on. On "Auto" the light goes out after a minute without a key.
+- **The calculator has its own number keys.** It takes the green legends, not the top row: 7 8 9 are in their usual places, but 4 5 6 are U I O, 1 2 3 are J K L and 0 is M. The top row's 1 to 5 do nothing there, its 6 is memory recall and its 0 divides. A PC's numeric keypad sends the top row's keys, so it is no different.
 - **Keys that arrive in one scan are taken one at a time.** The firmware keeps one new key from each scan, so two host keys that land together are shown to it 10 ms apart.
 
 ---
