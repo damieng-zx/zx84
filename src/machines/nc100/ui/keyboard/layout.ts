@@ -1,12 +1,14 @@
 /**
- * What is printed on the NC100's 64 keys, from a photograph of a UK machine.
+ * What is printed on the 64 keys of an NC100 and an NC200, from photographs of UK
+ * machines. The two are alike but for the NC200's Up key, which is white and
+ * opens the spreadsheet.
  *
  * White legends sit at the top left of a cap, the shifted one above the plain
  * one. The green ones at the bottom right are the calculator's. The four coloured
  * caps are the ones the firmware's menus name by colour.
  */
 
-import { NC100_KEYS, type Nc100Cell } from '../../nc100-keyboard.ts';
+import { NC100_KEYS, NC200_KEYS, type Nc100Cell } from '../../nc100-keyboard.ts';
 
 export type Nc100KeyId = keyof typeof NC100_KEYS;
 
@@ -21,7 +23,7 @@ export interface Nc100KeyDef {
   readonly word?: true;
   /** A symbol that is drawn, not set in type. */
   readonly art?: 'tab' | 'shift' | 'return' | 'up' | 'left' | 'right' | 'down';
-  readonly colour?: 'yellow' | 'red' | 'green' | 'blue';
+  readonly colour?: 'yellow' | 'red' | 'green' | 'blue' | 'white';
   /** The bar that a finger finds the home keys by. */
   readonly homing?: true;
   /** What a screen reader says, where the legends do not. */
@@ -97,6 +99,14 @@ export const NC100_KEY_ROWS_DRAWN: readonly (readonly Nc100KeyDef[])[] = [
     key('Down', ['Diary'], { word: true, art: 'down', colour: 'blue', label: 'Diary, down' }),
   ],
 ];
+
+/** The NC200's, in the same places. */
+export const NC200_KEY_ROWS_DRAWN: readonly (readonly Nc100KeyDef[])[] =
+  NC100_KEY_ROWS_DRAWN.map(row => row.map(k => ({
+    ...k,
+    ...(k.id === 'Up' ? { legends: ['Spread'], word: true, colour: 'white', label: 'Spread, up' } as const : {}),
+    cell: NC200_KEYS[k.id],
+  })));
 
 /** Keys that change what another does. */
 export const NC100_MODIFIERS: ReadonlySet<Nc100KeyId> =

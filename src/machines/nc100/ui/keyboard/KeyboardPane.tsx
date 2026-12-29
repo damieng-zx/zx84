@@ -1,21 +1,26 @@
 /**
- * Skeuomorphic Amstrad NC100 keyboard: the charcoal keys with their four
+ * Skeuomorphic Amstrad NC100 and NC200 keyboards. The NC100's: the charcoal keys with their four
  * coloured ones, and on the case above them the panel from round the screen, the
- * sounder's slots and the power button, which works.
+ * sounder's slots and the power button, which works. The NC200's: the same keys
+ * a shade darker, with a fifth coloured one, under the guide from its lid and the
+ * hinge that carries its power button.
  */
 
 import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { activeNc100 } from '../active.ts';
-import { Nc100Panel, Nc100Speaker } from './case-panel.tsx';
+import { currentModel } from '@/state/machine-state.ts';
+import { Nc100Panel, Nc100Speaker, Nc200Case } from './case-panel.tsx';
 import { useNc100Keyboard, type Nc100KeyboardController } from './keyboard-common.tsx';
 import type { Nc100KeyDef } from './layout.ts';
 import {
-  NC100_PANEL, NC100_POWER, NC100_SCENE, NC100_SPEAKER, NC100_WELL, placeNc100Keys, type PlacedNc100Key,
+  NC100_PANEL, NC100_POWER, NC100_SCENE, NC100_SPEAKER, NC100_WELL, NC200_CASE, NC200_POWER,
+  placeNc100Keys, placeNc200Keys, type PlacedNc100Key,
 } from './scene-geometry.ts';
 
-const PLACED = placeNc100Keys();
+const NC100_PLACED = placeNc100Keys();
+const NC200_PLACED = placeNc200Keys();
 
 type Art = NonNullable<Nc100KeyDef['art']>;
 
@@ -73,33 +78,48 @@ function Nc100Key(props: { placed: PlacedNc100Key; keyboard: Nc100KeyboardContro
   );
 }
 
+const pressPower = () => activeNc100()?.pressPower();
+
+function Nc100Top() {
+  return (
+    <>
+      <SceneElement box={NC100_PANEL} class="nc100-case-art"><Nc100Panel /></SceneElement>
+      <SceneElement box={NC100_SPEAKER} class="nc100-case-art"><Nc100Speaker /></SceneElement>
+      <SceneKey box={NC100_POWER} class="nc100-power" pressed={false} label="On/Off" onDown={pressPower} onUp={() => {}}>
+        <svg viewBox="0 0 24 21" aria-hidden="true">
+          <path d="M8.6 6.2A6 6 0 1 0 15.4 6.2M12 3.4V10" fill="none" stroke="#e4e3e8" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+      </SceneKey>
+    </>
+  );
+}
+
+function Nc200Top() {
+  return (
+    <>
+      <SceneElement box={NC200_CASE} class="nc100-case-art"><Nc200Case /></SceneElement>
+      <SceneKey box={NC200_POWER} class="nc200-power" pressed={false} label="On/Off" onDown={pressPower} onUp={() => {}}>
+        <></>
+      </SceneKey>
+    </>
+  );
+}
+
 export function KeyboardPane() {
   const keyboard = useNc100Keyboard();
+  const isNc200 = () => currentModel() === 'nc200';
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
       <KeyboardScene
         width={NC100_SCENE.width}
         height={NC100_SCENE.height}
         unit={NC100_SCENE.unit}
-        class="nc100-keyboard"
-        label="Amstrad NC100 keyboard"
+        class={isNc200() ? 'nc100-keyboard nc200-keyboard' : 'nc100-keyboard'}
+        label={`Amstrad ${isNc200() ? 'NC200' : 'NC100'} keyboard`}
       >
-        <SceneElement box={NC100_PANEL} class="nc100-case-art"><Nc100Panel /></SceneElement>
-        <SceneElement box={NC100_SPEAKER} class="nc100-case-art"><Nc100Speaker /></SceneElement>
-        <SceneKey
-          box={NC100_POWER}
-          class="nc100-power"
-          pressed={false}
-          label="On/Off"
-          onDown={() => activeNc100()?.pressPower()}
-          onUp={() => {}}
-        >
-          <svg viewBox="0 0 24 21" aria-hidden="true">
-            <path d="M8.6 6.2A6 6 0 1 0 15.4 6.2M12 3.4V10" fill="none" stroke="#e4e3e8" stroke-width="1.7" stroke-linecap="round" />
-          </svg>
-        </SceneKey>
+        <Show when={isNc200()} fallback={<Nc100Top />}><Nc200Top /></Show>
         <CaseOpening boxes={NC100_WELL} />
-        <For each={PLACED}>
+        <For each={isNc200() ? NC200_PLACED : NC100_PLACED}>
           {(placed) => <Nc100Key placed={placed} keyboard={keyboard} />}
         </For>
       </KeyboardScene>

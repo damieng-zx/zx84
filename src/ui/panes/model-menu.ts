@@ -95,6 +95,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   coco2b: 'TRS-80 Color Computer 2B',
   coco3: 'Tandy Color Computer 3',
   nc100: 'NC100 Notepad',
+  nc200: 'NC200 Notebook',
 };
 
 /**
@@ -237,6 +238,7 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('pcw9256'),
       modelEntry('pcw9512'),
       modelEntry('nc100'),
+      modelEntry('nc200'),
     ],
   },
   {

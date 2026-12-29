@@ -6026,6 +6026,29 @@ input[type="range"]::-moz-range-thumb {
 .nc100-key__art--left,
 .nc100-key__art--right { right: calc(var(--nc-u) * 1); bottom: calc(var(--nc-u) * -1); }
 
+/* The NC200: a darker case and caps, the arrows centred under their words, and
+ * a white key for the spreadsheet. */
+.nc200-keyboard { --case-well: #0b0c0f; }
+.nc200-keyboard::before { background: linear-gradient(180deg, #26272f 0%, #22232a 30%, #2b2c35 100%); }
+.nc200-keyboard .nc100-key { --cap: #3b3c45; --side: #292a32; }
+.nc200-keyboard .nc100-key--yellow { --cap: #f6e92e; --side: #dfcc12; color: #6f6423; }
+.nc200-keyboard .nc100-key--red { --cap: #ee3a33; --side: #cf1f1d; color: #8e1512; }
+.nc200-keyboard .nc100-key--green { --cap: #7fd44a; --side: #5fb82f; color: #24401a; }
+.nc200-keyboard .nc100-key--blue { --cap: #35b4ec; --side: #1a94cf; color: #123f59; }
+.nc200-keyboard .nc100-key--white { --cap: #e4e2dc; --side: #c4c1b9; color: #3d3b38; }
+.nc200-keyboard :is(.nc100-key--red, .nc100-key--green, .nc100-key--blue, .nc100-key--white) .nc100-key__legends {
+  left: 0;
+  right: 0;
+  align-items: center;
+}
+.nc200-keyboard :is(.nc100-key__art--up, .nc100-key__art--down, .nc100-key__art--left, .nc100-key__art--right) {
+  left: calc(50% - var(--nc-u) * 10);
+  right: auto;
+  bottom: calc(var(--nc-u) * 2);
+}
+.nc200-power { z-index: 2; cursor: pointer; }
+.nc200-power:hover { background: rgba(255,255,255,0.08); }
+
 /* ── Amstrad PCW keyboard ──────────────────────────────────────────────────
  *
  * A cream case with a charcoal deck, and 82 cream caps in a plain 19-column

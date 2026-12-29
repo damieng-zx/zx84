@@ -3,10 +3,12 @@
  * and the word processor's key guide below. Measured from a photograph of a UK
  * machine and drawn in the keyboard's own units. "Amstrad" and "Notepad"
  * are outlines traced from it, with the photograph's tilt taken out.
+ *
+ * Then the NC200's lid and hinge, which have the same name and the same guide.
  */
 
 import { For } from 'solid-js';
-import { NC100_PANEL } from './scene-geometry.ts';
+import { NC100_PANEL, NC200_CASE } from './scene-geometry.ts';
 
 /** "Amstrad" from the start of its baseline, twenty to a keyboard unit. */
 const AMSTRAD =
@@ -83,6 +85,25 @@ const YELLOW = '#ecd84c';
 const BLUE = '#7db9ee';
 const SANS = 'Helvetica, Arial, sans-serif';
 
+/** The key guide, over a panel whose bottom edge is at `bottom`. */
+function KeyGuide(props: { bottom: number }) {
+  return (
+    <g font-family={SANS} font-size="6.2" font-weight="500">
+      <text x="5" y={props.bottom - 11.8} fill={YELLOW} textLength="25" lengthAdjust="spacingAndGlyphs">Function</text>
+      <text x="4.5" y={props.bottom - 4} fill={WHITE} textLength="21.5" lengthAdjust="spacingAndGlyphs">Control</text>
+      <For each={GUIDE}>
+        {([key, fn, fnWidth, control, controlWidth], i) => (
+          <g transform={`translate(${GUIDE_X + i() * GUIDE_PITCH} ${props.bottom})`}>
+            <text x="1" y="-20" fill={WHITE} font-size="7.8">{key}</text>
+            <text y="-11.8" fill={YELLOW} textLength={fnWidth} lengthAdjust="spacingAndGlyphs">{fn}</text>
+            <text y="-4" fill={WHITE} textLength={controlWidth} lengthAdjust="spacingAndGlyphs">{control}</text>
+          </g>
+        )}
+      </For>
+    </g>
+  );
+}
+
 export function Nc100Panel() {
   const { width, height, step } = NC100_PANEL;
   return (
@@ -101,19 +122,41 @@ export function Nc100Panel() {
         <text x="3" y="10.6" fill="none" stroke="#8d8a90" stroke-width=".7" font-family={SANS} font-size="10.2" font-weight="700" textLength="27" lengthAdjust="spacingAndGlyphs">User</text>
         <path d={FRIENDLY} transform="scale(.0473)" fill="none" stroke={BLUE} stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
       </g>
-      <g font-family={SANS} font-size="6.2" font-weight="500">
-        <text x="5" y={height - 11.8} fill={YELLOW} textLength="25" lengthAdjust="spacingAndGlyphs">Function</text>
-        <text x="4.5" y={height - 4} fill={WHITE} textLength="21.5" lengthAdjust="spacingAndGlyphs">Control</text>
-        <For each={GUIDE}>
-          {([key, fn, fnWidth, control, controlWidth], i) => (
-            <g transform={`translate(${GUIDE_X + i() * GUIDE_PITCH} ${height})`}>
-              <text x="1" y="-20" fill={WHITE} font-size="7.8">{key}</text>
-              <text y="-11.8" fill={YELLOW} textLength={fnWidth} lengthAdjust="spacingAndGlyphs">{fn}</text>
-              <text y="-4" fill={WHITE} textLength={controlWidth} lengthAdjust="spacingAndGlyphs">{control}</text>
-            </g>
-          )}
-        </For>
+      <KeyGuide bottom={height} />
+    </svg>
+  );
+}
+
+/** The NC200's lid below the screen's name, and the hinge: the block with the
+ *  sounder's three waved slots and the lid's catch, the strip of controls under
+ *  it, and the bar that runs on to the right. The power button is drawn here and
+ *  pressed through the key laid over it. */
+export function Nc200Case() {
+  const { width, height } = NC200_CASE;
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Amstrad NC200 Notebook">
+      <path d={AMSTRAD} transform="translate(273.6 15) scale(.05)" fill={WHITE} fill-rule="evenodd" />
+      <g transform="translate(47 19)">
+        <rect width="536" height="32" fill="#0f1014" />
+        <KeyGuide bottom={31} />
       </g>
+      <rect x="301" y="56" width="329" height="26" fill="#34363f" />
+      <path d="M301 60H630M301 74H630" stroke="#565964" stroke-width="1.4" />
+      <path d="M301 82H630V84H301Z" fill="#14151a" />
+      <path d="M54 54H299V84H54Z" fill="#2a2b33" stroke="#17181d" stroke-width=".8" />
+      <For each={[0, 1, 2]}>
+        {(i) => (<>
+          <path d={`M89 ${60.8 + i * 7.4}q9 -2.4 18.5 0t18.5 0`} fill="none" stroke="#50525d" stroke-width="1.8" stroke-linecap="round" />
+          <path d={`M89 ${60 + i * 7.4}q9 -2.4 18.5 0t18.5 0`} fill="none" stroke="#0a0b0e" stroke-width="1.8" stroke-linecap="round" />
+        </>)}
+      </For>
+      <rect x="236" y="60" width="50" height="17" fill="#15161a" />
+      <rect x="236" y="66" width="50" height="4" fill="#3a3c46" />
+      <rect x="55" y="85" width="246" height="14" fill="#383a44" />
+      <text x="116" y="94.4" fill={WHITE} font-family={SANS} font-size="7.2" font-weight="600" textLength="25" lengthAdjust="spacingAndGlyphs">On/Off</text>
+      <circle cx="157" cy="92" r="5.8" fill="#17181d" stroke="#5a5c67" stroke-width=".9" />
+      <rect x="193" y="87.6" width="85" height="8.8" rx="4.4" fill="#22232a" stroke="#17181d" stroke-width=".7" />
+      <circle cx="290" cy="92" r="4.2" fill="#22232a" stroke="#17181d" stroke-width=".7" />
     </svg>
   );
 }

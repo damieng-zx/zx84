@@ -6,9 +6,11 @@
 
 import { describe, it, expect } from 'vitest';
 import { Nc100Machine } from '@/machines/nc100/nc100-machine.ts';
-import { NV_CARD, NV_FLUSH_FRAMES, NV_RAM, nvChecksum } from '@/machines/nc100/nonvolatile.ts';
+import { NV_FLUSH_FRAMES, nvChecksum, nvKeys } from '@/machines/nc100/nonvolatile.ts';
 import { NC100_RAM_SIZE, NC100_ROM_SIZE } from '@/machines/nc100/constants.ts';
 import type { MachineHost } from '@/machines/machine.ts';
+
+const { ram: NV_RAM, card: NV_CARD } = nvKeys('nc100');
 
 interface Saved { kind: string; data: Uint8Array | null; name: string }
 
