@@ -483,6 +483,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     });
     this.cpu = new Z80();
     this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
+    this.cpu.onReti = () => this.amxMouse.reti();
     this.keyboard = new SpectrumKeyboard();
     this.ula = new ULA(this.keyboard);
     this.timex = isTimexClass(model) ? new Scld() : null;
@@ -1176,10 +1177,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
     if (!resuming && !rzxNoInt && this.cpu.tStates < intWindowEnd) this.cpu.interrupt();
     let intPending = resuming ? this.intPendingF : rzx === null && this.cpu.tStates < intWindowEnd;
 
-    // AMX mouse: drain queued movement steps as PIO interrupts spread across frame
-    if (!resuming && rzx === null && this.amxMouse.enabled && (this.amxMouse.pendingX !== 0 || this.amxMouse.pendingY !== 0)) {
-      this.amxMouse.drainMovement(this.cpu, frameEnd, this.activity);
-    }
+    // AMX mouse: queued movement steps are PIO interrupts spread across the
+    // frame, offered between instructions in the loop below. Null when there is
+    // no movement, which is all an idle mouse costs. The queue only grows
+    // between frames.
+    const amx = rzx === null && this.amxMouse.enabled && this.amxMouse.moving ? this.amxMouse : null;
+    if (amx !== null && !resuming) amx.beginFrame(this.cpu.tStates, frameEnd - this.cpu.tStates);
 
     // Cache accuracy level as integer for zero-cost hot-path checks
     const sa = this._scanlineAccuracy;
@@ -1399,6 +1402,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
           this.cpu.interrupt();
         }
       }
+      // After the frame interrupt, which is lost if it is not taken at once; a
+      // PIO request is held, and is offered again after the next instruction.
+      if (amx !== null) amx.service(this.cpu, this.activity);
 
       // Render display cells up to the current beam position.
       // High (2): partial-scanline render every instruction (multicolor/rainbow).

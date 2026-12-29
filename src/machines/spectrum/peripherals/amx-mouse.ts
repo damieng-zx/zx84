@@ -1,25 +1,33 @@
 /**
  * AMX mouse peripheral with Z80-PIO interrupt-driven movement delivery.
  *
- * Ports (active when enabled, active when A7=0):
+ * Ports (active when enabled and A7=0, except the button port):
  *   0x1F → X direction (bit 0: 0=right, 1=left)
  *   0x3F → Y direction (bit 0: 0=up, 1=down)
  *   0x5F → Port A PIO control
  *   0x7F → Port B PIO control
- *   0xDF → Buttons (active-low: bit 6=LMB, bit 5=MMB, bit 7=RMB)
+ *   0xDF → Buttons (active-low: bit 6=LMB, bit 5=MMB, bit 7=RMB; which bit is
+ *          which button is unverified, see BUTTON_BITS)
  *
- * Movement is queued as pending steps and drained via PIO interrupts
- * spread evenly across the frame.
+ * Each step the mouse moves is one interrupt: port A for X, port B for Y. The
+ * host's movement is queued as steps, spread evenly over the frame, and the
+ * Spectrum's frame loop calls `service` between instructions while there are
+ * any. As on the PIO (Zilog UM0081) a request is held until the CPU accepts it,
+ * the port then stays quiet until the RETI that ends its handler, and port A
+ * comes before port B in the daisy chain.
  */
 
 import type { Z80 } from '@/cores/z80.ts';
 import type { IOActivity } from '@/machines/spectrum/activity.ts';
 
+/** Most steps delivered in a frame, both axes together. */
+const MAX_STEPS_PER_FRAME = 200;
+
 type PioCtrlState = 'normal' | 'await_io' | 'await_int';
 
 export class AmxMouse {
   enabled = false;
-  /** Active-low: bits 7=LMB, 6=MMB, 5=RMB */
+  /** Active-low, bits as in BUTTON_BITS; the other bits read 1. */
   buttons = 0xFF;
   /** Current X direction bit (bit 0 of port 0x1F) */
   dirX = 0;
@@ -43,7 +51,20 @@ export class AmxMouse {
   private intEnabledA = false;
   private intEnabledB = false;
 
-  /** Active-low button mapping: 0=LMB(bit6), 1=MMB(bit5), 2=RMB(bit7) */
+  /** The port's handler is running: it was accepted and has not reached RETI. */
+  private inServiceA = false;
+  private inServiceB = false;
+  /** T-state each axis's next step is due at (Infinity: not in this frame), the
+   *  gap between its steps, and when the frame's last one is due. */
+  private nextX = Infinity;
+  private nextY = Infinity;
+  private spacingX = 0;
+  private spacingY = 0;
+  private lastX = 0;
+  private lastY = 0;
+
+  /** Host button (0=left, 1=middle, 2=right) → bit of port 0xDF. No source has
+   *  been found for which bit is which button. */
   private static BUTTON_BITS: Record<number, number> = { 0: 6, 1: 5, 2: 7 };
 
   /** Handle a write to AMX PIO control port (0x5F for A, 0x7F for B). */
@@ -85,49 +106,66 @@ export class AmxMouse {
     // Other control words -- ignore
   }
 
-  /**
-   * Drain pending movement by firing PIO interrupts.
-   * Called at the top of runFrame after the frame interrupt.
-   * Spreads interrupts evenly across the frame.
-   */
-  drainMovement(cpu: Z80, frameEnd: number, activity: IOActivity): void {
-    const total = Math.abs(this.pendingX) + Math.abs(this.pendingY);
-    if (total === 0) return;
-    // Cap to avoid flooding -- real mouse tops out at ~200 steps/frame
-    const cap = 200;
-    if (Math.abs(this.pendingX) > cap) this.pendingX = Math.sign(this.pendingX) * cap;
-    if (Math.abs(this.pendingY) > cap) this.pendingY = Math.sign(this.pendingY) * cap;
-    const steps = Math.min(Math.abs(this.pendingX) + Math.abs(this.pendingY), cap);
-    const spacing = Math.floor((frameEnd - cpu.tStates) / (steps + 1));
+  /** Steps are waiting to be delivered. */
+  get moving(): boolean { return this.pendingX !== 0 || this.pendingY !== 0; }
 
-    // Interleave X and Y steps
-    let xRemain = Math.abs(this.pendingX);
-    let yRemain = Math.abs(this.pendingY);
-    const xDir = this.pendingX > 0 ? 0 : 1;  // bit 0: 0=right, 1=left
-    const yDir = this.pendingY > 0 ? 1 : 0;  // bit 0: 1=down, 0=up
+  /** A frame starts: spread the queued steps evenly over it, the last a whole
+   *  gap before the end so that its handler is done by the next frame interrupt.
+   *  A step that was already due keeps its request up. */
+  beginFrame(now: number, frameLength: number): void {
+    const cap = MAX_STEPS_PER_FRAME;
+    this.pendingX = Math.max(-cap, Math.min(cap, this.pendingX));
+    this.pendingY = Math.max(-cap, Math.min(cap, this.pendingY));
+    const x = Math.abs(this.pendingX);
+    const y = Math.abs(this.pendingY);
+    // Over the cap each axis gets its share, and the rest wait for next frame.
+    const share = Math.min(1, cap / (x + y));
+    const stepsX = Math.ceil(x * share);
+    const stepsY = Math.ceil(y * share);
+    this.spacingX = Math.floor(frameLength / (stepsX + 1));
+    this.spacingY = Math.floor(frameLength / (stepsY + 1));
+    this.lastX = now + stepsX * this.spacingX;
+    this.lastY = now + stepsY * this.spacingY;
+    this.nextX = x === 0 ? Infinity : this.nextX <= now ? now : now + this.spacingX;
+    this.nextY = y === 0 ? Infinity : this.nextY <= now ? now : now + this.spacingY;
+  }
 
-    for (let i = 0; i < steps && cpu.tStates < frameEnd - 100; i++) {
-      // Alternate X and Y, draining whichever has more remaining
-      const doX = xRemain > 0 && (yRemain === 0 || xRemain >= yRemain);
-      if (doX) {
-        this.dirX = xDir;
-        if (!this.intEnabledA || cpu.interruptWithVector(this.pioVectorA) === 0) break;
-        xRemain--;
+  /** Raise the interrupt for a step that is due. Called between instructions;
+   *  a request the CPU refuses is simply made again after the next one. */
+  service(cpu: Z80, activity: IOActivity): void {
+    const now = cpu.tStates;
+    // Port A under service holds port B off as well (IEO low).
+    if (this.inServiceA) return;
+    if (now >= this.nextX && this.pendingX !== 0) {
+      this.dirX = this.pendingX > 0 ? 0 : 1;   // 0=right, 1=left
+      if (this.intEnabledA) {
+        // Port A is asking, so it has the acknowledge, now or later.
+        if (cpu.interruptWithVector(this.pioVectorA) === 0) return;
+        this.inServiceA = true;
+        this.pendingX -= Math.sign(this.pendingX);
+        this.nextX += this.spacingX;
+        if (this.pendingX === 0 || this.nextX > this.lastX) this.nextX = Infinity;
         activity.mouseReads++;
-      } else {
-        this.dirY = yDir;
-        if (!this.intEnabledB || cpu.interruptWithVector(this.pioVectorB) === 0) break;
-        yRemain--;
-        activity.mouseReads++;
-      }
-      // Run CPU until next interrupt slot
-      const target = cpu.tStates + spacing;
-      while (cpu.tStates < target && cpu.tStates < frameEnd - 100) {
-        cpu.step();
+        return;
       }
     }
-    this.pendingX = (this.pendingX < 0 ? -1 : 1) * xRemain;
-    this.pendingY = (this.pendingY < 0 ? -1 : 1) * yRemain;
+    if (this.inServiceB) return;
+    if (now >= this.nextY && this.pendingY !== 0) {
+      this.dirY = this.pendingY > 0 ? 1 : 0;   // 1=down, 0=up
+      if (this.intEnabledB && cpu.interruptWithVector(this.pioVectorB) !== 0) {
+        this.inServiceB = true;
+        this.pendingY -= Math.sign(this.pendingY);
+        this.nextY += this.spacingY;
+        if (this.pendingY === 0 || this.nextY > this.lastY) this.nextY = Infinity;
+        activity.mouseReads++;
+      }
+    }
+  }
+
+  /** The CPU executed RETI: the highest-priority port under service is done. */
+  reti(): void {
+    if (this.inServiceA) this.inServiceA = false;
+    else this.inServiceB = false;
   }
 
   queueMovement(dx: number, dy: number): void {
@@ -157,6 +195,10 @@ export class AmxMouse {
     this.pioCtrlStateB = 'normal';
     this.intEnabledA = false;
     this.intEnabledB = false;
+    this.inServiceA = false;
+    this.inServiceB = false;
+    this.nextX = Infinity;
+    this.nextY = Infinity;
     // Note: enabled is not reset — it's a user setting, not machine state
   }
 }
