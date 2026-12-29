@@ -18,6 +18,8 @@ vi.mock('@/store/persistence.ts', async (importOriginal) => ({
   clearTape: (kind: string) => { stored.clearedTapes.push(kind); },
   persistDisk: async (unit: number, data: Uint8Array, name: string) => { stored.disks.set(unit, { data, name }); },
   clearDisk: (unit: number) => { stored.disks.delete(unit); },
+  restoreDisk: async (unit: number) => stored.disks.get(unit) ?? null,
+  restoreTape: async () => null,
 }));
 
 import { romManager, setMachine } from '@/shell/context.ts';
@@ -30,7 +32,7 @@ import { DragonMachine } from '@/machines/dragon/dragon-machine.ts';
 import { Dragon64Machine } from '@/machines/dragon/dragon64-machine.ts';
 import { CocoMachine } from '@/machines/coco/coco-machine.ts';
 import { Coco3Machine } from '@/machines/coco/coco3-machine.ts';
-import { blankFatImage } from '@/media/floppy/fat-image.ts';
+import { blankFatImage, serializeFatImage } from '@/media/floppy/fat-image.ts';
 import { blankLdfDisk } from '@/media/floppy/ldf-image.ts';
 import { blankSsd } from '@/media/floppy/ssd.ts';
 import { blankAdfs } from '@/media/floppy/adfs.ts';
@@ -117,6 +119,26 @@ describe('a snapshot of another model in the family', () => {
     b.attachHost?.(host);
     const ext = a.services.snapshots!.formats()[0].ext;
     expect((await b.services.media.mount(await snapshotOf(a), `x${ext}`)).replay).toBe(true);
+  });
+});
+
+describe('the NC100 family\'s drives', () => {
+  it('make, show and eject a card without touching the disks', () => {
+    setMachine(build('nc200'));
+    media.insertBlankCard(0x10000);
+    expect(media.cardDrive()).toMatchObject({ loaded: true, mediaName: 'blank.card', capacity: 0x10000 });
+    expect([ds.currentDiskName(), stored.disks.size]).toEqual(['', 0]);
+    media.ejectCard();
+    expect(media.cardDrive()!.loaded).toBe(false);
+  });
+
+  it.each([['nc200', 'work.img'], ['nc100', '']] as const)('put a kept disk back in the %s only if it has the drive', async (model, name) => {
+    stored.disks.set(0, { data: serializeFatImage(blankFatImage()), name: 'work.img' });
+    const m = build(model);
+    setMachine(m);
+    await media.restoreMedia();
+    expect(ds.currentDiskName()).toBe(name);
+    expect(m.services.disks!.drives.some(d => d.id !== 'card' && d.loaded)).toBe(name !== '');
   });
 });
 

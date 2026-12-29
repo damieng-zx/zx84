@@ -616,6 +616,15 @@ export interface MachineUiCapabilities {
   /** Built-in drives fitted, A: onward — defaults to 2 when `builtinDisk`.
    *  The Lynx's FD1793 addresses four. Peripheral drives are not counted. */
   readonly builtinDrives?: number;
+  /** A slot for RAM cards that the machine uses as a drive. The Drives pane shows
+   *  it after any floppies, and `DiskService` has it as drive `card`. The machine
+   *  keeps the card's contents itself (`MachineHost.persistMedia`). */
+  readonly cardDrive?: {
+    readonly label: string;
+    readonly extensions: readonly string[];
+    /** Sizes a new card can have, in bytes. */
+    readonly sizes: readonly number[];
+  };
   /** A native blank image to mount through the ordinary media path. */
   readonly blankDisk?: { readonly label: string; readonly name: string; create(): Uint8Array };
   /** Labels of the built-in drives in order, where they are not A:, B:, C:,
@@ -1020,6 +1029,8 @@ export interface DriveDescriptor {
   /** Which side of a turned-over ("flippy") disk faces the head: 0 = A, 1 = B.
    *  Only machines with `DiskService.flipSide` report it. */
   readonly side?: number;
+  /** Bytes the media holds, for media with no `image` to work it out from. */
+  readonly capacity?: number;
 }
 
 /** Media a drive accepts: a parsed floppy image, or raw cartridge bytes for

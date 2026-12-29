@@ -16,6 +16,7 @@ import type {
 } from '@/machines/machine.ts';
 import type { NativeSnapshotService } from '@/machines/shared/native-state.ts';
 import { parseFatFloppy } from '@/media/floppy/fat-image.ts';
+import { CARD_DRIVE, CARD_EXTENSIONS } from '../constants.ts';
 import type { Nc100Machine } from '../nc100-machine.ts';
 import type { NcDiskService } from './disks.ts';
 
@@ -27,14 +28,13 @@ export class Nc100MediaService implements MediaService {
   constructor(
     private readonly m: Nc100Machine,
     private readonly snapshots: NativeSnapshotService,
-    private readonly disks: NcDiskService | null,
+    private readonly disks: NcDiskService,
   ) {}
 
   accepts(): MediaTypeDescriptor[] {
     return [
-      ...(this.disks ? DISK_EXTS.map(ext => ({ ext, target: 'a' as const })) : []),
-      { ext: '.card', target: 'card' },
-      { ext: '.crd', target: 'card' },
+      ...(this.m.board.floppy ? DISK_EXTS.map(ext => ({ ext, target: 'a' as const })) : []),
+      ...CARD_EXTENSIONS.map(ext => ({ ext, target: CARD_DRIVE })),
       { ext: '.nc100state', target: 'snapshot' },
     ];
   }
@@ -47,24 +47,25 @@ export class Nc100MediaService implements MediaService {
         ? { ok: true, target: 'snapshot', mediaChanged: true, message: r.message }
         : { ok: false, message: r.message };
     }
-    if (this.disks && DISK_EXT.test(filename)) return this.mountDisk(this.disks, data, filename);
+    const { floppy } = this.m.board;
+    if (floppy && DISK_EXT.test(filename)) return this.mountDisk(data, filename);
     if (!CARD_EXT.test(filename)) {
-      const floppies = this.disks ? 'disk images (.img, .dsk, .hfe, .scp or .td0), ' : '';
+      const floppies = floppy ? 'disk images (.img, .dsk, .hfe, .scp or .td0), ' : '';
       return { ok: false, message: `${filename}: the ${this.m.model.toUpperCase()} loads ${floppies}memory-card images (.card or .crd) and .nc100state snapshots` };
     }
     try {
-      this.m.insertCard(data, filename);
+      this.disks.insert(CARD_DRIVE, data, filename);
     } catch (e) {
       return { ok: false, message: `${filename}: ${(e as Error).message}` };
     }
-    return { ok: true, target: 'card', message: `Memory card: ${filename} (${data.length >> 10}K)` };
+    return { ok: true, target: CARD_DRIVE, message: `Memory card: ${filename} (${data.length >> 10}K)` };
   }
 
-  private mountDisk(disks: NcDiskService, data: Uint8Array, filename: string): MountResult {
+  private mountDisk(data: Uint8Array, filename: string): MountResult {
     try {
       const image = parseFatFloppy(data, 'DOS IMG');
       if (!image) return { ok: false, message: `${filename}: not a disk image this drive can read` };
-      disks.insert('a', image, filename);
+      this.disks.insert('a', image, filename);
     } catch (e) {
       return { ok: false, message: `${filename}: ${(e as Error).message}` };
     }

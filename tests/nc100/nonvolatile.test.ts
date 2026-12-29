@@ -153,6 +153,69 @@ describe('NC100 media service', () => {
   });
 });
 
+describe('the memory card as a drive', () => {
+  const card = (m: Nc100Machine) => m.services.disks.drives.find(d => d.id === 'card')!;
+  /** Write one byte to the card, as a program does through the second window. */
+  const poke = (m: Nc100Machine, value: number) => { m.cpu.portOut(0x11, 0x80); m.memory.writeByte(0x4000, value); };
+  const settle = (m: Nc100Machine) => { for (let i = 0; i <= NV_FLUSH_FRAMES; i++) m.tick(); };
+
+  it.each(['nc100', 'nc200'] as const)('comes after any floppy on the %s, and is there with the slot empty', (model) => {
+    const m = new Nc100Machine(model);
+    expect(m.services.disks.drives.map(d => d.id)).toEqual(model === 'nc200' ? ['a', 'card'] : ['card']);
+    expect(card(m)).toMatchObject({ loaded: false, mediaName: '', writeProtected: false });
+    expect(m.services.disks.save('card')).toBeNull();
+    expect(m.descriptor.ui.cardDrive).toBeDefined();
+  });
+
+  it('goes in, is protected, and comes out through the drive service', async () => {
+    const { m, store } = await buildWithHost();
+    const { disks } = m.services;
+    disks.insert('card', new Uint8Array(0x8000).fill(0x42), 'work.crd');
+    expect(card(m)).toMatchObject({ loaded: true, mediaName: 'work.crd', capacity: 0x8000, writeProtected: false });
+    expect(store.get(NV_CARD)!.name).toBe('work.crd');
+
+    disks.setWriteProtect('card', true);
+    poke(m, 0x99);
+    expect(m.memory.readByte(0x4000)).toBe(0x42);
+    expect(card(m).writeProtected).toBe(true);
+
+    disks.eject('card');
+    expect(card(m).loaded).toBe(false);
+    expect(store.has(NV_CARD)).toBe(false);
+  });
+
+  it('has unsaved changes once written to, until it is saved to a file', async () => {
+    const { m } = await buildWithHost();
+    m.services.disks.insert('card', new Uint8Array(0x4000), 'work.crd');
+    settle(m);
+    expect(card(m).dirty).toBe(false);
+    poke(m, 0x99);
+    settle(m);
+    expect(card(m).dirty).toBe(true);
+
+    poke(m, 0x9A);                                     // since the last look for changes
+    const saved = m.services.disks.save('card')!;
+    expect(saved.name).toBe('work.card');
+    expect(saved.data[0]).toBe(0x9A);
+    settle(m);
+    expect(card(m).dirty).toBe(false);
+  });
+
+  it('is not unsaved just for having come back with the page', async () => {
+    const { m } = await buildWithHost({ [NV_CARD]: { data: new Uint8Array(0x4000).fill(1), name: 'kept.card' } });
+    settle(m);
+    expect(card(m)).toMatchObject({ loaded: true, mediaName: 'kept.card', dirty: false });
+  });
+
+  it('can be made blank in every size the pane offers', () => {
+    const m = build();
+    for (const size of m.descriptor.ui.cardDrive!.sizes) {
+      m.services.disks.insert('card', new Uint8Array(size), 'blank.card');
+      expect(card(m).capacity).toBe(size);
+    }
+  });
+});
+
 describe('NC100 battery-backed RAM', () => {
   it('restores saved RAM before the machine runs, and a reset keeps it', async () => {
     const ram = new Uint8Array(NC100_RAM_SIZE);

@@ -11,7 +11,7 @@
  */
 
 import { batch } from 'solid-js';
-import type { Machine, MountResult, TapeStashState } from '@/machines/machine.ts';
+import type { DriveDescriptor, Machine, MountResult, TapeStashState } from '@/machines/machine.ts';
 import type { MachineKind, SaveMenuItem } from '@/machines/machine.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { parseFloppyImage } from '@/media/floppy/hfe.ts';
@@ -783,6 +783,33 @@ export function insertBlankDisk(image: DskImage, name: string, unit: number): vo
   showSide(machine, u);
 }
 
+// ── RAM-card drive ────────────────────────────────────────────────────────
+//
+// The machine keeps the card's contents itself, so nothing here is persisted.
+
+/** The machine's RAM-card drive as it stands, or null when it has none. */
+export function cardDrive(): DriveDescriptor | null {
+  return machine?.services.disks?.drives.find(d => d.id === 'card') ?? null;
+}
+
+export function insertBlankCard(bytes: number): void {
+  const disks = machine?.services.disks;
+  if (!disks || !cardDrive()) return;
+  disks.insert('card', new Uint8Array(bytes), 'blank.card');
+  setStatus(`Blank ${bytes >> 10}K memory card inserted`);
+}
+
+export function ejectCard(): void {
+  machine?.services.disks?.eject('card');
+  setStatus('Memory card: ejected');
+}
+
+export function saveCard(): void {
+  const saved = machine?.services.disks?.save('card');
+  if (!saved) { setStatus('No memory card in the slot'); return; }
+  downloadFile(saved.data, saved.name);
+}
+
 // ── Hidden default boot disk ──────────────────────────────────────────────
 
 let bootDiskPhantom = false;
@@ -1037,8 +1064,11 @@ export async function restoreMedia(): Promise<void> {
       const u = DISK_UNITS[unit];
       if (!u) continue;
       const id = u.id;
-      // A machine with a variable drive list restores only into drives it has.
-      if (m.descriptor.ui.driveModels && !disks.drives.some(d => d.id === id)) continue;
+      // A machine with a variable drive list restores only into drives it has, and
+      // so does one whose drives are not all floppies: the disks are kept for the
+      // whole family, and an NC100 must not be handed an NC200's.
+      const { driveModels, cardDrive } = m.descriptor.ui;
+      if ((driveModels || cardDrive) && !disks.drives.some(d => d.id === id)) continue;
       const disk = await restoreDisk(unit, m.kind);
       if (!disk) continue;
       // Re-mount through the machine's OWN media service, exactly as a fresh

@@ -232,7 +232,7 @@ describe('NC200 floppy', () => {
 
   it('saves a PC disk as a PC image, and a program disk as DSK', async () => {
     const m = await withDisk();
-    const saved = m.services.disks!.save('a')!;
+    const saved = m.services.disks.save('a')!;
     expect(saved.name).toBe('work.img');
     expect(saved.data).toEqual(dosDisk());
 
@@ -251,7 +251,8 @@ describe('NC200 floppy', () => {
 
   it('is not on an NC100', async () => {
     const m = new Nc100Machine('nc100');
-    expect(m.services.disks).toBeNull();
+    expect(m.services.disks.drives.map(d => d.id)).toEqual(['card']);
+    expect(() => m.services.disks.insert('a', parseFatFloppy(dosDisk())!, 'work.img')).toThrow();
     expect(await m.services.media.mount(dosDisk(), 'work.img')).toMatchObject({ ok: false });
     expect(m.cpu.portIn(0xe0)).toBe(0xff);
   });

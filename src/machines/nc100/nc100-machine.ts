@@ -120,6 +120,9 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
 
   /** File name of the card in the slot, '' with none. */
   cardName = '';
+  /** The card has been written to since it went in or was last saved to a file, as
+   *  of the last check for changes (`NV_FLUSH_FRAMES`). */
+  cardDirty = false;
 
   private host: MachineHost | null = null;
   private readonly _pixels: Uint8Array;
@@ -335,13 +338,14 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
    * with). The image is copied: the card is writable and is the machine's own
    * from here on.
    */
-  insertCard(data: Uint8Array, name: string, writeProtected = false): void {
+  insertCard(data: Uint8Array, name: string, writeProtected = false, dirty = false): void {
     const len = data.length;
     if (len < NC100_PAGE_SIZE || len > NC100_CARD_MAX || (len & (len - 1)) !== 0) {
       throw new RangeError(`A memory card is a power of two from 16K to 1MB, not ${len} bytes`);
     }
     this.memory.setCard(data.slice(), writeProtected);
     this.cardName = name;
+    this.cardDirty = dirty;
     this.nvCardSum = -1;
     this.flushNonVolatile();
   }
@@ -351,6 +355,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     if (this.memory.card === null) return;
     this.memory.setCard(null);
     this.cardName = '';
+    this.cardDirty = false;
     this.nvCardSum = -1;
     if (this.nvReady) this.host?.persistMedia(this.nv.card, null, '');
   }
@@ -413,6 +418,8 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     if (card) {
       const cardSum = nvChecksum(card);
       if (force || cardSum !== this.nvCardSum) {
+        // -1 is a card that has only just gone in.
+        if (this.nvCardSum !== -1 && cardSum !== this.nvCardSum) this.cardDirty = true;
         host.persistMedia(this.nv.card, card.slice(), this.cardName || 'card.card');
         this.nvCardSum = cardSum;
       }
@@ -508,7 +515,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     w.section('NC20', () => this.asic.saveNc200State(w));
     w.section('DISK', () => {
       w.bool(withMedia);
-      if (withMedia) this.services.disks?.saveState(w);
+      if (withMedia) this.services.disks.saveState(w);
     });
     w.section('FDC ', () => this.fdc.saveState(w));
   }
@@ -531,6 +538,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
           const writeProtected = s.bool();
           this.cardName = s.str();
           this.memory.setCard(s.bytes(NC100_CARD_MAX), writeProtected);
+          this.cardDirty = false;
           this.nvCardSum = -1;
         } else {
           this.ejectCard();
@@ -543,7 +551,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
     if (this.board.floppy) {
       this.asic.loadNc200State(r.section('NC20'));
       const s = r.section('DISK');
-      if (s.bool()) this.services.disks?.loadState(s);
+      if (s.bool()) this.services.disks.loadState(s);
       this.fdc.loadState(r.section('FDC '));
     }
 
