@@ -2,6 +2,27 @@ import { createSignal, Show } from 'solid-js';
 
 const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.14.0',
+    items: [
+      'Add the SAM Coupé 256K and 512K: SAA1099 stereo sound, two disk drives, cassette, the SAMCo mouse and an optional 1 MB RAM pack',
+      'Add the Amstrad NC100 Notepad and NC200 Notebook: battery-backed files, clock and alarms, memory cards as a drive, and the NC200\'s 720K disks',
+      'Add the Atari 5200, and a choice of Atari or Altirra firmware on every Atari',
+      'Add the Commodore 1551 drive for the Plus/4 and C16, whose serial drives now work too',
+      'New sound panes: a spectrum analyzer, a graphic equalizer (off by default) and Music notes, which shows what each channel is playing',
+      'Monitors: rebuilt CRT looks and presets, new color maps, and LCD and orange plasma panels with their own controls',
+      'Sound: band-limited AY and SN76489 output without false tones, and C64 SID filters modelled on real 6581 and 8580 chips',
+      'Spectrum: an SAA1099 sound card, corrected floating bus, border and interrupt timing, and an AMX mouse that moves in programs using the frame interrupt',
+      'Library: filter Spectrum titles by language, play Timex 2068 tapes and cartridges, and list titles whose owners deny distribution',
+      'C64 and C128: more tapes load, turbo is faster, and key and joystick input lands at varying points in the frame as on the real machine',
+      'Tapes no longer pause partway through a load on automatic play and stop',
+      'MSX: many more cartridges start, placed and recognised by their own code',
+      'CPC Plus: raster and sound interrupts follow Amstrad\'s specification',
+      'BBC Micro: Mode 7 follows the SAA5050\'s real rules, and disks load at their real speed',
+      'On-screen keyboards for thirteen machines have lettering like the real keycaps',
+      'Removed: the HQ2x, HQ3x, HQ4x and SAA5050 upscalers, and the BBC Micro printer and RS423 ports',
+      'Fixed: Multiface and Memotech CP/M downloads, Apple II 13-sector .d13 disks, and Plus/4 banked cartridges',
+    ]
+  }, {
     version: '0.13.0',
     items: [
       'Add the GCE Vectrex: a vector display with a cycle-by-cycle analogue board, analogue sticks and four fire buttons, AY and DAC sound, and a library browser',
