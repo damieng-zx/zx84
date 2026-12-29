@@ -213,7 +213,7 @@ screenshot, RAM dump.
 | GTIA modes | ✅ | the ten special modes, over the hi-res ANTIC modes |
 | Region palettes | ✅ | NTSC and PAL GTIA colour tables, chosen from the model's locale, and XFormer's in both |
 | Drive models | ✅ | the Drives pane fits 810 / 1050 / XF551 / SIO2PC per drive; a disk the model cannot read mounts and then fails as error 144 |
-| Autostart | ✅ | reads the DOS directory or the first tape record and types what a person would — boot with or without BASIC, `RUN "D:NAME.BAS"`, `CLOAD` + `RUN`, or hold START for a boot tape; every wait has a limit, so a plan that misses its prompt is dropped quietly |
+| Autostart | ✅ | reads the DOS directory or the first tape record and types what a person would — boot with or without BASIC, `RUN "D:NAME.BAS"`, `CLOAD` + `RUN`, or hold START for a boot tape; every wait has a limit, so a plan that misses its prompt is dropped quietly. Load and drag-and-drop take a fitted cartridge out first, since it would boot instead; a disk put in from the Drives pane leaves it in |
 | BASIC listing and variables | ✅ | read from Atari BASIC's tables when BASIC is resident |
 | Screen OCR / TEXT overlay | ✅ | the 40×24 GRAPHICS 0 grid, through the OS's own character set |
 | On-screen keyboard | ✅ | A face for each: the 400's membrane, the 800, the 600XL and 800XL, the 1200XL, and the XE's pale caps with their graphics on the fronts and the slanted console keys above. Each case's nameplate is traced from photographs at its real size |

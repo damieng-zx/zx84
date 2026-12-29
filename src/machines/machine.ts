@@ -899,6 +899,12 @@ export interface MountResult {
    *  Atari snapshot carries its disks and cassette): the shell re-reads the
    *  drives and tape into the panes and persistence. */
   readonly mediaChanged?: boolean;
+  /** Set when the mount power-cycled the machine to run what was loaded: the
+   *  shell sets it going, also when it was paused. */
+  readonly restarted?: boolean;
+  /** Set when the mount took the user's cartridge out, so that it could not
+   *  take the boot: the shell empties the slot in the pane and in persistence. */
+  readonly cartridgeEjected?: boolean;
   /** Set with `ok: false` when the disk needs a different drive than the one it
    *  was meant for (a .d81 with only a 1541 fitted): the shell sets drive `index`
    *  to `model` (rebuilding the machine if that needs a ROM it has not fetched),

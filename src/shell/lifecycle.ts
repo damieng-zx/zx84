@@ -445,6 +445,10 @@ export function stopTrace(): void {
 
 let modelSwitchGeneration = 0;
 
+/** What the Hardware pane says for as long as a machine has no ROM to run. */
+const romMissing = (key: string): string =>
+  `The ${key.toUpperCase()} ROM could not be downloaded. Load a file to try again.`;
+
 export async function switchModel(model: MachineModel): Promise<void> {
   await selectModel(model);
 }
@@ -465,7 +469,7 @@ async function selectModel(model: MachineModel): Promise<boolean> {
   const data = entry ? await assembleSystemRom(entry.data, romModel, key) : null;
   if (stale()) return false;
   setRomData(data);
-  setRomStatus('');
+  setRomStatus(entry ? '' : romMissing(key));
   if (stale()) return false;
 
   // Capture just before rebuilding to include writes made while loading
@@ -546,6 +550,8 @@ export async function init(): Promise<void> {
 
     // Some refresh formats must mount the media before restoring the CPU.
     if (!resumed || !machine?.services.snapshots?.remountBeforeRestore) await restoreMedia();
+  } else {
+    setRomStatus(romMissing(key));
   }
 }
 
