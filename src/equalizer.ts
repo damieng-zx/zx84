@@ -54,6 +54,36 @@ export function parseBands(text: string): number[] {
   return bands.map(g => Math.min(EQ_RANGE, Math.max(-EQ_RANGE, g)));
 }
 
+/**
+ * dB the preamp and bands add at each of `frequencies`. The filters' own response,
+ * worked out here so a display can show it without a sound graph. The formula is
+ * the peaking filter of the Web Audio specification, which is the Audio EQ
+ * Cookbook's.
+ */
+export function toneResponse(
+  s: Pick<EqualizerSettings, 'enabled' | 'preamp' | 'bands'>, frequencies: readonly number[], sampleRate: number,
+): number[] {
+  if (!s.enabled) return frequencies.map(() => 0);
+  // Web Audio holds a filter to the Nyquist frequency, where it does nothing.
+  const working = EQ_FREQUENCIES.map((frequency, i) => ({ frequency, dB: s.bands[i] }))
+    .filter(({ frequency, dB }) => dB !== 0 && frequency < sampleRate / 2);
+  const filters = working.map(({ frequency, dB }) => {
+    const w = 2 * Math.PI * frequency / sampleRate;
+    const alpha = Math.sin(w) / (2 * Q);
+    const a = 10 ** (dB / 40);
+    return { cos: Math.cos(w), above: alpha * a, below: alpha / a };
+  });
+  return frequencies.map((frequency) => {
+    const w = 2 * Math.PI * Math.min(frequency / sampleRate, 0.5);
+    const sin = Math.sin(w);
+    return filters.reduce((dB, f) => {
+      const off = (Math.cos(w) - f.cos) ** 2;
+      const top = off + (f.above * sin) ** 2, bottom = off + (f.below * sin) ** 2;
+      return dB + 10 * Math.log10(top / bottom);
+    }, s.preamp);
+  });
+}
+
 /** Gains `[output][input]`, 0 for left and 1 for right. */
 type Matrix = [[number, number], [number, number]];
 

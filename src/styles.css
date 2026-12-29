@@ -566,72 +566,211 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
 }
 
 /* ── Equalizer ─────────────────────────────────────────────────────────── */
+/* A hi-fi component: brushed gunmetal, printed legends, and aluminium fader caps
+   running in smoked glass. The rules go by the pane's id to outrank the shared
+   .pane controls further down. --sound and --gain are the display's colours, set
+   by the pane from ui/equalizer/trace.ts. */
+#equalizer-panel {
+  background: transparent;
+  border: 0;
+  overflow: hidden;
+}
+#equalizer-panel > .section-label { margin-bottom: 0; }
+#equalizer-panel > .pane-content { padding: 0; }
+.eq-face {
+  --print: #cfcdc6;
+  --brushed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='200'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.003 1.3' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .32 0 0 0 -.1'/%3E%3C/filter%3E%3Crect width='600' height='200' filter='url(%23b)'/%3E%3C/svg%3E");
+  /* A fader cap, across its travel and along it. */
+  --cap-across: clamp(15px, 4.2cqw, 28px);
+  --cap-along: 13px;
+  --metal: #f4f3ef, #c3c3c0 14%, #86878a 42%, #a2a3a5 58%, #dcdcd8 84%, #77787b;
+  --mark: #4b4c50;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 6px;
+  color: var(--print);
+  background:
+    var(--brushed),
+    linear-gradient(#4a4b50, #35363a 45%, #2b2c30);
+  box-shadow: inset 0 1px #83848a, inset 0 -1px #131416;
+}
 .eq-head {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.pane .eq-head select {
-  flex: 0 1 160px;
+#equalizer-panel .eq-head select {
+  flex: 0 1 170px;
   width: auto;
   min-width: 0;
-  padding: 3px 4px;
+  margin-left: auto;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 2px;
+  background: #0b0f10;
+  box-shadow: inset 0 1px 3px #000, 0 1px #5d5e63;
+  color: var(--sound);
   font-size: 0.8rem;
 }
-.pane .eq-check {
+/* A latching button with a lamp in its cap. */
+#equalizer-panel .eq-check {
   flex-direction: row;
   align-items: center;
+  gap: 7px;
+  color: var(--print);
+  cursor: pointer;
 }
-.eq-faders {
-  --fader: #8888ff;
+#equalizer-panel .eq-check input {
+  appearance: none;
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  height: 150px;
+  place-items: center;
+  width: 28px;
+  height: 16px;
+  border-radius: 2px;
+  background: linear-gradient(var(--metal));
+  box-shadow: 0 0 0 1px #141518, 0 3px 3px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
 }
-.eq-faders--off { --fader: #aaa; }
-.pane .eq-fader {
+#equalizer-panel .eq-check input::before {
+  content: '';
+  width: 12px;
+  height: 4px;
+  border-radius: 1px;
+  background: #3a2c1c;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+#equalizer-panel .eq-check input:checked {
+  background: linear-gradient(#77787b, #9a9b9d 30%, #b4b4b2);
+  box-shadow: 0 0 0 1px #141518, inset 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+#equalizer-panel .eq-check input:checked::before {
+  background: var(--gain);
+  box-shadow: 0 0 6px var(--gain);
+}
+/* Down: readout, fader, legend. Across: preamp, dB scale, ten bands. */
+.eq-faders {
+  display: grid;
+  grid-template: 18px minmax(0, 1fr) 17px / minmax(0, 1fr) 20px repeat(10, minmax(0, 1fr));
+  height: 172px;
+}
+.eq-glass {
+  grid-row: 1 / 3;
+  border-radius: 3px;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.045) 30%, transparent 30.2%), #0a0e10;
+  box-shadow: inset 0 2px 5px #000, 0 1px #63646a;
+}
+.eq-glass--preamp { grid-column: 1; }
+.eq-glass--bands { grid-column: 3 / -1; }
+.eq-faders canvas {
+  grid-area: 2 / 3 / 3 / -1;
+  width: 100%;
+  /* No height of its own: its bitmap is sized to fit it, so must not in turn hold
+     the face open. */
+  height: 0;
+  min-height: 100%;
+  border-radius: 0 0 3px 3px;
+}
+.eq-scale {
+  grid-area: 2 / 2;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 2px;
-  min-height: 0;
-  font-size: 0.7rem;
+  justify-content: space-between;
+  /* Each number level with the middle of a cap at that gain. */
+  padding: calc(var(--cap-along) / 2 - 5px) 0;
+  font: 10px/10px var(--font-keycap-narrow);
 }
-.eq-gain { font-variant-numeric: tabular-nums; }
-.pane .eq-faders--off .eq-fader { color: #999; }
-/* The preamp stands apart from the bands. */
-.pane .eq-fader:first-child { border-right: 1px solid #ccc; }
-.pane .eq-fader input[type="range"] {
-  /* The middle of the thumb, which stops half its size short of either end. */
-  --thumb: calc(6px + var(--at) * (100% - 12px));
+#equalizer-panel .eq-fader {
+  grid-row: 1 / -1;
+  display: grid;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  align-items: center;
+  gap: 0;
+  color: var(--print);
+}
+.eq-gain {
+  color: color-mix(in srgb, var(--sound) 70%, #0a0e10);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.eq-gain--set { color: var(--gain); }
+.eq-faders--off .eq-gain { color: color-mix(in srgb, var(--sound) 50%, #0a0e10); }
+.eq-legend { font: 12px/1 var(--font-keycap-narrow); }
+
+/* The slot is cut through the glass, so it hides the display and the cap rides
+   over both. */
+#equalizer-panel .eq-face input[type="range"] {
+  --cap: linear-gradient(var(--mark), var(--mark)) center / 100% 2px no-repeat, linear-gradient(var(--metal));
+  --cap-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 4px 5px rgba(0, 0, 0, 0.7);
+  border-radius: 2px;
+  cursor: pointer;
+}
+#equalizer-panel .eq-fader input[type="range"] {
   writing-mode: vertical-lr;
   direction: rtl;
-  flex: 1;
-  width: 16px;
+  align-self: stretch;
+  width: var(--cap-across);
+  height: auto;
   min-height: 0;
-  cursor: pointer;
-  border-radius: 0;
-  background:
-    linear-gradient(#888, #888) center / 10px 1px no-repeat,
-    linear-gradient(to top, #ccc min(50%, var(--thumb)), var(--fader) 0 max(50%, var(--thumb)), #ccc 0)
-      center / 4px 100% no-repeat;
+  background: linear-gradient(90deg, #000 60%, #3c4448 0) center / 5px 100% no-repeat;
 }
-.pane .eq-fader input::-webkit-slider-thumb { background: var(--fader); }
-.pane .eq-fader input::-moz-range-thumb { background: var(--fader); }
-.pane .eq-fader input::-moz-range-track { background: none; }
-.pane .eq-fader input[type="range"]:focus-visible { outline: 2px solid #66c; }
+/* Lit from inside while the equalizer is on. */
+.eq-faders:not(.eq-faders--off) { --mark: var(--gain); }
+#equalizer-panel .eq-fader input::-webkit-slider-thumb {
+  width: var(--cap-across);
+  height: var(--cap-along);
+  border-radius: 2px;
+  background: var(--cap);
+  box-shadow: var(--cap-shadow);
+}
+#equalizer-panel .eq-fader input::-moz-range-thumb {
+  width: var(--cap-across);
+  height: var(--cap-along);
+  border-radius: 2px;
+  background: var(--cap);
+  box-shadow: var(--cap-shadow);
+}
+#equalizer-panel .eq-face input::-moz-range-track { background: none; }
+#equalizer-panel .eq-face :focus-visible { outline: 2px solid var(--sound); outline-offset: 1px; }
+
+#equalizer-panel .pane-details > summary { padding: 0; color: var(--print); }
 .eq-stereo {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   align-items: center;
-  gap: 4px 20px;
+  gap: 8px 24px;
+  padding: 8px 0 4px;
 }
-/* Undocked it keeps a face of its own, and clears the dock button. */
-#equalizer-panel.pane--floating { background: #fff; }
-#equalizer-panel.pane--floating > .pane-content { padding-top: 6px; }
+#equalizer-panel .slider-row :is(.slider-label, .slider-value) { color: var(--print); }
+#equalizer-panel .slider-row input[type="range"] {
+  --cap: linear-gradient(var(--mark), var(--mark)) center / 2px 100% no-repeat, linear-gradient(90deg, var(--metal));
+  height: 16px;
+  background: linear-gradient(#000 60%, #5d5e63 0) center / 100% 5px no-repeat;
+}
+#equalizer-panel .slider-row input::-webkit-slider-thumb {
+  width: var(--cap-along);
+  height: 16px;
+  border-radius: 2px;
+  background: var(--cap);
+  box-shadow: var(--cap-shadow);
+}
+#equalizer-panel .slider-row input::-moz-range-thumb {
+  width: var(--cap-along);
+  height: 16px;
+  border-radius: 2px;
+  background: var(--cap);
+  box-shadow: var(--cap-shadow);
+}
+/* Undocked, the face fills whatever it is dragged to and clears the dock button. */
 #equalizer-panel.pane--floating .pane-content-inner { overflow-y: auto; }
-#equalizer-panel.pane--floating .eq-head { padding-right: 32px; }
+#equalizer-panel.pane--floating .eq-face { flex: 1 0 auto; }
+#equalizer-panel.pane--floating .eq-head { padding-right: 24px; }
 #equalizer-panel.pane--floating .eq-faders {
   flex: 1;
-  min-height: 110px;
+  min-height: 130px;
 }
 
 /* ── Shared button system ─────────────────────────────────────────────── */
