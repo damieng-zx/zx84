@@ -275,8 +275,8 @@ export const PCW_WHITE_PAPER = 0xFF101010 | 0;
  *  the panel gives its unlit pixels a shade of their own. */
 export const PCW_FLAT_PAPER = 0xFF000000 | 0;
 
-/** Selectable phosphor colours, keyed by the `pcw-phosphor` setting. */
-export const PCW_PHOSPHORS: Record<string, { ink: number; paper: number }> = {
+/** The colours of each monitor the range shipped with. */
+export const PCW_PHOSPHORS: Record<'green' | 'white', { ink: number; paper: number }> = {
   green: { ink: PCW_GREEN_INK, paper: PCW_GREEN_PAPER },
   white: { ink: PCW_WHITE_INK, paper: PCW_WHITE_PAPER },
 };

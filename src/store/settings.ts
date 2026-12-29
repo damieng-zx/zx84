@@ -223,7 +223,6 @@ export const SETTINGS = {
   'electron-dfs': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'lynx-fdc': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'pcw-60hz': { def: 'off', pane: 'hardware', kind: 'bool' },
-  'pcw-phosphor': { def: 'auto', pane: 'hardware', kind: 'string' },
   'apple2-disk2': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'c64-drive': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'vic20-ram': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -760,9 +759,6 @@ export const [electronDfs, setElectronDfs] = setting('electron-dfs', savedFlag('
 export const [lynxFdc, setLynxFdc] = setting('lynx-fdc', savedFlag('lynx-fdc'));
 /** Amstrad PCW 50/60Hz link: on = a 60Hz machine (260-line frame, 200 lines shown). */
 export const [pcw60Hz, setPcw60Hz] = setting('pcw-60hz', savedFlag('pcw-60hz'));
-/** PCW monitor phosphor: 'auto' = whatever monitor the model shipped with. */
-export const [pcwPhosphor, setPcwPhosphor] =
-  setting('pcw-phosphor', savedText('pcw-phosphor') as 'auto' | 'green' | 'white');
 
 /** Enterprise EXDOS disk card (WD1770 + EXDOS ROM) fitted. */
 export const [enterpriseExdos, setEnterpriseExdos] = setting('enterprise-exdos', savedFlag('enterprise-exdos'));

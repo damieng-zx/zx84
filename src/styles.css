@@ -872,23 +872,6 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
 
 .pane .slider-row { color: #333; }
 .pane .slider-row .slider-label { color: #555; }
-/* The Jupiter Ace's RAM row spans both columns of the Hardware options grid. */
-.slider-row.ace-ram-row {
-  grid-column: 1 / -1;
-}
-
-/* The BBC's disc-system and Atari's drive-model selectors likewise span the
-   full options width. */
-.slider-row.bbc-disk-row,
-.slider-row.atari-drive-row {
-  grid-column: 1 / -1;
-}
-
-/* Every VIC-20 and C128 Hardware option takes a whole row. */
-.vic20-hw-row,
-.c128-hw-row {
-  grid-column: 1 / -1;
-}
 
 .slider-row .slider-value { color: #555; }
 .pane input[type="range"] { background: #ccc; }
@@ -2901,14 +2884,12 @@ input[type="range"]::-moz-range-thumb {
 
 /* Register pane */
 
-/* Hardware option checkboxes laid out in two columns. */
+/* Hardware options, one to a line: no machine has enough short ones to pair. */
 .hw-options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
-/* A drop-down needs room for its label and its value: give it the whole line. */
-.hw-options > :has(select) { grid-column: 1 / -1; }
 /* Hardware and add-on names run longer than the other panes' slider labels
    ("RAM expansion", "Refresh link"): give them more room than the 72px default. */
 .hw-options .slider-row .slider-label,
@@ -2983,7 +2964,12 @@ input[type="range"]::-moz-range-thumb {
   gap: 4px 8px;
 }
 .periph-row { min-width: 0; }
-.periph-row.periph-wide { grid-column: 1 / -1; }
+.periph-row.periph-wide,
+/* The last of an odd number of switches has nothing beside it, so its label may
+   run across the pane instead of wrapping. */
+.periph-row:nth-last-child(1 of :not(.periph-wide)):nth-child(odd of :not(.periph-wide)) {
+  grid-column: 1 / -1;
+}
 
 /* Multiface row */
 .multiface-row {

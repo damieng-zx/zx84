@@ -129,7 +129,7 @@ resume. Held keys and the write-protect switches are not part of the state.
 | --- | --- | --- |
 | Flat 3.4 MHz clock | ◐ | Models the gate array's stolen memory cycles as a lower clock rather than per-access contention (see Not emulated) |
 | Scan-line display | ✅ | Each of the 256 active lines (200 at 60 Hz) is drawn after the CPU has run that line, so mid-frame roller-RAM changes take effect; a breakpoint leaves a coherent partial frame |
-| Phosphor colour | ✅ | Green by default, white on the 9512; `pcw-phosphor` setting accepts `green` or `white` |
+| Phosphor colour | ✅ | Green, or white on the 9512, as each model shipped; the Monitor pane's Phosphor changes it |
 | Border size | ✅ | None / small / normal crop of the unlit border |
 | Reverse video and screen blanking | ✅ | Port &F7 bits plus port &F8 commands 7/8; the border does not invert |
 | Drive sounds | ✅ | Shared floppy sound model; 3" profile on 8256, 8512 and 9512, 3.5" on the 9256. Drive LED shows idle, executing or writing |
