@@ -15,9 +15,11 @@
  * began on.
  *
  * DCD follows the datasheet's latch: a low→high transition on the pin sets the
- * status bit (and an interrupt when RIE), and the bit then stays set until the
- * status register is read followed by the data register — and only clears
- * then if the pin has gone back low.
+ * status bit and, with RIE, an interrupt. Reading the status register and then
+ * the data register, or a master reset, clears both. If the pin is still high
+ * then, the interrupt is cleared all the same and the status bit follows the
+ * pin. A BBC tape loader depends on that: it resets the chip when it sees the
+ * carrier and takes the next interrupt to be its first byte.
  *
  * Reference: Motorola MC6850 datasheet (ADI-472).
  */
@@ -63,6 +65,8 @@ export class Mc6850 {
   private status = 0;
   private rxData = 0;
   private dcdPin = false;
+  /** A rising edge on DCD not yet acknowledged: holds the interrupt, and the
+   *  status bit after the pin has gone low. */
   private dcdLatched = false;
   private ctsPin = false;
   private statusReadSinceEvent = false;
@@ -107,7 +111,8 @@ export class Mc6850 {
 
   /** Control-register master reset (CR1:0 = 11). */
   private masterReset(): void {
-    this.status &= ST_DCD | ST_CTS;
+    this.status &= ST_CTS;
+    this.dcdLatched = false;
     this.txHold = -1;
     this.rx.reset();
     this.statusReadSinceEvent = false;
@@ -129,9 +134,9 @@ export class Mc6850 {
   private refreshStatus(): void {
     let s = this.status & ~(ST_TDRE | ST_DCD | ST_CTS | ST_IRQ);
     if (this.txHold < 0 && !this.ctsPin) s |= ST_TDRE;
-    if (this.dcdLatched) s |= ST_DCD;
+    if (this.dcdLatched || this.dcdPin) s |= ST_DCD;
     if (this.ctsPin) s |= ST_CTS;
-    const rxInt = (this.control & 0x80) !== 0 && (s & (ST_RDRF | ST_OVRN | ST_DCD)) !== 0;
+    const rxInt = (this.control & 0x80) !== 0 && ((s & (ST_RDRF | ST_OVRN)) !== 0 || this.dcdLatched);
     const txInt = ((this.control >> 5) & 3) === 1 && (s & ST_TDRE) !== 0;
     if (rxInt || txInt) s |= ST_IRQ;
     this.status = s;
@@ -150,7 +155,7 @@ export class Mc6850 {
     this.status &= ~(ST_RDRF | ST_FE | ST_PE);
     if (this.statusReadSinceEvent) {
       this.status &= ~ST_OVRN;
-      if (!this.dcdPin) this.dcdLatched = false;
+      this.dcdLatched = false;
     }
     this.statusReadSinceEvent = false;
     this.refreshStatus();

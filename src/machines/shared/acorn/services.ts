@@ -6,7 +6,8 @@ import type { NativeSnapshotService } from '@/machines/shared/native-state.ts';
 import type { AcornDiskService } from './disk-service.ts';
 
 export interface AcornServices extends MachineServices {
-  readonly tape: AcornTapeService;
+  /** Null on the Master Compact, which has no cassette port. */
+  readonly tape: AcornTapeService | null;
   readonly disks: AcornDiskService;
   readonly snapshots: NativeSnapshotService;
 }

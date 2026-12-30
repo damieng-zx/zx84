@@ -12,6 +12,7 @@ import { ElectronMediaService } from './media.ts';
 import { ElectronRomService } from './roms.ts';
 
 export interface ElectronServices extends AcornServices {
+  readonly tape: AcornTapeService;
   readonly media: ElectronMediaService;
   readonly roms: ElectronRomService;
   readonly input: ElectronInputService;

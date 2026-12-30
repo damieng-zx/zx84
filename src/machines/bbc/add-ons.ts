@@ -24,7 +24,12 @@ export const BBC_ADD_ONS: readonly PeripheralInfo[] = [
     id: `swr${group.mask.toString(16)}`, label: `Sideways RAM, banks ${group.label}`, category: 'memory',
     setting: 'bbc-swr', fit: 'rebuild',
     title: `Fit sideways RAM in ROM sockets ${group.label}: the MOS sees four 16K banks it can write `
-      + 'to once they are selected (utility ROMs such as *SRLOAD write them). Load a ROM image into a '
+      + 'to once they are selected (utility ROMs such as *SRLOAD write them). The board also adds the '
+      + 'rest of the sixteen ROM sockets to the BBC\'s own four. Load a ROM image into a '
       + 'bank from the ROM pane. The contents survive BREAK but not a rebuild.',
   })),
 ];
+
+/** The B+'s: its board has the disc interface, with either controller. Its RAM
+ *  is a size, not a part: see `ui/hardware-section.tsx`. */
+export const BBC_PLUS_ADD_ONS: readonly PeripheralInfo[] = BBC_ADD_ONS.filter(p => p.id === 'disk');

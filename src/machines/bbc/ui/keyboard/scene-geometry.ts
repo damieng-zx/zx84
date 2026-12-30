@@ -22,7 +22,8 @@ const NUM_Y = FUNC_Y + PITCH;
 const Q_Y = NUM_Y + PITCH;
 const A_Y = Q_Y + PITCH;
 const Z_Y = A_Y + PITCH;
-const SPACE_Y = Z_Y + PITCH;
+/** The space bar stands clear of the row above and its shadow. */
+const SPACE_Y = Z_Y + PITCH + 4;
 
 /** Width of the widest (Q) row. */
 const WIDTH_UNITS = 16.75;
@@ -32,17 +33,27 @@ export const BBC_SCENE = {
   height: SPACE_Y + PITCH + MARGIN,
 } as const;
 
+/** The acrylic strip above the keys: its flat top, then its sloped front edge.
+ *  The speaker's part and the name's are
+ *  measured in from the two sides of the keyboard (as `.bbc-strip` in styles.css). */
+export const BBC_STRIP = { height: 60, face: 52, speaker: 104, name: 182 } as const;
+
 export interface PlacedBbcKey {
   readonly key: BbcKeyDef;
   readonly box: SceneBox;
 }
 
+/** A key at its place in a scene. */
+export function placeKey(id: string, x: number, y: number, width: number, height = PITCH): PlacedBbcKey {
+  const key = BBC_KEY_INDEX.get(id);
+  if (!key) throw new Error(`Unknown BBC key: ${id}`);
+  return { key, box: { x, y, width, height } };
+}
+
 const placed: PlacedBbcKey[] = [];
 
 function put(id: string, x: number, y: number, width = PITCH): void {
-  const key = BBC_KEY_INDEX.get(id);
-  if (!key) throw new Error(`Unknown BBC key: ${id}`);
-  placed.push({ key, box: { x, y, width, height: PITCH } });
+  placed.push(placeKey(id, x, y, width));
 }
 
 /** A run of 1u caps starting at `start` units in. */
@@ -78,7 +89,7 @@ row(['delete', 'copy'], 14, Z_Y);
 put('space', u(3.5), SPACE_Y, w(8));
 
 /** The three indicator lamps, under SHIFT LOCK/SHIFT to the left of the space bar. */
-export const BBC_LED_BOX: SceneBox = { x: u(0), y: SPACE_Y, width: w(3.5), height: PITCH };
+export const BBC_LED_BOX: SceneBox = { x: u(0), y: SPACE_Y + 4, width: w(3.5), height: PITCH };
 
 export function placeBbcKeys(): readonly PlacedBbcKey[] {
   return placed;

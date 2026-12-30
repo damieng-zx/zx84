@@ -201,6 +201,8 @@ const CONTRIBUTIONS = {
       import('@/machines/pcw/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
   bbc: {
+    HardwareSection: lazy(() =>
+      import('@/machines/bbc/ui/hardware-section.tsx').then(m => ({ default: m.BbcHardwareSection }))),
     Peripherals: () => import('@/machines/bbc/ui/add-ons.tsx').then(m => m.bbcAddOnUi),
     Keyboard: lazy(() =>
       import('@/machines/bbc/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),

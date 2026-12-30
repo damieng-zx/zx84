@@ -94,7 +94,7 @@ export function MousePane() {
           fallback={<>
             <div class="mouse-controls">
               <For each={machineCaps().mouseTypes}>{(m) => (
-                <button class="mouse-capture-btn" onClick={() => capture(m.id)}>
+                <button class="btn btn-sm mouse-capture-btn" onClick={() => capture(m.id)}>
                   {m.label}
                 </button>
               )}</For>

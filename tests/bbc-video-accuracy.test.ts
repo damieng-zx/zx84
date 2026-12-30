@@ -70,12 +70,10 @@ describe('BBC video accuracy', () => {
     const m = boot('high');
     const t = writeMidLine(m);
     // The STA's write is its 4th cycle, 5 cycles after the stop (LDA # takes
-    // 2). $FE21 is on the 1 MHz bus, so that 2 MHz cycle is held: one extra
-    // cycle when it starts in phase with the 1 MHz clock (an even cycle), two
-    // when it is half a cycle out (an odd one); the data lands at the end of
-    // that. Mode 4 shows a character every two cycles.
-    const start = t + 5;
-    const first = Math.floor((start + (start % 2 === 0 ? 1 : 2) - 100 * LINE_T) / 2);
+    // 2). The video processor is not one of the 1 MHz devices (Service Manual
+    // section 1, 3.1), so that cycle is not held. Mode 4 shows a character
+    // every two cycles.
+    const first = Math.floor((t + 5 - 100 * LINE_T) / 2);
     expect(first).toBeGreaterThan(10);
     expect(at(m, 99, 30)).toBe(WHITE);
     expect(at(m, 100, first - 1)).toBe(WHITE);
@@ -153,7 +151,7 @@ describe.skipIf(!haveMos)('BBC video accuracy on MOS 1.20', () => {
     const low = booted('low', mode);
     const mid = booted('mid', mode);
     const high = booted('high', mode);
-    expect(Array.from(mid.video.pixels)).toEqual(Array.from(low.video.pixels));
-    expect(Array.from(high.video.pixels)).toEqual(Array.from(low.video.pixels));
+    expect(Buffer.compare(mid.video.pixels, low.video.pixels)).toBe(0);
+    expect(Buffer.compare(high.video.pixels, low.video.pixels)).toBe(0);
   });
 });

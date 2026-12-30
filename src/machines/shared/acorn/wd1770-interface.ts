@@ -1,9 +1,10 @@
 /**
  * Acorn's WD1770 disc interface, as fitted to the Model B (the 1770 DFS
- * upgrade) and inside the Electron's Plus 3: the controller, and a write-only
- * drive-control latch whose outputs drive the drive, side, density and reset
- * lines. The two boards lay the latch's bits out alike and differ in where
- * they map it and in how the two drive-select bits combine.
+ * upgrade), inside the Electron's Plus 3 and in the Master 128: the controller,
+ * and a drive-control latch whose outputs drive the drive, side, density and
+ * reset lines. The first two boards lay the latch's bits out alike (the Master
+ * has its own, `AcornLatchBits`); each differs in where it maps it and in how
+ * the two drive-select bits combine.
  *
  *   bits 0, 1  drive select (see `selectedDrive`)
  *   bit 2      head
@@ -20,9 +21,14 @@ import type { DskImage } from '@/media/floppy/disk-image.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import type { AcornDiscController } from './disc-controller.ts';
 
-const CTRL_SIDE = 0x04;
-const CTRL_SINGLE_DENSITY = 0x08;
-const CTRL_RESET = 0x20;
+/** Which bits of the drive-control latch are which. */
+export interface AcornLatchBits {
+  readonly side: number;
+  readonly singleDensity: number;
+  readonly reset: number;
+}
+
+const MODEL_B_BITS: AcornLatchBits = { side: 0x04, singleDensity: 0x08, reset: 0x20 };
 
 export abstract class AcornWd1770Interface implements AcornDiscController {
   readonly fdc: WD179x;
@@ -33,7 +39,10 @@ export abstract class AcornWd1770Interface implements AcornDiscController {
   /** The latch is holding the controller in reset (read-only, for the debugger). */
   get resetHeld(): boolean { return this.resetting; }
 
-  constructor(formatSectorsPerTrack: number, onInterrupt?: (asserted: boolean) => void) {
+  constructor(
+    formatSectorsPerTrack: number, onInterrupt?: (asserted: boolean) => void,
+    protected readonly bits: AcornLatchBits = MODEL_B_BITS,
+  ) {
     this.fdc = new WD179x({ statusBit7: 'motor-on', formatSectorsPerTrack, onInterrupt });
   }
 
@@ -74,12 +83,12 @@ export abstract class AcornWd1770Interface implements AcornDiscController {
     // This drives the controller's /MR pin, which resets the chip alone: the
     // drive heads stay where they are (the Acorn DFS relies on that, an
     // assertion during a seek must not send the head home).
-    const run = (val & CTRL_RESET) !== 0;
+    const run = (val & this.bits.reset) !== 0;
     if (!run && !this.resetting) this.fdc.masterReset();
     this.resetting = !run;
     this.fdc.selectDrive(this.selectedDrive(val));
-    this.fdc.setSide((val & CTRL_SIDE) ? 1 : 0);
-    this.fdc.setDensity((val & CTRL_SINGLE_DENSITY) !== 0);
+    this.fdc.setSide((val & this.bits.side) ? 1 : 0);
+    this.fdc.setDensity((val & this.bits.singleDensity) !== 0);
   }
 
   /** Advance the per-byte transfer cadence at the 1 MHz disc clock. */

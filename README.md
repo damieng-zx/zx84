@@ -15,7 +15,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | Machine | Models | CPU |
 | --- | --- | --- |
 | [Acorn Atom](docs/machines/acorn-atom.md) | Acorn Atom (2K or 12K) | 6502 |
-| [Acorn BBC Micro](docs/machines/bbc-micro.md) | Model B | 6502 |
+| [Acorn BBC Micro](docs/machines/bbc-micro.md) | Model A, Model B, Model B+, Master 128, Master Compact | 6502, 65C12 |
 | [Acorn Electron](docs/machines/acorn-electron.md) | Electron | 6502 |
 | [Acorn System](docs/machines/acorn-system.md) | System 2, 3, 4, 5 | 6502 / 6502A |
 | [Amstrad CPC](docs/machines/amstrad-cpc.md) | CPC 464, CPC 664, CPC 6128, 6128 Plus, GX4000 | Z80 |
@@ -101,7 +101,7 @@ Known models:
 `lynx48` `lynx96` `lynx128` `sam-coupe` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
 `atmos` `oric1`
-`bbc-b` `bbc-a` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`
+`bbc-b` `bbc-a` `bbc-b-plus` `bbc-master` `bbc-compact` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`
 `trs80m1` `trs80m3` `coco2` `coco2b` `coco3`
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200`
 `pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`.

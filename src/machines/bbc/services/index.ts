@@ -20,7 +20,7 @@ export interface BbcServices extends AcornServices {
 }
 
 export function createBbcServices(machine: BbcMachine): BbcServices {
-  const tape = new AcornTapeService(machine.cassette, 'bbc-tape.uef');
+  const tape = machine.compact ? null : new AcornTapeService(machine.cassette, 'bbc-tape.uef');
   const disks = new AcornDiskService(machine);
   const snapshots = new NativeSnapshotService(BBC_STATE_SPEC, machine, () => machine.host);
   return {

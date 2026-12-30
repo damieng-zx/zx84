@@ -37,6 +37,7 @@ function spinning(): BbcMachine {
 
 const ACIA_STATUS = 0xFE08, ACIA_DATA = 0xFE09, SERIAL_ULA = 0xFE10;
 const DCD = 0x04;
+const RDRF = 0x01;
 
 /** Select cassette at 1200 baud with the motor running, as the MOS does (&85 with ACIA ÷16). */
 function startTape(m: BbcMachine): void {
@@ -48,7 +49,7 @@ function startTape(m: BbcMachine): void {
 describe('BBC cassette hardware', () => {
   it('moves the tape only while the serial ULA motor bit is set', async () => {
     const m = spinning();
-    await m.services.tape.mountBytes(buildUef([chunk(0x0110, 0xE8, 0x03)]), 't.uef');
+    await m.services.tape!.mountBytes(buildUef([chunk(0x0110, 0xE8, 0x03)]), 't.uef');
     for (let i = 0; i < 5; i++) m.tick();
     expect(m.cassette.deck.position).toBe(0);
     expect(m.cassette.running).toBe(false);
@@ -61,7 +62,7 @@ describe('BBC cassette hardware', () => {
 
   it('raises ACIA carrier detect (status bit 2) during the leader and drops it for data', async () => {
     const m = spinning();
-    await m.services.tape.mountBytes(buildUef([
+    await m.services.tape!.mountBytes(buildUef([
       chunk(0x0110, 0xB0, 0x04),                   // 0.5 s leader
       chunk(0x0100, 0x55, 0x55, 0x55, 0x55),
       chunk(0x0110, 0x60, 0x00),
@@ -79,6 +80,28 @@ describe('BBC cassette hardware', () => {
     m.destroy();
   });
 
+  it('interrupts for the leader once: after a master reset the next interrupt is the first byte', async () => {
+    // How Castle Quest's own loader finds its blocks. MC6850 datasheet: a master
+    // reset clears the DCD interrupt though the pin, and the status bit, stay high.
+    const m = spinning();
+    await m.services.tape!.mountBytes(buildUef([
+      chunk(0x0110, 0xB0, 0x04),                   // 0.5 s leader
+      chunk(0x0100, 0x40),
+      chunk(0x0110, 0x60, 0x00),
+    ]), 't.uef');
+    startTape(m);
+    m.memory.writeByte(ACIA_STATUS, 0x95);         // ÷16, 8N1, receive interrupt on
+    const untilInterrupt = (): void => { for (let f = 0; f < 60 && !m.acia.irq; f++) m.tick(); };
+    untilInterrupt();
+    expect(m.memory.readByte(ACIA_STATUS) & (DCD | RDRF)).toBe(DCD);
+    m.memory.writeByte(ACIA_STATUS, 0x97);
+    m.memory.writeByte(ACIA_STATUS, 0x95);
+    untilInterrupt();
+    expect(m.memory.readByte(ACIA_STATUS) & RDRF).toBe(RDRF);
+    expect(m.memory.readByte(ACIA_DATA)).toBe(0x40);
+    m.destroy();
+  });
+
   it('delivers every byte to a polling 6502 routine, in order, at 1200 baud', async () => {
     const rom = spinRom();
     // LDX #0 ; loop: LDA $FE08 ; AND #1 ; BEQ loop ; LDA $FE09 ; STA $0200,X ; INX ; JMP loop
@@ -88,7 +111,7 @@ describe('BBC cassette hardware', () => {
     m.loadROM(rom);
     m.reset();
     const payload = [0x2A, 0x48, 0x49, 0x00, 0xFF, 0x80, 0x01, 0x55];
-    await m.services.tape.mountBytes(buildUef([
+    await m.services.tape!.mountBytes(buildUef([
       chunk(0x0110, 0xB0, 0x04), chunk(0x0100, ...payload), chunk(0x0110, 0x60, 0x00),
     ]), 't.uef');
     startTape(m);
@@ -111,7 +134,7 @@ describe('BBC cassette hardware', () => {
       m.memory.writeByte(ACIA_DATA, b);
     }
     for (let i = 0; i < 5; i++) m.tick();
-    const rec = m.services.tape.recordedBytes();
+    const rec = m.services.tape!.recordedBytes();
     expect(rec).not.toBeNull();
     expect(rec!.filename).toBe('bbc-tape.uef');
     // Header signature, then a carrier chunk (0110) before the data chunk (0100).
@@ -127,7 +150,7 @@ describe('BBC cassette hardware', () => {
     m.tick();
     m.memory.writeByte(ACIA_DATA, 0x41);
     for (let i = 0; i < 5; i++) m.tick();
-    expect(m.services.tape.recordedBytes()).toBeNull();
+    expect(m.services.tape!.recordedBytes()).toBeNull();
     m.destroy();
   });
 });
@@ -170,13 +193,13 @@ describe.skipIf(!haveRoms)('BBC Micro cassette filing system (MOS 1.20 + BASIC 2
     typeA('\n');                                    // "RECORD then RETURN"
     run(a, 3000);
     expect(a.ocrScreenForMcp()).toMatch(/HI\s+00 0015/);
-    const rec = a.services.tape.recordedBytes();
+    const rec = a.services.tape!.recordedBytes();
     expect(rec).not.toBeNull();
     a.destroy();
 
     const b = boot();
     const typeB = typist(b);
-    expect(await b.services.tape.mountBytes(rec!.data, 'rec.uef')).toBe(true);
+    expect(await b.services.tape!.mountBytes(rec!.data, 'rec.uef')).toBe(true);
     typeB('*TAPE\nLOAD "HI"\n');
     run(b, 6000);
     typeB('LIST\n');

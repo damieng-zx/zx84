@@ -1,4 +1,4 @@
-import type { HostKeyEvent } from '@/machines/machine.ts';
+import type { HostKeyEvent, JoystickInput, MouseInput } from '@/machines/machine.ts';
 import { AcornInputService } from '@/machines/shared/acorn/input-service.ts';
 import type { BbcMachine } from '../bbc-machine.ts';
 
@@ -19,6 +19,23 @@ export class BbcInputService extends AcornInputService<BbcMachine> {
    *  position (their case comes from the machine's CAPS LOCK state). */
   charDown(char: string): boolean { return this.key(bbcCharEvent(char), true); }
   charUp(char: string): void { this.key(bbcCharEvent(char), false); }
+
+  /** The Compact's joystick is all or nothing, so a gamepad's stick comes to it
+   *  as directions. */
+  private readonly digitalPort: JoystickInput = {
+    press: (dir, pressed, _mode, player) => this.machine.joystickPress(dir, pressed, player),
+  };
+
+  override get joystick(): JoystickInput { return this.machine.compact ? this.digitalPort : this.analoguePort; }
+
+  /** The mouse stays plugged in; letting go of it leaves its buttons up. */
+  private readonly mousePort: MouseInput = {
+    setMode: () => this.machine.mouse?.release(),
+    motion: (dx, dy) => this.machine.mouse?.move(dx, dy),
+    button: (index, pressed) => this.machine.mouse?.button(index, pressed),
+  };
+
+  get mice(): MouseInput | null { return this.machine.mouse ? this.mousePort : null; }
 
   private key(event: HostKeyEvent, down: boolean): boolean {
     const handled = this.machine.keyboard.handleEvent(event, down);

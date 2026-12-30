@@ -17,7 +17,7 @@ export function Nc100HardwareSection() {
   return (
     <div class="multiface-row" style={{ 'grid-column': '1 / -1' }}>
       <button
-        class="btn btn-md"
+        class="btn btn-sm"
         title="Wipe the battery-backed RAM and restart, as taking out the batteries would"
         onClick={clearMemory}
       >

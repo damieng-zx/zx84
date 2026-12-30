@@ -1,8 +1,9 @@
 /**
- * Acorn 1770 disc interface (the Model B 1770 DFS upgrade).
+ * Acorn 1770 disc interface: the Model B+'s own, and the Model B's upgrade.
  *
- * The WD1770 is mapped — as on the BBC B+ — at &FE84-&FE87 (status/command,
- * track, sector, data) with the drive-control latch at &FE80. The latch is a
+ * The WD1770 is mapped at &FE84-&FE87 (status/command, track, sector, data)
+ * with the drive-control latch at &FE80-&FE83, the two halves the other way
+ * round from the 8271's so that software can tell them apart. The latch is a
  * write-only register (a 74LS173/174); see `AcornWd1770Interface` for its bits.
  */
 
@@ -31,7 +32,7 @@ export class BbcDfs1770 extends AcornWd1770Interface implements BbcDiscControlle
 
   write(addr: number, val: number): void {
     const reg = addr & 0xFF;
-    if (reg === 0x80) this.writeControl(val);
+    if (reg >= 0x80 && reg <= 0x83) this.writeControl(val);
     else if (reg >= 0x84 && reg <= 0x87) this.writeRegister(reg, val);
   }
 }

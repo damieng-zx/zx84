@@ -572,3 +572,44 @@ describe('migrateModelIds (Spectrum ids unified under a zx prefix)', () => {
     expect(memDB.store.has('rom-48k')).toBe(false);
   });
 });
+
+describe('migrateBbcRomSockets (BASIC moved from socket 15 to 12)', () => {
+  const bytes = (...b: number[]) => new Uint8Array(b);
+
+  it('swaps the images and labels of 12 and 15 on the Model A and B, once', async () => {
+    memDB.store.set('rom-bbc-b-sideways-15', bytes(15));        // a replacement BASIC
+    memDB.store.set('rom-bbc-b-sideways-12', bytes(12));        // a ROM beside it
+    memDB.store.set('rom-bbc-a-sideways-15', bytes(1));
+    memDB.store.set('rom-bbc-b-sideways-14', bytes(14));
+    memDB.store.set('rom-bbc-b-plus-sideways-15', bytes(9));
+    storage.setItem('zx84-rom-label-bbc-b-sideways-15', 'basic4.rom');
+    storage.setItem('zx84-rom-label-bbc-a-sideways-15', 'basic1.rom');
+    const p = await load();
+    for (let start = 0; start < 2; start++) {
+      await p.migrateBbcRomSockets();
+      expect(memDB.store.get('rom-bbc-b-sideways-12')).toEqual(bytes(15));
+      expect(memDB.store.get('rom-bbc-b-sideways-15')).toEqual(bytes(12));
+      expect(memDB.store.get('rom-bbc-a-sideways-12')).toEqual(bytes(1));
+      expect(memDB.store.has('rom-bbc-a-sideways-15')).toBe(false);
+      expect(memDB.store.get('rom-bbc-b-sideways-14')).toEqual(bytes(14));
+      expect(memDB.store.get('rom-bbc-b-plus-sideways-15')).toEqual(bytes(9));
+      expect(storage.getItem('zx84-rom-label-bbc-b-sideways-12')).toBe('basic4.rom');
+      expect(storage.getItem('zx84-rom-label-bbc-b-sideways-15')).toBeNull();
+      expect(storage.getItem('zx84-rom-label-bbc-a-sideways-12')).toBe('basic1.rom');
+    }
+  });
+
+  it('loses neither image when a write fails, and swaps them at the next start', async () => {
+    memDB.store.set('rom-bbc-b-sideways-12', bytes(12));
+    memDB.store.set('rom-bbc-b-sideways-15', bytes(15));
+    memDB.failPutKey = 'rom-bbc-b-sideways-15';
+    const p = await load();
+    await p.migrateBbcRomSockets();
+    expect(memDB.store.get('rom-bbc-b-sideways-12')).toEqual(bytes(12));
+    expect(memDB.store.get('rom-bbc-b-sideways-15')).toEqual(bytes(15));
+    memDB.failPutKey = null;
+    await p.migrateBbcRomSockets();
+    expect(memDB.store.get('rom-bbc-b-sideways-12')).toEqual(bytes(15));
+    expect(memDB.store.get('rom-bbc-b-sideways-15')).toEqual(bytes(12));
+  });
+});

@@ -10,13 +10,16 @@
  * sheets (HD6845S, R6522, SN76489, uPD7002).
  */
 
+import type { I2cEeprom } from '@/cores/i2c-eeprom.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { crtcLines } from '@/debug/chips/crtc-6845.ts';
 import { ampersandHex } from '@/debug/chips/format.ts';
 import { viaLines } from '@/debug/chips/m6522.ts';
 import { sn76489Lines } from '@/debug/chips/sn76489.ts';
 import { bitmapMode, teletextAddr, wrapSubtract } from './bbc-video.ts';
+import { ACCCON_D, ACCCON_E, ACCCON_X, ACCCON_Y } from './bbc-memory.ts';
 import type { BbcMachine } from './bbc-machine.ts';
+import type { MasterClock } from './peripherals/master-clock.ts';
 
 /** Acorn's own notation: & for hex. */
 const hx = ampersandHex;
@@ -100,17 +103,18 @@ function dumpUla(m: BbcMachine): string {
 // ── 6522 VIAs ──────────────────────────────────────────────────────────────
 
 function dumpSysVia(m: BbcMachine): string {
-  const l = m.ic32;
+  const { compact, ic32: l } = m;
   const wrap = wrapSubtract(l.c0, l.c1);
   const fire = (bit: number): string => (m.sysVia.portBInput & bit ? 'up' : 'down');
   return viaLines(m.sysVia, {
     hex: hx, base: 0xFE40, clockHz: 1e6,
-    ports: ['slow data bus: keyboard, sound, speech', 'IC32 latch (PB0-3), fire buttons (PB4-5), speech (PB6-7)'],
-    pins: ['keyboard', 'vsync', 'light pen', 'ADC end of conversion'],
+    ports: compact ? ['slow data bus: keyboard, sound', 'IC32 latch (PB0-3), EEPROM data and clock (PB4-5)']
+      : ['slow data bus: keyboard, sound, speech', 'IC32 latch (PB0-3), fire buttons (PB4-5), speech (PB6-7)'],
+    pins: ['keyboard', 'vsync', 'light pen', compact ? 'not connected' : 'ADC end of conversion'],
     notes: [
       `IC32: sound ${l.soundEnabled ? 'writing' : 'idle'}, keyboard ${l.keyboardScan ? 'auto-scan' : 'read by software'}, ` +
         `screen wrap ${wrap / 1024}K (C0 ${l.c0}, C1 ${l.c1}), caps lock ${l.capsLock ? 'on' : 'off'}, shift lock ${l.shiftLock ? 'on' : 'off'}`,
-      `fire buttons: 1 ${fire(0x10)}, 2 ${fire(0x20)}`,
+      ...(compact ? [] : [`fire buttons: 1 ${fire(0x10)}, 2 ${fire(0x20)}`]),
     ],
   }).join('\n');
 }
@@ -118,8 +122,8 @@ function dumpSysVia(m: BbcMachine): string {
 function dumpUserVia(m: BbcMachine): string {
   return viaLines(m.userVia, {
     hex: hx, base: 0xFE60, clockHz: 1e6,
-    ports: ['printer port', 'user port'],
-    pins: ['printer strobe', 'printer acknowledge', 'user port', 'user port'],
+    ports: ['printer port', m.compact ? 'joystick: fire, left, down, up, right (PB0-4, low while held); mouse: left, middle, right button (PB0-2, low while held), X and Y direction (PB3-4)' : 'user port: AMX mouse X and Y direction (PB0, PB2), left, middle, right button (PB5-7, low while held)'],
+    pins: ['printer strobe', 'printer acknowledge', 'mouse X step', 'mouse Y step'],
   }).join('\n');
 }
 
@@ -131,15 +135,66 @@ const dumpPsg = (m: BbcMachine): string => sn76489Lines(m.psg, hx).join('\n');
 
 function dumpAdc(m: BbcMachine): string {
   const a = m.adc;
+  const at = m.memory.master ? 0xFE18 : 0xFEC0;
   // The ADC's registers have no read side effects.
   const status = a.read(0);
   const result = ((a.read(1) << 4) | (a.read(2) >> 4)) & 0xFFF;
   const converting = (status & 0x80) !== 0;
   return [
-    `&FEC0 status ${hx(status)}  channel ${status & 3}, ${status & 0x08 ? '12-bit' : '8-bit'}, ${converting ? 'converting' : 'done'}`,
-    `&FEC1-2 result ${hx3(result)}`,
+    `${hx(at, 4)} status ${hx(status)}  channel ${status & 3}, ${status & 0x08 ? '12-bit' : '8-bit'}, ${converting ? 'converting' : 'done'}`,
+    `${hx(at + 1, 4)}-${(at + 2 & 0xF).toString(16).toUpperCase()} result ${hx3(result)}`,
     `inputs: ${Array.from(a.inputs, (v, i) => `${i} ${hx3(v)}`).join('  ')}`,
   ].join('\n');
+}
+
+// ── B+ paging ──────────────────────────────────────────────────────────────
+
+/** The B+'s PAL: what its two latches have in the map. */
+function dumpPaging(m: BbcMachine): string {
+  const { romsel, pagedRamOn, shadowOn } = m.memory;
+  return [
+    `&FE30 ROM ${romsel}${pagedRamOn ? ', paged RAM at &8000-&AFFF (the ROM shows at &B000-&BFFF)' : ', paged RAM out'}`,
+    `&FE34 shadow mode ${shadowOn ? 'on: the screen is in shadow RAM, and VDU driver code sees it at &3000-&7FFF' : 'off'}`,
+    `VDU driver code: &C000-&DFFF${pagedRamOn ? ' and &A000-&AFFF' : ''}`,
+  ].join('\n');
+}
+
+// ── The Master ─────────────────────────────────────────────────────────────
+
+/** The Master's two latches, and what they have in the map. */
+function dumpMasterPaging(m: BbcMachine): string {
+  const { romsel, romselByte, pagedRamOn, acccon } = m.memory;
+  const set = (bit: number): boolean => (acccon & bit) !== 0;
+  const lynne = set(ACCCON_X) ? 'all code sees it' : m.memory.shadowOn ? 'VDU driver code sees it'
+    : set(ACCCON_E) ? 'no code sees it (E needs the VDU drivers, which HAZEL covers)' : 'no code sees it';
+  return [
+    `&FE30 ROMSEL ${hx(romselByte)}  ROM ${romsel}, ANDY ${pagedRamOn ? 'in at &8000-&8FFF' : 'out'}`,
+    `&FE34 ACCCON ${hx(acccon)}  HAZEL ${set(ACCCON_Y) ? 'in at &C000-&DFFF' : 'out'}`,
+    `LYNNE (&3000-&7FFF): ${lynne}; the screen is in ${set(ACCCON_D) ? 'LYNNE' : 'main RAM'}`,
+  ].join('\n');
+}
+
+/** The clock chip's time and the configuration in its RAM. */
+function dumpClock(clock: MasterClock): string {
+  const two = (v: number): string => String(v).padStart(2, '0');
+  const { year, month, day, hour, min, sec } = clock.chip.getTime();
+  return [
+    `time ${two(year % 100)}-${two(month)}-${two(day)} ${two(hour)}:${two(min)}:${two(sec)}`,
+    ...configurationRows(clock.ram),
+  ].join('\n');
+}
+
+/** What `*CONFIGURE` has set, ten bytes to a row. */
+function configurationRows(bytes: Uint8Array): string[] {
+  const rows = ['configuration (*CONFIGURE):'];
+  for (let at = 0; at < bytes.length; at += 10) {
+    rows.push(`  ${pad(String(at), 3)}${Array.from(bytes.subarray(at, at + 10), v => hx(v)).join(' ')}`);
+  }
+  return rows;
+}
+
+function dumpEeprom(eeprom: I2cEeprom): string {
+  return [eeprom.busy ? 'programming' : 'idle', ...configurationRows(eeprom.data)].join('\n');
 }
 
 export function bbcChips(m: BbcMachine): ChipSection[] {
@@ -148,7 +203,8 @@ export function bbcChips(m: BbcMachine): ChipSection[] {
     { name: 'ula', description: 'The video ULA (&FE20): clock, characters a line, flash, palette and the screen it makes', dump: () => dumpUla(m) },
     {
       name: 'sysvia',
-      description: 'The System VIA (&FE40): keyboard, sound and speech bus, the IC32 latch, vsync, ADC and fire buttons',
+      description: m.compact ? 'The System VIA (&FE40): keyboard and sound bus, the IC32 latch, vsync and the EEPROM'
+        : 'The System VIA (&FE40): keyboard, sound and speech bus, the IC32 latch, vsync, ADC and fire buttons',
       dump: () => dumpSysVia(m),
     },
   ];
@@ -156,8 +212,21 @@ export function bbcChips(m: BbcMachine): ChipSection[] {
     chips.push({ name: 'uservia', description: 'The User VIA (&FE60): printer and user ports', dump: () => dumpUserVia(m) });
   }
   chips.push({ name: 'psg', description: 'The SN76489 sound chip (written through the System VIA): three tones and noise', dump: () => dumpPsg(m) });
-  if (m.hasUserPort) {
-    chips.push({ name: 'adc', description: 'The uPD7002 ADC (&FEC0): joystick channels and conversion', dump: () => dumpAdc(m) });
+  if (m.hasUserPort && !m.compact) {
+    chips.push({ name: 'adc', description: `The uPD7002 ADC (${m.memory.master ? '&FE18' : '&FEC0'}): joystick channels and conversion`, dump: () => dumpAdc(m) });
+  }
+  if (m.memory.plus) {
+    chips.push({ name: 'paging', description: 'The B+ memory PAL (&FE30, &FE34): ROM number, paged RAM and shadow mode', dump: () => dumpPaging(m) });
+  }
+  const { clock, eeprom } = m;
+  if (m.memory.master) {
+    chips.push({ name: 'paging', description: 'The Master\'s ROMSEL and ACCCON (&FE30, &FE34): ROM number, ANDY, HAZEL and LYNNE', dump: () => dumpMasterPaging(m) });
+  }
+  if (clock) {
+    chips.push({ name: 'clock', description: 'The MC146818 (on the System VIA): the time, and the configuration its battery keeps', dump: () => dumpClock(clock) });
+  }
+  if (eeprom) {
+    chips.push({ name: 'eeprom', description: 'The PCD8572 EEPROM (on the System VIA): the configuration the machine keeps', dump: () => dumpEeprom(eeprom) });
   }
   return chips;
 }
