@@ -4,7 +4,7 @@ import { variantForModel, variantLabel } from '../../src/machines/spectrum/perip
 import { isPlusDCapable, isBetaDiskCapable, isUspeechCapable } from '../../src/models.ts';
 import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { state, initMachine } from '../state.ts';
-import { activeCbm64, activeCbmDriveHost, activeElectron, activeMsx, activeMtx, activeSpectrum } from '../concrete.ts';
+import { activeCbm64, activeCbmDriveHost, activeColecovision, activeElectron, activeMsx, activeMtx, activeSpectrum } from '../concrete.ts';
 import { text } from '../format.ts';
 import { CBM_DRIVE_MODELS, CBM_DRIVE_ROM_SOURCES } from '../../src/machines/shared/cbm/drive/drive-unit.ts';
 import { fetchRomSource, fetchMFRom, fetchVTXRom, fetchPlusDRom, fetchPlusDSystemFile, fetchBetaDiskRom, fetchMsxDiskRom, fetchUspeechRom, fetchSp0256Rom } from '../rom-fetch.ts';
@@ -430,6 +430,29 @@ export function register(server: McpServer): void {
         `512 KiB RAM expansion ${action === 'on' ? 'enabled' : 'disabled'}; ` +
         `${mtx.memory.ramSizeBytes / 1024} KiB total. Machine reset.`,
       );
+    },
+  );
+
+  server.registerTool(
+    'colecoports',
+    {
+      description: 'Choose or inspect what is plugged into the ColecoVision: the memory expansion (auto, none, ram24k, or sgm for the Super Game Module) and the controllers. With turn_x and turn_y, turns the roller, ball or wheel by that many steps, right and down positive.',
+      inputSchema: {
+        expansion: z.enum(['auto', 'none', 'ram24k', 'sgm']).optional().describe('Memory expansion to fit; a change restarts the console'),
+        controllers: z.enum(['none', 'hand', 'super-action', 'roller', 'wheel']).optional().describe('Controllers to plug in'),
+        turn_x: z.number().int().optional().describe('Steps to turn right (negative: left)'),
+        turn_y: z.number().int().optional().describe('Steps to roll down (negative: up)'),
+      },
+    },
+    async ({ expansion, controllers, turn_x, turn_y }) => {
+      const cv = activeColecovision();
+      if (!cv) return text('This is for the ColecoVision.');
+      const was = cv.memory.expansion;
+      if (expansion) cv.setExpansion(expansion);
+      if (controllers) cv.controllers.setKind(controllers);
+      if (turn_x || turn_y) cv.controllers.turn(turn_x ?? 0, turn_y ?? 0);
+      const now = cv.memory.expansion;
+      return text(`Expansion: ${now}${now === was ? '' : ' (machine reset)'}  controllers: ${cv.controllers.kind}`);
     },
   );
 

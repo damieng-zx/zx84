@@ -88,6 +88,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'oric-atmos', model: 'atmos', label: 'Oric Atmos' },
   { sheet: 'philips-videopac', model: 'g7000', label: 'Philips Videopac G7000', cartridge: videopacSelectGame() },
   { sheet: 'sharp-mz-80', model: 'mz80k', label: 'Sharp MZ-80K' },
+  { sheet: 'colecovision', model: 'colecovision', label: 'ColecoVision' },
 ];
 
 function shotsFor(args: readonly string[]): readonly Shot[] {

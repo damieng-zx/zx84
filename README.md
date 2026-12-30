@@ -27,6 +27,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Atari 2600](docs/machines/atari-2600.md) | Atari 2600 (NTSC and PAL) | 6507 |
 | [Atari 8-bit](docs/machines/atari-8bit.md) | 400, 800, 600XL, 800XL, 1200XL, 65XE, 130XE, 800XE, 5200 | 6502 |
 | [Camputers Lynx](docs/machines/camputers-lynx.md) | 48K, 96K, 128K | Z80 |
+| [ColecoVision](docs/machines/colecovision.md) | ColecoVision (NTSC and PAL) | Z80 |
 | [Commodore 64](docs/machines/commodore-64.md) | Commodore 64 (PAL and NTSC) | 6510 |
 | [Commodore 128](docs/machines/commodore-128.md) | Commodore 128 (PAL and NTSC) | 8502 / Z80 |
 | [Commodore PET](docs/machines/commodore-pet.md) | PET 2001, 3032, 4032, 8032 (8096) | 6502 |
@@ -110,7 +111,8 @@ Known models:
 `trs80m1` `trs80m3` `coco2` `coco2b` `coco3` `osborne1`
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200` `atari2600`
 `pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`
-`g7000` `odyssey2` `g7400` `mz80k`.
+`g7000` `odyssey2` `g7400` `mz80k` `colecovision`
+`colecovision-pal`.
 
 ### Display And Audio
 
@@ -182,6 +184,11 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 ### Camputers Lynx
 
 - **Robbbert** and **Nigel Barnes**, whose MAME work is the only public description of the machine.
+
+### ColecoVision
+
+- The authors of MAME's ColecoVision driver, which showed how the console and its controllers are wired.
+- **Joe Huber** and **James Carter**, for the Coleco FAQ.
 
 ### Color Computer and Dragon
 

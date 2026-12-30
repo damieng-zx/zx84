@@ -96,6 +96,8 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   atom: 'Acorn Atom',
   atmos: 'Oric Atmos',
   oric1: 'Oric-1',
+  colecovision: 'ColecoVision (NTSC)',
+  'colecovision-pal': 'ColecoVision (PAL)',
   pet2001: 'Commodore PET 2001',
   pet3032: 'Commodore PET 3032',
   pet4032: 'Commodore PET 4032',
@@ -298,6 +300,14 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('atari65xe'),
       modelEntry('atari130xe'),
       modelEntry('atari800xe'),
+    ],
+  },
+  {
+    value: 'coleco',
+    label: 'Coleco',
+    children: [
+      modelEntry('colecovision'),
+      modelEntry('colecovision-pal'),
     ],
   },
   {

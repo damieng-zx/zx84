@@ -17,6 +17,7 @@ import type { AtariFirmware } from '../src/machines/atari/models.ts';
 import type { MsxMachine } from '../src/machines/msx/msx-machine.ts';
 import type { EinsteinMachine } from '../src/machines/einstein/einstein-machine.ts';
 import type { SamCoupeMachine } from '../src/machines/sam-coupe/sam-coupe.ts';
+import type { ColecovisionMachine } from '../src/machines/colecovision/colecovision-machine.ts';
 import type { MtxMachine } from '../src/machines/mtx/mtx-machine.ts';
 import type { C64Machine } from '../src/machines/c64/c64-machine.ts';
 import type { C128Machine } from '../src/machines/c128/c128-machine.ts';
@@ -90,6 +91,11 @@ export function activeCbm64(): C64Machine | C128Machine | null {
  *  bench: a 64, a 128, a Plus/4, a C16 or a PET. Null otherwise. */
 export function activeCbmDriveHost(): C64Machine | C128Machine | Plus4Machine | PetMachine | null {
   return activeCbm64() ?? narrow<Plus4Machine>('plus4') ?? narrow<PetMachine>('pet');
+}
+
+/** The active ColecoVision, or null otherwise. */
+export function activeColecovision(): ColecovisionMachine | null {
+  return narrow<ColecovisionMachine>('colecovision');
 }
 
 /** The active Memotech MTX motherboard, or null otherwise. */
