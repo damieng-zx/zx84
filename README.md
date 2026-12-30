@@ -43,6 +43,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P, Philips NMS 8245 (MSX2) | Z80 |
 | [Oric-1 / Oric Atmos](docs/machines/oric-atmos.md) | Oric-1, Oric Atmos (+ Microdisc) | 6502 |
 | [Philips Videopac](docs/machines/philips-videopac.md) | G7000, Magnavox Odyssey², Videopac+ G7400 | 8048 |
+| [Sega SG-1000 and SC-3000](docs/machines/sega-sc3000.md) | SG-1000, SC-3000 (NTSC and PAL) | Z80 |
 | [Sharp MZ-80](docs/machines/sharp-mz-80.md) | MZ-80K | Z80 |
 | [Sinclair clones](docs/machines/sinclair-clones.md) | Pentagon 128, 512, 1024; Scorpion ZS-256 | Z80 |
 | [Sinclair ZX Spectrum](docs/machines/zx-spectrum.md) | 16K, 48K, 128K, +2, +2A, +3 | Z80 |
@@ -113,7 +114,7 @@ Known models:
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200` `atari2600`
 `pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`
 `g7000` `odyssey2` `g7400` `mz80k` `colecovision`
-`colecovision-pal`.
+`colecovision-pal` `sg1000` `sc3000` `sc3000-pal`.
 
 ### Display And Audio
 
@@ -236,6 +237,13 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - **Simon Owen**, for SimCoupe and for his many years of work on SAM Coupé emulation, documentation and tools.
 - The **World of SAM** contributors, for their archive of ROMs, software and documents.
+
+### Sega
+
+- **Charles MacDonald**, whose notes from measuring a real SC-3000H are the main source for the machine.
+- **Marc Le Dourain**, for documenting the SC-3000.
+- The authors of MAME's SG-1000 driver and software lists, which show what is on each cartridge board.
+- The **SMS Power** community, for its SG-1000 and SC-3000 research.
 
 ### Sharp
 

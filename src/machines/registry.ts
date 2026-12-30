@@ -65,6 +65,7 @@ import { osborneEntry } from '@/machines/osborne/descriptor.ts';
 import { mz80Entry } from '@/machines/mz80/descriptor.ts';
 import { colecovisionEntry } from '@/machines/colecovision/descriptor.ts';
 import { ti99Entry } from '@/machines/ti99/descriptor.ts';
+import { sg1000Entry } from '@/machines/sg1000/descriptor.ts';
 
 /**
  * The catalog in literal form. `as const satisfies` keeps each entry's own type
@@ -112,6 +113,7 @@ const entries = [
   osborneEntry,
   mz80Entry,
   colecovisionEntry,
+  sg1000Entry,
 ] as const satisfies readonly MachineEntry[];
 
 /** The parts catalog every consumer binds to. */

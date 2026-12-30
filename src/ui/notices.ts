@@ -41,6 +41,7 @@ export const CREDITS_HEADING: Readonly<Record<MachineKind, string>> = {
   pet: 'Commodore',
   plus4: 'Commodore',
   'sam-coupe': 'SAM Coupé',
+  sg1000: 'Sega',
   spectrum: 'Sinclair and Timex',
   ti99: 'TI-99/4A',
   trs80: 'TRS-80',

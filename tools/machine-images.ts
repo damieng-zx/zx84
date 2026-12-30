@@ -90,6 +90,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'philips-videopac', model: 'g7000', label: 'Philips Videopac G7000', cartridge: videopacSelectGame() },
   { sheet: 'sharp-mz-80', model: 'mz80k', label: 'Sharp MZ-80K' },
   { sheet: 'colecovision', model: 'colecovision', label: 'ColecoVision' },
+  { sheet: 'sega-sc3000', model: 'sc3000-pal', label: 'Sega SC-3000', frames: 400 },
 ];
 
 function shotsFor(args: readonly string[]): readonly Shot[] {

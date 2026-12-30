@@ -1,0 +1,152 @@
+/* The SC-3000: a blue-black case, stone plates behind charcoal caps, and slate
+   plates behind stone-coloured control caps lettered in orange. */
+.sc3000-board {
+  --u: var(--keyboard-scene-px);
+  position: relative;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.sc3000-board::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  background: linear-gradient(180deg, #222a30 0%, #1b2329 16%, #101c26 17%, #0e1a24 100%);
+}
+.sc3000-key {
+  --plate: #97927f;
+  --cap: #303233;
+  --cap-front: #1d1f20;
+  --ink: #f1f2ee;
+  border-radius: calc(2.2 * var(--u));
+  background: var(--plate);
+  color: var(--ink);
+}
+.sc3000-key--control {
+  --plate: #4a5860;
+  --cap: #857d6f;
+  --cap-front: #5b5549;
+  --ink: #e59a22;
+}
+.sc3000-key--reset {
+  --plate: #cf9c17;
+  --cap: #f0b126;
+  --cap-front: #b27c0c;
+  --ink: #40321a;
+}
+.sc3000-key__cap {
+  position: absolute;
+  inset: calc(11.5 * var(--u)) calc(4 * var(--u)) calc(3.5 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--cap) 88%, white), var(--cap) 16%);
+  box-shadow:
+    0 calc(1.6 * var(--u)) 0 var(--cap-front),
+    0 calc(1.8 * var(--u)) 0 calc(0.7 * var(--u)) #0b0d0e;
+}
+.sc3000-key.pressed .sc3000-key__cap {
+  transform: translateY(calc(1.2 * var(--u)));
+  box-shadow: 0 calc(0.4 * var(--u)) 0 var(--cap-front), 0 calc(0.6 * var(--u)) 0 calc(0.7 * var(--u)) #0b0d0e;
+  filter: brightness(1.35);
+}
+.sc3000-key:hover .sc3000-key__cap { filter: brightness(1.12); }
+.sc3000-key.pressed:hover .sc3000-key__cap { filter: brightness(1.35); }
+.sc3000-key span { pointer-events: none; }
+
+.sc3000-key__plate {
+  position: absolute;
+  top: calc(2.4 * var(--u));
+  left: 0;
+  right: 0;
+  color: #23241f;
+  font: calc(7.2 * var(--u)) / 1 var(--font-keycap);
+  text-align: center;
+  white-space: nowrap;
+}
+.sc3000-key__plate--long { font-family: var(--font-keycap-narrow); }
+.sc3000-key--control .sc3000-key__plate { color: var(--ink); }
+
+.sc3000-key--main :is(.sc3000-key__main, .sc3000-key__shift, .sc3000-key__second) {
+  position: absolute;
+  line-height: 1;
+  text-align: center;
+}
+.sc3000-key--main .sc3000-key__main {
+  left: calc(3 * var(--u));
+  bottom: calc(2.2 * var(--u));
+  width: calc(12 * var(--u));
+  font-size: calc(12 * var(--u));
+  font-weight: 700;
+}
+.sc3000-key--main .sc3000-key__main--small { font-size: calc(9 * var(--u)); }
+.sc3000-key__shift {
+  left: calc(7 * var(--u));
+  top: calc(1.8 * var(--u));
+  width: calc(9 * var(--u));
+  font-size: calc(9 * var(--u));
+  font-weight: 700;
+}
+.sc3000-key__second {
+  right: calc(5.6 * var(--u));
+  bottom: calc(2.4 * var(--u));
+  width: calc(9 * var(--u));
+  font-size: calc(7.4 * var(--u));
+  font-weight: 700;
+}
+.sc3000-key [lang='ja'], .sc3000-key--eng .sc3000-key__main {
+  font-family: 'Yu Gothic', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Noto Sans CJK JP', Meiryo, 'MS Gothic', sans-serif;
+  font-weight: 700;
+}
+.sc3000-key__second[lang='ja'] { right: calc(6.6 * var(--u)); font-size: calc(7 * var(--u)); }
+/* These two are drawn in a corner of their square. */
+.sc3000-key .sc3000-key__second--sound { right: calc(3.6 * var(--u)); bottom: calc(0.8 * var(--u)); font-size: calc(8.4 * var(--u)); }
+.sc3000-key__mark {
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: calc(var(--y) * var(--u));
+  font-size: calc(7.4 * var(--u));
+  line-height: 1;
+}
+.sc3000-key__graphic {
+  position: absolute;
+  top: calc(3 * var(--u));
+  right: calc(2.6 * var(--u));
+  width: calc(7.4 * var(--u));
+  height: calc(7.4 * var(--u));
+  color: #e59a22;
+}
+.sc3000-key__graphic--first { top: calc(1.6 * var(--u)); right: calc(12.4 * var(--u)); }
+
+.sc3000-key:is(.sc3000-key--control, .sc3000-key--reset) .sc3000-key__main {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font: 700 calc(8 * var(--u)) / 1.12 Helvetica, Arial, sans-serif;
+  white-space: nowrap;
+}
+.sc3000-key--reset .sc3000-key__main { font-size: calc(7.6 * var(--u)) !important; }
+.sc3000-key--lines .sc3000-key__main { font-size: calc(7 * var(--u)) !important; }
+.sc3000-key--graph .sc3000-key__main { font-size: calc(7.2 * var(--u)) !important; }
+.sc3000-key--break .sc3000-key__main > :first-child { font-size: calc(9 * var(--u)); line-height: 1; letter-spacing: calc(2.4 * var(--u)); -webkit-text-stroke: calc(0.4 * var(--u)) currentColor; }
+.sc3000-key--arrow .sc3000-key__main { font-size: calc(16 * var(--u)) !important; -webkit-text-stroke: calc(0.9 * var(--u)) currentColor; }
+
+.sc3000-power {
+  border-radius: calc(2.2 * var(--u));
+  background: #4a5860;
+  color: #e59a22;
+  font: 700 calc(6 * var(--u)) / 1 Helvetica, Arial, sans-serif;
+  text-align: center;
+}
+.sc3000-power::before {
+  content: '';
+  position: absolute;
+  top: calc(12 * var(--u));
+  left: 50%;
+  width: calc(7 * var(--u));
+  height: calc(7 * var(--u));
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #b8ffc4, #2fbf55 40%, #0c5b26);
+  box-shadow: 0 0 0 calc(1 * var(--u)) #10181c;
+}
+.sc3000-power span { position: absolute; inset: auto 0 calc(6 * var(--u)); }
