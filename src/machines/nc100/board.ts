@@ -3,6 +3,7 @@
  * the gate array lays out its interrupt and status bits. The NC200 is the NC100's
  * design with twice the memory and screen, a floppy drive, a backlight and
  * another make of clock, and its gate array's registers were rearranged to suit.
+ * The NC150 came between them: the NC100's board with the NC200's memory.
  */
 
 import {
@@ -66,6 +67,13 @@ const NC100: NcBoard = {
   powerDownLimitBusy: 400_000,
 };
 
+const NC150: NcBoard = {
+  ...NC100,
+  name: 'Amstrad NC150',
+  romSize: NC200_ROM_SIZE,
+  ramSize: NC200_RAM_SIZE,
+};
+
 const NC200: NcBoard = {
   name: 'Amstrad NC200',
   romSize: NC200_ROM_SIZE,
@@ -91,4 +99,6 @@ const NC200: NcBoard = {
   powerDownLimitBusy: 46_000_000,
 };
 
-export function ncBoard(model: Nc100Model): NcBoard { return model === 'nc200' ? NC200 : NC100; }
+const BOARDS: Readonly<Record<Nc100Model, NcBoard>> = { nc100: NC100, nc150: NC150, nc200: NC200 };
+
+export function ncBoard(model: Nc100Model): NcBoard { return BOARDS[model]; }

@@ -6308,6 +6308,28 @@ input[type="range"]::-moz-range-thumb {
 .nc100-key__art--left,
 .nc100-key__art--right { right: calc(var(--nc-u) * 1); bottom: calc(var(--nc-u) * -1); }
 
+/* The NC150: the NC100's case with bluer plastic, legends in Helvetica, a third
+ * one at the top right for Symbol, and a white key for the spreadsheet. */
+.nc100-key__symbol {
+  position: absolute;
+  top: calc(var(--nc-u) * 3.5);
+  right: calc(var(--nc-u) * 3.4);
+  line-height: 1;
+  font-size: calc(var(--nc-u) * 11.5);
+  -webkit-text-stroke: calc(var(--nc-u) * 0.4) currentColor;
+  pointer-events: none;
+}
+.nc150-keyboard::before { background: linear-gradient(180deg, #505863 0%, #474e58 26%, #3a404a 31%, #434a54 34%, #3c424c 100%); }
+.nc150-keyboard .nc100-key { --cap: #4a4d57; --side: #30333c; font-family: Helvetica, Arial, sans-serif; }
+.nc150-keyboard .nc100-key--yellow { --cap: #ecd704; --side: #baa501; color: #4d4a17; }
+.nc150-keyboard .nc100-key--red { --cap: #e4283f; --side: #b21d34; color: #6b1420; }
+.nc150-keyboard .nc100-key--green { --cap: #86c84d; --side: #689841; color: #26381c; }
+.nc150-keyboard .nc100-key--blue { --cap: #3f98c8; --side: #2e769a; color: #1b3f56; }
+.nc150-keyboard .nc100-key--white { --cap: #d8cfc0; --side: #b0a898; color: #3b444f; }
+.nc150-keyboard .nc100-key--narrow .nc100-key__legends { font-family: 'Arial Narrow', 'Helvetica Neue Condensed', Helvetica, Arial, sans-serif; letter-spacing: -0.02em; font-size: calc(var(--nc-u) * 6); }
+.nc100-key__art--lock { left: calc(var(--nc-u) * 1.5); top: calc(var(--nc-u) * 2.5); }
+.nc100-key__art--key { left: calc(var(--nc-u) * 7); top: calc(var(--nc-u) * -2.5); }
+
 /* The NC200: a darker case and caps, the arrows centred under their words, and
  * a white key for the spreadsheet. */
 .nc200-keyboard { --case-well: #0b0c0f; }
@@ -6318,12 +6340,12 @@ input[type="range"]::-moz-range-thumb {
 .nc200-keyboard .nc100-key--green { --cap: #7fd44a; --side: #5fb82f; color: #24401a; }
 .nc200-keyboard .nc100-key--blue { --cap: #35b4ec; --side: #1a94cf; color: #123f59; }
 .nc200-keyboard .nc100-key--white { --cap: #e4e2dc; --side: #c4c1b9; color: #3d3b38; }
-.nc200-keyboard :is(.nc100-key--red, .nc100-key--green, .nc100-key--blue, .nc100-key--white) .nc100-key__legends {
+:is(.nc150-keyboard, .nc200-keyboard) :is(.nc100-key--red, .nc100-key--green, .nc100-key--blue, .nc100-key--white) .nc100-key__legends {
   left: 0;
   right: 0;
   align-items: center;
 }
-.nc200-keyboard :is(.nc100-key__art--up, .nc100-key__art--down, .nc100-key__art--left, .nc100-key__art--right) {
+:is(.nc150-keyboard, .nc200-keyboard) :is(.nc100-key__art--up, .nc100-key__art--down, .nc100-key__art--left, .nc100-key__art--right) {
   left: calc(50% - var(--nc-u) * 10);
   right: auto;
   bottom: calc(var(--nc-u) * 2);

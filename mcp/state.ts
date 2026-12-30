@@ -22,7 +22,7 @@ import { hex16 as h16 } from '../src/utils/hex.ts';
 
 interface State {
   model: MachineModel;
-  /** Machine locale. TV-standard models use 'us' for NTSC. */
+  /** Machine locale. TV-standard models use 'us' for NTSC, the NC150 its language. */
   locale?: MachineLocale;
   spec: Machine;
   romData: Uint8Array;
@@ -52,7 +52,8 @@ export interface InitMachineOptions {
   /** Whose OS and BASIC (or 5200 BIOS) an Atari starts with; the model's
    *  default when absent. */
   atariFirmware?: AtariFirmware;
-  /** Build the machine for this locale. TV-standard models default to PAL. */
+  /** Build the machine for this locale. TV-standard models default to PAL, the
+   *  NC150 to English. */
   locale?: MachineLocale;
   /** ZX80/ZX81 RAM pack. Ignored by other machine families. */
   zx8x16kRam?: boolean;

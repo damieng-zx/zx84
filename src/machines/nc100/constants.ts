@@ -34,8 +34,8 @@ export const NC100_SLOTS = 4;
 
 export const NC100_ROM_SIZE = 0x40000;      // 256K = 16 pages
 export const NC100_RAM_SIZE = 0x10000;      // 64K = 4 pages
-export const NC200_ROM_SIZE = 0x80000;      // 512K = 32 pages
-export const NC200_RAM_SIZE = 0x20000;      // 128K = 8 pages
+export const NC200_ROM_SIZE = 0x80000;      // 512K = 32 pages, in the NC150 too
+export const NC200_RAM_SIZE = 0x20000;      // 128K = 8 pages, in the NC150 too
 /** A card is at most 1MB: the paging port has six page bits above A14. */
 export const NC100_CARD_MAX = 0x100000;
 

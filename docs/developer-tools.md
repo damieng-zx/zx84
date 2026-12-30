@@ -175,7 +175,7 @@ and ROM ranges are marked, and the paging registers (for example `7FFD` and the
 lock bit on a 128K Spectrum) are listed underneath.
 
 It is available on the 128K-class Spectrums, CPC, Einstein, MSX, MTX, Lynx,
-NC100, NC200, PCW and Enterprise.
+NC100, NC150, NC200, PCW and Enterprise.
 
 <br clear="right">
 
@@ -296,7 +296,7 @@ rest depend on the hardware:
 | MTX | Z80 | ✓ | ✓ | listing | | ✓ | ✓ |
 | Camputers Lynx | Z80 | ✓ | ✓ | | | ✓ | ✓ |
 | Jupiter Ace | Z80 | ✓ | | | | | ✓ |
-| Amstrad NC100, NC200 | Z80 | ✓ | ✓ | | | | ✓ |
+| Amstrad NC100, NC150, NC200 | Z80 | ✓ | ✓ | | | | ✓ |
 | Amstrad PCW | Z80 | ✓ | ✓ | | | | ✓ |
 | Enterprise | Z80 | ✓ | ✓ | | | ✓ | |
 | BBC Micro, Electron | 6502 | ✓ | | ✓ | | | ✓ |

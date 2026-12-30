@@ -99,6 +99,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   coco2b: 'TRS-80 Color Computer 2B',
   coco3: 'Tandy Color Computer 3',
   nc100: 'NC100 Notepad',
+  nc150: 'NC150 Notepad',
   nc200: 'NC200 Notebook',
 };
 
@@ -125,6 +126,7 @@ export const LOCALE_LABELS: Record<MachineLocale, string> = {
   uk: 'English',
   es: 'Español',
   fr: 'Français',
+  it: 'Italiano',
   us: 'NTSC',
 };
 
@@ -137,6 +139,9 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   'zx128kplus3': ['es'],
   cpc464: ['fr', 'es'],
   cpc6128: ['fr'],
+  // Sold in France and Italy. The bare name gives our own English one, made from
+  // Amstrad's ROMs as the machine starts.
+  nc150: ['fr', 'it'],
   // The Atari's locales are TV standards: 'uk' is the PAL machine (50 Hz,
   // 312 lines), 'us' the NTSC one (60 Hz, 262 lines). Both are listed, since
   // neither is a "default" a user would assume from the bare name.
@@ -185,6 +190,7 @@ const FLAG_EMOJI: Record<MachineLocale, string> = {
   uk: '🇬🇧',
   es: '🇪🇸',
   fr: '🇫🇷',
+  it: '🇮🇹',
   us: '🇺🇸',
 };
 
@@ -242,6 +248,7 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('pcw9256'),
       modelEntry('pcw9512'),
       modelEntry('nc100'),
+      modelEntry('nc150'),
       modelEntry('nc200'),
     ],
   },
