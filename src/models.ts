@@ -45,6 +45,7 @@ export type { VideopacModel } from '@/machines/videopac/models.ts';
 export type { Mz80Model } from '@/machines/mz80/models.ts';
 export type { ColecovisionModel } from '@/machines/colecovision/models.ts';
 export type { Ti99Model } from '@/machines/ti99/models.ts';
+export type { Sg1000Model } from '@/machines/sg1000/models.ts';
 
 // ── Per-family classification helpers (re-exported from each machine folder) ─
 export {
@@ -97,6 +98,7 @@ export { isVideopacModel } from '@/machines/videopac/models.ts';
 export { isMz80Model } from '@/machines/mz80/models.ts';
 export { isColecovisionModel } from '@/machines/colecovision/models.ts';
 export { isTi99Model } from '@/machines/ti99/models.ts';
+export { isSg1000Model } from '@/machines/sg1000/models.ts';
 
 // ── System-ROM slot geometry (dispatches per family) ───────────────────────
 //
@@ -215,6 +217,7 @@ import type { OsborneModel } from '@/machines/osborne/models.ts';
 import type { Mz80Model } from '@/machines/mz80/models.ts';
 import type { ColecovisionModel } from '@/machines/colecovision/models.ts';
 import type { Ti99Model } from '@/machines/ti99/models.ts';
+import type { Sg1000Model } from '@/machines/sg1000/models.ts';
 
 /** Any machine ZX84 can emulate. */
 export type MachineModel =
@@ -253,4 +256,5 @@ export type MachineModel =
   | OsborneModel
   | Mz80Model
   | ColecovisionModel
-  | Ti99Model;
+  | Ti99Model
+  | Sg1000Model;

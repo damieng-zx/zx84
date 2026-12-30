@@ -192,6 +192,12 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/pet/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  sg1000: {
+    HardwareSection: lazy(() =>
+      import('@/machines/sg1000/ui/hardware-section.tsx').then(m => ({ default: m.Sg1000HardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/sg1000/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   plus4: {
     Keyboard: lazy(() =>
       import('@/machines/plus4/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),

@@ -61,6 +61,7 @@ export const PAIRS: readonly ImagePair[] = [
   { sheet: 'oric-atmos', screen: 'The Oric Atmos at its Extended BASIC banner', keyboard: 'The Oric Atmos keyboard, with its red FUNCT key' },
   { sheet: 'philips-videopac', screen: 'The G7000 asking SELECT GAME', keyboard: 'The G7000 keyboard, printed on one flat sheet, behind it the cartridge slot' },
   { sheet: 'colecovision', screen: 'The ColecoVision asking for a cartridge', keyboard: 'The keypad of the ColecoVision hand controller' },
+  { sheet: 'sega-sc3000', screen: 'The PAL SC-3000 at its BASIC Level III banner', keyboard: 'The SC-3000 keyboard, with a BASIC keyword printed above each key' },
 ];
 
 /**

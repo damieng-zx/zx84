@@ -196,6 +196,7 @@ export const EINSTEIN_PALETTES: Record<EinsteinColorMap, Uint32Array> = {
 
 // Register 1 bits.
 const R1_BLANK = 0x40;    // 0 = display blanked to backdrop
+const R1_16K = 0x80;      // 1 = 16K RAM chips, 0 = 4K
 const R1_IE = 0x20;       // interrupt enable
 const R1_M1 = 0x10;       // mode bit 1 (Text)
 const R1_M2 = 0x08;       // mode bit 2 (Multicolor)
@@ -299,7 +300,9 @@ export class Tms9918a {
     this.secondByte = false;
     if (val & 0x80) {
       // Register write.
-      this.regs[val & 0x07] = this.firstByte;
+      const reg = val & 0x07;
+      if (reg === 1 && ((this.regs[1] ^ this.firstByte) & R1_16K) !== 0) this.swapRamSize();
+      this.regs[reg] = this.firstByte;
     } else {
       this.address = (((val & 0x3F) << 8) | this.firstByte) & VRAM_MASK;
       if ((val & 0x40) === 0) {
@@ -307,6 +310,23 @@ export class Tms9918a {
         this.readBuffer = this.vram[this.address];
         this.address = (this.address + 1) & VRAM_MASK;
       }
+    }
+  }
+
+  /**
+   * Register 1 bit 7 was changed. With it clear the VDP addresses 4K chips, which
+   * take their address as two halves of six bits where 16K chips take seven, so on
+   * a board with 16K chips each address reaches a different cell: bits 6-11 move up
+   * one and bit 12 drops to bit 6. `vram` is kept as the VDP sees it, so the whole
+   * of it is moved instead, and nothing else has to know.
+   */
+  private swapRamSize(): void {
+    const seen = this.vram.slice();
+    const to16K = (this.regs[1] & R1_16K) === 0;
+    for (let a = 0; a < VRAM_SIZE; a++) {
+      const cell = (a & 0x203F) | ((a & 0x0FC0) << 1) | ((a & 0x1000) >> 6);
+      if (to16K) this.vram[cell] = seen[a];
+      else this.vram[a] = seen[cell];
     }
   }
 
