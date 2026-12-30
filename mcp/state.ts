@@ -82,7 +82,7 @@ export async function initMachine(m: MachineModel, options: InitMachineOptions =
   // returns needsReplay immediately afterwards and touches nothing more.
   state.spec?.destroy();
   state.model = m;
-  state.romData = await fetchROM(m, options.atariFirmware);
+  state.romData = await fetchROM(m, options.atariFirmware, options.locale);
   // Machines with no on-board ROM (CPC Plus / GX4000) have empty romSources and
   // boot from a hidden default cartridge instead; fetch it via the generic
   // entry hook and install it as the boot image (loadROM routes a .CPR through
