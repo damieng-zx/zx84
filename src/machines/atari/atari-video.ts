@@ -70,13 +70,12 @@ function sampleHscrol(w: LineWrites, atStart: number): number {
 
 /** Writes made on or before this cycle of a line count as made in the
  *  horizontal blank before it: ANTIC fetches the player/missile data (cycles
- *  0-5) and so reads VDELAY/GRACTL/GRAF with them in place. A WSYNC wait in
- *  this machine ends on the line boundary, where the CPU really resumes near
- *  cycle 105 of the line before, so the first stores after it land here. */
+ *  0-5) and so reads VDELAY/GRACTL/GRAF with them in place. */
 const LATCH_CYCLE = 8;
 /** No write made by this cycle can show inside the picture: the earliest
- *  (CHBASE) reaches the window's left edge at cycle 18, the others later. */
-const BLANK_CYCLE = 18;
+ *  (CHBASE) reaches the window's left edge, clock 44, from cycle 17, and the
+ *  others from later ones. */
+const BLANK_CYCLE = 17;
 /** ANTIC samples HSCROL as the line's playfield starts; a write made by this
  *  cycle shifts that line, a later one the next. */
 export const HSCROL_CYCLE = 10;

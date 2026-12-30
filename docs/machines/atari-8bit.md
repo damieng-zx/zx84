@@ -208,7 +208,7 @@ screenshot, RAM dump.
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| ANTIC cycle stealing | ✅ | refresh, display-list, playfield and player/missile DMA are charged, so the CPU's effective clock drops the way it does on hardware |
+| ANTIC cycle stealing | ✅ | refresh, display-list, playfield and player/missile DMA each take the cycles of the line they take on hardware, so the CPU's effective clock drops the same way and its writes land where they should; WSYNC releases it at cycle 105 |
 | Mid-line register writes | ✅ | colour, character-set and display-list changes take effect from the cycle they land on, not from the next line |
 | GTIA modes | ✅ | the ten special modes, over the hi-res ANTIC modes |
 | Region palettes | ✅ | NTSC and PAL GTIA colour tables, chosen from the model's locale, and XFormer's in both |

@@ -265,11 +265,76 @@ describe('antic registers and DMA', () => {
   it('charges a text row its names once and its glyphs on every scanline', () => {
     const antic = makeAntic(0x2000, [0x42, 0x00, 0x30, 0x41, 0x00, 0x10]);
     antic.beginLine(8);
-    // refresh 9 + instruction 1 + LMS 2 + 40 names + 40 glyph bytes.
-    expect(antic.stealCycles()).toBe(9 + 1 + 2 + 40 + 40);
+    // instruction 1 + LMS 2 + 40 names + 40 glyph bytes, and the one refresh
+    // there is room for: names and glyphs take every cycle from 20 to 97.
+    expect(antic.stealCycles()).toBe(1 + 1 + 2 + 40 + 40);
     antic.beginLine(9);
     // Later scanlines of the row: refresh + 40 glyph bytes only.
     expect(antic.stealCycles()).toBe(9 + 40);
+  });
+
+  /** The cycles of the line DMA has, in order. */
+  const taken = (antic: Antic) => Array.from({ length: 114 }, (_, c) => c).filter(c => antic.dmaAt(c));
+  const steps = (from: number, to: number, by: number) => {
+    const out: number[] = [];
+    for (let c = from; c <= to; c += by) out.push(c);
+    return out;
+  };
+
+  it('puts each fetch on its cycle of the line', () => {
+    // Manual 4.14. Mode D at the normal width with players: missiles 0,
+    // instruction 1, players 2-5, address 6-7; 40 bytes every second cycle
+    // from 20; refresh on 25, 29 ... 57, which the bytes never block.
+    const map = makeAntic(0x2000, [0x4d, 0x00, 0x30, 0x41, 0x00, 0x10], 0x2a);
+    map.beginLine(8);
+    expect(taken(map)).toEqual([...steps(0, 7, 1), ...steps(20, 98, 2), ...steps(25, 57, 4)].sort((a, b) => a - b));
+    // The later scanlines of a text row: glyphs every second cycle from 21,
+    // each refresh one cycle late because a glyph has its slot.
+    const text = makeAntic(0x2000, [0x42, 0x00, 0x30, 0x41, 0x00, 0x10]);
+    text.beginLine(8);
+    text.beginLine(9);
+    expect(taken(text)).toEqual([...steps(21, 99, 2), ...steps(26, 58, 4)].sort((a, b) => a - b));
+  });
+
+  it('fits one or two refreshes round the first scanline of a text row, and drops the rest', () => {
+    const refresh = (dmactl: number) => {
+      const antic = makeAntic(0x2000, [0x42, 0x00, 0x30, 0x41, 0x00, 0x10], dmactl);
+      antic.beginLine(8);
+      return { n: antic.stealBreakdown().refresh, last: taken(antic).at(-1) };
+    };
+    // Narrow: 25 is free (names from 26), then none until the names end at 88: 90.
+    expect(refresh(0x21).n).toBe(2);
+    // Normal: names to 96 and glyphs to 99, so 98 is the first free cycle.
+    expect(refresh(0x22)).toEqual({ n: 1, last: 99 });
+    // Wide: fetches run up to the hardware stop at 105, and refresh waits until 106.
+    expect(refresh(0x23)).toEqual({ n: 1, last: 106 });
+  });
+
+  it('delays the playfield a cycle for every two of HSCROL', () => {
+    const antic = makeAntic(0x2000, [0x5f, 0x00, 0x30, 0x41, 0x00, 0x10]);
+    antic.writeReg(0xd404, 6);
+    antic.beginLine(8);
+    // Normal width scrolled fetches as wide, from 12, here three later.
+    expect(taken(antic).filter(c => c > 7)[0]).toBe(15);
+  });
+
+  it('counts the CPU through a line as the manual\'s worked example does', () => {
+    // Manual 4.15, the last scanline of a row of mode 2. An NMI entered on
+    // cycle 16 (7 cycles) runs its first instruction on 28; the OS's 11 cycles
+    // reach the handler at 66; 8 to save registers, 6 to load two colours, and
+    // the STA WSYNC begins on 94.
+    const antic = makeAntic(0x2000, [0x42, 0x00, 0x30, 0x41, 0x00, 0x10]);
+    antic.beginLine(8);
+    antic.beginLine(9);
+    const next = (from: number, cycles: number) => {
+      let c = antic.afterCpuCycles(from, cycles);
+      while (antic.dmaAt(c)) c++;
+      return c;
+    };
+    expect(next(16, 7)).toBe(28);
+    expect(next(28, 11)).toBe(66);
+    expect(next(66, 8)).toBe(82);
+    expect(next(82, 6)).toBe(94);
   });
 
   it('charges a map mode its screen bytes on the first scanline only', () => {
@@ -353,7 +418,7 @@ describe('antic line sampling', () => {
     expect(line.width).toBe(320);
     expect(line.bytes).toBe(40);
     expect(line.blank).toBe(false);
-    expect(antic.stealCycles()).toBe(9 + 3 + 40 + 40); // refresh, DL bytes, names, glyphs
+    expect(antic.stealCycles()).toBe(1 + 3 + 40 + 40); // refresh, DL bytes, names, glyphs
   });
 
   it('settles the scan counter on the bytes the sample fetched', () => {

@@ -101,6 +101,15 @@ const VCOUNT_ADVANCE_CYCLE = 111;
 const PLAYFIELD_WIDTHS = [0, 256, 320, 384] as const;
 /** DRAM refresh cycles ANTIC takes on every scanline. */
 const REFRESH_CYCLES = 9;
+const CYCLES_PER_LINE = 114;
+/** Refresh asks for the bus on this cycle and every fourth after it. */
+const REFRESH_START = 25;
+const REFRESH_END = REFRESH_START + 4 * (REFRESH_CYCLES - 1);
+/** Nothing is fetched for the playfield after this cycle, however wide. */
+const PLAYFIELD_LAST_CYCLE = 105;
+/** ANTIC's fetches after a character name's: bitmap data, glyph data. */
+const BITMAP_DELAY = 2;
+const GLYPH_DELAY = 3;
 
 /** One scanline's worth of ANTIC output, reused by the machine every line. */
 export interface AnticLine {
@@ -343,6 +352,12 @@ export class Antic {
 
   /** Advance ANTIC to `line` and return that line's display description. */
   beginLine(line: number): AnticLine {
+    const out = this.stepLine(line);
+    this.layOutDma();
+    return out;
+  }
+
+  private stepLine(line: number): AnticLine {
     this.line = line;
     this.blankOut();
     this.lineDlCycles = 0;
@@ -468,38 +483,114 @@ export class Antic {
   /** True while the display list has ended; no playfield is drawn. */
   get inVerticalBlank(): boolean { return this.waiting; }
 
+  /** The cycles of the current line ANTIC's DMA takes from the CPU (1 = taken). */
+  private readonly dma = new Uint8Array(CYCLES_PER_LINE);
+  private dmaRefresh = 0;
+  private dmaScreen = 0;
+  private dmaGlyph = 0;
+  private dmaPm = 0;
+
   /**
-   * Cycles ANTIC steals from the CPU on the current line.
+   * Work out which cycles of the line DMA takes, by the Altirra Hardware
+   * Reference Manual's chapter 4.14:
    *
-   * Every line pays nine DRAM refresh cycles. On top of that: one cycle per
-   * display-list byte fetched, the mode line's screen bytes on its first
-   * scanline, one glyph byte per character on *every* scanline of a text
-   * mode, and on picture lines one cycle per player plus one for the
-   * missiles.
+   *   missiles 0, display-list instruction 1, players 2-5, its address 6-7
+   *   playfield: from cycle 26, 18 or 10 (narrow, normal, wide) for character
+   *     names, two later for bitmap data and three later for glyph data; one
+   *     fetch every 2, 4 or 8 cycles; HSCROL delays it a cycle for every two
+   *   refresh: nine cycles, from 25 on every fourth. One the playfield blocks
+   *     waits for the next free cycle, and any more that come due while it
+   *     waits are dropped (so the first scanline of a text row, which has its
+   *     names and glyphs to fetch, gets only one or two).
    */
-  stealCycles(): number {
-    let n = REFRESH_CYCLES + this.lineDlCycles + this.lineScreenCycles;
+  private layOutDma(): void {
+    const dma = this.dma;
+    dma.fill(0);
     const out = this.lineOut;
-    if (!out.blank && ANTIC_MODES[out.mode]?.text) n += out.bytes;
-    if (this.line >= ANTIC_FIRST_LINE && this.line < ANTIC_LAST_LINE) {
-      if (this.playerDma) n += 5;
-      else if (this.missileDma) n += 1;
+    this.dmaPm = 0;
+    if (this.line >= ANTIC_FIRST_LINE && this.line < ANTIC_LAST_LINE && this.missileDma) {
+      dma[0] = 1;
+      this.dmaPm = 1;
+      if (this.playerDma) {
+        dma[2] = dma[3] = dma[4] = dma[5] = 1;
+        this.dmaPm = 5;
+      }
     }
+    if (this.lineDlCycles > 0) dma[1] = 1;
+    if (this.lineDlCycles > 1) dma[6] = dma[7] = 1;
+
+    this.dmaScreen = 0;
+    this.dmaGlyph = 0;
+    const info = out.blank ? null : ANTIC_MODES[out.mode];
+    if (info) {
+      const every = 80 / info.bytes;
+      // The fetch window is as wide as its bytes, and always has the same centre.
+      const names = 58 - (out.bytes * every) / 2 + (this.hscrollOn ? this.hscrol >> 1 : 0);
+      if (this.lineScreenCycles > 0) {
+        this.dmaScreen = this.takeCycles(info.text ? names : names + BITMAP_DELAY, every, this.lineScreenCycles);
+      }
+      if (info.text) this.dmaGlyph = this.takeCycles(names + GLYPH_DELAY, every, out.bytes);
+    }
+
+    this.dmaRefresh = 0;
+    let waiting = false;
+    for (let c = REFRESH_START; c < CYCLES_PER_LINE && (waiting || c <= REFRESH_END); c++) {
+      if (c <= REFRESH_END && ((c - REFRESH_START) & 3) === 0) waiting = true;
+      if (waiting && dma[c] === 0) {
+        dma[c] = 1;
+        this.dmaRefresh++;
+        waiting = false;
+      }
+    }
+  }
+
+  /** Take `count` cycles for the playfield, `every` so many from `from`;
+   *  returns how many fell inside the time it is allowed. */
+  private takeCycles(from: number, every: number, count: number): number {
+    let n = 0;
+    for (let c = from; n < count && c <= PLAYFIELD_LAST_CYCLE; c += every, n++) this.dma[c] = 1;
     return n;
+  }
+
+  /**
+   * Where a CPU halted by WSYNC carries on from when it is released at
+   * `end`. If it had `started` its next instruction, that instruction's first
+   * cycle is behind it, so it carries on as if from the cycle before, whoever
+   * had the bus then.
+   */
+  resumeCycle(end: number, started: boolean): number {
+    if (!started) return end;
+    this.dma[end - 1] = 0;
+    return end - 1;
+  }
+
+  /** Whether DMA has the bus on `cycle` of the current line. */
+  dmaAt(cycle: number): boolean { return this.dma[cycle] === 1; }
+
+  /** Where the CPU is, in cycles from the start of the line, once it has run
+   *  `cycles` of its own from `from`, with DMA taking its share between them.
+   *  Cycles that spill past the end of the line are left as they are: the next
+   *  line's DMA is not known yet. */
+  afterCpuCycles(from: number, cycles: number): number {
+    const dma = this.dma;
+    let at = from;
+    let left = cycles;
+    while (left > 0 && at < CYCLES_PER_LINE) left -= 1 - dma[at++];
+    return at + left;
+  }
+
+  /** Cycles ANTIC steals from the CPU on the current line (see layOutDma). */
+  stealCycles(): number {
+    return this.dmaRefresh + this.lineDlCycles + this.dmaScreen + this.dmaGlyph + this.dmaPm;
   }
 
   /** What the current line's steal is made of: refresh, display-list bytes,
    *  screen bytes (the mode line's first scanline), glyph bytes (text modes,
    *  every scanline) and player/missile cycles. Sums to {@link stealCycles}. */
   stealBreakdown(): { refresh: number; dl: number; screen: number; glyph: number; pm: number } {
-    const out = this.lineOut;
-    const glyph = !out.blank && ANTIC_MODES[out.mode]?.text ? out.bytes : 0;
-    let pm = 0;
-    if (this.line >= ANTIC_FIRST_LINE && this.line < ANTIC_LAST_LINE) {
-      if (this.playerDma) pm = 5;
-      else if (this.missileDma) pm = 1;
-    }
-    return { refresh: REFRESH_CYCLES, dl: this.lineDlCycles, screen: this.lineScreenCycles, glyph, pm };
+    return {
+      refresh: this.dmaRefresh, dl: this.lineDlCycles, screen: this.dmaScreen, glyph: this.dmaGlyph, pm: this.dmaPm,
+    };
   }
 
   // ── Bus ──────────────────────────────────────────────────────────────────
@@ -613,6 +704,11 @@ export class Antic {
    * and only take the width, for the window.
    */
   sampleFetch(): void {
+    this.settleFetch();
+    this.layOutDma();
+  }
+
+  private settleFetch(): void {
     const out = this.lineOut;
     out.width = this.playfieldWidth;
     if (!out.fetch || out.mode === 0) return;
