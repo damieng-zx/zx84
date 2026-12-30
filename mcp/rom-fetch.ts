@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { entryForModel } from '../src/machines/registry.ts';
+import type { MachineLocale } from '../src/machines/machine.ts';
 import type { MachineModel } from '../src/models.ts';
 import { resolveRomSource, unwrapRomArchive } from '../src/managers/rom-manager.ts';
 import {
@@ -44,8 +45,8 @@ export function fetchRomSource(source: string): Promise<Uint8Array> {
   return fetchCached(source);
 }
 
-export async function fetchROM(model: MachineModel, firmware?: string): Promise<Uint8Array> {
-  const sources = entryForModel(model).romSources(model, undefined, firmware);
+export async function fetchROM(model: MachineModel, firmware?: string, locale?: MachineLocale): Promise<Uint8Array> {
+  const sources = entryForModel(model).romSources(model, locale, firmware);
   const parts = await Promise.all(sources.map(fetchCached));
   const total = parts.reduce((n, p) => n + p.length, 0);
   const out = new Uint8Array(total);

@@ -2,8 +2,8 @@
  * What the NC100, NC150 and NC200 keep on their batteries: the internal RAM (which holds
  * the user's files, so a power cycle must not lose it), the clock chip, and the
  * memory card. The host stores them under these keys (MachineHost.persistMedia),
- * and each firmware has its own: none can use another's memory, nor the French
- * NC150's the Italian one's.
+ * and each firmware has its own: none can use another's memory, nor can one
+ * language's NC150 use another's.
  *
  * The RAM and the clock go together. When the firmware switches on it looks for
  * a signature it left in RAM as it switched off, and the NC100's for another in
@@ -24,7 +24,7 @@ export interface NvKeys {
 }
 
 export function nvKeys(model: Nc100Model, language: NcLanguage = ncLanguage(model)): NvKeys {
-  const name = language === ncLanguage(model) ? model : `${model}-${language}`;
+  const name = model === 'nc150' ? `${model}-${language}` : model;
   return { ram: `${name}-ram`, card: `${name}-card`, clock: `${name}-clock` };
 }
 

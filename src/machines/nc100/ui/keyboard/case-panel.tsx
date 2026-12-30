@@ -142,26 +142,30 @@ interface Guide {
   ])[];
 }
 
+const UK_GUIDE: Guide = {
+  functionKey: ['Function', 25], controlKey: ['Control', 21.5], x: 40, pitch: 35.2,
+  keys: [
+    ['1', 'Spell text', 23.5, 'Spell word', 26.1],
+    ['2', 'Documents', 27.3, 'Insert line', 24.1],
+    ['3', 'Configure', 23.2, 'Delete line', 26.1],
+    ['4', 'Codes on/off', 30.2, 'Insert on/off', 29.9],
+    ['5', 'Find', 10, 'Find previous', 29.7],
+    ['6', 'Replace', 18.3, 'Find next', 21.7],
+    ['7', 'Layout', 15.6, 'Bold', 10.3],
+    ['8', 'Status', 15, 'Underline', 22.3],
+    ['9', 'Mark block', 25.5, 'Page back', 23.5],
+    ['0', 'Copy block', 25.2, 'Page forward', 30.4],
+    ['\u2212', 'Move block', 26.6, 'Italic', 11.4],
+    ['=', 'Word count', 27.3, 'Centre', 15.6],
+    ['Del\u2192', 'Delete block', 29.7, 'Delete end', 25.5],
+    ['\u2190Del', 'Delete text', 26.4, 'Delete start', 28.4],
+  ],
+};
+
 const GUIDES: Readonly<Record<NcLanguage, Guide>> = {
-  uk: {
-    functionKey: ['Function', 25], controlKey: ['Control', 21.5], x: 40, pitch: 35.2,
-    keys: [
-      ['1', 'Spell text', 23.5, 'Spell word', 26.1],
-      ['2', 'Documents', 27.3, 'Insert line', 24.1],
-      ['3', 'Configure', 23.2, 'Delete line', 26.1],
-      ['4', 'Codes on/off', 30.2, 'Insert on/off', 29.9],
-      ['5', 'Find', 10, 'Find previous', 29.7],
-      ['6', 'Replace', 18.3, 'Find next', 21.7],
-      ['7', 'Layout', 15.6, 'Bold', 10.3],
-      ['8', 'Status', 15, 'Underline', 22.3],
-      ['9', 'Mark block', 25.5, 'Page back', 23.5],
-      ['0', 'Copy block', 25.2, 'Page forward', 30.4],
-      ['\u2212', 'Move block', 26.6, 'Italic', 11.4],
-      ['=', 'Word count', 27.3, 'Centre', 15.6],
-      ['Del\u2192', 'Delete block', 29.7, 'Delete end', 25.5],
-      ['\u2190Del', 'Delete text', 26.4, 'Delete start', 28.4],
-    ],
-  },
+  uk: UK_GUIDE,
+  // The same commands, over the NC150's keys.
+  en: { ...UK_GUIDE, x: 37, pitch: 35.65 },
   fr: {
     functionKey: ['Fonction', 24.2], controlKey: ['Control', 20.6], x: 37, pitch: 35.65,
     keys: [
@@ -209,14 +213,14 @@ const SANS = 'Helvetica, Arial, sans-serif';
 
 /** The key guide, over a panel whose bottom edge is at `bottom`. */
 function KeyGuide(props: { bottom: number; language?: NcLanguage }) {
-  const { functionKey, controlKey, x, pitch, keys } = GUIDES[props.language ?? 'uk'];
+  const guide = () => GUIDES[props.language ?? 'uk'];
   return (
     <g font-family={SANS} font-size="6.2" font-weight="500">
-      <text x="5" y={props.bottom - 11.8} fill={YELLOW} textLength={functionKey[1]} lengthAdjust="spacingAndGlyphs">{functionKey[0]}</text>
-      <text x="4.5" y={props.bottom - 4} fill={WHITE} textLength={controlKey[1]} lengthAdjust="spacingAndGlyphs">{controlKey[0]}</text>
-      <For each={keys}>
+      <text x="5" y={props.bottom - 11.8} fill={YELLOW} textLength={guide().functionKey[1]} lengthAdjust="spacingAndGlyphs">{guide().functionKey[0]}</text>
+      <text x="4.5" y={props.bottom - 4} fill={WHITE} textLength={guide().controlKey[1]} lengthAdjust="spacingAndGlyphs">{guide().controlKey[0]}</text>
+      <For each={guide().keys}>
         {([key, fn, fnWidth, control, controlWidth], i) => (
-          <g transform={`translate(${x + i() * pitch} ${props.bottom})`}>
+          <g transform={`translate(${guide().x + i() * guide().pitch} ${props.bottom})`}>
             <text x="1" y="-20" fill={WHITE} font-size="7.8">{key}</text>
             <text y="-11.8" fill={YELLOW} textLength={fnWidth} lengthAdjust="spacingAndGlyphs">{fn}</text>
             <text y="-4" fill={WHITE} textLength={controlWidth} lengthAdjust="spacingAndGlyphs">{control}</text>
@@ -250,14 +254,16 @@ export function Nc100Panel() {
   );
 }
 
+/** What the NC150's panel says. The English is ours: there was no such machine. */
 const NC150_PRINT = {
+  en: { computer: 'COMPUTER', computerWidth: 48.5, play: 'To play games, press', playWidth: 43, functionKey: 'Function' },
   fr: { computer: 'ORDINATEUR', computerWidth: 55, play: 'Pour jouer, pressez', playWidth: 43, functionKey: 'Fonction' },
   it: { computer: 'COMPUTER', computerWidth: 48.5, play: 'Per giocare premi', playWidth: 42.5, functionKey: 'Funzione' },
 } as const;
 
 export function Nc150Panel(props: { language: NcLanguage }) {
   const { width, height, step } = NC150_PANEL;
-  const print = () => NC150_PRINT[props.language === 'it' ? 'it' : 'fr'];
+  const print = () => NC150_PRINT[props.language === 'uk' ? 'en' : props.language];
   const wide = { 'font-family': SANS, 'font-size': '5', 'font-weight': '500', lengthAdjust: 'spacingAndGlyphs' } as const;
   return (
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Amstrad Notepad ${print().computer} NC150`}>

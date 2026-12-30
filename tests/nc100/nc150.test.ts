@@ -60,17 +60,17 @@ describe('NC150 board', () => {
 });
 
 describe('NC150 languages', () => {
-  it('is French unless Italian is asked for', () => {
-    const made = (locale?: 'uk' | 'es' | 'it') => (nc100Entry.create('nc150', null, locale)).descriptor.locale;
-    expect([made(), made('uk'), made('es'), made('it')]).toEqual(['fr', 'fr', 'fr', 'it']);
-    expect(nc100Descriptor('nc150', 'uk').locale).toBe('fr');
+  it('is English unless French or Italian is asked for', () => {
+    const made = (locale?: 'uk' | 'es' | 'fr' | 'it') => (nc100Entry.create('nc150', null, locale)).descriptor.locale;
+    expect([made(), made('uk'), made('es'), made('fr'), made('it')]).toEqual(['uk', 'uk', 'uk', 'fr', 'it']);
+    expect(nc100Descriptor('nc150', 'fr').locale).toBe('fr');
     expect(nc100Descriptor('nc100', 'uk').locale).toBe('uk');
   });
 
   it('keeps each firmware\'s battery-backed memory apart, and the older models\' where it was', () => {
-    const all = [nvKeys('nc100'), nvKeys('nc150'), nvKeys('nc150', 'it'), nvKeys('nc200')].flatMap(k => Object.values(k));
-    expect(new Set(all).size).toBe(12);
-    expect(nvKeys('nc150', 'fr')).toEqual(nvKeys('nc150'));
+    const all = [nvKeys('nc100'), nvKeys('nc150'), nvKeys('nc150', 'fr'), nvKeys('nc150', 'it'), nvKeys('nc200')].flatMap(k => Object.values(k));
+    expect(new Set(all).size).toBe(15);
+    expect(nvKeys('nc150', 'en')).toEqual(nvKeys('nc150'));
     expect(nvKeys('nc100')).toEqual({ ram: 'nc100-ram', card: 'nc100-card', clock: 'nc100-clock' });
     expect(nvKeys('nc200')).toEqual({ ram: 'nc200-ram', card: 'nc200-card', clock: 'nc200-clock' });
   });

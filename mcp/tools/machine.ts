@@ -134,6 +134,7 @@ export function register(server: McpServer): void {
     { description: 'Show or switch the machine model. Creates a fresh machine when switching. Models with a TV standard selector, including Dragon 32 and Dragon 64, may select the NTSC machine (tv "ntsc", otherwise PAL). ZX80/ZX81/TS1000 may select 16KB RAM (the TS1500 has it built in); ZX81-class models (ZX81, TS1000, TS1500) may select one high-resolution graphics device. The SAM Coupé may select 256K or 512K of internal RAM.', inputSchema: {
       target: z.enum(MCP_MODELS).optional().describe('Model to switch to (omit to show current)'),
       tv: z.enum(['pal', 'ntsc']).optional().describe('TV standard for supported machines including both Dragons (default PAL). Switching it builds a fresh machine'),
+      language: z.enum(['en', 'fr', 'it']).optional().describe('NC150 only: zx84\'s own English firmware (the default), French or Italian. Switching it builds a fresh machine'),
       vbxe: z.enum(['none', 'd640', 'd740']).optional().describe('Atari XL/XE only: fit VBXE FX 1.26a at the selected address'),
       firmware: z.enum(['atari', 'altirra']).optional().describe('Atari models only: start with Atari\'s own OS and BASIC (or 5200 BIOS) or Altirra\'s replacements. Default: altirra on the computers, atari on the 5200'),
       dragonDos: z.boolean().optional().describe('Dragon 32 or Dragon 64. Fit the DragonDOS 1.0 cartridge and drives 1–4.'),
@@ -145,9 +146,9 @@ export function register(server: McpServer): void {
       memotechHrg: z.boolean().optional().describe('ZX81 only: enable the Memotech 248x192 HRG board'),
       quickSilvaHrg: z.boolean().optional().describe('ZX81 only: enable the QuickSilva 256x192 HRG board'),
     } },
-    async ({ target, tv, vbxe, firmware, dragonDos, samRam, ram16k, udgRam, udg128Ram, wrxHires, memotechHrg, quickSilvaHrg }) => {
+    async ({ target, tv, language, vbxe, firmware, dragonDos, samRam, ram16k, udgRam, udg128Ram, wrxHires, memotechHrg, quickSilvaHrg }) => {
       const dosFitted = dragonDosFitted();
-      if (!target && dragonDos === undefined && samRam === undefined && vbxe === undefined && firmware === undefined && tv === undefined && ram16k === undefined && udgRam === undefined && udg128Ram === undefined
+      if (!target && dragonDos === undefined && samRam === undefined && vbxe === undefined && firmware === undefined && tv === undefined && language === undefined && ram16k === undefined && udgRam === undefined && udg128Ram === undefined
           && wrxHires === undefined && memotechHrg === undefined && quickSilvaHrg === undefined) {
         const ram = state.spec.kind === 'zx8x' ? ` (${zx8x16kRam() ? 16 : zx8xBuiltinRamKb(state.model)}KB RAM)`
           : state.spec.kind === 'sam-coupe' ? ` (${fittedSamRam()!.toUpperCase()} RAM)` : '';
@@ -155,7 +156,8 @@ export function register(server: McpServer): void {
           ? ` (hi-res: ${zx81QuickSilvaHrg() ? 'QuickSilva' : zx81MemotechHrg() ? 'Memotech'
             : zx81WrxHires() ? 'WRX' : zx81Udg128Ram() ? 'UDG-128' : zx81UdgRam() ? 'UDG' : 'off'})`
           : '';
-        const standard = state.locale === 'us' ? ' (NTSC)' : '';
+        const standard = state.locale === 'us' ? ' (NTSC)'
+          : state.model === 'nc150' ? ` (${state.locale ?? 'en'})` : '';
         const board = atariVbxe();
         return text(`Current model: ${state.model}${standard}${ram}${hires}${dosFitted ? ' DragonDOS 1.0' : ''}${board === 'none' ? '' : ' VBXE $' + board.toUpperCase()}${atariFirmwareSet() ? ` (${atariFirmwareSet() === 'atari' ? 'Atari' : 'Altirra'} firmware)` : ''}`);
       }
@@ -176,8 +178,9 @@ export function register(server: McpServer): void {
         zx81MemotechHrg: zx81MemotechHrg(),
         zx81QuickSilvaHrg: zx81QuickSilvaHrg(),
       } : {};
-      // The TV standard stays as it was unless asked for, while the model is the same.
-      const locale = tv === 'ntsc' ? 'us' : tv === 'pal' ? undefined : (sameModel ? state.locale : undefined);
+      if (language && next !== 'nc150') return text('Only the NC150 has a choice of language.');
+      // The TV standard or language stays as it was unless asked for, while the model is the same.
+      const locale = language ? (language === 'en' ? undefined : language) : (tv === 'ntsc' ? 'us' : tv === 'pal' ? undefined : (sameModel ? state.locale : undefined));
       const msg = await initMachine(next, {
         locale,
         dragonDos: dragonDos ?? (sameModel && dosFitted),

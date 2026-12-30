@@ -135,7 +135,8 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   'zx128kplus3': ['es'],
   cpc464: ['fr', 'es'],
   cpc6128: ['fr'],
-  // Sold in no other country; French is what the bare name gives.
+  // Sold in France and Italy. The bare name gives our own English one, made from
+  // Amstrad's ROMs as the machine starts.
   nc150: ['fr', 'it'],
   // The Atari's locales are TV standards: 'uk' is the PAL machine (50 Hz,
   // 312 lines), 'us' the NTSC one (60 Hz, 262 lines). Both are listed, since
@@ -158,9 +159,6 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   c16: ['uk', 'us'],
 };
 
-/** The language of a model that never came in English, when none is chosen. */
-export const MODEL_NATIVE_LOCALE: Partial<Record<MachineModel, MachineLocale>> = { nc150: 'fr' };
-
 /** Models whose locale variants are TV standards rather than languages. */
 const TV_STANDARD_MODELS: ReadonlySet<MachineModel> = new Set<MachineModel>([
   'atari400', 'atari800', 'atari600xl', 'atari800xl', 'atari1200xl',
@@ -176,12 +174,12 @@ export function localeLabelFor(model: MachineModel, locale: MachineLocale): stri
 }
 
 /** Suffix for the model button, or null when the bare model name says it
- *  all. TV-standard models always show theirs, and so do those that never came
- *  in English; others only a non-default locale they actually offer. */
+ *  all. TV-standard models always show theirs; others only a non-default
+ *  locale they actually offer. */
 export function modelLocaleSuffix(model: MachineModel, locale: MachineLocale): string | null {
   if (TV_STANDARD_MODELS.has(model)) return localeLabelFor(model, locale === 'us' ? 'us' : 'uk');
-  const offered = MODEL_LOCALES[model]?.includes(locale) ? locale : MODEL_NATIVE_LOCALE[model];
-  return offered === undefined || offered === 'uk' ? null : LOCALE_LABELS[offered];
+  if (locale === 'uk' || !MODEL_LOCALES[model]?.includes(locale)) return null;
+  return LOCALE_LABELS[locale];
 }
 
 const FLAG_EMOJI: Record<MachineLocale, string> = {

@@ -51,6 +51,7 @@ import {
   NC100_CARD_MAX, NC100_CPU_CLOCK, NC100_LCD_WIDTH, NC100_PAGE_SIZE, NC100_TSTATES_PER_FRAME,
   PORT_KEYBOARD,
 } from './constants.ts';
+import { ENGLISH_NC150_SIZE, englishNc150 } from './english-nc150.ts';
 import { ncBoard, type NcBoard } from './board.ts';
 import {
   CLOCK_CATCH_UP_LIMIT, NV_FLUSH_FRAMES, NV_FLUSH_FRAMES_BUSY, nvChecksum, nvKeys, type NvKeys,
@@ -180,7 +181,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
 
   // ── Machine SPI ────────────────────────────────────────────────────────
 
-  get descriptor(): MachineDescriptor { return nc100Descriptor(this.model, this.language); }
+  get descriptor(): MachineDescriptor { return nc100Descriptor(this.model, this.language === 'en' ? 'uk' : this.language); }
   get pixels(): Uint8Array { return this._pixels; }
   get frameWidth(): number { return NC100_LCD_WIDTH; }
   get frameHeight(): number { return this.board.lcdLines; }
@@ -194,8 +195,13 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   setBorderSize(_mode: BorderMode): void { /* the LCD has no border */ }
 
   /** Install the system ROM (256K, or 512K on the NC150 and NC200; a smaller
-   *  image repeats to fill it). */
+   *  image repeats to fill it), or the ROMs an English NC150 is made from. */
   loadROM(data: Uint8Array): void {
+    if (this.model === 'nc150' && data.length === ENGLISH_NC150_SIZE) {
+      const { rom, unexpected } = englishNc150(data);
+      if (unexpected) this.host?.setStatus(`No English NC150: ${unexpected} is not the expected ROM`);
+      data = rom;
+    }
     this.memory.loadRom(data);
     this.font = undefined;
   }

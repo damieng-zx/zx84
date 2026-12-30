@@ -190,9 +190,15 @@ const NC150_ITALIAN = relabelled({
   Down: { legends: ['Agenda'], word: true, art: 'down', colour: 'blue', label: 'Agenda, giù' },
 });
 
-/** The NC150's, French unless Italian. There was no English one. */
+/** The keys for our English firmware. Amstrad made none: these are the UK NC100's,
+ *  and the NC200's Up key, as the NC100 has no spreadsheet. */
+const NC150_ENGLISH = relabelled({
+  Up: { legends: ['Spread'], word: true, art: 'up', colour: 'white', label: 'Spread, up' },
+});
+
+/** The NC150's, in our English unless French or Italian. */
 export const nc150KeyRowsDrawn = (language: NcLanguage): readonly (readonly Nc100KeyDef[])[] =>
-  (language === 'it' ? NC150_ITALIAN : NC150_FRENCH);
+  (language === 'it' ? NC150_ITALIAN : language === 'fr' ? NC150_FRENCH : NC150_ENGLISH);
 
 /** Keys that change what another does. */
 export const NC100_MODIFIERS: ReadonlySet<Nc100KeyId> =

@@ -22,8 +22,7 @@ import {
 } from './scene-geometry.ts';
 
 const NC100_PLACED = placeNc100Keys();
-const NC150_FRENCH_PLACED = placeNc150Keys('fr');
-const NC150_ITALIAN_PLACED = placeNc150Keys('it');
+const NC150_PLACED = { fr: placeNc150Keys('fr'), it: placeNc150Keys('it'), en: placeNc150Keys('en') } as const;
 const NC200_PLACED = placeNc200Keys();
 
 type Art = NonNullable<Nc100KeyDef['art']>;
@@ -133,7 +132,8 @@ export function KeyboardPane() {
   const placed = () => {
     if (isNc200()) return NC200_PLACED;
     if (!isNc150()) return NC100_PLACED;
-    return language() === 'it' ? NC150_ITALIAN_PLACED : NC150_FRENCH_PLACED;
+    const spoken = language();
+    return spoken === 'uk' ? NC150_PLACED.en : NC150_PLACED[spoken];
   };
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>

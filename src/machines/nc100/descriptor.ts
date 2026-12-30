@@ -13,6 +13,7 @@ import type { MachineModel } from '@/models.ts';
 import { ncLanguage, type Nc100Model } from './models.ts';
 import { Nc100Machine } from './nc100-machine.ts';
 import { ncBoard } from './board.ts';
+import { ENGLISH_NC150_SOURCES } from './english-nc150.ts';
 import { CARD_EXTENSIONS, NC100_LCD_WIDTH, NC100_ROM_SIZE, NC200_ROM_SIZE } from './constants.ts';
 
 const NC100_UI: MachineUiCapabilities = {
@@ -61,11 +62,12 @@ export function nc100Descriptor(
   locale: MachineLocale = 'uk',
 ): MachineDescriptor {
   const height = ncBoard(model as Nc100Model).lcdLines;
+  const language = ncLanguage(model as Nc100Model, locale);
   return {
     kind: 'nc100',
     model,
-    // The NC150's keyboard and firmware are French unless they are Italian.
-    locale: model === 'nc150' ? ncLanguage(model, locale) : locale,
+    // Only the NC150 has others than English.
+    locale: language === 'en' ? 'uk' : language,
     cpuFamily: 'z80',
     screen: {
       width: NC100_LCD_WIDTH,
@@ -96,9 +98,13 @@ export const nc100Entry = {
   create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
     return new Nc100Machine(model as Nc100Model, display, ncLanguage(model as Nc100Model, locale));
   },
-  /** The firmware is one image: 256K, or 512K for the NC150 and NC200. */
+  /** The firmware is one image: 256K, or 512K for the NC150 and NC200. The English
+   *  NC150's is made from two. */
   romSources(model: MachineModel, locale?: MachineLocale) {
-    if (model === 'nc150') return [`amstrad/nc150-${ncLanguage(model, locale)}.rom`];
+    if (model === 'nc150') {
+      const language = ncLanguage(model, locale);
+      return language === 'en' ? [...ENGLISH_NC150_SOURCES] : [`amstrad/nc150-${language}.rom`];
+    }
     return [model === 'nc200' ? 'amstrad/nc200.rom' : 'amstrad/nc100.rom'];
   },
   /** A 256K image is an NC100's ROM, and a 128K one repeats to fill the socket. A
