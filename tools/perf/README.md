@@ -1,0 +1,51 @@
+# Emulation benchmarks
+
+Run from the repository root with the pinned pnpm and installed dependencies.
+
+```sh
+pnpm run perf
+pnpm run perf --compare tools/perf/baseline.json
+pnpm run perf --save tools/out/before.json
+pnpm run perf --compare tools/out/before.json --save tools/out/after.json
+pnpm exec tsc -p tools/perf/tsconfig.json
+```
+
+Create the output directory first. A save requires a new file. For a change,
+measure its parent and the candidate on the same idle host with the same Node
+version. Keep the benchmark code, case order and batch sizes fixed. Compare
+several runs and check unrelated cases for host drift. Negative percentages
+mean less time per frame. Avoid timing thresholds in CI.
+
+Each case runs three warm-up batches and nine measured batches, interleaved.
+The summary shows median microseconds per frame. JSON retains all nine samples
+and the host details. The clock is monotonic and excludes setup and teardown.
+
+- **zx48k** runs two synthetic Z80 instruction loops, one register-heavy and
+  one accessing uncontended RAM. **ts2068** runs the register loop with EXROM
+  over the lower display chunk. **apple1** executes a 6502 register loop.
+  These run complete machine frames with default timing, headless, without
+  downloaded ROMs. Premature stops and excursions outside the loop fail the run.
+- **mcp** repeats the corresponding workload after the same trap setup as MCP
+  with no user traps. Server startup and transport are excluded.
+- **bridge** measures the real ZX128K frame callback and inspection services
+  with developer panes hidden or visible. Its simulated clock advances 20 ms
+  per callback so throttled inspections run at their normal frequency.
+  This isolates presentation work without CPU execution, DOM or GPU rendering.
+
+## Initial reference
+
+[baseline.json](baseline.json) was recorded on dev revision `69ee66f5` with
+the benchmark added. Results are specific to the recorded host and synthetic
+workloads. They do not predict browser frame rate or game performance.
+
+| Case | Median µs/frame |
+| --- | ---: |
+| zx48k-registers | 599.798 |
+| zx48k-memory | 493.774 |
+| ts2068-overlay | 2391.749 |
+| apple1 | 159.369 |
+| mcp-zx48k-registers | 668.216 |
+| mcp-zx48k-memory | 577.576 |
+| mcp-apple1 | 207.903 |
+| bridge-hidden | 1.455 |
+| bridge-visible | 1.508 |
