@@ -78,7 +78,7 @@ function frameChain(ram: Uint8Array, at: number): boolean {
  *  under its two return addresses, ending at $01F9; the stack pointer isn't in
  *  memory, so take each frame that starts a chain of frames running unbroken up
  *  to there (stale frames below the live ones don't). */
-function* forFrames(ram: Uint8Array): Generator<number> {
+export function* forFrames(ram: Uint8Array): Generator<number> {
   for (let at = 0x0100; at < STACK_TOP; at++) {
     if (ram[at] !== TOK_FOR || !frameChain(ram, at)) continue;
     yield at;

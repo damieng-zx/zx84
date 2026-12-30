@@ -57,6 +57,7 @@ import { vectrexEntry } from '@/machines/vectrex/descriptor.ts';
 import { dragonEntry } from '@/machines/dragon/descriptor.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
 import { nc100Entry } from '@/machines/nc100/descriptor.ts';
+import { petEntry } from '@/machines/pet/descriptor.ts';
 
 /**
  * The catalog in literal form. `as const satisfies` keeps each entry's own type
@@ -95,6 +96,7 @@ const entries = [
   vectrexEntry,
   cocoEntry,
   nc100Entry,
+  petEntry,
 ] as const satisfies readonly MachineEntry[];
 
 /** The parts catalog every consumer binds to. */

@@ -26,7 +26,7 @@ import { CbmJoysticks, Mouse1351, type ControlPort } from './control-ports.ts';
 import { CbmInputLatch } from './input-latch.ts';
 import type { CbmKeyboard } from './keyboard.ts';
 import { vicIIScreenText } from './screen-text.ts';
-import { IEC_ATN, IEC_CLK, IEC_DATA } from './serial-bus.ts';
+import { CbmSerialBus, IEC_ATN, IEC_CLK, IEC_DATA } from './serial-bus.ts';
 import {
   VIC_BOARD_ACTIVE_HEIGHT, VIC_BOARD_ACTIVE_WIDTH, VIC_BOARD_BORDER_LEFT, VIC_BOARD_SCREEN_WIDTH,
   VIC_PALETTE, vicBoardTiming, vicPalette, type VicBoardTiming,
@@ -95,7 +95,7 @@ export abstract class VicIIMachineBase<
   private readonly lineEvents: readonly number[];
 
   protected constructor(display: IScreenRenderer | null, ntsc: boolean, readonly memory: M, readonly keyboard: K) {
-    super(display, vicBoardTiming(ntsc));
+    super(display, vicBoardTiming(ntsc), (lines) => new CbmSerialBus(lines));
     const { timing } = this;
     this.input = new CbmInputLatch(keyboard);
     this.sid = new Mos6581(timing.clockHz);

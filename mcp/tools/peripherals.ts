@@ -294,7 +294,7 @@ export function register(server: McpServer): void {
     },
     async ({ action, model, models }) => {
       const host = activeCbmDriveHost();
-      if (!host) return text('The disk drives are Commodore 64, 128, Plus/4 and C16 peripherals.');
+      if (!host) return text('The disk drives are Commodore 64, 128, Plus/4, C16 and PET peripherals.');
       const describe = (): string => {
         if (host.drives.length === 0) return 'Commodore disk drives: OFF';
         return host.drives.map((d, i) => [
@@ -308,9 +308,9 @@ export function register(server: McpServer): void {
         host.installDrive(null);
         return text('Disk drives removed.');
       }
-      const want = models ?? [model ?? host.driveModels[0] ?? '1541'];
+      const want = models ?? [model ?? host.driveModels[0] ?? host.iec.defaultModel];
       const misfit = want.findIndex((w, i) => !host.iec.canFit(w, i));
-      if (misfit >= 0) return text(`A ${want[misfit]} cannot be device ${8 + misfit} here: a 1551 needs a Plus/4 or C16, and is device 8 or 9.`);
+      if (misfit >= 0) return text(`A ${want[misfit]} cannot be device ${8 + misfit} here: a 1551 needs a Plus/4 or C16, and is device 8 or 9; a 2031 needs a PET, and a PET takes nothing else.`);
       try {
         host.fitDrives(want);
         for (const m of new Set(want)) {

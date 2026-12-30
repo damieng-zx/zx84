@@ -20,7 +20,7 @@
  * VICE's `tap.c`/`datasette.c` read it this way.
  *
  * Header: "C64-TAPE-RAW" (12 bytes), version (0/1/2), platform (0 C64,
- * 1 VIC-20, 2 C16/Plus/4), video standard (0 PAL, 1 NTSC), a reserved byte,
+ * 1 VIC-20, 2 C16/Plus/4, 3 PET), video standard (0 PAL, 1 NTSC), a reserved byte,
  * then the data length (u32 LE).
  *
  * For the shared pulse deck a version 0/1 pulse becomes two half-waves, so
@@ -65,6 +65,10 @@ export const C64_KERNAL_PULSES: KernalPulses = { short: 0x30 * 8, medium: 0x42 *
  *  pulses are shorter in time. Measured from the VIC-20 KERNAL's own SAVE. */
 export const VIC20_KERNAL_PULSES: KernalPulses = { short: 0x2C * 8, medium: 0x40 * 8, long: 0x54 * 8 };
 
+/** The PET KERNAL's: TAP bytes $2C, $3F, $54, measured from the SAVE of each of
+ *  its ROMs. */
+export const PET_KERNAL_PULSES: KernalPulses = { short: 0x2C * 8, medium: 0x3F * 8, long: 0x54 * 8 };
+
 /** The C16/Plus/4's KERNAL levels (see `HalfwavePulses`): the nominal timer
  *  latches. Its own SAVE measures a little longer (its write loop adds a few
  *  cycles per toggle), but `tapred.src` derives its sample points from the
@@ -79,7 +83,7 @@ export interface TapFormat {
   /** Cycles a second of the machine the pulses are counted on. */
   readonly clock: number;
   /** The falling-edge pulses that machine's KERNAL writes (for generated
-   *  tapes). Set for the C64 and the VIC-20. */
+   *  tapes). Set for the C64, the VIC-20 and the PET. */
   readonly kernal?: KernalPulses;
   /** The half-wave levels that machine's KERNAL writes. Set for the machines
    *  whose tapes are version 2, the C16 and Plus/4. */
@@ -87,11 +91,12 @@ export interface TapFormat {
 }
 
 /** The clock a .tap's pulses count, from its platform and video standard
- *  bytes: the C64's, the VIC-20's or the C16/Plus/4's, PAL or NTSC. Anything
+ *  bytes: the C64's, the VIC-20's or the C16/Plus/4's, PAL or NTSC, or the PET's. Anything
  *  else is taken as a PAL C64, as tapes have always been read here. */
 export function tapClock(platform: number, video: number): number {
   if (platform === 1) return video === 1 ? 1_022_727 : 1_108_405;
   if (platform === 2) return video === 1 ? 1_789_772 : 1_773_447;
+  if (platform === 3) return 1_000_000;          // the PET, wherever it was sold
   if (platform === 0 && video === 1) return 1_022_727;
   return C64_TAP_CLOCK;
 }
@@ -99,6 +104,7 @@ export function tapClock(platform: number, video: number): number {
 /** The KERNAL's pulse lengths for a platform, in its own clock's cycles. */
 function kernalPulses(platform: number): KernalPulses {
   if (platform === 1) return VIC20_KERNAL_PULSES;
+  if (platform === 3) return PET_KERNAL_PULSES;
   return C64_KERNAL_PULSES;
 }
 

@@ -22,11 +22,11 @@ import { isC64Tap } from '@/media/tape/c64-tap.ts';
 import { isT64, parsePrg, parseT64, type C64Program } from '@/media/tape/t64.ts';
 import type { CbmDiskService } from './disk-service.ts';
 import { CBM_DISK_PATTERN, CBM_DISK_TYPES, mountCbmDisk } from './drive-services.ts';
-import type { CbmSerialBus } from './serial-bus.ts';
+import type { CbmDriveBus } from './drive-bus.ts';
 import type { CbmTapeService } from './tape-service.ts';
 
 export interface CbmMediaMachine {
-  readonly iec: CbmSerialBus;
+  readonly iec: CbmDriveBus;
   readonly refreshResumed: boolean;
   injectProgram(prog: C64Program, run: boolean): void;
 }
