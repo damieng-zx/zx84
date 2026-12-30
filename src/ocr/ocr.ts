@@ -56,7 +56,7 @@ export type AtomOcrGrid = '32x16';
 /** TRS-80 text grids: video RAM's 64x16, or 32x16 in double-width mode. */
 export type Trs80OcrGrid = '64x16' | '32x16';
 
-/** NC100 and NC200 text grids: 6x8 cells across the 480x64 and 480x128 LCDs. */
+/** NC100, NC150 and NC200 text grids: 6x8 cells across the 480x64 and 480x128 LCDs. */
 export type Nc100OcrGrid = '80x8' | '80x16';
 
 /** Any grid label an OCR producer can stamp onto an OcrResult. `Vic20OcrGrid`

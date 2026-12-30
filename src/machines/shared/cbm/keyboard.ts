@@ -18,10 +18,21 @@
 
 import type { HostKeyEvent } from '@/machines/machine.ts';
 
-interface Chord { key: string; shift?: boolean }
+export interface CbmChord { readonly key: string; readonly shift?: boolean }
+
+/** How a host's keys find the keyboard's. */
+export interface CbmHostKeys {
+  /** Printable characters, letters apart: the key that types each, and whether
+   *  it is shifted. */
+  readonly chars: Readonly<Record<string, CbmChord>>;
+  /** Keys that do not type a character, by host key code. */
+  readonly codes: Readonly<Record<string, CbmChord>>;
+  /** A capital is the letter's key with SHIFT, as on a typewriter. */
+  readonly shiftedCapitals?: boolean;
+}
 
 /** Printable characters: the key that types each, and whether it is shifted. */
-const CHAR_CHORDS: Record<string, Chord> = {
+const CHAR_CHORDS: Record<string, CbmChord> = {
   '1': { key: '1' }, '2': { key: '2' }, '3': { key: '3' }, '4': { key: '4' }, '5': { key: '5' },
   '6': { key: '6' }, '7': { key: '7' }, '8': { key: '8' }, '9': { key: '9' }, '0': { key: '0' },
   '!': { key: '1', shift: true }, '"': { key: '2', shift: true }, '#': { key: '3', shift: true },
@@ -36,7 +47,7 @@ const CHAR_CHORDS: Record<string, Chord> = {
 
 /** Keys that do not type a character, by host key code. A `shift` entry is
  *  the Commodore's shifted half of a two-way key (cursor up/left, F2/F4/F6/F8). */
-const CODE_KEYS: Record<string, Chord> = {
+const CODE_KEYS: Record<string, CbmChord> = {
   Enter: { key: 'return' }, NumpadEnter: { key: 'return' },
   Backspace: { key: 'del' }, Delete: { key: 'del' }, Insert: { key: 'del', shift: true },
   Home: { key: 'home' }, End: { key: 'home', shift: true },
@@ -49,6 +60,8 @@ const CODE_KEYS: Record<string, Chord> = {
   AltLeft: { key: 'cbm' }, MetaLeft: { key: 'cbm' },
   Backquote: { key: 'arrow-left' },
 };
+
+const BREADBIN_HOST_KEYS: CbmHostKeys = { chars: CHAR_CHORDS, codes: CODE_KEYS };
 
 /** The host key that presses RESTORE (an NMI, not a matrix key). */
 const RESTORE_CODE = 'PageUp';
@@ -77,10 +90,12 @@ export class CbmKeyboard {
 
   /** `matrix[column][row]` names the key on each crossing. `aliases` names
    *  further keys that share an existing cell (a cap whose other half is a
-   *  shifted key prints two legends). */
+   *  shifted key prints two legends). `host` maps the host's keys, for a
+   *  keyboard with other keys than the breadbin's. */
   constructor(
     readonly matrix: readonly (readonly string[])[],
     aliases: Readonly<Record<string, string>> = {},
+    private readonly host: CbmHostKeys = BREADBIN_HOST_KEYS,
   ) {
     this.holds = new Uint8Array(matrix.length * 8);
     this.columns = new Uint8Array(matrix.length);
@@ -165,7 +180,7 @@ export class CbmKeyboard {
   private cellsFor(event: HostKeyEvent): number[] | null {
     const ch = event.key;
     if (ch.length === 1) {
-      const chord = CHAR_CHORDS[ch];
+      const chord = this.host.chars[ch];
       if (chord) {
         const cells = [this.keyCell(chord.key)];
         if (chord.shift) cells.push(this.keyCell('lshift'));
@@ -174,12 +189,15 @@ export class CbmKeyboard {
       // Letters: a Commodore types capitals unshifted (in its power-on
       // character set), so a host capital is the plain key and a shifted
       // letter is a graphics character there. Typed text arrives as the host typed it.
-      if (/^[a-zA-Z]$/.test(ch)) return [this.keyCell(ch.toLowerCase())];
+      if (/^[a-zA-Z]$/.test(ch)) {
+        const cell = this.keyCell(ch.toLowerCase());
+        return this.host.shiftedCapitals && ch < 'a' ? [cell, this.keyCell('lshift')] : [cell];
+      }
     }
     // Typed characters carry their own SHIFT (above), so the host SHIFT has no
     // cell of its own — it would turn a host-shifted `:` into a `[`.
     // It is passed on to the keys that do not type (SHIFT+RETURN, SHIFT+HOME).
-    const code = CODE_KEYS[event.code];
+    const code = this.host.codes[event.code];
     if (!code) return null;
     const cells = [this.keyCell(code.key)];
     if (code.shift || event.shift) cells.push(this.keyCell('lshift'));

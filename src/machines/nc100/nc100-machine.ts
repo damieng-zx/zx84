@@ -1,5 +1,5 @@
 /**
- * Nc100Machine — the Amstrad NC100 Notepad and NC200 Notebook motherboards.
+ * Nc100Machine — the Amstrad NC100 and NC150 Notepad and NC200 Notebook motherboards.
  *
  * A Z80 at 4.606MHz behind a gate array that pages 256K of ROM, 64K of
  * battery-backed RAM and a PCMCIA memory card through four 16K windows (see
@@ -51,13 +51,14 @@ import {
   NC100_CARD_MAX, NC100_CPU_CLOCK, NC100_LCD_WIDTH, NC100_PAGE_SIZE, NC100_TSTATES_PER_FRAME,
   PORT_KEYBOARD,
 } from './constants.ts';
+import { ENGLISH_NC150_SIZE, englishNc150 } from './english-nc150.ts';
 import { ncBoard, type NcBoard } from './board.ts';
 import {
   CLOCK_CATCH_UP_LIMIT, NV_FLUSH_FRAMES, NV_FLUSH_FRAMES_BUSY, nvChecksum, nvKeys, type NvKeys,
 } from './nonvolatile.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 import { StateReader, StateWriter, crc32 } from '@/machines/shared/state-io.ts';
-import type { Nc100Model } from './models.ts';
+import { ncLanguage, type Nc100Model, type NcLanguage } from './models.ts';
 import { Nc100Memory } from './nc100-memory.ts';
 import { Nc100Keyboard, ncKeys } from './nc100-keyboard.ts';
 import { Nc100Video } from './nc100-video.ts';
@@ -138,14 +139,18 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   /** The ROM's fonts, indexed on first use; null when it has none we know. */
   private font: Nc100Font | null | undefined;
 
-  constructor(model: Nc100Model, display: IScreenRenderer | null = null) {
+  constructor(
+    model: Nc100Model, display: IScreenRenderer | null = null,
+    /** The firmware's and the keyboard's. */
+    readonly language: NcLanguage = ncLanguage(model),
+  ) {
     super();
     this.model = model;
     this.board = ncBoard(model);
-    this.nv = nvKeys(model);
+    this.nv = nvKeys(model, language);
     this.display = display;
     this.memory = new Nc100Memory(this.board.romSize, this.board.ramSize);
-    this.keyboard = new Nc100Keyboard(ncKeys(model));
+    this.keyboard = new Nc100Keyboard(ncKeys(model), language);
     this.video = new Nc100Video(this.board);
     this.clockChip = this.board.clock === 'mc146818' ? this.cmos : this.rtc;
     this.fdc.connected[1] = false;
@@ -176,7 +181,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
 
   // ── Machine SPI ────────────────────────────────────────────────────────
 
-  get descriptor(): MachineDescriptor { return nc100Descriptor(this.model); }
+  get descriptor(): MachineDescriptor { return nc100Descriptor(this.model, this.language === 'en' ? 'uk' : this.language); }
   get pixels(): Uint8Array { return this._pixels; }
   get frameWidth(): number { return NC100_LCD_WIDTH; }
   get frameHeight(): number { return this.board.lcdLines; }
@@ -189,8 +194,14 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   }
   setBorderSize(_mode: BorderMode): void { /* the LCD has no border */ }
 
-  /** Install the system ROM (256K, or 512K on the NC200; a smaller image repeats to fill it). */
+  /** Install the system ROM (256K, or 512K on the NC150 and NC200; a smaller
+   *  image repeats to fill it), or the ROMs an English NC150 is made from. */
   loadROM(data: Uint8Array): void {
+    if (this.model === 'nc150' && data.length === ENGLISH_NC150_SIZE) {
+      const { rom, unexpected } = englishNc150(data);
+      if (unexpected) this.host?.setStatus(`No English NC150: ${unexpected} is not the expected ROM`);
+      data = rom;
+    }
     this.memory.loadRom(data);
     this.font = undefined;
   }

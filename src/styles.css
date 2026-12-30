@@ -6308,6 +6308,28 @@ input[type="range"]::-moz-range-thumb {
 .nc100-key__art--left,
 .nc100-key__art--right { right: calc(var(--nc-u) * 1); bottom: calc(var(--nc-u) * -1); }
 
+/* The NC150: the NC100's case with bluer plastic, legends in Helvetica, a third
+ * one at the top right for Symbol, and a white key for the spreadsheet. */
+.nc100-key__symbol {
+  position: absolute;
+  top: calc(var(--nc-u) * 3.5);
+  right: calc(var(--nc-u) * 3.4);
+  line-height: 1;
+  font-size: calc(var(--nc-u) * 11.5);
+  -webkit-text-stroke: calc(var(--nc-u) * 0.4) currentColor;
+  pointer-events: none;
+}
+.nc150-keyboard::before { background: linear-gradient(180deg, #505863 0%, #474e58 26%, #3a404a 31%, #434a54 34%, #3c424c 100%); }
+.nc150-keyboard .nc100-key { --cap: #4a4d57; --side: #30333c; font-family: Helvetica, Arial, sans-serif; }
+.nc150-keyboard .nc100-key--yellow { --cap: #ecd704; --side: #baa501; color: #4d4a17; }
+.nc150-keyboard .nc100-key--red { --cap: #e4283f; --side: #b21d34; color: #6b1420; }
+.nc150-keyboard .nc100-key--green { --cap: #86c84d; --side: #689841; color: #26381c; }
+.nc150-keyboard .nc100-key--blue { --cap: #3f98c8; --side: #2e769a; color: #1b3f56; }
+.nc150-keyboard .nc100-key--white { --cap: #d8cfc0; --side: #b0a898; color: #3b444f; }
+.nc150-keyboard .nc100-key--narrow .nc100-key__legends { font-family: 'Arial Narrow', 'Helvetica Neue Condensed', Helvetica, Arial, sans-serif; letter-spacing: -0.02em; font-size: calc(var(--nc-u) * 6); }
+.nc100-key__art--lock { left: calc(var(--nc-u) * 1.5); top: calc(var(--nc-u) * 2.5); }
+.nc100-key__art--key { left: calc(var(--nc-u) * 7); top: calc(var(--nc-u) * -2.5); }
+
 /* The NC200: a darker case and caps, the arrows centred under their words, and
  * a white key for the spreadsheet. */
 .nc200-keyboard { --case-well: #0b0c0f; }
@@ -6318,12 +6340,12 @@ input[type="range"]::-moz-range-thumb {
 .nc200-keyboard .nc100-key--green { --cap: #7fd44a; --side: #5fb82f; color: #24401a; }
 .nc200-keyboard .nc100-key--blue { --cap: #35b4ec; --side: #1a94cf; color: #123f59; }
 .nc200-keyboard .nc100-key--white { --cap: #e4e2dc; --side: #c4c1b9; color: #3d3b38; }
-.nc200-keyboard :is(.nc100-key--red, .nc100-key--green, .nc100-key--blue, .nc100-key--white) .nc100-key__legends {
+:is(.nc150-keyboard, .nc200-keyboard) :is(.nc100-key--red, .nc100-key--green, .nc100-key--blue, .nc100-key--white) .nc100-key__legends {
   left: 0;
   right: 0;
   align-items: center;
 }
-.nc200-keyboard :is(.nc100-key__art--up, .nc100-key__art--down, .nc100-key__art--left, .nc100-key__art--right) {
+:is(.nc150-keyboard, .nc200-keyboard) :is(.nc100-key__art--up, .nc100-key__art--down, .nc100-key__art--left, .nc100-key__art--right) {
   left: calc(50% - var(--nc-u) * 10);
   right: auto;
   bottom: calc(var(--nc-u) * 2);
@@ -6854,6 +6876,99 @@ input[type="range"]::-moz-range-thumb {
 .c128-key__graphics { color: #7d8284; }
 .c128-key--grey .c128-key__line { font-size: calc(var(--c128-u) * 5.8); letter-spacing: 0; }
 .c128-key--grey.c128-key--stack .c128-key__legend { padding-left: calc(var(--c128-u) * 2); }
+
+/* ── Commodore PET keyboards ─────────────────────────────────────────── */
+.pet-keyboard {
+  --pet-u: var(--keyboard-scene-px);
+  --case-lip-lit: rgba(255,255,255,0.75);
+  --case-lip-shade: rgba(0,0,0,0.4);
+  --case-well: #141312;
+  position: relative;
+  font-family: var(--font-keycap-wide);
+}
+.pet-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #a5a08f;
+  border-radius: calc(var(--pet-u) * 5);
+  background: linear-gradient(180deg, #eceade 0%, #dcd9ca 100%);
+  box-shadow:
+    inset 0 calc(var(--pet-u) * 2) calc(var(--pet-u) * 4) rgba(255,255,255,0.5),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+.pet-plate { display: block; width: 100%; height: 100%; color: #dcdddd; fill: currentColor; }
+.pet-plate__back { fill: #171615; stroke: #050505; }
+.pet-plate--blue .pet-plate__back { fill: #23307f; stroke: #151d52; }
+.pet-plate__name { font: 900 23px Helvetica, Arial, sans-serif; }
+.pet-plate__line { font: 700 8.6px Helvetica, Arial, sans-serif; }
+.pet-plate__kind { font: 400 13px Helvetica, Arial, sans-serif; }
+
+/* The full-size caps: legends moulded in gold, graphics printed white. */
+.pet-key { --cap: #2b2928; color: #dcc47a; }
+.pet-keyboard--business .pet-key { color: #dcd8b6; }
+.pet-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+}
+.pet-key :is(.pet-key__main, .pet-key__shift) { -webkit-text-stroke: calc(var(--pet-u) * 0.35) currentColor; }
+.pet-key__main { font-size: calc(var(--pet-u) * 15); }
+.pet-key--shifted :is(.pet-key__main, .pet-key__shift) { font-size: calc(var(--pet-u) * 11.5); line-height: 1.02; }
+.pet-key--word :is(.pet-key__main, .pet-key__shift) { font-size: calc(var(--pet-u) * 8); letter-spacing: 0.03em; line-height: 1.2; }
+.pet-key__crsr { font-size: calc(var(--pet-u) * 6.6); }
+.pet-key--long .pet-key__main { font-family: var(--font-keycap-narrow); }
+.pet-key--crsr :is(.pet-key__main, .pet-key__shift) { font: 400 calc(var(--pet-u) * 10)/0.86 'Segoe UI Symbol', 'Apple Symbols', sans-serif; }
+.pet-key__graphic,
+.pet-key__pi {
+  position: absolute;
+  top: calc(100% + var(--pet-u) * 1.4);
+  left: 50%;
+  width: calc(var(--pet-u) * 9);
+  height: calc(var(--pet-u) * 9);
+  transform: translateX(-50%);
+  color: #e6e6e8;
+  pointer-events: none;
+}
+.pet-key__pi { font: 700 calc(var(--pet-u) * 13)/0.62 Georgia, 'Times New Roman', serif; text-align: center; }
+
+/* The 2001's: cream caps, each with a coloured plate, in two black frames. */
+.pet-frame {
+  border-radius: calc(var(--pet-u) * 2);
+  background: #1b1c1f;
+  box-shadow:
+    inset 0 0 0 calc(var(--pet-u) * 1.2) #33353a,
+    0 calc(var(--pet-u) * 1) calc(var(--pet-u) * 1.5) rgba(0,0,0,0.35);
+}
+.pet-keyboard--small {
+  & .pet-key { --cap: #efe9d6; color: #17171a; }
+  & .pet-key__legend {
+    inset: calc(var(--pet-u) * 3) calc(var(--pet-u) * 3.5);
+    gap: calc(var(--pet-u) * 2);
+    border-radius: calc(var(--pet-u) * 3.5);
+    background: #cfd0dc;
+    box-shadow: inset 0 0 0 calc(var(--pet-u) * 0.5) rgba(0,0,0,0.16);
+  }
+  & .pet-key--sign .pet-key__legend { background: #bcc6dc; }
+  & .pet-key--digit .pet-key__legend { background: #e6dfc9; }
+  & .pet-key--red .pet-key__legend { background: #b8312f; color: #fff; }
+  & .pet-key--blue .pet-key__legend { background: #1f7fbd; color: #fff; }
+  & .pet-key__main { font-size: calc(var(--pet-u) * 12.5); }
+  & :is(.pet-key__graphic, .pet-key__pi) { position: static; transform: none; color: inherit; }
+  & .pet-key--word .pet-key__legend,
+  & .pet-key--crsr .pet-key__legend { gap: 0; }
+  & .pet-key--word :is(.pet-key__main, .pet-key__shift) { font-size: calc(var(--pet-u) * 7); letter-spacing: 0; line-height: 1.25; }
+  & .pet-key--upright .pet-key__main { width: 1em; font-size: calc(var(--pet-u) * 8.4); line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+}
+.pet-keyboard--small .pet-key__crsr { font: 400 calc(var(--pet-u) * 8.4)/1 var(--font-keycap); }
+.pet-keyboard--small .pet-key--crsr :is(.pet-key__main, .pet-key__shift) { font-size: calc(var(--pet-u) * 9.5); line-height: 0.95; }
+.pet-keyboard--small .pet-key--word .pet-key__main { font-family: var(--font-keycap); }
+.pet-keyboard--small .pet-key--word .pet-key__shift { font-family: var(--font-keycap); }
 
 /* ── Commodore 64 keyboard ───────────────────────────────────────────── */
 .c64-keyboard {

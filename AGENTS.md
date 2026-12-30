@@ -38,8 +38,9 @@ depcheck`, zero exceptions).
   stamps) from the machine's `cpu`, so a machine supplies only its frame loop,
   port decode and bus hooks.
 - `src/machines/shared/cbm/` — what the Commodore 8-bits share. `cbm-machine.ts`
-  is the base of all four machines (the Datasette, the serial bus and its drives,
-  program loading, turbo, frame end); `vic-ii-machine.ts` adds the board the C64
+  is the base of all five machines (the Datasette, the disk drives, program
+  loading, turbo, frame end); `drive-bus.ts` keeps the drives whatever bus they
+  are on, the serial bus in `serial-bus.ts` or the PET's IEEE-488; `vic-ii-machine.ts` adds the board the C64
   and C128 have in common (VIC-II, SID, both CIAs, their frame loop). The media,
   input, ROM and frame-probe services are here too, and a machine passes in its
   own formats and ports. Each machine keeps its own CPU bus hooks and port decode.

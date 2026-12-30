@@ -3,7 +3,7 @@
  * devices 8 to 11 (ids a to d), each a 1541 (`.d64` and `.g64` disks, given
  * back in the format they came in), a 1571 (those and `.d71`) or a 1581
  * (`.d81`); on a Plus/4 or C16, devices 8 and 9 can be a 1551 (the 1541's
- * disks). The Drives pane's
+ * disks), and on a PET each is a 2031 (the same). The Drives pane's
  * "..." menu adds and removes drives and picks each one's model. A drive of a
  * model already fitted copies that drive's DOS ROM, so adding it is instant;
  * a model not yet fitted needs its ROM, so the machine is rebuilt to fetch it.
@@ -13,14 +13,14 @@ import { baseName } from '@/machines/shared/disk-save.ts';
 import type { DiskService, DriveDescriptor, DriveMedia, MachineHost } from '@/machines/machine.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { CBM_MAX_DRIVES, isCbmDriveModel } from './drive/drive-unit.ts';
-import type { CbmSerialBus } from './serial-bus.ts';
+import type { CbmDriveBus } from './drive-bus.ts';
 
 export const CBM_DRIVE_IDS = 'abcd';
 
 export class CbmDiskService implements DiskService {
   /** `host` reaches the shell, to rebuild the machine when a drive model
    *  needs a DOS ROM no fitted drive has. */
-  constructor(private readonly m: CbmSerialBus, private readonly host: () => MachineHost | null) {}
+  constructor(private readonly m: CbmDriveBus, private readonly host: () => MachineHost | null) {}
 
   /** A drive's place on the bus from its pane id, or -1. */
   private indexOf(id: string): number {
@@ -76,8 +76,8 @@ export class CbmDiskService implements DiskService {
     const m = this.m;
     if (m.driveModels.length >= CBM_MAX_DRIVES) return false;
     const at = m.insertPlace(Math.min(Math.max(after, -1), m.driveModels.length - 1) + 1);
-    let model = m.driveModels[at - 1] ?? m.driveModels[0] ?? '1541';
-    if (!m.canFit(model, at)) model = m.driveModels.find(other => m.canFit(other, at)) ?? '1541';
+    let model = m.driveModels[at - 1] ?? m.driveModels[0] ?? m.defaultModel;
+    if (!m.canFit(model, at)) model = m.driveModels.find(other => m.canFit(other, at)) ?? m.defaultModel;
     if (m.drives.length === 0) {
       m.driveModels = [...m.driveModels.slice(0, at), model, ...m.driveModels.slice(at)];
       return true;

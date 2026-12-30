@@ -1,6 +1,6 @@
 /**
- * The parts of a Commodore's services that are about its serial-bus disk
- * drives, shared by the C64 and the VIC-20: which drive a dropped disk goes
+ * The parts of a Commodore's services that are about its disk drives, shared
+ * by all of them: which drive a dropped disk goes
  * in, the DOS ROM sockets on the ROM pane, the drive LEDs and floppy sound in
  * the frame probe, and the drives' sections of the debugger's chip dump.
  */
@@ -10,7 +10,7 @@ import type { ChipSection } from '@/debug/chip-state.ts';
 import { hex8, hex16 } from '@/utils/hex.ts';
 import type { CbmDiskService } from './disk-service.ts';
 import { CBM_DRIVE_MODELS, reads1541DisksOnly, type CbmDriveModel, type CbmDriveUnit } from './drive/drive-unit.ts';
-import type { CbmSerialBus } from './serial-bus.ts';
+import type { CbmDriveBus } from './drive-bus.ts';
 
 /** The disk images a Commodore drive reads. */
 export const CBM_DISK_PATTERN = /\.(d64|g64|g41|d71|d81)$/i;
@@ -36,13 +36,16 @@ export const CBM_DISK_TYPES: readonly MediaTypeDescriptor[] = [
  * the drive noticing a change.
  */
 export function mountCbmDisk(
-  bus: CbmSerialBus, disks: CbmDiskService,
+  bus: CbmDriveBus, disks: CbmDiskService,
   data: Uint8Array, name: string, target: string | undefined, refreshResumed: boolean,
 ): MountResult {
-  // The model a disk is made for; a 1541-II, a 1571 and a 1551 also read the 1541's.
+  // The model a disk is made for; a 1541-II, a 1571, a 1551 and a 2031 also read the 1541's.
   const wants: CbmDriveModel = /\.d81$/i.test(name) ? '1581' : /\.d71$/i.test(name) ? '1571' : '1541';
   const reads = (model: CbmDriveModel): boolean => (wants === '1541' ? model !== '1581' : model === wants);
   const drives = bus.drives;
+  if (wants !== '1541' && !bus.canFit(wants, 0)) {
+    return { ok: false, message: `${name} is a ${wants} disk, and no drive this machine can have reads it (a ${bus.defaultModel} reads .d64 and .g64)` };
+  }
   const named = /^(?:unit:)?([0-3a-d])$/.exec(target ?? '');
   const asked = named ? (/\d/.test(named[1]) ? Number(named[1]) : 'abcd'.indexOf(named[1])) : -1;
   let at = asked >= 0 && asked < drives.length ? asked : -1;
@@ -75,7 +78,7 @@ export function mountCbmDisk(
 /** The DOS ROMs as ROM-pane sockets of their own, one per drive model fitted
  *  (the drives of a model share it). The index is the model's, so a stored
  *  override stays with its model whichever drives are fitted. */
-export function cbmDriveRomSlots(bus: CbmSerialBus): SidewaysRomSlot[] {
+export function cbmDriveRomSlots(bus: CbmDriveBus): SidewaysRomSlot[] {
   const out: SidewaysRomSlot[] = [];
   CBM_DRIVE_MODELS.forEach((model, index) => {
     const drive = bus.drives.find(d => d.model === model);
@@ -92,7 +95,7 @@ export function cbmDriveRomSlots(bus: CbmSerialBus): SidewaysRomSlot[] {
 }
 
 /** Put a DOS ROM in the drives of the model at socket `index`. */
-export function installCbmDriveRom(bus: CbmSerialBus, index: number, data: Uint8Array): void {
+export function installCbmDriveRom(bus: CbmDriveBus, index: number, data: Uint8Array): void {
   const model = CBM_DRIVE_MODELS[index];
   if (model) bus.installDriveRom(model, data);
 }
@@ -145,7 +148,7 @@ function dumpDrive(d: CbmDriveUnit, index: number): string {
 export function cbmDriveChips(drives: readonly CbmDriveUnit[]): ChipSection[] {
   return drives.map((d, i) => ({
     name: i === 0 ? 'drive' : `drive${8 + i}`,
-    description: `The disk drive at device ${8 + i}: its 6502, head, motor and LED, and its own chips (a 1541 has two 6522 VIAs; a 1571 adds a 6526 and a WD1770, a second head and a 2 MHz mode; a 1581 has a 6526 and a WD1770; a 1551 has a 6523 and another in its plug)`,
+    description: `The disk drive at device ${8 + i}: its 6502, head, motor and LED, and its own chips (a 1541 has two 6522 VIAs; a 1571 adds a 6526 and a WD1770, a second head and a 2 MHz mode; a 1581 has a 6526 and a WD1770; a 1551 has a 6523 and another in its plug; a 2031 has two 6522 VIAs)`,
     dump: () => dumpDrive(d, i),
   }));
 }

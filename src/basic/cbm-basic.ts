@@ -76,7 +76,7 @@ const hexByte = (b: number): string => `{$${b.toString(16).padStart(2, '0')}}`;
 /** A character of a quoted string or REM, as text. */
 export function petscii(b: number, names: ControlNames): string {
   if (b >= 0x20 && b <= 0x5B) return String.fromCharCode(b);
-  if (b === 0x5C) return '£';
+  if (b === 0x5C) return names[b] ?? '£';      // the PET has a backslash there
   if (b === 0x5D) return ']';
   if (b === 0x5E) return '↑';
   if (b === 0x5F) return '←';

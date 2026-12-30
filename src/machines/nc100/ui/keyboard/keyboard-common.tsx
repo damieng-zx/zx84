@@ -1,5 +1,5 @@
 /**
- * NC100 and NC200 on-screen keyboard interaction and live highlighting.
+ * NC100, NC150 and NC200 on-screen keyboard interaction and live highlighting.
  *
  * A pointer has one finger, and the Notepad's menus ask for two keys at once
  * ("press YELLOW & RED"). So Function, Control, Symbol and the Shifts latch: one
