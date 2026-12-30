@@ -12,6 +12,9 @@
  * seen, slightly corrupted on the real machine. The 8255's control port always
  * reads FF. A read that reaches nothing returns the byte left on the data bus.
  *
+ * With all three high none of them answers, which is where the SF-7000 has its
+ * ports (sf7000.ts).
+ *
  * SG-1000: a decoder on A7 and A6 gives each device a quarter of the space:
  *
  *   40-7F    SN76489AN, write only
@@ -112,12 +115,15 @@ export function wireSg1000PortIO(m: Sg1000Machine): void {
     if ((low & 0x20) === 0) m.ppi.write(low & 3, val);
     if ((low & 0x40) === 0) writeVdp(low, val);
     if ((low & 0x80) === 0) writePsg(val);
+    if (low >= 0xE0 && m.sf7000.fitted) m.sf7000.write(low, val);
   }
 
   function readSc3000(low: number): number {
     const video = (low & 0x40) === 0 ? readVdp(low) : -1;
     if ((low & 0x20) === 0) return readPpi(low & 3);
-    return video >= 0 ? video : busByte(low);
+    if (video >= 0) return video;
+    const disk = low >= 0xE0 && m.sf7000.fitted ? m.sf7000.read(low) : -1;
+    return disk >= 0 ? disk : busByte(low);
   }
 
   function readPpi(reg: number): number {

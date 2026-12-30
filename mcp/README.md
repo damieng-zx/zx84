@@ -174,6 +174,12 @@ These use the active +3 or CPC uPD765A where fitted.
 | --- | --- | --- |
 | `msxdisk` | `action`: `on`, `off`, `status` | Fit or remove the floppy disk interface (WD2793 + Disk BASIC ROM in slot 3, drives A:/B:). Fitting loads the ROM from the cache/CDN and resets so the BIOS finds it. |
 
+### Sega SC-3000 Peripherals
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `sf7000` | `action`: `on`, `off`, `status` | Fit or remove the SF-7000 (uPD765A, one 3" drive and 64K of RAM) in the cartridge slot. Fitting loads its ROM from the cache/CDN and resets, so it starts from the disk mounted with `load`; removing puts BASIC back. |
+
 ### Commodore 64 Peripherals
 
 | Tool | Parameters | Description |

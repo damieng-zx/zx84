@@ -75,6 +75,21 @@ describe('i8255', () => {
     expect(c).toHaveBeenLastCalledWith(0x02, 0xFF);
   });
 
+  it('clears every output latch when the mode is set', () => {
+    // Intel 8255A: "all of the output registers ... will be reset whenever the
+    // mode is changed". A bit set/reset is not a mode change.
+    const ppi = new I8255();
+    ppi.write(3, 0x80);
+    ppi.write(0, 0xAA);
+    ppi.write(1, 0x55);
+    ppi.write(2, 0x40);
+    ppi.write(3, 0x03);               // set C1
+    expect(ppi.read(2)).toBe(0x42);
+    expect(ppi.read(0)).toBe(0xAA);
+    ppi.write(3, 0x80);
+    expect([ppi.read(0), ppi.read(1), ppi.read(2)]).toEqual([0, 0, 0]);
+  });
+
   it('saves and restores its registers', () => {
     const ppi = new I8255();
     ppi.write(3, 0x8A);

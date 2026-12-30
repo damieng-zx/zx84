@@ -9,6 +9,7 @@
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { cHex as hx } from '@/debug/chips/format.ts';
 import { sn76489Lines } from '@/debug/chips/sn76489.ts';
+import { upd765Lines } from '@/debug/chips/upd765a.ts';
 import { tmsLines } from '@/debug/chips/tms9918a.ts';
 import { sgBoard } from './cartridge.ts';
 import { isSc3000 } from './models.ts';
@@ -51,6 +52,15 @@ function dumpCartridge(m: Sg1000Machine): string {
   ].join('\n');
 }
 
+function dumpSf7000(m: Sg1000Machine): string {
+  const { ppi, romPaged, motorOn } = m.sf7000;
+  const c = ppi.driven(2);
+  return [
+    `0x0000-0x3FFF reads ${romPaged ? 'the start-up ROM' : 'RAM'}`,
+    `port C ${hx(c)}, driven ${hx(ppi.direction(2))}  motor ${motorOn ? 'on' : 'off'}, terminal count ${c >> 2 & 1}, controller reset ${c >> 3 & 1}`,
+  ].join('\n');
+}
+
 export function sg1000Chips(m: Sg1000Machine): ChipSection[] {
   const chips: ChipSection[] = [
     { name: 'vdp', description: 'The TMS9918A family VDP (0xBE data, 0xBF control): mode, tables, colours, status and sprites', dump: () => tmsLines(m.vdp, hx).join('\n') },
@@ -60,6 +70,12 @@ export function sg1000Chips(m: Sg1000Machine): ChipSection[] {
     chips.push({ name: 'ppi', description: 'The 8255 (0xDC-0xDF): keyboard row, cassette and printer lines', dump: () => dumpPpi(m) });
   }
   chips.push({ name: 'joysticks', description: 'The two joysticks', dump: () => dumpJoysticks(m) });
+  if (m.sf7000.fitted) {
+    chips.push(
+      { name: 'sf7000', description: 'The SF-7000 (0xE4-0xE7): its ROM, motor and disk controller lines', dump: () => dumpSf7000(m) },
+      { name: 'fdc', description: 'The SF-7000\'s uPD765A (0xE0, 0xE1) and the head and disk in its drive', dump: () => upd765Lines(m.sf7000.fdc, hx, ['A']).join('\n') },
+    );
+  }
   if (m.memory.cartridgeRom) {
     chips.push({ name: 'cart', description: 'The cartridge: its ROM and any RAM on its board', dump: () => dumpCartridge(m) });
   }

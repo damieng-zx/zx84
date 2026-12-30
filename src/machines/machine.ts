@@ -602,8 +602,10 @@ export interface MachineUiCapabilities {
    * A key is a boolean setting (on = fitted), or an object naming the values
    * that mean "fitted" where the control is a choice rather than a switch: the
    * BBC's disc interface is `'none' | 'acorn' | '1770'`, so `'acorn'` and
-   * `'1770'` both count. A key the view does not know, or a value outside the
-   * list, means fitted — a gate that cannot be read must not hide hardware.
+   * `'1770'` both count. A switch that takes hardware away names `'false'`: the
+   * SF-7000 occupies the SC-3000's cartridge slot. A key the view does not know,
+   * or a value outside the list, means fitted — a gate that cannot be read must
+   * not hide hardware.
    */
   readonly requires?: {
     readonly builtinDisk?: CapabilityGate;

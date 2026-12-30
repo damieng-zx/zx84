@@ -103,7 +103,9 @@ describe('shell/settings — every key a machine reads is a real setting', () =>
         // never opens, which silently hides the hardware for ever. The choices
         // are declared by the machine's own Hardware-pane control, so the gate
         // is checked against the same list the pane offers.
-        const offered = CHOICES[key];
+        // A switch offers on and off.
+        const offered = CHOICES[key]
+          ?? (typeof buildSettingsView().get<unknown>(key, null) === 'boolean' ? ['true', 'false'] : undefined);
         expect(offered, `requires gates ${key} on specific values but no choice list is known`)
           .toBeDefined();
         for (const value of gate.when) {
