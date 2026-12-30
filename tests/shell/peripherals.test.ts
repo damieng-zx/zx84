@@ -9,10 +9,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { PeripheralInfo } from '@/machines/machine.ts';
+import type { LightSensorTypeInfo, PeripheralInfo } from '@/machines/machine.ts';
 import { registry } from '@/machines/registry.ts';
 import { SETTINGS, type SettingDef } from '@/store/settings.ts';
-import { isFittedValue, peripheralWrites } from '@/shell/peripheral-rules.ts';
+import { chosen, isFittedValue, lightSensorAddOns, peripheralWrites } from '@/shell/peripheral-rules.ts';
 
 const catalogue = SETTINGS as Record<string, SettingDef>;
 
@@ -63,10 +63,44 @@ describe('peripheral fitting rules', () => {
   });
 });
 
-/** Every model's add-on list, labelled by model. */
+describe('the light gun and pen row', () => {
+  const type = (id: string, kind: 'gun' | 'pen'): LightSensorTypeInfo =>
+    ({ id, kind, label: id.toUpperCase(), title: `${id} title.`, hint: `${id} hint.` });
+
+  it('is not there on a machine that takes neither', () => {
+    expect(lightSensorAddOns()).toEqual([]);
+    expect(lightSensorAddOns([])).toEqual([]);
+  });
+
+  it('offers None and then each gun and pen, with how to use it', () => {
+    const [row] = lightSensorAddOns([type('a', 'gun'), type('b', 'pen')]);
+    expect(row.choices).toEqual([
+      { value: 'none', label: 'None' },
+      { value: 'a', label: 'A', title: 'a title. a hint.' },
+      { value: 'b', label: 'B', title: 'b title. b hint.' },
+    ]);
+  });
+
+  it('is named after what the machine takes', () => {
+    const label = (...types: LightSensorTypeInfo[]) => lightSensorAddOns(types)[0].label;
+    expect(label(type('a', 'gun'))).toBe('Light gun');
+    expect(label(type('b', 'pen'))).toBe('Light pen');
+    expect(label(type('b', 'pen'), type('a', 'gun'))).toBe('Light gun / pen');
+  });
+
+  it('shows None when the saved one has no socket on this model', () => {
+    const [row] = lightSensorAddOns([type('a', 'gun')]);
+    expect(chosen(row, 'a')?.value).toBe('a');
+    expect(chosen(row, 'magnum-aux')?.value).toBe('none');
+  });
+});
+
+/** Every row the pane draws, labelled by model. */
 const lists: [string, readonly PeripheralInfo[]][] = registry.flatMap(entry =>
-  entry.models.map((model): [string, readonly PeripheralInfo[]] =>
-    [model, entry.descriptor(model).ui.peripherals ?? []]));
+  entry.models.map((model): [string, readonly PeripheralInfo[]] => {
+    const { peripherals, lightSensorTypes } = entry.descriptor(model).ui;
+    return [model, [...(peripherals ?? []), ...lightSensorAddOns(lightSensorTypes)]];
+  }));
 
 describe('every model’s add-on list', () => {
   it('gives each add-on a unique id', () => {

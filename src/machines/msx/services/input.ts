@@ -5,7 +5,7 @@
  * Atari-style joystick ports.
  */
 
-import type { HostKeyEvent, InputService, JoystickInput, MouseSink } from '@/machines/machine.ts';
+import type { HostKeyEvent, InputService, JoystickInput, LightSensorInput, MouseSink } from '@/machines/machine.ts';
 import type { MsxMachine } from '@/machines/msx/msx-machine.ts';
 
 export class MsxInputService implements InputService {
@@ -14,6 +14,11 @@ export class MsxInputService implements InputService {
   /** Atari-style joystick ports (two players). */
   readonly joystick: JoystickInput = {
     press: (dir, pressed, _mode, player) => this.m.joystick.set(dir, pressed, player),
+  };
+
+  readonly lightSensor: LightSensorInput = {
+    aim: (point) => this.m.gunstick.aim(point),
+    trigger: (pulled) => this.m.gunstick.setTrigger(pulled),
   };
 
   keyDown(e: HostKeyEvent): boolean {

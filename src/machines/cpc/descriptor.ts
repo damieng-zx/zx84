@@ -9,6 +9,7 @@ import type { MachineModel } from '@/models.ts';
 import type { CpcModel } from './models.ts';
 import { cpcHasDisk, cpcHasTape, cpcIsPlusClass } from './models.ts';
 import { CpcMachine } from './cpc-machine.ts';
+import { gunstickType } from '@/machines/shared/gunstick.ts';
 import { cpcAddOns } from './add-ons.ts';
 import { CPC_SCREEN_WIDTH, CPC_SCREEN_HEIGHT, CPC_BORDER_LEFT, CPC_BORDER_TOP } from './constants.ts';
 
@@ -47,6 +48,7 @@ function cpcUi(model: MachineModel): MachineUiCapabilities {
       { id: 'kempston', label: 'Kempston' },
       { id: 'amx', label: 'AMX' },
     ],
+    lightSensorTypes: [gunstickType('the joystick socket')],
     cartridge: cpcIsPlusClass(model),
     systemRomSlot: !cpcIsPlusClass(model),
     systemRomLabel: 'ROM',

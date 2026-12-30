@@ -59,6 +59,7 @@ export class VectrexMemory implements IMachineMemory {
   writeByte(addr: number, val: number): void {
     addr &= 0xFFFF;
     val &= 0xFF;
+    if (addr < 0xC000) { this.cart.write(addr, val); return; }
     if (addr < 0xC800 || addr >= VECTREX_ROM_BASE) return;
     if (addr < 0xD000) { this.ram[addr & 0x3FF] = val; return; }
     if (addr >= 0xD800) this.ram[addr & 0x3FF] = val;

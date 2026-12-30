@@ -6,6 +6,7 @@
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import { V9938_WIDTH } from '@/cores/v9938.ts';
+import { gunstickType } from '@/machines/shared/gunstick.ts';
 import { MSX_COLOR_MAP_CHOICE } from '@/machines/shared/msx-color-map.ts';
 import type { MachineModel } from '@/models.ts';
 import { isMsxModel, type MsxModel } from './models.ts';
@@ -30,6 +31,7 @@ const COMMON_UI: Omit<MachineUiCapabilities, 'colorMapChoice' | 'memoryRegions' 
   joystick: true,
   fixedJoystick: true,
   mouseTypes: [],
+  lightSensorTypes: [gunstickType('joystick port 1')],
   cartridge: true,
   systemRomLabel: 'System ROM',
   romPages: 0,

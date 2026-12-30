@@ -13,6 +13,7 @@
 
 import type { CpcAmxMouse } from '@/machines/cpc/peripherals/cpc-amx-mouse.ts';
 import type { HostKeyEvent } from '@/machines/machine.ts';
+import type { Gunstick } from '@/machines/shared/gunstick.ts';
 
 const LINES = 10;
 
@@ -133,6 +134,12 @@ export class CpcKeyboard {
    *  retires a movement mickey each time the firmware deselects that line. */
   amx: CpcAmxMouse | null = null;
 
+  /** Gunstick, when plugged in - it is on joystick 0's lines too: Down is its light
+   *  and Fire 2 its trigger. */
+  gunstick: Gunstick | null = null;
+  /** Whether the Gunstick sees light now (the machine has the picture). */
+  gunSeesLight: () => boolean = () => false;
+
   selectLine(line: number): void {
     const next = line & 0x0F;
     // The AMX mouse updates (consumes a mickey) when line 9 is deselected.
@@ -145,6 +152,9 @@ export class CpcKeyboard {
   read(): number {
     const v = this.selectedLine < LINES ? this.matrix[this.selectedLine] : 0xFF;
     if (this.amx?.enabled && this.selectedLine === JOY0_LINE) return this.amx.applyToLine9(v);
+    if (this.gunstick?.fitted && this.selectedLine === JOY0_LINE) {
+      return v & ~((this.gunstick.triggerPulled ? 0x10 : 0) | (this.gunSeesLight() ? 0x02 : 0));
+    }
     return v;
   }
 

@@ -25,6 +25,7 @@ import type { C128Machine } from '../src/machines/c128/c128-machine.ts';
 import type { PetMachine } from '../src/machines/pet/pet-machine.ts';
 import type { Plus4Machine } from '../src/machines/plus4/plus4-machine.ts';
 import type { ElectronMachine } from '../src/machines/electron/electron-machine.ts';
+import type { VectrexMachine } from '../src/machines/vectrex/vectrex-machine.ts';
 import type { UPD765A } from '../src/cores/upd765a.ts';
 import type { Machine } from '../src/machines/machine.ts';
 import { isZx81Class, zx8xBuiltinRamKb } from '../src/machines/zx8x/models.ts';
@@ -50,6 +51,11 @@ export function samRam(): '256k' | '512k' | undefined {
  *  bail gracefully on other machines. */
 export function activeSpectrum(): Spectrum | null {
   return narrow<Spectrum>('spectrum');
+}
+
+/** The active machine as a VectrexMachine, or null otherwise. */
+export function activeVectrex(): VectrexMachine | null {
+  return narrow<VectrexMachine>('vectrex');
 }
 
 /** The active machine as an AtariMachine, or null. The Atari-only beam events

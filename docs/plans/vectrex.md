@@ -404,9 +404,9 @@ Browser done 2026-12-09: `src/machines/vectrex/ui/LibraryBrowser.tsx`, on the
 year column, and filters by category, origin (commercial, or homebrew: TOSEC
 PD/FW), status (released, or proto/beta/preview) and hardware (controller
 only, light pen, spinner). A title with several dumps opens a picker that
-spells out the TOSEC flags, and light-pen and spinner titles say the
-accessory is not emulated. Carts are downloaded from the library's links
-and load under a TOSEC-style name. The pure parts
+spells out the TOSEC flags, and light-pen and spinner titles say what
+they need. Carts are downloaded from the library's links and load under a
+TOSEC-style name. The pure parts
 (`matchesVectrexGame`, `vectrexCartFileName`, `describeVectrexDump`) are
 tested in `tests/library/vectrex-library.test.ts`. Checked in a browser
 2026-12-30 (Armor Attack, downloaded from archive.org).
@@ -738,7 +738,8 @@ Each phase ends with `pnpm exec tsc --noEmit`, `pnpm exec vitest run` (0 failed)
    - The browser check, which the user runs.
 9. **Deferred, each optional:**
    - a native snapshot (`.vxstate`);
-   - the light pen (beam-arrival prediction);
+   - the light pen: done 2026-12-30, without the beam-arrival prediction (see
+     `docs/machines/gce-vectrex.md`);
    - the 3D Imager (IOA6 motor and CA1 index, with per-title wheel tables);
    - overlays (a texture multiplied in the renderer's composite pass; the
      TOSEC set ships overlay scans — see §7);

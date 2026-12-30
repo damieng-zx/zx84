@@ -28,6 +28,7 @@ function timexVariant(model: 'tc2048' | 'ts2068', timing: MachineTiming): Machin
   hasIOContention: true,
   hasFloatingBus: false,
   hasGateArrayFloatingBus: false,
+  readsAyAtBFFD: false,
 
   isContended(addr: number, _currentBank: number): boolean {
     // Like the 48K: the 16K from 0x4000 (both screens) is contended.

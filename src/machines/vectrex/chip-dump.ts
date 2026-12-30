@@ -80,7 +80,7 @@ function dumpVia(m: VectrexMachine): string {
 function dumpPsg(m: VectrexMachine): string {
   return ayLines(m.psg.ay, {
     hex: hx, ports: 1,
-    portA: `the buttons, ${hx(m.psg.buttons)}: ${buttonText(m.psg.buttons)}`,
+    portA: `the buttons, ${hx(m.psg.buttonLines)}: ${buttonText(m.psg.buttonLines)}`,
   }).join('\n');
 }
 

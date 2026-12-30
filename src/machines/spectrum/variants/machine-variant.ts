@@ -32,6 +32,9 @@ export interface MachineVariant {
    *  0000 xxxx xxxx xx01 read the gate array's last-fetched display byte
    *  (0xFF outside the display fetch) while 7FFD paging is unlocked. */
   readonly hasGateArrayFloatingBus: boolean;
+  /** Whether the AY data port (0xBFFD) reads the selected register too, as 0xFFFD
+   *  does: the +2A/+3 only. On the 128K and +2 it is write-only. */
+  readonly readsAyAtBFFD: boolean;
 
   /** True if the given address is in ULA-contended memory.
    *  `bank` is the actual RAM bank at the address from memory.bankAt(),

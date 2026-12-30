@@ -67,12 +67,13 @@ import { SioBus } from './sio-bus.ts';
 import { SioDisks } from './sio-disk.ts';
 import {
   atariFirmware, atariFirmwareChoice, atariInfo, atariIs400, atariModelName, atariTimingFor,
-  type AtariFirmware, type AtariModel, type AtariRegion,
+  atariLightPort, type AtariFirmware, type AtariModel, type AtariRegion,
 } from './models.ts';
 import {
-  ATARI_BORDER_LEFT, ATARI_BORDER_TOP, ATARI_SCREEN_HEIGHT, ATARI_SCREEN_WIDTH,
+  ATARI_BORDER_LEFT, ATARI_BORDER_TOP, ATARI_PLAYFIELD_LEFT_CLOCK, ATARI_SCREEN_HEIGHT, ATARI_SCREEN_WIDTH,
   type AtariTiming,
 } from './constants.ts';
+import { AtariLightGun } from './light-gun.ts';
 import { CONSOLE_KEYS, mapAtariKey, isModifierKey } from './keyboard.ts';
 import { atariOcrGrid, atariOcrText, type AtariOcrInput } from '@/ocr/atari.ts';
 import type { OcrResult } from '@/ocr/ocr.ts';
@@ -192,6 +193,11 @@ export class AtariMachine extends BaseMachine implements Machine {
   readonly gtia = new Gtia();
   readonly pokey: Pokey;
   readonly pia = new M6820();
+  /** XG-1 light gun or CX-75 light pen, and the joystick port (from 0) it is in. */
+  readonly lightGun = new AtariLightGun();
+  private readonly lightPort: number;
+  private readonly litPixels = (row: number, left: number, right: number, least: number): number =>
+    this.video.litPixels(row, left, right, least);
   readonly video: AtariVideo;
   /** The picture-affecting register writes of the line being run, with the
    *  cycle each landed on, so the line can be drawn with them mid-line. */
@@ -309,6 +315,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.timing = atariTimingFor(region);
     this.display = display ?? null;
 
+    this.lightPort = atariLightPort(model);
     const info = atariInfo(model);
     this.memory = info.console ? new Atari5200Memory() : new AtariMemory({
       ramSize: info.ramKb * 1024, xl: info.xl, builtinBasic: info.builtinBasic,
@@ -434,6 +441,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     }
     this.audio.setVolume(view.get('volume', 70) / 100);
     this.tapeTurbo = view.get('tape-turbo-load', true);
+    this.lightGun.fit(this.controllers ? 'none' : view.get('light-sensor', 'none'));
     // Each source has its own volume, declared by the descriptor's soundDevices.
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
     this.speakerWeight = Math.min(1, gains.beeper);
@@ -483,6 +491,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     const frac = mode === 2 ? 1 : mode === 1 ? 0.5 : 0;
     const cropX = Math.round(ATARI_BORDER_LEFT * (1 - frac)) * (this.vbxe ? 2 : 1);
     const cropY = Math.round(ATARI_BORDER_TOP * (1 - frac));
+    this.lightGun.crop(cropX, cropY, this.frameWidth, ATARI_SCREEN_HEIGHT);
     this.display?.setViewport(
       cropX, cropY,
       this.frameWidth - cropX * 2,
@@ -509,6 +518,7 @@ export class AtariMachine extends BaseMachine implements Machine {
         this.xexHoldsOption = true;
       }
     }
+    this.lightGun.reset();
     this.pokey.reset();
     this.controllers?.select(0);
     this.pia.reset();
@@ -1116,7 +1126,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     }
     if (addr < 0xD400) {
       this.pia.portAInput = this.joystickPortA();
-      this.pia.portBInput = 0xFF;
+      this.pia.portBInput = this.joystickPortB();
       switch (addr & 0x03) {
         case 0: return this.pia.read(0);
         case 1: return this.pia.read(2);
@@ -1151,7 +1161,7 @@ export class AtariMachine extends BaseMachine implements Machine {
         case 0: case 1: {
           if ((this.pia.cr[port] & 0x04) === 0) return this.pia.ddr[port];
           this.pia.portAInput = this.joystickPortA();
-          this.pia.portBInput = 0xFF;
+          this.pia.portBInput = this.joystickPortB();
           return this.pia.portValue(port);
         }
         default: return this.pia.read(port === 0 ? 1 : 3);
@@ -1340,7 +1350,7 @@ export class AtariMachine extends BaseMachine implements Machine {
    *  bank) drops it, and back up when it returns. On the 400/800 TRIG3 is a
    *  fourth joystick trigger. */
   private senseCartridge(): void {
-    if (this.memory.xl) this.gtia.trig[3] = this.memory.cart?.enabled ? 1 : 0;
+    if (this.memory.xl) this.gtia.setTrigger(3, !this.memory.cart?.enabled);
   }
 
   private joystickPortA(): number {
@@ -1349,7 +1359,23 @@ export class AtariMachine extends BaseMachine implements Machine {
     let v = 0xFF;
     v &= ~(this.joyDir[0] & 0x0F);
     v &= ~((this.joyDir[1] & 0x0F) << 4);
+    if (this.lightGun.fitted && this.lightPort === 0) v = (v & 0xF0) | this.lightGun.stickLines;
     return v;
+  }
+
+  /** PORTB is joysticks 3 and 4 on the 400/800, memory control on the others. */
+  private joystickPortB(): number {
+    return this.lightGun.fitted && this.lightPort === 3 ? (this.lightGun.stickLines << 4) | 0x0F : 0xFF;
+  }
+
+  /** A light gun or pen sees the picture line just drawn: ANTIC latches the beam. */
+  private senseLight(line: number): void {
+    const gun = this.lightGun;
+    if (!gun.latches(line - ANTIC_FIRST_LINE, ATARI_SCREEN_WIDTH, ATARI_SCREEN_HEIGHT, line,
+      ATARI_PLAYFIELD_LEFT_CLOCK - (ATARI_BORDER_LEFT >> 1), this.litPixels)) return;
+    this.antic.penH = gun.clock;
+    this.antic.penV = gun.line >> 1;
+    this.gtia.pulseTrigger(this.lightPort);
   }
 
   // ── Frame loop ───────────────────────────────────────────────────────────
@@ -1416,6 +1442,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     this.activity.speakerToggles = this.gtia.speakerToggles;
     this.gtia.speakerToggles = 0;
     this.needsDisplay = true;
+    if (this.lightGun.fitted) this.lightGun.endFrame();
     const script = this.autostart;
     if (script !== null) {
       script.frame();
@@ -1700,6 +1727,7 @@ export class AtariMachine extends BaseMachine implements Machine {
     if (visible) {
       this.video.renderLine(ls.line - ANTIC_FIRST_LINE, al, this.antic, this.gtia, this.memory, writes);
       board?.video.finishLine();
+      if (this.lightGun.fitted) this.senseLight(ls.line);
     }
     if (this.dmaLogging) this.logDma(ls.line);
     if (this.effOn && visible) this.logDmactl(ls.line);
@@ -1867,6 +1895,7 @@ export class AtariMachine extends BaseMachine implements Machine {
   pressJoystick(dir: string, pressed: boolean, player: number): void {
     const port = player === 1 ? 1 : 0;
     if (dir === 'fire') {
+      if (this.lightGun.fitted && this.lightPort === port) return; // its socket is taken
       this.gtia.setTrigger(port, pressed);
       return;
     }

@@ -133,6 +133,7 @@ Known models:
 - Keyboard mapping, configurable two-player joystick mappings, physical gamepads, and touch/mouse D-pads.
 - Spectrum joystick interfaces: Kempston, Cursor, Sinclair 1, and Sinclair 2.
 - Kempston and AMX mouse modes on supported machines.
+- Light guns and pens aimed with the pointer: the Magnum Light Phaser, Cheetah Defender and dk'tronics light pens on the Spectrum, the Gunstick on the Spectrum, CPC and MSX, the XG-1 gun and CX-75 pen on the Atari 8-bit computers, and the Vectrex light pen.
 - Customizable pane ordering, placement, visibility, collapse state, and persistent per-pane settings.
 
 ### Saving, Library, And Persistence

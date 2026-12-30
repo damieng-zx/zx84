@@ -20,6 +20,7 @@ export function createAmstrad(model: 'zx128kplus2a' | 'zx128kplus3'): MachineVar
     hasIOContention: false,
     hasFloatingBus: false,
     hasGateArrayFloatingBus: true,
+    readsAyAtBFFD: true,
 
     isContended(_addr: number, bank: number): boolean {
       // Banks 4-7 are on the upper RAM chip shared with the gate array.

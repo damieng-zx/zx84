@@ -162,6 +162,8 @@ These use the active +3 or CPC uPD765A where fitted.
 | --- | --- | --- |
 | `multiface` | `action`: `on`, `off`, `nmi`, `status` | Control MF1/MF128/MF3 and trigger NMI. |
 | `vtx5000` | `action`: `on`, `off`, `status` | Control the 48K VTX-5000 Viewdata modem. |
+| `lightgun` | `action`: `fit`, `aim`, `shoot`, `status`; `gun`, `x`, `y`, `frames` | Plug in a light gun, aim it at a pixel and pull the trigger. Spectrum: `magnum-aux`, `magnum-ear`, `defender`, `gunstick-sinclair`, `gunstick-kempston`, aimed in display pixels. CPC and MSX: `gunstick`. Atari 8-bit: `xg1`, or the `cx75` pen. Those are aimed in picture pixels. Status shows what the ports would read (Spectrum) or PENH and PENV (Atari). |
+| `lightpen` | `action`: `fit`, `aim`, `status`; `port`, `pen`, `x`, `y` | Plug in a light pen and hold it to a screen pixel: the Vectrex's in controller port 1 or 2, or a Spectrum dk'tronics pen (`expansion`, `ear`). Status shows what it reports. |
 | `specdrum` | `action`: `on`, `off`, `status` | Fit/remove the SpecDrum 8-bit DAC (port 0xDF); status shows the last DAC code. |
 | `saa1099` | `action`: `on`, `off`, `status` | Fit/remove the SAA1099 sound card (ports 0x01FF / 0x00FF, started by 0xF6 to 0xFFFD); `chip_state` shows its registers. |
 | `uspeech` | `action`: `on`, `off`, `status` | Control the Currah µSpeech speech synthesiser (SP0256-AL2). |

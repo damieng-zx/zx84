@@ -1009,6 +1009,12 @@ input[type="file"] { display: none; }
   line-height: 0;
 }
 
+/* A light gun or pen is plugged in: the pointer aims it, and a finger must not scroll. */
+#screen-wrap.light-sensor canvas#screen {
+  cursor: crosshair;
+  touch-action: none;
+}
+
 /* Picture viewer: a still image (a GigaScreen picture) over the screen. */
 .picture-viewer {
   position: absolute;

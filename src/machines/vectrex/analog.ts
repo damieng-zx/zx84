@@ -126,6 +126,8 @@ export class VectrexAnalog {
   ySH = 0;
   offsetSH = 0;
   zSH = 0;
+  /** The beam is drawing this cycle: unblanked, and above the gun's cutoff. */
+  lit = false;
   /** The DAC level while the mux routes it to the speaker (channel 3). */
   soundLevel = 0;
   /** Pots on the Y half of the mux, signed like the DAC: 1X, 1Y, 2X, 2Y. */
@@ -167,6 +169,7 @@ export class VectrexAnalog {
     this.ySH = this.offsetSH = this.zSH = 0;
     this.soundLevel = 0;
     this.comparator = false;
+    this.lit = false;
     this.segOpen = false;
   }
 
@@ -214,6 +217,7 @@ export class VectrexAnalog {
     const ramp = tu.rampOffDelay >= tu.rampOnDelay ? lowOn || lowOff : lowOn && lowOff;
     const zero = this.ringCa2[(t - tu.zeroDelay) & MASK] === 0;
     const z = this.litZ(this.ringCb2[(t - tu.blankDelay) & MASK]);
+    this.lit = z > tu.zCutoff;
 
     let vx = 0;
     let vy = 0;

@@ -76,6 +76,7 @@ I/O ports are decoded on the low byte: VDP 0x98/0x99 (and 0x9A/0x9B on the V9938
 
 | Peripheral | Type | Models | Status | Notes |
 | --- | --- | --- | --- | --- |
+| MHT Gunstick light gun | Input | all | ✅ | In joystick port 1, PSG register 14: bit 1 (down) low on light, held for 16 scan lines, bit 4 (trigger A) low while the trigger is pulled. Plugged in from the Peripherals pane; the pointer aims it. Mike Gunner, Target Plus, Solo, Guillermo Tell, Space Smugglers and Duck Hunt score only where the shot lands on a target (HX-10; not tried on the NMS 8245) |
 | Joystick, ports 1 and 2 | Input | all | ✅ | Up/down/left/right, trigger A (fire) and trigger B (fire 2). The Joystick pane has no type selector: the player number picks the port |
 | Cartridge slot (slot 1) | ROM | all | ✅ | `.rom` images; plain ROMs and ten mega-ROM boards (see below). Inserting or ejecting power-cycles the machine so the BIOS slot scan finds the cartridge |
 | Konami SCC | Sound | all | ✅ | Built into the Konami SCC mapper: five wavetable channels mixed through the cartridge slot's sound line, with its own Sound-pane volume ("Konami SCC (cartridge)", up to 200 %) |

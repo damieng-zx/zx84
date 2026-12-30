@@ -29,9 +29,9 @@ const HARDWARE_LABELS: Record<string, string> = {
   '3d-imager': '3D Imager',
 };
 
-/** Neither accessory is emulated yet: say so beside the title. */
+/** What a title needs beside a controller, shown with it. */
 const HARDWARE_NOTES: Record<string, string> = {
-  lightpen: 'Made for the light pen, which is not emulated yet.',
+  lightpen: 'Made for the light pen: plug it in from the Peripherals pane.',
   spinner: 'Tagged for the spinner controller, which is not emulated yet.',
   '3d-imager': 'Made for the 3D Imager, which is not emulated yet.',
 };

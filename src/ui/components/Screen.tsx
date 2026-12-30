@@ -2,10 +2,11 @@
  * Canvas wrapper for the emulator display + transcribe overlay.
  */
 
-import { createEffect, onCleanup } from 'solid-js';
+import { createEffect, onCleanup, onMount } from 'solid-js';
 import { createOverlayLayout } from './overlay-layout.ts';
 import { Toast } from '@/ui/components/Toast.tsx';
 import { PictureViewer } from '@/ui/components/PictureViewer.tsx';
+import { attachLightSensorPointer, fittedLightSensor } from '@/ui/light-sensor-pointer.ts';
 import { machine } from '@/shell/context.ts';
 import { setCanvas } from '@/shell/lifecycle.ts';
 import { transcribeMode, transcribeHtml, transcribeGrid, transcribeField } from '@/state/activity-state.ts';
@@ -21,8 +22,10 @@ const OCR_BASE_FONT_PX = 16;
 export function Screen() {
   let canvasRef!: HTMLCanvasElement;
   let overlayRef!: HTMLPreElement;
+  let wrapRef!: HTMLDivElement;
   const overlayLayout = createOverlayLayout();
   onCleanup(() => overlayLayout.cancel());
+  onMount(() => onCleanup(attachLightSensorPointer(wrapRef)));
 
   // Browser zoom and OS scaling move this; the keyboards read the same signal.
   const dpr = devicePixelRatio;
@@ -109,7 +112,7 @@ export function Screen() {
   });
 
   return (
-    <div id="screen-wrap">
+    <div id="screen-wrap" ref={wrapRef} classList={{ 'light-sensor': !!fittedLightSensor() }}>
       <canvas id="screen" ref={canvasRef} />
       <pre
         id="transcribe-overlay"

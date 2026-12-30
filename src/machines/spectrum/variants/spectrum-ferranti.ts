@@ -18,6 +18,7 @@ export function createFerranti128K(model: 'zx128k' | 'zx128kplus2'): MachineVari
     hasIOContention: true,
     hasFloatingBus: true,
     hasGateArrayFloatingBus: false,
+    readsAyAtBFFD: false,
 
     isContended(_addr: number, bank: number): boolean {
       // Odd banks (1,3,5,7) share the upper RAM chip with the ULA.
