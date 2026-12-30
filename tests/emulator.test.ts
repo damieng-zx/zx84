@@ -400,7 +400,6 @@ vi.mock('@/store/settings.ts', () => {
   msxColorMap:        vi.fn(() => 'pal'),
   einsteinColorMap:   vi.fn(() => 'accurate'),
   pcw60Hz:            vi.fn(() => false),
-  pcwPhosphor:        vi.fn(() => 'auto'),
   };
   // The catalogue introspection the shell calls, bound to this mock's signals.
   mock.hasSignal = vi.fn((key: string) => {

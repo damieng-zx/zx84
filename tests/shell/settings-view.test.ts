@@ -127,7 +127,6 @@ describe('shell/settings — the view serves the options each machine reads', ()
     ['lynx-fdc', true],
     ['mtx-floppy', true],
     ['plus4-expansion', 'none'],
-    ['pcw-phosphor', 'auto'],
   ] as const)('answers %s from the store, not its fallback', (key, expected) => {
     const view = buildSettingsView();
     expect(view.get<string | boolean>(key, SENTINEL)).toBe(expected);
