@@ -151,7 +151,7 @@ describe.skipIf(!haveMos)('BBC video accuracy on MOS 1.20', () => {
     const low = booted('low', mode);
     const mid = booted('mid', mode);
     const high = booted('high', mode);
-    expect(Array.from(mid.video.pixels)).toEqual(Array.from(low.video.pixels));
-    expect(Array.from(high.video.pixels)).toEqual(Array.from(low.video.pixels));
+    expect(Buffer.compare(mid.video.pixels, low.video.pixels)).toBe(0);
+    expect(Buffer.compare(high.video.pixels, low.video.pixels)).toBe(0);
   });
 });
