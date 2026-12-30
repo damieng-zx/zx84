@@ -26,10 +26,13 @@ export class MtxCassette {
   private pos = 0;
   loaded = false;
   name = '';
+  /** Chunks served since the image was mounted. */
+  reads = 0;
 
   mount(data: Uint8Array, name = ''): void {
     this.data = data;
     this.pos = 0;
+    this.reads = 0;
     this.loaded = data.length > 0;
     this.name = name;
   }
@@ -52,6 +55,7 @@ export class MtxCassette {
     if (length < 0 || this.pos + length > this.data.length) return null;
     const chunk = this.data.subarray(this.pos, this.pos + length);
     this.pos += length;
+    this.reads++;
     return chunk;
   }
 

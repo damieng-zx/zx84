@@ -342,7 +342,9 @@ off.
 | `pnpm run mcp` | Start the MCP server (`pnpm run mcp --model zx128k` to pick a machine) |
 | `pnpm run mascot` | Regenerate the favicon and mascot images from `tools/build-mascot.ts` |
 | `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the software-library catalogs from ZXDB |
-| `pnpm run catalog:vectrex <zip>`, `catalog:ti99 <zip>` | Rebuild the Vectrex and TI-99/4A catalogs from their TOSEC sets |
+| `pnpm run library:vectrex` | Rebuild the Vectrex library from the TOSEC set on archive.org (`--check` downloads every image it links to) |
+| `pnpm run library:memotech` | Rebuild the Memotech library from the 8bitdb catalogue, a separate repository looked for beside this one (`--check` tries every link) |
+| `pnpm run library:ti99` | Rebuild the TI-99/4A library from the 8bitdb catalogue in the same way (`--check 1/3` tries a third of the links, so that parts can run at the same time) |
 
 Run `pnpm exec tsc --noEmit`, `pnpm test` and `pnpm run depcheck` before sending a
 change; all three must pass.

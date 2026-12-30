@@ -7,6 +7,7 @@ export class MtxInputService implements InputService {
   constructor(private readonly machine: MtxMachine) {}
 
   keyDown(event: HostKeyEvent): boolean {
+    this.machine.autoLoad.cancel();   // the person at the keyboard takes over
     return this.machine.keyboard.handleEvent(event, true);
   }
 

@@ -1,0 +1,66 @@
+/** What the library builders that read the 8bitdb catalogue share. */
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import type { CatalogueTitle } from '../src/library/catalogue.ts';
+import { downloadLibraryFile, type LibraryFile, type LibrarySources } from '../src/library/library-source.ts';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+function catalogueFolder(): string {
+  const flag = process.argv.indexOf('--catalogue');
+  if (flag >= 0) return resolve(process.argv[flag + 1] ?? '');
+  // A worktree sits deeper than the checkout it belongs to, so look upwards.
+  for (let dir = ROOT; dirname(dir) !== dir; dir = dirname(dir)) {
+    if (existsSync(resolve(dir, '8bitdb', 'package.json'))) return resolve(dir, '8bitdb');
+  }
+  throw new Error('8bitdb was not found beside this repository: name its folder with --catalogue <path>');
+}
+
+export function readCatalogue(platform: string): CatalogueTitle[] {
+  const shards = resolve(catalogueFolder(), 'out', 'shards', platform);
+  if (!existsSync(shards)) throw new Error(`${shards} is missing: run "npm run compile" in 8bitdb`);
+  return readdirSync(shards).filter(name => name.endsWith('.json.gz')).flatMap(name =>
+    (JSON.parse(gunzipSync(readFileSync(resolve(shards, name))).toString('utf8')) as { titles: CatalogueTitle[] }).titles);
+}
+
+export async function download(url: string): Promise<Uint8Array> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** Run `work` over `items`, a few at a time: archive.org is a shared service. */
+export async function eachOf<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
+  const queue = [...items];
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await work(item);
+  }));
+}
+
+export function writeLibrary(name: string, library: { sources: LibrarySources; titles: readonly unknown[] }): void {
+  const out = resolve(ROOT, 'tools', 'out');
+  mkdirSync(out, { recursive: true });
+  writeFileSync(resolve(out, `${name}.json`), JSON.stringify(library));
+}
+
+/** With `--check`, download every file by every one of its links, and fail when
+ *  one is not the image the library describes. `--check 2/3` does the second of
+ *  three parts, so that a long list can be checked in parts at the same time. */
+export async function checkLinks(files: readonly LibraryFile[], sources: LibrarySources, extensions: readonly string[]): Promise<void> {
+  const flag = process.argv.indexOf('--check');
+  if (flag < 0) return;
+  const [, part, of] = /^(\d+)\/(\d+)$/.exec(process.argv[flag + 1] ?? '') ?? [];
+  const failed: string[] = [];
+  // Every link by itself, so a dead first link cannot hide behind a good second.
+  const links = files.flatMap(file => file.links.map(link => ({ ...file, links: [link] })))
+    .filter((_, i) => !of || i % Number(of) === Number(part) - 1);
+  await eachOf(links, async file => {
+    try { await downloadLibraryFile(file, sources, extensions); }
+    catch (error) { failed.push(`${file.links[0]}: ${(error as Error).message}`); }
+  });
+  console.log(`Links checked: ${links.length - failed.length} of ${links.length} good`);
+  for (const line of failed) console.log(`  ${line}`);
+  if (failed.length) process.exitCode = 1;
+}

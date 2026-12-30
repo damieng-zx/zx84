@@ -9,7 +9,6 @@
  * menu. `DiskAutostart` presses both, for a disk the user loaded to run.
  */
 
-import { ti99FileUrl } from '@/library/ti99-catalog.ts';
 import type { BootCartridgeRequest } from '@/machines/machine.ts';
 import { parseTiDumps, tiMenu, tiOnlyCartridge } from '@/media/cartridge/ti-cartridge.ts';
 import { unzip } from '@/media/zip.ts';
@@ -33,7 +32,9 @@ export function extendedBasicKey(grom: Uint8Array): string {
 
 export const EXTENDED_BASIC_REQUEST: BootCartridgeRequest = {
   label: EXTENDED_BASIC,
-  source: ti99FileUrl('cartridge', 'Extended Basic v110 (1981)(Texas Instruments)[PHM 3026]'),
+  // One zip out of the set, which archive.org takes out of the large one.
+  source: 'https://archive.org/download/Texas_Instruments_TI-99_4a_TOSEC_2012_04_23/Texas_Instruments_TI-99_4a_TOSEC_2012_04_23.zip/'
+    + encodeURIComponent('Texas Instruments TI-99 4A [TOSEC]/Command Modules/Extended Basic v110 (1981)(Texas Instruments)[PHM 3026].zip'),
   async unpack(data) {
     const chips = tiOnlyCartridge(await unzip(data, ['']));
     const cartridge = chips && parseTiDumps(chips);

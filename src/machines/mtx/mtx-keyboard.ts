@@ -98,6 +98,10 @@ export class MtxKeyboard {
   private readonly joystickMatrix = new Uint16Array(8).fill(0x03FF);
   private driveMask = 0xFF;
   private readonly heldChars = new Map<string, CharKey>();
+  /** Whether the held characters have SHIFT down. */
+  private charShift = false;
+  /** Characters waiting for a SHIFT change to be seen; see `setCharKey`. */
+  private readonly pendingChars = new Map<string, Cell>();
 
   /** The eight drive lines' sense bits, active low, for the on-screen keyboard
    *  to read key state from. Live buffer; callers copy what they keep. */
@@ -137,10 +141,26 @@ export class MtxKeyboard {
   private setCharKey(ch: string, mapped: CharKey, pressed: boolean): void {
     if (pressed) this.heldChars.set(ch, mapped);
     else this.heldChars.delete(ch);
-    this.setKey(mapped.cell[0], mapped.cell[1], pressed);
     let needShift = false;
     for (const m of this.heldChars.values()) if (m.shift) needShift = true;
+    const shiftMoved = needShift !== this.charShift;
+    this.charShift = needShift;
     this.setKey(SHIFT_CELL[0], SHIFT_CELL[1], needShift);
+    // The ROM reads SHIFT before the character lines, several times a frame.
+    // Moving both at once lets a scan catch the old SHIFT with the new key, and
+    // `"` arrives as `2`. The key follows a frame behind, as a hand's would.
+    if (pressed && shiftMoved) this.pendingChars.set(ch, mapped.cell);
+    else {
+      this.pendingChars.delete(ch);
+      this.setKey(mapped.cell[0], mapped.cell[1], pressed);
+    }
+  }
+
+  /** A frame has run: press the characters that were waiting for SHIFT. */
+  tickFrame(): void {
+    if (this.pendingChars.size === 0) return;
+    for (const cell of this.pendingChars.values()) this.setKey(cell[0], cell[1], true);
+    this.pendingChars.clear();
   }
 
   handleKeyEvent(code: string, pressed: boolean): boolean {
@@ -170,6 +190,8 @@ export class MtxKeyboard {
     this.joystickMatrix.fill(0x03FF);
     this.driveMask = 0xFF;
     this.heldChars.clear();
+    this.pendingChars.clear();
+    this.charShift = false;
   }
 
   private selectedSense(): number {
