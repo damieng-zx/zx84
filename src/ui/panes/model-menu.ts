@@ -109,6 +109,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   coco2: 'TRS-80 Color Computer 2',
   coco2b: 'TRS-80 Color Computer 2B',
   coco3: 'Tandy Color Computer 3',
+  mz80k: 'Sharp MZ-80K',
   nc100: 'NC100 Notepad',
   nc150: 'NC150 Notepad',
   nc200: 'NC200 Notebook',
@@ -121,7 +122,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
  */
 const MAKERS = [
   'Acorn', 'Apple', 'Atari', 'Camputers', 'Commodore', 'Memotech', 'Oric',
-  'Sony', 'Timex', 'Toshiba',
+  'Sharp', 'Sony', 'Timex', 'Toshiba',
 ] as const;
 
 /** The menu's label for a model: `MODEL_LABELS` with the maker's own name
@@ -337,6 +338,13 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('g7000'),
       modelEntry('odyssey2'),
       modelEntry('g7400'),
+    ],
+  },
+  {
+    value: 'sharp',
+    label: 'Sharp',
+    children: [
+      modelEntry('mz80k'),
     ],
   },
   {

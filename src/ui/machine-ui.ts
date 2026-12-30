@@ -109,6 +109,10 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/coco/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  mz80: {
+    HardwareSection: lazy(() =>
+      import('@/machines/mz80/ui/hardware-section.tsx').then(m => ({ default: m.Mz80HardwareSection }))),
+  },
   trs80: {
     HardwareSection: lazy(() =>
       import('@/machines/trs80/ui/hardware-section.tsx').then(m => ({ default: m.Trs80HardwareSection }))),
