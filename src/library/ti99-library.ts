@@ -7,6 +7,7 @@
  * browser uses.
  */
 
+import { nameMatches } from './name-match.ts';
 import { shortenLink, type CatalogueFile, type CatalogueTitle, type SkippedFile } from './catalogue.ts';
 import type { LibraryQuery } from './catalog.ts';
 import { crc32Hex, type LibraryFile, type LibrarySources } from './library-source.ts';
@@ -126,10 +127,9 @@ export interface Ti99Filters {
 }
 
 export function matchesTi99Title(title: Ti99Title, query: LibraryQuery, filters: Ti99Filters): boolean {
-  const name = title.title.toLowerCase();
-  if (query.text && !name.includes(query.text)) return false;
-  if (query.negTerms.some(term => name.includes(term))) return false;
-  if (query.publisher && !title.publisher?.toLowerCase().includes(query.publisher)) return false;
+  if (query.text && !nameMatches(title.title, query.text)) return false;
+  if (query.negTerms.some(term => nameMatches(title.title, term))) return false;
+  if (query.publisher && !nameMatches(title.publisher, query.publisher)) return false;
   // A year bound leaves out titles with no known date.
   if (query.yearMin !== null && (title.year === undefined || title.year < query.yearMin)) return false;
   if (query.yearMax !== null && (title.year === undefined || title.year > query.yearMax)) return false;

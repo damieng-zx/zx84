@@ -11,6 +11,7 @@
  * library.ts`) runs; the rest is what the library browser uses.
  */
 
+import { nameMatches } from './name-match.ts';
 import { describeDumpFlags, dumpRank, hasDumpFlag, parseTosecName, type TosecName } from './tosec-name.ts';
 import { crc32Hex, type LibraryFile, type LibrarySources } from './library-source.ts';
 
@@ -201,10 +202,9 @@ export interface VectrexQuery {
 }
 
 export function matchesVectrexGame(game: VectrexTitle, query: VectrexQuery, filters: VectrexFilters): boolean {
-  const title = game.title.toLowerCase();
-  if (query.text && !title.includes(query.text)) return false;
-  if (query.negTerms.some(term => title.includes(term))) return false;
-  if (query.publisher && !game.publishers.some(p => p.toLowerCase().includes(query.publisher))) return false;
+  if (query.text && !nameMatches(game.title, query.text)) return false;
+  if (query.negTerms.some(term => nameMatches(game.title, term))) return false;
+  if (query.publisher && !game.publishers.some(p => nameMatches(p, query.publisher))) return false;
   // A year bound leaves out titles TOSEC could not date.
   if (query.yearMin !== null && (game.year === undefined || game.year < query.yearMin)) return false;
   if (query.yearMax !== null && (game.year === undefined || game.year > query.yearMax)) return false;

@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-j
 import { HiOutlineFunnel, HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 import { basename, fileUrls, parseLibraryQuery } from '@/library/catalog.ts';
+import { nameMatches } from '@/library/name-match.ts';
 import {
   fetchZx8xCatalog, matchesZx8xGenreFilter, matchesZx8xHardwareFilters, resolveZx8xGamesForModel,
   type RawZx8xCatalog, type Zx8xGame,
@@ -106,10 +107,9 @@ export function Zx8xLibraryBrowser() {
     if (!parsed.text && !parsed.negTerms.length && parsed.yearMin === null && parsed.yearMax === null
         && !parsed.publisher && !selectedGraphics.size && !selectedMemory.size && !selectedGenres.size) return [];
     return games().filter(game => {
-      const title = game.title.toLowerCase();
-      return (!parsed.text || title.includes(parsed.text))
-        && !parsed.negTerms.some(term => title.includes(term))
-        && (!parsed.publisher || game.publisher.toLowerCase().includes(parsed.publisher))
+      return (!parsed.text || nameMatches(game.title, parsed.text))
+        && !parsed.negTerms.some(term => nameMatches(game.title, term))
+        && (!parsed.publisher || nameMatches(game.publisher, parsed.publisher))
         && (parsed.yearMin === null || (game.year !== null && game.year >= parsed.yearMin))
         && (parsed.yearMax === null || (game.year !== null && game.year <= parsed.yearMax))
         && matchesZx8xHardwareFilters(game, selectedGraphics, selectedMemory)

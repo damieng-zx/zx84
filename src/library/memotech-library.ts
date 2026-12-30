@@ -8,6 +8,7 @@
  * (`tools/build-memotech-library.ts`); the rest is what the browser uses.
  */
 
+import { nameMatches } from './name-match.ts';
 import { shortenLink, type CatalogueTitle, type SkippedFile } from './catalogue.ts';
 import { crc32Hex, type LibraryFile, type LibrarySources } from './library-source.ts';
 import type { LibraryQuery } from './catalog.ts';
@@ -111,10 +112,10 @@ export function buildMemotechLibrary(
 export function matchesMemotechTitle(
   title: MemotechTitle, query: LibraryQuery, genres: ReadonlySet<string>,
 ): boolean {
-  const names = [title.title, ...(title.aliases ?? [])].map(name => name.toLowerCase());
-  if (query.text && !names.some(name => name.includes(query.text))) return false;
-  if (query.negTerms.some(term => names.some(name => name.includes(term)))) return false;
-  if (query.publisher && ![title.publisher, title.developer].some(p => p?.toLowerCase().includes(query.publisher))) return false;
+  const names = [title.title, ...(title.aliases ?? [])];
+  if (query.text && !names.some(name => nameMatches(name, query.text))) return false;
+  if (query.negTerms.some(term => names.some(name => nameMatches(name, term)))) return false;
+  if (query.publisher && ![title.publisher, title.developer].some(p => nameMatches(p, query.publisher))) return false;
   // A year bound leaves out titles with no known date.
   if (query.yearMin !== null && (title.year === undefined || title.year < query.yearMin)) return false;
   if (query.yearMax !== null && (title.year === undefined || title.year > query.yearMax)) return false;
