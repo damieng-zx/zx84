@@ -14,7 +14,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { Disk2 } from '@/machines/apple2/peripherals/disk2.ts';
+import { Disk2 } from '@/machines/shared/apple/disk2.ts';
 import {
   DOS_SKEW, decodeNibbleSectors, encodeSector6and2, gcr6, parseApple2Disk, serializeApple2Disk,
 } from '@/media/floppy/apple2.ts';

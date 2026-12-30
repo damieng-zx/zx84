@@ -4866,6 +4866,19 @@ input[type="range"]::-moz-range-thumb {
   --a2-cap: #e2e0d8;
   --a2-legend: #47443e;
 }
+/* The ///'s dark caps with light ones for the keys that only modify or move,
+   and the Plus's, all of one taupe. */
+.a2-keyboard--apple3 {
+  --a2-cap: #433d34;
+  --a3-light-cap: #9a917c;
+}
+.a2-keyboard--apple3-plus {
+  --a2-case-top: #ddd3bf;
+  --a2-case-bottom: #cbbfa8;
+  --a2-case-edge: #8c836d;
+  --a2-cap: #ab9d92;
+  --a2-legend: #2b2521;
+}
 /* The scene keeps its fixed key coordinates; the case — colour, edges and
    moulding — is painted by a full-bleed backdrop so it fills the pane rather
    than a centred strip. Nothing may declare `container-type` between here and
@@ -4936,7 +4949,33 @@ input[type="range"]::-moz-range-thumb {
 /* The Apple I's 1 is a plain bar. */
 .a2-keyboard--apple1 .a2-key { font-feature-settings: 'ss01'; }
 
-/* The //e and //c print legends small in the top-left corner. */
+/* The Apple /// has the ][+'s lettering, and its Apples in the middle. */
+.a2-keyboard--apple3 .a2-key { font-family: var(--font-keycap); }
+.a2-keyboard--apple3 .a2-key--light { --cap: var(--a3-light-cap); }
+.a2-keyboard--apple3 .a2-key--word .a2-key__main {
+  font-size: calc(var(--a2-u) * 7);
+  font-weight: 400;
+  -webkit-text-stroke: calc(var(--a2-u) * 0.12) currentColor;
+}
+.a2-keyboard--apple3 .a2-key__logo {
+  left: calc(50% - var(--a2-u) * 6.5);
+  top: calc(50% - var(--a2-u) * 7.5);
+  width: calc(var(--a2-u) * 13);
+  height: calc(var(--a2-u) * 15);
+}
+/* Its power lamp is a pale lens let flush into the case. */
+.a3-lamp {
+  border: 1px solid rgba(90,80,55,0.5);
+  background: linear-gradient(160deg, #eef0dc, #d5d8bf);
+  box-shadow: inset 0 0 calc(var(--a2-u) * 5) rgba(255,255,235,0.8);
+}
+/* RESET is a bar behind the keyboard. */
+.a2-key--reset-bar { border-radius: calc(var(--a2-u) * 2); color: #efe9d8; }
+.a2-keyboard .a2-key--reset-bar .a2-key__legend { align-items: center; justify-content: center; padding: 0; }
+.a2-keyboard .a2-key--reset-bar .a2-key__main { font-size: calc(var(--a2-u) * 6.6); }
+
+/* The //e, //c and /// Plus print legends small in the top-left corner. */
+.a2-keyboard--apple3-plus .a2-key__legend,
 .a2-keyboard--apple2e .a2-key__legend,
 .a2-keyboard--apple2c .a2-key__legend {
   align-items: flex-start;
@@ -4944,26 +4983,32 @@ input[type="range"]::-moz-range-thumb {
   padding: calc(var(--a2-u) * 4) calc(var(--a2-u) * 5);
   gap: calc(var(--a2-u) * 2);
 }
+.a2-keyboard--apple3-plus .a2-key__main,
 .a2-keyboard--apple2e .a2-key__main,
 .a2-keyboard--apple2c .a2-key__main {
   font-size: calc(var(--a2-u) * 10);
 }
+.a2-keyboard--apple3-plus .a2-key__shift,
+.a2-keyboard--apple3-plus .a2-key--shifted .a2-key__main,
 .a2-keyboard--apple2e .a2-key__shift,
 .a2-keyboard--apple2c .a2-key__shift,
 .a2-keyboard--apple2e .a2-key--shifted .a2-key__main,
 .a2-keyboard--apple2c .a2-key--shifted .a2-key__main {
   font-size: calc(var(--a2-u) * 9);
 }
+.a2-keyboard--apple3-plus .a2-key--word .a2-key__main,
 .a2-keyboard--apple2e .a2-key--word .a2-key__main,
 .a2-keyboard--apple2c .a2-key--word .a2-key__main {
   font-size: calc(var(--a2-u) * 8);
   font-weight: 400;
   letter-spacing: 0;
 }
+.a2-keyboard--apple3-plus .a2-key--cursor .a2-key__main,
 .a2-keyboard--apple2e .a2-key--cursor .a2-key__main,
 .a2-keyboard--apple2c .a2-key--cursor .a2-key__main {
   font-size: calc(var(--a2-u) * 13);
 }
+.a2-keyboard--apple3-plus .a2-key--word .a2-key__main { font-size: calc(var(--a2-u) * 7.2); }
 .a2-keyboard--apple2e .a2-key--reset,
 .a2-keyboard--apple2c .a2-key--reset {
   border-radius: calc(var(--a2-u) * 2);

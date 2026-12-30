@@ -15,6 +15,7 @@ export const CREDITS_HEADING: Readonly<Record<MachineKind, string>> = {
   'acorn-system': 'Acorn',
   apple1: 'Apple',
   apple2: 'Apple',
+  apple3: 'Apple',
   atari: 'Atari',
   atari2600: 'Atari',
   atom: 'Acorn',

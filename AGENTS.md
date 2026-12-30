@@ -51,6 +51,9 @@ depcheck`, zero exceptions).
   interface. The disc, media, input, ROM and frame-probe services are here too.
   Each machine keeps its own chips, frame loop, CPU bus hooks and port decode.
   Their bitmap-mode text reader is `src/ocr/acorn-bitmap.ts`.
+- `src/machines/shared/apple/` — the Disk II controller and drives (`disk2.ts`)
+  and turbo while loading (`load-turbo.ts`), which the Apple II and the Apple III share. Each machine passes in its drive
+  count and clock and decodes its own drive selects.
 - `src/machines/registry.ts` — the **parts catalog**: one entry per
   `MachineKind`, with a literal list of that family's `MachineModel`s.
   Compile-time assertions hold it to the `MachineKind` union in

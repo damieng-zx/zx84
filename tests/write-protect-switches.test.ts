@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { Trs80Machine } from '@/machines/trs80/trs80-machine.ts';
-import { Disk2 } from '@/machines/apple2/peripherals/disk2.ts';
+import { Disk2 } from '@/machines/shared/apple/disk2.ts';
 import { AtariMachine } from '@/machines/atari/atari-machine.ts';
 import { EnterpriseMachine } from '@/machines/enterprise/enterprise-machine.ts';
 import { LynxMachine } from '@/machines/lynx/lynx-machine.ts';

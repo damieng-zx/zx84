@@ -151,6 +151,12 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/apple2/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  apple3: {
+    HardwareSection: lazy(() =>
+      import('@/machines/apple3/ui/hardware-section.tsx').then(m => ({ default: m.Apple3HardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/apple3/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   vic20: {
     Keyboard: lazy(() =>
       import('@/machines/vic20/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),

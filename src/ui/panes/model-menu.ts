@@ -72,6 +72,8 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   apple2e: 'Apple //e',
   'apple2e-enhanced': 'Apple //e Enhanced',
   apple2c: 'Apple //c',
+  apple3: 'Apple ///',
+  'apple3-plus': 'Apple /// Plus',
   ep64: 'Enterprise 64',
   ep128: 'Enterprise 128',
   atari400: 'Atari 400',
@@ -271,6 +273,8 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('apple2e'),
       modelEntry('apple2e-enhanced'),
       modelEntry('apple2c'),
+      modelEntry('apple3'),
+      modelEntry('apple3-plus'),
     ],
   },
   {
