@@ -62,3 +62,19 @@ clock speed differ between runs.
 | Screen views | `62024eee` | zx48k-registers | 768.034 | 699.681 | 8.9% |
 | Screen views | `62024eee` | zx48k-memory | 635.922 | 580.017 | 8.8% |
 | Screen views | `62024eee` | ts2068-overlay | 2127.218 | 627.553 | 70.5% |
+
+### Idle MCP hooks
+
+The ordinary machine controls also ran 14–16% faster on the second pass.
+To account for this, divide each MCP time by its corresponding ordinary
+frame time on the same pass, then compare the two ratios. Times are in
+µs/frame. The parent is `a8b14694`.
+
+| Case | MCP before | Control before | MCP after | Control after | Adjusted reduction |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| zx48k-registers | 857.271 | 722.500 | 611.189 | 621.334 | 17.1% |
+| zx48k-memory | 697.285 | 598.045 | 509.682 | 504.745 | 13.4% |
+| apple1 | 233.467 | 184.096 | 154.448 | 154.848 | 21.4% |
+
+The after ratios are within 2% of ordinary execution. This change applies
+to MCP sessions without an armed PC or reset trap.

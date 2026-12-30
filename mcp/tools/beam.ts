@@ -126,8 +126,7 @@ export function register(server: McpServer): void {
         const to = resolveSpanAddress(spec, sp.to);
         for (const [address, edge] of [[from, 'from'], [to, 'to']] as const) {
           const trap: Trap = { address, action: 'log', label: `${sp.name}:${edge}`, responses: [] };
-          if (!traps.has(address)) traps.set(address, []);
-          traps.get(address)!.push(trap);
+          traps.add(trap);
         }
         notes.push(`span ${sp.name}: ${h16(from)} -> ${h16(to)}`);
       }

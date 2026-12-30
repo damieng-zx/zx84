@@ -33,7 +33,45 @@ export interface Trap {
   regs?: boolean;
 }
 
-export const traps = new Map<number, Trap[]>();
+// The session owns one machine at a time. Keep the fast path in checkStops
+// available until the first PC or reset trap needs the instruction callback.
+let binding: { spec: Machine; hook: NonNullable<Machine['onTrap']> } | undefined;
+
+function syncTrapHook(): void {
+  if (!binding) return;
+  const { spec, hook } = binding;
+  if (spec.onTrap != null && spec.onTrap !== hook) return;
+  spec.onTrap = traps.size > 0 || resetTrap.armed ? hook : null;
+}
+
+/** All writers, including beam log points, use this table. */
+class TrapTable extends Map<number, Trap[]> {
+  add(trap: Trap): void {
+    const list = this.get(trap.address);
+    if (list) list.push(trap);
+    else this.set(trap.address, [trap]);
+  }
+
+  override set(address: number, list: Trap[]): this {
+    if (list.length) super.set(address, list);
+    else super.delete(address);
+    syncTrapHook();
+    return this;
+  }
+
+  override delete(address: number): boolean {
+    const removed = super.delete(address);
+    syncTrapHook();
+    return removed;
+  }
+
+  override clear(): void {
+    super.clear();
+    syncTrapHook();
+  }
+}
+
+export const traps = new TrapTable();
 
 /** Cap on retained trap-log lines — same bound as the FDC log ring buffer.
  *  A 'log'-mode trap fires once per instruction passing its PC, so an
@@ -65,6 +103,7 @@ export function setResetTrap(on: boolean): void {
   resetTrap.armed = on;
   resetTrap.lastPc = -1;
   resetTrap.hit = null;
+  syncTrapHook();
 }
 
 /** Pull and clear the most recent reset capture (consumed by run/step tools). */
@@ -159,9 +198,10 @@ function pushBeamPc(spec: Machine, trap: Trap, pc: number): void {
   }
 }
 
-/** Install the onTrap callback on the given spec. Called from initMachine. */
+/** Bind the session's traps to the new machine, even when currently idle. */
 export function installTrapHook(spec: Machine): void {
-  spec.onTrap = (pc: number, resume = false): boolean => {
+  if (binding && binding.spec.onTrap === binding.hook) binding.spec.onTrap = null;
+  const hook = (pc: number, resume = false): boolean => {
     if (resetTrap.armed) {
       // Fire on the transition *into* 0x0000 (lastPc must be a real prior
       // instruction, so arming while already at boot PC=0 can't false-fire).
@@ -206,4 +246,6 @@ export function installTrapHook(spec: Machine): void {
     }
     return false;
   };
+  binding = { spec, hook };
+  syncTrapHook();
 }

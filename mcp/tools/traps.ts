@@ -71,8 +71,7 @@ export function register(server: McpServer): void {
           responses: (responses ?? []).map(r => ({ regs: r })),
         };
         responseCount = trap.responses.length;
-        if (!traps.has(addr)) traps.set(addr, []);
-        traps.get(addr)!.push(trap);
+        traps.add(trap);
       }
       let msg = `Trap set at ${addrs.map(h16).join(', ')}: ${action}`;
       if (cond_c !== undefined) msg += ` when C==${h8(cond_c)}`;
@@ -100,7 +99,6 @@ export function register(server: McpServer): void {
         const before = list.length;
         const filtered = list.filter(t => !(t.cond?.reg === 'C' && t.cond.value === cond_c));
         traps.set(addr, filtered);
-        if (filtered.length === 0) traps.delete(addr);
         return text(`Removed ${before - filtered.length} trap(s) at ${h16(addr)} with C==${h8(cond_c)}`);
       }
       traps.delete(addr);
