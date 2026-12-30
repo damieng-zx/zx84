@@ -250,7 +250,14 @@ export async function createMachine(): Promise<boolean> {
   // Refresh the ROM pane (system ROM label/size; a fresh machine has no cart).
   updateRomPaneInfo();
 
-  unpause();
+  if (autoPausedByBlur) {
+    // Focus went while the machine was being built, maybe before it was started.
+    built.stop();
+    setEmulationPaused(true);
+    syncFocusPause();
+  } else {
+    unpause();
+  }
   return refreshRestored;
 }
 
