@@ -94,10 +94,10 @@ export class CpcMemory implements IMachineMemory {
    */
   private asicPage: Uint8Array | null = null;
 
-  /** 64KB blocks beyond the base 64KB: 1 on the 6128 / Plus, 0 on the
-   *  464/664, 4 or 8 with a 256KB / 512KB expansion. */
+  /** 64KB blocks beyond the base 64KB: 1 on the 6128 / 6128 Plus, 0 on the
+   *  464/664/464 Plus/GX4000, 4 or 8 with a 256KB / 512KB expansion. */
   private blocks: number;
-  /** The machine has its own banking logic (the 6128's PAL, the Plus ASIC),
+  /** The machine has its own banking logic (the 6128's PAL, the 6128 Plus's ASIC),
    *  which ignores the block bits: a block no expansion answers for falls
    *  back to the internal block 0. Without it (464/664 + expansion) an
    *  unanswered block leaves the base RAM mapped. */
@@ -179,7 +179,9 @@ export class CpcMemory implements IMachineMemory {
       this.lowerRom = padTo16K(page0);
       for (let i = 0; i < this.upperRoms.length; i++) this.upperRoms[i] = undefined;
     }
-    for (let i = 1; i < 32; i++) {
+    // Page 0 too: OUT &DF80 puts it at &C000 as well, and cartridges such as Pang
+    // jump there to page out the copy at &0000.
+    for (let i = 0; i < 32; i++) {
       const p = pages[i];
       if (p) this.upperRoms[i] = padTo16K(p);
     }
@@ -266,7 +268,10 @@ export class CpcMemory implements IMachineMemory {
     // On the Plus, the ROM-select byte carries both logical and physical IDs:
     //   bit 7 = 0 → logical (0..127); the firmware ROM scan uses 0 (BASIC)
     //            and 7 (AMSDOS), which on the Burnin' Rubber cartridge map
-    //            to physical pages 1 and 3 respectively.
+    //            to physical pages 1 and 3 respectively. That holds without
+    //            a disc controller too: page 3 also carries the cartridge's
+    //            "f1 Amstrad BASIC / f2 Burnin' Rubber" menu and |GAME, which
+    //            Amstrad's manual documents for the 464 Plus.
     //   bit 7 = 1 → direct physical (n & 0x1F), addressing any of the 32
     //            cartridge pages.
     // Non-Plus 464/664/6128 have no cartridge — pass `n` straight through.
@@ -284,8 +289,9 @@ export class CpcMemory implements IMachineMemory {
   }
 
   /** Gate-Array %11xxxxxx command — RAM bank configuration. A 464/664 with no
-   *  expansion has no banking logic, so the command has no effect there: the
-   *  base 64K stays mapped 0-1-2-3. */
+   *  expansion has no banking logic, and the 464 Plus's and GX4000's ASIC has
+   *  its own strapped off, so the command has no effect there: the base 64K
+   *  stays mapped 0-1-2-3. */
   setRamConfig(val: number): void {
     if (!this.hasBanking) return;
     const config = val & 0x07;
@@ -314,11 +320,10 @@ export class CpcMemory implements IMachineMemory {
       // Selecting an unmapped ROM number falls back to the on-board BASIC
       // ROM (upperRoms[0]) on real hardware, not open bus — the firmware's
       // own ROM-select routine relies on this to recover from a stray
-      // number. That fallback is itself absent on the Plus/GX4000 after a
-      // system cartridge load (loadCartridge clears every upper slot,
-      // including 0, since a console cartridge may supply no BASIC at
-      // all), in which case this correctly stays open bus (0xFF).
-      this.readPtr[3] = this.upperRoms[this.selectedUpperRom] ?? this.upperRoms[0] ?? this.absentRom;
+      // number. The Plus has no on-board ROM to fall back to (its slot 0 is
+      // cartridge page 0), so a missing cartridge page is open bus (0xFF).
+      this.readPtr[3] = this.upperRoms[this.selectedUpperRom]
+        ?? (this.isPlus ? undefined : this.upperRoms[0]) ?? this.absentRom;
     }
     // The Plus ASIC register window, when paged in by RMR2, replaces slot 1
     // for both reads and writes — CPU writes go through `cpuWrite` for
@@ -484,8 +489,11 @@ export class CpcMemory implements IMachineMemory {
     this.ramConfig = 0;
     this.ram64kBlock = 0;
     this.lowerRomEnabled = true;
+    // On for the Plus too: World of Sports selects a page and jumps to &C000
+    // without ever writing the ROM enable bits.
     this.upperRomEnabled = true;
-    this.selectedUpperRom = 0;
+    // ROM 0 (BASIC), which is cartridge page 1 on the Plus.
+    this.selectedUpperRom = this.isPlus ? 1 : 0;
     this.mfOverlay = null;
     this.asicPage = null;
     // Restore the default lower-ROM bank (cartridge page 0 at &0000) on the Plus.

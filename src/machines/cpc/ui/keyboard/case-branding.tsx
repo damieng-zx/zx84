@@ -1,7 +1,7 @@
 /**
  * The badge strips on the CPC cases, measured from photographs in keys: the
  * 464's and 664's one recessed panel, the 6128's pair of plates, and the lid of
- * the 6128 Plus with the names moulded into it.
+ * the 464 Plus and 6128 Plus with the names moulded into it.
  */
 
 import { For } from 'solid-js';
@@ -47,18 +47,37 @@ function Moulded(props: { text: string; x: number; y: number; size: number; widt
   );
 }
 
-/** The foot of the 6128 Plus's lid, 744 by 74, with the seams that cross it.
- *  The lid runs far up the case; only the part with the names is drawn. */
-export function CpcPlusLid() {
-  const seams = 'M352 0L309 74M418 0V74M667 0L672 74';
+/** What is moulded into each Plus's lid: the seams that cross it, the lamp and
+ *  the names. The 464's straight seam is the edge of its cassette deck. */
+const PLUS_LIDS = {
+  '464': {
+    seams: 'M286 0L247 74M418 0V74M670 0V74',
+    lampX: 70,
+    maker: { x: 58, width: 318 },
+    model: { x: 456, width: 104 },
+    plus: { x: 571, y: 46, width: 56 },
+  },
+  '6128': {
+    seams: 'M352 0L309 74M418 0V74M667 0L672 74',
+    lampX: 66,
+    maker: { x: 50, width: 326 },
+    model: { x: 466, width: 118 },
+    plus: { x: 588, y: 33, width: 58 },
+  },
+} as const;
+
+/** The foot of a Plus's lid, 744 by 74. The lid runs far up the case; only the
+ *  part with the names is drawn, so not the 464's cassette window or keys. */
+export function CpcPlusLid(props: { model: '464' | '6128' }) {
+  const lid = () => PLUS_LIDS[props.model];
   return (
-    <svg viewBox="0 0 744 74" role="img" aria-label="AMSTRAD 6128 plus">
-      <path d={seams} transform="translate(1)" stroke="#f1ede0" stroke-width="1" fill="none" />
-      <path d={seams} stroke="#99937f" stroke-width="1" fill="none" />
-      <Moulded text="AMSTRAD" x={50} y={62} size={72} width={326} />
-      <Moulded text="6128" x={466} y={62} size={72} width={118} />
-      <Moulded text="plus" x={588} y={33} size={31} width={58} />
-      <rect class="cpc-plus-lamp" x="66" y="4" width="13" height="4" rx=".6" />
+    <svg viewBox="0 0 744 74" role="img" aria-label={`AMSTRAD ${props.model} plus`}>
+      <path d={lid().seams} transform="translate(1)" stroke="#f1ede0" stroke-width="1" fill="none" />
+      <path d={lid().seams} stroke="#99937f" stroke-width="1" fill="none" />
+      <Moulded text="AMSTRAD" x={lid().maker.x} y={62} size={72} width={lid().maker.width} />
+      <Moulded text={props.model} x={lid().model.x} y={62} size={72} width={lid().model.width} />
+      <Moulded text="plus" x={lid().plus.x} y={lid().plus.y} size={31} width={lid().plus.width} />
+      <rect class="cpc-plus-lamp" x={lid().lampX} y="4" width="13" height="4" rx=".6" />
     </svg>
   );
 }

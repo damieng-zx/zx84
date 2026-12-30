@@ -162,6 +162,39 @@ describe('Asic unlock state machine', () => {
     expect(a.locked).toBe(false);
   });
 
+  // The key without its two synchronising bytes, and the unlock byte.
+  const KEY_AND_UNLOCK = [...UNLOCK_BYTES.slice(2), 0xEE];
+  const lockedAfter = (...bytes: number[]): boolean => {
+    const a = new Asic();
+    for (const b of bytes) a.snoopRegisterSelect(b);
+    return a.locked;
+  };
+
+  it('synchronises on any non-zero byte then a zero, not only 0xFF', () => {
+    // As World of Sports, Tennis Cup 2, Skeet Shoot, The Enforcer, Panza Kick
+    // Boxing and Super Pinball Magic send it.
+    expect(lockedAfter(0x01, 0x00, ...KEY_AND_UNLOCK)).toBe(false);
+  });
+
+  it('stays synchronised through further zeros', () => {
+    // As Switchblade sends it, once.
+    expect(lockedAfter(0xFF, 0x00, 0x00, ...KEY_AND_UNLOCK)).toBe(false);
+  });
+
+  it('does not take the key without a non-zero byte before the zero', () => {
+    expect(lockedAfter(...KEY_AND_UNLOCK)).toBe(true);
+    expect(lockedAfter(0x00, ...KEY_AND_UNLOCK)).toBe(true);
+  });
+
+  it('does not take the key without the zero', () => {
+    expect(lockedAfter(0x01, ...KEY_AND_UNLOCK)).toBe(true);
+  });
+
+  it('takes a key that follows a broken one', () => {
+    // The wrong byte is itself the non-zero synchronising byte.
+    expect(lockedAfter(...UNLOCK_BYTES.slice(0, 8), 0x01, 0x00, ...KEY_AND_UNLOCK)).toBe(false);
+  });
+
   it('ignores a wrong byte in the middle of the sequence (matcher resets)', () => {
     const a = new Asic();
     // First 8 bytes correct, then a wrong byte at position 8 (expects 0x62).
@@ -173,14 +206,11 @@ describe('Asic unlock state machine', () => {
     expect(a.locked).toBe(true);
   });
 
-  it('restarts the matcher if the byte after a mismatch itself matches SEQ[0]', () => {
-    // Spec edge case: a mismatch followed by SEQ[0] should count as the new
-    // start of the sequence, so software that re-enters the routine mid-stream
-    // only needs ONE extra leading 0xFF, not two.
+  it('restarts the matcher from the byte after a mismatch', () => {
     const a = new Asic();
     for (let i = 0; i < 5; i++) a.snoopRegisterSelect(UNLOCK_BYTES[i]);
-    a.snoopRegisterSelect(0x00);   // mismatch — resets, but 0x00 != SEQ[0]
-    a.snoopRegisterSelect(0xFF);   // this matches SEQ[0]; matcher should be at 1
+    a.snoopRegisterSelect(0x00);   // mismatch
+    a.snoopRegisterSelect(0xFF);   // the new non-zero synchronising byte
     // Continue with SEQ[1..15] from here.
     for (let i = 1; i < 16; i++) a.snoopRegisterSelect(UNLOCK_BYTES[i]);
     a.snoopRegisterSelect(0xEE);

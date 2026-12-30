@@ -6,8 +6,8 @@
  * `cb` followed by an ASCII two-digit page number (`cb00`..`cb31`); the data
  * payload is zero-padded to (or truncated to) exactly 16 KB per page.
  *
- * Used by the CPC 6128Plus and the GX4000 — both boot from cartridge and have
- * no on-board ROMs. The Burnin' Rubber cartridge (shipped with the 6128Plus)
+ * Used by the CPC 464Plus, 6128Plus and GX4000 — all boot from cartridge and
+ * have no on-board ROMs. The Burnin' Rubber cartridge (shipped with the 6128Plus)
  * lays the system out as:
  *   page 0  — Firmware (OS 4)
  *   page 1  — BASIC 1.1     (selected by OUT &DFxx, 0; the "logical 0" ROM)

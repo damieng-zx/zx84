@@ -282,7 +282,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
 
   /**
    * Fit the Hardware-pane options: the CRTC type and RAM expansion (464/664/
-   * 6128 only — the Plus keeps its ASIC CRTC, type 3, and 128K), a DDI-1 on
+   * 6128 only — the Plus keeps its ASIC CRTC, type 3, and its own RAM), a DDI-1 on
    * the 464, and the PPI links (every model). Before boot: it rewires the port
    * decode for the disk interface and resizes RAM.
    */

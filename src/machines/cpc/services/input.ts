@@ -32,7 +32,7 @@ export class CpcInputService implements InputService {
     { up: false, down: false, left: false, right: false },
   ];
 
-  /** The Plus / GX4000's ASIC, or null on a 464/664/6128. */
+  /** The Plus / GX4000's ASIC, or null on a plain 464/664/6128. */
   private get asic(): Asic | null {
     return this.c.gateArray instanceof Asic ? this.c.gateArray : null;
   }

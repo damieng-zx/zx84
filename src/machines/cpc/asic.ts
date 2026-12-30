@@ -31,25 +31,27 @@ import { GateArray, FN_RMR } from '@/machines/cpc/gate-array.ts';
 import type { CrtcLine } from '@/cores/crtc-6845.ts';
 
 /**
- * The 16-byte key poked through the CRTC register-select port (&BC00) that
- * arms the ASIC lock; the 17th byte's VALUE then selects the resulting
- * state (see UNLOCK_BYTE). Real hardware matches it byte-for-byte against an
- * internal state machine; a single mismatch resets the matcher (the leading
- * 0xFF re-syncs it). Source: Amstrad's "Arnold V" specification, section 2.11
- * "Locking of enhanced features": a non-zero byte and a zero to synchronise,
- * then FF 77 B3 51 A8 D4 62 39 9C 46 2B 15 8A CD EE.
+ * The key poked through the CRTC register-select port (&BC00) that arms the
+ * ASIC lock; the byte after it then selects the resulting state by its VALUE
+ * (see UNLOCK_BYTE). Two bytes come before the key to synchronise the matcher:
+ * any non-zero byte, then a zero. Source: Amstrad's "Arnold V" specification
+ * (revised), section 2.11 "Locking of enhanced features".
  *
- * The first byte is 0xFF, NOT 0x00 — a 0x00 here never matches the sequence
- * real Plus software sends (e.g. Batman The Movie's loader writes
- * FF 00 FF 77 … CD EE), so the ASIC would never unlock and every ASIC game
- * hangs waiting for it.
+ * The first byte really is any non-zero one: Batman The Movie sends FF 00, but
+ * World of Sports, Tennis Cup 2, Skeet Shoot and others send 01 00. More zeros
+ * may follow: Switchblade's only attempt starts FF 00 00.
  */
 const UNLOCK_KEY: readonly number[] = [
-  0xFF, 0x00, 0xFF, 0x77, 0xB3, 0x51, 0xA8, 0xD4,
-  0x62, 0x39, 0x9C, 0x46, 0x2B, 0x15, 0x8A, 0xCD,
+  0xFF, 0x77, 0xB3, 0x51, 0xA8, 0xD4, 0x62,
+  0x39, 0x9C, 0x46, 0x2B, 0x15, 0x8A, 0xCD,
 ];
+/** Matcher positions before the key: waiting for a non-zero byte, waiting for
+ *  the zero after it, then synchronised (the key's first byte is next). */
+const SYNC_NONZERO = 0;
+const SYNC_ZERO = 1;
+const SYNC_DONE = 2;
 
-/** The 17th byte's value, following the 16-byte key, that unlocks the ASIC.
+/** The value of the byte following the key that unlocks the ASIC.
  *  Any other value locks it — independent of the current lock state (see
  *  snoopRegisterSelect). */
 const UNLOCK_BYTE = 0xEE;
@@ -138,14 +140,15 @@ function magToMultiplier(mag: number): number {
 export class Asic extends GateArray {
   /**
    * ASIC lock state. True at reset: every Plus extension is hidden and the
-   * chip answers like a discrete 40010 gate array. Toggled by the 16-byte
+   * chip answers like a discrete 40010 gate array. Changed by the
    * unlock sequence poked through the CRTC register-select port.
    */
   locked = true;
 
-  /** Current position in the unlock-sequence matcher (0..16). 16 means the
-   *  full sequence has been seen and the next poke toggles lock state. */
-  private unlockKeyPosition = 0;
+  /** Position in the unlock-sequence matcher: one of the SYNC_ values, then
+   *  SYNC_DONE plus the key bytes matched. After the whole key, the next poke
+   *  sets the lock state. */
+  private unlockKeyPosition = SYNC_NONZERO;
 
   /**
    * The 16 KB ASIC register window that software sees at CPU &4000–&7FFF when
@@ -295,31 +298,31 @@ export class Asic extends GateArray {
    * the regular CRTC select so both chips always see the byte.
    *
    * State machine:
-   *   - state 0..15: expect UNLOCK_KEY[state]. Match → advance. Mismatch
-   *     restarts, but if the byte itself matches SEQ[0] it counts as the new
-   *     start of the sequence (otherwise a real byte 0 in the middle would
-   *     force two writes to recover).
-   *   - state 16: the full 16-byte key has been seen; this 17th byte's VALUE
+   *   - synchronise: a non-zero byte, then one or more zeros.
+   *   - the key: expect each UNLOCK_KEY byte in turn. A wrong byte restarts,
+   *     but still counts towards the next synchronisation.
+   *   - the full key has been seen; this last byte's VALUE
    *     decides the resulting state — UNLOCK_BYTE (0xEE) unlocks, any other
    *     value locks (Arnold V / Grimware ASIC docs). This is independent of
    *     the current lock state: resending the whole sequence + 0xEE while
    *     already unlocked stays unlocked, it does not toggle back to locked.
-   *     Earlier code toggled unconditionally on the 16th byte instead of
-   *     examining the 17th at all, so re-sending the key while unlocked
-   *     always re-locked immediately regardless of what followed it.
    */
   snoopRegisterSelect(val: number): void {
-    if (this.unlockKeyPosition >= UNLOCK_KEY.length) {
+    const pos = this.unlockKeyPosition;
+    if (pos >= SYNC_DONE + UNLOCK_KEY.length) {
       this.setLocked(val !== UNLOCK_BYTE);
-      this.unlockKeyPosition = 0;
+      this.unlockKeyPosition = SYNC_NONZERO;
       return;
     }
-    if (val === UNLOCK_KEY[this.unlockKeyPosition]) {
+    if (pos >= SYNC_DONE && val === UNLOCK_KEY[pos - SYNC_DONE]) {
       this.unlockKeyPosition++;
       return;
     }
-    // Mismatch: restart, but credit this byte if it itself matches SEQ[0].
-    this.unlockKeyPosition = (val === UNLOCK_KEY[0]) ? 1 : 0;
+    // Synchronising, or a wrong byte, which counts as synchronising too. Every
+    // key byte is non-zero, so a zero after the first byte always follows one,
+    // or another zero, and more zeros do not lose the synchronisation.
+    if (val !== 0) this.unlockKeyPosition = SYNC_ZERO;
+    else if (pos !== SYNC_NONZERO) this.unlockKeyPosition = SYNC_DONE;
   }
 
   /** Centralised lock-state mutator — leaves room for side-effects (clearing

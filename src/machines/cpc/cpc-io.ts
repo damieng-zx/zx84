@@ -221,9 +221,9 @@ export function wireCpcPortIO(m: CpcMachine): void {
   const ga = m.gateArray;
   const memory = m.memory;
   const fdc = m.fdc;
-  // 464 without a DDI-1, GX4000: no uPD765A on the bus. Rewired by fit().
+  // 464 without a DDI-1, 464 Plus, GX4000: no uPD765A on the bus. Rewired by fit().
   const hasFdc = m.hasFdc;
-  // Plus ASIC: present on cpc6128plus / gx4000. Used to snoop the CRTC
+  // Plus ASIC: present on cpc464plus / cpc6128plus / gx4000. Used to snoop the CRTC
   // register-select writes for the unlock sequence (every other Plus feature
   // is reached through CPU memory writes once the ASIC window is paged in).
   const asic = m.config.isPlus ? (ga as unknown as Asic) : null;

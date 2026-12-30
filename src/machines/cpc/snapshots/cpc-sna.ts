@@ -27,6 +27,7 @@ import type { CpcMachine } from '@/machines/cpc/cpc-machine.ts';
 import type { CpcModel } from '@/models.ts';
 import { ASIC_DMA_STATE_BYTES, type Asic } from '@/machines/cpc/asic.ts';
 import { cpcIsPlusClass } from '@/machines/cpc/models.ts';
+import { createCpcConfig } from '@/machines/cpc/config.ts';
 import { R_HSYNC_POS, R_SYNC_WIDTHS, R_VERT_ADJUST, type CrtcType } from '@/cores/crtc-6845.ts';
 
 const HEADER_SIZE = 256;
@@ -45,16 +46,16 @@ export interface CpcSnaInfo {
   version: number;
 }
 
-/** RAM banks for a model (4 = 64K for 464/664, 8 = 128K for 6128/Plus/GX4000). */
+/** RAM banks a model is built with (4 = 64K, 8 = 128K). */
 function banksFor(model: CpcModel): number {
-  return model === 'cpc464' || model === 'cpc664' ? 4 : 8;
+  return createCpcConfig(model).ramBanks;
 }
 
 /** CPC type byte at offset 0x6D, per the published CPCEMU/WinAPE format
  *  (cpcwiki SNA File Format): 0=464, 1=664, 2=6128, 3=unknown, 4=6128 Plus,
- *  5=464 Plus, 6=GX4000. Value 3 ("unknown") falls back to 6128 on load; 5
- *  (464 Plus) has no model of its own and loads as the 6128 Plus. Getting 4/6 wrong made WinAPE 6128 Plus snapshots
- *  load here as GX4000 and vice versa. */
+ *  5=464 Plus, 6=GX4000. Value 3 ("unknown") falls back to 6128 on load.
+ *  Getting 4/6 wrong made WinAPE 6128 Plus snapshots load here as GX4000 and
+ *  vice versa. */
 const TYPE_464 = 0;
 const TYPE_664 = 1;
 const TYPE_6128 = 2;
@@ -67,6 +68,7 @@ function typeByteOf(model: CpcModel): number {
     case 'cpc464': return TYPE_464;
     case 'cpc664': return TYPE_664;
     case 'cpc6128': return TYPE_6128;
+    case 'cpc464plus': return TYPE_464PLUS;
     case 'cpc6128plus': return TYPE_6128PLUS;
     case 'gx4000': return TYPE_GX4000;
   }
@@ -78,9 +80,7 @@ function modelOfType(type: number): CpcModel {
     case TYPE_664: return 'cpc664';
     case TYPE_6128: return 'cpc6128';
     case TYPE_6128PLUS: return 'cpc6128plus';
-    // No 464 Plus model: its ASIC state loads onto the 6128 Plus, which has
-    // the same ASIC (and 64K more RAM than the snapshot fills).
-    case TYPE_464PLUS: return 'cpc6128plus';
+    case TYPE_464PLUS: return 'cpc464plus';
     case TYPE_GX4000: return 'gx4000';
     default: return 'cpc6128';   // unknown → safest fallback
   }

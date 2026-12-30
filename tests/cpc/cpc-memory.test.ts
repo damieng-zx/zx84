@@ -149,10 +149,21 @@ describe('CPC config (464/664)', () => {
   });
 });
 
-describe('CPC Plus config (6128Plus / GX4000)', () => {
-  // Spec: both Plus models use the Amstrad 40489 ASIC (CPCWiki "CRTC" type 3;
-  // the .SNA v3 CRTC byte's "6845 in CPC+ ASIC" is 3 too), 128KB
-  // (8 banks), and the same Dk'tronics banking scheme as the 6128.
+describe('CPC Plus config (464Plus / 6128Plus / GX4000)', () => {
+  // Spec: every Plus model uses the Amstrad 40489 ASIC (CPCWiki "CRTC" type 3;
+  // the .SNA v3 CRTC byte's "6845 in CPC+ ASIC" is 3 too). The 6128Plus has
+  // 128KB (8 banks) and the 6128's banking scheme; the 464Plus and GX4000 have
+  // 64KB and no disc controller.
+  it('describes the 464Plus as ASIC-based, 64KB, with tape and no disk', () => {
+    const c = createCpcConfig('cpc464plus');
+    expect(c.isPlus).toBe(true);
+    expect(c.crtcType).toBe(3);
+    expect(c.ramKB).toBe(64);
+    expect(c.ramBanks).toBe(4);
+    expect(c.hasFDC).toBe(false);
+    expect(c.hasTape).toBe(true);
+  });
+
   it('describes the 6128Plus as ASIC-based, 128KB, with disk + tape', () => {
     const c = createCpcConfig('cpc6128plus');
     expect(c.isPlus).toBe(true);
@@ -163,12 +174,12 @@ describe('CPC Plus config (6128Plus / GX4000)', () => {
     expect(c.hasTape).toBe(true);
   });
 
-  it('describes the GX4000 as ASIC-based, 128KB, no disk and no tape', () => {
+  it('describes the GX4000 as ASIC-based, 64KB, no disk and no tape', () => {
     const c = createCpcConfig('gx4000');
     expect(c.isPlus).toBe(true);
     expect(c.crtcType).toBe(3);
-    expect(c.ramKB).toBe(128);
-    expect(c.ramBanks).toBe(8);
+    expect(c.ramKB).toBe(64);
+    expect(c.ramBanks).toBe(4);
     expect(c.hasFDC).toBe(false);
     expect(c.hasTape).toBe(false);
   });
@@ -199,6 +210,25 @@ describe('CpcMemory Plus ROM-select (logical → physical mapping)', () => {
     expect(mem.getUpperRom(3)?.[0]).toBe(0x33);
     mem.selectUpperRom(7);   // logical 7
     expect(mem.readByte(0xC000)).toBe(0x33);
+  });
+
+  // Page 3 holds the cartridge's f1/f2 menu as well as AMSDOS, and Amstrad's
+  // 464 Plus / 6128 Plus manual (chapter 1, pages 3-4) shows that menu on both
+  // machines, so the 464Plus maps it as ROM 7 with no disc controller fitted.
+  it.each(['cpc464plus', 'gx4000'] as const)('%s: logical 7 gives page 3 without a disc controller', (model) => {
+    const mem = new CpcMemory(createCpcConfig(model));
+    mem.loadCartridge([0x11, 0x22, 0x44, 0x33].map(v => new Uint8Array(SLOT).fill(v)));
+    mem.selectUpperRom(7);
+    expect(mem.readByte(0xC000)).toBe(0x33);
+  });
+
+  // With 64K the ASIC's copy of the 6128's banking PAL is off.
+  it.each(['cpc464plus', 'gx4000'] as const)('%s: the RAM bank command changes nothing', (model) => {
+    const mem = new CpcMemory(createCpcConfig(model));
+    for (let config = 0; config < 8; config++) {
+      mem.setRamConfig(0xC0 | config);
+      expect(mem.pagingState().slotBanks).toEqual([0, 1, 2, 3]);
+    }
   });
 
   it('addresses a cartridge page directly with the 0x80 bit set', () => {
@@ -264,6 +294,42 @@ describe('CpcMemory Plus ROM-select (logical → physical mapping)', () => {
     expect(mem.readByte(0x0000)).toBe(0xFF);
   });
 
+  it('direct page select &80 puts cartridge page 0 at &C000', () => {
+    // Bit 7 of the ROM number addresses a physical page, and page 0 is one of
+    // them. Pang does OUT &DF80 and then jumps to &C039.
+    const mem = new CpcMemory(createCpcConfig('gx4000'));
+    mem.loadCartridge([0x11, 0x22].map(v => new Uint8Array(SLOT).fill(v)));
+    mem.selectUpperRom(0x80);
+    expect(mem.readByte(0xC000)).toBe(0x11);
+  });
+
+  it('a page the cartridge does not have reads as open bus, not page 0', () => {
+    const mem = new CpcMemory(createCpcConfig('gx4000'));
+    mem.loadCartridge([0x11, 0x22].map(v => new Uint8Array(SLOT).fill(v)));
+    mem.selectUpperRom(0x85);
+    expect(mem.readByte(0xC000)).toBe(0xFF);
+  });
+
+  it('a Plus resets with the upper ROM on', () => {
+    // World of Sports selects a page and jumps to &C000 without ever writing
+    // the ROM enable bits.
+    const mem = new CpcMemory(createCpcConfig('gx4000'));
+    mem.loadCartridge([0x11, 0x22, 0x33].map(v => new Uint8Array(SLOT).fill(v)));
+    mem.setUpperRomEnabled(false);
+    mem.reset();
+    mem.selectUpperRom(0x82);
+    expect(mem.readByte(0xC000)).toBe(0x33);
+  });
+
+  it('reset selects ROM 0, which is cartridge page 1', () => {
+    // The ROM number latch powers on at 0 = BASIC = page 1 on a Plus.
+    const mem = new CpcMemory(createCpcConfig('cpc464plus'));
+    mem.loadCartridge([0x11, 0x22, 0x44, 0x33].map(v => new Uint8Array(SLOT).fill(v)));
+    mem.selectUpperRom(0x82);
+    mem.reset();
+    expect(mem.readByte(0xC000)).toBe(0x22);
+  });
+
   it('reset after ejectCartridge boots to open bus, not the stale cartridge', () => {
     // reset() re-maps cartPages[0] as the lower ROM; if eject left cartPages
     // populated, the machine would boot the just-ejected firmware.
@@ -277,15 +343,16 @@ describe('CpcMemory Plus ROM-select (logical → physical mapping)', () => {
   });
 
   it('an unmapped upper ROM stays open bus on GX4000/Plus after a system cartridge load', () => {
-    // A system cartridge (page 0 present) clears every upper-ROM slot,
-    // including 0 -- a console cartridge may supply no BASIC at all, so
-    // unlike the classic CPC there's no on-board firmware to fall back to.
+    // A system cartridge (page 0 present) replaces every upper-ROM slot; slot 0
+    // becomes the cartridge's own page 0. A console cartridge may supply no
+    // BASIC at all, so unlike the classic CPC there's no on-board firmware to
+    // fall back to.
     const mem = new CpcMemory(createCpcConfig('cpc6128plus'));
     mem.loadROM(makeImage(0x11, 0x22, 0x33)); // BASIC loaded initially...
     const pages: (Uint8Array | undefined)[] = new Array(32).fill(undefined);
     pages[0] = new Uint8Array(SLOT).fill(0x77); // system cartridge
     mem.loadCartridge(pages);
-    expect(mem.getUpperRom(0)).toBeUndefined(); // ...cleared by the load
+    expect(mem.getUpperRom(0)![0]).toBe(0x77); // ...replaced by the load
     mem.selectUpperRom(0x80 | 9); // direct physical page 9, never provided
     expect(mem.readByte(0xC000)).toBe(0xFF);
   });

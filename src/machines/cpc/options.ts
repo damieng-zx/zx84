@@ -4,7 +4,7 @@
  *
  * Read from the shared settings (see `store/settings.ts`) when the machine is
  * prepared, so changing one rebuilds the machine. The Plus range keeps its
- * ASIC-integrated CRTC and 128K whatever these say; the links apply to every
+ * ASIC-integrated CRTC and its own RAM whatever these say; the links apply to every
  * model.
  */
 

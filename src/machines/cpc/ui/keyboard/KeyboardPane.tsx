@@ -97,11 +97,11 @@ function CpcKey(props: {
 
 /** The Plus's case round the 6128's keys: the lid above, a ledge with three
  *  slanted nicks at either end, and the badge in front of the space bar. */
-function PlusTrim() {
+function PlusTrim(props: { model: '464' | '6128' }) {
   return (
     <>
       <SceneElement box={{ x: 0, y: 0, width: 744, height: 8 }} class="cpc-plus-ribs" />
-      <SceneElement box={{ x: 0, y: 8, width: 744, height: 74 }} class="cpc-plus-lid case-plate"><CpcPlusLid /></SceneElement>
+      <SceneElement box={{ x: 0, y: 8, width: 744, height: 74 }} class="cpc-plus-lid case-plate"><CpcPlusLid model={props.model} /></SceneElement>
       <SceneElement box={{ x: 24, y: 88, width: 30, height: 12 }} class="cpc-plus-nicks" />
       <SceneElement box={{ x: 690, y: 88, width: 30, height: 12 }} class="cpc-plus-nicks" />
       <SceneElement box={{ x: 339, y: 315, width: 66, height: 35 }} class="case-plate"><CpcPlusBadge /></SceneElement>
@@ -109,12 +109,12 @@ function PlusTrim() {
   );
 }
 
-function CpcClassicKeyboard(props: { variant: CpcKeyboardVariant; plus?: boolean }) {
+function CpcClassicKeyboard(props: { variant: CpcKeyboardVariant; plus?: '464' | '6128' }) {
   const keyboard = useCpcKeyboard();
   const is664 = () => props.variant === 'cpc664';
   const is6128 = () => props.variant === 'cpc6128';
   const modelName = () =>
-    props.plus ? '6128 Plus' : props.variant === 'cpc464' ? '464'
+    props.plus ? `${props.plus} Plus` : props.variant === 'cpc464' ? '464'
       : props.variant === 'cpc664' ? '664' : '6128';
   const scene = () => is6128() ? CPC6128_SCENE : is664() ? CPC664_SCENE : CPC464_SCENE;
   const keys = () => is6128() ? placeCpc6128Keys() : is664() ? placeCpc664Keys() : placeCpc464Keys();
@@ -130,7 +130,7 @@ function CpcClassicKeyboard(props: { variant: CpcKeyboardVariant; plus?: boolean
           is6128() ? 'cpc6128-keyboard' : '',
           props.plus ? 'cpc-plus-keyboard' : '',
         ].filter(Boolean).join(' ')}
-        surround={props.plus ? { top: 65, bottom: 46, trim: <PlusTrim /> } : is6128() ? undefined : { top: 9, trim: null }}
+        surround={props.plus ? { top: 65, bottom: 46, trim: <PlusTrim model={props.plus} /> } : is6128() ? undefined : { top: 9, trim: null }}
         label={`Amstrad CPC ${modelName()} keyboard`}
       >
         <Show
@@ -173,9 +173,13 @@ export function KeyboardPane() {
       <Match when={currentModel() === 'cpc6128'}>
         <CpcClassicKeyboard variant="cpc6128" />
       </Match>
-      {/* The Plus kept the 6128's layout, in its own colours and case. */}
+      {/* Both Plus computers kept the 6128's layout, in their own colours and
+          case; only the lid tells them apart. */}
+      <Match when={currentModel() === 'cpc464plus'}>
+        <CpcClassicKeyboard variant="cpc6128" plus="464" />
+      </Match>
       <Match when={currentModel() === 'cpc6128plus'}>
-        <CpcClassicKeyboard variant="cpc6128" plus />
+        <CpcClassicKeyboard variant="cpc6128" plus="6128" />
       </Match>
     </Switch>
   );
