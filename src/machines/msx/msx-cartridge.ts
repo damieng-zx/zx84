@@ -26,9 +26,11 @@
  *               8000h–BFFFh.
  *   konami      4000h–5FFFh fixed to bank 0; a write anywhere in 6000h–BFFFh
  *               selects the bank of that 8KB segment; power-on banks 0–3.
- *   konami-scc  registers 5000h/7000h/9000h/B000h (2KB windows, bits 0–5);
- *               power-on banks 0–3. Bank register 3 (9000h) holding 3Fh in
- *               bits 0–5 brings the SCC in at 9800h–9FFFh (see scc.ts).
+ *   konami-scc  registers 5000h/7000h/9000h/B000h (2KB windows); power-on
+ *               banks 0–3. Konami's own ROMs stop at 512KB, which bits 0–5
+ *               cover; later games are bigger and use all eight bits. Bank
+ *               register 3 (9000h) holding 3Fh in bits 0–5 brings the SCC in
+ *               at 9800h–9FFFh (see scc.ts).
  *   rtype       ASCII16 with 4000h–7FFFh fixed to 16KB segment 0Fh; the
  *               7000h–77FFh register switches 8000h–BFFFh (bit 4 set: bits
  *               0–2 select among segments 10h–17h).
@@ -246,12 +248,42 @@ function bestBoard(rom: Uint8Array, stores: readonly Store[]): Board | null {
 }
 
 /**
- * Images whose code does not give their board away, by CRC-32. Bomber King
- * works its register addresses out as it runs; the one bank write that can be
- * read from the image, 4 to 6000h, fits three of the boards equally well.
+ * Whether an ASCII8 program counts its SRAM blocks up to a fourth, so that it
+ * needs 32KB: `INC A` / `CP n` with n four past the last ROM bank, the end of
+ * the loop that tests the SRAM in some of the Koei games. The others stop after
+ * the first block, and 8KB is enough for them.
+ */
+function countsFourSramBlocks(rom: Uint8Array, banks: number): boolean {
+  for (let p = 0; p < rom.length - 2; p++) {
+    if (rom[p] === 0x3C && rom[p + 1] === 0xFE && rom[p + 2] === banks + 4) return true;
+  }
+  return false;
+}
+
+/**
+ * Images whose code does not give their board away, by CRC-32. Most work their
+ * register addresses out as they run, or keep the switching code packed; the
+ * few bank writes that can be read from them fit several boards equally well.
+ * Each was settled by running it on the boards above. Genghis Khan tests a block
+ * of SRAM at bank 40h but does not say how much there is, so it gets the most.
  */
 const KNOWN_BOARDS: ReadonlyMap<number, Exclude<MsxMapper, 'plain'>> = new Map([
-  [0x8CF0E6C0, 'ascii8'],   // Bomber King (Hudson Soft, 1988)
+  [0x8CF0E6C0, 'ascii8'],          // Bomber King (Hudson Soft, 1988)
+  [0x385060C4, 'ascii8'],          // Aleste 2 (Compile, 1989), ROM version
+  [0xA6360EC6, 'ascii16'],         // Avalon (Jeroen Derwort, 2026)
+  [0x92EB5901, 'ascii16'],         // Castlevania (soviet9992, 2026)
+  [0x40A6F2F6, 'ascii8'],          // Cue Brick (Sharksym)
+  [0xA987A0D8, 'ascii16-sram2'],   // Daisenryaku (Microcabin, 1986)
+  [0x9F152E9B, 'ascii8'],          // Fleet Commander 2 (ASCII, 1990)
+  [0x3B5B3FD8, 'ascii8-sram32'],   // Genghis Khan, MSX2 version (Koei, 1988)
+  [0x4F405E93, 'ascii16'],         // Hero Quest (DiHalt, 2026)
+  [0x01B5CF57, 'konami-scc'],      // Konami Mega Collection
+  [0xB05C0D99, 'konami'],          // Last Defense v3.5C
+  [0x14DF1CAA, 'konami'],          // Last Defense v4.8
+  [0xB1B24DA1, 'ascii16'],         // Penguin-Kun Wars 2 (ASCII, 1988)
+  [0xB83AA6F5, 'ascii8-sram32'],   // Sangokushi, MSX2 version (Koei)
+  [0x4A3ABB65, 'ascii16'],         // Strategic Mars (dB-Soft, 1989)
+  [0x8DF9945A, 'ascii16-sram2'],   // Super Daisenryaku (Microcabin, 1988)
 ]);
 
 /**
@@ -283,7 +315,9 @@ export function guessMegaRomMapper(rom: Uint8Array): Exclude<MsxMapper, 'plain'>
   const writes = (value: number) =>
     banked.some(s => s.value === value && registerWeight(board, s.addr) > 0);
   if (board.id === 'ascii16' && banks <= 0x10 && writes(0x10)) return 'ascii16-sram2';
-  if (board.id === 'ascii8' && writes(banks)) return 'ascii8-sram8';
+  if (board.id === 'ascii8' && writes(banks)) {
+    return countsFourSramBlocks(rom, banks) ? 'ascii8-sram32' : 'ascii8-sram8';
+  }
   if (board.id === 'ascii8' && banks < 0x80 && writes(0x80)) return 'ascii8-sram8-b7';
   return board.id;
 }
@@ -449,7 +483,7 @@ export class MsxCartridge {
       this.seg[2] = this.block8(0);
       for (let s = 3; s < 6; s++) this.seg[s] = this.block8(this.regs[s]);
     } else if (m === 'konami-scc') {
-      for (let s = 2; s < 6; s++) this.seg[s] = this.block8(this.regs[s] & 0x3F);
+      for (let s = 2; s < 6; s++) this.seg[s] = this.block8(this.regs[s]);
       this.sccActive = (this.regs[4] & 0x3F) === 0x3F;
       // 9800h–9FFFh is the SCC while it is switched in: segment 4 goes slow.
       if (this.sccActive) this.slow[4] = 1;

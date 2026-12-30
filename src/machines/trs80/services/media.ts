@@ -91,7 +91,7 @@ export class Trs80MediaService implements MediaService {
       const drive = TRS80_DRIVE_LABELS['abcd'.indexOf(id)];
       const fitted = wasFitted ? ''
         : this.m.variant.model3 ? ' (disk drives fitted)' : ' (Expansion Interface plugged in)';
-      return { ok: true, target: id, message: `Disk in drive ${drive}: ${name}${fitted}` };
+      return { ok: true, target: id, startsOnReset: id === 'a', message: `Disk in drive ${drive}: ${name}${fitted}` };
     }
 
     if (ext === 'cas' || ext === 'wav') {

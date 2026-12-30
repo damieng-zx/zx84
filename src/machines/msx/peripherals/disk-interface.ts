@@ -87,11 +87,19 @@ export function detectLayout(rom: Uint8Array): MsxDiskLayout {
   return compact > standard ? 'compact' : 'standard';
 }
 
+/**
+ * How many looks at the controller stand for a 512-byte sector going past the
+ * head, 16 ms at 250 kbit/s: a loop on the status register takes about 31
+ * T-states a turn.
+ */
+const UNREAD_SECTOR_POLLS = 1900;
+
 export class MsxDiskInterface {
   /** 3.5" 1DD/2DD drive behind the card. Status bit 7 is NOT READY (WD2793). */
   readonly fdc = new WD179x({
     statusBit7: 'not-ready',
     formatSectorsPerTrack: 9,
+    unreadDataPolls: UNREAD_SECTOR_POLLS,
   });
 
   /** The 16KB Disk BASIC ROM, padded with 0xFF when the image is shorter. */
@@ -278,7 +286,10 @@ export class MsxDiskInterface {
 
   /** DRQ and INTRQ, each driving one bit of the flag port. */
   private flags(): number {
+    const wasBusy = this.fdc.busy;
     const { drq } = this.fdc;
+    // That look can be the one that ends a read nobody collected.
+    if (wasBusy && !this.fdc.busy) this.interrupt = true;
     if (this._layout === 'standard') return 0x3F | (drq ? 0 : STD_DRQ) | (this.interrupt ? 0 : STD_INTRQ);
     return 0x3F | (drq ? 0 : CMP_DRQ) | (this.interrupt ? CMP_INTRQ : 0);
   }

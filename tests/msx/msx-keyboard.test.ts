@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { MsxKeyboard } from '@/machines/msx/msx-keyboard.ts';
+import { MsxMachine } from '@/machines/msx/msx-machine.ts';
 
 /** Expected active-low byte for a single pressed bit on an otherwise idle row. */
 const oneDown = (bit: number) => (0xFF & ~(1 << bit)) & 0xFF;
@@ -72,5 +73,21 @@ describe('MsxKeyboard matrix', () => {
     kbd.reset();
     kbd.selectRow(2);
     expect(kbd.readColumns()).toBe(0xFF);
+  });
+});
+
+describe('resetting the machine', () => {
+  // The Disk ROM looks at CTRL as it starts, and games ask for it to be held
+  // while the machine is reset. A reset does not lift a finger off a key.
+  it('leaves a key that is held down, held down', () => {
+    const m = new MsxMachine('hx-10');
+    try {
+      m.keyboard.handleKeyEvent('ControlLeft', true);   // [6,1]
+      m.reset();
+      m.keyboard.selectRow(6);
+      expect(m.keyboard.readColumns()).toBe(0xFD);
+      m.keyboard.handleKeyEvent('ControlLeft', false);
+      expect(m.keyboard.readColumns()).toBe(0xFF);
+    } finally { m.destroy(); }
   });
 });

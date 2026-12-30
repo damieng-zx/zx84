@@ -90,6 +90,14 @@ export interface WD179xOptions {
    */
   readonly lostDataPolls?: number;
   /**
+   * The same for a Read Sector, Read Address or Read Track whose bytes nobody
+   * collects, in looks since the last byte was taken. A real chip does not stop
+   * for LOST DATA here: the disc turns on, and the command ends with the sector.
+   * So this wants to be a sector's worth of polling, not a byte's. Unset keeps
+   * the controller waiting for the CPU indefinitely.
+   */
+  readonly unreadDataPolls?: number;
+  /**
    * READ ADDRESS returns the ID field's real CRC bytes (CCITT over the address
    * mark and C, H, R, N). Off by default: the polled hosts here never looked
    * at them and get zeros. A host that checks them, as the Commodore 1581's DOS
@@ -190,6 +198,7 @@ export class WD179x implements FloppyController {
   private readonly deferFirstDrq: boolean;
   private readonly onInterrupt?: (asserted: boolean) => void;
   private readonly lostDataPolls: number;
+  private readonly unreadDataPolls: number;
   private readonly addressCrc: boolean;
   private readonly deferWriteMark: boolean;
   private pendingWrite: DskSector | null = null;
@@ -199,6 +208,8 @@ export class WD179x implements FloppyController {
   private awaitingFirstByte = false;
   /** Polls seen since the write command's DRQ went up (see lostDataPolls). */
   private idlePolls = 0;
+  /** Polls seen since a read command's last byte was taken (see unreadDataPolls). */
+  private unreadPolls = 0;
 
   /** Change how many sectors a WRITE TRACK lays down (the disc format in use). */
   setFormatSectorsPerTrack(count: number): void { this.formatSectorsPerTrack = count; }
@@ -214,6 +225,7 @@ export class WD179x implements FloppyController {
     this.tickHz = options.tickHz ?? 1_000_000;
     this.deferFirstDrq = options.deferFirstDrq ?? false;
     this.lostDataPolls = options.lostDataPolls ?? 0;
+    this.unreadDataPolls = options.unreadDataPolls ?? 0;
     this.addressCrc = options.addressCrc ?? false;
     this.deferWriteMark = options.deferWriteMark ?? false;
   }
@@ -400,6 +412,7 @@ export class WD179x implements FloppyController {
     // command that no longer exists.
     this.awaitingFirstByte = false;
     this.idlePolls = 0;
+    this.unreadPolls = 0;
     if (wasIrq) this.onInterrupt?.(false);
   }
 
@@ -475,6 +488,8 @@ export class WD179x implements FloppyController {
   }
 
   // ── Interrupt / data-request lines (read by the Beta system port) ─────
+  /** BUSY as it stands, without counting as a look at the chip (see lostDataPolls). */
+  get busy(): boolean { return (this.statusReg & ST_BUSY) !== 0; }
   /** INTRQ — asserted when a command has completed (BUSY clear). Our transfers
    *  finish synchronously, so "not BUSY" is the completion signal TR-DOS polls. */
   get intrq(): boolean { this.lookDuringSearch(); this.pollForLostData(); return (this.statusReg & ST_BUSY) === 0; }
@@ -669,6 +684,7 @@ export class WD179x implements FloppyController {
   /** Data register — streams sector bytes during a read. */
   readData(): number {
     if (this.buffer !== null && !this.writing) {
+      this.unreadPolls = 0;
       const v = this.buffer[this.bufPos++];
       this.dataReg = v;
       // The status register's DRQ bit follows the data-request line: it drops
@@ -718,6 +734,7 @@ export class WD179x implements FloppyController {
     // overwrite the in-flight one instead of being dropped.
     if ((this.statusReg & ST_BUSY) !== 0 && hi !== 0xD) return;
     this.pendingWrite = null;
+    this.unreadPolls = 0;
     this.motorOn = true;
     this.motorFrames = this.statusBit7Mode === 'motor-on' ? MOTOR_FRAMES : HEAD_LOAD_FRAMES;
     this.busyCountdown = 0; // drop any pending Type I BUSY pulse from a prior cmd
@@ -863,6 +880,16 @@ export class WD179x implements FloppyController {
    *  DRQ/INTRQ lines). Enough looks without the first write byte arriving means
    *  the CPU missed the DRQ window: terminate with LOST DATA + INTRQ. */
   pollForLostData(): void {
+    if (this.unreadDataPolls > 0 && this.buffer !== null && !this.writing
+      && (this.statusReg & ST_BUSY) !== 0) {
+      if (++this.unreadPolls < this.unreadDataPolls) return;
+      this.unreadPolls = 0;
+      this.buffer = null;
+      this.multi = false;
+      this.statusReg = this.base() | this.recFlags | ST_LOSTDATA;
+      this.setCompletion(true);
+      return;
+    }
     if (!this.awaitingFirstByte || this.lostDataPolls <= 0) return;
     if (++this.idlePolls < this.lostDataPolls) return;
     this.awaitingFirstByte = false;
@@ -1292,6 +1319,7 @@ export class WD179x implements FloppyController {
     this.busyCountdown = r.u8(); this.busyDoneStatus = r.u8();
     this.formatSectorsPerTrack = r.u8();
     this.awaitingFirstByte = r.bool(); this.idlePolls = r.u32();
+    this.unreadPolls = 0;   // not saved: the wait for an unread byte starts over
     this.formattedUnit = r.i32();
 
     const kind = r.u8();

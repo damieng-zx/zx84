@@ -218,3 +218,43 @@ describe('which board a mega-ROM needs', () => {
     expect(guessMegaRomMapper(program(128, [0xC9]))).toBe('ascii8');
   });
 });
+
+describe('SCC boards bigger than Konami made them', () => {
+  it('take all eight bits of the bank number, so a 1MB image is all in reach', () => {
+    const mem = new MsxMemory();
+    mem.reset();
+    mem.insertCartridge(megaRom(128), 'konami-scc');
+    mem.setPrimarySlots(0x14);
+    mem.writeByte(0x5000, 0x40);                // 64: the first bank past 512KB
+    mem.writeByte(0x7000, 0x7E);
+    mem.writeByte(0xB000, 0x7F);
+    expect([0x4000, 0x6000, 0xA000].map(a => mem.readByte(a))).toEqual([0x40, 0x7E, 0x7F]);
+  });
+
+  it('still wrap at 512KB in a 512KB image', () => {
+    const mem = new MsxMemory();
+    mem.reset();
+    mem.insertCartridge(megaRom(64), 'konami-scc');
+    mem.setPrimarySlots(0x14);
+    mem.writeByte(0x5000, 0x45);
+    expect(mem.readByte(0x4000)).toBe(5);
+  });
+});
+
+describe('how much SRAM an ASCII8 board has', () => {
+  // 512KB is 64 banks, so bank 40h switches the first 8KB of SRAM in.
+  const boot = selects([0x6000, 1], [0x6800, 2], [0x7000, 0x40]).slice(0, -1);
+
+  it('32KB when the program counts its blocks from 40h up to 44h', () => {
+    expect(guessMegaRomMapper(program(512, [...boot, 0x7A, 0x3C, 0xFE, 0x44, 0xC9]))).toBe('ascii8-sram32');
+  });
+
+  it('8KB when it stops after the first', () => {
+    expect(guessMegaRomMapper(program(512, [...boot, 0x7A, 0x3C, 0xFE, 0x41, 0xC9]))).toBe('ascii8-sram8');
+  });
+
+  it('none when it never switches SRAM in, whatever it counts to', () => {
+    const plain = selects([0x6000, 1], [0x6800, 2], [0x7000, 3]).slice(0, -1);
+    expect(guessMegaRomMapper(program(512, [...plain, 0x3C, 0xFE, 0x44, 0xC9]))).toBe('ascii8');
+  });
+});

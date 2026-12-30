@@ -615,3 +615,34 @@ describe.skipIf(!existsSync(BIOS_PATH))('BIOS slot scan finds the Disk ROM in sl
     } finally { m.destroy(); }
   });
 });
+
+describe('MSX disk interface: a sector nobody reads', () => {
+  it('stops being busy, as L\'Affaire waits for between its own disk commands', () => {
+    const di = fitted();
+    di.write(DRIVE, 0x80);
+    di.write(TRACK, 0);
+    di.write(SECTOR, 1);
+    di.write(STATUS, 0x80);                    // READ SECTOR, data never collected
+    expect(di.read(STATUS) & 0x01).toBe(0x01);
+    // LD A,(7FF8) / RRA / JR C is 31 T-states with the MSX's M1 waits; a
+    // 512-byte sector passes in 16.4 ms. Allow it two sectors' worth.
+    let turns = 0;
+    while ((di.read(STATUS) & 0x01) !== 0 && turns < 3800) turns++;
+    expect(turns).toBeLessThan(3800);
+    expect(turns).toBeGreaterThan(950);        // but not half a sector early
+  });
+
+  it('raises INTRQ in the flag port for a program that waits there', () => {
+    const di = fitted();
+    di.write(DRIVE, 0x80);
+    di.write(SECTOR, 1);
+    di.write(STATUS, 0x80);
+    expect(intrq(di)).toBe(false);
+    let turns = 0;
+    while (!intrq(di) && turns < 3800) turns++;
+    expect(turns).toBeLessThan(3800);
+    expect(drq(di)).toBe(false);
+    di.read(STATUS);                           // acknowledges it
+    expect(intrq(di)).toBe(false);
+  });
+});

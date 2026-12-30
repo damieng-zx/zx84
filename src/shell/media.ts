@@ -280,6 +280,8 @@ async function reflectMount(
       message = `Booting ${filename}…`;
     } else if (hint) {
       message = hint;
+    } else if (result.startsOnReset) {
+      message += ' — to start it, reset the machine';
     }
     if (persistMedia) {
       if (unit === 0) persistLastFile(data, filename);
