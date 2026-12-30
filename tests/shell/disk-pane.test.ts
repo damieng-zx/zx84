@@ -22,7 +22,7 @@ vi.mock('@/store/persistence.ts', async (importOriginal) => ({
   restoreTape: async () => null,
 }));
 
-import { romManager, setMachine } from '@/shell/context.ts';
+import { romManager, setMachine, setRomData } from '@/shell/context.ts';
 import * as media from '@/shell/media.ts';
 import * as ds from '@/state/disk-state.ts';
 import * as ts from '@/state/tape-state.ts';
@@ -62,6 +62,7 @@ async function snapshotOf(m: Machine): Promise<Uint8Array> {
 }
 
 beforeEach(() => {
+  setRomData(new Uint8Array(1));
   stored.disks.clear();
   stored.clearedTapes.length = 0;
   ds.setCurrentDiskName(''); ds.setCurrentDiskNameB(''); ds.setCurrentDiskInfo(null);

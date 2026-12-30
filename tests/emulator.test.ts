@@ -481,6 +481,7 @@ import * as joysticks from '@/machines/spectrum/peripherals/joysticks.ts';
 import { loadMultifaceROM, loadVTX5000ROM, triggerNMI } from '@/machines/spectrum/ui/hardware-actions.ts';
 import {
   setCurrentModel, currentModel, romSlots,
+  romStatusText,
 } from '@/state/machine-state.ts';
 import { transcribeMode } from '@/emulator.ts';
 
@@ -1757,6 +1758,10 @@ describe('switchModel', () => {
     getRomManager().fetchDefaultROM.mockResolvedValueOnce(null);
     await emulator.switchModel('zx48k');
     expect(emulator.romData).toBeNull();
+    // Stays in the Hardware pane until a download succeeds, unlike the toast.
+    expect(romStatusText()).toMatch(/ZX48K ROM could not be downloaded/);
+    await emulator.switchModel('zx48k');
+    expect(romStatusText()).toBe('');
   });
 });
 
