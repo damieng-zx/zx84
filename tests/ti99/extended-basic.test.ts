@@ -99,6 +99,12 @@ describe('a disk loaded to run', () => {
   it('does not start with a game in the port', async () => {
     expect(await starts(console99(cartridge('PARSEC'), 'Parsec'), withLoad)).toBe(false);
   });
+  it('says that it would start without the game, unless Extended BASIC is turned off or it has no LOAD', async () => {
+    const would = async (basic: boolean, data: Uint8Array, target?: string) =>
+      (await console99(cartridge('PARSEC'), 'Parsec', basic).services.media.mount(data, 'x.dsk', target)).bootsWithDefaultCartridge === true;
+    expect([await would(true, withLoad), await would(false, withLoad), await would(true, disk([['GAME', 2]])), await would(true, withLoad, 'b')])
+      .toEqual([true, false, false, false]);
+  });
   it('does not start without a program of exactly that name', async () => {
     expect(await starts(console99(null), disk([['LOADER', 2], ['MYLOAD', 3]]))).toBe(false);
   });

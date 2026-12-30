@@ -31,6 +31,7 @@ let arrive: (data: Uint8Array | null) => void;
 const DATA = new Uint8Array([7]);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** A machine whose disk boots at once, or only without the cartridge named. */
 function fit(name = ''): void {
   let inside = name, isDefault = false;
   const cartridge = {
@@ -44,7 +45,7 @@ function fit(name = ''): void {
     services: {
       roms: { cartridge, get bootCartridge() { return wanted ? REQUEST : null; } },
       disks: { drives: [], image: () => null },
-      media: { accepts: () => [], mount: async () => ({ ok: true, target: 'a', bootOnOpen: true, message: 'loaded' }) },
+      media: { accepts: () => [], mount: async () => ({ ok: true, target: 'a', message: 'loaded', ...(name ? { bootsWithDefaultCartridge: true } : { bootOnOpen: true }) }) },
     },
   } as unknown as Machine);
   setCartridgeName(name);
@@ -120,6 +121,21 @@ describe('a disk loaded to run', () => {
     arrive(null);
     await done;
     expect(calls).toEqual([]);
+  });
+  it('from the library, takes the user\'s cartridge out first and forgets it', async () => {
+    kept.cartridge = { data: DATA, name: 'Parsec' };
+    fit('Parsec');
+    const done = loadFile(DATA, 'game.dsk', undefined, { autoBoot: true, swapCartridge: true });
+    await settle();
+    arrive(DATA);
+    await done;
+    expect([calls, kept.cartridge, cartridgeName(), defaultCartridgeName()])
+      .toEqual([['eject', 'insert ""', 'boot disk'], null, '', 'Extended BASIC']);
+  });
+  it('from anywhere else, leaves the user\'s cartridge in', async () => {
+    fit('Parsec');
+    await loadFile(DATA, 'game.dsk', undefined, { autoBoot: true });
+    expect([calls, cartridgeName()]).toEqual([[], 'Parsec']);
   });
   it('is only put in the drive from the Drives pane', async () => {
     await loadFile(DATA, 'game.dsk', 0);
