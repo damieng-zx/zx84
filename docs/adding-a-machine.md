@@ -6,8 +6,8 @@ Adding a machine — including a 6502-based one — touches a new
 in `machines/machine.ts`, the model type/union member in `models.ts`, the
 `registry.ts` entry), optional `ui/` contributions, an optional new
 `debug/<family>/` module, and the lists that *present* the machine (the model
-picker, the UI manifest when it contributes UI, the README table, its sheet under
-`docs/machines/`, and the image tools). It never changes a shell file, a generic
+picker, the UI manifest when it contributes UI, the README table, the machine
+index and its sheet under `docs/machines/`, and the image tools). It never changes a shell file, a generic
 component, or a core to add a machine: those bind to services, descriptor
 capabilities and the catalogue. If you find yourself editing one of those, stop —
 the seam you need already exists (or belongs in your machine folder).
@@ -44,7 +44,8 @@ machine-blind.
 Populate it as a motherboard (omit what your hardware lacks):
 
 - `<name>-machine.ts` — the machine class. Extend the base for its CPU family —
-  `M6502MachineBase` or `Z80MachineBase` (`src/machines/shared/`), which extends
+  `Z80MachineBase`, `M6502MachineBase`, `M6809MachineBase`, `Mcs48MachineBase` or
+  `Tms9900MachineBase` (`src/machines/shared/`), which extends
   `BaseMachine` (frame loop, pacing, turbo, audio back-pressure, debug-field
   storage) — and implement the `Machine` SPI from `machines/machine.ts`. The
   family base answers the CPU-facing debug seams (`cpuCycles`, `stackPointer`,
@@ -65,8 +66,8 @@ Populate it as a motherboard (omit what your hardware lacks):
   union members themselves live in the top-level `src/models.ts` (step 6).
 
 A machine folder is an **island**: it may import its own folder, the SPI
-(`machine.ts`), `base-machine.ts`, `registry.ts`, `shared/`, a `debug-<family>/`
-module, `src/cores/`, `src/media/`, and `src/utils/` — and **nothing** from
+(`machine.ts`), `base-machine.ts`, `registry.ts`, `shared/`, its CPU family's
+`src/debug/<family>/` module, `src/cores/`, `src/media/`, and `src/utils/` — and **nothing** from
 another machine folder, UI, state, the store, the shell, or solid-js. (`ui/` is
 the sole exception — see step 4.) `pnpm run depcheck` enforces this.
 
@@ -120,7 +121,7 @@ frame):
   hardware isn't fitted. Optional SPI hooks (`disks.formatBlank?`,
   `snapshots.saveSync?`, `armBootTrap?`) are presence-detected by the shell.
 - `debug` — a `DebugService` for your CPU family, backed by a
-  `machines/debug-<family>/` module (step 5).
+  `src/debug/<family>/` module (step 5).
 - `input` — map host key/mouse/joystick events onto your own hardware.
 - `probe` — a `FrameProbe` whose `sample()` fills the shared `FrameIndicators`
   struct and **allocates nothing** (tier-3 hot path); `frameTick()` does the
@@ -161,7 +162,8 @@ board itself (a board issue, a CRTC type, the RAM on the board).
 
 ### 5. Optional new `debug/<family>/` (new CPU family)
 
-If your machine's CPU isn't already supported (i.e. not `z80`):
+If your machine's CPU isn't already supported (i.e. not `z80`, `m6502`,
+`m6809`, `mcs48` or `tms9900`):
 
 - Add `src/debug/<family>/` — the disassembler, step-over/step-out reasoning,
   trace formats, register descriptors, and the family's **text formatting**
@@ -183,9 +185,9 @@ If your machine's CPU isn't already supported (i.e. not `z80`):
   `src/ui/components/registers/<Family>Registers.tsx` and one line in that map
   when you want a hand-laid-out one (`Z80Registers.tsx` is the model).
 
-**Worked example — a 6502 machine (e.g. BBC/C64):** create `src/machines/bbc/`
-per steps 1–4; add `src/debug/m6502/` with a 6502 disassembler, register
-descriptors and `M6502DebugService`; set `cpuFamily: 'm6502'`. Nothing under
+**Worked example — the 6502, first used by the BBC:** `src/machines/bbc/` follows
+steps 1–4, `src/debug/m6502/` has the disassembler, register descriptors and
+`M6502DebugService`, and the descriptor sets `cpuFamily: 'm6502'`. Nothing under
 `mcp/` or `src/ui/` changes: the MCP `registers`/`step`/`disassemble`/trap tools,
 the breakpoint list, the memory pane and the register panel all bind to
 `DebugService`. `tests/mcp/cpu-family-decoupling.test.ts` holds that line — it
@@ -224,9 +226,11 @@ None of these is a definition; each is held to the catalogue.
   proves the menu reaches every registered model exactly once.
 - `src/ui/machine-ui.ts` — only if you contribute `ui/` components (step 4). Its
   keys are typed against `MachineKind`, so a renamed kind fails `tsc`.
-- `README.md` and `docs/machines/<name>.md` — the table entry and the sheet
-  (step 9). `tools/check-readme-machines.ts` fails when a registered model or a
-  sheet on disk is undocumented.
+- `README.md`, `docs/machines/README.md` and `docs/machines/<name>.md` — the
+  compact table entry, the index row with its model ids, and the sheet (step 9).
+  `tools/check-readme-machines.ts` fails when a registered model or a sheet on
+  disk is undocumented. Add the machine to the tables in
+  `docs/developer-tools.md` too.
 
 ### 8. ROM sources
 
@@ -238,7 +242,7 @@ generically; peripheral ROMs go through `AuxRomRequest` from your `prepare()`/
 ### 9. The machine sheet and its pictures
 
 Every machine has a sheet under `docs/machines/` — start from `TEMPLATE.md` — and
-links from the README's table. It opens with two pictures: the machine at its
+links from the README's table and the machine index. It opens with two pictures: the machine at its
 boot prompt and the on-screen keyboard the pane draws (omit the picture where
 the machine has no keyboard contribution).
 
@@ -264,8 +268,9 @@ which keeps the key legends crisp; a larger capture would be scaled down by the
 renderer and blur them. `tools/verify-machine-images.ts` fails on any sheet that
 adds a size attribute back.
 
-`tools/check-readme-machines.ts` is the companion check for the README: it fails
-if a registered model id or a sheet on disk is not documented.
+`tools/check-readme-machines.ts` is the companion check for the README and the
+machine index: it fails if a registered model id or a sheet on disk is not
+documented.
 
 ## What NOT to touch
 

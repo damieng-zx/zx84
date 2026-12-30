@@ -1,6 +1,6 @@
 /**
- * check-readme-machines.ts — compare the README's machine table (and the readable
- * model-id list) against the machine registry.
+ * check-readme-machines.ts — compare the README's machine table and the machine
+ * index (docs/machines/README.md) against the machine registry.
  *
  * The registry is the parts catalog; anything registered must be documented.
  *   pnpm exec tsx tools/check-readme-machines.ts
@@ -11,38 +11,45 @@ import * as path from 'node:path';
 import { registry } from '../src/machines/registry.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
+const SHEETS = path.join(ROOT, 'docs', 'machines');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+const index = fs.readFileSync(path.join(SHEETS, 'README.md'), 'utf8');
 
 // Registered model ids, in registry order.
 const registered = registry.flatMap((entry) => entry.models as readonly string[]);
 
-// The README's machine table links every sheet it documents.
-const linkedSheets = new Set(
-  [...readme.matchAll(/\]\(docs\/machines\/([a-z0-9-]+)\.md\)/g)].map((m) => m[1]),
-);
-
-// Every sheet on disk should be linked, and every link should exist.
-const sheetsOnDisk = fs.readdirSync(path.join(ROOT, 'docs', 'machines'))
-  .filter((n) => n.endsWith('.md') && n !== 'TEMPLATE.md')
+const sheetsOnDisk = fs.readdirSync(SHEETS)
+  .filter((n) => n.endsWith('.md') && n !== 'TEMPLATE.md' && n !== 'README.md')
   .map((n) => n.replace(/\.md$/, ''));
 
+// Both tables link every sheet on disk, and every link exists.
 const problems: string[] = [];
-for (const sheet of sheetsOnDisk) {
-  if (!linkedSheets.has(sheet)) problems.push(`README does not link docs/machines/${sheet}.md`);
+function checkLinks(name: string, text: string, link: RegExp): void {
+  const linked = new Set([...text.matchAll(link)].map((m) => m[1]));
+  for (const sheet of sheetsOnDisk) {
+    if (!linked.has(sheet)) problems.push(`${name} does not link the ${sheet} sheet`);
+  }
+  for (const sheet of linked) {
+    if (!sheetsOnDisk.includes(sheet)) problems.push(`${name} links a missing sheet: ${sheet}`);
+  }
 }
-for (const sheet of linkedSheets) {
-  if (!sheetsOnDisk.includes(sheet)) problems.push(`README links missing docs/machines/${sheet}.md`);
-}
+checkLinks('README.md', readme, /\]\(docs\/machines\/([a-z0-9-]+)\.md\)/g);
+checkLinks('docs/machines/README.md', index, /\]\(([a-z0-9-]+)\.md\)/g);
 
-// A model id is documented if it appears anywhere in the README (the table's
-// Models column or the readable id list under Media).
-const undocumented = registered.filter((id) => !new RegExp(`\\b${id.replace(/[+]/g, '\\+')}\\b`).test(readme));
-if (undocumented.length) problems.push(`README never mentions model id(s): ${undocumented.join(' ')}`);
+// The index gives every model id, in backquotes, and no id that is not registered.
+const indexed = new Set(
+  index.split('\n').filter((line) => line.startsWith('| ['))
+    .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1])),
+);
+const undocumented = registered.filter((id) => !indexed.has(id));
+if (undocumented.length) problems.push(`docs/machines/README.md never mentions model id(s): ${undocumented.join(' ')}`);
+const unknown = [...indexed].filter((id) => !registered.includes(id));
+if (unknown.length) problems.push(`docs/machines/README.md lists unregistered model id(s): ${unknown.join(' ')}`);
 
-console.log(`${registry.length} machine kind(s), ${registered.length} model id(s), ${sheetsOnDisk.length} sheet(s), ${linkedSheets.size} linked`);
+console.log(`${registry.length} machine kind(s), ${registered.length} model id(s), ${sheetsOnDisk.length} sheet(s)`);
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log('README covers every registered machine and sheet');
+  console.log('README and machine index cover every registered machine and sheet');
 }

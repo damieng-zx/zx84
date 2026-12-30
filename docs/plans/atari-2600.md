@@ -19,7 +19,6 @@ console pattern (Vectrex, Atari 5200, GX4000). The new work is the TIA video and
 sound chip, the 6532, the cartridge boards, and the console switches.
 
 [`docs/adding-a-machine.md`](../adding-a-machine.md) is the definition of done.
-When the machine lands, this file becomes `docs/machines/atari-2600.md`.
 
 > Stella and Gopher2600 are GPL. They may be compared against as **behaviour
 > references only**. No code, tables, cartridge database or test ROMs may be

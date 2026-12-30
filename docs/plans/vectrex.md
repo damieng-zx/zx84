@@ -1,12 +1,9 @@
 # Plan: GCE / Milton Bradley Vectrex
 
-Status: **Phases 1-5 (MC6809 core, 6809 debug family, 6522 extensions, machine
-skeleton, analogue board + CPU raster) done; the boot logo, Mine Storm, Test
-Rev. 4 and Clean Sweep draw correctly headless, and Vectrex_EMU's hardware
-test carts match their photos. Phase 6 done: both four-button controllers
-(keys, pad, gamepads) and the AY + DAC sound work. Display path decided (GPU vector renderer); system ROM (Mine Storm +
-executive) and the TOSEC software library on R2, catalogue code built and tested.** Branch `feature/vectrex`
-(worktree `F:/src/zx/zx84-vectrex`, cut from `origin/dev` 66102fed).
+Status: **phases 1 to 6 built and in `dev`.** The picture is drawn by the CPU raster
+(§4.2). Not built: the GPU vector renderer (§5) and the optional items in phase 9
+(save states, 3D Imager, overlays, speech). What the machine does now is
+in its sheet, [`docs/machines/gce-vectrex.md`](../machines/gce-vectrex.md).
 
 The Vectrex is unlike anything zx84 runs today in three ways:
 
@@ -20,8 +17,7 @@ core, the Oric's VIA-to-PSG bus pattern, `AnalogSticks`, the audio mixer, and
 the shared frame driver.
 
 Follow [`docs/adding-a-machine.md`](../adding-a-machine.md) for the
-definition of done. When the machine lands, this file becomes
-`docs/machines/vectrex.md`, written to [`TEMPLATE.md`](../machines/TEMPLATE.md).
+definition of done.
 
 > Other emulators (MAME, vecx, Vectrexy, VIDE, Vectrex_EMU) were read as
 > **behaviour references only**. No code from them may be copied
@@ -730,7 +726,7 @@ Each phase ends with `pnpm exec tsc --noEmit`, `pnpm exec vitest run` (0 failed)
    - A sweep of the whole library (§4.8): every title boots past the BIOS
      title screen; record the ones that need the light pen or spinner.
 8. **Presentation.**
-   - `docs/machines/vectrex.md` (from this file).
+   - `docs/machines/gce-vectrex.md`.
    - The README table.
    - The library browser (§4.8).
    - `SHOTS` in `tools/machine-images.ts` and `PAIRS` in

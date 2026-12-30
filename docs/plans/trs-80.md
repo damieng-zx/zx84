@@ -1,19 +1,8 @@
 # Plan: Tandy TRS-80 Model I and Model III
 
-Status: **phases 1 and 2 committed** (1b907c42), **phase 3a committed**
-(97dae02f) and **phase 3b built** (uncommitted) on `feature/trs80`, in the
-sibling worktree `F:/src/zx/zx84-trs80` cut from `dev` at d3955005. The Model I boots Level II to `READY` and runs typed
-BASIC. Its cassette works both ways through the ROM's own CLOAD, SYSTEM and
-CSAVE (`.cas`, `.wav`, and saving to `.cas`); `/CMD` and tokenised `.bas` files
-load straight in; the cassette output is the beeper; and `.trs80state`
-snapshots save and load. Text uses the real MCM6670P character generator. Phase
-3a adds the Expansion Interface (48K, the 40 Hz clock, the FD1771 and four
-drives) and JV1/JV3/DMK disks: LDOS 5.3.1 boots, lists and copies between
-drives. Phase 3b adds the Model III (`trs80m3`): its ROM boots to BASIC, the
-cassette works at 500 and 1500 baud, and LDOS 5.3.1 boots from a JV3
-double-density disk, lists and copies. When the machine lands, this file becomes `docs/machines/trs-80.md`, written to
-[`TEMPLATE.md`](../machines/TEMPLATE.md). Follow
-[`docs/adding-a-machine.md`](../adding-a-machine.md) for the definition of done.
+Status: **built and in `dev`.** Not built: the Model I disk doublers and the 50 Hz
+Model III. What the machines do now is in their sheet,
+[`docs/machines/trs-80.md`](../machines/trs-80.md).
 
 One machine kind, `trs80`, with two model ids: `trs80m1` (Model I, Level II
 BASIC) and `trs80m3` (Model III). They share the keyboard matrix, the video RAM

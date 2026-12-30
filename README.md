@@ -2,154 +2,76 @@
 
 <img src="public/mascot.svg" align="right" width="100" height="140" alt="Blip, the ZX84 robot mascot">
 
-**A browser-based emulator for classic 8-bit computers: Sinclair and Timex, Amstrad, Acorn, Apple, Atari, Commodore, Oric, MSX, Enterprise, Sharp and more, with an MCP server for automated testing.**
+**A browser-based emulator for classic computers and consoles, with machine-specific hardware models, inspection tools, a configurable CRT display, and an MCP server for automated testing.**
 
 https://zx84.envytech.workers.dev
 
-ZX84 is an 8-bit computer emulator with machine-specific hardware models, browser-based media management, inspection tools, and a configurable CRT presentation layer.
-
 ## Supported Machines
 
-Each machine has its own sheet covering its models, built-in hardware, peripherals, media formats, tools and known issues.
+Each machine has its own sheet covering its models, built-in hardware, peripherals, media formats, tools and known issues. The [machine index](docs/machines/README.md) lists every model with its CPU and id.
 
-| Machine | Models | CPU |
-| --- | --- | --- |
-| [Acorn Atom](docs/machines/acorn-atom.md) | Acorn Atom (2K or 12K) | 6502 |
-| [Acorn BBC Micro](docs/machines/bbc-micro.md) | Model A, Model B, Model B+, Master 128, Master Compact | 6502, 65C12 |
-| [Acorn Electron](docs/machines/acorn-electron.md) | Electron | 6502 |
-| [Acorn System](docs/machines/acorn-system.md) | System 2, 3, 4, 5 | 6502 / 6502A |
-| [Amstrad CPC](docs/machines/amstrad-cpc.md) | CPC 464, CPC 664, CPC 6128, 464 Plus, 6128 Plus, GX4000 | Z80 |
-| [Amstrad NC100, NC150 and NC200](docs/machines/amstrad-nc100.md) | NC100 Notepad, NC150 Notepad, NC200 Notebook | Z80 |
-| [Amstrad PCW](docs/machines/amstrad-pcw.md) | 8256, 8512, 9256, 9512 | Z80 |
-| [Apple I](docs/machines/apple-i.md) | Apple I | 6502 |
-| [Apple II](docs/machines/apple-ii.md) | Apple ][, ][+, //e, Enhanced //e, //c | 6502 / 65C02 |
-| [Apple III](docs/machines/apple-iii.md) | Apple ///, /// Plus | 6502B |
-| [Atari 2600](docs/machines/atari-2600.md) | Atari 2600 (NTSC and PAL) | 6507 |
-| [Atari 8-bit](docs/machines/atari-8bit.md) | 400, 800, 600XL, 800XL, 1200XL, 65XE, 130XE, 800XE, 5200 | 6502 |
-| [Camputers Lynx](docs/machines/camputers-lynx.md) | 48K, 96K, 128K | Z80 |
-| [ColecoVision](docs/machines/colecovision.md) | ColecoVision (NTSC and PAL) | Z80 |
-| [Commodore 64](docs/machines/commodore-64.md) | Commodore 64 (PAL and NTSC) | 6510 |
-| [Commodore 128](docs/machines/commodore-128.md) | Commodore 128 (PAL and NTSC) | 8502 / Z80 |
-| [Commodore PET](docs/machines/commodore-pet.md) | PET 2001, 3032, 4032, 8032 (8096) | 6502 |
-| [Commodore Plus/4 and Commodore 16](docs/machines/commodore-plus-4.md) | Plus/4, C16 (PAL and NTSC) | 7501 |
-| [Commodore VIC-20](docs/machines/commodore-vic-20.md) | VIC-20 (PAL and NTSC) | 6502 |
-| [Dragon Data](docs/machines/dragon.md) | Dragon 32 and Dragon 64 (PAL and NTSC) | 6809 |
-| [Enterprise](docs/machines/enterprise.md) | 64, 128 | Z80 |
-| [GCE Vectrex](docs/machines/gce-vectrex.md) | Vectrex | 6809 |
-| [Osborne 1](docs/machines/osborne-1.md) | Osborne 1 | Z80 |
-| [SAM Coupé](docs/machines/sam-coupe.md) | SAM Coupé (256K or 512K) | Z80 |
-| [Jupiter Ace](docs/machines/jupiter-ace.md) | Jupiter Ace | Z80 |
-| [Memotech MTX](docs/machines/memotech-mtx.md) | MTX500, MTX512, RS128 | Z80 |
-| [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P, Philips NMS 8245 (MSX2) | Z80 |
-| [Oric-1 / Oric Atmos](docs/machines/oric-atmos.md) | Oric-1, Oric Atmos (+ Microdisc) | 6502 |
-| [Philips Videopac](docs/machines/philips-videopac.md) | G7000, Magnavox Odyssey², Videopac+ G7400 | 8048 |
-| [Sega SG-1000 and SC-3000](docs/machines/sega-sc3000.md) | SG-1000, SC-3000 (NTSC and PAL) | Z80 |
-| [Sharp MZ-80](docs/machines/sharp-mz-80.md) | MZ-80K | Z80 |
-| [Sinclair clones](docs/machines/sinclair-clones.md) | Pentagon 128, 512, 1024; Scorpion ZS-256 | Z80 |
-| [Sinclair ZX Spectrum](docs/machines/zx-spectrum.md) | 16K, 48K, 128K, +2, +2A, +3 | Z80 |
-| [Sinclair ZX80 / ZX81](docs/machines/zx80-zx81.md) | ZX80, ZX81, Timex Sinclair 1000, Timex Sinclair 1500 | Z80 |
-| [Tandy TRS-80 Color Computer](docs/machines/coco.md) | Color Computer 2, 2B, 3 | 6809 |
-| [Tandy TRS-80](docs/machines/trs-80.md) | Model I, Model III | Z80 |
-| [Tatung Einstein](docs/machines/tatung-einstein.md) | TC-01, 256 | Z80 |
-| [Texas Instruments TI-99/4A](docs/machines/ti-99-4a.md) | TI-99/4A (PAL and NTSC) | TMS9900 |
-| [Timex Computer 2048](docs/machines/timex-computer-2048.md) | Timex Computer 2048 | Z80 |
-| [Timex Sinclair 2068](docs/machines/timex-sinclair-2068.md) | Timex Sinclair 2068, Timex Computer 2068 | Z80 |
+| Maker | Machines |
+| --- | --- |
+| Acorn | [System 2, 3, 4, 5](docs/machines/acorn-system.md) · [Atom](docs/machines/acorn-atom.md) · [BBC Micro](docs/machines/bbc-micro.md) Model A, B, B+, Master 128, Master Compact · [Electron](docs/machines/acorn-electron.md) |
+| Amstrad | [CPC](docs/machines/amstrad-cpc.md) 464, 664, 6128, 464 Plus, 6128 Plus, GX4000 · [PCW](docs/machines/amstrad-pcw.md) 8256, 8512, 9256, 9512 · [NC100, NC150, NC200](docs/machines/amstrad-nc100.md) |
+| Apple | [Apple I](docs/machines/apple-i.md) · [Apple II](docs/machines/apple-ii.md) ][, ][+, //e, Enhanced //e, //c · [Apple III](docs/machines/apple-iii.md) ///, /// Plus |
+| Atari | [2600](docs/machines/atari-2600.md) · [8-bit](docs/machines/atari-8bit.md) 400, 800, 600XL, 800XL, 1200XL, 65XE, 130XE, 800XE, 5200 |
+| Coleco | [ColecoVision](docs/machines/colecovision.md) |
+| Commodore | [PET](docs/machines/commodore-pet.md) 2001, 3032, 4032, 8032 · [VIC-20](docs/machines/commodore-vic-20.md) · [C16, Plus/4](docs/machines/commodore-plus-4.md) · [64](docs/machines/commodore-64.md) · [128](docs/machines/commodore-128.md) |
+| GCE | [Vectrex](docs/machines/gce-vectrex.md) |
+| MSX | [MSX and MSX2](docs/machines/msx.md) Toshiba HX-10, Sony HB-55, HB-55P, Philips NMS 8245 |
+| Osborne | [Osborne 1](docs/machines/osborne-1.md) |
+| Philips | [Videopac](docs/machines/philips-videopac.md) G7000, G7400, Magnavox Odyssey² |
+| Sega | [SG-1000, SC-3000](docs/machines/sega-sc3000.md) |
+| Sharp | [MZ-80K](docs/machines/sharp-mz-80.md) |
+| Sinclair | [ZX80, ZX81](docs/machines/zx80-zx81.md) · [ZX Spectrum](docs/machines/zx-spectrum.md) 16K, 48K, 128K, +2, +2A, +3 |
+| Sinclair clones | [Pentagon 128, 512, 1024, Scorpion ZS-256](docs/machines/sinclair-clones.md) |
+| Tandy | [TRS-80](docs/machines/trs-80.md) Model I, Model III · [Color Computer](docs/machines/coco.md) 2, 2B, 3 |
+| Texas Instruments | [TI-99/4A](docs/machines/ti-99-4a.md) |
+| Timex | [Timex Sinclair 1000, 1500](docs/machines/zx80-zx81.md) · [Timex Computer 2048](docs/machines/timex-computer-2048.md) · [Timex 2068](docs/machines/timex-sinclair-2068.md) |
+| Other British | [Camputers Lynx](docs/machines/camputers-lynx.md) 48K, 96K, 128K · [Dragon 32, 64](docs/machines/dragon.md) · [Enterprise 64, 128](docs/machines/enterprise.md) · [Jupiter Ace](docs/machines/jupiter-ace.md) · [Memotech MTX500, MTX512, RS128](docs/machines/memotech-mtx.md) · [Oric-1, Oric Atmos](docs/machines/oric-atmos.md) · [SAM Coupé](docs/machines/sam-coupe.md) · [Tatung Einstein TC-01, 256](docs/machines/tatung-einstein.md) |
 
 ## Features
 
-### Hardware And Peripherals
+- **Hardware:** shared CPU, video, sound and disk-controller cores, with each model's memory paging and custom chips emulated. Disk and microdrive interfaces, second processors, sound boards, RAM packs and other add-ons are fitted from the Peripherals pane.
+- **Firmware:** machines boot their own ROMs, which can be replaced with your own.
+- **Input:** keyboard mapping and on-screen keyboards, two-player joysticks, gamepads and touch D-pads, and mice, light guns and light pens on machines that had them.
+- **Display:** a WebGL2 CRT renderer that models signal, beam, mask, phosphor and glass in linear light, with period monitor, television, LCD and plasma presets, RGB to aerial connections with PAL or NTSC artifacts, and shareable custom presets. Integer scaling or the xBR, ScaleFX/MMPX, Depixelize and Contour (Spectrum) upscalers. Canvas fallback.
+- **Sound:** AudioWorklet output, a volume for each sound device, AY stereo placement, a graphic equalizer, a spectrum analyzer, and a view of the notes being played.
+- **Tools:** a debugger with breakpoints and stepping on every machine, plus memory, paging, BASIC and tracing views, and screen text you can select and copy. See the [developer tools](docs/developer-tools.md).
+- **Saving:** standard snapshots on the Spectrum (`.szx`, `.z80`) and CPC (`.sna`), and zx84's own save states elsewhere. Machines resume where they left off after a refresh. The Acorn System and Vectrex have no save states yet. Screenshots, RAM and what software saves to tape can be downloaded too.
+- **Library:** searchable software libraries for the Spectrum, ZX80/ZX81, Vectrex, Memotech MTX and TI-99/4A.
 
-- Broad hardware support: shared CPU, video, sound and disk-controller cores, with each model's built-in hardware (memory paging, video chips, sound chips) emulated.
-- Peripherals and expansions: floppy and microdrive interfaces, cartridge ports, cassette decks, joystick and mouse interfaces, memory expansions and other add-ons, fitted from the Peripherals pane where the machine supports them.
-- Real firmware: machines boot their own ROMs, which you supply, with custom ROMs selectable.
-
-See the [machine sheets](#supported-machines) for each machine's models, hardware, peripherals and media.
-
-### Inspection And Tools
-
-- Debugger with breakpoints, watchpoints and stepping on every machine, plus memory and paging views, disassembly, and instruction tracing.
-- OCR: screen text can be read back as text, on screen and through the MCP server.
-- Machine-aware BASIC listings and system-variable views where applicable.
-- A headless MCP server for scripted and AI-driven testing.
+Settings, pane layout, custom ROMs and fonts, and supported media are kept in browser storage.
 
 ### Media
 
 Load by picker or drag-and-drop. ZIP archives are unpacked and routed to compatible machines where supported.
 
-Each machine accepts the media its real hardware used: tapes, floppy disks, snapshots, cartridges and ROM packs, plus programs typed in at the keyboard on the machines that have no storage in their base configuration. Floppy images share common readers across machines, so `.dsk`, `.hfe` and `.scp` flux images work wherever a disk drive is emulated. The exact formats for each machine are listed under *Media formats* in its [machine sheet](#supported-machines).
-
-The tape deck provides block navigation, transport controls, a mechanical tape counter, fast ROM loading, turbo loading, loading sound where applicable, and original-media download. The disk UI supports drive selection, write protection, disk sounds, changed-image saving, blank image creation, and flippy disks.
+Each machine takes the media its real hardware used: tapes, floppy disks, snapshots, cartridges and ROM packs. The exact formats are listed under *Media formats* in its [machine sheet](#supported-machines). The tape deck has block navigation, a mechanical counter, and fast and turbo loading where the machine allows. The drives support write protection, blank disks, flippy disks and saving changed images.
 
 Media can also be mounted at startup from HTTP(S) URLs. URL-encode each value;
 disk units are zero-based:
 
 ```text
-?snap=https%3A%2F%2Fexample.com%2Fstate.sna
+?model=cpc6128
+&snap=https%3A%2F%2Fexample.com%2Fstate.sna
 &disk0=https%3A%2F%2Fexample.com%2Fsystem.dsk
 &disk1=https%3A%2F%2Fexample.com%2Fdata.dsk
-&tape=https%3A%2F%2Fexample.com%2Fgame.tap
+&tape=https%3A%2F%2Fexample.com%2Fgame.cdt
 ```
 
-Snapshots are applied first, then disks in unit order, then tape. Relative URLs
-are supported. Cross-origin hosts must permit browser CORS access, and the URL
-path or `Content-Disposition` response header must supply a recognised filename
-extension.
-
-The starting machine can be chosen with `?model=` (alias `?machine=`), e.g.
-`?model=cpc6128&disk0=...`. It takes precedence over the last-used machine,
-becomes the new saved choice, and is removed from the address bar once applied.
-Values are case-insensitive, and the same ids drive the MCP server's `model`
-tool. The Spectrum's earlier ids (`48k`, `+3`, `plus2a`, …) still work in URLs.
-Known models:
-
-`zx16k` `zx48k` `tc2048` `ts2068` `zx128k` `zx128kplus2` `zx128kplus2a` `zx128kplus3`
-`pentagon128` `pentagon512` `pentagon1024` `scorpion256` `zx80` `zx81` `ts1000` `ts1500`
-`cpc464` `cpc664` `cpc6128` `cpc464plus` `cpc6128plus` `gx4000` `nc100` `nc150` `nc200` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
-`einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `nms-8245` `mtx500` `mtx512` `rs128`
-`lynx48` `lynx96` `lynx128` `sam-coupe` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
-`acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
-`atmos` `oric1`
-`bbc-b` `bbc-a` `bbc-b-plus` `bbc-master` `bbc-compact` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c` `apple3` `apple3-plus`
-`trs80m1` `trs80m3` `coco2` `coco2b` `coco3` `osborne1` `ti99-4a`
-`atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200` `atari2600`
-`pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`
-`g7000` `odyssey2` `g7400` `mz80k` `colecovision`
-`colecovision-pal` `sg1000` `sc3000` `sc3000-pal`.
-
-### Display And Audio
-
-- WebGL2 CRT renderer that models the signal, beam, mask, phosphor and glass in linear light, with a Canvas fallback.
-- Integer scaling plus xBR and ScaleFX/MMPX upscalers, and Depixelize, which redraws pixels as smooth outlines. Contour, for the Spectrum, follows shapes across colour clash and turns dithering into shading.
-- Scanline accuracy controls, Spectrum rainbow rendering, selectable palettes, border cropping, and CPC pixel-aspect correction.
-- RGB, S-Video, composite and aerial connections, with PAL or NTSC dot crawl and colour bleed computed from the encoded signal.
-- CRT controls for brightness, contrast, saturation, gamma, noise, scanlines, softness, glow, afterglow, gun alignment, masks and dot pitch, grille wires, a rolling bar, and curvature.
-- Presets for period colour monitors, televisions and monochrome screens, plus your own, which can be shared as JSON files.
-- Shadow-mask, aperture-grille, slot-mask, LCD, orange-plasma, and attribute-grid options.
-- Web Audio output with AudioWorklet and SharedArrayBuffer paths where available, plus a ScriptProcessor fallback.
-- Master volume, beeper-to-AY mix, AY stereo placement, and anti-aliasing filter.
-
-### Input And Interface
-
-- Keyboard mapping, configurable two-player joystick mappings, physical gamepads, and touch/mouse D-pads.
-- Spectrum joystick interfaces: Kempston, Cursor, Sinclair 1, and Sinclair 2.
-- Kempston and AMX mouse modes on supported machines.
-- Light guns and pens aimed with the pointer: the Magnum Light Phaser, Cheetah Defender and dk'tronics light pens on the Spectrum, the Gunstick on the Spectrum, CPC and MSX, the XG-1 gun and CX-75 pen on the Atari 8-bit computers, and the Vectrex light pen.
-- Customizable pane ordering, placement, visibility, collapse state, and persistent per-pane settings.
-
-### Saving, Library, And Persistence
-
-- Export standard snapshots where a machine has one (Spectrum `.szx` and `.z80`, CPC `.sna`) and zx84's own exact save states on every other machine, plus screenshots and supported screen/RAM exports.
-- Every machine resumes where it left off after a browser refresh.
-- Record what software SAVEs to cassette and download it as a tape the machine loads back (`.tzx` on the Spectrum, `.cdt` on the CPC, `.wav` on the Apple I and II, and the machine's own format elsewhere), and download what the Electron and PCW sent to their printers as text.
-- Persist settings, pane layout, custom ROMs and fonts, and supported media in browser storage.
-- Spectrum and ZX80/ZX81 software libraries with ZXDB-derived search, screenshots, automatic model selection, and cached catalog data, and Vectrex, Memotech MTX and TI-99/4A libraries that download their software straight from archive.org.
+- `model` (alias `machine`) picks the starting machine by its [model id](docs/machines/README.md), in any case. It becomes the new saved choice and is then removed from the address bar.
+- Snapshots are applied first, then disks in unit order, then tape.
+- Relative URLs work. Other hosts must permit CORS, and the URL path or `Content-Disposition` header must give a recognised filename extension.
 
 ## Development
 
-ZX84 is written in TypeScript with SolidJS and Vite, and runs entirely in the browser. Each machine is assembled from shared chip cores — Z80, 6502 and other CPUs, video chips, sound chips and disk controllers — behind a common machine interface. That same interface powers the built-in developer tools: a debugger with breakpoints and stepping on every machine, memory and paging views, and, depending on the machine, BASIC listings, system variables, instruction tracing and screen-text extraction. It also powers a headless MCP server, so any machine can be driven by scripts and AI assistants for automated testing and reverse engineering.
+ZX84 is written in TypeScript with SolidJS and Vite, and runs entirely in the browser. Each machine is assembled from shared chip cores behind a common interface, which the app, the developer tools and the MCP server all use.
 
-- **[Developer tools](docs/developer-tools.md)** — a guided tour of the debugger, memory, BASIC and tracing tools, with screenshots, and everything you need to build, test and contribute to ZX84.
-- **[MCP server](mcp/README.md)** — set up the headless server and drive any machine from an MCP client: run, step and set breakpoints and watchpoints, read and write memory, load media, read the screen as text, and inspect disks.
+- **[Developer tools](docs/developer-tools.md)**: the debugger, memory, BASIC and tracing tools, and how to build, test and contribute.
+- **[MCP server](mcp/README.md)**: drive any machine headless from scripts and AI assistants.
+- **[Documentation index](docs/README.md)**: every guide, machine sheet and design plan.
 
 ## License
 

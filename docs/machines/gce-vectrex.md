@@ -2,10 +2,9 @@
 
 A home console with its own vector monitor, sold by General Consumer
 Electronics in 1982 and by Milton Bradley from 1983. The 6809 draws every
-frame by steering the beam through a 6522 and a DAC. zx84 is building it in
-phases (see [docs/plans/vectrex.md](../plans/vectrex.md)): the CPU, memory
-map, cartridge port, VIA and sound chip's bus run and the executive boots,
-but the vector picture and sound are not drawn yet.
+frame by steering the beam through a 6522 and a DAC. zx84 emulates that
+analogue board and draws the picture as the beam moves; the
+[plan](../plans/vectrex.md) has the design and its sources.
 
 | | |
 | --- | --- |
@@ -15,7 +14,7 @@ but the vector picture and sound are not drawn yet.
 | **zx84 kind** | `vectrex` — [`src/machines/vectrex/`](../../src/machines/vectrex/) |
 | **Model ids** | `vectrex` — the MCP `model` target and `?model=` value |
 | **Accuracy** | Bus-cycle CPU; the VIA is clocked one cycle at a time, in step with every register access |
-| **Status** | In progress — boots the executive to Mine Storm or a cartridge and draws the picture (CPU raster); both controllers (sticks; fire, fire 2-4 = buttons 4, 3, 2, 1 on the pad and gamepads; A/S/D/F = controller 1's buttons 1-4) and sound (AY + DAC) work |
+| **Status** | Working — boots the executive to Mine Storm or a cartridge and draws the picture (CPU raster); both controllers (sticks; fire, fire 2-4 = buttons 4, 3, 2, 1 on the pad and gamepads; A/S/D/F = controller 1's buttons 1-4) and sound (AY + DAC) work |
 
 **Legend:** ✅ supported · ◐ partial (see notes) · ✗ not emulated · — not applicable to this model
 
@@ -41,11 +40,11 @@ but the vector picture and sound are not drawn yet.
 | --- | --- | --- | --- |
 | MC6809 | all | ✅ | `src/cores/mc6809.ts`, bus-cycle exact |
 | 6522 VIA | all | ✅ | `src/cores/m6522.ts`, `timerModel: 'datasheet'` (T1 and SR timing checked against a Vectrex) |
-| AY-3-8912 | all | ◐ | registers and button port wired (`psg-bus.ts`); no audio yet |
-| Analogue board (DAC, integrators, beam) | all | ✗ | Phase 5 |
+| AY-3-8912 | all | ✅ | tones, noise and envelopes, and the button port (`psg-bus.ts`); the DAC is heard too |
+| Analogue board (DAC, integrators, beam) | all | ✅ | `analog.ts`, drawn by a CPU raster (`raster.ts`) |
 | Light pen, port 2 | all | ✅ | [`light-pen.ts`](../../src/machines/vectrex/light-pen.ts), plugged in from the Peripherals pane and aimed with the pointer. For Art Master, Animaction and Melody Master (and Mail Plane, not tested: the only dump to hand is bad). Takes the place of controller 2 |
 | Light pen, port 1 | all | ✅ | For Engine Analyzer. Takes the place of controller 1's button 4 |
-| Controllers | all | ◐ | controller 1's buttons on A, S, D, F; no sticks yet |
+| Controllers | all | ✅ | two analogue sticks with four buttons each; A, S, D, F are controller 1's |
 
 ---
 
@@ -69,7 +68,7 @@ by its CRC-32 (`9F62E167`); without that RAM the program draws garbage.
 | Debugger (breakpoints, stepping, disassembly) | ✅ | `src/debug/m6809/` |
 | Trace | ✅ | full and portio |
 | Screen OCR / TEXT overlay | — | a vector screen has no text to read |
-| Software library | ✗ | the TOSEC catalogue is on the CDN; the browser is Phase 8 |
+| Software library | ✅ | TOSEC titles, downloaded from archive.org when picked |
 | MCP tools | ✅ | The generic tools. `chip_state` dumps `via` (ports, timers and flags, with what PB0-7, CA1, CA2 and CB2 drive on the board: mux, PSG bus, comparator, cart bank, /RAMP, /ZERO, /BLANK), `psg` (the AY-3-8912 with the buttons on its port A), `analog` (beam position, integrator motion, the four sample-and-holds, mux channel, brightness, pots and comparator) and `cart` when a cartridge is fitted (size, layout, the bank PB6 selects) |
 
 ---
@@ -78,7 +77,8 @@ by its CRC-32 (`9F62E167`); without that RAM the program draws garbage.
 
 | Issue | Affects | Severity | Notes |
 | --- | --- | --- | --- |
-| No picture or sound | everything | high | Phases 5 and 6 |
+| No save states | the whole machine | medium | A refresh does not carry on where it was |
+| No screen overlays, 3D Imager or speech | games that used them | low | |
 
 **Light pen:** the pen has no switch. It pulls its port's button 4 line low when
 the beam draws under it: on port 2 that sets the VIA's CA1 flag, on port 1 it

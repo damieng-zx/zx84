@@ -1,9 +1,10 @@
 # Plan: ColecoVision, bringing the September branch up to date
 
-Status: **phases 1 to 3 built** on `feature/colecovision-console` (2026-12-30).
-A sweep of 499 cartridge images found one fault, now fixed (2026-12-30). Tried in
-the running app by its owner on 2026-12-30. Phase 4's cartridge, memory and controller items were built the same day. What was found on
-the way is under [Findings](#findings).
+Status: **built and in `dev`** (2026-12-30): phases 1 to 3, and phase 4's cartridge,
+memory and controller items. What it does today is in
+[the machine sheet](../machines/colecovision.md). A sweep of 499 cartridge images
+found one fault, now fixed, and it has been tried in the running app. What was found
+on the way is under [Findings](#findings).
 
 The ColecoVision was emulated once, NTSC and PAL, in a single commit:
 `37ffb3fa` (2026-09-18) on `feature/colecovision`. That branch is local only

@@ -26,7 +26,7 @@ pnpm run mcp --model zx48k
 ```
 
 Every machine in the registry can be started, and the model ids are the ones
-listed under [Known models in the main README](../README.md#media). The default
+listed in the [machine index](../docs/machines/README.md). The default
 is `zx48k`. The Spectrum's earlier ids (`48k`, `128k`, `+2`, `+2A`, `+3`) are still
 accepted by `--model`; the `model` tool takes the current ids only.
 
@@ -47,19 +47,25 @@ reuse a filename (`basic.rom`, `os.rom`) keep their own copy.
 The generic tools (execution, registers, memory, disassembly, breakpoints and
 watchpoints, stepping, media loading, OCR, screenshots, BASIC listing and
 variables) work through the `Machine` interface on every model whose machine
-provides the service. A few tools are hardware-specific: tracing is
-Spectrum-only, and several machines add bench tools of their own (see the Tool
-Reference). Each [machine sheet](../docs/machines) lists the tools, media
+provides the service. A few tools are hardware-specific, and several
+machines add bench tools of their own (see the Tool Reference). Each
+[machine sheet](../docs/machines/README.md) lists the tools, media
 formats and limits for that machine.
 
 Use `model` to switch machines. Switching always creates a fresh machine.
-When mounting a Dragon `.cas`, check the load message for `PCLEAR`. At a fresh empty BASIC prompt, any suggested graphics allocation is typed automatically ahead of the next pasted command. Otherwise the message shows the command for manual use because it clears BASIC variables.
 
-Use `load` on either Dragon with a PC-Dragon `.pak` or its ZIP to resume a 32K snapshot.
+### Dragon notes
 
-To start a Dragon in NTSC mode, use `model` with `target` set to `dragon32` or `dragon64` and `tv` set to `ntsc`. Switching standards restarts the machine. Use `tv` set to `pal` to switch back.
-
-For Dragon disk drives, use `model` with `target` set to `dragon32` or `dragon64` and `dragonDos` set to `true`. Load a `.vdk` with `load`. Drive A corresponds to DragonDOS drive 1. For 64K BASIC, select `dragon64` with `dragonDos` off and type `EXEC 48000` at the first prompt.
+- **NTSC:** use `model` with `target` `dragon32` or `dragon64` and `tv` `ntsc`.
+  Changing standard restarts the machine.
+- **Disks:** use `model` with `dragonDos` `true`, then `load` a `.vdk`. Drive A is
+  DragonDOS drive 1.
+- **64K BASIC:** select `dragon64` with `dragonDos` off and type `EXEC 48000` at the
+  first prompt.
+- **Tapes:** check the `load` message for `PCLEAR`. At a fresh, empty BASIC prompt a
+  suggested allocation is typed for you ahead of the next pasted command.
+  Otherwise the message gives the command, since it clears BASIC's variables.
+- **Snapshots:** `load` takes a PC-Dragon `.pak`, or its ZIP, as a 32K snapshot.
 
 ## Tool Reference
 
@@ -67,13 +73,25 @@ For Dragon disk drives, use `model` with `target` set to `dragon32` or `dragon64
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
-| `run` | `frames` (default `1`) | Run frames; reports a breakpoint or watchpoint hit. |
+| `run` | `frames` (default `1`), `until_line`, `until_cycle`, `until_frame` | Run frames; reports a breakpoint or watchpoint hit. With `until_line`, stop mid-frame when the beam reaches that raster line (and cycle, and frame), leaving the machine resumable. |
 | `step_frame` | | Run exactly one frame. |
-| `step` | `count` (default `1`) | Step Z80 instructions with disassembly and registers. |
+| `step` | `count` (default `1`) | Step CPU instructions with disassembly and registers. |
 | `continue` | `max_frames` (default `5000`) | Run until a breakpoint, watchpoint, trap, or reset trap hits. |
 | `registers` | | Display CPU and machine state. |
-| `set_register` | `register`, `value` | Set A/F/AF, B/C/BC, D/E/DE, H/L/HL, SP, PC, IX, or IY. |
-| `model` | `target`, `tv`, `dragonDos`, `ram16k`, `udgRam`, `udg128Ram`, `wrxHires`, `memotechHrg`, `quickSilvaHrg` (optional) | Show or switch the active model; `tv` (`pal` or `ntsc`) selects the TV standard on supported models including the Dragon 32 and Dragon 64, `ram16k` selects ZX80/ZX81 16KB RAM, while the graphics options select one mutually exclusive ZX81 hi-res device. |
+| `set_register` | `register`, `value` | Set a register by the CPU's own name (`AF`, `IX`, `X`, `PC`, …). |
+| `model` | `target`, `tv`, and the options below (all optional) | Show or switch the active model. `tv` (`pal` or `ntsc`) selects the TV standard where the machine has both. |
+
+`model` options for one family each:
+
+| Option | Machine | Values |
+| --- | --- | --- |
+| `language` | NC150 | `en` (default), `fr`, `it` |
+| `firmware` | Atari 8-bit and 5200 | `atari`, `altirra` |
+| `vbxe` | Atari XL/XE | `none`, `d640`, `d740` |
+| `dragonDos` | Dragon 32, 64 | Fit the DragonDOS cartridge and drives |
+| `samRam` | SAM Coupé | `256k`, `512k` |
+| `ram16k` | ZX80, ZX81 | 16KB RAM |
+| `udgRam`, `udg128Ram`, `wrxHires`, `memotechHrg`, `quickSilvaHrg` | ZX81 | One graphics device at a time |
 
 ### Memory And Symbols
 
@@ -82,7 +100,7 @@ For Dragon disk drives, use `model` with `target` set to `dragon32` or `dragon64
 | `read_memory` | `address`, `length` (default `64`), `bank` (optional) | Hex dump mapped memory, or an explicit Spectrum RAM bank. |
 | `write_memory` | `address`, `hex_bytes`, `bank` (optional) | Write bytes to mapped memory or a Spectrum RAM bank. |
 | `find` | `hex_bytes` | Search the 64KB address space; returns up to 64 matches. |
-| `disassemble` | `address` (default PC), `lines` (default `16`) | Z80 disassembly with byte display. |
+| `disassemble` | `address` (default PC), `lines` (default `16`) | Disassembly in the active CPU's instruction set, with byte display. |
 | `symbols_load` | `file` | Load a symbol file into the MCP symbol table. |
 | `symbols` | `query`, `limit` | Find/list loaded symbols. |
 | `basic_listing` | `line` (optional) | List the BASIC program in memory, detokenised in the active machine's dialect. `line` is a line number or a range such as `100-200`. |
@@ -103,6 +121,15 @@ For Dragon disk drives, use `model` with `target` set to `dragon32` or `dragon64
 | `trap_respond` | `address`, `cond_c`, `responses` | Queue responses for a respond-mode trap. |
 
 `log` traps automatically decode CP/M BDOS calls at `0005`.
+
+### Chips And Beam
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `chip_state` | `chip` (optional) | Dump the machine's custom chips, registers and decoded fields, without side effects. `list` gives the names. |
+| `beam_log` | `action`: `status`, `start`, `clear`, `stop`; `frames`, `lines`, `eff` | Control the log of beam-stamped events (frame, line, cycle) that logging traps, watchpoints and `interrupt_log` write to. |
+| `interrupt_log` | `action`: `start`, `stop`; `frames`, `lines`, `atari`, `dma`, `spans` | Log every interrupt taken, with the beam position at entry and end. |
+| `beam_log_read` | `offset`, `limit`, `kinds`, `format`, `stats`, `summary`, `pairs` and others | Read the log, or timing statistics worked out from it. |
 
 ### Ports And Input
 
@@ -138,7 +165,7 @@ refused.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
-| `trace` | `mode`: `full`, `portio`, or `zxtl` | Start Spectrum execution tracing (other machines have no trace engine yet — the tool declines). |
+| `trace` | `mode`: `full` (default), `portio`, or `zxtl` | Start execution tracing on any machine. `zxtl` is for Z80 machines only. |
 | `stop_trace` | | Stop tracing. Large full/port-I/O traces are written to a file. |
 | `trace_read` | `from`, `to` | Read stored ZXTL trace lines. |
 | `frame_trace` | | Spectrum-only one-frame instruction/contention/VRAM trace written to a file. |
@@ -155,6 +182,8 @@ These use the active +3 or CPC uPD765A where fitted.
 | `sector_read` | `track`, `sector`, `side`, `drive`, `offset`, `length` | Hex dump raw sector data. |
 | `weak` | `track`, `sector` (optional) | Mark one sector or a whole track weak. |
 | `fdc_log` | `clear` | Read/clear the FDC log ring buffer. |
+| `disk_timing` | `mode`: `instant`, `real` (optional) | Show or set realistic mechanical timing for the +3's built-in drives. |
+| `disk_profile` | `reset` | Where the +3's drives spent their time under `real` timing. |
 
 ### Spectrum Peripherals
 
@@ -162,13 +191,18 @@ These use the active +3 or CPC uPD765A where fitted.
 | --- | --- | --- |
 | `multiface` | `action`: `on`, `off`, `nmi`, `status` | Control MF1/MF128/MF3 and trigger NMI. |
 | `vtx5000` | `action`: `on`, `off`, `status` | Control the 48K VTX-5000 Viewdata modem. |
-| `lightgun` | `action`: `fit`, `aim`, `shoot`, `status`; `gun`, `x`, `y`, `frames` | Plug in a light gun, aim it at a pixel and pull the trigger. Spectrum: `magnum-aux`, `magnum-ear`, `defender`, `gunstick-sinclair`, `gunstick-kempston`, aimed in display pixels. CPC and MSX: `gunstick`. Atari 8-bit: `xg1`, or the `cx75` pen. Those are aimed in picture pixels. Status shows what the ports would read (Spectrum) or PENH and PENV (Atari). |
-| `lightpen` | `action`: `fit`, `aim`, `status`; `port`, `pen`, `x`, `y` | Plug in a light pen and hold it to a screen pixel: the Vectrex's in controller port 1 or 2, or a Spectrum dk'tronics pen (`expansion`, `ear`). Status shows what it reports. |
 | `specdrum` | `action`: `on`, `off`, `status` | Fit/remove the SpecDrum 8-bit DAC (port 0xDF); status shows the last DAC code. |
 | `saa1099` | `action`: `on`, `off`, `status` | Fit/remove the SAA1099 sound card (ports 0x01FF / 0x00FF, started by 0xF6 to 0xFFFD); `chip_state` shows its registers. |
 | `uspeech` | `action`: `on`, `off`, `status` | Control the Currah µSpeech speech synthesiser (SP0256-AL2). |
 | `plusd` | `action`: `on`, `off`, `status` | Control the MGT +D interface. |
 | `betadisk` | `action`: `on`, `off`, `status` | Control Beta Disk/TR-DOS. |
+
+### Light Guns And Pens
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `lightgun` | `action`: `fit`, `aim`, `shoot`, `status`; `gun`, `x`, `y`, `frames` | Plug in a light gun, aim it at a pixel and pull the trigger. Spectrum: `magnum-aux`, `magnum-ear`, `defender`, `gunstick-sinclair`, `gunstick-kempston`, aimed in display pixels. CPC and MSX: `gunstick`. Atari 8-bit: `xg1`, or the `cx75` pen. Those are aimed in picture pixels. Status shows what the ports would read (Spectrum) or PENH and PENV (Atari). |
+| `lightpen` | `action`: `fit`, `aim`, `status`; `port`, `pen`, `x`, `y` | Plug in a light pen and hold it to a screen pixel: the Vectrex's in controller port 1 or 2, or a Spectrum dk'tronics pen (`expansion`, `ear`). Status shows what it reports. |
 
 ### MSX Peripherals
 
@@ -182,11 +216,11 @@ These use the active +3 or CPC uPD765A where fitted.
 | --- | --- | --- |
 | `sf7000` | `action`: `on`, `off`, `status` | Fit or remove the SF-7000 (uPD765A, one 3" drive and 64K of RAM) in the cartridge slot. Fitting loads its ROM from the cache/CDN and resets, so it starts from the disk mounted with `load`; removing puts BASIC back. |
 
-### Commodore 64 Peripherals
+### Commodore Peripherals
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
-| `c64drive` | `action`: `on`, `off`, `status`; `model`: `1541`, `1541-II`, `1571`, `1581`, `1551`, or `models`: a list of one to four (for `on`) | Fit or remove the disk drives of a 64, 128, Plus/4 or C16: up to four, devices 8 to 11 (a single 1541 is fitted by default; the DOS ROMs are fetched from the cache/CDN). A 1581 reads `.d81`, a 1571 `.d71` and the 1541's disks, a 1541 `.d64`/`.g64`, as does a 1551, which only a Plus/4 or C16 takes and only as device 8 or 9 (a 1571 is a 1541 to a 64 until `OPEN15,8,15,"U0>M1"`); a drive in its place with the same model keeps its disk. `load` and `eject` take `drive` 0-3 or A-D for the device. Mount with `load`, list with `LOAD"$",8`; `chip_state` chip `drive` shows its CPU, head and VIAs. |
+| `c64drive` | `action`: `on`, `off`, `status`; `model`: `1541`, `1541-II`, `1571`, `1581`, `1551`, `2031`, or `models`: a list of one to four (for `on`) | Fit or remove the disk drives of a 64, 128, Plus/4, C16 or PET: up to four, devices 8 to 11 (a single 1541 is fitted by default; the DOS ROMs are fetched from the cache/CDN). A 1581 reads `.d81`, a 1571 `.d71` and the 1541's disks, a 1541 `.d64`/`.g64`, as does a 1551, which only a Plus/4 or C16 takes and only as device 8 or 9; a PET takes only the 2031 (a 1571 is a 1541 to a 64 until `OPEN15,8,15,"U0>M1"`); a drive in its place with the same model keeps its disk. `load` and `eject` take `drive` 0-3 or A-D for the device. Mount with `load`, list with `LOAD"$",8`; `chip_state` chip `drive` shows its CPU, head and VIAs. |
 | `c64sid` | `model`: `6581`, `8580` (optional) | Show or choose the SID: the original 6581 or the C64C's 8580 (centred, linear filter, no DC level). Takes effect at once; `chip_state` chip `sid` names it. |
 
 ### Memotech MTX Peripherals
@@ -195,8 +229,13 @@ These use the active +3 or CPC uPD765A where fitted.
 | --- | --- | --- |
 | `mtx80column` | `action`: `on`, `off`, `status` | Control the FDX 6845-based 80-column display and select it as the active monitor. |
 | `mtx512kram` | `action`: `on`, `off`, `status` | Control the 512 KiB SDX/FDX RAM expansion (576 KiB total on an MTX512, 640 KiB on an RS128); the bundled CP/M disk exposes it as type-43 SiDisc drive F:. |
-| `colecoports` | `expansion?`: `auto`, `none`, `ram24k`, `sgm`; `controllers?`: `none`, `hand`, `super-action`, `roller`, `wheel`; `turn_x?`, `turn_y?` | Choose the ColecoVision's memory expansion and controllers, and turn the roller, ball or wheel by a number of steps. With no arguments, reports what is fitted.
 | `mtxcpm` | `action`: `on`, `off`, `status` | Configure the MTX512 CP/M profile, fetch its public Type-07 system disk when needed, and reset. |
+
+### ColecoVision Expansions
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `colecoports` | `expansion?`: `auto`, `none`, `ram24k`, `sgm`; `controllers?`: `none`, `hand`, `super-action`, `roller`, `wheel`; `turn_x?`, `turn_y?` | Choose the ColecoVision's memory expansion and controllers, and turn the roller, ball or wheel by a number of steps. With no arguments, reports what is fitted. |
 
 ### Acorn Electron Expansions
 
@@ -225,7 +264,7 @@ mount is replayed onto the replacement machine). Generic tools consume
 (which also holds the per-family headless launch knobs).
 
 Tool registrations live under `mcp/tools/`. The root helpers cover formatting,
-ROM fetching, catalog access, PNG output, traps, FDC logging, and ZXTL storage;`mcp/loader.ts` is the generic MediaService + ZIP mount path, while
+ROM fetching, catalog access, PNG output, traps, FDC logging, and ZXTL storage; `mcp/loader.ts` is the generic MediaService + ZIP mount path, while
 `mcp/spectrum-loader.ts` is the Spectrum bench loader (peripheral-ROM arming,
 boot traps, load verdicts). Hex output uses the shared `src/utils/hex.ts`;
 there is no MCP-local hex formatter.

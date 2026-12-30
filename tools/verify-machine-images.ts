@@ -21,7 +21,7 @@ const referenced = new Set<string>();
 const sheetsWithImages = new Set<string>();
 
 for (const name of fs.readdirSync(DOCS)) {
-  if (!name.endsWith('.md') || name === 'TEMPLATE.md') continue;
+  if (!name.endsWith('.md') || name === 'TEMPLATE.md' || name === 'README.md') continue;
   const sheet = path.join(DOCS, name);
   const text = fs.readFileSync(sheet, 'utf8');
 

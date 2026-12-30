@@ -50,7 +50,8 @@ the tab loses focus.
 
 <img src="images/developer-tools/debugger.png" align="right" width="301" alt="The Debugger pane paused on a breakpoint in Manic Miner, with a second breakpoint further down">
 
-The Debugger pane works on every machine, Z80 and 6502 alike.
+The Debugger pane works on every machine, whether its CPU is a Z80, a 6502,
+a 6809, an 8048 or a TMS9900.
 
 **Registers** sit at the top and update every frame while the pane is open.
 
@@ -60,6 +61,8 @@ The Debugger pane works on every machine, Z80 and 6502 alike.
   ticks; hover one for its meaning.
 - **6502:** A, X, Y, P, PC and SP, cycles per frame, and the Sign, Overflow,
   Decimal, IRQ-disable, Zero and Carry flags.
+- **6809, 8048 and TMS9900:** their registers and flags, and cycles per frame.
+  These are read-only.
 
 **Editing registers.** While paused, click a register value to edit it in place
 as hex: Enter commits, Esc (or clicking away) cancels. Click a flag to toggle
@@ -89,7 +92,8 @@ address, the raw bytes and the instruction; operands are coloured by kind —
 immediate values blue, addresses purple, ports red. The Z80 disassembler
 includes the undocumented instructions (IXH/IXL, SLL and friends); the 6502
 disassembler includes the stable illegal opcodes, and switches to the 65C02
-table on the Enhanced //e and //c.
+table on the machines that have one (the Enhanced //e, //c, Master 128 and
+Master Compact).
 
 **Breakpoints**
 
@@ -124,9 +128,9 @@ automatically at 500,000 lines.
 | **Port IO** | No per-instruction log. Instead, a summary of every port read and written: count, a label for known devices (on the Spectrum: ULA, Kempston, AY, 7FFD, 1FFD, FDC; other Z80 machines show bare port numbers), the instructions that accessed it, and the values seen. On the 6502 machines, which memory-map their hardware, it summarises the CPU's reads and writes inside the machine's I/O window (for example `&FC00`-`&FEFF` on the BBC and Electron, `$C000`-`$C0FF` on the Apple II) with short names for the hardware. |
 | **ZXTrace** | Z80 machines only. The ZXTL text format: cycle count, address, the four bytes at PC, disassembly and the full register set including MEMPTR, with jumps marked. Useful for diffing against other emulators that write the same format. |
 
-The Z80 machines offer all three modes; the 6502 machines (BBC Micro, Electron,
-Apple I and II, Atari, Atari 2600, Commodore 64) offer Full and Port IO, and Full adds each
-instruction's effective address and value and marks interrupt entries.
+The Z80 machines offer all three modes; the others offer Full and
+Port IO. On the 6502, Full adds each instruction's effective address and value and
+marks interrupt entries.
 
 ## Memory
 
@@ -174,8 +178,7 @@ range, refreshed every frame so you can watch a game switch banks. The screen
 and ROM ranges are marked, and the paging registers (for example `7FFD` and the
 lock bit on a 128K Spectrum) are listed underneath.
 
-It is available on the 128K-class Spectrums, CPC, Einstein, MSX, MTX, Lynx,
-NC100, NC150, NC200, PCW and Enterprise.
+The machines that have it are listed under [Machine availability](#machine-availability).
 
 <br clear="right">
 
@@ -187,19 +190,28 @@ NC100, NC150, NC200, PCW and Enterprise.
 once a second. **BASIC Variables** decodes the variables area: numbers,
 strings, arrays and FOR–NEXT loop variables with their limit and step.
 
-| Machine | Dialect | Listing | Variables |
-| --- | --- | --- | --- |
-| Spectrum | Sinclair BASIC | ✓ | ✓ |
-| ZX80 / ZX81 | Sinclair BASIC | ✓ | ✓ |
-| CPC | Locomotive BASIC | ✓ | ✓ |
-| MSX | MSX BASIC | ✓ | ✓ |
-| BBC Micro, Electron | BBC BASIC II | ✓ | ✓ |
-| Einstein | Xtal BASIC | ✓ | |
-| MTX | MTX BASIC | ✓ | |
-| Commodore 64 | BASIC V2 | ✓ | ✓ |
-| Commodore VIC-20 | BASIC V2 | ✓ | ✓ |
-| Commodore PET | BASIC 1, 2 and 4 | ✓ | ✓ |
-| Oric-1 / Oric Atmos | Oric BASIC 1.0/1.1 | V | partial (allocation map) |
+The dialects read, all with a listing and, unless noted, variables:
+
+| Machine | Dialect |
+| --- | --- |
+| Spectrum, clones and Timex, ZX80, ZX81 | Sinclair BASIC |
+| CPC | Locomotive BASIC |
+| MSX | MSX BASIC |
+| SAM Coupé | SAM BASIC |
+| Einstein | Xtal BASIC (listing only) |
+| MTX | MTX BASIC (listing only) |
+| TRS-80 | Level II, Model III and Disk BASIC |
+| Color Computer, Dragon | Color, Extended and Disk BASIC |
+| BBC Micro, Electron | BBC BASIC |
+| Atom, Acorn System | Acorn's Atom-style BASIC |
+| Atari 8-bit | Atari BASIC |
+| PET | BASIC 1, 2 and 4 |
+| VIC-20, Commodore 64 | BASIC V2 |
+| Commodore 16, Plus/4 | BASIC 3.5 |
+| Commodore 128 | BASIC 7.0, and V2 in 64 mode |
+| Oric | Oric BASIC 1.0 and 1.1 (variables as an allocation map, without values) |
+| TI-99/4A | TI Extended BASIC |
+| SC-3000 | Sega BASIC Level II, Level III and Disk BASIC (listing only) |
 
 ## System Variables
 
@@ -223,8 +235,8 @@ and scale controls to line the overlay up with the display.
 Character-mapped displays — the Jupiter Ace, the ZX80/ZX81 and BBC Mode 7 — are
 read straight out of screen memory. Bitmap displays are recognised by matching
 the picture against the machine's character set; on the Spectrum the engine also
-detects 51-column (CP/M Plus) and 64-column (Tasword) layouts. The Enterprise
-has no text engine yet.
+detects 51-column (CP/M Plus) and 64-column (Tasword) layouts. The Enterprise,
+Atari 2600, Vectrex and Videopac have no text engine.
 
 The **Fonts** pane feeds extra character sets to the Spectrum's text engine, for
 games that draw text in their own font:
@@ -271,11 +283,11 @@ supports:
 | --- | --- |
 | Snapshot (`.szx`, `.z80`) | Spectrum |
 | Snapshot (`.sna` v2/v3) | CPC |
-| zx84 save state (`.acestate`, `.zx8xstate`, `.lynxstate`, `.mtxstate`, `.msxstate`, `.einstate`, `.nc100state`, `.pcwstate`, `.epstate`, `.bbcstate`, `.elkstate`, `.a1state`, `.a2state`, `.a8state`, `.a26state`, `.c64state`, `.osbornestate`, `.ti99state`) | Every other machine, each in its own extension |
+| zx84 save state, in the machine's own extension (`.c64state`, `.msxstate` and so on) | Every other machine except the Acorn System and Vectrex |
 | Screenshot (`.png`) | All |
-| Screen (`.scr`) | Spectrum, ZX80/ZX81, CPC, Einstein, MSX, MTX, PCW |
+| Screen (`.scr`) | Spectrum, ZX80/ZX81, CPC, Einstein, MSX, MTX, PCW, TI-99/4A |
 | RAM (`.bin`) | All |
-| Saved tape | Spectrum (`.tzx`), CPC models with a tape deck (`.cdt`), Apple I and II (`.wav`), Lynx (`.tap`), MTX (`.mtx`), ZX80/ZX81 (`.o`, `.p`), BBC Micro, Electron, Jupiter Ace, MSX, Atari, Commodore 64 |
+| Saved tape | Every machine with a Tape pane except the Acorn System, Atom and Oric, in a format it loads back: `.tzx` (Spectrum), `.cdt` (CPC), `.wav` (Apple I and II, TI-99/4A) or the machine's own |
 | Printer output (`.txt`) | Electron with the Plus 1, PCW |
 
 Media can also be mounted from URLs at startup — see the
@@ -283,33 +295,39 @@ Media can also be mounted from URLs at startup — see the
 
 ## Machine availability
 
-The Debugger, Memory pane, breakpoints and stepping work on every machine. The
-rest depend on the hardware:
+The Debugger, Memory pane, breakpoints, stepping and tracing work on every machine.
+The rest depend on the hardware:
 
-| Machine | CPU | Tracing | Memory Layout | BASIC | System Variables | Fonts | TEXT |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Spectrum | Z80 | ✓ | 128K models | ✓ | ✓ | ✓ (with Hunt) | ✓ |
-| ZX80 / ZX81 | Z80 | ✓ | | ✓ | | | ✓ |
-| CPC | Z80 | ✓ | ✓ | ✓ | | | ✓ |
-| Einstein | Z80 | ✓ | ✓ | listing | | ✓ | ✓ |
-| MSX | Z80 | ✓ | ✓ | ✓ | | ✓ | ✓ |
-| MTX | Z80 | ✓ | ✓ | listing | | ✓ | ✓ |
-| Camputers Lynx | Z80 | ✓ | ✓ | | | ✓ | ✓ |
-| Jupiter Ace | Z80 | ✓ | | | | | ✓ |
-| Amstrad NC100, NC150, NC200 | Z80 | ✓ | ✓ | | | | ✓ |
-| Amstrad PCW | Z80 | ✓ | ✓ | | | | ✓ |
-| Enterprise | Z80 | ✓ | ✓ | | | ✓ | |
-| BBC Micro, Electron | 6502 | ✓ | | ✓ | | | ✓ |
-| Apple I | 6502 | ✓ | | | | | ✓ |
-| Apple II | 6502 / 65C02 | ✓ | | | | | ✓ |
-| Apple III | 6502B | ✓ | | | | | ✓ |
-| Atari 2600 | 6507 | ✓ | ✓ | | | | |
-| Commodore 64 | 6510 | ✓ | ✓ | ✓ | | | ✓ |
-| Oric-1 / Oric Atmos | 6502 | V | V (Microdisc) | V | | | V |
-| Commodore 128 | 8502 | ✓ | ✓ | | | | ✓ |
-| Commodore VIC-20 | 6502 | ✓ | ✓ | ✓ | | | ✓ |
-| Commodore PET | 6502 | ✓ | ✓ | ✓ | | | ✓ |
-| TI-99/4A | TMS9900 | ✓ | ✓ | | | | ✓ |
+| Machine | CPU | Memory Layout | BASIC | Fonts | TEXT |
+| --- | --- | --- | --- | --- | --- |
+| Spectrum, clones and Timex | Z80 | 128K models and clones | ✓ | ✓ (with Hunt) | ✓ |
+| ZX80, ZX81 | Z80 | | ✓ | | ✓ |
+| CPC | Z80 | ✓ | ✓ | | ✓ |
+| PCW, NC100, NC150, NC200 | Z80 | ✓ | | | ✓ |
+| MSX | Z80 | ✓ | ✓ | ✓ | ✓ |
+| Einstein, MTX | Z80 | ✓ | listing | ✓ | ✓ |
+| Lynx | Z80 | ✓ | | ✓ | ✓ |
+| SAM Coupé | Z80 | ✓ | ✓ | | ✓ |
+| Enterprise | Z80 | ✓ | | ✓ | |
+| Jupiter Ace | Z80 | | | | ✓ |
+| TRS-80 | Z80 | | ✓ | | ✓ |
+| Osborne 1 | Z80 | | | | ✓ |
+| Sharp MZ-80K | Z80 | ✓ | | | ✓ |
+| Sega SG-1000, SC-3000 | Z80 | | SC-3000: listing | | ✓ |
+| ColecoVision | Z80 | | | | BIOS lettering only |
+| BBC Micro, Electron, Atom, Acorn System | 6502 | | ✓ | | ✓ |
+| Apple I, II and III | 6502 | | | | ✓ |
+| Atari 8-bit | 6502 | ✓ | ✓ | | ✓ |
+| Atari 5200 | 6502 | ✓ | | | ✓ |
+| Atari 2600 | 6507 | ✓ | | | |
+| Commodore, all models | 6502 | ✓ | ✓ | | ✓ |
+| Oric | 6502 | ✓ | ✓ | | ✓ |
+| Color Computer, Dragon | 6809 | ✓ | ✓ | | ✓ |
+| Vectrex | 6809 | | | | |
+| Videopac | 8048 | | | | |
+| TI-99/4A | TMS9900 | ✓ | ✓ | | ✓ |
+
+System Variables is a Spectrum pane, shown on the clones and Timex models too.
 
 ## Working on ZX84
 
@@ -341,10 +359,8 @@ off.
 | `pnpm run build` | Type-check and build for production |
 | `pnpm run mcp` | Start the MCP server (`pnpm run mcp --model zx128k` to pick a machine) |
 | `pnpm run mascot` | Regenerate the favicon and mascot images from `tools/build-mascot.ts` |
-| `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the software-library catalogs from ZXDB |
-| `pnpm run library:vectrex` | Rebuild the Vectrex library from the TOSEC set on archive.org (`--check` downloads every image it links to) |
-| `pnpm run library:memotech` | Rebuild the Memotech library from the 8bitdb catalogue, a separate repository looked for beside this one (`--check` tries every link) |
-| `pnpm run library:ti99` | Rebuild the TI-99/4A library from the 8bitdb catalogue in the same way (`--check 1/3` tries a third of the links, so that parts can run at the same time) |
+| `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the Sinclair software-library catalogs from ZXDB |
+| `pnpm run library:vectrex`, `library:memotech`, `library:ti99` | Rebuild the libraries that download from archive.org (the last two read the 8bitdb repository beside this one) |
 
 Run `pnpm exec tsc --noEmit`, `pnpm test` and `pnpm run depcheck` before sending a
 change; all three must pass.
@@ -353,9 +369,5 @@ change; all three must pass.
 
 - [`AGENTS.md`](../AGENTS.md) — architecture, layer rules, performance rules
   and branching conventions. Read this first.
-- [`docs/adding-a-machine.md`](adding-a-machine.md) — how a new machine plugs
-  in, and what a new CPU family needs for the debugger.
-- [`docs/timing-comparison.md`](timing-comparison.md) — how zx84's Spectrum
-  timing compares with a published reference.
-- [`mcp/README.md`](../mcp/README.md) — the MCP server's setup and tool
-  reference.
+- [Documentation index](README.md) — the other guides, the machine sheets and
+  the design plans.
