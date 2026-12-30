@@ -10,9 +10,10 @@ import { isPentagonClass, isScorpionClass, isTimexClass, type MachineModel } fro
 import { tapeName } from '@/state/tape-state.ts';
 import { currentDiskName } from '@/state/disk-state.ts';
 import {
-  fetchCatalog, fileUrls, basename, resolveGame, parseLibraryQuery, planLoad, applyFilters, languageCounts, pickScreen,
+  fetchCatalog, fileUrls, basename, resolveGame, parseLibraryQuery, planLoad, applyFilters, languageCounts, peripheralMenu, pickScreen,
   UNKNOWN_LANGUAGE, type Game, type LibraryFilters, type LibraryFormat, type LibraryMachine,
 } from '@/library/catalog.ts';
+import { nameMatches } from '@/library/name-match.ts';
 import { languageFlag } from '@/library/zxdb-languages.ts';
 import { renderScreenToCanvas } from '@/machines/spectrum/screen-to-canvas.ts';
 import {
@@ -23,6 +24,7 @@ import {
   formatFilter, toggleFormatFilter, toggleFormatGroup,
   machineFilter, toggleMachineFilter, toggleMachineGroup,
   languageFilter, toggleLanguageGroup,
+  peripheralFilter, togglePeripheralGroup,
 } from '@/state/library-state.ts';
 
 const FORMAT_OPTIONS: { format: LibraryFormat; label: string }[] = [
@@ -57,6 +59,15 @@ function machineOptions(model: MachineModel, selected: ReadonlySet<LibraryMachin
 
 /** Languages with fewer titles than this go in the Language filter's "Other" submenu. */
 const COMMON_LANGUAGE_TITLES = 100;
+
+/** A menu item standing for all of `members`: ticked when every one of them is on,
+ *  and a dash when some are. */
+function groupItem(
+  value: string, label: string, members: readonly string[], on: ReadonlySet<string>, children: MenuItem[],
+): MenuItem {
+  const count = members.filter(m => on.has(m)).length;
+  return { value, label, checked: count === members.length, indeterminate: count > 0 && count < members.length, children };
+}
 
 /** Fetch the first URL that returns 2xx; falls through to the next on error. */
 async function fetchFirst(urls: string[]): Promise<Uint8Array> {
@@ -136,6 +147,9 @@ function GameDetail(props: { game: Game }) {
           <span class="library-detail-genre">{genrePrefix(props.game.genre)}</span>
         </Show>
       </div>
+      <Show when={props.game.peripherals.length > 0}>
+        <div class="library-detail-note">Works with: {props.game.peripherals.join(', ')}</div>
+      </Show>
       <div class="library-shot">
         <canvas ref={canvasRef} class="library-shot-canvas" classList={{ hidden: shot() !== 'canvas' }} />
         <Show when={shot() === 'image'}>
@@ -173,21 +187,25 @@ export function LibraryBrowser() {
     };
   });
 
+  const peripherals = createMemo(() => peripheralMenu(catalog()));
+  const peripheralNames = () => peripherals().flatMap(p => p.names);
+
   const filters = createMemo<LibraryFilters>(() => ({
     languages: catalog()?.languages ? languageFilter() : new Set<string>(),
     formats: formatFilter(),
     machines: machineFilter(),
+    // A saved name that this catalog does not have must not hide everything.
+    peripherals: new Set(peripheralNames().filter(name => peripheralFilter().has(name))),
   }));
 
-  // True when any filter (genre / format / machine / language) is set — highlights
+  // True when any filter (genre or one of `filters`) is set — highlights
   // the funnel icon so the borderless in-box control still signals it's engaged.
   const filtersActive = createMemo(() => {
-    const { languages, formats, machines } = filters();
-    return genreFilter().size > 0 || formats.size > 0 || machines.size > 0 || languages.size > 0;
+    return genreFilter().size > 0 || Object.values(filters()).some(set => set.size > 0);
   });
 
   // Active when any constraint is set: free text, year:/publisher: tokens, or a
-  // genre, format, machine, or language filter. Inactive → the list shows nothing (just
+  // filter from the menu. Inactive → the list shows nothing (just
   // the search box).
   const isActive = createMemo(() => {
     const { text, negTerms, yearMin, yearMax, publisher } = parseLibraryQuery(query());
@@ -195,7 +213,7 @@ export function LibraryBrowser() {
   });
 
   // Positive title text + `-word` exclusions + year:/publisher: tokens + genre +
-  // Format, compatible-machine and language filters, capped for render perf.
+  // the menu's other filters, capped for render perf.
   const filtered = createMemo<Game[]>(() => {
     const { text, negTerms, yearMin, yearMax, publisher } = parseLibraryQuery(query());
     const genres = genreFilter();
@@ -204,11 +222,10 @@ export function LibraryBrowser() {
     if (!isActive()) return [];
     const out: Game[] = [];
     for (const g of games()) {
-      const title = g.title.toLowerCase();
-      if (text && !title.includes(text)) continue;
-      if (negTerms.length > 0 && negTerms.some(n => title.includes(n))) continue;
+      if (text && !nameMatches(g.title, text)) continue;
+      if (negTerms.some(n => nameMatches(g.title, n))) continue;
       if (hasYear && (g.year === null || (yearMin !== null && g.year < yearMin) || (yearMax !== null && g.year > yearMax))) continue;
-      if (publisher && !g.publisher.toLowerCase().includes(publisher)) continue;
+      if (publisher && !nameMatches(g.publisher, publisher)) continue;
       if (genres.size > 0 && !genres.has(g.genre)) continue;
       if (!applyFilters(g, menuFilters)) continue;
       out.push(g);
@@ -226,13 +243,18 @@ export function LibraryBrowser() {
       value: `lang:${language}`, label: language === UNKNOWN_LANGUAGE ? 'Unknown' : language, checked: sel.has(language),
       flag: languageFlag(language),
     });
-    const group = (value: string, label: string, members: string[], children: MenuItem[]): MenuItem => {
-      const on = members.filter(m => sel.has(m)).length;
-      return { value, label, checked: on === members.length, indeterminate: on > 0 && on < members.length, children };
-    };
     const children = common.map(leaf);
-    if (other.length) children.push(group('langother', 'Other', other, other.map(leaf)));
-    return [group('langgrp', 'Language', all, children)];
+    if (other.length) children.push(groupItem('langother', 'Other', other, sel, other.map(leaf)));
+    return [groupItem('langgrp', 'Language', all, sel, children)];
+  }
+
+  // Peripheral filter: the kinds of peripheral, each with a flyout of its devices.
+  function peripheralItems(): MenuItem[] {
+    if (peripherals().length === 0) return [];
+    const sel = peripheralFilter();
+    const children = peripherals().map(({ group, names }) => groupItem(`periphs:${group}`, group, names, sel,
+      names.map(name => ({ value: `periph:${name}`, label: name, checked: sel.has(name) }))));
+    return [groupItem('periphgrp', 'Peripheral', peripheralNames(), sel, children)];
   }
 
   // Genre filter menu — three levels. ZXDB genres are "Category: Sub-type"
@@ -269,6 +291,7 @@ export function LibraryBrowser() {
         children: machineChildren,
       },
       ...languageItems(),
+      ...peripheralItems(),
       { value: '_sep', label: '', separator: true },
       { value: '_genre', label: 'Genre', heading: true },
     ];
@@ -365,6 +388,9 @@ export function LibraryBrowser() {
     if (value === 'langgrp') { toggleLanguageGroup(languages().all); return; }
     if (value === 'langother') { toggleLanguageGroup(languages().other); return; }
     if (value.startsWith('lang:')) { toggleLanguageGroup([value.slice(5)]); return; }
+    if (value === 'periphgrp') { togglePeripheralGroup(peripheralNames()); return; }
+    if (value.startsWith('periphs:')) { togglePeripheralGroup(peripherals().find(p => p.group === value.slice(8))?.names ?? []); return; }
+    if (value.startsWith('periph:')) { togglePeripheralGroup([value.slice(7)]); return; }
     if (value.startsWith('g:')) { toggleGenreFilter(value.slice(2)); return; }
     const cat = catalog();
     if (!cat) return;
@@ -517,7 +543,7 @@ export function LibraryBrowser() {
           <DropDownMenuButton
             size="sm"
             icon={<HiOutlineFunnel />}
-            title="Filter by media format, compatible machine, language, or genre"
+            title="Filter by media format, compatible machine, language, peripheral, or genre"
             items={filterItems()}
             onSelect={onFilterSelect}
           />

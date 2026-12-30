@@ -173,3 +173,21 @@ export function toggleLanguageGroup(members: readonly string[]): void {
   setLanguageFilter(s);
   persistFilter(LANGUAGE_FILTER_KEY, s);
 }
+
+// ── Peripheral filter (persisted) ───────────────────────────────────────────
+// Peripheral names from the catalog; empty = no peripheral filtering.
+
+const PERIPHERAL_FILTER_KEY = 'zx84-library-peripherals';
+
+const _peripheralFilter = createSignal<Set<string>>(loadFilter(PERIPHERAL_FILTER_KEY));
+export const peripheralFilter = _peripheralFilter[0];
+const setPeripheralFilter = _peripheralFilter[1];
+
+/** Toggle a whole group at once, like toggleLanguageGroup. */
+export function togglePeripheralGroup(members: readonly string[]): void {
+  const s = new Set(peripheralFilter());
+  const allOn = members.every(m => s.has(m));
+  for (const m of members) { if (allOn) s.delete(m); else s.add(m); }
+  setPeripheralFilter(s);
+  persistFilter(PERIPHERAL_FILTER_KEY, s);
+}

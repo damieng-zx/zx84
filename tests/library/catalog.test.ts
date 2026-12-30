@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { fileUrls, basename, shortPublisher, resolveGame, planLoad, pickScreen, hasFormat, availableFormats, supportsMachine, parseLibraryQuery, inLanguage, applyFilters, languageCounts, UNKNOWN_LANGUAGE, type LibraryFormat, type LibraryMachine, CLONE_PENTAGON, CLONE_SCORPION, type RawCatalog } from '@/library/catalog.ts';
+import { fileUrls, basename, shortPublisher, resolveGame, planLoad, pickScreen, hasFormat, availableFormats, supportsMachine, parseLibraryQuery, inLanguage, applyFilters, languageCounts, UNKNOWN_LANGUAGE, type LibraryFormat, type LibraryMachine, CLONE_PENTAGON, CLONE_SCORPION, type RawCatalog, peripheralMenu } from '@/library/catalog.ts';
 
 const CDN = 'https://zx84files.bitsparse.com/library';
 const PROXY = 'https://zxfileserver.envytech.workers.dev';
@@ -135,7 +135,8 @@ describe('resolveGame', () => {
       diskSides: [], betaDisk: '', clones: 0, mgt48: '/pub/a.mgt.zip', mgt128: '/pub/a128.mgt.zip', microdrive48: '/pub/a.mdr.zip', microdrive128: '/pub/a128.mdr.zip',
       tapeTimex: '', snapTimex: '', tape2068: '', snap2068: '', dock: '',
       snap16: '/pub/a16.szx.zip', snap48: '/pub/a.z80.zip', snap128: '/pub/a128.szx.zip', screen: '/pub/a.scr', screenMlt: '', rom: '', denied: 0,
-      languages: [], variants: undefined,
+      languages: [],
+      peripherals: [], variants: undefined,
     });
   });
 
@@ -569,7 +570,7 @@ describe('language filter', () => {
   const polish = resolveGame({ i: 3, t: 'Polish', k: '/pl.tzx.zip', l: [2] }, cat);
   const unknown = resolveGame({ i: 4, t: 'Unknown', f: '/x.tzx.zip' }, cat);
   const filters = (languages: string[], formats: LibraryFormat[] = [], machines: LibraryMachine[] = []) =>
-    ({ languages: new Set(languages), formats: new Set(formats), machines: new Set(machines) });
+    ({ languages: new Set(languages), formats: new Set(formats), machines: new Set(machines), peripherals: new Set<string>() });
 
   it('plays the file of the selected language, not the default one', () => {
     const files = applyFilters(both, filters(['Spanish']))!;
@@ -610,5 +611,60 @@ describe('language filter', () => {
       { language: 'Spanish', titles: 2 },
       { language: UNKNOWN_LANGUAGE, titles: 1 },
     ]);
+  });
+});
+
+describe('peripheral filter', () => {
+  const cat: RawCatalog = {
+    genres: [], publishers: [], languages: ['English', 'Spanish'],
+    peripherals: [['Mouse', 'Kempston Mouse'], ['Light gun', 'Magnum Light Phaser'], ['Light gun', 'Gun Stick']],
+    games: [],
+  };
+  const magnum = resolveGame({ i: 1, t: 'Rookie', f: '/r.tzx.zip', h: [1] }, cat);
+  const either = resolveGame({ i: 2, t: 'Either', f: '/en.tzx.zip', l: [0, 1], v: [{ l: 1, d: '/es.dsk.zip' }], h: [1, 2] }, cat);
+  const plain = resolveGame({ i: 3, t: 'Plain', f: '/p.tzx.zip' }, cat);
+  const filters = (peripherals: string[], languages: string[] = []) => ({
+    languages: new Set(languages), formats: new Set<LibraryFormat>(), machines: new Set<LibraryMachine>(),
+    peripherals: new Set(peripherals),
+  });
+  const found = (f: ReturnType<typeof filters>) => [magnum, either, plain].filter(g => applyFilters(g, f)).map(g => g.title);
+
+  it('names the peripherals a title goes with', () => {
+    expect(either.peripherals).toEqual(['Magnum Light Phaser', 'Gun Stick']);
+    expect(plain.peripherals).toEqual([]);
+  });
+
+  it('keeps titles that go with any one of those selected', () => {
+    expect(found(filters(['Gun Stick']))).toEqual(['Either']);
+    expect(found(filters(['Gun Stick', 'Magnum Light Phaser']))).toEqual(['Rookie', 'Either']);
+    expect(found(filters(['Kempston Mouse']))).toEqual([]);
+    expect(found(filters([]))).toEqual(['Rookie', 'Either', 'Plain']);
+  });
+
+  it('still picks the file of the selected language', () => {
+    expect(applyFilters(either, filters(['Gun Stick'], ['Spanish']))!.plus3Disk).toBe('/es.dsk.zip');
+    expect(applyFilters(magnum, filters(['Magnum Light Phaser'], ['Spanish']))).toBeNull();
+  });
+
+  it('finds a title whose distribution is denied', () => {
+    const denied = resolveGame({ i: 4, t: 'Billy the Kid', x: 48, h: [1] }, cat);
+    expect(applyFilters(denied, filters(['Magnum Light Phaser']))).toBe(denied);
+  });
+
+  it('lists the headings in menu order and the devices by name', () => {
+    expect(peripheralMenu(cat)).toEqual([
+      { group: 'Light gun', names: ['Gun Stick', 'Magnum Light Phaser'] },
+      { group: 'Mouse', names: ['Kempston Mouse'] },
+    ]);
+  });
+
+  it('puts a heading this version does not know last', () => {
+    const newer: RawCatalog = { genres: [], publishers: [], peripherals: [['Robot', 'Turtle'], ['Other', 'Multiface 1']], games: [] };
+    expect(peripheralMenu(newer).map(g => g.group)).toEqual(['Other', 'Robot']);
+  });
+
+  it('offers nothing with a catalog that predates it', () => {
+    expect(peripheralMenu({ genres: [], publishers: [], games: [] })).toEqual([]);
+    expect(peripheralMenu(null)).toEqual([]);
   });
 });

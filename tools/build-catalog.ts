@@ -40,9 +40,11 @@
  * slot holds one file, English preferred, so a title's files in another language can
  * lose out: `l` lists every language the title can be played in, and `v` holds the
  * files for each one the default slots do not already serve.
+ * Peripherals: `h` lists the ones a title requires or supports, joysticks aside, from
+ * ZXDB's `relations` and the few additions in src/library/zxdb-peripherals.ts.
  * The compact schema matches
- * RawCatalog/RawGame in src/library/catalog.ts (short keys; genre & publisher
- * are indices into shared dictionaries).
+ * RawCatalog/RawGame in src/library/catalog.ts (short keys; genre, publisher, language
+ * & peripheral are indices into shared dictionaries).
  */
 
 import { DatabaseSync } from 'node:sqlite';
@@ -52,6 +54,9 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileLanguages, languageNames } from '../src/library/zxdb-languages.ts';
+import {
+  OTHER_LIGHT_PENS, REMARKED_LINKS, REMARKED_ULAPLUS, ULAPLUS_TAG, peripheralGroup, type PeripheralGroup,
+} from '../src/library/zxdb-peripherals.ts';
 
 // ── CLI config ────────────────────────────────────────────────────────────
 
@@ -138,10 +143,11 @@ interface RawGame extends RawMedia {
   c?: number;                 // clone tags, bitmask: 1 = Pentagon, 2 = Scorpion
   l?: number[];               // languages it can be played in, absent when ZXDB names none
   v?: RawVariant[];           // files for the languages the slots above do not serve
+  h?: number[];               // peripherals it requires or supports, absent when none
   x?: DeniedClass;            // distribution denied: no media slots, this is the smallest machine it runs on
 }
 type DeniedClass = 16 | 48 | 128 | 3;   // 3 = +3 only
-interface RawCatalog { genres: string[]; publishers: string[]; languages: string[]; games: RawGame[]; }
+interface RawCatalog { genres: string[]; publishers: string[]; languages: string[]; peripherals: [PeripheralGroup, string][]; games: RawGame[]; }
 
 /**
  * Native model bucket from ZXDB's machinetype_id. The 16K/48K dual remains in
@@ -271,7 +277,31 @@ function main(): void {
   const languageTable = new Map(languageRows.map(r => [r.id, languageNames(r.text)]));
   const languagesOf = (d: DownRow) => fileLanguages(d.lang, d.elang, languageTable);
 
+  // Which peripherals each program goes with: [group, name], by entry.
+  const hardware = new Map((db.prepare(
+    `SELECT e.id AS id, e.title AS title, g.text AS genre
+       FROM entries e LEFT JOIN genretypes g ON g.id = e.genretype_id
+      WHERE e.id BETWEEN 1000000 AND 1999999`,
+  ).all() as { id: number; title: string; genre: string | null }[]).map(r => [r.id, r]));
+  const links = db.prepare(
+    `SELECT entry_id AS id, original_id AS hw FROM relations WHERE relationtype_id IN ('h', 't')`,
+  ).all() as { id: number; hw: number }[];
+  const ulaplus = db.prepare('SELECT entry_id AS id FROM members WHERE tag_id = ?').all(ULAPLUS_TAG) as { id: number }[];
+
   db.close();
+
+  const peripheralsByEntry = new Map<number, Map<string, PeripheralGroup>>();
+  const addPeripheral = (id: number, group: PeripheralGroup | null, name: string) => {
+    if (group === null) return;
+    const list = peripheralsByEntry.get(id);
+    if (list) list.set(name, group); else peripheralsByEntry.set(id, new Map([[name, group]]));
+  };
+  for (const [id, hw] of [...links.map(l => [l.id, l.hw] as const), ...REMARKED_LINKS]) {
+    const h = hardware.get(hw);
+    if (h) addPeripheral(id, peripheralGroup(h.title, h.genre), h.title);
+  }
+  for (const id of OTHER_LIGHT_PENS) addPeripheral(id, 'Light pen', 'Other light pens');
+  for (const id of [...ulaplus.map(r => r.id), ...REMARKED_ULAPLUS]) addPeripheral(id, 'Video', 'ULAplus');
 
   // Per entry: best 16K/48K/128K tape (each prefers .tzx over .tap), all +3
   // disk links (resolved to a primary + sides later), MGT/Interface 1 media by
@@ -436,15 +466,23 @@ function main(): void {
   const genres: string[] = [];
   const publishers: string[] = [];
   const languages: string[] = [];
+  const peripherals: [PeripheralGroup, string][] = [];
   const genreIdx = new Map<string, number>();
   const pubIdx = new Map<string, number>();
   const langIdx = new Map<string, number>();
+  const periphIdx = new Map<string, number>();
   const intern = (val: string | null, list: string[], idx: Map<string, number>): number | undefined => {
     if (!val) return undefined;
     let i = idx.get(val);
     if (i === undefined) { i = list.length; list.push(val); idx.set(val, i); }
     return i;
   };
+
+  const peripheralsOf = (id: number): number[] => [...peripheralsByEntry.get(id) ?? []].map(([name, group]) => {
+    let i = periphIdx.get(name);
+    if (i === undefined) { i = peripherals.length; peripherals.push([group, name]); periphIdx.set(name, i); }
+    return i;
+  });
 
   const games: RawGame[] = [];
   for (const row of meta) {
@@ -462,6 +500,8 @@ function main(): void {
     if (gi !== undefined) g.g = gi;
     const pi = intern(row.publisher, publishers, pubIdx);
     if (pi !== undefined) g.p = pi;
+    const h = peripheralsOf(row.id);
+    if (h.length) g.h = h;
     if (denied) {
       g.x = deniedClass(row.mt);
       if (f.screen) g.s = f.screen;
@@ -497,7 +537,7 @@ function main(): void {
   // Stable order: alphabetical by title for predictable diffs / a nicer default list.
   games.sort((a, b) => a.t.localeCompare(b.t));
 
-  const catalog: RawCatalog = { genres, publishers, languages, games };
+  const catalog: RawCatalog = { genres, publishers, languages, peripherals, games };
   const json = JSON.stringify(catalog);
   const gz = gzipSync(Buffer.from(json), { level: 9 });
 
@@ -525,6 +565,11 @@ function main(): void {
   const perLanguage = languages.map((name, i) => ({ name, n: games.filter(g => g.l?.includes(i)).length })).sort((a, b) => b.n - a.n);
   console.log(`languages:  ${languages.length} (${perLanguage.map(p => `${p.name} ${p.n}`).join(', ')}, none given ${games.filter(g => !g.l).length})`);
   console.log(`titles with files kept for another language: ${games.filter(g => g.v).length}`);
+  const perPeripheral = peripherals.map(([group, name], i) => ({ group, name, n: games.filter(g => g.h?.includes(i)).length }));
+  console.log(`titles with a peripheral: ${games.filter(g => g.h).length}`);
+  for (const group of new Set(peripherals.map(p => p[0]))) {
+    console.log(`  ${group}: ${perPeripheral.filter(p => p.group === group).sort((a, b) => b.n - a.n).map(p => `${p.name} ${p.n}`).join(', ')}`);
+  }
   console.log(`raw JSON:   ${mb(json.length)} MB`);
   console.log(`gzipped:    ${mb(gz.length)} MB`);
   console.log(`version:    ${version}`);

@@ -12,6 +12,7 @@
 import { dbLoad, dbSave, getSaved, setSaved } from '@/store/persistence.ts';
 import { is128kClass, isPlus3, isTimexClass, isTimex2068Class, hasBuiltinBetaDisk, type SpectrumModel, type MachineModel } from '@/models.ts';
 import { gunzip } from '@/utils/compress.ts';
+import { PERIPHERAL_GROUPS } from './zxdb-peripherals.ts';
 
 /** The media slots of the compact on-wire schema. Each retains one preferred file
  *  for a format and its native machine class. The UI derives format and
@@ -53,6 +54,7 @@ export interface RawGame extends RawMedia {
   c?: number;   // clone tags, bitmask (CLONE_PENTAGON | CLONE_SCORPION): tagged for that machine in ZXDB
   l?: number[]; // languages it can be played in — indices into RawCatalog.languages, absent when ZXDB names none
   v?: RawVariant[]; // its files for each of those languages the slots above do not serve
+  h?: number[]; // peripherals it requires or supports — indices into RawCatalog.peripherals, absent when none
   x?: number;   // distribution denied: no media slots at all, and this is the smallest machine it runs on (16, 48, 128, or 3 for a +3)
 }
 
@@ -65,6 +67,9 @@ export interface RawCatalog {
   publishers: string[];
   /** Language names. Absent in catalogs built before the Language filter. */
   languages?: string[];
+  /** Peripherals as [heading, name] (see zxdb-peripherals.ts). Absent in catalogs
+   *  built before the Peripheral filter. */
+  peripherals?: [string, string][];
   games: RawGame[];
 }
 
@@ -127,6 +132,8 @@ export interface Game extends GameMedia {
   clones: number;
   /** Languages it can be played in, by name; empty when ZXDB names none. */
   languages: string[];
+  /** The peripherals it requires or supports, by name, joysticks aside. */
+  peripherals: string[];
   /** Its files in one of `languages`, where they differ from the slots here (see
    *  inLanguage). Undefined for the many titles with nothing of the kind. */
   variants?: ReadonlyMap<string, GameMedia>;
@@ -270,6 +277,7 @@ export function resolveGame(raw: RawGame, cat: RawCatalog): Game {
     ...resolveMedia(raw),
     clones: raw.c ?? 0,
     languages: (raw.l ?? []).map(language),
+    peripherals: (raw.h ?? []).map(index => cat.peripherals?.[index]?.[1] ?? ''),
     variants: raw.v && new Map(raw.v.map(v => [language(v.l), resolveMedia(v)])),
     screen: raw.s ?? '',
     screenMlt: raw.sm ?? '',
@@ -526,6 +534,8 @@ export interface LibraryFilters {
   languages: ReadonlySet<string>;
   formats: ReadonlySet<LibraryFormat>;
   machines: ReadonlySet<LibraryMachine>;
+  /** Peripheral names. */
+  peripherals: ReadonlySet<string>;
 }
 
 /** `game` as it should be played under `filters`, or null when it does not match
@@ -533,7 +543,8 @@ export interface LibraryFilters {
  *  format and machine have to be met by one language's files: a Spanish tape and an
  *  English disk do not make a Spanish disk. */
 export function applyFilters(game: Game, filters: LibraryFilters): Game | null {
-  const { languages, formats, machines } = filters;
+  const { languages, formats, machines, peripherals } = filters;
+  if (peripherals.size > 0 && !game.peripherals.some(name => peripherals.has(name))) return null;
   const fits = (g: Game) =>
     (formats.size === 0 || [...formats].some(format => hasFormat(g, format)))
     && (machines.size === 0 || [...machines].some(machine => supportsMachine(g, machine)));
@@ -558,6 +569,19 @@ export function languageCounts(games: readonly Game[]): { language: string; titl
     .map(([language, titles]) => ({ language, titles }))
     .sort((a, b) => Number(a.language === UNKNOWN_LANGUAGE) - Number(b.language === UNKNOWN_LANGUAGE)
       || a.language.localeCompare(b.language));
+}
+
+/** The peripherals some title in the catalog goes with, by heading in menu order.
+ *  Empty for a catalog that predates them. */
+export function peripheralMenu(cat: RawCatalog | null): { group: string; names: string[] }[] {
+  const all = cat?.peripherals ?? [];
+  const order = (group: string) => {
+    const i = (PERIPHERAL_GROUPS as readonly string[]).indexOf(group);
+    return i < 0 ? PERIPHERAL_GROUPS.length : i;
+  };
+  return [...new Set(all.map(p => p[0]))]
+    .sort((a, b) => order(a) - order(b))
+    .map(group => ({ group, names: all.filter(p => p[0] === group).map(p => p[1]).sort((a, b) => a.localeCompare(b)) }));
 }
 
 // ── Catalog fetch / cache ─────────────────────────────────────────────────
