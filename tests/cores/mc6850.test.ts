@@ -121,11 +121,36 @@ describe('MC6850 DCD', () => {
     expect(a.read(0) & DCD).toBe(0);
   });
 
-  it('keeps the latch while the pin is still high after the read sequence', () => {
-    const a = acia();
+  it('clears the interrupt but not the status bit when the pin is still high after the read sequence', () => {
+    const a = acia(0x95);
     a.setDcd(true);
     a.read(0); a.read(1);
-    expect(a.read(0) & DCD).toBe(DCD);
+    expect(a.irq).toBe(false);
+    expect(a.read(0) & (DCD | IRQ)).toBe(DCD);
+    a.setDcd(false);                              // from here the bit follows the pin
+    expect(a.read(0) & DCD).toBe(0);
+    a.setDcd(true);                               // and a new edge interrupts again
+    expect(a.irq).toBe(true);
+  });
+
+  it('clears the interrupt but not the status bit on a master reset with the pin high', () => {
+    const a = acia(0x95);
+    a.setDcd(true);
+    expect(a.irq).toBe(true);
+    a.write(0, 0x97);
+    a.write(0, 0x95);
+    a.tick(0);
+    expect(a.irq).toBe(false);
+    expect(a.read(0) & (DCD | IRQ)).toBe(DCD);
+  });
+
+  it('clears the latched bit on a master reset once the pin is low', () => {
+    const a = acia(0x95);
+    a.setDcd(true); a.setDcd(false);
+    a.write(0, 0x97);
+    a.write(0, 0x95);
+    expect(a.irq).toBe(false);
+    expect(a.read(0) & DCD).toBe(0);
   });
 
   it('does not clear on a data read with no preceding status read', () => {

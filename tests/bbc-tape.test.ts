@@ -37,6 +37,7 @@ function spinning(): BbcMachine {
 
 const ACIA_STATUS = 0xFE08, ACIA_DATA = 0xFE09, SERIAL_ULA = 0xFE10;
 const DCD = 0x04;
+const RDRF = 0x01;
 
 /** Select cassette at 1200 baud with the motor running, as the MOS does (&85 with ACIA ÷16). */
 function startTape(m: BbcMachine): void {
@@ -76,6 +77,28 @@ describe('BBC cassette hardware', () => {
     }
     expect(states.slice(0, 20).some(Boolean)).toBe(true);        // leader
     expect(states.slice(30, 40).every(s => !s)).toBe(true);       // 0x55 data: no carrier
+    m.destroy();
+  });
+
+  it('interrupts for the leader once: after a master reset the next interrupt is the first byte', async () => {
+    // How Castle Quest's own loader finds its blocks. MC6850 datasheet: a master
+    // reset clears the DCD interrupt though the pin, and the status bit, stay high.
+    const m = spinning();
+    await m.services.tape.mountBytes(buildUef([
+      chunk(0x0110, 0xB0, 0x04),                   // 0.5 s leader
+      chunk(0x0100, 0x40),
+      chunk(0x0110, 0x60, 0x00),
+    ]), 't.uef');
+    startTape(m);
+    m.memory.writeByte(ACIA_STATUS, 0x95);         // ÷16, 8N1, receive interrupt on
+    const untilInterrupt = (): void => { for (let f = 0; f < 60 && !m.acia.irq; f++) m.tick(); };
+    untilInterrupt();
+    expect(m.memory.readByte(ACIA_STATUS) & (DCD | RDRF)).toBe(DCD);
+    m.memory.writeByte(ACIA_STATUS, 0x97);
+    m.memory.writeByte(ACIA_STATUS, 0x95);
+    untilInterrupt();
+    expect(m.memory.readByte(ACIA_STATUS) & RDRF).toBe(RDRF);
+    expect(m.memory.readByte(ACIA_DATA)).toBe(0x40);
     m.destroy();
   });
 
