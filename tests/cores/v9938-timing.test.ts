@@ -51,7 +51,7 @@ describe('V9938 command speed', () => {
   ])('%s does what fits in one line and no more', (_name, cmd, expected) => {
     v.vram.fill(0xFF, 128, 256);           // the row the copies read
     run(v, cmd);
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     const row = v.vram.subarray(0, 128);
     const perByte = cmd.cmd < 0xC0 ? 2 : 1;
     let done = 0;
@@ -62,9 +62,9 @@ describe('V9938 command speed', () => {
   it('charges HMMV for the end of each row', () => {
     // 10 rows of 128 bytes: 9 x (128 x 48 + 56) + 128 x 48 = 61,944 clocks, 45.3 lines.
     run(v, { nx: 256, ny: 10, clr: 0x11, cmd: 0xC0 });
-    for (let i = 0; i < 45; i++) v.advanceScanline(0);
+    for (let i = 0; i < 45; i++) v.advanceScanline(0, 313);
     expect(busy(v)).toBe(true);
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     expect(busy(v)).toBe(false);
     expect(v.vram[9 * 128 + 127]).toBe(0x11);
   });
@@ -72,7 +72,7 @@ describe('V9938 command speed', () => {
   it('charges LINE for each step the short way', () => {
     // 45 degrees: 144 clocks a dot, so 9 dots in a line instead of 12.
     run(v, { nx: 100, ny: 100, clr: 0x0F, cmd: 0x70 });
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     let dots = 0;
     for (const b of v.vram.subarray(0, 0x4000)) if (b) dots++;
     expect(dots).toBe(9);
@@ -91,24 +91,24 @@ describe('V9938 command speed', () => {
   it('keeps the part of a line that was left over', () => {
     // 1368 = 28 x 48 + 24, so two lines hold 57 bytes and not 56.
     run(v, { nx: 256, ny: 1, clr: 0xFF, cmd: 0xC0 });
-    v.advanceScanline(0); v.advanceScanline(1);
+    v.advanceScanline(0, 313); v.advanceScanline(1, 313);
     expect(v.vram.subarray(0, 128).indexOf(0)).toBe(57);
   });
 
   it('carries on from the same clock after a save and a load', () => {
     run(v, { nx: 256, ny: 1, clr: 0xFF, cmd: 0xC0 });
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     const w = new StateWriter();
     v.saveState(w);
     const copy = screen5();
     copy.loadState(new StateReader(w.finish()));
-    copy.advanceScanline(1);
+    copy.advanceScanline(1, 313);
     expect(copy.vram.subarray(0, 128).indexOf(0)).toBe(57);
   });
 
   it('drops the odd dots of a byte command', () => {
     run(v, { nx: 5, ny: 1, clr: 0xFF, cmd: 0xC0 });
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     expect([...v.vram.subarray(0, 4)]).toEqual([0xFF, 0xFF, 0, 0]);
   });
 });
@@ -117,7 +117,7 @@ describe('V9938 mode changes under a command', () => {
   it('carries on into another bitmap mode, and stops in a text mode', () => {
     const v = screen5();
     run(v, { nx: 0, ny: 0, clr: 0x11, cmd: 0xC0 });
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     setReg(v, 0, 0x08);                    // GRAPHIC 5
     expect(busy(v)).toBe(true);
     setReg(v, 0, 0x00);                    // GRAPHIC 1
@@ -191,10 +191,10 @@ describe('V9938 without the expansion bank', () => {
   it('gives commands 0xFF to read and drops what they write', () => {
     const v = screen5(false);
     run(v, { nx: 4, ny: 1, arg: 0x10, cmd: 0xD0 });          // HMMM from it
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     expect([...v.vram.subarray(0, 3)]).toEqual([0xFF, 0xFF, 0]);
     run(v, { nx: 4, ny: 1, dy: 1, clr: 0x77, arg: 0x20, cmd: 0xC0 });   // HMMV to it
-    v.advanceScanline(1);
+    v.advanceScanline(1, 313);
     expect(busy(v)).toBe(false);
     expect(v.vram.indexOf(0x77)).toBe(-1);
   });

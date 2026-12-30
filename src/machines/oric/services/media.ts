@@ -77,7 +77,7 @@ export class OricMediaService implements MediaService {
       }
       const id = driveIdFor(target);
       this.disks.insert(id, image, filename);
-      return { ok: true, target: id, message: `Drive ${id.toUpperCase()}: ${filename}` };
+      return { ok: true, target: id, startsOnReset: id === 'a', message: `Drive ${id.toUpperCase()}: ${filename}` };
     }
     if (!/\.(txt|bas)$/i.test(filename)) {
       return {

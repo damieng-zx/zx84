@@ -895,6 +895,9 @@ export interface MountResult {
   readonly target?: MediaTargetId;
   /** Allow Load and drop to reset and arm the disk boot keys for this mount. */
   readonly bootOnOpen?: boolean;
+  /** The disk starts only when the machine is next reset: there is no command
+   *  to type and nothing has started it. The shell adds a tip saying so. */
+  readonly startsOnReset?: boolean;
   /** Human status line ("Disk A: loaded: game.dsk" / error text). */
   readonly message: string;
   /** Set when the mount triggered a host.requestModel() rebuild (e.g. a 128K

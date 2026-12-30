@@ -91,7 +91,7 @@ export class MsxMediaService implements MediaService {
       } catch (err) {
         return fail(`Disk error: ${(err as Error).message}`);
       }
-      return { ok: true, target: id, message: `Drive ${id.toUpperCase()}: loaded: ${filename}` };
+      return { ok: true, target: id, startsOnReset: id === 'a', message: `Drive ${id.toUpperCase()}: loaded: ${filename}` };
     }
 
     return fail('MSX accepts .rom cartridges, .cas/.tsx/.wav cassettes, .msxstate snapshots and disk images (.dsk .img .dmk .hfe .scp .td0 .edsk), or a .zip of one');

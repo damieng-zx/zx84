@@ -711,6 +711,59 @@ describe('WD1793 READY from HLD (Beta 128 wiring)', () => {
   });
 });
 
+/**
+ * The datasheet's Read Sector: a byte the host does not collect in time is lost
+ * (status bit 2), the transfer carries on regardless, and BUSY drops at the end
+ * of the sector. The option counts looks at the chip as the passing of time.
+ */
+describe('WD1793 LOST DATA on a read nobody collects', () => {
+  const ST_LOST = 0x04;
+  const reading = (cmd = CMD_READ, unreadDataPolls?: number) => {
+    const wd = new WD179x({ statusBit7: 'not-ready', formatSectorsPerTrack: 16, unreadDataPolls });
+    wd.insertDisk(trdImage(), 0);
+    wd.selectDrive(0);
+    wd.writeSectorReg(1);
+    wd.writeCommand(cmd);
+    return wd;
+  };
+  const poll = (wd: WD179x, n: number) => { for (let i = 0; i < n; i++) wd.readStatus(); };
+
+  it('ends READ SECTOR and READ ADDRESS with LOST DATA and INTRQ', () => {
+    for (const cmd of [CMD_READ, CMD_READ_MULTI, 0xC0]) {
+      const wd = reading(cmd, 100);
+      expect(wd.readStatus() & ST_BUSY).toBe(ST_BUSY);
+      poll(wd, 100);
+      expect(wd.readStatus() & (ST_BUSY | ST_LOST)).toBe(ST_LOST);
+      expect(wd.intrq).toBe(true);
+      expect(wd.drq).toBe(false);
+    }
+  });
+
+  it('counts from the last byte taken, so a slow host still gets the whole sector', () => {
+    const wd = reading(CMD_READ, 100);
+    for (let i = 0; i < 256; i++) {
+      poll(wd, 60);
+      expect(wd.readData()).toBe(0xAB);
+    }
+    expect(wd.readStatus() & (ST_BUSY | ST_LOST)).toBe(0);
+  });
+
+  it('gives the next command the full wait again', () => {
+    const wd = reading(CMD_READ, 100);
+    poll(wd, 90);
+    wd.writeCommand(0xD0);   // force interrupt
+    wd.writeCommand(CMD_READ);
+    poll(wd, 90);
+    expect(wd.readStatus() & ST_BUSY).toBe(ST_BUSY);
+  });
+
+  it('waits for ever where the option is unset', () => {
+    const wd = reading();
+    poll(wd, 20000);
+    expect(wd.readStatus() & ST_BUSY).toBe(ST_BUSY);
+  });
+});
+
 // FD179x data sheet, Force Interrupt: with a command under execution "the Busy
 // status bit is reset, and the rest of the status bits are unchanged"; with none,
 // the status bits "are updated or cleared" and show the Type I meanings.

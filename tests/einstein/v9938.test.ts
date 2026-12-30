@@ -119,16 +119,23 @@ describe('V9938 CPU port interface', () => {
     expect(v.pens[5]).toBe(before);        // unwritten — one byte alone can't complete an entry
   });
 
-  it('updates the address low byte on the first control write, before the second byte arrives', () => {
-    // Establish a base address with a non-zero high byte, then send only
-    // the first byte of a new address write (no second byte). Real
-    // hardware updates the address register's low byte immediately, so a
-    // data access at this point combines the new low byte with the old
-    // high byte, not the fully stale address.
+  it('leaves the VRAM address alone when a register is written in the middle of an upload', () => {
+    // What an interrupt handler does to the program it interrupts. Makaijima,
+    // Family Stadium and Space Manbow draw garbage if the address moves.
     setAddress(v, 0x1200);
-    v.writeControl(0x34);            // first byte only of a new low address
+    v.writeData(0x11);
+    setReg(v, 23, 0x34);             // the scroll register, say
+    v.writeData(0x22);
+    expect([v.vram[0x1200], v.vram[0x1201]]).toEqual([0x11, 0x22]);
+    expect(v.vram[0x1234]).toBe(0);  // not at 12xx with the register's value
+  });
+
+  it('sets the VRAM address only when the second control byte arrives', () => {
+    setAddress(v, 0x1200);
+    v.writeControl(0x34);            // first byte only
     v.writeData(0xAB);
-    expect(v.vram[0x1234]).toBe(0xAB);
+    expect(v.vram[0x1200]).toBe(0xAB);
+    expect(v.vram[0x1234]).toBe(0);
   });
 
   it('writes registers indirectly through port 3 / R17', () => {
@@ -219,16 +226,79 @@ describe('V9938 status registers and frame interrupt', () => {
 
   it('raises FH at the right border of the R19 line (one advanceScanline call later), and clears it when S1 is read', () => {
     // FH fires once line R19 has finished (its right border), not at its
-    // start — since advanceScanline(line) runs before that line's own
-    // cycles, the "line has finished" call is advanceScanline(line + 1).
+    // start — since advanceScanline(line, 313) runs before that line's own
+    // cycles, the "line has finished" call is advanceScanline(line + 1, 313).
     setReg(v, 0, 0x10);                    // IE0
     setReg(v, 19, 37);
-    v.advanceScanline(37);
+    v.advanceScanline(37, 313);
     expect(v.interruptPending()).toBe(false);
-    v.advanceScanline(38);
+    v.advanceScanline(38, 313);
     expect(v.interruptPending()).toBe(true);
     setReg(v, 15, 1);
     expect(v.readStatus() & 1).toBe(1);
+    expect(v.interruptPending()).toBe(false);
+  });
+
+  it('raises FH at the end of the frame for the first lines of a raised picture', () => {
+    // R18 high nibble 7 moves the picture 7 lines up, so its line 0 is on the
+    // 7th line from the end of the frame before: 306 of 0-312, over at 307.
+    setReg(v, 0, 0x10);                    // IE0
+    setReg(v, 18, 0x70);
+    setReg(v, 19, 0);
+    const raised: number[] = [];
+    setReg(v, 15, 1);
+    for (let line = 0; line < 313; line++) {
+      v.advanceScanline(line, 313);
+      if (v.readStatus() & 1) raised.push(line);
+    }
+    expect(raised).toEqual([307]);
+  });
+
+  it('places those lines by the length of the frame, 262 lines at 60 Hz', () => {
+    setReg(v, 0, 0x10);
+    setReg(v, 18, 0x70);
+    setReg(v, 19, 6);                      // the last line before physical line 0
+    v.advanceScanline(261, 262);
+    expect(v.interruptPending()).toBe(false);
+    v.advanceScanline(0, 262);
+    expect(v.interruptPending()).toBe(true);
+  });
+
+  it('holds FH only up to the next left border while line interrupts are off', () => {
+    // 59 + 27 + 100 + 102 = 288 clocks of right border and blanking (data book).
+    let at = 0;
+    v.linePosition = () => at;
+    setReg(v, 19, 37);
+    setReg(v, 15, 1);
+    v.advanceScanline(38, 313);
+    at = 287;
+    expect(v.readStatus() & 1).toBe(1);
+    v.advanceScanline(38, 313);
+    at = 288;
+    expect(v.readStatus() & 1).toBe(0);
+  });
+
+  it('latches FH until it is read while line interrupts are on', () => {
+    let at = 0;
+    v.linePosition = () => at;
+    setReg(v, 0, 0x10);
+    setReg(v, 19, 37);
+    setReg(v, 15, 1);
+    v.advanceScanline(38, 313);
+    at = 1000;
+    v.advanceScanline(39, 313);
+    v.advanceScanline(40, 313);
+    expect(v.readStatus() & 1).toBe(1);
+    expect(v.readStatus() & 1).toBe(0);
+  });
+
+  it('does not interrupt for a line that went by before IE0 was set', () => {
+    let at = 0;
+    v.linePosition = () => at;
+    setReg(v, 19, 37);
+    v.advanceScanline(38, 313);
+    at = 600;                              // well into the next line's picture
+    setReg(v, 0, 0x10);
     expect(v.interruptPending()).toBe(false);
   });
 
@@ -236,7 +306,7 @@ describe('V9938 status registers and frame interrupt', () => {
     setReg(v, 0, 0x10);
     setReg(v, 19, 12);
     setReg(v, 23, 3);
-    v.advanceScanline(10);
+    v.advanceScanline(10, 313);
     expect(v.interruptPending()).toBe(true);
   });
 });
@@ -578,7 +648,7 @@ describe('V9938 command processor', () => {
     setReg(v, 44, 0xA5);
     setReg(v, 46, 0xC0);                  // HMMV
     expect(status2() & 1).toBe(1);
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     expect(Array.from(v.vram.slice(0, 2))).toEqual([0xA5, 0xA5]);
     expect(status2() & 1).toBe(0);
   });
@@ -605,7 +675,19 @@ describe('V9938 command processor', () => {
     expect(status2() & 0x81).toBe(0x81);
     setReg(v, 44, 0x56);
     expect(Array.from(v.vram.slice(0, 3))).toEqual([0x12, 0x34, 0x56]);
+    expect(status2() & 0x81).toBe(0x80);  // CE down, still ready: see below
+  });
+
+  it('stays transfer-ready after the last byte, until a byte arrives that nothing wants', () => {
+    // Gold Fan and others wait for TR before each look at CE, the last included.
+    setReg(v, 40, 4); setReg(v, 42, 1);   // 2 bytes
+    setReg(v, 44, 0x12);
+    setReg(v, 46, 0xF0);
+    setReg(v, 44, 0x34);
+    expect(status2() & 0x81).toBe(0x80);
+    setReg(v, 44, 0x56);
     expect(status2() & 0x81).toBe(0);
+    expect(v.vram[2]).toBe(0);            // and it went nowhere
   });
 
   it('LMMC takes its first pixel from R44 at command start', () => {
@@ -617,7 +699,7 @@ describe('V9938 command processor', () => {
     expect(status2() & 0x81).toBe(0x81);
     setReg(v, 44, 0x03);
     expect(v.vram[0]).toBe(0x73);
-    expect(status2() & 0x81).toBe(0);
+    expect(status2() & 0x81).toBe(0x80);
   });
 
   it('streams LMCM pixels through S7', () => {
@@ -636,7 +718,7 @@ describe('V9938 command processor', () => {
     setReg(v, 40, 2); setReg(v, 42, 2);
     setReg(v, 44, 5);
     setReg(v, 46, 0x80);                  // LMMV 2x2
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     expect(v.vram[0]).toBe(0x55);
     expect(v.vram[128]).toBe(0x55);
 
@@ -644,7 +726,7 @@ describe('V9938 command processor', () => {
     setReg(v, 36, 4); setReg(v, 38, 2);
     setReg(v, 40, 2); setReg(v, 42, 2);
     setReg(v, 46, 0x90);                  // LMMM
-    v.advanceScanline(1);
+    v.advanceScanline(1, 313);
     expect(v.vram[2 * 128 + 2]).toBe(0x55);
     expect(v.vram[3 * 128 + 2]).toBe(0x55);
   });
@@ -656,14 +738,14 @@ describe('V9938 command processor', () => {
     setReg(v, 36, 4); setReg(v, 38, 1);
     setReg(v, 40, 4); setReg(v, 42, 1);
     setReg(v, 46, 0xD0);                  // HMMM: two packed bytes
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     expect(Array.from(v.vram.slice(130, 132))).toEqual([0x12, 0x34]);
 
     setReg(v, 34, 1);                     // SY
     setReg(v, 36, 4); setReg(v, 38, 2);   // DX/DY
     setReg(v, 42, 1);
     setReg(v, 46, 0xE0);                  // YMMM: DX to right border
-    v.advanceScanline(1);
+    v.advanceScanline(1, 313);
     expect(Array.from(v.vram.slice(258, 260))).toEqual([0x12, 0x34]);
   });
 
@@ -672,7 +754,7 @@ describe('V9938 command processor', () => {
     setReg(v, 40, 3); setReg(v, 42, 0);   // major 3, minor 0
     setReg(v, 44, 0x0E);
     setReg(v, 46, 0x70);                  // LINE, x-major
-    v.advanceScanline(0);
+    v.advanceScanline(0, 313);
     expect(Array.from(v.vram.slice(0, 2))).toEqual([0xEE, 0xEE]);
 
     v.vram[3] = 0x07;                     // colour 7 at x=7
@@ -680,7 +762,7 @@ describe('V9938 command processor', () => {
     setReg(v, 44, 7);
     setReg(v, 45, 0);                     // right, search equal
     setReg(v, 46, 0x60);
-    v.advanceScanline(1);
+    v.advanceScanline(1, 313);
     expect(status2() & 0x10).toBe(0x10);   // BD
     setReg(v, 15, 8);
     expect(v.readStatus()).toBe(7);
