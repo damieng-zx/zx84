@@ -1,17 +1,32 @@
 /**
- * The BBC Micro's Hardware-pane option: how much RAM the Model B+ has. The 128K
- * is the 64K with 64K of sideways RAM on the same board, which the DFS looks
- * for at reset, so a change rebuilds the machine.
+ * The BBC Micro's Hardware-pane options. The Model B+: how much RAM it has. The
+ * 128K is the 64K with 64K of sideways RAM on the same board, which the DFS
+ * looks for at reset, so a change rebuilds the machine. The Master: a way back
+ * from a `*CONFIGURE` that stops it starting, as its battery outlives a reset.
  */
 
 import { Show } from 'solid-js';
 import { currentModel } from '@/state/machine-state.ts';
 import { switchModel } from '@/shell/lifecycle.ts';
 import * as settings from '@/store/settings.ts';
-import { isBbcPlus, type BbcPlusRam } from '../models.ts';
+import { isBbcMaster, isBbcPlus, type BbcPlusRam } from '../models.ts';
+import { activeBbc } from './active.ts';
 
 export function BbcHardwareSection() {
-  return (
+  return (<>
+    <Show when={isBbcMaster(currentModel())}>
+      <div class="slider-row">
+        <span class="slider-label" title="What *CONFIGURE sets, which the machine's battery keeps from one session to the next">
+          Configuration
+        </span>
+        <button
+          title="Put every *CONFIGURE setting back to its default: BASIC, the DFS, Mode 7. Takes effect at the next reset."
+          onClick={() => activeBbc()?.restoreConfiguration()}
+        >
+          Restore
+        </button>
+      </div>
+    </Show>
     <Show when={isBbcPlus(currentModel())}>
       <div class="slider-row">
         <span
@@ -35,5 +50,5 @@ export function BbcHardwareSection() {
         </select>
       </div>
     </Show>
-  );
+  </>);
 }

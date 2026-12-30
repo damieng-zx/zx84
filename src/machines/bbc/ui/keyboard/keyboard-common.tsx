@@ -8,13 +8,14 @@ import { BBC_KEYBOARD_COLUMNS } from '../../bbc-keyboard.ts';
 import { activeBbc } from '../active.ts';
 import type { BbcKeyDef } from './layout.ts';
 
-export type BbcLed = 'motor' | 'caps' | 'shift';
+export type BbcLed = 'motor' | 'caps' | 'shift' | 'power';
 
 export interface BbcKeyboardController {
   isDown(key: BbcKeyDef): boolean;
   onDown(key: BbcKeyDef): void;
   onUp(key: BbcKeyDef): void;
-  /** Whether an indicator lamp (cassette motor / CAPS LOCK / SHIFT LOCK) is lit. */
+  /** Whether an indicator lamp (cassette motor / CAPS LOCK / SHIFT LOCK, and the
+   *  Master's POWER ON) is lit. */
   ledOn(led: BbcLed): boolean;
 }
 
@@ -48,6 +49,13 @@ export function useBbcKeyboard(): BbcKeyboardController {
     isDown: ({ cell }) => cell !== null && matrix.isDown(cell[0], cell[1]),
     onDown: ({ cell }) => { if (cell) matrix.press(cell[0], cell[1]); },
     onUp: ({ cell }) => { if (cell) matrix.release(cell[0], cell[1]); },
-    ledOn: (led) => (led === 'caps' ? capsLed() : led === 'shift' ? shiftLed() : motorLed()),
+    ledOn: (led) => {
+      switch (led) {
+        case 'caps': return capsLed();
+        case 'shift': return shiftLed();
+        case 'motor': return motorLed();
+        case 'power': return true;
+      }
+    },
   };
 }

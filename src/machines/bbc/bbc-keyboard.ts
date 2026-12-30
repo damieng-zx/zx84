@@ -11,9 +11,10 @@
  */
 
 import type { HostKeyEvent } from '@/machines/machine.ts';
-import { BBC_CHAR_KEYS, BBC_KEY_MATRIX } from './bbc-keyboard-matrix.ts';
+import { BBC_CHAR_KEYS, BBC_KEYPAD_MATRIX, BBC_KEY_MATRIX } from './bbc-keyboard-matrix.ts';
 
-/** Columns the keyboard circuit can select (PA0-PA3); keys sit on the first ten. */
+/** Columns the keyboard circuit can select (PA0-PA3); keys sit on the first ten,
+ *  and the Master's keypad on the next three. */
 export const BBC_KEYBOARD_COLUMNS = 16;
 
 export class BbcKeyboard {
@@ -30,12 +31,18 @@ export class BbcKeyboard {
   /** Reads of the matrix by the program this frame, for the KEY activity LED. */
   reads = 0;
 
+  /** `keypad`: the Master's numeric keypad is fitted. Without it the host's
+   *  keypad types on the main keys. */
+  constructor(private readonly keypad = false) {}
+
   /** Press/release a raw matrix cell — used by the on-screen keyboard. */
   setCell(column: number, row: number, down: boolean): void {
     if (down) this.columns[column] |= 1 << row; else this.columns[column] &= ~(1 << row);
   }
 
   handleEvent(event: HostKeyEvent, down: boolean): boolean {
+    const pad = this.keypad ? BBC_KEYPAD_MATRIX[event.code] : undefined;
+    if (pad) { this.setCell(pad[0], pad[1], down); return true; }
     const mapped = event.key.length === 1 ? BBC_CHAR_KEYS[event.key] : undefined;
     if (mapped) {
       const cell = BBC_KEY_MATRIX[mapped.code];

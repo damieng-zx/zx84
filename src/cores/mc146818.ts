@@ -37,6 +37,7 @@ import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 const SEC = 0, SEC_ALARM = 1, MIN = 2, MIN_ALARM = 3, HOUR = 4, HOUR_ALARM = 5;
 const WEEKDAY = 6, DAY = 7, MONTH = 8, YEAR = 9;
 const REG_A = 0x0a, REG_B = 0x0b, REG_C = 0x0c, REG_D = 0x0d;
+const RAM_START = 0x0e;
 const SIZE = 64;
 
 const A_DIVIDER_RESET = 0x60;
@@ -71,6 +72,8 @@ export interface ClockTime {
 
 export class Mc146818 {
   private readonly regs = new Uint8Array(SIZE);
+  /** The fifty bytes of RAM, for an owner that keeps them. */
+  readonly ram = this.regs.subarray(RAM_START);
   /** The address latch. */
   private index = 0;
   /** Seconds accumulated towards the next update, and the next periodic tick. */

@@ -1,7 +1,7 @@
 /**
  * BBC Micro keyboard matrix — maps a host `KeyboardEvent.code` to the chip's
  * (column, row) cell. Column is driven by the System VIA port A low nibble
- * (0-9, through the 7445 decoder); row is selected by port A bits 4-6 (0-7,
+ * (0-9, through the 7445 decoder; 10-12 are the Master's numeric keypad); row is selected by port A bits 4-6 (0-7,
  * through the 74LS251). Values follow JSBeeb's layout.
  */
 
@@ -41,6 +41,19 @@ export const BBC_KEY_MATRIX: Record<string, readonly [number, number]> = {
 
   // BBC-only caps with no PC counterpart, reached through BBC_CHAR_KEYS.
   BbcAt: [7, 4], BbcUnderscore: [8, 2],
+};
+
+/**
+ * The Master's numeric keypad: 19 keys of their own, not doubles of the main
+ * ones, in columns 10 to 12. Its # and DELETE have no counterpart on a PC.
+ */
+export const BBC_KEYPAD_MATRIX: Record<string, readonly [number, number]> = {
+  Numpad7: [11, 1], Numpad8: [10, 2], Numpad9: [11, 2],
+  Numpad4: [10, 7], Numpad5: [11, 7], Numpad6: [10, 1],
+  Numpad1: [11, 6], Numpad2: [12, 7], Numpad3: [12, 6],
+  Numpad0: [10, 6], NumpadDecimal: [12, 4], NumpadComma: [12, 5], NumpadEnter: [12, 3],
+  NumpadAdd: [10, 3], NumpadSubtract: [11, 3], NumpadDivide: [10, 4], NumpadMultiply: [11, 5],
+  NumpadHash: [10, 5], NumpadBackspace: [11, 4],
 };
 
 /**

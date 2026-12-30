@@ -6585,16 +6585,65 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.1;
 }
 .bbc-led i {
-  width: calc(var(--bbc-u) * 8);
-  height: calc(var(--bbc-u) * 5);
+  width: calc(var(--bbc-u) * 6.5);
+  height: calc(var(--bbc-u) * 6.5);
   margin-top: calc(var(--bbc-u) * 1.5);
-  border-radius: calc(var(--bbc-u) * 1.5);
+  border-radius: 50%;
   background: #4a1510;
   box-shadow: inset 0 0 calc(var(--bbc-u) * 1) rgba(0,0,0,0.6);
 }
 .bbc-led i.bbc-led--on {
   background: #ff3b24;
   box-shadow: 0 0 calc(var(--bbc-u) * 5) rgba(255,70,40,0.85);
+}
+
+/* The Master 128: a black panel in a cream case. */
+.bbc-keyboard--master { --case-well: #0d0c0a; }
+.bbc-keyboard--master::before { background: linear-gradient(180deg, #2b2925 0%, #211f1b 100%); }
+.bbc-master-case { isolation: isolate; }
+.bbc-master-case::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  background: linear-gradient(180deg, #d6cbb1 0%, #cbbfa3 100%);
+  box-shadow: inset 0 calc(var(--bbc-u) * -0.8) 0 #8d8269;
+}
+.bbc-master-case--lip::before {
+  background: linear-gradient(180deg, #e6dcc4 0%, #cbbfa3 60%, #a79b80 100%);
+  box-shadow: 0 calc(var(--bbc-u) * -0.8) 0 #100f0d;
+}
+.bbc-master-case svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* The clear cover, with the dark card for the function keys under it. */
+.bbc-master-cover {
+  position: absolute;
+  top: calc(var(--bbc-u) * 2);
+  bottom: calc(var(--bbc-u) * 1);
+  left: calc(50% - 50cqw);
+  width: calc(var(--bbc-u) * 536 - (50% - 50cqw));
+  background:
+    linear-gradient(rgba(255,255,255,0.35) 0 0) top / 100% calc(var(--bbc-u) * 0.8) no-repeat,
+    linear-gradient(#e9e2d0 0 0) bottom / 100% calc(var(--bbc-u) * 2) no-repeat,
+    linear-gradient(#a59c88 0 0) right / calc(var(--bbc-u) * 2.5) 100% no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.05) 22%, transparent 23%) no-repeat,
+    linear-gradient(100deg, transparent 40%, rgba(255,255,255,0.06) 60%, transparent 75%) no-repeat,
+    #23262e;
+  box-shadow: 0 0 0 calc(var(--bbc-u) * 0.5) rgba(0,0,0,0.35);
+}
+.bbc-master-print { color: #cdb97b; }
+.bbc-master-print svg { display: block; width: 100%; height: 100%; fill: currentColor; overflow: visible; }
+/* Its lamps are above their names. */
+.bbc-leds--master {
+  align-items: flex-start;
+  color: #cdb97b;
+  font: 700 calc(var(--bbc-u) * 5.4) 'Goudy Old Style', 'Iowan Old Style', Garamond, Georgia, serif;
+  letter-spacing: 0;
+}
+.bbc-leds--master .bbc-led { gap: 0; line-height: 1; width: calc(var(--bbc-u) * 32); }
+.bbc-leds--master .bbc-led i {
+  order: -1;
+  width: calc(var(--bbc-u) * 9);
+  height: calc(var(--bbc-u) * 9);
+  margin: 0 0 calc(var(--bbc-u) * 2.5);
 }
 
 /* ── Acorn Electron keyboard ────────────────────────────────────────────── */

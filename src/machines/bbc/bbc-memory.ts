@@ -1,5 +1,5 @@
 /**
- * BBC Micro Model A / B / B+ memory map.
+ * BBC Micro Model A / B / B+ and Master 128 memory map.
  *
  *   0x0000-0x7FFF  32K RAM (Model A: 16K, the upper half a mirror of the lower
  *                  because the RAM array does not decode address line A14)
@@ -20,19 +20,46 @@
  *                  and VDU driver code (see `isVduCode`) sees that RAM at
  *                  0x3000-0x7FFF. All other code sees the main RAM there
  *
- * `readByte` and `writeByte` see the main RAM at 0x3000-0x7FFF; which code is
- * running is the machine's to know, so it asks `shadowOn` and goes to `aux`.
+ * The Master 128 has the same 32K more, cut up differently, and two latches that
+ * can be read back (Acorn's Master Series Service Manual, issue 1, 5.2):
+ *
+ *   ROMSEL bit 7   4K of RAM (ANDY) at 0x8000-0x8FFF, over the ROM selected
+ *   ACCCON         0xFE34: bit 0 (D) the screen is fetched from the shadow RAM
+ *                  (LYNNE); bit 1 (E) VDU driver code sees it at 0x3000-0x7FFF;
+ *                  bit 2 (X) all code does; bit 3 (Y) 8K of RAM (HAZEL) is at
+ *                  0xC000-0xDFFF, over the VDU drivers; bit 6 (TST) the ROM
+ *                  shows through reads of the hardware window. Bits 4 (ITU), 5
+ *                  (IFJ) and 7 (IRR) are the machine's
+ *
+ * E follows the code and not the address, so it needs the drivers in the map: it
+ * does nothing while Y is set.
+ *
+ * `readByte` and `writeByte` follow every bit but the B+'s shadow mode and the
+ * Master's E, which depend on what code is running. That is the machine's to
+ * know, so it asks `shadowOn` and goes to `aux`.
  *
  * The machine installs `ioRead`/`ioWrite` hooks for the hardware window.
  */
 
 import type { IMachineMemory } from '@/machines/machine.ts';
-import { BBC_ROM_SIZE } from './models.ts';
+import { BBC_MASTER_FIRST_ROM, BBC_ROM_SIZE, type BbcBoard } from './models.ts';
 
 const RAM_SIZE = 0x8000;
 const ROM_SOCKETS = 16;
-/** The B+'s paged RAM runs from 0x8000 up to here. */
+/** The B+'s paged RAM runs from 0x8000 up to here, and the Master's ANDY. */
 const PAGED_RAM_END = 0xB000;
+const ANDY_END = 0x9000;
+/** The Master's HAZEL ends here; its first byte is at 0x1000 in `aux`. */
+const HAZEL_END = 0xE000;
+const HAZEL_TO_AUX = 0xC000 - 0x1000;
+
+/** ACCCON's bits. */
+export const ACCCON_D = 0x01;
+export const ACCCON_E = 0x02;
+export const ACCCON_X = 0x04;
+export const ACCCON_Y = 0x08;
+export const ACCCON_TST = 0x40;
+export const ACCCON_IRR = 0x80;
 /** Where the screen, and so the shadow RAM, starts. */
 const SHADOW_START = 0x3000;
 
@@ -60,22 +87,37 @@ export class BbcMemory implements IMachineMemory {
   /** The B+ board: `aux` is fitted, and a ROM answers to both numbers of its
    *  32K socket. */
   readonly plus: boolean;
-  /** The B+'s second 32K, as its 64K RAM chips hold it above the main 32K: the
-   *  paged RAM (seen by the CPU at 0x8000-0xAFFF) at 0x0000-0x2FFF, then the
-   *  shadow RAM at the screen addresses it stands in for, 0x3000-0x7FFF. */
+  /** The Master 128's board. */
+  readonly master: boolean;
+  /** The second 32K, as the 64K RAM chips of the B+ and the Master hold it above
+   *  the main 32K: the paged RAM at 0x0000-0x2FFF (12K at 0x8000 to the B+'s
+   *  CPU; the Master's 4K ANDY and then its 8K HAZEL), then the shadow RAM at the
+   *  screen addresses it stands in for, 0x3000-0x7FFF. */
   readonly aux: Uint8Array;
-  /** ROMSEL bit 7: the paged RAM is in the map. */
+  /** ROMSEL bit 7: the paged RAM (the Master's ANDY) is in the map. */
   pagedRamOn = false;
-  /** 0xFE34 bit 7 (VDUSEL): shadow mode. Set it with `setShadow`. */
+  /** Where that RAM stops. */
+  private readonly pagedRamEnd: number;
+  /** VDU driver code, and only that, sees the shadow RAM: the B+'s shadow mode
+   *  (0xFE34 bit 7; set it with `setShadow`), or the Master's E. */
   shadowOn = false;
-  /** The 32K the video circuits fetch from: `ram`, or `aux` in shadow mode. */
+  /** The Master's ACCCON latch. Set it with `setAcccon`. */
+  acccon = 0;
+  /** Its X, Y and TST bits, as the CPU's accesses test them. */
+  private lynneOn = false;
+  private hazelOn = false;
+  private ioReadsRom = false;
+  /** The 32K the video circuits fetch from: `ram`, or `aux` for the shadow
+   *  screen. */
   screen: Uint8Array = this.ram;
   /** Bit n set: ROM number n was given an image of its own, not its pair's. */
   private ownRoms = 0;
 
-  constructor(plus = false) {
-    this.plus = plus;
-    this.aux = new Uint8Array(plus ? RAM_SIZE : 0);
+  constructor(board: BbcBoard = 'b') {
+    this.plus = board === 'plus';
+    this.master = board === 'master';
+    this.aux = new Uint8Array(board === 'b' ? 0 : RAM_SIZE);
+    this.pagedRamEnd = this.master ? ANDY_END : PAGED_RAM_END;
   }
 
   /** Hardware window read hook; returns -1 for an address it does not claim. */
@@ -83,27 +125,40 @@ export class BbcMemory implements IMachineMemory {
   /** Hardware window write hook. */
   ioWrite: (addr: number, val: number) => void = () => {};
 
-  /** The B+'s banks 2 and 3 are the two halves of `aux`. */
-  get ramBankCount(): number { return this.plus ? 4 : this.mirror16k ? 1 : 2; }
+  /** Banks 2 and 3 are the two halves of `aux`. */
+  get ramBankCount(): number { return this.aux.length > 0 ? 4 : this.mirror16k ? 1 : 2; }
 
   getRamBank(n: number): Uint8Array {
-    const from = this.plus && (n & 2) !== 0 ? this.aux : this.ram;
+    const from = this.aux.length > 0 && (n & 2) !== 0 ? this.aux : this.ram;
     const bank = n & 1;
     return from.subarray(bank * 0x4000, (bank + 1) * 0x4000);
   }
 
-  /** Write the shadow latch. */
+  /** Write the B+'s shadow latch. */
   setShadow(on: boolean): void {
     this.shadowOn = on;
     this.screen = on ? this.aux : this.ram;
   }
 
-  /** Whether an opcode fetched from `pc` is VDU driver code to the B+'s PAL: any
-   *  in 0xC000-0xDFFF, or in the top 4K of the paged RAM (never the same
-   *  addresses of a sideways ROM). In shadow mode such code, and no other, sees
-   *  the shadow RAM. */
+  /** Write the Master's access control latch. */
+  setAcccon(value: number): void {
+    this.acccon = value & 0xFF;
+    this.screen = (value & ACCCON_D) !== 0 ? this.aux : this.ram;
+    this.lynneOn = (value & ACCCON_X) !== 0;
+    this.hazelOn = (value & ACCCON_Y) !== 0;
+    this.ioReadsRom = (value & ACCCON_TST) !== 0;
+    this.shadowOn = (value & ACCCON_E) !== 0 && !this.lynneOn && !this.hazelOn;
+  }
+
+  /** ROMSEL as the Master's CPU reads it back. */
+  get romselByte(): number { return (this.pagedRamOn ? 0x80 : 0) | this.romsel; }
+
+  /** Whether an opcode fetched from `pc` is VDU driver code to the memory logic:
+   *  any in 0xC000-0xDFFF and, on the B+, in the top 4K of the paged RAM (never
+   *  the same addresses of a sideways ROM). With `shadowOn` such code, and no
+   *  other, sees the shadow RAM. */
   isVduCode(pc: number): boolean {
-    return (pc & 0xE000) === 0xC000 || (this.pagedRamOn && (pc & 0xF000) === 0xA000);
+    return (pc & 0xE000) === 0xC000 || (this.plus && this.pagedRamOn && (pc & 0xF000) === 0xA000);
   }
 
   /** Whether an access to `addr` by the instruction at `pc` goes to the shadow
@@ -114,12 +169,13 @@ export class BbcMemory implements IMachineMemory {
 
   readByte(addr: number): number {
     addr &= 0xFFFF;
-    if (addr < 0x8000) return this.ram[addr];
+    if (addr < 0x8000) return this.lynneOn && addr >= SHADOW_START ? this.aux[addr] : this.ram[addr];
     if (addr < 0xC000) {
-      if (this.pagedRamOn && addr < PAGED_RAM_END) return this.aux[addr - 0x8000];
+      if (this.pagedRamOn && addr < this.pagedRamEnd) return this.aux[addr - 0x8000];
       return this.roms[this.romsel & 0x0F][addr & 0x3FFF];
     }
-    if (addr >= 0xFC00 && addr < 0xFF00) {
+    if (this.hazelOn && addr < HAZEL_END) return this.aux[addr - HAZEL_TO_AUX];
+    if (addr >= 0xFC00 && addr < 0xFF00 && !this.ioReadsRom) {
       const v = this.ioRead(addr);
       if (v >= 0) return v & 0xFF;
     }
@@ -130,17 +186,19 @@ export class BbcMemory implements IMachineMemory {
     addr &= 0xFFFF;
     val &= 0xFF;
     if (addr < 0x8000) {
+      if (this.lynneOn && addr >= SHADOW_START) { this.aux[addr] = val; return; }
       this.ram[addr] = val;
       if (this.mirror16k) this.ram[addr ^ 0x4000] = val;
       return;
     }
     if (addr < 0xC000) {
-      if (this.pagedRamOn && addr < PAGED_RAM_END) { this.aux[addr - 0x8000] = val; return; }
+      if (this.pagedRamOn && addr < this.pagedRamEnd) { this.aux[addr - 0x8000] = val; return; }
       // Sideways ROM ignores writes; a socket fitted with RAM takes them.
       const bank = this.romsel & 0x0F;
       if ((this.ramBanks >> bank) & 1) this.roms[bank][addr & 0x3FFF] = val;
       return;
     }
+    if (this.hazelOn && addr < HAZEL_END) { this.aux[addr - HAZEL_TO_AUX] = val; return; }
     if (addr >= 0xFC00 && addr < 0xFF00) { this.ioWrite(addr, val); return; }
     // 0xC000-0xFBFF / 0xFF00-0xFFFF: OS ROM, writes ignored.
   }
@@ -154,15 +212,25 @@ export class BbcMemory implements IMachineMemory {
   snapshot(): Uint8Array {
     const out = new Uint8Array(0x10000);
     out.set(this.ram, 0x0000);
+    if (this.lynneOn) out.set(this.aux.subarray(SHADOW_START), SHADOW_START);
     out.set(this.roms[this.romsel & 0x0F], 0x8000);
-    if (this.pagedRamOn) out.set(this.aux.subarray(0, PAGED_RAM_END - 0x8000), 0x8000);
+    if (this.pagedRamOn) out.set(this.aux.subarray(0, this.pagedRamEnd - 0x8000), 0x8000);
     out.set(this.osRom, 0xC000);
+    if (this.hazelOn) out.set(this.aux.subarray(0xC000 - HAZEL_TO_AUX, HAZEL_END - HAZEL_TO_AUX), 0xC000);
     return out;
   }
 
-  /** Load a concatenated system ROM: 16K OS followed by 16K BASIC. */
+  /** Load the system ROM: the 16K OS followed by 16K of BASIC or, on the Master,
+   *  by the other seven banks of its 128K ROM (numbers 9 to 15). */
   loadRom(data: Uint8Array): void {
     if (data.length >= BBC_ROM_SIZE) this.osRom.set(data.subarray(0, BBC_ROM_SIZE));
+    if (this.master) {
+      for (let n = BBC_MASTER_FIRST_ROM; n < ROM_SOCKETS; n++) {
+        const at = (n - BBC_MASTER_FIRST_ROM + 1) * BBC_ROM_SIZE;
+        if (data.length >= at + BBC_ROM_SIZE) this.loadSidewaysRom(n, data.subarray(at, at + BBC_ROM_SIZE));
+      }
+      return;
+    }
     if (data.length >= BBC_ROM_SIZE * 2) this.loadSidewaysRom(0x0F, data.subarray(BBC_ROM_SIZE, BBC_ROM_SIZE * 2));
   }
 
@@ -211,6 +279,7 @@ export class BbcMemory implements IMachineMemory {
     // The RAM keeps its contents across BREAK, like the chips it is.
     this.romsel = 0x0F;
     this.pagedRamOn = false;
-    this.setShadow(false);
+    if (this.master) this.setAcccon(0);
+    else this.setShadow(false);
   }
 }

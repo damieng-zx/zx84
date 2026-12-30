@@ -121,7 +121,8 @@ export abstract class AcornMachineBase extends M6502MachineBase {
   protected abstract get physicalColours(): Uint32Array;
 
   host: MachineHost | null = null;
-  readonly cpu = new M6502();
+  /** The 6502 (the Master 128's is a 65C12). */
+  readonly cpu: M6502;
   /** Cassette deck, tone decoder and recorder. */
   readonly cassette = new CassetteDrive(ACORN_CPU_CLOCK);
   /** The two joysticks on the analogue port, as the host drives them. */
@@ -135,6 +136,8 @@ export abstract class AcornMachineBase extends M6502MachineBase {
 
   /** Frames left holding SHIFT for a SHIFT+BREAK boot of a disc or cartridge. */
   protected bootShiftFrames = 0;
+  /** Another key that boot holds, where the machine has a use for one. */
+  private bootCell: readonly [column: number, row: number] | null = null;
   /** Run flat out while the tape is being read ('tape-turbo-load'). */
   private tapeTurboEnabled = true;
   private borderMode: BorderMode = 2;
@@ -157,8 +160,9 @@ export abstract class AcornMachineBase extends M6502MachineBase {
    *  reset. */
   refreshResumed = false;
 
-  protected constructor(display: IScreenRenderer | null | undefined) {
+  protected constructor(display: IScreenRenderer | null | undefined, cpu: M6502 = new M6502()) {
     super();
+    this.cpu = cpu;
     this.display = display ?? null;
     this.cpu.onInterrupt = (vector) => this.noteInterrupt(this.cpu.pc, vector === 0xFFFA);
   }
@@ -256,19 +260,31 @@ export abstract class AcornMachineBase extends M6502MachineBase {
     if (kind === 'disk') this.holdShiftForBoot();
   }
 
+  /** How long to hold SHIFT for: until the OS has asked its filing system to start. */
+  protected bootHoldFrames(): number { return BOOT_SHIFT_FRAMES; }
+
+  /** A key to hold with the SHIFT of a SHIFT+BREAK: on a machine that has more
+   *  than one filing system, the one that picks the disc's. */
+  protected bootFilingSystemKey(): readonly [column: number, row: number] | null { return null; }
+
   private setShift(down: boolean): void {
     this.keyboard.setCell(this.shiftCell[0], this.shiftCell[1], down);
+    if (this.bootCell) this.keyboard.setCell(this.bootCell[0], this.bootCell[1], down);
   }
 
   private holdShiftForBoot(): void {
-    if (this.bootShiftFrames === 0) this.setShift(true);
-    this.bootShiftFrames = BOOT_SHIFT_FRAMES;
+    if (this.bootShiftFrames === 0) {
+      this.bootCell = this.bootFilingSystemKey();
+      this.setShift(true);
+    }
+    this.bootShiftFrames = this.bootHoldFrames();
   }
 
   /** Let go of a SHIFT that a SHIFT+BREAK is still holding. */
   private releaseBootShift(): void {
     if (this.bootShiftFrames > 0) this.setShift(false);
     this.bootShiftFrames = 0;
+    this.bootCell = null;
   }
 
   /** The part of a reset both machines have. The board resets its own chips

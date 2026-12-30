@@ -1,14 +1,20 @@
 /** The Model B (32 KB), the Model A (16 KB, the early home machine without the
- *  User VIA, analogue port or disc interface fitted as standard) and the Model
+ *  User VIA, analogue port or disc interface fitted as standard), the Model
  *  B+ (shadow screen memory and 12 KB of paged RAM), sold as a 64K and as a
- *  128K: one board, the second with 64 KB of sideways RAM (a setting here). */
-export type BbcModel = 'bbc-a' | 'bbc-b' | 'bbc-b-plus';
+ *  128K: one board, the second with 64 KB of sideways RAM (a setting here), and
+ *  the Master 128 (a 65C12, a clock with battery-backed RAM, a keypad). */
+export type BbcModel = 'bbc-a' | 'bbc-b' | 'bbc-b-plus' | 'bbc-master';
+
+/** The three circuit boards, as far as the memory map and the port decode go:
+ *  the Models A and B share one. */
+export type BbcBoard = 'b' | 'plus' | 'master';
 
 /** Each model's own name. */
 export const BBC_MODEL_NAMES: Readonly<Record<BbcModel, string>> = {
   'bbc-a': 'BBC Micro Model A',
   'bbc-b': 'BBC Micro Model B',
   'bbc-b-plus': 'BBC Micro Model B+',
+  'bbc-master': 'BBC Master 128',
 };
 
 export function isBbcModel(model: string): model is BbcModel {
@@ -19,6 +25,14 @@ export function isBbcPlus(model: string): boolean {
   return model === 'bbc-b-plus';
 }
 
+export function isBbcMaster(model: string): boolean {
+  return model === 'bbc-master';
+}
+
+export function bbcBoard(model: BbcModel): BbcBoard {
+  return isBbcMaster(model) ? 'master' : isBbcPlus(model) ? 'plus' : 'b';
+}
+
 /** The B+'s RAM in KB, as its Memory setting holds it. */
 export type BbcPlusRam = '64' | '128';
 
@@ -26,8 +40,17 @@ export type BbcPlusRam = '64' | '128';
  *  socket on the B+ board: 0, 1, 12 and 13 (a bit mask of banks). */
 export const BBC_PLUS_128_SWR = 0x3003;
 
-/** RAM fitted below the sideways window: 16 KB on the Model A, 32 KB on the B
- *  and the B+ (whose other 32 KB is the shadow screen and the paged RAM). */
+/** The Master's 64 KB of sideways RAM: banks 4 to 7 (links LK18 and LK19 as
+ *  shipped). */
+export const BBC_MASTER_SWR = 0x00F0;
+/** The Master's 128 KB ROM holds the OS and then these seven banks. */
+export const BBC_MASTER_FIRST_ROM = 9;
+/** What is in them (MOS 3.20). */
+export const BBC_MASTER_ROMS: readonly string[] = ['DFS', 'ViewSheet', 'Edit', 'BASIC', 'ADFS', 'View', 'Terminal'];
+
+/** RAM fitted below the sideways window: 16 KB on the Model A, 32 KB on the
+ *  rest (the B+ and the Master have another 32 KB, for the shadow screen and
+ *  the workspace of the OS and its filing systems). */
 export function bbcRamSize(model: BbcModel): number {
   return model === 'bbc-a' ? 0x4000 : 0x8000;
 }

@@ -22,6 +22,15 @@
  *   0xFEE0-0xFEFF  Tube ULA
  * Everything else in 0xFC00-0xFEFF floats high (0xFF).
  *
+ * The Master 128 lays part of it out differently (`readMasterIo`):
+ *   0xFE18-0xFE1F  uPD7002 ADC
+ *   0xFE20-0xFE23  Video ULA
+ *   0xFE24-0xFE27  drive-control latch
+ *   0xFE28-0xFE2F  WD1770
+ *   0xFE30-0xFE33  ROMSEL, and 0xFE34-0xFE37 ACCCON: both can be read back
+ *   0xFE80-0xFEDF  nothing but Econet, when it is fitted
+ * and has its clock chip on the System VIA (see peripherals/master-clock.ts).
+ *
  * The Model A does not fit the User VIA or the ADC: those windows float too.
  * The machine holds the CPU for an access to a 1 MHz device (see bus-timing.ts)
  * before it gets here.
@@ -52,7 +61,9 @@ export function writeIc32(m: BbcMachine, value: number, ddr: number): void {
       m.ic32.soundEnabled = enable;
       break;
     }
-    case 1: case 2: break;                       // speech processor
+    // The Master's clock chip (on the others, the speech processor).
+    case 1: m.clock?.setRead(data === 1); break;
+    case 2: m.clock?.setDataStrobe(data === 1, slowBusValue(m)); break;
     case 3: m.ic32.keyboardScan = data === 1; break;
     case 4: m.ic32.c0 = data; break;
     case 5: m.ic32.c1 = data; break;
@@ -118,6 +129,43 @@ export function readBbcIo(m: BbcMachine, addr: number): number {
   return 0xFF;                                   // unclaimed bus
 }
 
+/** The Master's decode: what differs from the Model B's, then the rest of it. */
+export function readMasterIo(m: BbcMachine, addr: number): number {
+  const a = addr & 0xFFFF;
+  if (a < 0xFE18 || (a >= 0xFE40 && a < 0xFE80) || a >= 0xFEE0) {
+    // The clock chip takes the slow bus over while it is being read.
+    const driven = m.clock !== null && (a & 0xFFE0) === 0xFE40 ? m.clock.driven : -1;
+    if (driven < 0) return readBbcIo(m, addr);
+    m.sysVia.portAInput = driven;
+    return m.sysVia.read(a & 0x0F);
+  }
+  if (a >= 0xFE80) return 0xFF;
+  switch (a & 0xFFFC) {
+    case 0xFE18: case 0xFE1C: return m.adc.read(a & 3);
+    case 0xFE20: return readBbcIo(m, addr);
+    case 0xFE24: case 0xFE28: case 0xFE2C: return m.fdc1770.read(a);
+    case 0xFE30: return m.memory.romselByte;
+    case 0xFE34: return m.memory.acccon;
+    default: return 0xFF;                        // Econet's interrupt enable
+  }
+}
+
+export function writeMasterIo(m: BbcMachine, addr: number, val: number): void {
+  const a = addr & 0xFFFF;
+  if (a < 0xFE18 || (a >= 0xFE40 && a < 0xFE80)) { writeBbcIo(m, addr, val); return; }
+  switch (a & 0xFFFC) {
+    case 0xFE18: case 0xFE1C: m.adc.write(a & 3, val, m.cpu.tStates); return;
+    case 0xFE20: writeBbcIo(m, addr, val); return;
+    case 0xFE24: case 0xFE28: case 0xFE2C: m.fdc1770.write(a, val); return;
+    case 0xFE30:
+      m.memory.pagedRamOn = (val & 0x80) !== 0;
+      m.memory.romsel = val & 0x0F;
+      return;
+    case 0xFE34: m.memory.setAcccon(val); return;
+    default:                                     // Econet and the Tube: ignored
+  }
+}
+
 export function writeBbcIo(m: BbcMachine, addr: number, val: number): void {
   const a = addr & 0xFFFF;
   const v = val & 0xFF;
@@ -178,8 +226,13 @@ export function writeBbcIo(m: BbcMachine, addr: number, val: number): void {
 
 /** Install the IO hooks and wire the VIA port callbacks. Idempotent. */
 export function wireBbcIo(m: BbcMachine): void {
-  m.memory.ioRead = (addr) => readBbcIo(m, addr);
-  m.memory.ioWrite = (addr, val) => writeBbcIo(m, addr, val);
+  if (m.memory.master) {
+    m.memory.ioRead = (addr) => readMasterIo(m, addr);
+    m.memory.ioWrite = (addr, val) => writeMasterIo(m, addr, val);
+  } else {
+    m.memory.ioRead = (addr) => readBbcIo(m, addr);
+    m.memory.ioWrite = (addr, val) => writeBbcIo(m, addr, val);
+  }
 
   // System VIA port A is the slow bus: sound bytes reach the SN76489 when
   // IC32 latch 0 strobes its /WE (see writeIc32). In keyboard mode (DDRA bit 7 clear)
@@ -192,8 +245,15 @@ export function wireBbcIo(m: BbcMachine): void {
       m.sysVia.setCA2(m.keyboard.anyInColumn(value & 0x0F));
     }
   };
-  // Port B drives the addressable latch (DDRB low nibble only).
-  m.sysVia.onPortBWrite = (value, ddr) => writeIc32(m, value, ddr);
+  // Port B drives the addressable latch (DDRB low nibble only) and, on the
+  // Master, the clock chip's enable and address strobe.
+  m.sysVia.onPortBWrite = (value, ddr) => {
+    writeIc32(m, value, ddr);
+    if (m.clock !== null) {
+      const lines = value & ddr;
+      m.clock.setSelect((lines & 0x40) !== 0, (lines & 0x80) !== 0, slowBusValue(m));
+    }
+  };
 
   // The ADC's /EOC pin is System VIA CB1: it goes high as a conversion starts
   // and low when it ends, the falling edge the MOS's ADC interrupt waits for.

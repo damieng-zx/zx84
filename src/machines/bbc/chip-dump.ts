@@ -16,7 +16,9 @@ import { ampersandHex } from '@/debug/chips/format.ts';
 import { viaLines } from '@/debug/chips/m6522.ts';
 import { sn76489Lines } from '@/debug/chips/sn76489.ts';
 import { bitmapMode, teletextAddr, wrapSubtract } from './bbc-video.ts';
+import { ACCCON_D, ACCCON_E, ACCCON_X, ACCCON_Y } from './bbc-memory.ts';
 import type { BbcMachine } from './bbc-machine.ts';
+import type { MasterClock } from './peripherals/master-clock.ts';
 
 /** Acorn's own notation: & for hex. */
 const hx = ampersandHex;
@@ -131,13 +133,14 @@ const dumpPsg = (m: BbcMachine): string => sn76489Lines(m.psg, hx).join('\n');
 
 function dumpAdc(m: BbcMachine): string {
   const a = m.adc;
+  const at = m.memory.master ? 0xFE18 : 0xFEC0;
   // The ADC's registers have no read side effects.
   const status = a.read(0);
   const result = ((a.read(1) << 4) | (a.read(2) >> 4)) & 0xFFF;
   const converting = (status & 0x80) !== 0;
   return [
-    `&FEC0 status ${hx(status)}  channel ${status & 3}, ${status & 0x08 ? '12-bit' : '8-bit'}, ${converting ? 'converting' : 'done'}`,
-    `&FEC1-2 result ${hx3(result)}`,
+    `${hx(at, 4)} status ${hx(status)}  channel ${status & 3}, ${status & 0x08 ? '12-bit' : '8-bit'}, ${converting ? 'converting' : 'done'}`,
+    `${hx(at + 1, 4)}-${(at + 2 & 0xF).toString(16).toUpperCase()} result ${hx3(result)}`,
     `inputs: ${Array.from(a.inputs, (v, i) => `${i} ${hx3(v)}`).join('  ')}`,
   ].join('\n');
 }
@@ -151,6 +154,36 @@ function dumpPaging(m: BbcMachine): string {
     `&FE30 ROM ${romsel}${pagedRamOn ? ', paged RAM at &8000-&AFFF (the ROM shows at &B000-&BFFF)' : ', paged RAM out'}`,
     `&FE34 shadow mode ${shadowOn ? 'on: the screen is in shadow RAM, and VDU driver code sees it at &3000-&7FFF' : 'off'}`,
     `VDU driver code: &C000-&DFFF${pagedRamOn ? ' and &A000-&AFFF' : ''}`,
+  ].join('\n');
+}
+
+// ── The Master ─────────────────────────────────────────────────────────────
+
+/** The Master's two latches, and what they have in the map. */
+function dumpMasterPaging(m: BbcMachine): string {
+  const { romsel, romselByte, pagedRamOn, acccon } = m.memory;
+  const set = (bit: number): boolean => (acccon & bit) !== 0;
+  const lynne = set(ACCCON_X) ? 'all code sees it' : m.memory.shadowOn ? 'VDU driver code sees it'
+    : set(ACCCON_E) ? 'no code sees it (E needs the VDU drivers, which HAZEL covers)' : 'no code sees it';
+  return [
+    `&FE30 ROMSEL ${hx(romselByte)}  ROM ${romsel}, ANDY ${pagedRamOn ? 'in at &8000-&8FFF' : 'out'}`,
+    `&FE34 ACCCON ${hx(acccon)}  HAZEL ${set(ACCCON_Y) ? 'in at &C000-&DFFF' : 'out'}`,
+    `LYNNE (&3000-&7FFF): ${lynne}; the screen is in ${set(ACCCON_D) ? 'LYNNE' : 'main RAM'}`,
+  ].join('\n');
+}
+
+/** The clock chip's time and the configuration in its RAM. */
+function dumpClock(clock: MasterClock): string {
+  const two = (v: number): string => String(v).padStart(2, '0');
+  const { year, month, day, hour, min, sec } = clock.chip.getTime();
+  const rows: string[] = [];
+  for (let at = 0; at < clock.ram.length; at += 10) {
+    rows.push(`  ${pad(String(at), 3)}${Array.from(clock.ram.subarray(at, at + 10), v => hx(v)).join(' ')}`);
+  }
+  return [
+    `time ${two(year % 100)}-${two(month)}-${two(day)} ${two(hour)}:${two(min)}:${two(sec)}`,
+    'configuration (*CONFIGURE):',
+    ...rows,
   ].join('\n');
 }
 
@@ -169,10 +202,15 @@ export function bbcChips(m: BbcMachine): ChipSection[] {
   }
   chips.push({ name: 'psg', description: 'The SN76489 sound chip (written through the System VIA): three tones and noise', dump: () => dumpPsg(m) });
   if (m.hasUserPort) {
-    chips.push({ name: 'adc', description: 'The uPD7002 ADC (&FEC0): joystick channels and conversion', dump: () => dumpAdc(m) });
+    chips.push({ name: 'adc', description: `The uPD7002 ADC (${m.memory.master ? '&FE18' : '&FEC0'}): joystick channels and conversion`, dump: () => dumpAdc(m) });
   }
   if (m.memory.plus) {
     chips.push({ name: 'paging', description: 'The B+ memory PAL (&FE30, &FE34): ROM number, paged RAM and shadow mode', dump: () => dumpPaging(m) });
+  }
+  const { clock } = m;
+  if (clock) {
+    chips.push({ name: 'paging', description: 'The Master\'s ROMSEL and ACCCON (&FE30, &FE34): ROM number, ANDY, HAZEL and LYNNE', dump: () => dumpMasterPaging(m) });
+    chips.push({ name: 'clock', description: 'The MC146818 (on the System VIA): the time, and the configuration its battery keeps', dump: () => dumpClock(clock) });
   }
   return chips;
 }

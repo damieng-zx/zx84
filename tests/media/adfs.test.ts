@@ -106,6 +106,18 @@ describe('ADFS serialisation', () => {
     expect(blankAdfs(80, true).numSides).toBe(2);
   });
 
+  it('formats a blank disc: one free space after an empty root directory', () => {
+    const d = serializeAdfs(blankAdfs(80, true));
+    // 2560 sectors; the map has 2 and the root directory 5, so 2553 are free.
+    expect([...d.subarray(0, 3)]).toEqual([7, 0, 0]);
+    expect([...d.subarray(0xFC, 0x100)]).toEqual([0x00, 0x0A, 0x00, 0x11]);
+    expect([...d.subarray(0x100, 0x103)]).toEqual([0xF9, 0x09, 0x00]);
+    expect([...d.subarray(0x1FE, 0x200)]).toEqual([3, 0x05]);
+    const text = (at: number, n: number): string => String.fromCharCode(...d.subarray(at, at + n));
+    expect([text(0x201, 4), text(0x6FB, 4), text(0x6CC, 1)]).toEqual(['Hugo', 'Hugo', '$']);
+    expect(d[0x205]).toBe(0);                                    // no entries
+  });
+
   it('refuses a 40-track double-sided blank rather than building an 80-track one', () => {
     expect(() => blankAdfs(40, true)).toThrow();
   });

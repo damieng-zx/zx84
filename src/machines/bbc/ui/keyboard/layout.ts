@@ -1,11 +1,13 @@
 /**
- * BBC Micro Model B keyboard keys — matrix cells ([column, row]) and legends.
+ * BBC Micro keyboard keys (the Master has the same ones and a keypad) — matrix cells ([column, row]) and legends.
  *
  * Cells follow the BBC's scan-code matrix (col = low nibble, row = bits 4-6;
  * see beebwiki). The legends are the machine's own: the number row is
  * `! " # $ % & ' ( )`, `*`/`:` share the '*' next to RETURN, and the `_`/`£`
  * key is its own cap. BREAK has no matrix cell (it resets the machine).
  */
+
+import { BBC_KEYPAD_MATRIX as PAD } from '../../bbc-keyboard-matrix.ts';
 
 /** Cap colour: black by default, red function keys, dark green COPY/cursors. */
 export type BbcKeyRegion = 'function' | 'cursor';
@@ -109,5 +111,28 @@ export const BBC_KEYS: readonly BbcKeyDef[] = [
   { id: 'space', cell: [2, 6], main: '' },
 ];
 
+/** The Master's keypad. */
+export const BBC_KEYPAD_KEYS: readonly BbcKeyDef[] = [
+  { id: 'pad-plus', cell: PAD.NumpadAdd, main: '+' },
+  { id: 'pad-minus', cell: PAD.NumpadSubtract, main: '-' },
+  { id: 'pad-divide', cell: PAD.NumpadDivide, main: '/' },
+  { id: 'pad-multiply', cell: PAD.NumpadMultiply, main: '*' },
+  { id: 'pad-7', cell: PAD.Numpad7, main: '7' },
+  { id: 'pad-8', cell: PAD.Numpad8, main: '8' },
+  { id: 'pad-9', cell: PAD.Numpad9, main: '9' },
+  { id: 'pad-hash', cell: PAD.NumpadHash, main: '#' },
+  { id: 'pad-4', cell: PAD.Numpad4, main: '4' },
+  { id: 'pad-5', cell: PAD.Numpad5, main: '5' },
+  { id: 'pad-6', cell: PAD.Numpad6, main: '6' },
+  { id: 'pad-delete', cell: PAD.NumpadBackspace, main: 'DELETE' },
+  { id: 'pad-1', cell: PAD.Numpad1, main: '1' },
+  { id: 'pad-2', cell: PAD.Numpad2, main: '2' },
+  { id: 'pad-3', cell: PAD.Numpad3, main: '3' },
+  { id: 'pad-comma', cell: PAD.NumpadComma, main: ',' },
+  { id: 'pad-0', cell: PAD.Numpad0, main: '0' },
+  { id: 'pad-point', cell: PAD.NumpadDecimal, main: '.' },
+  { id: 'pad-return', cell: PAD.NumpadEnter, main: 'RETURN' },
+];
+
 export const BBC_KEY_INDEX: ReadonlyMap<string, BbcKeyDef> =
-  new Map(BBC_KEYS.map(key => [key.id, key]));
+  new Map([...BBC_KEYS, ...BBC_KEYPAD_KEYS].map(key => [key.id, key]));

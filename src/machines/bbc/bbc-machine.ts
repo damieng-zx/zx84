@@ -1,17 +1,21 @@
 /**
- * BBC Micro motherboard: the Models A, B and B+.
+ * BBC Micro motherboard: the Models A, B and B+, and the Master 128.
  *
- * A 2 MHz 6502 with 32K RAM (16K on the Model A; 64K on the B+, whose second
- * 32K is a shadow screen and paged RAM), the MOS OS + BASIC ROMs and
- * sixteen sideways ROM sockets, two 6522 VIAs, the 6845 CRTC and the Video ULA
- * / SAA5050 pair. The
+ * A 2 MHz 6502 with 32K RAM (16K on the Model A; 64K on the B+ and the Master,
+ * whose second 32K is a shadow screen and paged RAM), the MOS OS + BASIC ROMs
+ * and sixteen sideways ROM numbers, two 6522 VIAs, the 6845 CRTC and the Video
+ * ULA / SAA5050 pair. The Master has a 65C12, 64K of sideways RAM, its filing
+ * systems and languages in one 128K ROM, and a clock chip whose battery keeps
+ * its configuration. The
  * frame loop interleaves CPU execution with the 1 MHz CRTC/VIA bus: the CRTC's
  * VSYNC drives the System VIA's CA1 (the 50 Hz event) and Timer 1 free-runs as
  * the 100 Hz system clock, both feeding the CPU's IRQ line.
  */
 
 import type { HardwareColors } from '@/display/recolor.ts';
+import { M6502 } from '@/cores/m6502.ts';
 import { M6522 } from '@/cores/m6522.ts';
+import { M65C02 } from '@/cores/m65c02.ts';
 import { Crtc6845 } from '@/cores/crtc-6845.ts';
 import { Sn76489, type Sn76489AntialiasMode, type Sn76489StereoMode } from '@/cores/sn76489.ts';
 import { Mc6850 } from '@/cores/mc6850.ts';
@@ -21,11 +25,13 @@ import {
 import type { AcornTextLayout } from '@/machines/shared/acorn/text-layout.ts';
 import type { BeamInfo } from '@/debug/beam-log.ts';
 import { accessTime } from '@/debug/m6502/bus-cycles.ts';
+import { isaOf, type M6502Isa } from '@/debug/m6502/disasm.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   AuxRomRequest, Machine, MachineDescriptor, MachineKind, SettingsView,
 } from '@/machines/machine.ts';
+import { acornFilingSystem } from '@/media/floppy/acorn-disc.ts';
 import { trimmedText } from '@/ocr/acorn-bitmap.ts';
 import type { OcrResult } from '@/ocr/ocr.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
@@ -35,16 +41,20 @@ import {
   type BbcBitmapOcrInput,
 } from '@/ocr/bbc.ts';
 import {
-  BBC_PLUS_128_SWR, bbcRamSize, isBbcPlus, type BbcModel, type BbcPlusRam, type BbcDiskSystem,
+  BBC_MASTER_FIRST_ROM, BBC_MASTER_SWR, BBC_PLUS_128_SWR, bbcBoard, bbcRamSize, isBbcMaster,
+  type BbcBoard, type BbcModel, type BbcPlusRam, type BbcDiskSystem,
 } from './models.ts';
-import { BbcMemory } from './bbc-memory.ts';
+import { ACCCON_IRR, BbcMemory } from './bbc-memory.ts';
 import { BbcKeyboard } from './bbc-keyboard.ts';
+import { BBC_KEY_MATRIX } from './bbc-keyboard-matrix.ts';
 import { BbcVideo, bitmapMode, wrapSubtract } from './bbc-video.ts';
 import { BbcDfs1770 } from './peripherals/wd1770-dfs.ts';
 import { BbcAcornDfs } from './peripherals/acorn-8271-dfs.ts';
+import { MasterClock } from './peripherals/master-clock.ts';
+import { BbcMasterDisc } from './peripherals/master-disc.ts';
 import { Upd7002 } from './peripherals/upd7002.ts';
 import {
-  hasDummyWrite, inHardware, instructionCycle, instructionCycles, onSlowBus, stretchAt,
+  hasDummyAccess, inHardware, instructionCycle, instructionCycles, onSlowBus, stretchAt,
 } from './bus-timing.ts';
 import type { BbcDiscController } from './peripherals/disc-controller.ts';
 import { wireBbcIo } from './bbc-io.ts';
@@ -56,11 +66,26 @@ import {
   BBC_SCREEN_WIDTH, BBC_SOUND_CLOCK,
   BBC_TSTATES_PER_FRAME,
 } from './constants.ts';
-import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
+import { crc32, StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 /** Serial ULA baud-rate codes (bits 0-2 transmit, 3-5 receive). The cassette
  *  runs at 1200 or 300 baud; RS423 defaults to 9600 (code 4, hence 0x64). */
 const SERIAL_BAUD = [19200, 1200, 4800, 150, 9600, 300, 2400, 75] as const;
+
+/** Where the Master's OS keeps its character set: bank 15, at &B900. The others
+ *  have it at the start of the OS ROM. */
+const MASTER_FONT_BANK = 15;
+const MASTER_FONT = 0x3900;
+/** Frames between checks for a changed configuration (2 s). */
+const CONFIGURATION_CHECK_FRAMES = 100;
+/** Longest a stored clock is wound on, in seconds: ten years. */
+const CLOCK_CATCH_UP_LIMIT = 10 * 366 * 86400;
+/** Frames to hold SHIFT for on the Master, whose OS has more to do before it
+ *  starts a filing system. */
+const MASTER_BOOT_SHIFT_FRAMES = 60;
+/** The keys that pick a filing system with BREAK: D for the DFS, A for the ADFS. */
+const DFS_KEY = BBC_KEY_MATRIX.KeyD;
+const ADFS_KEY = BBC_KEY_MATRIX.KeyA;
 
 /** PAL scanlines per frame. */
 const LINES_PER_FRAME = 312;
@@ -91,15 +116,18 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   /** The Model B has the User VIA and the analogue port; the Model A leaves
    *  them unfitted, so those addresses float. */
   readonly hasUserPort: boolean;
-  readonly keyboard = new BbcKeyboard();
+  readonly keyboard: BbcKeyboard;
   readonly sysVia = new M6522();
   readonly userVia = new M6522();
   readonly crtc = new Crtc6845(0);
   readonly video = new BbcVideo();
-  readonly fdc1770 = new BbcDfs1770((asserted) => { if (asserted) this.cpu.nmi(); });
+  /** The 1770 interface: the Models A, B and B+'s, or the Master's own. */
+  readonly fdc1770: BbcDfs1770 | BbcMasterDisc;
   readonly acorn8271 = new BbcAcornDfs(() => this.cpu.nmi());
-  /** The analogue port's uPD7002 ADC (&FEC0-&FEDF); end of conversion is
-   *  System VIA CB1. */
+  /** The Master's clock chip and its configuration RAM; null on the others. */
+  readonly clock: MasterClock | null;
+  /** The analogue port's uPD7002 ADC (&FEC0-&FEDF; &FE18 on the Master); end of
+   *  conversion is System VIA CB1. */
   readonly adc = new Upd7002();
   /** Joystick fire buttons, System VIA PB4 (joystick 1) and PB5 (joystick 2). */
   private readonly fire = [false, false];
@@ -132,6 +160,8 @@ export class BbcMachine extends AcornMachineBase implements Machine {
 
   private viaAccum = 0;
   private prevVsync = false;
+  /** Which instruction set the CPU has. */
+  private readonly isa: M6502Isa;
 
   protected readonly shiftCell = [0, 0] as const;
   protected get stickInputs() { return { channels: this.adc.inputs, max: 0xFFF }; }
@@ -147,11 +177,22 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   get tStatesPerFrame(): number { return BBC_TSTATES_PER_FRAME; }
 
   constructor(model: BbcModel, display?: IScreenRenderer | null) {
-    super(display);
+    super(display, isBbcMaster(model) ? new M65C02() : new M6502());
     this.model = model;
-    this.memory = new BbcMemory(isBbcPlus(model));
-    // IC88 on the Model B; the B+'s IC68, the highest socket the user has.
-    this.discSocket = this.memory.plus ? 11 : 13;
+    this.isa = isaOf(this.cpu);
+    this.memory = new BbcMemory(bbcBoard(model));
+    const { master } = this.memory;
+    const onDisc = (asserted: boolean): void => { if (asserted) this.cpu.nmi(); };
+    this.fdc1770 = master ? new BbcMasterDisc(onDisc) : new BbcDfs1770(onDisc);
+    this.clock = master ? new MasterClock() : null;
+    this.keyboard = new BbcKeyboard(master);
+    if (master) {
+      this.memory.setRamBanks(BBC_MASTER_SWR);
+      this.setClockToHostTime();
+    }
+    // IC88 on the Model B; the B+'s IC68, the highest socket the user has; part
+    // of the Master's one ROM.
+    this.discSocket = master ? BBC_MASTER_FIRST_ROM : this.memory.plus ? 11 : 13;
     this.hasUserPort = model !== 'bbc-a';
     this.memory.mirror16k = bbcRamSize(model) === 0x4000;
     this.cpu.read = (addr) => {
@@ -189,7 +230,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
 
   loadROM(data: Uint8Array): void {
     this.memory.loadRom(data);
-    this.setStatus(`BBC ROM loaded (${Math.min(data.length, 0x8000)} bytes)`);
+    this.setStatus(`BBC ROM loaded (${Math.min(data.length, this.memory.master ? 0x20000 : 0x8000)} bytes)`);
   }
 
   /** Install a 16K sideways ROM (DFS) into a socket. */
@@ -201,8 +242,10 @@ export class BbcMachine extends AcornMachineBase implements Machine {
    *  The 8271 interface uses the DNFS ROM (Acorn DFS 1.20 + NFS 3.60), which
    *  falls back to DFS when no Econet hardware is present. */
   prepare(view: SettingsView): AuxRomRequest[] {
-    this.setDiskSystem(view.get<BbcDiskSystem>('bbc-disk-system', '1770'));
+    this.setDiskSystem(this.diskSystemFrom(view));
     this.prepareDrives(view);
+    // The Master's RAM and ROMs are all on its board.
+    if (this.memory.master) return [];
     // The Model B takes RAM boards in its sockets; the B+ is a 64K or a 128K.
     this.memory.setRamBanks(!this.memory.plus ? Number(view.get<string>('bbc-swr', '0')) || 0
       : view.get<BbcPlusRam>('bbc-plus-ram', '128') === '128' ? BBC_PLUS_128_SWR : 0);
@@ -216,6 +259,11 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       failId: 'bbc-dfs',
       apply: (data) => this.loadSidewaysRom(this.discSocket, data),
     })];
+  }
+
+  /** The disc interface chosen; the Master has its own, whatever that says. */
+  private diskSystemFrom(view: SettingsView): BbcDiskSystem {
+    return this.memory.master ? '1770' : view.get<BbcDiskSystem>('bbc-disk-system', '1770');
   }
 
   /** Fit or remove a disc interface. The ROM is loaded at build time, so a
@@ -246,7 +294,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.psg.antialias = view.get<Sn76489AntialiasMode>('ay-antialias', 'bandlimited');
     this.psg.setStereoMode(view.get<Sn76489StereoMode>('sn-stereo', 'MONO'));
     this.video.paletteMode = view.get<'pal' | 'measured'>('bbc-color-map', 'pal');
-    this.diskSystem = view.get<BbcDiskSystem>('bbc-disk-system', '1770');
+    this.diskSystem = this.diskSystemFrom(view);
     // A scale change while paused has no frame to pick it up.
     if (this.syncLayoutToScale()) this.video.render(this);
   }
@@ -287,9 +335,23 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.sysVia.setCA2(true);
   }
 
+  protected override bootHoldFrames(): number {
+    return this.memory.master ? MASTER_BOOT_SHIFT_FRAMES : super.bootHoldFrames();
+  }
+
+  /** The disc in drive 0 says which of the Master's filing systems it needs, and
+   *  its user would hold that one's key with BREAK. */
+  protected override bootFilingSystemKey(): readonly [number, number] | null {
+    if (!this.memory.master) return null;
+    const image = this.fdc1770.getDiskImage(0);
+    const fs = image ? acornFilingSystem(image) : null;
+    return fs === 'adfs' ? ADFS_KEY : fs === 'dfs' ? DFS_KEY : null;
+  }
+
   protected resetHardware(): void {
     this.resetShared();
     this.memory.reset();
+    this.clock?.reset();
     this.crtc.reset();
     this.video.reset();
     this.fdc1770.reset();
@@ -371,13 +433,15 @@ export class BbcMachine extends AcornMachineBase implements Machine {
    *  bus, hold the CPU until that clock catches up (see `bus-timing.ts`),
    *  counting the extra cycles in `busExtra`. The access falls on a cycle of
    *  the instruction worked out from its opcode; a read-modify-write also
-   *  writes the old value back first, and that is a second access to the
-   *  device. */
+   *  writes the old value back first (or, on the Master's 65C12, reads it
+   *  again), and that is a second access to the device. */
   private holdForHardware(addr: number, write: boolean): void {
     const pc = this.insnPc;
     const op = this.peekOpcode(pc);
-    if (!onSlowBus(addr)) {
-      if (write && op >= 0 && hasDummyWrite(op)) this.memory.writeByte(addr, this.lastRead);
+    const { isa } = this;
+    const dummyAccess = write && op >= 0 && hasDummyAccess(op, isa);
+    if (!onSlowBus(addr, this.memory.master)) {
+      if (dummyAccess) this.repeatAccess(addr);
       return;
     }
     if (op < 0) {
@@ -388,14 +452,20 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     }
     const peek = (a: number): number => this.memory.readByte(a);
     const start = this.cpu.tStates;
-    if (write && hasDummyWrite(op)) {
-      const dummy = start + instructionCycles(op) - 2 + this.busExtra;
+    if (dummyAccess) {
+      const dummy = start + instructionCycles(op, isa) - 2 + this.busExtra;
       this.busExtra += stretchAt(dummy);
-      // The chip sees the unmodified byte, then the new one.
-      this.memory.writeByte(addr, this.lastRead);
+      this.repeatAccess(addr);
     }
-    const at = start + instructionCycle(op, pc, addr, write, peek) - 1 + this.busExtra;
+    const at = start + instructionCycle(op, pc, addr, write, peek, isa) - 1 + this.busExtra;
     this.busExtra += stretchAt(at);
+  }
+
+  /** The access a read-modify-write makes between its read and its write: the
+   *  chip sees the unmodified byte and then the new one, or is read twice. */
+  private repeatAccess(addr: number): void {
+    if (this.cpu.cmos) this.memory.readByte(addr);
+    else this.memory.writeByte(addr, this.lastRead);
   }
 
   /** Run the CPU for one instruction (or interrupt entry), holding it for
@@ -428,7 +498,8 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.cassette.step(elapsed, now);
     this.updateSerialInputs();
     this.acia.tick(now);
-    this.cpu.setIRQ(this.sysVia.irq || (this.hasUserPort && this.userVia.irq) || this.acia.irq);
+    this.cpu.setIRQ(this.sysVia.irq || (this.hasUserPort && this.userVia.irq) || this.acia.irq
+      || (this.memory.acccon & ACCCON_IRR) !== 0);
   }
 
   // ── Beam ───────────────────────────────────────────────────────────────
@@ -461,7 +532,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     const pc = this.insnPc;
     // `busExtra` holds the cycles earlier accesses of the instruction, and this
     // one if it is on the 1 MHz bus, have been held for.
-    const t = accessTime(this.cpu.tStates, this.peekOpcode(pc), pc, addr, true, false) + this.busExtra;
+    const t = accessTime(this.cpu.tStates, this.peekOpcode(pc), pc, addr, true, this.isa) + this.busExtra;
     const lineStart = this.frameStartT + (this.fLine * BBC_TSTATES_PER_FRAME) / LINES_PER_FRAME;
     // A character a cycle in the 2MHz modes, every other cycle in the 1MHz ones.
     const perChar = (this.videoUlaControl & 0x10) !== 0 ? 1 : 2;
@@ -473,6 +544,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     // A frame a stop left part-way carries on from the line it was in.
     if (!this.openFrame(BBC_TSTATES_PER_FRAME)) {
       this.activity.psgWrites = 0;
+      this.syncClock();
       this.crtc.beginFrame();
       this.fLine = 0;
       this.frameVideo = this.chosenVideo();
@@ -529,10 +601,11 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   }
 
   ramExportBytes(): { data: Uint8Array; filename: string } {
-    // The low RAM, the B+'s second 32K, then any sideways RAM in bank order.
-    const { ram, aux, roms, ramBanks, plus } = this.memory;
+    // The low RAM, the second 32K of a B+ or a Master, then any sideways RAM in
+    // bank order.
+    const { ram, aux, roms, ramBanks } = this.memory;
     const parts = [ram.subarray(0, bbcRamSize(this.model)), aux];
-    if (plus) parts.push(...roms.filter((_, n) => (ramBanks >> n) & 1));
+    if (aux.length > 0) parts.push(...roms.filter((_, n) => (ramBanks >> n) & 1));
     const data = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
     let at = 0;
     for (const p of parts) { data.set(p, at); at += p.length; }
@@ -541,7 +614,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
 
   /** Execution trace: BaseMachine's startTrace/stopTrace drive it and
    *  beforeInsn feeds it (debug/m6502/trace.ts). */
-  protected override tracer = new M6502Trace(this, { io: [[0xFC00, 0xFEFF]], ioLabel: (addr) => bbcIoLabel(addr, this.memory.plus) });
+  protected override tracer = new M6502Trace(this, { io: [[0xFC00, 0xFEFF]], ioLabel: (addr) => bbcIoLabel(addr, bbcBoard(this.model)) });
 
   /** True while the Video ULA is in teletext (Mode 7). */
   private isMode7(): boolean { return (this.videoUlaControl & 0x02) !== 0; }
@@ -582,7 +655,9 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       rows: this.crtc.regs[6],
       bpp: bitmapMode(this.video.screenMode(this)).bpp,
       wrapSubtract: wrapSubtract(this.ic32.c0, this.ic32.c1),
-      font: this.memory.osRom.subarray(0, BBC_FONT_BYTES),
+      font: this.memory.master
+        ? this.memory.roms[MASTER_FONT_BANK].subarray(MASTER_FONT, MASTER_FONT + BBC_FONT_BYTES)
+        : this.memory.osRom.subarray(0, BBC_FONT_BYTES),
       logicalToPhysical: this.palette,
       palette: this.video.activePalette(),
     };
@@ -609,6 +684,91 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       stride: this.crtc.regs[1],
       palette: this.video.activePalette(),
     });
+  }
+
+  // ── The Master's battery ───────────────────────────────────────────────
+  //
+  // The clock chip's RAM holds what `*CONFIGURE` sets, and the host keeps it.
+  // The time is kept as the host's own local time with whatever the user has set
+  // it apart by, so summer time comes and goes with the host's.
+
+  /** Injectable for tests: the host's local time, in milliseconds. */
+  hostTime: () => number = () => { const now = new Date(); return now.getTime() - now.getTimezoneOffset() * 60_000; };
+  /** The host time the clock was last wound on to. */
+  private lastHostTime = 0;
+  /** The configuration the host holds; null until it has been asked for one. */
+  private savedConfiguration: Uint8Array | null = null;
+  private configurationFrames = 0;
+
+  private get batteryKey(): string { return `${this.model}-cmos`; }
+
+  async restorePersisted(): Promise<void> {
+    const { clock, host } = this;
+    if (!clock || !host?.restoreMedia) return;
+    try {
+      const saved = await host.restoreMedia(this.batteryKey);
+      if (saved) {
+        const r = new StateReader(saved.data);
+        this.lastHostTime = r.f64();
+        clock.chip.loadState(r);
+        this.syncClock();
+      }
+    } catch { /* unreadable storage: as it left the factory */ }
+    this.savedConfiguration = clock.ram.slice();
+  }
+
+  /** Hand the clock and the configuration to the host, if the configuration has
+   *  changed or `force` says to anyway. */
+  private keepConfiguration(force: boolean): void {
+    const { clock, host, savedConfiguration: saved } = this;
+    if (!clock || !host || !saved) return;
+    if (!force && clock.ram.every((byte, n) => byte === saved[n])) return;
+    const w = new StateWriter();
+    w.f64(this.lastHostTime);
+    clock.chip.saveState(w);
+    host.persistMedia(this.batteryKey, w.finish(), 'configuration');
+    this.savedConfiguration = clock.ram.slice();
+  }
+
+  /** Put the Master's configuration back to what it was sold with. It takes
+   *  effect at the next reset, as `*CONFIGURE` does. */
+  restoreConfiguration(): void {
+    this.clock?.restoreConfiguration();
+    this.keepConfiguration(true);
+    this.setStatus('Configuration restored; it takes effect at the next reset');
+  }
+
+  private setClockToHostTime(): void {
+    this.lastHostTime = this.hostTime();
+    const now = new Date(this.lastHostTime);
+    this.clock?.setTime({
+      year: now.getUTCFullYear(), month: now.getUTCMonth() + 1, day: now.getUTCDate(),
+      weekday: now.getUTCDay(), hour: now.getUTCHours(), min: now.getUTCMinutes(), sec: now.getUTCSeconds(),
+    });
+  }
+
+  /** Let the clock catch up with real time, not emulated time: turbo does not
+   *  make it race. */
+  private syncClock(): void {
+    if (!this.clock) return;
+    const now = this.hostTime();
+    const seconds = (now - this.lastHostTime) / 1000;
+    this.lastHostTime = now;
+    if (seconds > 0) this.clock.chip.advance(Math.min(seconds, CLOCK_CATCH_UP_LIMIT));
+    if (++this.configurationFrames >= CONFIGURATION_CHECK_FRAMES) {
+      this.configurationFrames = 0;
+      this.keepConfiguration(false);
+    }
+  }
+
+  override stop(): void {
+    this.keepConfiguration(true);
+    super.stop();
+  }
+
+  override destroy(): void {
+    this.keepConfiguration(true);
+    super.destroy();
   }
 
   // ── Snapshots (.bbcstate; see shared/native-state.ts for the container) ──
@@ -673,6 +833,14 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       w.section('PLUS', () => {
         w.raw(this.memory.aux);
         w.bool(this.memory.pagedRamOn); w.bool(this.memory.shadowOn);
+      });
+    }
+    const { clock } = this;
+    if (clock) {
+      w.section('MAST', () => {
+        w.raw(this.memory.aux);
+        w.bool(this.memory.pagedRamOn); w.u8(this.memory.acccon);
+        clock.saveState(w);
       });
     }
     w.section('CRTC', () => this.crtc.saveState(w));
@@ -746,6 +914,12 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       s.rawInto(this.memory.aux);
       this.memory.pagedRamOn = s.bool(); this.memory.setShadow(s.bool());
     }
+    if (this.clock) {
+      const s = r.section('MAST');
+      s.rawInto(this.memory.aux);
+      this.memory.pagedRamOn = s.bool(); this.memory.setAcccon(s.u8());
+      this.clock.loadState(s);
+    }
     this.crtc.loadState(r.section('CRTC'));
     this.sysVia.loadState(r.section('SVIA'));
     this.userVia.loadState(r.section('UVIA'));
@@ -774,14 +948,22 @@ export class BbcMachine extends AcornMachineBase implements Machine {
 }
 
 /** Portio-trace names for the BBC Micro's FRED, JIM and SHEILA pages. */
-function bbcIoLabel(addr: number, plus: boolean): string {
+function bbcIoLabel(addr: number, board: BbcBoard): string {
   if (addr < 0xFD00) return 'FRED';
   if (addr < 0xFE00) return 'JIM';
   const o = addr & 0xFF;
   if (o < 0x08) return 'CRTC';
   if (o < 0x10) return 'ACIA';
+  if (board === 'master') {
+    if (o < 0x18) return 'SERULA';
+    if (o < 0x20) return 'ADC';
+    if (o < 0x24) return 'VIDULA';
+    if (o < 0x30) return 'FDC';
+    if (o < 0x40) return ['ROMSEL', 'ACCCON', 'ECONET', 'ECONET'][(o - 0x30) >> 2];
+    if (o >= 0x80 && o < 0xE0) return o >= 0xA0 && o < 0xC0 ? 'ECONET' : 'SHEILA';
+  }
   if (o < 0x20) return 'SERULA';
   if (o < 0x30) return 'VIDULA';
-  if (o < 0x40) return plus && (o & 4) !== 0 ? 'SHADOW' : 'ROMSEL';
+  if (o < 0x40) return board === 'plus' && (o & 4) !== 0 ? 'SHADOW' : 'ROMSEL';
   return ['SYSVIA', 'USRVIA', 'FDC', 'ECONET', 'ADC', 'TUBE'][(o - 0x40) >> 5];
 }

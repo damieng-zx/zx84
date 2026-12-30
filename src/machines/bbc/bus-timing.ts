@@ -7,8 +7,10 @@
  * serial processor (&FE00-&FE1F), the two VIAs (&FE40-&FE7F) and the ADC
  * (&FEC0-&FEDF). The video processor, the ROM select latch, the disc controller,
  * Econet and the Tube run at the full 2 MHz (Acorn's Service Manual, October
- * 1985: section 1, 3.1 for the Models A and B; section 2, 5.2 for the B+). For
- * the slow ones the machine's clock logic stretches the
+ * 1985: section 1, 3.1 for the Models A and B; section 2, 5.2 for the B+). The
+ * Master is the same but for its ADC, which is at &FE18 (its own Service Manual,
+ * 5.3 and 5.4, puts the Tube and Econet at 2 MHz and the VIA at 1 MHz). For the
+ * slow ones the machine's clock logic stretches the
  * 2 MHz cycle that addresses them until it can be synchronised with the 1 MHz
  * clock (Advanced User Guide, "The 1 MHz bus"): an access that begins on a
  * cycle in phase with the 1 MHz clock takes one extra 2 MHz cycle, one that
@@ -20,7 +22,10 @@
  * with the 1 MHz clock, and both counts advance together.
  */
 
-import { accessCycle, baseCycles, isReadModifyWrite } from '@/debug/m6502/bus-cycles.ts';
+import {
+  accessTime, baseCycles, isReadModifyWrite, paysPageCross,
+} from '@/debug/m6502/bus-cycles.ts';
+import type { M6502Isa } from '@/debug/m6502/disasm.ts';
 
 /** Whether `addr` is in the hardware pages, slow or not. */
 export function inHardware(addr: number): boolean {
@@ -30,22 +35,16 @@ export function inHardware(addr: number): boolean {
 /** Which of SHEILA's eight 32-byte blocks are 1 MHz devices: &FE00, &FE40,
  *  &FE60 and &FEC0. */
 const SLOW_BLOCKS = 0b0100_1101;
+/** The Master's: nothing is at &FEC0. */
+const MASTER_SLOW_BLOCKS = 0b0000_1101;
 
 /** Whether an address in the hardware pages is on the 1 MHz bus. */
-export function onSlowBus(addr: number): boolean {
-  return addr < 0xFE00 || ((SLOW_BLOCKS >> ((addr >> 5) & 7)) & 1) !== 0;
+export function onSlowBus(addr: number, master: boolean): boolean {
+  return addr < 0xFE00 || (((master ? MASTER_SLOW_BLOCKS : SLOW_BLOCKS) >> ((addr >> 5) & 7)) & 1) !== 0;
 }
 
-/** Opcodes that read memory through an indexed address and so pay a cycle
- *  before the read when the index carries into the high byte: abs,X; abs,Y;
- *  (zp),Y. (The undocumented NOPs that only compute the address make no access
- *  and are left out.) */
-const INDEXED_READ = new Uint8Array(256);
-for (const op of [
-  0x11, 0x31, 0x51, 0x71, 0xB1, 0xD1, 0xF1, 0xB3,                       // (zp),Y
-  0x19, 0x39, 0x59, 0x79, 0xB9, 0xD9, 0xF9, 0xBE, 0xBF, 0xBB,           // abs,Y
-  0x1D, 0x3D, 0x5D, 0x7D, 0xBD, 0xDD, 0xFD, 0xBC,                       // abs,X
-]) INDEXED_READ[op] = 1;
+/** Opcodes that find their address through (zp),Y; the other indexed ones have
+ *  it in their operand. */
 const INDIRECT_Y = new Set([0x11, 0x31, 0x51, 0x71, 0xB1, 0xD1, 0xF1, 0xB3]);
 
 /**
@@ -54,13 +53,10 @@ const INDIRECT_Y = new Set([0x11, 0x31, 0x51, 0x71, 0xB1, 0xD1, 0xF1, 0xB3]);
  * effects, to see whether an indexed read carried into the next page.
  */
 export function instructionCycle(
-  opcode: number, pc: number, addr: number, write: boolean, peek: (a: number) => number,
+  opcode: number, pc: number, addr: number, write: boolean, peek: (a: number) => number, isa: M6502Isa,
 ): number {
-  const cycles = baseCycles(opcode, false);
-  const c = accessCycle(opcode, pc, addr, write, cycles);
-  if (write || INDEXED_READ[opcode] === 0) return c;
-  // A data read (not the opcode or operand fetch) that crossed a page.
-  if (((addr - pc) & 0xFFFF) < 3) return c;
+  // Only a data access can have crossed a page, not the opcode or operand fetch.
+  if (!paysPageCross(opcode, isa) || ((addr - pc) & 0xFFFF) < 3) return accessTime(1, opcode, pc, addr, write, isa);
   let base: number;
   if (INDIRECT_Y.has(opcode)) {
     const z = peek((pc + 1) & 0xFFFF);
@@ -68,7 +64,7 @@ export function instructionCycle(
   } else {
     base = peek((pc + 1) & 0xFFFF) | (peek((pc + 2) & 0xFFFF) << 8);
   }
-  return ((base ^ addr) & 0xFF00) !== 0 ? c + 1 : c;
+  return accessTime(1, opcode, pc, addr, write, isa, ((base ^ addr) & 0xFF00) !== 0);
 }
 
 /** Extra 2 MHz cycles an access that begins on cycle `at` is held for. */
@@ -76,13 +72,14 @@ export function stretchAt(at: number): number {
   return (at & 1) === 0 ? 1 : 2;
 }
 
-/** The final write of a read-modify-write is preceded by the 6502's write of
- *  the unmodified value back, a second access to the same address. */
-export function hasDummyWrite(opcode: number): boolean {
-  return isReadModifyWrite(opcode);
+/** The final write of a read-modify-write is preceded by another access to the
+ *  same address: the 6502 writes the unmodified value back, and the 65C12 reads
+ *  it a second time. */
+export function hasDummyAccess(opcode: number, isa: M6502Isa): boolean {
+  return isReadModifyWrite(opcode, isa);
 }
 
 /** Total base cycles of the instruction (before any stretch). */
-export function instructionCycles(opcode: number): number {
-  return baseCycles(opcode, false);
+export function instructionCycles(opcode: number, isa: M6502Isa): number {
+  return baseCycles(opcode, isa);
 }

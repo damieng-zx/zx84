@@ -1,7 +1,7 @@
 import type { SidewaysRomSlot } from '@/machines/machine.ts';
 import { AcornRomService } from '@/machines/shared/acorn/rom-service.ts';
 import type { BbcMachine } from '../bbc-machine.ts';
-import { BBC_ROM_SIZE } from '../models.ts';
+import { BBC_MASTER_FIRST_ROM, BBC_MASTER_ROMS, BBC_ROM_SIZE } from '../models.ts';
 
 /** The sixteenth sideways socket holds the language ROM (BASIC). */
 const BASIC_SOCKET = 15;
@@ -17,6 +17,7 @@ export class BbcRomService extends AcornRomService<BbcMachine> {
    *  stored (the shell marks those overridden). The two default ROMs are
    *  listed first so they aren't buried among the empty sockets. */
   get sidewaysSlots(): readonly SidewaysRomSlot[] {
+    if (this.machine.memory.master) return this.masterSlots();
     const disc = this.discLabel();
     const { discSocket, memory } = this.machine;
     // Disc-interface ROM (when fitted) then the language ROM, then the rest
@@ -40,6 +41,19 @@ export class BbcRomService extends AcornRomService<BbcMachine> {
       }
       return { index, title: `ROM socket ${index}`, label: '', size: 0, overridden: false };
     });
+  }
+
+  /** The Master's banks: its own ROMs, the spare socket (8), the sideways RAM
+   *  and the two cartridge slots (0 to 3). */
+  private masterSlots(): SidewaysRomSlot[] {
+    const slot = (index: number, title: string, label: string): SidewaysRomSlot =>
+      ({ index, title, label, size: label ? BBC_ROM_SIZE : 0, overridden: false });
+    return [
+      ...BBC_MASTER_ROMS.map((name, n) => slot(BBC_MASTER_FIRST_ROM + n, `${name} (bank ${BBC_MASTER_FIRST_ROM + n})`, name)),
+      slot(8, 'ROM socket 8', ''),
+      ...[7, 6, 5, 4].map(n => slot(n, `Sideways RAM ${n}`, 'RAM')),
+      ...[0, 1, 2, 3].map(n => slot(n, `Cartridge bank ${n}`, '')),
+    ];
   }
 
   installSidewaysRom(index: number, data: Uint8Array): void {

@@ -10,7 +10,8 @@
 import type { AcornDiscController } from '@/machines/shared/acorn/disc-controller.ts';
 
 export interface BbcDiscController extends AcornDiscController {
-  /** Read a register in the floppy window (0xFE80-0xFE87). */
+  /** Read a register in the floppy window (0xFE80-0xFE87; 0xFE24-0xFE2F on the
+   *  Master). */
   read(addr: number): number;
   /** Write a register in the floppy window. */
   write(addr: number, val: number): void;

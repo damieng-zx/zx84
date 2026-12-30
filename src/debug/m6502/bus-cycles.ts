@@ -78,8 +78,14 @@ export function instructionLength(opcode: number): number {
 }
 
 /** Whether the opcode reads a memory byte, modifies it and writes it back. */
-export function isReadModifyWrite(opcode: number): boolean {
-  return RMW[opcode & 0xFF] === 1;
+export function isReadModifyWrite(opcode: number, isa: M6502Isa = false): boolean {
+  return (isa === false ? RMW : tables(isa).rmw)[opcode & 0xFF] === 1;
+}
+
+/** Whether the opcode takes a cycle more when its indexed address crosses a
+ *  page. */
+export function paysPageCross(opcode: number, isa: M6502Isa): boolean {
+  return tables(isa).crossing[opcode & 0xFF] === 1;
 }
 
 /**

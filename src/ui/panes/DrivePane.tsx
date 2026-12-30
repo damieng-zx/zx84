@@ -542,7 +542,10 @@ export function DrivePane() {
     if (model === '1571') return C64_D71_NEW_ITEMS;
     if (model === '1541' || model === '1541-II' || model === '1551') return C64_NEW_ITEMS;
     if (accepts.some(t => t.ext === '.ldf')) return LYNX_NEW_ITEMS;
-    if (accepts.some(t => t.ext === '.ssd')) return DFS_NEW_ITEMS;
+    // A BBC Master has both filing systems.
+    if (accepts.some(t => t.ext === '.ssd')) {
+      return accepts.some(t => t.ext === '.adl') ? [...DFS_NEW_ITEMS, ...ADFS_NEW_ITEMS] : DFS_NEW_ITEMS;
+    }
     const format = machine?.services.disks?.blankDiskFormat;
     if (format === 'vdk') return VDK_NEW_ITEMS;
     if (format === 'jvc') return COCO_NEW_ITEMS;
