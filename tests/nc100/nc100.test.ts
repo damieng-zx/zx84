@@ -209,6 +209,23 @@ describe('NC100 interrupts', () => {
     out(m, 0xC1, 0x01);                                // command: TxEN
     expect(m.asic.irqLine).toBe(true);
   });
+
+  // The terminal's handler does nothing for this source but write FDh to port 90h.
+  // If the pin alone held the line down, the program would never run again.
+  it('clears the Tx-ready source by a write to port 90h, until the transmitter is next ready', () => {
+    const m = build();
+    out(m, 0x60, 0x02);
+    out(m, 0xC1, 0x4E);
+    out(m, 0xC1, 0x01);
+    expect(inp(m, 0x90) & 0x02).toBe(0);
+    out(m, 0x90, 0xFD);
+    expect(m.asic.irqLine).toBe(false);
+    expect(inp(m, 0x90) & 0x02).toBe(0x02);
+    out(m, 0xC0, 0x41);                                // a byte to send: the buffer fills
+    expect(m.asic.irqLine).toBe(false);
+    m.uart.tick(m.cpu.tStates + 2 * m.asic.uartBitCycles);   // and empties into the shifter
+    expect(m.asic.irqLine).toBe(true);
+  });
 });
 
 describe('NC100 keyboard', () => {

@@ -7,8 +7,10 @@
  *
  * Interrupt model. The sources feed one level-sensitive /INT line through a
  * mask (port 60h, 1 = enabled). The key-scan and printer-ACK sources are
- * latched here, as are the NC200's On/Off button and floppy controller; the UART
- * sources follow the USART's own RxRDY and TxRDY pins. Which bit is which depends
+ * latched here, as are the NC200's On/Off button and floppy controller. The
+ * USART's TxRDY pin is latched as it rises: the firmware enables that source,
+ * and its handler only clears the bit, though the pin stays up for as long as
+ * there is nothing to send. RxRDY is followed as it stands. Which bit is which depends
  * on the model (board.ts). The status register (90h) reports the active sources —
  * see {@link readStatus}. Writing 0 to a latched bit of 90h clears it, and on the
  * NC100 reading the last key byte (B9h) acknowledges key-scan too.
@@ -64,12 +66,14 @@ export class Nc100Asic {
   readonly printerOut: number[] = [];
 
   private latch = 0;
-  /** The latched interrupt sources; the UART ones are levels. */
+  /** The USART's TxRDY pin when last looked at. */
+  private txReady = false;
+  /** The latched interrupt sources; the USART's receiver is a level. */
   private readonly latched: number;
 
   constructor(private readonly uart: I8251, private readonly board: NcBoard = ncBoard('nc100')) {
     const { irq } = board;
-    this.latched = irq.keyScan | irq.parallelAck | irq.power | irq.fdc;
+    this.latched = irq.uartTx | irq.keyScan | irq.parallelAck | irq.power | irq.fdc;
     this.cardWait = this.waitReset;
   }
 
@@ -84,6 +88,7 @@ export class Nc100Asic {
     this.uart.rxBitCycles = this.uart.txBitCycles = this.uartBitCycles;
     this.parallelData = 0;
     this.latch = 0;
+    this.txReady = false;
     this.poweredOff = false;
     this.powerPort = POWER_ON;
     this.fdcIrqAt = Infinity;
@@ -95,17 +100,27 @@ export class Nc100Asic {
 
   /** Sources active right now, as set bits. */
   get active(): number {
-    const { irq } = this.board;
-    return this.latch
-      | (this.uart.rxRdyPin ? irq.uartRx : 0)
-      | (this.uart.txRdyPin ? irq.uartTx : 0);
+    return this.latch | (this.uart.rxRdyPin ? this.board.irq.uartRx : 0);
+  }
+
+  /** Latch the transmitter becoming ready. */
+  private watchTx(): void {
+    const ready = this.uart.txRdyPin;
+    if (ready && !this.txReady) this.latch |= this.board.irq.uartTx;
+    this.txReady = ready;
   }
 
   /** The /INT line: any enabled source active. */
-  get irqLine(): boolean { return (this.active & this.irqMask) !== 0; }
+  get irqLine(): boolean {
+    this.watchTx();
+    return (this.active & this.irqMask) !== 0;
+  }
 
   /** Port 90h read: an active source reads 0. */
-  readStatus(): number { return ~this.active & this.board.statusMask; }
+  readStatus(): number {
+    this.watchTx();
+    return ~this.active & this.board.statusMask;
+  }
 
   /** Port 90h write: writing 0 to a latched source's bit clears it. */
   writeStatus(value: number): void { this.latch &= value | ~this.latched; }
@@ -227,6 +242,7 @@ export class Nc100Asic {
   loadState(r: StateReader): void {
     this.displayPort = r.u8(); this.irqMask = r.u8(); this.cardWait = r.u8(); this.control = r.u8();
     this.parallelData = r.u8(); this.latch = r.u8(); this.poweredOff = r.bool();
+    this.txReady = true;                               // if the pin is up, the latch already says so
     this.nextScanT = r.f64();
     this.lithiumLow = r.bool(); this.alkalineLow = r.bool(); this.cardBatteryLow = r.bool();
     for (const t of [this.beeper.a, this.beeper.b]) t.loadState(r);
