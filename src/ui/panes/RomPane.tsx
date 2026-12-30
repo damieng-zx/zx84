@@ -5,7 +5,7 @@ import {
   setSidewaysRom, resetSidewaysRom,
 } from '@/shell/rom.ts';
 import { cartridgeExtensions, loadFile, ejectCartridge } from '@/shell/media.ts';
-import { romSlots, sidewaysRomSlots, cartridgeName } from '@/state/machine-state.ts';
+import { romSlots, sidewaysRomSlots, cartridgeName, defaultCartridgeName } from '@/state/machine-state.ts';
 import { machineCaps } from '@/state/machine-caps.ts';
 import type { RomPage } from '@/managers/rom-manager.ts';
 import { openFile } from '@/ui/file-picker.ts';
@@ -176,7 +176,7 @@ export function RomPane(): JSX.Element {
           <Slot
             label="Cartridge"
             text={cartridgeName()}
-            placeholder="No cartridge"
+            placeholder={defaultCartridgeName() || 'No cartridge'}
             ejectable={!!cartridgeName()}
             ejectTitle="Eject cartridge"
             onLoad={insertCartridge}

@@ -20,6 +20,8 @@ import type { Shot } from './machine-images.ts';
 const BASE = process.env.ZX84_DEV_URL ?? 'http://localhost:5199';
 /** Output width in CSS pixels; the face is scaled to fill it. */
 const TARGET_WIDTH = 860;
+/** Tallest output; an upright face, such as a controller's keypad, is narrower. */
+const MAX_HEIGHT = 660;
 
 /**
  * Strip the app down to the keyboard: no sidebars, screen or status bar, no
@@ -113,7 +115,7 @@ export async function captureKeyboards(shots: readonly Shot[], outDir: string): 
 
           // Pass 2: a viewport exactly the face's size at the chosen scale, and
           // the face pinned to that scale rather than to the pane's fit.
-          const scalePx = TARGET_WIDTH / design.width;
+          const scalePx = Math.min(TARGET_WIDTH / design.width, MAX_HEIGHT / design.height);
           const width = Math.ceil(design.width * scalePx);
           const height = Math.ceil(design.height * scalePx);
           await page.setViewport(width, height, 1);
@@ -123,8 +125,8 @@ export async function captureKeyboards(shots: readonly Shot[], outDir: string): 
 
           const box = await page.rect('#keyboard-panel');
           if (!box || box.width < 10) throw new Error('no keyboard pane box');
-          // Capture at 1:1 — the viewport was already sized to TARGET_WIDTH, so
-          // the file is exactly that wide and a docs column never has to
+          // Capture at 1:1 — the viewport was already sized to TARGET_WIDTH (or
+          // less), so a docs column never has to
           // downscale it (resampling is what blurs the key legends).
           const png = await page.capture({
             x: Math.floor(box.x), y: Math.floor(box.y),

@@ -29,7 +29,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100' | 'pet' | 'atari2600' | 'apple3' | 'videopac';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100' | 'pet' | 'atari2600' | 'apple3' | 'videopac' | 'osborne' | 'mz80' | 'colecovision' | 'ti99';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -299,7 +299,7 @@ export interface Machine {
 
 /** CPU families the debug layer can host. Extended when a new family arrives
  *  (the first 6502 machine adds 'm6502' panels/disassembler — §3.7). */
-export type CpuFamily = 'z80' | 'm6502' | 'm6809' | 'mcs48';
+export type CpuFamily = 'z80' | 'm6502' | 'm6809' | 'mcs48' | 'tms9900';
 
 /**
  * Static, construction-free metadata for one model of one machine. Everything
@@ -895,6 +895,9 @@ export interface MountResult {
   readonly target?: MediaTargetId;
   /** Allow Load and drop to reset and arm the disk boot keys for this mount. */
   readonly bootOnOpen?: boolean;
+  /** The disk starts only when the machine is next reset: there is no command
+   *  to type and nothing has started it. The shell adds a tip saying so. */
+  readonly startsOnReset?: boolean;
   /** Human status line ("Disk A: loaded: game.dsk" / error text). */
   readonly message: string;
   /** Set when the mount triggered a host.requestModel() rebuild (e.g. a 128K
@@ -908,6 +911,10 @@ export interface MountResult {
   /** Set when the mount power-cycled the machine to run what was loaded: the
    *  shell sets it going, also when it was paused. */
   readonly restarted?: boolean;
+  /** What the cartridge slot now holds, when that is more or other than the file
+   *  mounted (a TI-99/4A cartridge put together from several): the shell shows
+   *  this name, and keeps these bytes to give back to `CartridgeSlot.insert`. */
+  readonly cartridge?: { readonly data: Uint8Array; readonly name: string };
   /** Set when the mount took the user's cartridge out, so that it could not
    *  take the boot: the shell empties the slot in the pane and in persistence. */
   readonly cartridgeEjected?: boolean;
@@ -1170,9 +1177,23 @@ export interface SidewaysRomSlot {
   readonly overridden: boolean;
 }
 
+/** A cartridge the machine wants in its slot while the user has none in it. */
+export interface BootCartridgeRequest {
+  /** What it is called, for status messages. */
+  readonly label: string;
+  /** ROM-host name or URL. */
+  readonly source: string;
+  /** Turn what was fetched into the bytes `CartridgeSlot.insert` takes. Throws
+   *  when it is not the cartridge, so that nothing else is ever kept. */
+  unpack(data: Uint8Array): Promise<Uint8Array>;
+}
+
 export interface CartridgeSlot {
   /** Mounted cartridge name, '' when empty. */
   readonly name: string;
+  /** What the default cartridge in the slot is called, '' when it is not in.
+   *  `name` stays '' for it, as the slot is the user's to fill. */
+  readonly defaultName?: string;
   insert(data: Uint8Array, name: string): void;
   eject(): void;
 }
@@ -1187,6 +1208,10 @@ export interface RomService {
   resetSystemRom(page?: number): Promise<void>;
   /** The machine's cartridge slot (MSX slot, ZX Interface 2), or null. */
   readonly cartridge: CartridgeSlot | null;
+  /** The cartridge to fetch and fit in the slot while it is empty, or null when
+   *  the user's settings want none. For a machine that starts without it; one that
+   *  cannot names it in `MachineEntry.bootCartridgeSource`. */
+  readonly bootCartridge?: BootCartridgeRequest | null;
 
   /** Named auxiliary ROM sockets besides the system ROM (the BBC's sixteen
    *  sideways banks). Absent/empty on machines without any. */

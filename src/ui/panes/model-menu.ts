@@ -96,6 +96,8 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   atom: 'Acorn Atom',
   atmos: 'Oric Atmos',
   oric1: 'Oric-1',
+  colecovision: 'ColecoVision (NTSC)',
+  'colecovision-pal': 'ColecoVision (PAL)',
   pet2001: 'Commodore PET 2001',
   pet3032: 'Commodore PET 3032',
   pet4032: 'Commodore PET 4032',
@@ -104,14 +106,17 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   c16: 'Commodore 16',
   trs80m1: 'TRS-80 Model I',
   trs80m3: 'TRS-80 Model III',
+  osborne1: 'Osborne 1',
   dragon32: 'Dragon 32',
   dragon64: 'Dragon 64',
   coco2: 'TRS-80 Color Computer 2',
   coco2b: 'TRS-80 Color Computer 2B',
   coco3: 'Tandy Color Computer 3',
+  mz80k: 'Sharp MZ-80K',
   nc100: 'NC100 Notepad',
   nc150: 'NC150 Notepad',
   nc200: 'NC200 Notebook',
+  'ti99-4a': 'TI-99/4A',
 };
 
 /**
@@ -121,7 +126,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
  */
 const MAKERS = [
   'Acorn', 'Apple', 'Atari', 'Camputers', 'Commodore', 'Memotech', 'Oric',
-  'Sony', 'Timex', 'Toshiba',
+  'Sharp', 'Sony', 'Timex', 'Toshiba',
 ] as const;
 
 /** The menu's label for a model: `MODEL_LABELS` with the maker's own name
@@ -172,13 +177,14 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   ts2068: ['uk', 'us'],
   plus4: ['uk', 'us'],
   c16: ['uk', 'us'],
+  'ti99-4a': ['uk', 'us'],
 };
 
 /** Models whose locale variants are TV standards rather than languages. */
 const TV_STANDARD_MODELS: ReadonlySet<MachineModel> = new Set<MachineModel>([
   'atari400', 'atari800', 'atari600xl', 'atari800xl', 'atari1200xl',
   'atari65xe', 'atari130xe', 'atari800xe', 'c64', 'vic20', 'c128', 'ts2068', 'plus4', 'c16',
-  'dragon32', 'dragon64',
+  'dragon32', 'dragon64', 'ti99-4a',
 ]);
 const TV_STANDARD_LABELS: Partial<Record<MachineLocale, string>> = { uk: 'PAL', us: 'NTSC' };
 
@@ -299,6 +305,14 @@ export const MODEL_MENU: MenuItem[] = [
     ],
   },
   {
+    value: 'coleco',
+    label: 'Coleco',
+    children: [
+      modelEntry('colecovision'),
+      modelEntry('colecovision-pal'),
+    ],
+  },
+  {
     value: 'commodore',
     label: 'Commodore',
     children: [
@@ -337,6 +351,20 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('g7000'),
       modelEntry('odyssey2'),
       modelEntry('g7400'),
+    ],
+  },
+  {
+    value: 'osborne',
+    label: 'Osborne',
+    children: [
+      modelEntry('osborne1'),
+    ],
+  },
+  {
+    value: 'sharp',
+    label: 'Sharp',
+    children: [
+      modelEntry('mz80k'),
     ],
   },
   {
@@ -383,6 +411,13 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('coco2'),
       modelEntry('coco2b'),
       modelEntry('coco3'),
+    ],
+  },
+  {
+    value: 'texas-instruments',
+    label: 'Texas Instruments',
+    children: [
+      modelEntry('ti99-4a'),
     ],
   },
   {

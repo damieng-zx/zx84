@@ -53,8 +53,14 @@ export interface WD179xOptions {
   /** WD1770/1772: MOTOR ON; WD1793: NOT READY. 'head-load' is a 1793 whose
    *  READY input is wired to its own HLD (head load) output rather than to the
    *  drive, as on the Beta 128 interface: the chip reports READY whenever it
-   *  has the head loaded, whatever the drive holds. */
-  readonly statusBit7: 'motor-on' | 'not-ready' | 'head-load';
+   *  has the head loaded, whatever the drive holds. 'ready' is a 1793 whose
+   *  READY input is tied high, as in the Osborne 1: bit 7 always reads 0, even
+   *  with no disk in. */
+  readonly statusBit7: 'motor-on' | 'not-ready' | 'head-load' | 'ready';
+  /** Whether the index hole of the turning disk is at its sensor, for a host
+   *  that keeps the time. Without it the index pulse in the Type I status comes
+   *  round every few status reads, so its rate means nothing. */
+  readonly indexHole?: () => boolean;
   /** Sectors a WRITE TRACK command lays down before completing. */
   readonly formatSectorsPerTrack: number;
   /**
@@ -89,6 +95,14 @@ export interface WD179xOptions {
    * default) keeps the controller waiting for the CPU indefinitely.
    */
   readonly lostDataPolls?: number;
+  /**
+   * The same for a Read Sector, Read Address or Read Track whose bytes nobody
+   * collects, in looks since the last byte was taken. A real chip does not stop
+   * for LOST DATA here: the disc turns on, and the command ends with the sector.
+   * So this wants to be a sector's worth of polling, not a byte's. Unset keeps
+   * the controller waiting for the CPU indefinitely.
+   */
+  readonly unreadDataPolls?: number;
   /**
    * READ ADDRESS returns the ID field's real CRC bytes (CCITT over the address
    * mark and C, H, R, N). Off by default: the polled hosts here never looked
@@ -182,6 +196,18 @@ export interface Wd179xDebugState {
 /** Looks at the DRQ/INTRQ lines a running ID search lasts (see startSearch). */
 const SEARCH_LOOKS = 4;
 
+/** How the disk model records a sector's faults (uPD765A ST1 and ST2 bits). */
+const ST1_NO_MARK = 0x01;
+const ST1_CRC = 0x20;
+const ST2_NO_DATA_MARK = 0x01;
+const ST2_DATA_CRC = 0x20;
+
+/** The sector has an ID field but no data address mark after it. The FD179x
+ *  data sheet ends a read of one in RECORD NOT FOUND. */
+function noDataMark(sec: DskSector): boolean {
+  return (sec.st2 & ST2_NO_DATA_MARK) !== 0;
+}
+
 export class WD179x implements FloppyController {
   private readonly statusBit7Mode: WD179xOptions['statusBit7'];
   private formatSectorsPerTrack: number;
@@ -190,6 +216,7 @@ export class WD179x implements FloppyController {
   private readonly deferFirstDrq: boolean;
   private readonly onInterrupt?: (asserted: boolean) => void;
   private readonly lostDataPolls: number;
+  private readonly unreadDataPolls: number;
   private readonly addressCrc: boolean;
   private readonly deferWriteMark: boolean;
   private pendingWrite: DskSector | null = null;
@@ -199,12 +226,15 @@ export class WD179x implements FloppyController {
   private awaitingFirstByte = false;
   /** Polls seen since the write command's DRQ went up (see lostDataPolls). */
   private idlePolls = 0;
+  /** Polls seen since a read command's last byte was taken (see unreadDataPolls). */
+  private unreadPolls = 0;
 
   /** Change how many sectors a WRITE TRACK lays down (the disc format in use). */
   setFormatSectorsPerTrack(count: number): void { this.formatSectorsPerTrack = count; }
 
   constructor(options: WD179xOptions) {
     this.statusBit7Mode = options.statusBit7;
+    this.indexHole = options.indexHole;
     this.formatSectorsPerTrack = options.formatSectorsPerTrack;
     this.is1771 = options.variant === '1771';
     this.hasSideCompare = !this.is1771 && (options.sideCompare ?? options.statusBit7 !== 'motor-on');
@@ -214,6 +244,7 @@ export class WD179x implements FloppyController {
     this.tickHz = options.tickHz ?? 1_000_000;
     this.deferFirstDrq = options.deferFirstDrq ?? false;
     this.lostDataPolls = options.lostDataPolls ?? 0;
+    this.unreadDataPolls = options.unreadDataPolls ?? 0;
     this.addressCrc = options.addressCrc ?? false;
     this.deferWriteMark = options.deferWriteMark ?? false;
   }
@@ -236,6 +267,7 @@ export class WD179x implements FloppyController {
   /** True when the last command was Type I or Force Interrupt — i.e. status
    *  bit 1 means INDEX (not DRQ). Gates the synthesised index pulse. */
   private typeICmd = true;
+  private readonly indexHole: (() => boolean) | undefined;
   /** Advances on each status read to phase the synthesised index pulse. */
   private indexCounter = 0;
 
@@ -283,6 +315,7 @@ export class WD179x implements FloppyController {
       // timeout; motorOn models that window (every command sets it and it
       // lapses HEAD_LOAD_FRAMES after the last), so NOT READY is its inverse.
       case 'head-load': return this.motorOn ? 0 : ST_BIT7;
+      case 'ready': return 0;
       default:
         return this.disks[this.currentDrive] === null || !this.connected[this.currentDrive] ? ST_BIT7 : 0;
     }
@@ -400,6 +433,7 @@ export class WD179x implements FloppyController {
     // command that no longer exists.
     this.awaitingFirstByte = false;
     this.idlePolls = 0;
+    this.unreadPolls = 0;
     if (wasIrq) this.onInterrupt?.(false);
   }
 
@@ -475,6 +509,8 @@ export class WD179x implements FloppyController {
   }
 
   // ── Interrupt / data-request lines (read by the Beta system port) ─────
+  /** BUSY as it stands, without counting as a look at the chip (see lostDataPolls). */
+  get busy(): boolean { return (this.statusReg & ST_BUSY) !== 0; }
   /** INTRQ — asserted when a command has completed (BUSY clear). Our transfers
    *  finish synchronously, so "not BUSY" is the completion signal TR-DOS polls. */
   get intrq(): boolean { this.lookDuringSearch(); this.pollForLostData(); return (this.statusReg & ST_BUSY) === 0; }
@@ -635,7 +671,8 @@ export class WD179x implements FloppyController {
     if (this.typeICmd && (this.statusReg & ST_BUSY) === 0
         && this.motorOn && this.driveSelected && this.disks[this.currentDrive] !== null) {
       this.indexCounter = (this.indexCounter + 1) % INDEX_PERIOD;
-      if (this.indexCounter < INDEX_WIDTH) this.statusReg |= ST_INDEX;
+      const index = this.indexHole ? this.indexHole() : this.indexCounter < INDEX_WIDTH;
+      if (index) this.statusReg |= ST_INDEX;
       else this.statusReg &= ~ST_INDEX;
     }
     return this.statusReg;
@@ -669,6 +706,7 @@ export class WD179x implements FloppyController {
   /** Data register — streams sector bytes during a read. */
   readData(): number {
     if (this.buffer !== null && !this.writing) {
+      this.unreadPolls = 0;
       const v = this.buffer[this.bufPos++];
       this.dataReg = v;
       // The status register's DRQ bit follows the data-request line: it drops
@@ -718,6 +756,7 @@ export class WD179x implements FloppyController {
     // overwrite the in-flight one instead of being dropped.
     if ((this.statusReg & ST_BUSY) !== 0 && hi !== 0xD) return;
     this.pendingWrite = null;
+    this.unreadPolls = 0;
     this.motorOn = true;
     this.motorFrames = this.statusBit7Mode === 'motor-on' ? MOTOR_FRAMES : HEAD_LOAD_FRAMES;
     this.busyCountdown = 0; // drop any pending Type I BUSY pulse from a prior cmd
@@ -726,9 +765,11 @@ export class WD179x implements FloppyController {
     this.afterByte = 'none';
     this.setDataRequest(false);
     this.setCompletion(false);
-    // Type I (0x0-0x7) and Force Interrupt (0xD) leave the controller in Type I
-    // status, where bit 1 = INDEX. Everything else is Type II/III (bit 1 = DRQ).
-    this.typeICmd = hi <= 0x7 || hi === 0xD;
+    // Type I (0x0-0x7) leaves the controller in Type I status, where bit 1 =
+    // INDEX, and so does a Force Interrupt (0xD) to an idle chip. Everything else
+    // is Type II/III (bit 1 = DRQ). A Force Interrupt that stops a command leaves
+    // that command's status (see forceInterrupt).
+    if (hi !== 0xD) this.typeICmd = hi <= 0x7;
     this.searchCmd = -1;
     if ((hi >= 0x8 && hi <= 0xC) || hi === 0xE) {
       if (this.startSearch(cmd)) return;
@@ -863,6 +904,16 @@ export class WD179x implements FloppyController {
    *  DRQ/INTRQ lines). Enough looks without the first write byte arriving means
    *  the CPU missed the DRQ window: terminate with LOST DATA + INTRQ. */
   pollForLostData(): void {
+    if (this.unreadDataPolls > 0 && this.buffer !== null && !this.writing
+      && (this.statusReg & ST_BUSY) !== 0) {
+      if (++this.unreadPolls < this.unreadDataPolls) return;
+      this.unreadPolls = 0;
+      this.buffer = null;
+      this.multi = false;
+      this.statusReg = this.base() | this.recFlags | ST_LOSTDATA;
+      this.setCompletion(true);
+      return;
+    }
     if (!this.awaitingFirstByte || this.lostDataPolls <= 0) return;
     if (++this.idlePolls < this.lostDataPolls) return;
     this.awaitingFirstByte = false;
@@ -883,10 +934,11 @@ export class WD179x implements FloppyController {
     if (this.pulseBusy) {
       // A real controller is BUSY while it searches for a record that is not
       // there: hold BUSY for a few reads, as a Type I command does, so a host
-      // waiting for it to set (the 1581's DOS) is not left waiting forever.
+      // waiting for it to set (the 1581's DOS) is not left waiting forever. The
+      // error bits come up when the search ends.
       this.busyDoneStatus = done;
       this.busyCountdown = BUSY_PULSE_READS;
-      this.statusReg = done | ST_BUSY;
+      this.statusReg = this.base() | ST_BUSY;
     } else {
       this.statusReg = done;
     }
@@ -932,7 +984,7 @@ export class WD179x implements FloppyController {
     this.sideCompare = sideCompare;
     this.sideExpected = sideExpected;
     const sec = this.findSector(track, sideCompare, sideExpected);
-    if (!sec) { this.failCommand(ST_RNF); return; }
+    if (!sec || noDataMark(sec)) { this.failCommand(ST_RNF); return; }
     this.buffer = this.readCopy(sec);
     this.bufPos = 0;
     this.writing = false;
@@ -945,6 +997,11 @@ export class WD179x implements FloppyController {
   }
 
   private markWritten(sec: DskSector): void {
+    // The write lays down a new mark, data and CRC, so a data field that was
+    // missing or bad is good again. The ID field, and an error in it (ST1 DE
+    // without ST2 DD), stay as they were.
+    if (sec.st2 & ST2_DATA_CRC) { sec.st1 &= ~ST1_CRC; sec.st2 &= ~ST2_DATA_CRC; }
+    if (noDataMark(sec)) { sec.st1 &= ~ST1_NO_MARK; sec.st2 &= ~ST2_NO_DATA_MARK; }
     setSectorDam(sec, this.writeMark);
     sec.copies = undefined;
     this.dirty[this.currentDrive] = true;
@@ -987,12 +1044,7 @@ export class WD179x implements FloppyController {
         if (this.interruptDriven) this.scheduleByte('next');
         return;
       }
-      // Hardware keeps searching for R+1's ID field for up to a full disk
-      // revolution; failing to find it ends the command in RECORD NOT
-      // FOUND, not a silent stop.
-      this.buffer = null;
-      this.statusReg = this.base() | ST_RNF;
-      this.setCompletion(true);
+      this.endMulti();
       return;
     }
     this.buffer = null;
@@ -1011,11 +1063,7 @@ export class WD179x implements FloppyController {
         if (this.interruptDriven) this.scheduleByte('next');
         return;
       }
-      // As for a multi-sector read: the controller searches for R+1's ID
-      // field and, not finding it, ends the command in RECORD NOT FOUND.
-      this.buffer = null;
-      this.statusReg = this.base() | ST_RNF;
-      this.setCompletion(true);
+      this.endMulti();
       return;
     }
     this.buffer = null;
@@ -1023,11 +1071,26 @@ export class WD179x implements FloppyController {
     this.setCompletion(true);
   }
 
+  /**
+   * A multi-sector command has run out of sectors. The hardware searches for
+   * R+1's ID field for up to five revolutions, and failing to find it ends the
+   * command in RECORD NOT FOUND, not a silent stop. A host that counts the bytes
+   * sends Force Interrupt during that search, and the Osborne 1's ROM then
+   * checks the status for errors, so with `pulseBusy` the search is there to
+   * interrupt.
+   */
+  private endMulti(): void {
+    this.buffer = null;
+    if (this.pulseBusy && !this.interruptDriven) { this.failCommand(ST_RNF); return; }
+    this.statusReg = this.base() | ST_RNF;
+    this.setCompletion(true);
+  }
+
   /** Multi-sector continuation: bump R and load the next sector if present. */
   private advanceSector(writing: boolean): boolean {
     this.sectorReg = (this.sectorReg + 1) & 0xFF;
     const sec = this.curTrack ? this.findSector(this.curTrack, this.sideCompare, this.sideExpected) : null;
-    if (this.curTrack && sec) {
+    if (this.curTrack && sec && (writing || !noDataMark(sec))) {
       if (writing) {
         if (this.deferWriteMark) this.pendingWrite = sec;
         else this.markWritten(sec);
@@ -1200,18 +1263,27 @@ export class WD179x implements FloppyController {
 
   // ── Type IV: Force interrupt ──────────────────────────────────────────
   /** Force Interrupt. Bit 3 (I3) asks for an interrupt at once; with no
-   *  condition bits it ends the command without one. */
+   *  condition bits it ends the command without one. The FD179x data sheet: if a
+   *  command is under execution "the Busy status bit is reset, and the rest of
+   *  the status bits are unchanged"; only when there is none does the status turn
+   *  into a Type I command's. DRQ goes with the transfer it was asking for. */
   private forceInterrupt(cmd: number): void {
+    const running = (this.statusReg & ST_BUSY) !== 0;
     this.buffer = null;
     this.formatting = false;
     this.byteDelay = 0;
     this.afterByte = 'none';
     this.setDataRequest(false);
     this.setCompletion(false);
-    let s = this.base();
-    if (this.wired && this.headTrack[this.currentDrive] === 0) s |= ST_TRACK0;
-    if (this.protectLine) s |= ST_WRITEPROT;
-    this.statusReg = s; // BUSY cleared
+    if (running) {
+      this.statusReg &= ~(ST_BUSY | (this.typeICmd ? 0 : ST_DRQ));
+    } else {
+      this.typeICmd = true;
+      let s = this.base();
+      if (this.wired && this.headTrack[this.currentDrive] === 0) s |= ST_TRACK0;
+      if (this.protectLine) s |= ST_WRITEPROT;
+      this.statusReg = s;
+    }
     // D0 cancels the transfer silently. Only I3 requests an immediate edge.
     if (cmd & 0x08) {
       if (this.interruptDriven) this.scheduleCompletion();
@@ -1292,6 +1364,7 @@ export class WD179x implements FloppyController {
     this.busyCountdown = r.u8(); this.busyDoneStatus = r.u8();
     this.formatSectorsPerTrack = r.u8();
     this.awaitingFirstByte = r.bool(); this.idlePolls = r.u32();
+    this.unreadPolls = 0;   // not saved: the wait for an unread byte starts over
     this.formattedUnit = r.i32();
 
     const kind = r.u8();

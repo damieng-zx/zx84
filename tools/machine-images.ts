@@ -82,10 +82,14 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'commodore-vic-20', model: 'vic20', label: 'Commodore VIC-20' },
   { sheet: 'commodore-pet', model: 'pet8032', label: 'Commodore PET 8032' },
   { sheet: 'trs-80', model: 'trs80m1', label: 'TRS-80 Model I' },
+  { sheet: 'osborne-1', model: 'osborne1', label: 'Osborne 1' },
   { sheet: 'coco', model: 'coco2', label: 'Tandy Color Computer 2' },
+  { sheet: 'ti-99-4a', model: 'ti99-4a', label: 'TI-99/4A' },
   { sheet: 'commodore-plus-4', model: 'plus4', label: 'Commodore Plus/4' },
   { sheet: 'oric-atmos', model: 'atmos', label: 'Oric Atmos' },
   { sheet: 'philips-videopac', model: 'g7000', label: 'Philips Videopac G7000', cartridge: videopacSelectGame() },
+  { sheet: 'sharp-mz-80', model: 'mz80k', label: 'Sharp MZ-80K' },
+  { sheet: 'colecovision', model: 'colecovision', label: 'ColecoVision' },
 ];
 
 function shotsFor(args: readonly string[]): readonly Shot[] {

@@ -138,6 +138,12 @@ export const V9938_CYCLES_PER_LINE = 1368;
 /** How long HR stays set, from the end of the picture. */
 const HR_GRAPHIC = 312;
 const HR_TEXT = 404;
+/** How long FH stays up with line interrupts off: from the right border of the
+ *  matched line to the left border of the next. The data book's horizontal
+ *  timing table gives the right border, right erase, sync and left erase as
+ *  59 + 27 + 100 + 102 clocks, with an 87-clock right border in the text modes. */
+const FH_GRAPHIC = 288;
+const FH_TEXT = 316;
 
 /** The least time each command takes, in VDP clocks per byte or dot (indexed by
  *  the code in R46's high nibble) … SRCH has not been measured; it is charged
@@ -329,13 +335,11 @@ export class V9938 {
   writeControl(val: number): void {
     val &= 0xFF;
     if (!this.controlSecond) {
+      // Unlike the TMS9918A, the first byte goes no further than its latch.
+      // Games write registers from their interrupt handlers while an upload is
+      // running, and carry on uploading at the address they had set.
       this.controlFirst = val;
       this.controlSecond = true;
-      // Real hardware updates the address register's low byte on the first
-      // control write already, without waiting for the second byte — a data
-      // access sandwiched between the two writes (never sends a second byte)
-      // sees the new low byte combined with the previous high byte.
-      this.addressLatch = ((this.addressLatch & ~0xFF) | val) & ADDR_LATCH_MASK;
       return;
     }
     this.controlSecond = false;
@@ -357,9 +361,9 @@ export class V9938 {
     const reg = this.regs[15] & 0x0F;
     if (reg > 9) return 0xFF;
     this.catchUp();
-    if (reg === 2) {
-      const mode = this.mode();
-      const length = mode === 'text1' || mode === 'text2' ? HR_TEXT : HR_GRAPHIC;
+    if (reg === 1) this.expireLineFlag();
+    else if (reg === 2) {
+      const length = this.isTextMode() ? HR_TEXT : HR_GRAPHIC;
       if (this.linePosition() < length) this.status[2] |= S2_HR;
       else this.status[2] &= ~S2_HR & 0xFF;
     }
@@ -368,6 +372,20 @@ export class V9938 {
     else if (reg === 1) this.status[1] &= ~S1_FH & 0xFF;
     else if (reg === 7) this.consumeCpuRead();
     return ret;
+  }
+
+  private isTextMode(): boolean {
+    const mode = this.mode();
+    return mode === 'text1' || mode === 'text2';
+  }
+
+  /** With line interrupts off nothing latches FH: it only follows the matched
+   *  line, and is down again by the time the next line's left border starts. */
+  private expireLineFlag(): void {
+    if (this.regs[0] & R0_IE0) return;
+    if (this.linePosition() >= (this.isTextMode() ? FH_TEXT : FH_GRAPHIC)) {
+      this.status[1] &= ~S1_FH & 0xFF;
+    }
   }
 
   /** Port 2 write: palette entry. Two bytes per entry (0RRR0BBB, 00000GGG);
@@ -406,6 +424,8 @@ export class V9938 {
     // writing it resets the two-byte palette write latch so a subsequent
     // writePalette() sequence always starts clean on its first byte.
     if (reg === 16) this.paletteSecond = false;
+    // Turning line interrupts on must not latch a match that has gone by.
+    if (reg === 0) this.expireLineFlag();
     this.regs[reg] = val;
     // A command carries on from one bitmap mode to another, laying its dots out
     // for the new one. The other modes have no commands, so it stops there.
@@ -439,9 +459,13 @@ export class V9938 {
    * "just finished" is `line - 1`: comparing against it here (rather than
    * `line` itself) delays the FH assert by one scanline call to land at the
    * right border instead of firing a full line early.
+   *
+   * With R18 moving the picture up, its first lines come before line 0, at the
+   * end of the frame before. `linesPerFrame` is what places them there.
    */
-  advanceScanline(line: number): void {
-    const adjusted = (line - 1) - this.positionOffset(this.regs[18] >> 4);
+  advanceScanline(line: number, linesPerFrame: number): void {
+    let adjusted = (line - 1) - this.positionOffset(this.regs[18] >> 4);
+    if (adjusted >= linesPerFrame) adjusted -= linesPerFrame;
     if (adjusted >= 0 && adjusted <= 255
       && (((adjusted + this.regs[23]) & 0xFF) === this.regs[19])) {
       this.status[1] |= S1_FH;
@@ -1028,6 +1052,9 @@ export class V9938 {
     this.regs[42] = 0;
     this.regs[43] = 0;
     this.abortCommand();
+    // The chip took the last byte of an LMMC or HMMC and is ready for another,
+    // so TR stays up. Programs wait for TR before they look at CE.
+    if (c.code === 0x0B || c.code === 0x0F) this.status[2] |= S2_TR;
   }
 
   private advanceCommandPosition(c: V9938Command): boolean {
@@ -1049,8 +1076,9 @@ export class V9938 {
 
   private consumeCpuWrite(value: number): void {
     const c = this.command;
-    if (c === null || !(this.status[2] & S2_TR)
-      || (c.code !== 0x0B && c.code !== 0x0F)) return;
+    // A byte with no command to take it just sits there: no longer ready.
+    if (c === null) { this.status[2] &= ~S2_TR & 0xFF; return; }
+    if (!(this.status[2] & S2_TR) || (c.code !== 0x0B && c.code !== 0x0F)) return;
     this.status[2] &= ~S2_TR & 0xFF;
     const x = c.dx + c.x * c.tx;
     const y = c.dy + c.y * c.ty;

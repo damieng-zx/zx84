@@ -375,7 +375,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       const line = this.fLine;
       const lineEnd = this.frameStartT + (line + 1) * tPerLine;
       this.lineStartT = lineEnd - tPerLine;
-      if (is256 && !resumed) vdp.advanceScanline(line);
+      if (is256 && !resumed) vdp.advanceScanline(line, LINES_PER_FRAME);
       resumed = false;
 
       while (this.cpu.tStates < lineEnd) {

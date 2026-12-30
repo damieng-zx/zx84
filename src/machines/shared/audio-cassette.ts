@@ -31,6 +31,9 @@ export class AudioCassette {
   private level = 0;
 
   playing = false;
+  /** The machine's motor control, on a machine that has one: the tape moves only
+   *  while it is on as well. */
+  motor = true;
   private _name = '';
 
   get loaded(): boolean { return this.samples !== null; }
@@ -80,7 +83,7 @@ export class AudioCassette {
     const dt = t - this.lastTime;
     this.lastTime = t;
     const samples = this.samples;
-    if (!this.playing || !samples || samples.length === 0) return;
+    if (!this.playing || !this.motor || !samples || samples.length === 0) return;
     if (dt <= 0) return;                         // CPU reset rewinds the clock
     this.pos = Math.min(samples.length, this.pos + dt * this.sampleRate);
     const target = Math.floor(this.pos);

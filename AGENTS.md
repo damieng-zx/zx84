@@ -12,9 +12,9 @@ are enforced mechanically (`pnpm run depcheck`, zero exceptions).
 ### Layer map
 
 - `src/cores/` — **commodity silicon only**: chips that shipped in more than one
-  machine: CPUs (Z80, 6502 and 65C02, 6809, 8048), video (TMS9918A, V9938, 6845, 6847,
-  VIC-II), sound (AY-3-891x, SN76489, SID, SAA1099), disk controllers (uPD765A,
-  WD179x/1772, Intel 8271) and I/O (8255, 6522, 6526, 6820, Z80 CTC). Pure —
+  machine: CPUs (Z80, 6502 and 65C02, 6809, 8048, TMS9900), video (TMS9918A, V9938, 6845, 6847,
+  VIC-II), sound (AY-3-891x, SN76489, SID, SAA1099, TMS5200 speech), disk controllers (uPD765A,
+  WD179x/1772, Intel 8271) and I/O (8255, 6522, 6526, 6820, TMS9901, Z80 CTC). Pure —
   imports only other cores, `src/media/` *types*, `src/utils/`.
   Custom silicon that only ever existed in one machine (the Spectrum's Ferranti
   ULA, the CPC's Amstrad gate array, the microdrive) is **not** here — it lives
@@ -35,7 +35,8 @@ are enforced mechanically (`pnpm run depcheck`, zero exceptions).
 - `src/machines/base-machine.ts` — shared driver loop (frame pacing, turbo pump,
   audio back-pressure, lifecycle, debug-field storage). Untouched by machines.
 - `src/machines/shared/z80-machine-base.ts` / `m6502-machine-base.ts` /
-  `m6809-machine-base.ts` / `mcs48-machine-base.ts` — the
+  `m6809-machine-base.ts` / `mcs48-machine-base.ts` /
+  `tms9900-machine-base.ts` — the
   CPU-family bases every machine extends. They answer the CPU-facing debug seams
   (`cpuCycles`/`stackPointer`/`cpuPc`/`interruptedPc`, the 6502's deferred access
   stamps) from the machine's `cpu`, so a machine supplies only its frame loop,
@@ -91,7 +92,7 @@ are enforced mechanically (`pnpm run depcheck`, zero exceptions).
   debug substrate in `src/debug/<family>/`
   (`z80/`: `disasm.ts` disassembler + `service.ts` `Z80DebugService`/`z80Cpu()`,
   step-over/out logic, register surface — shared by every Z80 machine;
-  `m6502/`, `m6809/` and `mcs48/`: the same for those CPUs). A
+  `m6502/`, `m6809/`, `mcs48/` and `tms9900/`: the same for those CPUs). A
   machine may import its *family* module — that's substrate, not another
   machine. Imports only cores, utils, and machine SPI *types*. These tools take
   `Uint8Array`, not `ByteReader`.

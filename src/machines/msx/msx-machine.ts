@@ -506,7 +506,9 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     this.vdp.reset();
     this.raster?.reset();
     this.memory.reset();
-    this.keyboard.reset();
+    // Keys are the host's: one held down stays down through a reset, which is
+    // how CTRL gives up the second drive and SHIFT leaves the disks out.
+    this.keyboard.selectRow(0);
     this.joystick.reset();
     this.ppi.reset();
     this.diskIf.reset();
@@ -592,7 +594,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
       const line = this.fLine;
       const lineEnd = this.frameStartT + (line + 1) * tPerLine;
       this.lineStartT = lineEnd - tPerLine;
-      if (v9938 && !resumed) v9938.advanceScanline(line);
+      if (v9938 && !resumed) v9938.advanceScanline(line, linesPerFrame);
       resumed = false;
 
       while (this.cpu.tStates < lineEnd) {

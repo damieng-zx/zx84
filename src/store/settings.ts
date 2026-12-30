@@ -57,6 +57,10 @@ export const SETTINGS = {
   'coco-fdc': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'coco3-monitor': { def: 'cmp', pane: 'display', kind: 'string' },
   'coco3-512k': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'ti99-32k': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'ti99-speech': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'ti99-disk': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'ti99-extended-basic': { def: 'on', pane: 'hardware', kind: 'bool' },
   'scanline-accuracy': { def: 'high', pane: 'display', kind: 'string' },
   // Show each frame blended with the one before (GigaScreen, interlace, flicker).
   'frame-blend': { def: 'off', pane: 'display', kind: 'bool' },
@@ -215,6 +219,7 @@ export const SETTINGS = {
   'uspeech': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'einstein-xtaldos': { def: 'on', pane: 'hardware', kind: 'bool' },
   'trs80-ldos': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'mz80-basic': { def: 'off', pane: 'hardware', kind: 'bool' },
   'trs80-ram': { def: 'auto', pane: 'hardware', kind: 'string' },
   'trs80-expansion': { def: 'off', pane: 'hardware', kind: 'bool' },
   'trs80-lowercase': { def: 'off', pane: 'hardware', kind: 'bool' },
@@ -222,6 +227,8 @@ export const SETTINGS = {
   'mtx-80-column': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-512k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-floppy': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'osborne-cpm': { def: 'on', pane: 'hardware', kind: 'bool' },
+  'osborne-double-density': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'msx-floppy': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'bbc-disk-system': { def: '1770', pane: 'peripherals', kind: 'string' },
   'bbc-swr': { def: '0', pane: 'peripherals', kind: 'string' },
@@ -259,6 +266,8 @@ export const SETTINGS = {
   'atom-ram': { def: '12k', pane: 'hardware', kind: 'string' },
   'oric-microdisc': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'enterprise-exdos': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'colecovision-expansion': { def: 'auto', pane: 'peripherals', kind: 'string' },
+  'colecovision-controllers': { def: 'hand', pane: 'peripherals', kind: 'string' },
   'zx8x-16k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'zx81-udg-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'zx81-udg128-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -431,6 +440,11 @@ export const [dragonFdc, setDragonFdc] = setting('dragon-fdc', savedFlag('dragon
 export const [cocoFdc, setCocoFdc] = setting('coco-fdc', savedFlag('coco-fdc'));
 export const [coco3Monitor, setCoco3Monitor] = setting('coco3-monitor', savedText('coco3-monitor'));
 export const [coco3Ram512k, setCoco3Ram512k] = setting('coco3-512k', savedFlag('coco3-512k'));
+export const [ti99Ram32k, setTi99Ram32k] = setting('ti99-32k', savedFlag('ti99-32k'));
+export const [ti99Speech, setTi99Speech] = setting('ti99-speech', savedFlag('ti99-speech'));
+export const [ti99Disk, setTi99Disk] = setting('ti99-disk', savedFlag('ti99-disk'));
+/** TI-99/4A: Extended BASIC is in the cartridge port while the user has nothing in it. */
+export const [ti99ExtendedBasic, setTi99ExtendedBasic] = setting('ti99-extended-basic', savedFlag('ti99-extended-basic'));
 export const [scanlineAccuracy, setScanlineAccuracy] = setting('scanline-accuracy', savedText('scanline-accuracy') as 'high' | 'mid' | 'low');
 /** Blend each frame with the one before (see machines/shared/frame-blend.ts). */
 export const [frameBlend, setFrameBlend] = setting('frame-blend', savedFlag('frame-blend'));
@@ -615,6 +629,8 @@ export const [cpcRefresh, setCpcRefresh] = setting('cpc-refresh', savedText('cpc
 export const [einsteinXtalDos, setEinsteinXtalDos] = setting('einstein-xtaldos', savedFlag('einstein-xtaldos'));
 /** TRS-80: boot LDOS from a hidden system disk when drive :0 is empty. */
 export const [trs80Ldos, setTrs80Ldos] = setting('trs80-ldos', savedFlag('trs80-ldos'));
+/** Sharp MZ-80: start its tape BASIC at power-on. */
+export const [mz80Basic, setMz80Basic] = setting('mz80-basic', savedFlag('mz80-basic'));
 /** TRS-80 RAM from 0x4000 in K, or 'auto' for the model as shipped. */
 export const [trs80Ram, setTrs80Ram] = setting('trs80-ram', savedText('trs80-ram'));
 /** TRS-80: the Model I's Expansion Interface, or the Model III's disk drives. */
@@ -772,6 +788,10 @@ export const [atomRam, setAtomRam] = setting('atom-ram', savedText('atom-ram') a
 export const [oricMicrodisc, setOricMicrodisc] = setting('oric-microdisc', savedFlag('oric-microdisc'));
 export const [mtx512kRam, setMtx512kRam] = setting('mtx-512k-ram', savedFlag('mtx-512k-ram'));
 export const [mtxFloppy, setMtxFloppy] = setting('mtx-floppy', savedFlag('mtx-floppy'));
+/** Osborne 1: start CP/M from a hidden system disk when drive A is empty. */
+export const [osborneCpm, setOsborneCpm] = setting('osborne-cpm', savedFlag('osborne-cpm'));
+/** Osborne 1: the double-density disk board. */
+export const [osborneDoubleDensity, setOsborneDoubleDensity] = setting('osborne-double-density', savedFlag('osborne-double-density'));
 export const [msxFloppy, setMsxFloppy] = setting('msx-floppy', savedFlag('msx-floppy'));
 export const [bbcColorMap, setBbcColorMap] = setting('bbc-color-map', savedText('bbc-color-map') as 'pal' | 'measured');
 
@@ -804,6 +824,8 @@ export const [pcw60Hz, setPcw60Hz] = setting('pcw-60hz', savedFlag('pcw-60hz'));
 
 /** Enterprise EXDOS disk card (WD1770 + EXDOS ROM) fitted. */
 export const [enterpriseExdos, setEnterpriseExdos] = setting('enterprise-exdos', savedFlag('enterprise-exdos'));
+export const [colecovisionExpansion, setColecovisionExpansion] = setting('colecovision-expansion', savedText('colecovision-expansion'));
+export const [colecovisionControllers, setColecovisionControllers] = setting('colecovision-controllers', savedText('colecovision-controllers'));
 export const [zx8x16kRam, setZx8x16kRam] = setting('zx8x-16k-ram', savedFlag('zx8x-16k-ram'));
 export const [zx81UdgRam, setZx81UdgRam] = setting('zx81-udg-ram', savedFlag('zx81-udg-ram'));
 export const [zx81Udg128Ram, setZx81Udg128Ram] = setting('zx81-udg128-ram', savedFlag('zx81-udg128-ram'));

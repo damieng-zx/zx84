@@ -144,12 +144,89 @@ cross-checked against the same file
 
 Copyright (c) the copyright-holders named above
 
+## TI-99/4A
+
+### Badges, from Wikimedia Commons — public domain
+
+The on-screen keyboard's machine name and Texas mark
+(`src/machines/ti99/ui/keyboard/Ti99Badges.tsx`) use the outlines of
+"TI-994A logo.svg" and "TexasInstruments-Logo.svg". The names and marks are
+Texas Instruments' trademarks.
+
+### TMS5200 speech tables, from MAME — BSD-3-Clause
+
+`src/cores/tms5200.ts` has the energy, pitch, coefficient, chirp and interpolation
+tables of `src/devices/sound/tms5110r.hxx`, read from a decapped chip
+(copyright-holders: Frank Palazzolo, Couriersud, Jonathan Gevaryahu). The steps of
+its noise generator follow that project's notes. The rest was written from Texas
+Instruments' data manual and US patent 4,335,277.
+
+Copyright (c) the copyright-holders named above
+
+### Libre99 console firmware — MIT with the Commons Clause
+
+The TI-99/4A runs the console ROM and GROMs of Joel Odom's Libre99
+(https://github.com/joelodom/libre99) in place of Texas Instruments' firmware, and
+its disk controller runs Libre99's disk ROM. zx84 changes both as it loads them:
+`console-firmware.ts`, `console-maths.ts`, `console-tape.ts` and `disk-rom.ts` in
+`src/machines/ti99/` hold the replacements, which were written for zx84.
+Like the other ROMs they are downloaded when the machine needs them and are not
+part of the repository. The Commons Clause does not allow selling them, which
+includes charging for a hosted service whose value comes mainly from them.
+
+```
+Modified MIT License
+
+Copyright (c) 2026 Joel Odom
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, and sublicense copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+"Commons Clause" License Condition v1.0
+
+The Software is provided to you by the Licensor under the License, subject to
+the following condition.
+
+Without limiting other conditions in the License, the grant of rights under the
+License will not include, and the License does not grant to you, the right to
+Sell the Software.
+
+For purposes of the foregoing, "Sell" means practicing any or all of the rights
+granted to you under the License to provide to third parties, for a fee or other
+consideration (including without limitation fees for hosting or consulting/
+support services related to the Software), a product or service whose value
+derives, entirely or substantially, from the functionality of the Software. Any
+license notice or attribution required by the License must also include this
+Commons Clause License Condition notice.
+
+Software: Libre99
+
+License: Modified MIT
+
+Licensor: Joel Odom
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Every machine
 
 ### The machines' own ROMs — copyright of their owners
 
 ROMs are downloaded when a machine needs them, and none is part of the
-repository. All but the Altirra ones, like the machines' names and trademarks,
+repository. All but the Altirra and Libre99 ones, like the machines' names and trademarks,
 belong to their respective owners, and zx84's MIT licence does not cover them.
 
 ### ZXDB — open database

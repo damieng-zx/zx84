@@ -2259,6 +2259,22 @@ describe('init / restoreMedia', () => {
     }
   });
 
+  it('makes a whole ROM of a file in every socket when there is no base image, and none of fewer', async () => {
+    const sizes = [0x2000, 0x6000];   // the TI-99/4A's console ROM and GROMs
+    let fitted = 1;
+    getRomManager().restoreROMPage.mockImplementation(async (_key: string, page: number) =>
+      page < fitted ? { data: new Uint8Array(sizes[page]).fill(page + 1), label: 'own' } : null);
+    try {
+      expect(await assembleSystemRom(null, 'ti99-4a', 'ti99-4a')).toBeNull();
+      fitted = 2;
+      const whole = await assembleSystemRom(null, 'ti99-4a', 'ti99-4a');
+      expect(whole).toHaveLength(0x8000);
+      expect([whole![0x1FFF], whole![0x2000], whole![0x7FFF]]).toEqual([1, 2, 2]);
+    } finally {
+      getRomManager().restoreROMPage.mockResolvedValue(null);
+    }
+  });
+
   it('init: with cached ROM creates machine and restores media', async () => {
     getRomManager().restoreROM.mockResolvedValueOnce({ data: new Uint8Array(16384), label: 'zx48k' });
     vi.mocked(persistence.restoreTape).mockResolvedValueOnce(null);

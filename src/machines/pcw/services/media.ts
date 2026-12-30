@@ -58,11 +58,13 @@ export class PcwMediaService implements MediaService {
     const unit = this.unitOf(target);
     if (unit >= m.driveCount) return fail('That drive is not fitted');
     const id = unit === 0 ? 'a' : 'b';
+    // A PCW that has not booted yet starts from the disc as it goes in.
+    const startsOnReset = unit === 0 && m.booted;
     m.stop();
     try {
       const image = parseFloppyImage(data);
       this.disks.insert(id, image, filename);
-      return { ok: true, target: id, message: `Drive ${id.toUpperCase()}: loaded: ${filename}` };
+      return { ok: true, target: id, startsOnReset, message: `Drive ${id.toUpperCase()}: loaded: ${filename}` };
     } catch (err) {
       return fail(`Disc error: ${(err as Error).message}`);
     } finally {

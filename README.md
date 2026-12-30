@@ -2,7 +2,7 @@
 
 <img src="public/mascot.svg" align="right" width="100" height="140" alt="Blip, the ZX84 robot mascot">
 
-**A browser-based emulator for classic 8-bit computers and consoles, with machine-specific hardware models, inspection tools, a configurable CRT display, and an MCP server for automated testing.**
+**A browser-based emulator for classic computers and consoles, with machine-specific hardware models, inspection tools, a configurable CRT display, and an MCP server for automated testing.**
 
 https://zx84.envytech.workers.dev
 
@@ -16,13 +16,17 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | Amstrad | [CPC](docs/machines/amstrad-cpc.md) 464, 664, 6128, 464 Plus, 6128 Plus, GX4000 · [PCW](docs/machines/amstrad-pcw.md) 8256, 8512, 9256, 9512 · [NC100, NC150, NC200](docs/machines/amstrad-nc100.md) |
 | Apple | [Apple I](docs/machines/apple-i.md) · [Apple II](docs/machines/apple-ii.md) ][, ][+, //e, Enhanced //e, //c · [Apple III](docs/machines/apple-iii.md) ///, /// Plus |
 | Atari | [2600](docs/machines/atari-2600.md) · [8-bit](docs/machines/atari-8bit.md) 400, 800, 600XL, 800XL, 1200XL, 65XE, 130XE, 800XE, 5200 |
+| Coleco | [ColecoVision](docs/machines/colecovision.md) |
 | Commodore | [PET](docs/machines/commodore-pet.md) 2001, 3032, 4032, 8032 · [VIC-20](docs/machines/commodore-vic-20.md) · [C16, Plus/4](docs/machines/commodore-plus-4.md) · [64](docs/machines/commodore-64.md) · [128](docs/machines/commodore-128.md) |
 | GCE | [Vectrex](docs/machines/gce-vectrex.md) |
 | MSX | [MSX and MSX2](docs/machines/msx.md) Toshiba HX-10, Sony HB-55, HB-55P, Philips NMS 8245 |
+| Osborne | [Osborne 1](docs/machines/osborne-1.md) |
 | Philips | [Videopac](docs/machines/philips-videopac.md) G7000, G7400, Magnavox Odyssey² |
+| Sharp | [MZ-80K](docs/machines/sharp-mz-80.md) |
 | Sinclair | [ZX80, ZX81](docs/machines/zx80-zx81.md) · [ZX Spectrum](docs/machines/zx-spectrum.md) 16K, 48K, 128K, +2, +2A, +3 |
 | Sinclair clones | [Pentagon 128, 512, 1024, Scorpion ZS-256](docs/machines/sinclair-clones.md) |
 | Tandy | [TRS-80](docs/machines/trs-80.md) Model I, Model III · [Color Computer](docs/machines/coco.md) 2, 2B, 3 |
+| Texas Instruments | [TI-99/4A](docs/machines/ti-99-4a.md) |
 | Timex | [Timex Sinclair 1000, 1500](docs/machines/zx80-zx81.md) · [Timex Computer 2048](docs/machines/timex-computer-2048.md) · [Timex 2068](docs/machines/timex-sinclair-2068.md) |
 | Other British | [Camputers Lynx](docs/machines/camputers-lynx.md) 48K, 96K, 128K · [Dragon 32, 64](docs/machines/dragon.md) · [Enterprise 64, 128](docs/machines/enterprise.md) · [Jupiter Ace](docs/machines/jupiter-ace.md) · [Memotech MTX500, MTX512, RS128](docs/machines/memotech-mtx.md) · [Oric-1, Oric Atmos](docs/machines/oric-atmos.md) · [SAM Coupé](docs/machines/sam-coupe.md) · [Tatung Einstein TC-01, 256](docs/machines/tatung-einstein.md) |
 
@@ -35,7 +39,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 - **Sound:** AudioWorklet output, a volume for each sound device, AY stereo placement, a graphic equalizer, a spectrum analyzer, and a view of the notes being played.
 - **Tools:** a debugger with breakpoints and stepping on every machine, plus memory, paging, BASIC and tracing views, and screen text you can select and copy. See the [developer tools](docs/developer-tools.md).
 - **Saving:** standard snapshots on the Spectrum (`.szx`, `.z80`) and CPC (`.sna`), and zx84's own save states elsewhere. Machines resume where they left off after a refresh. The Acorn System and Vectrex have no save states yet. Screenshots, RAM and what software saves to tape can be downloaded too.
-- **Library:** searchable software libraries for the Spectrum, ZX80/ZX81 and Vectrex.
+- **Library:** searchable software libraries for the Spectrum, ZX80/ZX81, Vectrex and TI-99/4A.
 
 Settings, pane layout, custom ROMs and fonts, and supported media are kept in browser storage.
 
@@ -105,6 +109,11 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - **Robbbert** and **Nigel Barnes**, whose MAME work is the only public description of the machine.
 
+### ColecoVision
+
+- The authors of MAME's ColecoVision driver, which showed how the console and its controllers are wired.
+- **Joe Huber** and **James Carter**, for the Coleco FAQ.
+
 ### Color Computer and Dragon
 
 - The author of [6809.org.uk](https://www.6809.org.uk/dragon/hardware.shtml), for the Dragon hardware and timing notes.
@@ -135,6 +144,11 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - The **Oricutron** developers, whose emulator showed how the keyboard and disk images work.
 
+### Osborne
+
+- **Dave Dunfield**, for ImageDisk, the format most Osborne disks survive in, and for documenting it.
+- Everyone who kept and scanned the Osborne 1's technical and service manuals.
+
 ### Philips
 
 - **Daniel Boris**, for the Odyssey 2 Technical Specs, worked out from the console itself.
@@ -146,6 +160,11 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 - **Simon Owen**, for SimCoupe and for his many years of work on SAM Coupé emulation, documentation and tools.
 - The **World of SAM** contributors, for their archive of ROMs, software and documents.
 
+### Sharp
+
+- **Philip Smart**, whose SharpMZ core for the MiSTer showed how the MZ series fits together.
+- The [sharpmz.net](https://www.sharpmz.net/) archive, for its manuals and technical pages, and **G. P. Ridley**, for *Peeking and Pokeing the Sharp MZ-80K*.
+
 ### Sinclair and Timex
 
 - **Philip Kendall** and the **Fuse and libspectrum contributors**, for Fuse, one of the most accurate and best-documented Spectrum emulators, and for the libspectrum file-format library.
@@ -155,6 +174,13 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 ### Tatung Einstein
 
 - The authors of MAME's Einstein driver, which showed how the machine behaves.
+
+### TI-99/4A
+
+- **Joel Odom**, for [Libre99](https://github.com/joelodom/libre99), the rewritten console firmware the TI-99/4A runs in place of Texas Instruments' own.
+- The **Ninerpedia** contributors, for their TI-99/4A hardware, disk and BASIC reference.
+- **[TOSEC](https://www.tosecdev.org)** and the **Internet Archive**, for the software set the TI-99/4A's library reads.
+- **Frank Palazzolo, Couriersud and Jonathan Gevaryahu** of the MAME project, for the speech chip's tables, read from the chip itself.
 
 ### TRS-80
 
@@ -169,7 +195,7 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - **The MAME team** and the authors of HxC and the other open-source emulators and tools whose published behaviour and documentation taught us how the hardware works.
 - The many people who wrote hardware references, ROM disassemblies and technical notes.
-- **Einar Saukas** and the contributors to [ZXDB](https://github.com/zxdb/ZXDB), the open database that powers the software library. The catalogs zx84 builds from it are derived from ZXDB and are meant to stay open.
+- **Einar Saukas** and the contributors to [ZXDB](https://github.com/zxdb/ZXDB), the open database that powers the Sinclair software libraries. The catalogs zx84 builds from it are derived from ZXDB and are meant to stay open.
 - The communities around all of these machines, whose documentation, emulators and tools keep them alive.
 
 ### The app itself

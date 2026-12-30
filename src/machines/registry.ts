@@ -61,6 +61,10 @@ import { nc100Entry } from '@/machines/nc100/descriptor.ts';
 import { petEntry } from '@/machines/pet/descriptor.ts';
 import { atari2600Entry } from '@/machines/atari2600/descriptor.ts';
 import { videopacEntry } from '@/machines/videopac/descriptor.ts';
+import { osborneEntry } from '@/machines/osborne/descriptor.ts';
+import { mz80Entry } from '@/machines/mz80/descriptor.ts';
+import { colecovisionEntry } from '@/machines/colecovision/descriptor.ts';
+import { ti99Entry } from '@/machines/ti99/descriptor.ts';
 
 /**
  * The catalog in literal form. `as const satisfies` keeps each entry's own type
@@ -70,6 +74,8 @@ import { videopacEntry } from '@/machines/videopac/descriptor.ts';
 const entries = [
   // Check exact Dragon ROM checksums before the size-based ROM detectors.
   dragonEntry,
+  // Known by its contents, where others take any 32K image.
+  ti99Entry,
   spectrumEntry,
   cpcEntry,
   einsteinEntry,
@@ -103,6 +109,9 @@ const entries = [
   petEntry,
   atari2600Entry,
   videopacEntry,
+  osborneEntry,
+  mz80Entry,
+  colecovisionEntry,
 ] as const satisfies readonly MachineEntry[];
 
 /** The parts catalog every consumer binds to. */

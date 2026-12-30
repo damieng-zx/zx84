@@ -51,7 +51,7 @@ the tab loses focus.
 <img src="images/developer-tools/debugger.png" align="right" width="301" alt="The Debugger pane paused on a breakpoint in Manic Miner, with a second breakpoint further down">
 
 The Debugger pane works on every machine, whether its CPU is a Z80, a 6502,
-a 6809 or an 8048.
+a 6809, an 8048 or a TMS9900.
 
 **Registers** sit at the top and update every frame while the pane is open.
 
@@ -61,8 +61,8 @@ a 6809 or an 8048.
   ticks; hover one for its meaning.
 - **6502:** A, X, Y, P, PC and SP, cycles per frame, and the Sign, Overflow,
   Decimal, IRQ-disable, Zero and Carry flags.
-- **6809 and 8048:** their registers and flags, and cycles per frame. These are
-  read-only.
+- **6809, 8048 and TMS9900:** their registers and flags, and cycles per frame.
+  These are read-only.
 
 **Editing registers.** While paused, click a register value to edit it in place
 as hex: Enter commits, Esc (or clicking away) cancels. Click a flag to toggle
@@ -210,6 +210,7 @@ The dialects read, all with a listing and, unless noted, variables:
 | Commodore 16, Plus/4 | BASIC 3.5 |
 | Commodore 128 | BASIC 7.0, and V2 in 64 mode |
 | Oric | Oric BASIC 1.0 and 1.1 (variables as an allocation map, without values) |
+| TI-99/4A | TI Extended BASIC |
 
 ## System Variables
 
@@ -283,9 +284,9 @@ supports:
 | Snapshot (`.sna` v2/v3) | CPC |
 | zx84 save state, in the machine's own extension (`.c64state`, `.msxstate` and so on) | Every other machine except the Acorn System and Vectrex |
 | Screenshot (`.png`) | All |
-| Screen (`.scr`) | Spectrum, ZX80/ZX81, CPC, Einstein, MSX, MTX, PCW |
+| Screen (`.scr`) | Spectrum, ZX80/ZX81, CPC, Einstein, MSX, MTX, PCW, TI-99/4A |
 | RAM (`.bin`) | All |
-| Saved tape | Every machine with a Tape pane except the Acorn System, Atom and Oric, in a format it loads back: `.tzx` (Spectrum), `.cdt` (CPC), `.wav` (Apple I and II) or the machine's own |
+| Saved tape | Every machine with a Tape pane except the Acorn System, Atom and Oric, in a format it loads back: `.tzx` (Spectrum), `.cdt` (CPC), `.wav` (Apple I and II, TI-99/4A) or the machine's own |
 | Printer output (`.txt`) | Electron with the Plus 1, PCW |
 
 Media can also be mounted from URLs at startup — see the
@@ -309,6 +310,9 @@ The rest depend on the hardware:
 | Enterprise | Z80 | ✓ | | ✓ | |
 | Jupiter Ace | Z80 | | | | ✓ |
 | TRS-80 | Z80 | | ✓ | | ✓ |
+| Osborne 1 | Z80 | | | | ✓ |
+| Sharp MZ-80K | Z80 | ✓ | | | ✓ |
+| ColecoVision | Z80 | | | | BIOS lettering only |
 | BBC Micro, Electron, Atom, Acorn System | 6502 | | ✓ | | ✓ |
 | Apple I, II and III | 6502 | | | | ✓ |
 | Atari 8-bit | 6502 | ✓ | ✓ | | ✓ |
@@ -319,6 +323,7 @@ The rest depend on the hardware:
 | Color Computer, Dragon | 6809 | ✓ | ✓ | | ✓ |
 | Vectrex | 6809 | | | | |
 | Videopac | 8048 | | | | |
+| TI-99/4A | TMS9900 | ✓ | ✓ | | ✓ |
 
 System Variables is a Spectrum pane, shown on the clones and Timex models too.
 
@@ -352,7 +357,8 @@ off.
 | `pnpm run build` | Type-check and build for production |
 | `pnpm run mcp` | Start the MCP server (`pnpm run mcp --model zx128k` to pick a machine) |
 | `pnpm run mascot` | Regenerate the favicon and mascot images from `tools/build-mascot.ts` |
-| `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x`, `catalog:vectrex` | Rebuild the software-library catalogs |
+| `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the Sinclair software-library catalogs from ZXDB |
+| `pnpm run catalog:vectrex <zip>`, `catalog:ti99 <zip>` | Rebuild the Vectrex and TI-99/4A catalogs from their TOSEC sets |
 
 Run `pnpm exec tsc --noEmit`, `pnpm test` and `pnpm run depcheck` before sending a
 change; all three must pass.
