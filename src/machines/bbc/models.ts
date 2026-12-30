@@ -70,6 +70,10 @@ export function bbcRamSize(model: BbcModel): number {
  *  the later WD1770 upgrade, or no drives at all. */
 export type BbcDiskSystem = 'none' | 'acorn' | '1770';
 
+/** The second processor: one of Acorn's, or nothing. The 65C102 is the Master's
+ *  "Turbo", which goes inside it; the others are boxes on the Tube connector. */
+export type BbcSecondProcessor = 'none' | '6502' | '65c102' | 'z80';
+
 /** Size of one sideways-ROM socket, and of the OS ROM window. */
 export const BBC_ROM_SIZE = 0x4000;
 

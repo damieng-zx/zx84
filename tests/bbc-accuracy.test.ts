@@ -479,10 +479,12 @@ describe.skipIf(!haveRoms)('through the real MOS 1.20 and BASIC 2', { timeout: 3
     const w = new StateWriter();
     old.saveState(w, false);
     const state = w.finish();
-    // The section it starts with, CONF, lacked its last byte: BASIC's socket.
+    // The section it starts with, CONF, lacked what is now its end: BASIC's
+    // socket (a byte) and the second processor (a u32 length and 'none').
+    const added = 1 + 4 + 4;
     const length = new DataView(state.buffer, state.byteOffset).getUint32(4, true);
-    const bytes = new Uint8Array([...state.subarray(0, 8 + length - 1), ...state.subarray(8 + length)]);
-    new DataView(bytes.buffer).setUint32(4, length - 1, true);
+    const bytes = new Uint8Array([...state.subarray(0, 8 + length - added), ...state.subarray(8 + length)]);
+    new DataView(bytes.buffer).setUint32(4, length - added, true);
 
     const m = boot();
     expect(m.memory.ram[0x24B], 'and here in 12').toBe(12);

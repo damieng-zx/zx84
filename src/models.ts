@@ -188,6 +188,7 @@ import type { OricModel } from '@/machines/oric/models.ts';
 import type { Plus4Model } from '@/machines/plus4/models.ts';
 import type { Trs80Model } from '@/machines/trs80/models.ts';
 import type { VectrexModel } from '@/machines/vectrex/models.ts';
+import type { Atari2600Model } from '@/machines/atari2600/models.ts';
 import type { CocoModel } from '@/machines/coco/models.ts';
 import type { Nc100Model } from '@/machines/nc100/models.ts';
 import type { PetModel } from '@/machines/pet/models.ts';
@@ -219,6 +220,7 @@ export type MachineModel =
   | Plus4Model
   | Trs80Model
   | VectrexModel
+  | Atari2600Model
   | CocoModel
   | 'dragon32' | 'dragon64'
   | Nc100Model

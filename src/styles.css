@@ -5359,6 +5359,43 @@ input[type="range"]::-moz-range-thumb {
 .a5200-key.pressed { filter: brightness(1.45); }
 .a5200-key--figure.pressed { transform: translateY(calc(var(--a5-u) * 1.2)); }
 
+/* Atari 2600: the switch panel, black in two orange lines. */
+.a2600-panel {
+  --a26-u: var(--keyboard-scene-px);
+  --a26-orange: #ee9a3e;
+  position: relative;
+}
+.a2600-panel::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  background: linear-gradient(180deg, #232324 0%, #1a1a1b 60%, #111112 100%);
+}
+.a2600-face {
+  background: linear-gradient(180deg, #2f3032, #28292b);
+  box-shadow:
+    0 0 0 calc(var(--a26-u) * 1.2) #0d0d0e,
+    0 0 0 calc(var(--a26-u) * 2) #c96a34,
+    0 0 0 calc(var(--a26-u) * 3.2) #141415,
+    0 0 0 calc(var(--a26-u) * 5) #e9803c;
+}
+.a2600-print, .a2600-lever { display: block; width: 100%; height: 100%; }
+.a2600-title { color: #eceae4; }
+.a2600-legend { color: var(--a26-orange); }
+.a2600-legend--power { color: #d9505a; }
+.a2600-opening { fill: #131314; stroke: #46474a; stroke-width: 2.4; }
+.a2600-opening__deep { fill: #1f2022; }
+.a2600-cart { fill: #29292a; stroke: #4a4a4c; stroke-width: 0.8; }
+.a2600-cart__label { fill: #c9c5ba; }
+.a2600-switch { z-index: 2; cursor: pointer; user-select: none; touch-action: none; }
+.a2600-slot { fill: #0a0a0b; stroke: #5a5b5e; stroke-width: 1.8; }
+.a2600-lever line { stroke-linecap: round; }
+.a2600-lever__shade { stroke: #000; stroke-width: 11; opacity: 0.5; }
+.a2600-lever__stem { stroke: #7b7d81; stroke-width: 8; }
+.a2600-lever__glint { stroke: #b9bbbf; stroke-width: 2.4; }
+.a2600-lever__tip { fill: #e6e6e4; stroke: #9b9c9f; stroke-width: 0.8; }
+.a2600-switch:hover .a2600-lever__tip { fill: #fff; }
+
 /* Atari 800: the XL's caps, a shade blacker, in the beige case itself. */
 .atarixl-keyboard--800 {
   --case-lip-lit: rgba(255,255,255,0.6);

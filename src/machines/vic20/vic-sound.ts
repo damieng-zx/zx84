@@ -34,7 +34,7 @@
  */
 
 import type { ChannelNotes } from '@/cores/channel-notes.ts';
-import { VideoChipSound } from '@/machines/shared/cbm/video-chip-sound.ts';
+import { VideoChipSound } from '@/machines/shared/video-chip-sound.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 export class VicSound extends VideoChipSound {

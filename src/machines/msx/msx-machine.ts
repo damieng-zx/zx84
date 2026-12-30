@@ -67,8 +67,8 @@ import {
 /** The key click's level against the AY at full scale, before its Sound-pane volume. */
 const KEY_CLICK_GAIN = 0.5;
 
-/** The TMS9918A's active lines; it raises its vblank at line 192. The V9938 has
- *  192 or 212. */
+/** The TMS9918A's active lines (0..191); it raises its vblank as line 191 ends.
+ *  The V9938 has 192 or 212. */
 const ACTIVE_LINES = 192;
 
 /** V9938 R9 bit 1 (NT): set for a 313-line 50 Hz field, clear for 262 at 60 Hz. */
@@ -536,14 +536,15 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   private fLine = 0;
 
   /** Frame line 0 is the VDP's first active line; the frame interrupt comes
-   *  at the end of the line after the last active one. Each line is drawn when the CPU reaches its end. */
+   *  at the end of the last active line. Each line is drawn when the CPU
+   *  reaches its end. */
   beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: this._tStatesPerFrame / this._lines,
       linesPerFrame: this._lines,
       displayStart: 0,
-      note: 'line 0 is the first active line of the VDP; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in',
+      note: 'line 0 is the first active line of the VDP; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in; the frame interrupt comes at the end of the last active line (191, or 211 in the V9938\'s 212-line mode)',
     };
   }
 
@@ -649,7 +650,8 @@ export class MsxMachine extends Z80MachineBase implements Machine {
         const rowStart = (this._borderT + line) * screenW + this._borderL;
         (this.vdp as Tms9918a).renderScanline(this._pixels32, rowStart, line);
       }
-      if (line === activeLines) {
+      // F is set at the end of the last active line (TI data manual 2.3.1).
+      if (line === activeLines - 1) {
         if (v9938) v9938.endActiveDisplay();
         else (this.vdp as Tms9918a).raiseFrameInterrupt();
       }

@@ -173,6 +173,13 @@ export class AudioMixer {
     this.tStatesPerSample = cpuClock / 44100;
   }
 
+  /** The machine now runs from another clock (its TV standard changed). */
+  setClock(cpuClock: number): void {
+    const { sampleRate } = this;
+    this.cpuClock = cpuClock;
+    this.init(sampleRate);
+  }
+
   /** Compute tStatesPerSample and DC alpha from actual audio sample rate. */
   init(sampleRate: number): void {
     this.tStatesPerSample = this.cpuClock / sampleRate;

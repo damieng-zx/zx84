@@ -190,6 +190,11 @@ export class M6502 {
     return lo | (this.pop() << 8);
   }
 
+  /** The read of an instruction that then writes the changed byte back. The
+   *  chip first writes the old one back unchanged, which this core leaves out:
+   *  a core for a machine whose chips would notice overrides this. */
+  protected readToModify(addr: number): number { return this.read(addr); }
+
   // ── Flag helpers ────────────────────────────────────────────────────────
   protected flag(bit: number): boolean { return (this.p & bit) !== 0; }
   protected setFlag(bit: number, cond: boolean): void {
@@ -460,130 +465,130 @@ export class M6502 {
       // ── 0x00 block ──────────────────────────────────────────────────────
       case 0x00: this.brk(); break;
       case 0x01: { const a = this.addrINDX(); this.ora(this.read(a)); this.tStates += 6; break; }
-      case 0x03: { const a = this.addrINDX(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 8; break; }
-      case 0x04: { this.addrZP(); this.tStates += 3; break; }
+      case 0x03: { const a = this.addrINDX(); const r = this.slo(this.readToModify(a)); this.write(a, r); this.ora(r); this.tStates += 8; break; }
+      case 0x04: { this.read(this.addrZP()); this.tStates += 3; break; }
       case 0x05: { const a = this.addrZP(); this.ora(this.read(a)); this.tStates += 3; break; }
-      case 0x06: { const a = this.addrZP(); this.write(a, this.asl(this.read(a))); this.tStates += 5; break; }
-      case 0x07: { const a = this.addrZP(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 5; break; }
+      case 0x06: { const a = this.addrZP(); this.write(a, this.asl(this.readToModify(a))); this.tStates += 5; break; }
+      case 0x07: { const a = this.addrZP(); const r = this.slo(this.readToModify(a)); this.write(a, r); this.ora(r); this.tStates += 5; break; }
       case 0x08: this.push(this.p | FLAG_B | FLAG_U); this.tStates += 3; break;
       case 0x09: this.ora(this.fetch()); this.tStates += 2; break;
       case 0x0A: this.a = this.asl(this.a); this.tStates += 2; break;
       case 0x0B: this.anc(this.fetch()); this.tStates += 2; break;
-      case 0x0C: this.addrABS(); this.tStates += 4; break;
+      case 0x0C: this.read(this.addrABS()); this.tStates += 4; break;
       case 0x0D: { const a = this.addrABS(); this.ora(this.read(a)); this.tStates += 4; break; }
-      case 0x0E: { const a = this.addrABS(); this.write(a, this.asl(this.read(a))); this.tStates += 6; break; }
-      case 0x0F: { const a = this.addrABS(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 6; break; }
+      case 0x0E: { const a = this.addrABS(); this.write(a, this.asl(this.readToModify(a))); this.tStates += 6; break; }
+      case 0x0F: { const a = this.addrABS(); const r = this.slo(this.readToModify(a)); this.write(a, r); this.ora(r); this.tStates += 6; break; }
       case 0x10: this.tStates += 2; this.branch(!this.flag(FLAG_N)); break;
       case 0x11: { const a = this.addrINDY(); this.ora(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0x13: { const a = this.addrINDYW(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 8; break; }
-      case 0x14: { this.addrZPX(); this.tStates += 4; break; }
+      case 0x13: { const a = this.addrINDYW(); const r = this.slo(this.readToModify(a)); this.write(a, r); this.ora(r); this.tStates += 8; break; }
+      case 0x14: { this.read(this.addrZPX()); this.tStates += 4; break; }
       case 0x15: { const a = this.addrZPX(); this.ora(this.read(a)); this.tStates += 4; break; }
-      case 0x16: { const a = this.addrZPX(); this.write(a, this.asl(this.read(a))); this.tStates += 6; break; }
-      case 0x17: { const a = this.addrZPX(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 6; break; }
+      case 0x16: { const a = this.addrZPX(); this.write(a, this.asl(this.readToModify(a))); this.tStates += 6; break; }
+      case 0x17: { const a = this.addrZPX(); const r = this.slo(this.readToModify(a)); this.write(a, r); this.ora(r); this.tStates += 6; break; }
       case 0x18: this.setFlag(FLAG_C, false); this.tStates += 2; break;
       case 0x19: { const a = this.addrABSY(); this.ora(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x1A: this.tStates += 2; break;
-      case 0x1B: { const a = this.addrABSYW(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 7; break; }
-      case 0x1C: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
+      case 0x1B: { const a = this.addrABSYW(); const r = this.slo(this.readToModify(a)); this.write(a, r); this.ora(r); this.tStates += 7; break; }
+      case 0x1C: { this.read(this.addrABSX()); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x1D: { const a = this.addrABSX(); this.ora(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0x1E: { const a = this.addrABSXW(); this.write(a, this.asl(this.read(a))); this.tStates += 7; break; }
-      case 0x1F: { const a = this.addrABSXW(); const r = this.slo(this.read(a)); this.write(a, r); this.ora(r); this.tStates += 7; break; }
+      case 0x1E: { const a = this.addrABSXW(); this.write(a, this.asl(this.readToModify(a))); this.tStates += 7; break; }
+      case 0x1F: { const a = this.addrABSXW(); const r = this.slo(this.readToModify(a)); this.write(a, r); this.ora(r); this.tStates += 7; break; }
 
       // ── 0x20 block ──────────────────────────────────────────────────────
-      case 0x20: { const a = this.addrABS(); this.push16((this.pc - 1) & 0xFFFF); this.pc = a; this.tStates += 6; break; }
+      case 0x20: { const lo = this.fetch(); this.push16(this.pc); this.pc = lo | (this.read(this.pc) << 8); this.tStates += 6; break; }
       case 0x21: { const a = this.addrINDX(); this.and(this.read(a)); this.tStates += 6; break; }
-      case 0x23: { const a = this.addrINDX(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 8; break; }
+      case 0x23: { const a = this.addrINDX(); const r = this.rla(this.readToModify(a)); this.write(a, r); this.and(r); this.tStates += 8; break; }
       case 0x24: { const a = this.addrZP(); this.bit(this.read(a)); this.tStates += 3; break; }
       case 0x25: { const a = this.addrZP(); this.and(this.read(a)); this.tStates += 3; break; }
-      case 0x26: { const a = this.addrZP(); this.write(a, this.rol(this.read(a))); this.tStates += 5; break; }
-      case 0x27: { const a = this.addrZP(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 5; break; }
+      case 0x26: { const a = this.addrZP(); this.write(a, this.rol(this.readToModify(a))); this.tStates += 5; break; }
+      case 0x27: { const a = this.addrZP(); const r = this.rla(this.readToModify(a)); this.write(a, r); this.and(r); this.tStates += 5; break; }
       case 0x28: this.iBefore = this.flag(FLAG_I); this.iDeferred = true; this.p = (this.pop() & ~FLAG_B) | FLAG_U; this.tStates += 4; break;
       case 0x29: this.and(this.fetch()); this.tStates += 2; break;
       case 0x2A: this.a = this.rol(this.a); this.tStates += 2; break;
       case 0x2B: this.anc(this.fetch()); this.tStates += 2; break;
       case 0x2C: { const a = this.addrABS(); this.bit(this.read(a)); this.tStates += 4; break; }
       case 0x2D: { const a = this.addrABS(); this.and(this.read(a)); this.tStates += 4; break; }
-      case 0x2E: { const a = this.addrABS(); this.write(a, this.rol(this.read(a))); this.tStates += 6; break; }
-      case 0x2F: { const a = this.addrABS(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 6; break; }
+      case 0x2E: { const a = this.addrABS(); this.write(a, this.rol(this.readToModify(a))); this.tStates += 6; break; }
+      case 0x2F: { const a = this.addrABS(); const r = this.rla(this.readToModify(a)); this.write(a, r); this.and(r); this.tStates += 6; break; }
       case 0x30: this.tStates += 2; this.branch(this.flag(FLAG_N)); break;
       case 0x31: { const a = this.addrINDY(); this.and(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0x33: { const a = this.addrINDYW(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 8; break; }
-      case 0x34: { this.addrZPX(); this.tStates += 4; break; }
+      case 0x33: { const a = this.addrINDYW(); const r = this.rla(this.readToModify(a)); this.write(a, r); this.and(r); this.tStates += 8; break; }
+      case 0x34: { this.read(this.addrZPX()); this.tStates += 4; break; }
       case 0x35: { const a = this.addrZPX(); this.and(this.read(a)); this.tStates += 4; break; }
-      case 0x36: { const a = this.addrZPX(); this.write(a, this.rol(this.read(a))); this.tStates += 6; break; }
-      case 0x37: { const a = this.addrZPX(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 6; break; }
+      case 0x36: { const a = this.addrZPX(); this.write(a, this.rol(this.readToModify(a))); this.tStates += 6; break; }
+      case 0x37: { const a = this.addrZPX(); const r = this.rla(this.readToModify(a)); this.write(a, r); this.and(r); this.tStates += 6; break; }
       case 0x38: this.setFlag(FLAG_C, true); this.tStates += 2; break;
       case 0x39: { const a = this.addrABSY(); this.and(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x3A: this.tStates += 2; break;
-      case 0x3B: { const a = this.addrABSYW(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 7; break; }
-      case 0x3C: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
+      case 0x3B: { const a = this.addrABSYW(); const r = this.rla(this.readToModify(a)); this.write(a, r); this.and(r); this.tStates += 7; break; }
+      case 0x3C: { this.read(this.addrABSX()); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x3D: { const a = this.addrABSX(); this.and(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0x3E: { const a = this.addrABSXW(); this.write(a, this.rol(this.read(a))); this.tStates += 7; break; }
-      case 0x3F: { const a = this.addrABSXW(); const r = this.rla(this.read(a)); this.write(a, r); this.and(r); this.tStates += 7; break; }
+      case 0x3E: { const a = this.addrABSXW(); this.write(a, this.rol(this.readToModify(a))); this.tStates += 7; break; }
+      case 0x3F: { const a = this.addrABSXW(); const r = this.rla(this.readToModify(a)); this.write(a, r); this.and(r); this.tStates += 7; break; }
 
       // ── 0x40 block ──────────────────────────────────────────────────────
       case 0x40: this.p = (this.pop() & ~FLAG_B) | FLAG_U; this.pc = this.pop16(); this.tStates += 6; break;
       case 0x41: { const a = this.addrINDX(); this.eor(this.read(a)); this.tStates += 6; break; }
-      case 0x43: { const a = this.addrINDX(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 8; break; }
-      case 0x44: { this.addrZP(); this.tStates += 3; break; }
+      case 0x43: { const a = this.addrINDX(); const r = this.sre(this.readToModify(a)); this.write(a, r); this.eor(r); this.tStates += 8; break; }
+      case 0x44: { this.read(this.addrZP()); this.tStates += 3; break; }
       case 0x45: { const a = this.addrZP(); this.eor(this.read(a)); this.tStates += 3; break; }
-      case 0x46: { const a = this.addrZP(); this.write(a, this.lsr(this.read(a))); this.tStates += 5; break; }
-      case 0x47: { const a = this.addrZP(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 5; break; }
+      case 0x46: { const a = this.addrZP(); this.write(a, this.lsr(this.readToModify(a))); this.tStates += 5; break; }
+      case 0x47: { const a = this.addrZP(); const r = this.sre(this.readToModify(a)); this.write(a, r); this.eor(r); this.tStates += 5; break; }
       case 0x48: this.push(this.a); this.tStates += 3; break;
       case 0x49: this.eor(this.fetch()); this.tStates += 2; break;
       case 0x4A: this.a = this.lsr(this.a); this.tStates += 2; break;
       case 0x4B: this.a = this.alr(this.fetch()); this.tStates += 2; break;
       case 0x4C: this.pc = this.addrABS(); this.tStates += 3; break;
       case 0x4D: { const a = this.addrABS(); this.eor(this.read(a)); this.tStates += 4; break; }
-      case 0x4E: { const a = this.addrABS(); this.write(a, this.lsr(this.read(a))); this.tStates += 6; break; }
-      case 0x4F: { const a = this.addrABS(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 6; break; }
+      case 0x4E: { const a = this.addrABS(); this.write(a, this.lsr(this.readToModify(a))); this.tStates += 6; break; }
+      case 0x4F: { const a = this.addrABS(); const r = this.sre(this.readToModify(a)); this.write(a, r); this.eor(r); this.tStates += 6; break; }
       case 0x50: this.tStates += 2; this.branch(!this.flag(FLAG_V)); break;
       case 0x51: { const a = this.addrINDY(); this.eor(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0x53: { const a = this.addrINDYW(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 8; break; }
-      case 0x54: { this.addrZPX(); this.tStates += 4; break; }
+      case 0x53: { const a = this.addrINDYW(); const r = this.sre(this.readToModify(a)); this.write(a, r); this.eor(r); this.tStates += 8; break; }
+      case 0x54: { this.read(this.addrZPX()); this.tStates += 4; break; }
       case 0x55: { const a = this.addrZPX(); this.eor(this.read(a)); this.tStates += 4; break; }
-      case 0x56: { const a = this.addrZPX(); this.write(a, this.lsr(this.read(a))); this.tStates += 6; break; }
-      case 0x57: { const a = this.addrZPX(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 6; break; }
+      case 0x56: { const a = this.addrZPX(); this.write(a, this.lsr(this.readToModify(a))); this.tStates += 6; break; }
+      case 0x57: { const a = this.addrZPX(); const r = this.sre(this.readToModify(a)); this.write(a, r); this.eor(r); this.tStates += 6; break; }
       case 0x58: this.iBefore = this.flag(FLAG_I); this.iDeferred = true; this.setFlag(FLAG_I, false); this.tStates += 2; break;
       case 0x59: { const a = this.addrABSY(); this.eor(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x5A: this.tStates += 2; break;
-      case 0x5B: { const a = this.addrABSYW(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 7; break; }
-      case 0x5C: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
+      case 0x5B: { const a = this.addrABSYW(); const r = this.sre(this.readToModify(a)); this.write(a, r); this.eor(r); this.tStates += 7; break; }
+      case 0x5C: { this.read(this.addrABSX()); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x5D: { const a = this.addrABSX(); this.eor(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0x5E: { const a = this.addrABSXW(); this.write(a, this.lsr(this.read(a))); this.tStates += 7; break; }
-      case 0x5F: { const a = this.addrABSXW(); const r = this.sre(this.read(a)); this.write(a, r); this.eor(r); this.tStates += 7; break; }
+      case 0x5E: { const a = this.addrABSXW(); this.write(a, this.lsr(this.readToModify(a))); this.tStates += 7; break; }
+      case 0x5F: { const a = this.addrABSXW(); const r = this.sre(this.readToModify(a)); this.write(a, r); this.eor(r); this.tStates += 7; break; }
 
       // ── 0x60 block ──────────────────────────────────────────────────────
       case 0x60: this.pc = (this.pop16() + 1) & 0xFFFF; this.tStates += 6; break;
       case 0x61: { const a = this.addrINDX(); this.adc(this.read(a)); this.tStates += 6; break; }
-      case 0x63: { const a = this.addrINDX(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 8; break; }
-      case 0x64: { this.addrZP(); this.tStates += 3; break; }
+      case 0x63: { const a = this.addrINDX(); const r = this.rra(this.readToModify(a)); this.write(a, r); this.adc(r); this.tStates += 8; break; }
+      case 0x64: { this.read(this.addrZP()); this.tStates += 3; break; }
       case 0x65: { const a = this.addrZP(); this.adc(this.read(a)); this.tStates += 3; break; }
-      case 0x66: { const a = this.addrZP(); this.write(a, this.ror(this.read(a))); this.tStates += 5; break; }
-      case 0x67: { const a = this.addrZP(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 5; break; }
+      case 0x66: { const a = this.addrZP(); this.write(a, this.ror(this.readToModify(a))); this.tStates += 5; break; }
+      case 0x67: { const a = this.addrZP(); const r = this.rra(this.readToModify(a)); this.write(a, r); this.adc(r); this.tStates += 5; break; }
       case 0x68: this.a = this.pop(); this.setZN(this.a); this.tStates += 4; break;
       case 0x69: this.adc(this.fetch()); this.tStates += 2; break;
       case 0x6A: this.a = this.ror(this.a); this.tStates += 2; break;
       case 0x6B: this.a = this.arr(this.fetch()); this.tStates += 2; break;
       case 0x6C: this.pc = this.readWordBug(this.addrABS()); this.tStates += 5; break;
       case 0x6D: { const a = this.addrABS(); this.adc(this.read(a)); this.tStates += 4; break; }
-      case 0x6E: { const a = this.addrABS(); this.write(a, this.ror(this.read(a))); this.tStates += 6; break; }
-      case 0x6F: { const a = this.addrABS(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 6; break; }
+      case 0x6E: { const a = this.addrABS(); this.write(a, this.ror(this.readToModify(a))); this.tStates += 6; break; }
+      case 0x6F: { const a = this.addrABS(); const r = this.rra(this.readToModify(a)); this.write(a, r); this.adc(r); this.tStates += 6; break; }
       case 0x70: this.tStates += 2; this.branch(this.flag(FLAG_V)); break;
       case 0x71: { const a = this.addrINDY(); this.adc(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0x73: { const a = this.addrINDYW(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 8; break; }
-      case 0x74: { this.addrZPX(); this.tStates += 4; break; }
+      case 0x73: { const a = this.addrINDYW(); const r = this.rra(this.readToModify(a)); this.write(a, r); this.adc(r); this.tStates += 8; break; }
+      case 0x74: { this.read(this.addrZPX()); this.tStates += 4; break; }
       case 0x75: { const a = this.addrZPX(); this.adc(this.read(a)); this.tStates += 4; break; }
-      case 0x76: { const a = this.addrZPX(); this.write(a, this.ror(this.read(a))); this.tStates += 6; break; }
-      case 0x77: { const a = this.addrZPX(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 6; break; }
+      case 0x76: { const a = this.addrZPX(); this.write(a, this.ror(this.readToModify(a))); this.tStates += 6; break; }
+      case 0x77: { const a = this.addrZPX(); const r = this.rra(this.readToModify(a)); this.write(a, r); this.adc(r); this.tStates += 6; break; }
       case 0x78: this.iBefore = this.flag(FLAG_I); this.iDeferred = true; this.setFlag(FLAG_I, true); this.tStates += 2; break;
       case 0x79: { const a = this.addrABSY(); this.adc(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x7A: this.tStates += 2; break;
-      case 0x7B: { const a = this.addrABSYW(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 7; break; }
-      case 0x7C: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
+      case 0x7B: { const a = this.addrABSYW(); const r = this.rra(this.readToModify(a)); this.write(a, r); this.adc(r); this.tStates += 7; break; }
+      case 0x7C: { this.read(this.addrABSX()); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0x7D: { const a = this.addrABSX(); this.adc(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0x7E: { const a = this.addrABSXW(); this.write(a, this.ror(this.read(a))); this.tStates += 7; break; }
-      case 0x7F: { const a = this.addrABSXW(); const r = this.rra(this.read(a)); this.write(a, r); this.adc(r); this.tStates += 7; break; }
+      case 0x7E: { const a = this.addrABSXW(); this.write(a, this.ror(this.readToModify(a))); this.tStates += 7; break; }
+      case 0x7F: { const a = this.addrABSXW(); const r = this.rra(this.readToModify(a)); this.write(a, r); this.adc(r); this.tStates += 7; break; }
 
       // ── 0x80 block ──────────────────────────────────────────────────────
       case 0x80: this.fetch(); this.tStates += 2; break;
@@ -655,67 +660,67 @@ export class M6502 {
       case 0xC0: this.cmp(this.y, this.fetch()); this.tStates += 2; break;
       case 0xC1: { const a = this.addrINDX(); this.cmp(this.a, this.read(a)); this.tStates += 6; break; }
       case 0xC2: this.fetch(); this.tStates += 2; break;
-      case 0xC3: { const a = this.addrINDX(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 8; break; }
+      case 0xC3: { const a = this.addrINDX(); const r = this.dec(this.readToModify(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 8; break; }
       case 0xC4: { const a = this.addrZP(); this.cmp(this.y, this.read(a)); this.tStates += 3; break; }
       case 0xC5: { const a = this.addrZP(); this.cmp(this.a, this.read(a)); this.tStates += 3; break; }
-      case 0xC6: { const a = this.addrZP(); this.write(a, this.dec(this.read(a))); this.tStates += 5; break; }
-      case 0xC7: { const a = this.addrZP(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 5; break; }
+      case 0xC6: { const a = this.addrZP(); this.write(a, this.dec(this.readToModify(a))); this.tStates += 5; break; }
+      case 0xC7: { const a = this.addrZP(); const r = this.dec(this.readToModify(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 5; break; }
       case 0xC8: this.y = this.inc(this.y); this.tStates += 2; break;
       case 0xC9: this.cmp(this.a, this.fetch()); this.tStates += 2; break;
       case 0xCA: this.x = this.dec(this.x); this.tStates += 2; break;
       case 0xCB: this.axs(this.fetch()); this.tStates += 2; break;
       case 0xCC: { const a = this.addrABS(); this.cmp(this.y, this.read(a)); this.tStates += 4; break; }
       case 0xCD: { const a = this.addrABS(); this.cmp(this.a, this.read(a)); this.tStates += 4; break; }
-      case 0xCE: { const a = this.addrABS(); this.write(a, this.dec(this.read(a))); this.tStates += 6; break; }
-      case 0xCF: { const a = this.addrABS(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 6; break; }
+      case 0xCE: { const a = this.addrABS(); this.write(a, this.dec(this.readToModify(a))); this.tStates += 6; break; }
+      case 0xCF: { const a = this.addrABS(); const r = this.dec(this.readToModify(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 6; break; }
       case 0xD0: this.tStates += 2; this.branch(!this.flag(FLAG_Z)); break;
       case 0xD1: { const a = this.addrINDY(); this.cmp(this.a, this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0xD3: { const a = this.addrINDYW(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 8; break; }
-      case 0xD4: { this.addrZPX(); this.tStates += 4; break; }
+      case 0xD3: { const a = this.addrINDYW(); const r = this.dec(this.readToModify(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 8; break; }
+      case 0xD4: { this.read(this.addrZPX()); this.tStates += 4; break; }
       case 0xD5: { const a = this.addrZPX(); this.cmp(this.a, this.read(a)); this.tStates += 4; break; }
-      case 0xD6: { const a = this.addrZPX(); this.write(a, this.dec(this.read(a))); this.tStates += 6; break; }
-      case 0xD7: { const a = this.addrZPX(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 6; break; }
+      case 0xD6: { const a = this.addrZPX(); this.write(a, this.dec(this.readToModify(a))); this.tStates += 6; break; }
+      case 0xD7: { const a = this.addrZPX(); const r = this.dec(this.readToModify(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 6; break; }
       case 0xD8: this.setFlag(FLAG_D, false); this.tStates += 2; break;
       case 0xD9: { const a = this.addrABSY(); this.cmp(this.a, this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0xDA: this.tStates += 2; break;
-      case 0xDB: { const a = this.addrABSYW(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 7; break; }
-      case 0xDC: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
+      case 0xDB: { const a = this.addrABSYW(); const r = this.dec(this.readToModify(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 7; break; }
+      case 0xDC: { this.read(this.addrABSX()); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0xDD: { const a = this.addrABSX(); this.cmp(this.a, this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0xDE: { const a = this.addrABSXW(); this.write(a, this.dec(this.read(a))); this.tStates += 7; break; }
-      case 0xDF: { const a = this.addrABSXW(); const r = this.dec(this.read(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 7; break; }
+      case 0xDE: { const a = this.addrABSXW(); this.write(a, this.dec(this.readToModify(a))); this.tStates += 7; break; }
+      case 0xDF: { const a = this.addrABSXW(); const r = this.dec(this.readToModify(a)); this.write(a, r); this.cmp(this.a, r); this.tStates += 7; break; }
 
       // ── 0xE0 block ──────────────────────────────────────────────────────
       case 0xE0: this.cmp(this.x, this.fetch()); this.tStates += 2; break;
       case 0xE1: { const a = this.addrINDX(); this.sbc(this.read(a)); this.tStates += 6; break; }
       case 0xE2: this.fetch(); this.tStates += 2; break;
-      case 0xE3: { const a = this.addrINDX(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 8; break; }
+      case 0xE3: { const a = this.addrINDX(); const r = this.inc(this.readToModify(a)); this.write(a, r); this.sbc(r); this.tStates += 8; break; }
       case 0xE4: { const a = this.addrZP(); this.cmp(this.x, this.read(a)); this.tStates += 3; break; }
       case 0xE5: { const a = this.addrZP(); this.sbc(this.read(a)); this.tStates += 3; break; }
-      case 0xE6: { const a = this.addrZP(); this.write(a, this.inc(this.read(a))); this.tStates += 5; break; }
-      case 0xE7: { const a = this.addrZP(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 5; break; }
+      case 0xE6: { const a = this.addrZP(); this.write(a, this.inc(this.readToModify(a))); this.tStates += 5; break; }
+      case 0xE7: { const a = this.addrZP(); const r = this.inc(this.readToModify(a)); this.write(a, r); this.sbc(r); this.tStates += 5; break; }
       case 0xE8: this.x = this.inc(this.x); this.tStates += 2; break;
       case 0xE9: this.sbc(this.fetch()); this.tStates += 2; break;
       case 0xEA: this.tStates += 2; break;
       case 0xEB: this.sbc(this.fetch()); this.tStates += 2; break;
       case 0xEC: { const a = this.addrABS(); this.cmp(this.x, this.read(a)); this.tStates += 4; break; }
       case 0xED: { const a = this.addrABS(); this.sbc(this.read(a)); this.tStates += 4; break; }
-      case 0xEE: { const a = this.addrABS(); this.write(a, this.inc(this.read(a))); this.tStates += 6; break; }
-      case 0xEF: { const a = this.addrABS(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 6; break; }
+      case 0xEE: { const a = this.addrABS(); this.write(a, this.inc(this.readToModify(a))); this.tStates += 6; break; }
+      case 0xEF: { const a = this.addrABS(); const r = this.inc(this.readToModify(a)); this.write(a, r); this.sbc(r); this.tStates += 6; break; }
       case 0xF0: this.tStates += 2; this.branch(this.flag(FLAG_Z)); break;
       case 0xF1: { const a = this.addrINDY(); this.sbc(this.read(a)); this.tStates += 5 + (this.pageCross ? 1 : 0); break; }
-      case 0xF3: { const a = this.addrINDYW(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 8; break; }
-      case 0xF4: { this.addrZPX(); this.tStates += 4; break; }
+      case 0xF3: { const a = this.addrINDYW(); const r = this.inc(this.readToModify(a)); this.write(a, r); this.sbc(r); this.tStates += 8; break; }
+      case 0xF4: { this.read(this.addrZPX()); this.tStates += 4; break; }
       case 0xF5: { const a = this.addrZPX(); this.sbc(this.read(a)); this.tStates += 4; break; }
-      case 0xF6: { const a = this.addrZPX(); this.write(a, this.inc(this.read(a))); this.tStates += 6; break; }
-      case 0xF7: { const a = this.addrZPX(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 6; break; }
+      case 0xF6: { const a = this.addrZPX(); this.write(a, this.inc(this.readToModify(a))); this.tStates += 6; break; }
+      case 0xF7: { const a = this.addrZPX(); const r = this.inc(this.readToModify(a)); this.write(a, r); this.sbc(r); this.tStates += 6; break; }
       case 0xF8: this.setFlag(FLAG_D, true); this.tStates += 2; break;
       case 0xF9: { const a = this.addrABSY(); this.sbc(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0xFA: this.tStates += 2; break;
-      case 0xFB: { const a = this.addrABSYW(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 7; break; }
-      case 0xFC: { this.addrABSX(); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
+      case 0xFB: { const a = this.addrABSYW(); const r = this.inc(this.readToModify(a)); this.write(a, r); this.sbc(r); this.tStates += 7; break; }
+      case 0xFC: { this.read(this.addrABSX()); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
       case 0xFD: { const a = this.addrABSX(); this.sbc(this.read(a)); this.tStates += 4 + (this.pageCross ? 1 : 0); break; }
-      case 0xFE: { const a = this.addrABSXW(); this.write(a, this.inc(this.read(a))); this.tStates += 7; break; }
-      case 0xFF: { const a = this.addrABSXW(); const r = this.inc(this.read(a)); this.write(a, r); this.sbc(r); this.tStates += 7; break; }
+      case 0xFE: { const a = this.addrABSXW(); this.write(a, this.inc(this.readToModify(a))); this.tStates += 7; break; }
+      case 0xFF: { const a = this.addrABSXW(); const r = this.inc(this.readToModify(a)); this.write(a, r); this.sbc(r); this.tStates += 7; break; }
 
       // ── JAM (KIL, HLT) ──────────────────────────────────────────────────
       case 0x02: case 0x12: case 0x22: case 0x32: case 0x42: case 0x52:

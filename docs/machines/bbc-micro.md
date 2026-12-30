@@ -98,7 +98,7 @@ interface, and the choices made for the other models do not apply to it.
   Its RAM holds what `*CONFIGURE` sets. The browser keeps both from one session to
   the next. **Restore** in the Hardware pane, or holding R at power-on, puts the
   configuration back.
-- **As it comes.** BASIC, the DFS, Mode 7, no Tube and no hard disc. Acorn
+- **As it comes.** BASIC, the DFS, Mode 7, no Tube (until a second processor is fitted) and no hard disc. Acorn
   did not publish the factory's settings, so these are chosen here.
 - **Discs.** Loading one into drive 0 holds SHIFT with D for a DFS disc or A for an ADFS
   one, the machine's own way to pick the filing system at BREAK.
@@ -160,6 +160,9 @@ the shared ROM loader; any of them can be replaced from the ROM pane.
 | BBC BASIC II (`basic2.rom`, 16 KB) | Models A, B and B+ | Sideways socket 12 (IC52); 14 and 15 on the B+ | `bbc/basic2.rom`, or user-supplied |
 | Acorn DNFS (`dnfs.rom`: DFS 1.20 + NFS 3.60) | Disk system = Acorn DFS (8271) | Sideways socket 13 (11 on the B+) | `bbc/dnfs.rom`, or user-supplied |
 | Acorn 1770 DFS 2.26 (`dfs-2.26.rom`) | Disk system = Acorn 1770 DFS (default) | Sideways socket 13 (11 on the B+) | `bbc/dfs-2.26.rom`, or user-supplied |
+| 6502 Second Processor boot ROM 1.10 (`tube-6502-1.10.rom`, 4 KB, SHA-1 `338269d03cf6bfa28e09d1651c273ea53394323b`) | Second processor = 6502 | On the second processor's own board | `bbc/tube-6502-1.10.rom` |
+| Z80 Second Processor boot ROM 1.20 (`tube-z80-1.20.rom`, 4 KB, SHA-1 `59f05c752a29863ce538de2e532c1de77bd5f0cd`) | Second processor = Z80 | On the second processor's own board | `bbc/tube-z80-1.20.rom` |
+| 65C102 Co-Processor boot ROM 1.20 (`tube-65c102-1.20.rom`, 4 KB, SHA-1 `7dc03d3c4862159baefebf1662de7e05987ddf7b`) | Master 128, second processor = 65C102 Turbo | On the co-processor's own board | `bbc/tube-65c102-1.20.rom` |
 
 **ROM sockets of the Models A and B.** The board has four, IC52, IC88, IC100 and
 IC101, with BASIC in IC52 (Acorn's *BBC Microcomputer Service Manual*, October 1985). Only the low
@@ -216,6 +219,9 @@ Econet hardware is fitted.
 | Joysticks (analogue port) | input | not the Compact | ✅ | Two sticks, one fire button each. Player 1 is ADC channels 0/1 (ADVAL(1)/(2)) and PB4, player 2 channels 2/3 and PB5. A stick reads highest at full left and full up (ADVAL 65520) and 0 at full right and full down. Keys and the on-screen pad give full deflection; a gamepad's analogue stick is proportional |
 | AMX mouse | input | not the Model A or the Compact | ✅ | [`bbc-mouse.ts`](../../src/machines/bbc/peripherals/bbc-mouse.ts): quadrature lines on the user port. X steps on CB1 with its direction on PB0, Y on CB2 with PB2, and PB5–PB7 are the left, middle and right buttons, as the AMX support ROM reads them. That ROM is not supplied: load it into a free ROM socket. The host's movement is paid out a step at a time, each held up to 8 ms for the program to answer |
 | Compact mouse | input | `bbc-compact` | ✅ | The same on the joystick port, with the pins the Welcome disc's driver reads (see Models) |
+| 6502 Second Processor | expansion | `bbc-b`, `bbc-b-plus`, `bbc-master` | ◐ | A 65C02 (GTE's G65SC02) at 3 MHz with 64 KB of its own ([`tube-6502.ts`](../../src/machines/bbc/second-processor/tube-6502.ts)), joined by the Tube ULA at 0xFEE0–0xFEFF ([`tube-ula.ts`](../../src/machines/bbc/second-processor/tube-ula.ts)). See below |
+| 65C102 Co-Processor (Master Turbo) | expansion | `bbc-master` | ◐ | The same board at 4 MHz, inside the Master ([`tube-6502.ts`](../../src/machines/bbc/second-processor/tube-6502.ts)). See below |
+| Z80 Second Processor | expansion | `bbc-b`, `bbc-b-plus`, `bbc-master` | ◐ | A Z80B at 6 MHz with 64 KB of its own ([`tube-z80.ts`](../../src/machines/bbc/second-processor/tube-z80.ts)), on the same Tube ULA. Runs Acorn's CP/M 2.2. See below |
 | Cartridge slot | — | — | ✗ | None offered |
 
 **Combination rules:** The disc interface is chosen with the **Disk system**
@@ -223,6 +229,49 @@ selector in the Hardware pane (None, Acorn DFS (8271), Acorn 1770 DFS; default
 1770). The interface ROM is fitted at build time, so changing the selector
 rebuilds the machine, and switching to a different interface ejects any mounted
 discs. Exactly one interface is fitted at a time.
+
+**Second processor.** Chosen with **Second processor** in the Peripherals pane
+(None, 6502 or Z80, and on the Master the 65C102 Turbo; default None), which rebuilds
+the machine. On the Model B and B+ the row is there only with a disc interface fitted, as
+the BBC's half of the Tube's software is in the DFS ROM. The Master has it in its OS, and
+a setting of its own.
+
+- Languages and programs run on the second processor: on the 6502 one BASIC has `PAGE`
+  at &800 and `HIMEM` at &8000. Programs that write to the BBC's own screen memory or hardware
+  need it set to None.
+- The Z80 one starts CP/M from Acorn's system disc in drive 0, and asks for the disc when
+  there is none. A DFS language ROM such as BASIC II is 6502 code and does not run on it.
+- A program in its memory survives BREAK, and on the 6502 one comes back with `OLD`.
+- They run after every instruction of the BBC's, because the fastest block transfers have
+  no handshake. When the BBC goes to the Tube, the board is first brought up to that cycle, so
+  each side sees what the other did in the order it was done
+  ([`tube-board.ts`](../../src/machines/bbc/second-processor/tube-board.ts)).
+- The 6502 one starts at 3/16 MHz from its boot ROM and goes up to 3 MHz at its first
+  access to the Tube. Refresh then takes a cycle in every 40, or 44 if the opcode fetch it
+  waits for is late, and each write takes 5 cycles of its 12 MHz crystal, not 4. The clock
+  stops while the BBC is at the Tube with it (Service Manual, 5.3, 7.5.1 and the circuit).
+  A published test of `LDA zp` and `STA zp` gives 2.922 and 2.704 MHz here, against 2.922
+  and 2.703 on a real one.
+- The Z80 one's boot ROM, with a wait state on each read, hides its RAM after a reset. An
+  instruction fetched from &8000 up takes it out, and one from &0066 (an NMI) brings it
+  back, as CP/M keeps data there. Interrupts are IM 2 with &FE on the bus. I/O ports repeat
+  every eight (Z80 Second Processor Service Manual, 5.3 to 5.6).
+- The Master has two Tubes at &FEE0: ACCCON bit 4 (ITU) picks the one inside it, for the
+  65C102, or the one on its connector, for the others. One second processor is fitted at a
+  time, and reads of the empty Tube return 0x00.
+- The Master's OS looks for a second processor only when it is configured to. Fitting or
+  removing one does what `*CONFIGURE TUBE` or `NOTUBE`, and `INTUBE` or `EXTUBE`, would:
+  byte 15 bit 0, and byte 16 bit 2, of the battery-backed RAM. It does so once, so a later
+  `*CONFIGURE` stands until a different one is fitted.
+- The 65C102 runs at 4 MHz from the start, with a wait on each read of its boot ROM.
+  Refresh takes a cycle in every 64. Writes are not held, and nothing stops it at the Tube.
+  The same test gives 3.936 MHz for both, against 3.939 on a real one. There is no Acorn
+  circuit for this board that we know of: this is from
+  [Simon Inns's drawing of one](https://www.domesday86.com/?p=1962).
+- The Z80 one waits at the Tube only when the BBC got there first (Service Manual, 5.9).
+- Registers, breakpoints and memory in the debugger are the BBC's, and pausing or
+  stepping the BBC holds the second processor. `chip_state` has a `tube` section. The
+  `.bbcstate` carries all of it, and loads only with the same second processor fitted.
 
 ---
 
@@ -342,7 +391,7 @@ saved from the Drives pane.
 
 ## Not emulated
 
-- **Tube.** The ULA is absent: reads of the Tube window return 0x00 and writes are ignored.
+- **Tube on the Model A and the Master Compact**, which have no connector for it. With no second processor fitted, on any model, reads of the Tube window return 0x00 and writes are ignored.
 - **Econet.** 0xFEA0–0xFEBF reads 0xFF and writes are ignored; DNFS therefore runs as plain DFS.
 - **Speech processor.** The IC32 latch outputs that would select it are ignored.
 - **Printer and user ports.** The User VIA is fitted but nothing is attached to either port (inputs read high). A printer never acknowledges, so text sent to one with `*FX5,1` and `VDU 2` waits in the MOS's printer buffer, as on a real machine with no printer plugged in.
@@ -384,6 +433,7 @@ saved from the Drives pane.
 
 | Reference | Result | Last checked |
 | --- | --- | --- |
+| [`tests/bbc-tube.test.ts`](../../tests/bbc-tube.test.ts) — the Tube ULA and the three second processor boards, from Acorn's manuals and circuits: every register, flag and interrupt, the boot ROMs, speed with refresh and writes, transfers at the documented rates, and both sides at the chip at once. `bbc-tube-roms`, `bbc-tube-cpm` and `bbc-tube-master` run Acorn's own ROMs (skipped when the cached ROMs are absent) | Tests | — |
 | [`tests/snapshot/bbc-state.test.ts`](../../tests/snapshot/bbc-state.test.ts) — `.bbcstate`: synthetic firmware with a 1770 or 8271 multi-sector read, the tape, a free-running VIA timer, the SN76489, the ADC with sticks held and Mode 1 drawing all in flight; a fresh machine restored from the file matches the original's registers, cycle count, picture and whole state for 40 frames at High, Mid and Low accuracy; damaged files and another disc interface refused with the machine untouched; refresh resume with the disc remounted and no SHIFT+BREAK; a BASIC program on MOS 1.20 (skipped when the cached ROMs are absent) | Tests | — |
 | [`tests/bbc-plus.test.ts`](../../tests/bbc-plus.test.ts) — the B+ against the Service Manual: paged RAM, latch decoding, which code sees the shadow RAM, the shadow screen, ROM numbers, the 128K's banks, the disc window, the 1 MHz devices, snapshots; OS 2.00 start-up lines and MODE 128 under BASIC (skipped when the cached ROMs are absent) | Tests | 2026-12-29 |
 | [`tests/bbc-master.test.ts`](../../tests/bbc-master.test.ts) — the Master 128 against its manuals: ROMSEL and ACCCON, which code sees LYNNE, the devices' addresses and speeds, the clock through the System VIA, the configuration kept between sessions, the disc latch, the keypad, snapshots; MOS 3.20 start-up, `TIME$`, `*CONFIGURE` over a reset, the filing system picked for a disc, and a program saved to an ADFS disc and run (skipped when the cached ROM is absent) | Tests | 2026-12-30 |

@@ -313,7 +313,8 @@ export class Tms9918a {
   // ── Interrupt ─────────────────────────────────────────────────────────
 
   /** Assert the frame interrupt flag — call once per frame at the end of the
-   *  active display. The INT line is (flag AND interrupt-enable). */
+   *  last active line (line 191), after rendering it. The INT line is (flag AND
+   *  interrupt-enable). */
   raiseFrameInterrupt(): void {
     this.status |= ST_INT;
   }

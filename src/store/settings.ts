@@ -196,6 +196,12 @@ export const SETTINGS = {
   'atari-vbxe': { def: 'none', pane: 'peripherals', kind: 'string' },
   'atari-firmware': { def: 'altirra', pane: 'hardware', kind: 'string' },
   'atari5200-firmware': { def: 'atari', pane: 'hardware', kind: 'string' },
+  'atari2600-tv': { def: 'auto', pane: 'hardware', kind: 'string' },
+  'atari2600-controllers': { def: 'joysticks', pane: 'hardware', kind: 'string' },
+  'atari2600-boards': { def: '', pane: 'hardware', kind: 'string' },
+  'atari2600-bw': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'atari2600-left-a': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'atari2600-right-a': { def: 'off', pane: 'hardware', kind: 'bool' },
   'cpc-parados': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'cpc-crtc-type': { def: '0', pane: 'hardware', kind: 'string' },
   'cpc-ram-expansion': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -218,6 +224,8 @@ export const SETTINGS = {
   'msx-floppy': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'bbc-disk-system': { def: '1770', pane: 'peripherals', kind: 'string' },
   'bbc-swr': { def: '0', pane: 'peripherals', kind: 'string' },
+  'bbc-second-processor': { def: 'none', pane: 'peripherals', kind: 'string' },
+  'bbc-master-second-processor': { def: 'none', pane: 'peripherals', kind: 'string' },
   'bbc-plus-ram': { def: '128', pane: 'hardware', kind: 'string' },
   'electron-plus1': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'electron-plus3': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -402,6 +410,15 @@ export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', save
  *  'altirra' (see machines/atari/models.ts). */
 export const [atariFirmware, setAtariFirmware] = setting('atari-firmware', savedText('atari-firmware'));
 export const [atari5200Firmware, setAtari5200Firmware] = setting('atari5200-firmware', savedText('atari5200-firmware'));
+/** The Atari 2600's TV standard ('auto' is the program's), what is in its two
+ *  ports, the cartridge boards chosen by hand (machines/atari2600/detect.ts),
+ *  and the console's three levers. */
+export const [atari2600Tv, setAtari2600Tv] = setting('atari2600-tv', savedText('atari2600-tv'));
+export const [atari2600Controllers, setAtari2600Controllers] = setting('atari2600-controllers', savedText('atari2600-controllers'));
+export const [atari2600Boards, setAtari2600Boards] = setting('atari2600-boards', savedText('atari2600-boards'));
+export const [atari2600Bw, setAtari2600Bw] = setting('atari2600-bw', savedFlag('atari2600-bw'));
+export const [atari2600LeftA, setAtari2600LeftA] = setting('atari2600-left-a', savedFlag('atari2600-left-a'));
+export const [atari2600RightA, setAtari2600RightA] = setting('atari2600-right-a', savedFlag('atari2600-right-a'));
 /** SAM Coupé internal RAM. */
 export const [samRam, setSamRam] = setting('sam-ram', savedText('sam-ram') as '256k' | '512k');
 export const [samOneMeg, setSamOneMeg] = setting('sam-one-meg', savedFlag('sam-one-meg'));
@@ -763,6 +780,12 @@ export const [bbcDiskSystem, setBbcDiskSystem] = setting('bbc-disk-system',
   savedText('bbc-disk-system') as 'none' | 'acorn' | '1770');
 /** Sideways-RAM sockets fitted, as a decimal bit mask (bit n = socket n). */
 export const [bbcSwr, setBbcSwr] = setting('bbc-swr', savedText('bbc-swr'));
+/** What is on the Tube connector of a Model B or B+. */
+export const [bbcSecondProcessor, setBbcSecondProcessor] = setting('bbc-second-processor',
+  savedText('bbc-second-processor') as 'none' | '6502' | 'z80');
+/** What a Master 128 has: one inside it (the 65C102) or on the Tube connector. */
+export const [bbcMasterSecondProcessor, setBbcMasterSecondProcessor] = setting('bbc-master-second-processor',
+  savedText('bbc-master-second-processor') as 'none' | '65c102' | '6502' | 'z80');
 /** The Model B+'s RAM in KB: '64' or '128'. */
 export const [bbcPlusRam, setBbcPlusRam] = setting('bbc-plus-ram', savedText('bbc-plus-ram') as '64' | '128');
 
