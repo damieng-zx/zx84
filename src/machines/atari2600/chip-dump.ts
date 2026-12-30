@@ -90,6 +90,7 @@ function dumpCartridge(m: Atari2600Machine): string {
     `${cart.name}: ${cart.data.length} bytes on ${boardInfo(cart.board).label}`,
     `Bank    ${cart.banksInUse}`,
     ...cart.layout().map(part => `$${(0xF000 + part.from).toString(16).toUpperCase()}-$${(0xF000 + part.to).toString(16).toUpperCase()}  read ${part.read}, write ${part.write}`),
+    ...cart.fetchers.map(({ name, value, note }) => `${name}     ${value}  ${note}`),
     ...(cart.ramBytes.length > 0 ? [`RAM     ${cart.ramBytes.length} bytes`] : []),
   ].join('\n');
 }

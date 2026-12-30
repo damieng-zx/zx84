@@ -1,8 +1,7 @@
 # Plan: Atari 2600
 
-Status: **phases 1 to 5 built (2026-12-30), not yet seen in the running app.** Work
-is on `feature/atari2600`, in a sibling worktree cut from `origin/dev` at aa4cd1d4.
-Phase 6 is optional and has not been started. What the machine does now is in its
+Status: **phases 1 to 5 are in `dev` (2026-12-30). Phase 6 is optional: *Pitfall
+II*'s DPC and the Supercharger are built, and the rest has not been started.** What the machine does now is in its
 sheet, [`docs/machines/atari-2600.md`](../machines/atari-2600.md).
 
 The 2600 differs from the machines zx84 already runs in four ways:
@@ -310,7 +309,7 @@ different `.bin` files.
 | 16K | 48 | F6, E7 |
 | 32K | 2 | F4 |
 | 64K | 1 | F0 (*MegaBoy*) |
-| 8448 bytes, or 3 or 4 times that | 14 | Probably Supercharger loads |
+| 8448 bytes, or 3 or 4 times that | 14 | Supercharger loads |
 | 10,495 bytes | 1 | *Pitfall II* (DPC) |
 
 So **about 64% need no bank switching**, and the plain Atari boards cover much of the
@@ -382,6 +381,77 @@ The order I propose:
 
 A "Cartridge type" list in the Hardware pane shows the result and lets the user
 change it.
+
+### 6.4 The DPC
+
+Activision's chip for *Pitfall II*, from its patent (US 4,644,495). The board is an F8
+with 2K of display data beside the program. The chip answers the first 128 bytes of
+both banks: A6 low to read and high to write, A5–A3 for what, A2–A0 for which of
+eight data fetchers.
+
+| Read | Gives |
+| --- | --- |
+| $1000–$1003 | a random number |
+| $1004–$1007 | the music, 0 to 15 |
+| $1008–$100F | the fetcher's data |
+| $1010–$1037 | the same while its flag is up, else 0: plain, nibbles swapped, bits reversed, turned right, turned left |
+| $1038–$103F | the flag, as $00 or $FF |
+
+| Write | Sets |
+| --- | --- |
+| $1040–$104F | the fetcher's top, then its bottom |
+| $1050–$1057 | the low 8 bits of its counter |
+| $1058–$105F | the high 3 bits; for fetchers 5 to 7, bit 4 makes it a voice and bit 5 has the oscillator count it |
+| $1070–$1077 | the random numbers back to 0 |
+
+- **A fetcher** is an 11-bit counter that goes down by one after each read. Its flag
+  goes up when the low 8 bits match the top, and down when they match the bottom.
+- **A voice** counts down from its top to 0 and starts again, so it has top + 1 steps.
+  Its flag is the wave. The three add 4, 5 and 6.
+- **Random numbers** come from an 8-bit shift register that takes in bits 3, 4, 5 and 7
+  together, inverted, on every access to the cartridge.
+
+The patent leaves four things open. The image and the game settled them:
+
+| Point | Answer | Evidence |
+| --- | --- | --- |
+| Which way the random numbers shift, and from what | Left, from 0 | **Firm:** the last 255 bytes of the image are that sequence exactly |
+| Which way round the display data is | The image has the last address first | **Firm:** the picture is right this way and nonsense the other |
+| The oscillator's speed | 20 kHz | **Good:** owners' measurements, and nearly every note of the music then falls within a tenth of a semitone of concert pitch. It is a resistor and a capacitor, so real cartridges differ. The patent prefers 42 kHz |
+| "Turned" or "shifted", for two of the registers | Turned, as in the patent's table | Not known. The game does not use them |
+
+Its "draw line" adder ($1004–$1005, $1060) is left out: the game does not use it.
+
+### 6.5 The Supercharger
+
+Starpath's cartridge has 6K of RAM and a 2K ROM that loads it from cassette. The byte
+in its control register has the banks in bits 2–4 and, in bit 1, whether the RAM can
+be written:
+
+| Bits 2–4 | $F000–$F7FF | $F800–$FFFF |
+| --- | --- | --- |
+| 0, 4 | RAM 3 | ROM |
+| 1 | RAM 1 | ROM |
+| 5 | RAM 2 | ROM |
+| 2 | RAM 3 | RAM 1 |
+| 3 | RAM 1 | RAM 3 |
+| 6 | RAM 3 | RAM 2 |
+| 7 | RAM 2 | RAM 3 |
+
+- **Writing.** An access to $F0xx latches xx. The address on the bus five **changes of
+  address** later gets it. An access to $FFF8 makes it the control byte, and calls
+  the write off.
+- **The read that writes finds the new byte.** *Suicide Mission* crashes and *Sword
+  of Saros* stays black without this. No document I read says so.
+- **An image** has 8,448 bytes for each load: 8K of memory, of which the last 2K is not
+  used, then a header with the start address, the control byte, how many blocks of 256
+  bytes there are, the load's number, and from offset 16 where each block goes. Every
+  header and block in the 14 local images has the right checksum.
+- **The loader.** The ROM is Starpath's, so it is not here. A short program of ours takes
+  its place: it has a load copied to RAM at once, and leaves the memory and registers
+  as Starpath's does. A game asks for its next part at $F800, with its number in $FA.
+- **The tape's place** is kept when the console is switched off. *Party Mix* needs that:
+  its three loads all have number 0, and none asks for the next.
 
 ---
 
@@ -522,9 +592,11 @@ its pictures, README and credits.
 
 ### Phase 6: optional, each on its own
 
-- **Supercharger.** It loaded games from cassette, so it could use zx84's tape
-  deck and audio-file loading. It needs its own ROM.
-- **DPC**, for *Pitfall II*.
+- **DPC**, for *Pitfall II*. **Built:** §6.4.
+- **Supercharger. Built** for `.bin` images: §6.5. All 14 local images run, and each
+  part of the four that have more than one. Recordings of the tapes would need
+  Starpath's ROM.
+- *CompuMate*'s keyboard, RAM and board.
 - Keypads and the driving controller.
 - A software library, as for the Vectrex.
 
@@ -596,7 +668,7 @@ Still to be tested as we build:
 | Start at all? | Commit to phases 1 and 2 only, then decide |
 | Host a game library? | Leave it out of the first release |
 | SECAM? | Leave it out until someone asks |
-| Supercharger? | The most interesting extra, but only after phase 5 |
+| Supercharger? | Built, after phase 5 |
 
 ---
 
@@ -625,5 +697,13 @@ Still to be tested as we build:
   <http://www.ionpool.net/arcade/gottlieb/technical/datasheets/R6532_datasheet.pdf>
 - Kevin Horton, *Cart Information* v6.00 (1997), read in part:
   <https://patpend.net/technical/a2600/sizes.txt>
+- David Crane, patent US 4,644,495, *Video memory system* (the DPC; the claims were not
+  read in full): <https://patents.google.com/patent/US4644495A/en>
+- Christopher Salomon, Supercharger technical notes (1997), with Starpath's own texts:
+  <https://stella.wikidot.com/starpath-supercharger>
+- AtariAge forum, Kevin Horton on the Supercharger's writes (seen only as search
+  extracts): <https://forums.atariage.com/topic/194795-fpga-supercharger-programming/>
+- AtariAge forum, owners' measurements of the DPC's pitch (seen only as search extracts):
+  <https://forums.atariage.com/topic/192892-pitfall-ii-does-it-sound-the-exact-same/>
 - Paul Slocum, *Atari 2600 Advanced Programming Guide* (2004):
   <https://www.qotile.net/minidig/docs/2600_advanced_prog_guide.txt>

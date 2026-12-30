@@ -173,7 +173,7 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - **Avery Lee**, for AltirraOS, Altirra BASIC and the Altirra 5200 OS, which the Atari models can run in place of Atari's own firmware, and for the Altirra Hardware Reference Manual, which their colour palettes follow.
 - **Andrew Towers**, for his TIA Hardware Notes, and the author of **jigo2600**, for a study of the chip's schematics. Together they show how the Atari 2600 makes its picture and sound.
-- **Kevin Horton**, for his notes on the bank switching in Atari 2600 cartridges.
+- **Kevin Horton**, for his notes on the bank switching in Atari 2600 cartridges, and **Christopher Salomon**, for his on the Starpath Supercharger.
 
 ### Camputers Lynx
 

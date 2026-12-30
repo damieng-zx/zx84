@@ -134,6 +134,7 @@ export class Atari2600Machine extends M6502MachineBase implements Machine {
     memory.tiaWrite = (addr, value) => tia.write(addr, value, (this.busT + 1) * CLOCKS_PER_CYCLE);
     memory.riotRead = (addr) => riot.read(addr & 0x1F, this.busT);
     memory.riotWrite = (addr, value) => riot.write(addr & 0x1F, value, this.busT);
+    memory.cart.seconds = () => this.busT / this.cpuClockHz;
     memory.riotPeek = (addr) => riot.peek(addr & 0x1F, this.cpu.tStates);
     this.wireControls();
   }
