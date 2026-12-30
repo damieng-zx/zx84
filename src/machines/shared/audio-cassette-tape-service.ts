@@ -34,6 +34,7 @@ export class AudioCassetteTapeService implements TapeService {
   get position(): number { return this.loaded ? 0 : -1; }
   get playing(): boolean { return this.machine.cassette.playing; }
   get paused(): boolean { return !this.machine.cassette.playing; }
+  get seconds(): number { return this.machine.cassette.seconds; }
 
   /** Mount a WAVE recording (the media service's path). */
   mountWav(data: Uint8Array, name: string): boolean {

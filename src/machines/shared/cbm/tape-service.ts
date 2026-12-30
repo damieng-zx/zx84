@@ -60,6 +60,7 @@ export class CbmTapeService implements TapeService {
   get position(): number { return this.m.tape.position; }
   get playing(): boolean { return this.m.tape.playing; }
   get paused(): boolean { return this.m.tape.paused; }
+  get seconds(): number { return this.m.tape.seconds; }
 
   /** The KERNAL files found on the mounted tape. */
   get files(): readonly C64TapeFile[] { return this._files; }
@@ -133,7 +134,7 @@ export class CbmTapeService implements TapeService {
     this.m.tapeTransportChanged();
   }
 
-  seek(block: number): void { this.m.tape.position = block; }
+  seek(block: number): void { this.m.tape.seek(block); }
 
   eject(): void {
     const deck = this.m.tape;

@@ -76,6 +76,7 @@ export class DeckTapeService implements TapeService {
   get position(): number { return this.deck.position; }
   get playing(): boolean { return this.deck.playing; }
   get paused(): boolean { return this.deck.paused; }
+  get seconds(): number { return this.deck.seconds; }
 
   /** Put a parsed tape on the deck: positioned at the start, motor running but
    *  pause held — like pressing PLAY with the pause button down (the ROM loader
@@ -119,7 +120,7 @@ export class DeckTapeService implements TapeService {
 
   rewind(): void { this.deck.rewind(); }
 
-  seek(block: number): void { this.deck.position = block; }
+  seek(block: number): void { this.deck.seek(block); }
 
   eject(): void {
     this.deck.stopPlayback();

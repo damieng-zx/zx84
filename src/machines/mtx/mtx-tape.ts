@@ -17,6 +17,10 @@ export const MTX_TAPE_EPILOGUE = 0x0B06;
 /** Return address of the ROM SAVE's header request (CALL 0AAE at 0BA4). */
 export const MTX_SAVE_HEADER_CALLER = 0x0BA7;
 
+/** Bytes a second at the MTX's 2400 baud. A `.mtx` holds no leaders or framing,
+ *  so the time worked out from it is a little short of the real tape's. */
+const BYTES_PER_SECOND = 2400 / 8;
+
 export class MtxCassette {
   private data: Uint8Array = new Uint8Array(0);
   private pos = 0;
@@ -40,6 +44,8 @@ export class MtxCassette {
   rewind(): void { this.pos = 0; }
   getData(): Uint8Array { return this.data; }
   currentBlock(): number { return this.loaded ? 0 : -1; }
+  /** Seconds of tape the bytes read so far stand for. */
+  get seconds(): number { return this.pos / BYTES_PER_SECOND; }
 
   /** Read and consume one ROM-requested chunk, or null at a short image. */
   readChunk(length: number): Uint8Array | null {

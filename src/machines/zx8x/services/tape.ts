@@ -151,6 +151,7 @@ export class Zx8xTapeService implements TapeService {
   get position(): number { return this.cassette.deck.position; }
   get playing(): boolean { return this.cassette.deck.playing; }
   get paused(): boolean { return this.cassette.deck.paused; }
+  get seconds(): number { return this.cassette.deck.seconds; }
 
   /** The reload-restore path: the tape at its start, stopped. */
   async mountBytes(data: Uint8Array, name: string): Promise<boolean> {

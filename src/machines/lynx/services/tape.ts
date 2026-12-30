@@ -28,6 +28,7 @@ export class LynxTapeService implements TapeService {
   get position(): number { return this.m.tape.position; }
   get playing(): boolean { return this.m.tape.playing; }
   get paused(): boolean { return this.m.tape.paused; }
+  get seconds(): number { return this.m.tape.seconds; }
 
   /** What is on the mounted tape, for the mount message and the tape pane. */
   get entries(): readonly LynxTapEntry[] { return this._entries; }
@@ -72,7 +73,7 @@ export class LynxTapeService implements TapeService {
   resume(): void { this.m.resetTapeAdvance(); this.m.tape.paused = false; }
   stop(): void { this.m.tape.stopPlayback(); }
   rewind(): void { this.m.tape.rewind(); this.m.resetTapeAdvance(); }
-  seek(block: number): void { this.m.tape.position = block; }
+  seek(block: number): void { this.m.tape.seek(block); }
 
   eject(): void {
     this.m.tape.stopPlayback();

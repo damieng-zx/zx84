@@ -8,7 +8,7 @@ import { Blob as NodeBlob } from 'node:buffer';
  *  - effectiveROMModel: +3 always aliases to 'zx128kplus2a' via switchModel ROM fetch
  *  - toggleTranscribeMode: toggle on/off semantics
  *  - Tape transport: null-guard early returns; tapePrev/tapeNext boundary checks
- *  - tapeTogglePlay / tapeTogglePause: state sync with spectrum.tape
+ *  - tapePlay / tapeStop / tapeTogglePause: state sync with spectrum.tape
  *  - toggleTurbo: flips spectrum.turbo and signals
  *  - resetMachine: clears turbo, rewinds tape, clears transcribe mode
  *  - saveRAM: specialPaging selects correct filename and startAddr
@@ -57,6 +57,7 @@ function makeSpectrumStub(model: unknown = 'zx128k') {
     tape: {
       blocks: [] as unknown[], position: 0, paused: true, playing: false, loaded: false,
       rewind: vi.fn(), startPlayback: vi.fn(), stopPlayback: vi.fn(),
+      seek(block: number) { this.position = block; },
       parseTAP: vi.fn(() => []),
     },
     ula: { screenWidth: 320, screenHeight: 240, borderColor: 0, palette: null,
@@ -161,6 +162,7 @@ function makeCpcStub() {
     tape: {
       blocks: [] as unknown[], position: 0, paused: true, playing: false, loaded: false,
       rewind: vi.fn(), startPlayback: vi.fn(), stopPlayback: vi.fn(),
+      seek(block: number) { this.position = block; },
       parseTAP: vi.fn(() => []),
     },
     ay: { setStereoMode: vi.fn(), dcBlocking: false },
@@ -1156,7 +1158,8 @@ describe('null guards — spectrum-dependent functions do not throw when null', 
     ['tapeRewind',          () => emulator.tapeRewind()],
     ['tapePrev',            () => emulator.tapePrev()],
     ['tapeNext',            () => emulator.tapeNext()],
-    ['tapeTogglePlay',      () => emulator.tapeTogglePlay()],
+    ['tapePlay',            () => emulator.tapePlay()],
+    ['tapeStop',            () => emulator.tapeStop()],
     ['tapeTogglePause',     () => emulator.tapeTogglePause()],
     ['tapeSetPosition',     () => emulator.tapeSetPosition(3)],
     ['ejectTape',           () => emulator.ejectTape()],
@@ -1237,19 +1240,36 @@ describe('tape transport — boundary conditions', () => {
     expect(s.tape.position).toBe(3);
   });
 
-  it('tapeTogglePlay starts playback when not playing', () => {
+  it('tapePlay starts a stopped tape', () => {
     s.tape.playing = false;
-    emulator.tapeTogglePlay();
+    emulator.tapePlay();
     expect(s.tape.startPlayback).toHaveBeenCalledOnce();
     expect(s.tape.paused).toBe(false);
     expect(s.tape.stopPlayback).not.toHaveBeenCalled();
   });
 
-  it('tapeTogglePlay stops playback when already playing', () => {
+  it('tapePlay lets a paused tape carry on mid-block, not from the block start', () => {
     s.tape.playing = true;
-    emulator.tapeTogglePlay();
-    expect(s.tape.stopPlayback).toHaveBeenCalledOnce();
+    s.tape.paused = true;
+    emulator.tapePlay();
+    expect(s.tape.paused).toBe(false);
     expect(s.tape.startPlayback).not.toHaveBeenCalled();
+    expect(emulator.tapePaused()).toBe(false);
+  });
+
+  it('tapePlay leaves a running tape alone', () => {
+    s.tape.playing = true;
+    s.tape.paused = false;
+    emulator.tapePlay();
+    expect(s.tape.startPlayback).not.toHaveBeenCalled();
+    expect(s.tape.stopPlayback).not.toHaveBeenCalled();
+  });
+
+  it('tapeStop stops playback', () => {
+    s.tape.playing = true;
+    emulator.tapeStop();
+    expect(s.tape.stopPlayback).toHaveBeenCalledOnce();
+    expect(emulator.tapePlaying()).toBe(false);
   });
 
   it('tapeTogglePause flips the paused flag', () => {
@@ -2011,19 +2031,19 @@ describe('saveScreenshot', () => {
 // ── Tape transport extras ────────────────────────────────────────────────
 
 describe('tape transport — additional flag behaviour', () => {
-  it('tapeTogglePlay (start) clears loaderDetector.userOverride', async () => {
+  it('tapePlay clears loaderDetector.userOverride', async () => {
     const s = await setupSpectrum();
     s.loaderDetector.userOverride = true;
     s.tape.playing = false;
-    emulator.tapeTogglePlay();
+    emulator.tapePlay();
     expect(s.loaderDetector.userOverride).toBe(false);
   });
 
-  it('tapeTogglePlay (stop) sets loaderDetector.userOverride', async () => {
+  it('tapeStop sets loaderDetector.userOverride', async () => {
     const s = await setupSpectrum();
     s.loaderDetector.userOverride = false;
     s.tape.playing = true;
-    emulator.tapeTogglePlay();
+    emulator.tapeStop();
     expect(s.loaderDetector.userOverride).toBe(true);
   });
 
