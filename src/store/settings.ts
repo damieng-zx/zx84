@@ -222,6 +222,8 @@ export const SETTINGS = {
   'mtx-80-column': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-512k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-floppy': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'osborne-cpm': { def: 'on', pane: 'hardware', kind: 'bool' },
+  'osborne-double-density': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'msx-floppy': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'bbc-disk-system': { def: '1770', pane: 'peripherals', kind: 'string' },
   'bbc-swr': { def: '0', pane: 'peripherals', kind: 'string' },
@@ -772,6 +774,10 @@ export const [atomRam, setAtomRam] = setting('atom-ram', savedText('atom-ram') a
 export const [oricMicrodisc, setOricMicrodisc] = setting('oric-microdisc', savedFlag('oric-microdisc'));
 export const [mtx512kRam, setMtx512kRam] = setting('mtx-512k-ram', savedFlag('mtx-512k-ram'));
 export const [mtxFloppy, setMtxFloppy] = setting('mtx-floppy', savedFlag('mtx-floppy'));
+/** Osborne 1: start CP/M from a hidden system disk when drive A is empty. */
+export const [osborneCpm, setOsborneCpm] = setting('osborne-cpm', savedFlag('osborne-cpm'));
+/** Osborne 1: the double-density disk board. */
+export const [osborneDoubleDensity, setOsborneDoubleDensity] = setting('osborne-double-density', savedFlag('osborne-double-density'));
 export const [msxFloppy, setMsxFloppy] = setting('msx-floppy', savedFlag('msx-floppy'));
 export const [bbcColorMap, setBbcColorMap] = setting('bbc-color-map', savedText('bbc-color-map') as 'pal' | 'measured');
 

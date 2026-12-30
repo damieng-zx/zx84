@@ -59,13 +59,16 @@ export type Trs80OcrGrid = '64x16' | '32x16';
 /** NC100, NC150 and NC200 text grids: 6x8 cells across the 480x64 and 480x128 LCDs. */
 export type Nc100OcrGrid = '80x8' | '80x16';
 
+/** Osborne 1 text grids: the 52x24 window, or the whole 128x32 page it is on. */
+export type OsborneOcrGrid = '52x24' | '128x32';
+
 /** Any grid label an OCR producer can stamp onto an OcrResult. `Vic20OcrGrid`
  *  and the C128's VDC grid are open forms: both read their column and row
  *  counts from registers, so any `WxH` a program sets is legitimate. */
 export type OcrGridName =
   SpectrumOcrGrid | CpcOcrGrid | EinsteinOcrGrid | MsxOcrGrid | PcwOcrGrid
   | LynxOcrGrid | AceOcrGrid | BbcOcrGrid | Vic20OcrGrid | AtomOcrGrid | Trs80OcrGrid
-  | Nc100OcrGrid;
+  | Nc100OcrGrid | OsborneOcrGrid;
 
 /** A font source for OCR matching.
  *  `data` is always 768 bytes (96 chars × 8 bytes). For non-8-wide cells only

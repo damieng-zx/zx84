@@ -75,6 +75,7 @@ export function parseAcornDisc(data: Uint8Array, filename: string, prefer: Acorn
     case 'hfe': { const image = parseHFE(data); return { image, fs: acornFilingSystem(image) }; }
     case 'scp': { const image = parseSCP(data); return { image, fs: acornFilingSystem(image) }; }
     case 'td0':
+    case 'imd':
     case 'cpc-dsk':
       throw new Error('that is not an Acorn disc image');
     default: break;

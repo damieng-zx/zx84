@@ -52,6 +52,7 @@ export const PAIRS: readonly ImagePair[] = [
   { sheet: 'commodore-64', screen: 'The Commodore 64 at its BASIC banner', keyboard: 'The Commodore 64 breadbin keyboard, with its function keys' },
   { sheet: 'commodore-128', screen: 'The Commodore 128 at its BASIC 7.0 banner', keyboard: 'The Commodore 128 keyboard, with its numeric keypad' },
   { sheet: 'commodore-vic-20', screen: 'The VIC-20 at its BASIC banner', keyboard: 'The VIC-20 breadbin keyboard' },
+  { sheet: 'osborne-1', screen: 'The Osborne 1 asking for a disk at power-up', keyboard: 'The Osborne 1 keyboard, in the blue lid of its case' },
   { sheet: 'commodore-pet', screen: 'The PET 8032 at its BASIC 4.0 banner, in 80 columns', keyboard: 'The PET 8032 business keyboard, with its number pad' },
   { sheet: 'trs-80', screen: 'The TRS-80 Model I asking MEMORY SIZE? at power-up', keyboard: 'The TRS-80 Model I keyboard' },
   { sheet: 'coco', screen: 'The Color Computer 2 at its Extended Color BASIC prompt', keyboard: 'The Color Computer 2 keyboard' },

@@ -15,6 +15,7 @@ import { currentModel } from '@/state/machine-state.ts';
 import * as settings from '@/store/settings.ts';
 import { applyDisplaySettings } from '@/shell/settings.ts';
 import { switchModel } from '@/shell/lifecycle.ts';
+import { applyBootDisk } from '@/shell/media.ts';
 
 export { isFittedValue, peripheralWrites, removedValue, type PeripheralValue } from '@/shell/peripheral-rules.ts';
 
@@ -54,5 +55,7 @@ export async function setPeripheral(
     await switchModel(currentModel());
   } else {
     applyDisplaySettings();
+    // An add-on can decide whether the machine offers its hidden boot disk.
+    void applyBootDisk();
   }
 }
