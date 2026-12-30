@@ -101,6 +101,9 @@ export class AudioCassette {
   /** The comparator output level, for the machine to present on its input bit. */
   get inputBit(): number { return this.level & 1; }
 
+  /** Seconds of the recording played. */
+  get seconds(): number { return this.samples ? this.pos / this.sampleRate : 0; }
+
   /** Fraction of the tape played, 0..1. */
   get progress(): number {
     if (!this.samples || this.samples.length === 0) return 0;

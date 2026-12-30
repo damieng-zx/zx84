@@ -101,7 +101,7 @@ export class PcwAsic {
    *  &F7 enable bit, so either one can blank the picture. */
   screenEnabled = true;
 
-  /** Phosphor colours, swapped by the `pcw-phosphor` setting. */
+  /** Phosphor colours of the model's own monitor, set by the machine. */
   ink = PCW_GREEN_INK;
   paper = PCW_GREEN_PAPER;
 

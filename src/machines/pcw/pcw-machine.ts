@@ -115,7 +115,6 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     kbdReads: 0, fdcAccesses: 0, beeperWrites: 0, printerWrites: 0,
   };
 
-  private phosphor: { readonly ink: number; readonly paper: number };
   private flatPanel = false;
 
   /** RGBA frame buffer plus a Uint32 view for fast gate-array writes. */
@@ -144,7 +143,6 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     this.mixer.psgGain = 0;
     this.display = display ?? null;
 
-    this.phosphor = PCW_PHOSPHORS[this.config.phosphor];
     this.paintPhosphor();
 
     // Only the 8512 shipped with a second mechanism. On the others nothing is
@@ -290,11 +288,6 @@ export class PcwMachine extends Z80MachineBase implements Machine {
   }
 
   applySettings(view: SettingsView): void {
-    // 'auto' follows the monitor the model shipped with.
-    const wanted = view.get<string>('pcw-phosphor', 'auto');
-    this.phosphor = PCW_PHOSPHORS[wanted === 'auto' ? this.config.phosphor : wanted]
-      ?? PCW_PHOSPHORS[this.config.phosphor];
-    this.paintPhosphor();
     this.fdc.writeProtect[0] = view.get('write-protect-a', false);
     this.fdc.writeProtect[1] = view.get('write-protect-b', false);
     this.joystick.setType(view.get<string>('joy-p1', 'kempston'));
@@ -309,9 +302,12 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     return true;
   }
 
+  /** Draw in the colours of the monitor the model shipped with. Any other tube
+   *  is the Monitor pane's to choose. */
   private paintPhosphor(): void {
-    this.asic.ink = this.phosphor.ink;
-    this.asic.paper = this.flatPanel ? PCW_FLAT_PAPER : this.phosphor.paper;
+    const { ink, paper } = PCW_PHOSPHORS[this.config.phosphor];
+    this.asic.ink = ink;
+    this.asic.paper = this.flatPanel ? PCW_FLAT_PAPER : paper;
   }
 
   /** There is no system ROM in a PCW. The shell still calls this with an empty

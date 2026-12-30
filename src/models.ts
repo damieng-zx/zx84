@@ -38,6 +38,7 @@ export type { Plus4Model } from '@/machines/plus4/models.ts';
 export type { Trs80Model } from '@/machines/trs80/models.ts';
 export type { CocoModel } from '@/machines/coco/models.ts';
 export type { Nc100Model } from '@/machines/nc100/models.ts';
+export type { PetModel } from '@/machines/pet/models.ts';
 
 // ── Per-family classification helpers (re-exported from each machine folder) ─
 export {
@@ -84,6 +85,7 @@ export { isPlus4Model, isC16Model } from '@/machines/plus4/models.ts';
 export { isTrs80Model } from '@/machines/trs80/models.ts';
 export { isCocoModel } from '@/machines/coco/models.ts';
 export { isNc100Model } from '@/machines/nc100/models.ts';
+export { isPetModel } from '@/machines/pet/models.ts';
 
 // ── System-ROM slot geometry (dispatches per family) ───────────────────────
 //
@@ -111,23 +113,25 @@ import {
 import {
   isC128Model as isC128, C128_ROM_SLOT_LABELS, C128_ROM_CHIP_SIZES, C128_ROM_SLOT_OFFSETS,
 } from '@/machines/c128/models.ts';
+import { isPetModel as isPet, PET_ROMS, petRomOffset } from '@/machines/pet/models.ts';
 import { BANK_SIZE } from '@/utils/bank-size.ts';
 
 /** Number of independently-overridable system-ROM slots for a model
  *  (0 = one combined image). MTX → 5, Lynx → 2/4, C64 and VIC-20 → 3 (8K stride),
- *  C128 → 6 (chips of 16K and 8K); Spectrum → 0/2/4 (16K each). */
+ *  C128 → 6 (chips of 16K and 8K), PET → 4 (chips of 2K to 12K); Spectrum → 0/2/4 (16K each). */
 export function romPageSlotCount(model: MachineModel): number {
   if (isMtx(model)) return MTX_ROM_SLOT_LABELS.length;
   if (isLynx(model)) return lynxRomSlotLabels(model).length;
   if (isC64(model)) return C64_ROM_SLOT_LABELS.length;
   if (isVic20(model)) return VIC20_ROM_SLOT_LABELS.length;
   if (isC128(model)) return C128_ROM_SLOT_LABELS.length;
+  if (isPet(model)) return PET_ROMS[model].length;
   return spectrumRomPageSlotCount(model);
 }
 
 /** Byte size of one system-ROM slot for a model — 8K on the MTX, Lynx, C64
  *  and VIC-20, 16K elsewhere. Used to splice per-slot overrides back onto the
- *  concatenated ROM. A model whose chips differ in size (the C128) is asked
+ *  concatenated ROM. A model whose chips differ in size (the C128, the PET) is asked
  *  for a slot's own with `page`. */
 export function romSlotSize(model: MachineModel, page = 0): number {
   if (isMtx(model)) return MTX_ROM_SLOT_SIZE;
@@ -135,6 +139,7 @@ export function romSlotSize(model: MachineModel, page = 0): number {
   if (isC64(model)) return C64_ROM_SLOT_SIZE;
   if (isVic20(model)) return VIC20_ROM_SLOT_SIZE;
   if (isC128(model)) return C128_ROM_CHIP_SIZES[page] ?? 0;
+  if (isPet(model)) return PET_ROMS[model][page]?.size ?? 0;
   return BANK_SIZE;
 }
 
@@ -142,6 +147,7 @@ export function romSlotSize(model: MachineModel, page = 0): number {
  *  stride, except where the chips differ in size. */
 export function romSlotOffset(model: MachineModel, page: number): number {
   if (isC128(model)) return C128_ROM_SLOT_OFFSETS[page] ?? 0;
+  if (isPet(model)) return petRomOffset(model, page);
   return page * romSlotSize(model, page);
 }
 
@@ -152,6 +158,7 @@ export function defaultRomPageLabel(model: MachineModel, page: RomSlotIndex): st
   if (isC64(model)) return (C64_ROM_SLOT_LABELS as readonly string[])[page] ?? '';
   if (isVic20(model)) return (VIC20_ROM_SLOT_LABELS as readonly string[])[page] ?? '';
   if (isC128(model)) return (C128_ROM_SLOT_LABELS as readonly string[])[page] ?? '';
+  if (isPet(model)) return PET_ROMS[model][page]?.label ?? '';
   return spectrumDefaultRomPageLabel(model, page);
 }
 
@@ -183,6 +190,7 @@ import type { Trs80Model } from '@/machines/trs80/models.ts';
 import type { VectrexModel } from '@/machines/vectrex/models.ts';
 import type { CocoModel } from '@/machines/coco/models.ts';
 import type { Nc100Model } from '@/machines/nc100/models.ts';
+import type { PetModel } from '@/machines/pet/models.ts';
 
 /** Any machine ZX84 can emulate. */
 export type MachineModel =
@@ -213,4 +221,5 @@ export type MachineModel =
   | VectrexModel
   | CocoModel
   | 'dragon32' | 'dragon64'
-  | Nc100Model;
+  | Nc100Model
+  | PetModel;

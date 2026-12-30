@@ -47,7 +47,7 @@ import type {
 import { CbmMachineBase } from '@/machines/shared/cbm/cbm-machine.ts';
 import { CbmJoysticks, type ControlPort } from '@/machines/shared/cbm/control-ports.ts';
 import type { CbmBasicLayout } from '@/machines/shared/cbm/program-start.ts';
-import { IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
+import { CbmSerialBus, IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
 import { plus4RomChipSizes, plus4RomSize, type Plus4Model } from './models.ts';
 import { Drive1551 } from './drive-1551.ts';
 import { Plus4Memory, type Plus4Expansion } from './memory.ts';
@@ -109,7 +109,7 @@ export class Plus4Machine extends CbmMachineBase<Plus4Timing, Plus4Cartridge> im
   /** A 1551 among the drives is reached through its registers, not the serial
    *  bus (the 7501's port bits). */
   constructor(readonly model: Plus4Model, display: IScreenRenderer | null = null, ntsc = false) {
-    super(display, plus4Timing(ntsc), () => new Drive1551());
+    super(display, plus4Timing(ntsc), (lines) => new CbmSerialBus(lines, () => new Drive1551()));
     this.memory = new Plus4Memory(model);
     this.ted = new Ted(this.tedBus(), ntsc);
     this.sound = new TedSound(this.ted.regs, this.timing.clockHz);

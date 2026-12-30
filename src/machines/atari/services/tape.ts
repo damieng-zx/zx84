@@ -31,6 +31,7 @@ export class AtariTapeService implements TapeService {
   get position(): number { return Math.max(0, this.m.cassette.currentFile()); }
   get playing(): boolean { return false; }
   get paused(): boolean { return true; }
+  get seconds(): number { return this.m.cassette.seconds; }
 
   /** Mount a `.cas` image, rewound. */
   mount(data: Uint8Array, name: string): boolean { return this.m.cassette.mount(data, name); }

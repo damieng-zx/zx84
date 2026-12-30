@@ -1,7 +1,7 @@
 /**
  * The Hardware-pane options that reach a machine through `applySettings`.
  *
- * These five were broken the same way: the machine read its key from the
+ * These were broken the same way: the machine read its key from the
  * SettingsView, the view had no getter for it, and the machine was handed the
  * fallback — which for the two long-standing ones was written to look like the
  * default, so the toggle appeared to do nothing at all. The companion guard
@@ -15,8 +15,6 @@ import type { SettingsView } from '@/machines/machine.ts';
 import { Plus4Machine } from '@/machines/plus4/plus4-machine.ts';
 import { LynxMachine } from '@/machines/lynx/lynx-machine.ts';
 import { MtxMachine } from '@/machines/mtx/mtx-machine.ts';
-import { PcwMachine } from '@/machines/pcw/pcw-machine.ts';
-import { PCW_GREEN_INK, PCW_WHITE_INK } from '@/machines/pcw/constants.ts';
 
 /** A SettingsView returning `overrides` for named keys, the fallback otherwise. */
 function view(overrides: Record<string, unknown> = {}): SettingsView {
@@ -100,31 +98,5 @@ describe('MTX — the hardware option reaches the machine', () => {
       expect(m.floppyEnabled).toBe(false);
       expect(m.services.disks.drives).toEqual([]);
     } finally { m.destroy(); }
-  });
-});
-
-describe('PCW — the phosphor option reaches the machine', () => {
-  const ink = (model: 'pcw8256' | 'pcw9512', phosphor?: string): number => {
-    const m = new PcwMachine(model, null);
-    try {
-      m.applySettings(view(phosphor ? { 'pcw-phosphor': phosphor } : {}));
-      return m.asic.ink;
-    } finally { m.destroy(); }
-  };
-
-  it("follows the model's own monitor on 'auto'", () => {
-    // The 9512 shipped paper-white; every other PCW was green.
-    expect(ink('pcw8256', 'auto')).toBe(PCW_GREEN_INK);
-    expect(ink('pcw9512', 'auto')).toBe(PCW_WHITE_INK);
-    expect(ink('pcw8256')).toBe(PCW_GREEN_INK);   // no stored choice yet
-  });
-
-  it('forces either tube when the user picks one', () => {
-    expect(ink('pcw8256', 'white')).toBe(PCW_WHITE_INK);
-    expect(ink('pcw9512', 'green')).toBe(PCW_GREEN_INK);
-  });
-
-  it('ignores a stale saved value and keeps the model default', () => {
-    expect(ink('pcw8256', 'amber')).toBe(PCW_GREEN_INK);
   });
 });

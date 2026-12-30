@@ -208,9 +208,12 @@ describe('PCW drives and monitor per model', () => {
   });
 
   it('paints white phosphor on the 9512 alone', () => {
+    const GREEN_INK = 0xFF64F864, WHITE_INK = 0xFFF0F0F0;
     expect(pcwDefaultPhosphor('pcw9512')).toBe('white');
+    expect(new PcwMachine('pcw9512').asic.ink >>> 0).toBe(WHITE_INK);
     for (const model of ['pcw8256', 'pcw8512', 'pcw9256'] as const) {
       expect(pcwDefaultPhosphor(model)).toBe('green');
+      expect(new PcwMachine(model).asic.ink >>> 0, model).toBe(GREEN_INK);
     }
   });
 });
@@ -218,29 +221,26 @@ describe('PCW drives and monitor per model', () => {
 describe('PCW on a flat panel', () => {
   const BLACK = 0xFF000000;
   const GREEN_TUBE = 0xFF0C1C0C, WHITE_TUBE = 0xFF101010;
-  const settings = (phosphor: string) => ({
-    get: <T>(key: string, fallback: T) => (key === 'pcw-phosphor' ? phosphor as T : fallback),
-  });
+  const settings = { get: <T>(_key: string, fallback: T) => fallback };
   /** The colour of the border, as the picture on screen has it. */
   const border = (m: PcwMachine) => new Uint32Array(m.pixels.buffer)[0];
 
   it('has true black paper in either phosphor, and gets the tube\'s back', () => {
-    const m = new PcwMachine('pcw8256');
-    for (const [phosphor, tube] of [['green', GREEN_TUBE], ['white', WHITE_TUBE]] as const) {
-      m.applySettings(settings(phosphor));
+    for (const [model, tube] of [['pcw8256', GREEN_TUBE], ['pcw9512', WHITE_TUBE]] as const) {
+      const m = new PcwMachine(model);
       const { ink } = m.asic;
       expect(m.setFlatPanel(true)).toBe(true);
-      expect(m.asic.paper >>> 0, `${phosphor} on a panel`).toBe(BLACK);
+      expect(m.asic.paper >>> 0, `${model} on a panel`).toBe(BLACK);
       expect(m.asic.ink, 'the ink stays').toBe(ink);
       expect(m.setFlatPanel(false)).toBe(true);
-      expect(m.asic.paper >>> 0, `${phosphor} on a tube`).toBe(tube);
+      expect(m.asic.paper >>> 0, `${model} on a tube`).toBe(tube);
     }
   });
 
-  it('stays black when the phosphor is changed while a panel is showing', () => {
+  it('stays black when settings are applied while a panel is showing', () => {
     const m = new PcwMachine('pcw8256');
     m.setFlatPanel(true);
-    m.applySettings(settings('white'));
+    m.applySettings(settings);
     expect(m.asic.paper >>> 0).toBe(BLACK);
     expect(m.setFlatPanel(true), 'nothing changed').toBe(false);
   });

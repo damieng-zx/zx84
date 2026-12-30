@@ -1,7 +1,7 @@
 /**
- * NC100 and NC200 Hardware-pane section: the power button and the battery-backed
- * RAM. "On/Off" is the machine's own button. "Clear memory" wipes the RAM, as taking
- * the batteries out would. The memory card is in the Drives pane.
+ * NC100, NC150 and NC200 Hardware-pane section. "Clear memory" wipes the battery-backed
+ * RAM, as taking the batteries out would. The On/Off button is on the on-screen
+ * keyboard, and the memory card in the Drives pane.
  */
 
 import { setStatus } from '@/shell/context.ts';
@@ -15,14 +15,7 @@ export function Nc100HardwareSection() {
   }
 
   return (
-    <div class="multiface-row">
-      <button
-        class="btn btn-sm"
-        title="Press the machine's On/Off button. It carries on where it was when you switch it back on"
-        onClick={() => activeNc100()?.pressPower()}
-      >
-        On/Off
-      </button>
+    <div class="multiface-row" style={{ 'grid-column': '1 / -1' }}>
       <button
         class="btn btn-sm"
         title="Wipe the battery-backed RAM and restart, as taking out the batteries would"

@@ -19,7 +19,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Acorn Electron](docs/machines/acorn-electron.md) | Electron | 6502 |
 | [Acorn System](docs/machines/acorn-system.md) | System 2, 3, 4, 5 | 6502 / 6502A |
 | [Amstrad CPC](docs/machines/amstrad-cpc.md) | CPC 464, CPC 664, CPC 6128, 6128 Plus, GX4000 | Z80 |
-| [Amstrad NC100 and NC200](docs/machines/amstrad-nc100.md) | NC100 Notepad, NC200 Notebook | Z80 |
+| [Amstrad NC100, NC150 and NC200](docs/machines/amstrad-nc100.md) | NC100 Notepad, NC150 Notepad, NC200 Notebook | Z80 |
 | [Amstrad PCW](docs/machines/amstrad-pcw.md) | 8256, 8512, 9256, 9512 | Z80 |
 | [Apple I](docs/machines/apple-i.md) | Apple I | 6502 |
 | [Apple II](docs/machines/apple-ii.md) | Apple ][, ][+, //e, Enhanced //e, //c | 6502 / 65C02 |
@@ -27,6 +27,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Camputers Lynx](docs/machines/camputers-lynx.md) | 48K, 96K, 128K | Z80 |
 | [Commodore 64](docs/machines/commodore-64.md) | Commodore 64 (PAL and NTSC) | 6510 |
 | [Commodore 128](docs/machines/commodore-128.md) | Commodore 128 (PAL and NTSC) | 8502 / Z80 |
+| [Commodore PET](docs/machines/commodore-pet.md) | PET 2001, 3032, 4032, 8032 (8096) | 6502 |
 | [Commodore Plus/4 and Commodore 16](docs/machines/commodore-plus-4.md) | Plus/4, C16 (PAL and NTSC) | 7501 |
 | [Commodore VIC-20](docs/machines/commodore-vic-20.md) | VIC-20 (PAL and NTSC) | 6502 |
 | [Dragon Data](docs/machines/dragon.md) | Dragon 32 and Dragon 64 (PAL and NTSC) | 6809 |
@@ -69,7 +70,7 @@ Load by picker or drag-and-drop. ZIP archives are unpacked and routed to compati
 
 Each machine accepts the media its real hardware used: tapes, floppy disks, snapshots, cartridges and ROM packs, plus programs typed in at the keyboard on the machines that have no storage in their base configuration. Floppy images share common readers across machines, so `.dsk`, `.hfe` and `.scp` flux images work wherever a disk drive is emulated. The exact formats for each machine are listed under *Media formats* in its [machine sheet](#supported-machines).
 
-The tape deck provides block navigation, transport controls, fast ROM loading, turbo loading, loading sound where applicable, and original-media download. The disk UI supports drive selection, write protection, disk sounds, changed-image saving, blank image creation, and flippy disks.
+The tape deck provides block navigation, transport controls, a mechanical tape counter, fast ROM loading, turbo loading, loading sound where applicable, and original-media download. The disk UI supports drive selection, write protection, disk sounds, changed-image saving, blank image creation, and flippy disks.
 
 Media can also be mounted at startup from HTTP(S) URLs. URL-encode each value;
 disk units are zero-based:
@@ -95,7 +96,7 @@ Known models:
 
 `zx16k` `zx48k` `tc2048` `ts2068` `zx128k` `zx128kplus2` `zx128kplus2a` `zx128kplus3`
 `pentagon128` `pentagon512` `pentagon1024` `scorpion256` `zx80` `zx81` `ts1000` `ts1500`
-`cpc464` `cpc664` `cpc6128` `cpc6128plus` `gx4000` `nc100` `nc200` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
+`cpc464` `cpc664` `cpc6128` `cpc6128plus` `gx4000` `nc100` `nc150` `nc200` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
 `einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `mtx500` `mtx512` `rs128`
 `lynx48` `lynx96` `lynx128` `sam-coupe` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
@@ -103,7 +104,7 @@ Known models:
 `bbc-b` `bbc-a` `bbc-b-plus` `bbc-master` `bbc-compact` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`
 `trs80m1` `trs80m3` `coco2` `coco2b` `coco3`
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200`
-`c64` `c128` `vic20` `plus4` `c16` `vectrex`.
+`pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`.
 
 ### Display And Audio
 

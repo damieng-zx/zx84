@@ -6,8 +6,10 @@
  * Disks: ATR and raw XFD sector dumps, into D1:/D2:.
  * Cassettes: `.cas` (FUJI) images, into the program recorder.
  *
- * A disk with no explicit target goes into the first empty drive (D1: when
- * both are empty), which is what a drag-and-drop user expects. A disk the
+ * A disk or tape with no explicit target (Load, drag-and-drop) is there to be
+ * run: the disk goes into D1:, a fitted cartridge comes out, and the machine
+ * boots it. One for a particular drive is only inserted, and the cartridge
+ * stays, which is how to use the two together. A disk the
  * fitted drive model cannot read still mounts (as on the real machine, it
  * then fails with error 144), but the message says which drive it needs.
  */
@@ -27,6 +29,9 @@ import { parseCartridge } from '../cartridge.ts';
 import {
   opsForDisk, opsForTape, planForDisk, planForTape, type AutostartOp, type TapePlan,
 } from '../autostart.ts';
+
+/** Whether an auto-start script is running, and what to say about it. */
+interface AutostartResult { readonly restarted: boolean; readonly message: string }
 
 function fail(message: string): MountResult { return { ok: false, message }; }
 
@@ -63,6 +68,7 @@ export class AtariMediaService implements MediaService {
       const drive = this.disks.states.find(s => s.id === id)!;
       this.m.cancelAutostart();
       this.disks.insert(id, data, filename);
+      const cartridgeEjected = auto && this.ejectCartridge();
       if (id === 'a') this.m.clearXex(); // a real boot disk replaces an armed executable
       const label = drive.label;
       if (!driveReads(drive.model, parsed)) {
@@ -72,11 +78,14 @@ export class AtariMediaService implements MediaService {
         return {
           ok: true,
           target: id,
+          cartridgeEjected,
           message: `Disk ${label} loaded: ${filename} — needs ${need === 'sio2pc' ? '' : 'an '}${needLabel}; the ${fitted} cannot read it`,
         };
       }
       const loaded = `Disk ${label} loaded: ${filename}`;
-      return { ok: true, target: id, message: auto ? `${loaded}${this.autostartDisk(parsed, filename)}` : loaded };
+      if (!auto) return { ok: true, target: id, message: loaded };
+      const { message, restarted } = this.autostartDisk(parsed, filename);
+      return { ok: true, target: id, cartridgeEjected, restarted, message: `${loaded}${message}` };
     }
 
     if (/\.cas$/i.test(filename)) {
@@ -85,7 +94,7 @@ export class AtariMediaService implements MediaService {
         return fail(`Not an Atari cassette image (no FUJI header): ${filename}`);
       }
       const manual = `Cassette: ${filename} — CLOAD, or RUN "C:", or hold START at power-on to boot it`;
-      return { ok: true, target: 'cas', message: target === undefined ? this.autostartTape(data, filename, manual) : manual };
+      return { ok: true, target: 'cas', message: manual, ...(target === undefined ? this.autostartTape(data, filename) : null) };
     }
 
     if (/\.a8state$/i.test(filename)) {
@@ -99,8 +108,9 @@ export class AtariMediaService implements MediaService {
       const segments = parseXex(data);
       if (!segments) return fail(`Not an Atari executable (no $FFFF header): ${filename}`);
       this.m.cancelAutostart();
+      const cartridgeEjected = this.m.cartridgeName !== '';
       this.m.mountXex(segments, filename);
-      return { ok: true, target: 'snapshot', message: `Executable: ${filename} — booting it` };
+      return { ok: true, target: 'snapshot', restarted: true, cartridgeEjected, message: `Executable: ${filename} — booting it` };
     }
 
     if (/\.(rom|car|bin)$/i.test(filename)) {
@@ -115,9 +125,18 @@ export class AtariMediaService implements MediaService {
     return fail('Atari 8-bit accepts .atr/.xfd disks, .xex/.com programs, .cas cassettes, .rom/.car/.bin cartridges and .a8state snapshots');
   }
 
-  /** Boot the disk just put in D1: and start what is on it. Returns the
-   *  tail of the status message. */
-  private autostartDisk(disk: AtariDisk, filename: string): string {
+  /** Take out the cartridge the user fitted, which would otherwise boot in
+   *  place of the disk or tape just loaded. The shell's hidden BASIC (no name)
+   *  stays: the auto-start script decides about that one. */
+  private ejectCartridge(): boolean {
+    if (this.m.cartridgeName === '') return false;
+    this.roms.cartridge.eject();
+    return true;
+  }
+
+  /** Boot the disk just put in D1: and start what is on it. The message is
+   *  the tail of the status line. */
+  private autostartDisk(disk: AtariDisk, filename: string): AutostartResult {
     const plan = planForDisk(disk, filename);
     const ops = opsForDisk(plan);
     return this.startOps(ops, plan.kind === 'run-basic' ? `RUN "D:${plan.file}"`
@@ -125,20 +144,23 @@ export class AtariMediaService implements MediaService {
       : `booting (BASIC ${plan.basic ? 'on' : 'off'})`);
   }
 
-  private autostartTape(data: Uint8Array, filename: string, manual: string): string {
+  /** Start the tape just loaded, or null when it has to be started by hand. */
+  private autostartTape(data: Uint8Array, filename: string): (AutostartResult & { cartridgeEjected: boolean }) | null {
     const image = parseAtariCas(data);
     const plan = image ? planForTape(image) : ({ kind: 'none' } as TapePlan);
     const ops = opsForTape(plan);
-    if (ops === null || plan.kind === 'none') return manual;
+    if (ops === null || plan.kind === 'none') return null;
+    const cartridgeEjected = this.ejectCartridge();
     this.m.clearXex();
     const what = plan.kind === 'boot' ? 'booting' : plan.via === 'CLOAD' ? 'RUN "C:"' : 'ENTER "C:" + RUN';
-    return `Cassette: ${filename}${this.startOps(ops, what)}`;
+    const { message, restarted } = this.startOps(ops, what);
+    return { cartridgeEjected, restarted, message: `Cassette: ${filename}${message}` };
   }
 
   /** Start a script; the message tail says what it does, or why it cannot. */
-  private startOps(ops: readonly AutostartOp[], what: string): string {
-    if (this.m.startAutostart(ops)) return ` — ${what}`;
-    return ' — not auto-started (BASIC is needed, but a cartridge is fitted or no BASIC is available)';
+  private startOps(ops: readonly AutostartOp[], what: string): AutostartResult {
+    if (this.m.startAutostart(ops)) return { restarted: true, message: ` — ${what}` };
+    return { restarted: false, message: ' — not auto-started (BASIC is needed, but no BASIC is available)' };
   }
 
   /** The drive a target names, or null when there is no such drive. The

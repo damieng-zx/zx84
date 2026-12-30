@@ -15,7 +15,7 @@ import type {
   CartridgeSlot, MachineHost, RomService, RomSlotInfo, SidewaysRomSlot,
 } from '@/machines/machine.ts';
 import { cbmDriveRomSlots, installCbmDriveRom } from '@/machines/shared/cbm/drive-services.ts';
-import type { CbmSerialBus } from '@/machines/shared/cbm/serial-bus.ts';
+import type { CbmDriveBus } from '@/machines/shared/cbm/drive-bus.ts';
 
 /** One system-ROM socket: its label, its chip's size, and where the chip
  *  starts in the concatenated default image. */
@@ -38,7 +38,7 @@ export function cbmRomSockets(labels: readonly string[], sizes: readonly number[
 /** The drives' DOS-ROM sockets, one per fitted drive (the C64's and 128's
  *  drives, the VIC-20's, the Plus/4's): `cbmDriveRomSlots` over the bus. */
 export class CbmDosRomSockets {
-  constructor(private readonly bus: CbmSerialBus, private readonly host: () => MachineHost | null) {}
+  constructor(private readonly bus: CbmDriveBus, private readonly host: () => MachineHost | null) {}
 
   get slots(): readonly SidewaysRomSlot[] { return cbmDriveRomSlots(this.bus); }
 
@@ -63,7 +63,7 @@ export class CbmDosRomSockets {
  *  and its drives. */
 export interface CbmRomMachine<C> {
   readonly host: MachineHost | null;
-  readonly iec: CbmSerialBus;
+  readonly iec: CbmDriveBus;
   loadROM(data: Uint8Array): void;
   readonly cartridge: C | null;
   readonly cartridgeFile: string;
@@ -94,8 +94,10 @@ class CbmCartridgeSlot<C extends { readonly name: string }> implements Cartridge
   eject(): void { this.m.ejectCartridge(); }
 }
 
-export class CbmRomService<C extends { readonly name: string }> implements RomService {
-  readonly cartridge: CartridgeSlot;
+export class CbmRomService<
+  C extends { readonly name: string }, S extends CartridgeSlot | null = CartridgeSlot,
+> implements RomService {
+  readonly cartridge: S;
   private readonly host: () => MachineHost | null;
   /** The drives' DOS-ROM sockets. */
   private readonly dosRoms: CbmDosRomSockets;
@@ -104,11 +106,12 @@ export class CbmRomService<C extends { readonly name: string }> implements RomSe
     private readonly m: CbmRomMachine<C>,
     /** The sockets, in override order. */
     private readonly sockets: readonly CbmRomSocket[],
-    parseCartridge: CbmCartridgeParser<C>,
+    /** Null for a machine with no cartridge port (`S` is then null too). */
+    parseCartridge: S extends null ? null : CbmCartridgeParser<C>,
   ) {
     this.host = () => m.host;
     this.dosRoms = new CbmDosRomSockets(m.iec, this.host);
-    this.cartridge = new CbmCartridgeSlot(m, parseCartridge);
+    this.cartridge = (parseCartridge ? new CbmCartridgeSlot<C>(m, parseCartridge) : null) as S;
   }
 
   get systemSlots(): readonly RomSlotInfo[] {

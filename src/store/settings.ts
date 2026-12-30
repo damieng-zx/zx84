@@ -224,7 +224,6 @@ export const SETTINGS = {
   'electron-dfs': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'lynx-fdc': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'pcw-60hz': { def: 'off', pane: 'hardware', kind: 'bool' },
-  'pcw-phosphor': { def: 'auto', pane: 'hardware', kind: 'string' },
   'apple2-disk2': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'c64-drive': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'vic20-ram': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -234,6 +233,9 @@ export const SETTINGS = {
   'c128-vdc-ram': { def: '16k', pane: 'hardware', kind: 'string' },
   'c128-vdc-chip': { def: 'r8', pane: 'hardware', kind: 'string' },
   'c128-display': { def: 'auto', pane: 'hardware', kind: 'string' },
+  'pet-drive': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'pet-ram': { def: '8k', pane: 'hardware', kind: 'string' },
+  'pet-64k-board': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'plus4-drive': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'plus4-expansion': { def: 'none', pane: 'peripherals', kind: 'string' },
   'apple2-langcard': { def: 'on', pane: 'peripherals', kind: 'bool' },
@@ -724,6 +726,12 @@ export const [vic20Ram, setVic20Ram] = setting('vic20-ram',
 export const [vic20Blk5, setVic20Blk5] = setting('vic20-blk5', savedFlag('vic20-blk5'));
 export const [vic20Drive, setVic20Drive] = setting('vic20-drive', savedFlag('vic20-drive'));
 
+export const [petDrive, setPetDrive] = setting('pet-drive', savedFlag('pet-drive'));
+/** A PET 2001's RAM. */
+export const [petRam, setPetRam] = setting('pet-ram', savedText('pet-ram') as '4k' | '8k' | '16k' | '32k');
+/** The 64K board that makes an 8032 an 8096. */
+export const [pet64kBoard, setPet64kBoard] = setting('pet-64k-board', savedFlag('pet-64k-board'));
+
 export const [c128Drive, setC128Drive] = setting('c128-drive', savedFlag('c128-drive'));
 /** VDC RAM: '16k' (the 128) or '64k' (the 128D and later boards). */
 export const [c128VdcRam, setC128VdcRam] = setting('c128-vdc-ram', savedText('c128-vdc-ram') as '16k' | '64k');
@@ -763,9 +771,6 @@ export const [electronDfs, setElectronDfs] = setting('electron-dfs', savedFlag('
 export const [lynxFdc, setLynxFdc] = setting('lynx-fdc', savedFlag('lynx-fdc'));
 /** Amstrad PCW 50/60Hz link: on = a 60Hz machine (260-line frame, 200 lines shown). */
 export const [pcw60Hz, setPcw60Hz] = setting('pcw-60hz', savedFlag('pcw-60hz'));
-/** PCW monitor phosphor: 'auto' = whatever monitor the model shipped with. */
-export const [pcwPhosphor, setPcwPhosphor] =
-  setting('pcw-phosphor', savedText('pcw-phosphor') as 'auto' | 'green' | 'white');
 
 /** Enterprise EXDOS disk card (WD1770 + EXDOS ROM) fitted. */
 export const [enterpriseExdos, setEnterpriseExdos] = setting('enterprise-exdos', savedFlag('enterprise-exdos'));

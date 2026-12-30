@@ -1,5 +1,5 @@
 /**
- * Nc100Keyboard — the 64 keys of an NC100 or NC200 as ten bytes, B0h-B9h.
+ * Nc100Keyboard — the 64 keys of an NC100, NC150 or NC200 as ten bytes, B0h-B9h.
  *
  * The gate array scans the matrix every 10ms and a pressed key sets its bit in
  * one of the ten bytes (active high). Reading B9h acknowledges the key-scan
@@ -12,13 +12,18 @@
  * The NC200 has the same keys, with eight of the top row's wired elsewhere.
  *
  * The four coloured keys the firmware's menus ask for are Function (yellow), ←
- * (red), → (green) and ↓ (blue). The NC200 has a fifth, ↑ (white).
+ * (red), → (green) and ↓ (blue). The NC150 and NC200 have a fifth, ↑ (white).
+ *
+ * The NC150's keys are the NC100's with other characters on them. What each types
+ * comes from pressing it, alone and with Shift and Symbol, on both firmwares.
  *
  * Host keys that print are routed by the character they produce, so a PC user of
  * any layout gets the character they typed: while such a key is held the
- * Notepad's Shift follows what the character needs. Letters keep the host's own
- * Shift. With Control, Function or Symbol held the key goes by position instead,
- * since those pick a command by its key.
+ * Notepad's Shift follows what the character needs, and Symbol goes down with it
+ * if it needs that. Letters keep the host's own Shift. With Control, Function or
+ * Symbol held the key goes by position instead, since those pick a command by its
+ * key; but where the letters are not where a UK keyboard has them, a letter still
+ * goes to the key that types it, so Function+Q is the same command from any PC.
  *
  * The firmware takes one new key from each scan and loses any other that arrived
  * with it. Fingers are never that close together but a frame's worth of host
@@ -29,7 +34,7 @@
  */
 
 import type { HostKeyEvent } from '@/machines/machine.ts';
-import type { Nc100Model } from './models.ts';
+import type { Nc100Model, NcLanguage } from './models.ts';
 
 export const NC100_KEY_ROWS = 10;
 
@@ -90,28 +95,57 @@ function codeCells(K: NcKeys): Readonly<Record<string, Nc100Cell>> {
   return map;
 }
 
-interface CharKey { readonly cell: Nc100Cell; readonly shift: boolean }
+type KeyId = keyof typeof NC100_KEYS;
+
+/** What a key types alone, with Shift and with Symbol. A space is for nothing, or
+ *  for an accent that waits for its letter. A missing letter types itself. */
+type KeyChars = Readonly<Partial<Record<KeyId, string>>>;
+
+const UK_KEY_CHARS: KeyChars = {
+  1: '1!', 2: '2"', 3: '3£', 4: '4$', 5: '5%', 6: '6^', 7: '7&', 8: '8*', 9: '9(', 0: '0)', '-': '-_', '=': '=+',
+  '[': '[{', ']': ']}', ';': ';:', "'": "'@", '#': '#~', ',': ',<', '.': '.>', '/': '/?', '\\': '\\|',
+};
+
+const KEY_CHARS: Readonly<Record<NcLanguage, KeyChars>> = {
+  uk: UK_KEY_CHARS,
+  en: UK_KEY_CHARS,
+  fr: {
+    1: '&1', 2: 'é2~', 3: '"3#', 4: "'4{", 5: '(5[', 6: '-6|', 7: 'è7`', 8: '_8\\', 9: 'ç9^', 0: 'à0@',
+    '-': ')°]', '=': '=+}',
+    Q: 'aAä', W: 'zZ', E: 'eEæ', U: 'uUü', O: 'oOö', P: 'pP¶', ']': '$£',
+    A: 'qQ¼', S: 'sSß', ';': 'mM½', "'": 'ù%', '#': '*µ',
+    Z: 'wW', N: 'nNñ', M: ',?¿', ',': ';.', '.': ':/', '/': '!§¡', '\\': '<>«',
+  },
+  it: {
+    1: '1!¡', 2: '2"', 3: '3£', 4: '4$~', 5: '5%', 6: '6&\\', 7: '7/', 8: '8({', 9: '9)}', 0: '0=', '-': "'?¿", '=': 'ì^',
+    Q: 'qQ¼', E: 'eEæ', U: 'uUü', O: 'oOö', P: 'pP¶', '[': 'èé[', ']': '+*]',
+    A: 'aAä', S: 'sSß', H: 'hH½', ';': 'òç@', "'": 'à #', '#': 'ù§',
+    C: 'cC', N: 'nNñ', M: 'mMµ', ',': ',;', '.': '.:', '/': '-_', '\\': '<>|',
+  },
+};
+
+interface CharKey { readonly cell: Nc100Cell; readonly shift: boolean; readonly symbol: boolean }
 
 /** Printable character → the key that types it. */
-function charKeys(K: NcKeys): Readonly<Record<string, CharKey>> {
-  const map: Record<string, CharKey> = { ' ': { cell: K.Space, shift: false }, '\n': { cell: K.Return, shift: false } };
-  const plain = "1234567890-=[];'#,./\\";
-  const shifted = '!"£$%^&*()_+{}:@~<>?|';
-  for (let i = 0; i < plain.length; i++) {
-    const cell = K[plain[i] as keyof typeof K];
-    map[plain[i]] = { cell, shift: false };
-    map[shifted[i]] = { cell, shift: true };
-  }
-  for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
-    const cell = K[c as keyof typeof K];
-    map[c] = { cell, shift: true };
-    map[c.toLowerCase()] = { cell, shift: false };
+function charKeys(K: NcKeys, language: NcLanguage): Readonly<Record<string, CharKey>> {
+  const map: Record<string, CharKey> = {
+    ' ': { cell: K.Space, shift: false, symbol: false }, '\n': { cell: K.Return, shift: false, symbol: false },
+  };
+  const chars = KEY_CHARS[language];
+  // With Symbol last: where a character is on two keys, the plainer one has it.
+  for (let level = 0; level < 3; level++) {
+    for (const id of Object.keys(K) as KeyId[]) {
+      const types = chars[id] ?? (/^[A-Z]$/.test(String(id)) ? `${id}`.toLowerCase() + id : '');
+      const ch = types[level] ?? ' ';
+      if (ch !== ' ') map[ch] ??= { cell: K[id], shift: level === 1, symbol: level === 2 };
+    }
   }
   return map;
 }
 
-/** One held host key: its cell, and whether it forces Shift on or off. */
-interface HeldKey { readonly cell: Nc100Cell; readonly shift: boolean | null }
+/** One held host key: its cell, whether it forces Shift on or off, and whether it
+ *  brings Symbol with it. */
+interface HeldKey { readonly cell: Nc100Cell; readonly shift: boolean | null; readonly symbol?: boolean }
 
 /** A change waiting for the matrix. `down` is the cell it presses, if any;
  *  `apply` returns true if it puts a new key down. */
@@ -127,6 +161,7 @@ export class Nc100Keyboard {
   private readonly held = new Map<string, HeldKey>();
   private forceOn = 0;
   private forceOff = 0;
+  private forceSymbol = 0;
   /** Host key changes waiting for the matrix. */
   private readonly queue: Change[] = [];
   /** Cells that have come up since the matrix was last read, a byte per row. */
@@ -139,14 +174,15 @@ export class Nc100Keyboard {
   private readonly codeCells: Readonly<Record<string, Nc100Cell>>;
   private readonly charKeys: Readonly<Record<string, CharKey>>;
 
-  constructor(readonly keys: NcKeys = NC100_KEYS) {
+  constructor(readonly keys: NcKeys = NC100_KEYS, private readonly language: NcLanguage = 'uk') {
     this.codeCells = codeCells(keys);
-    this.charKeys = charKeys(keys);
+    this.charKeys = charKeys(keys, language);
   }
 
   /** Key byte `row` (0-9), as read from port B0h + row. */
   read(row: number): number {
     const value = this.rows[row];
+    if (this.forceSymbol > 0 && row === this.keys.Symbol[0]) return value | 1 << this.keys.Symbol[1];
     if (row !== 0) return value;
     // A character key says what Shift has to be while it is down.
     if (this.forceOn > 0) return (value & 0x03) !== 0 ? value : value | 0x01;
@@ -179,7 +215,7 @@ export class Nc100Keyboard {
     this.counts.fill(0);
     this.rows.fill(0);
     this.held.clear();
-    this.forceOn = this.forceOff = 0;
+    this.forceOn = this.forceOff = this.forceSymbol = 0;
     this.queue.length = 0;
     this.lifted.fill(0);
     this.unread = this.wasRead = false;
@@ -227,8 +263,18 @@ export class Nc100Keyboard {
         return !alreadyDown;
       });
     }
+    if (key.symbol) {
+      this.enqueue(null, () => {
+        const [row, bit] = this.keys.Symbol;
+        const alreadyDown = (this.read(row) & (1 << bit)) !== 0;
+        this.forceSymbol++;
+        if (key.shift === false) this.forceOff++;      // Symbol with Shift types nothing
+        this.wasRead = false;
+        return !alreadyDown;
+      });
+    }
     this.enqueue(key.cell, () => {
-      if (key.shift === false) this.forceOff++;
+      if (key.shift === false && !key.symbol) this.forceOff++;
       this.press(key.cell[0], key.cell[1]);
       return true;
     });
@@ -242,6 +288,7 @@ export class Nc100Keyboard {
       this.release(key.cell[0], key.cell[1]);
       if (key.shift === true) this.forceOn--;
       else if (key.shift === false) this.forceOff--;
+      if (key.symbol) this.forceSymbol--;
       return false;
     });
     return true;
@@ -258,11 +305,11 @@ export class Nc100Keyboard {
     if (!down) return this.letGo(e.code);
     const byPosition = this.codeCells[e.code] as Nc100Cell | undefined;
     const isLetter = /^[A-Za-z]$/.test(e.key);
-    if (e.key.length === 1 && !this.commandHeld) {
+    if (e.key.length === 1 && (!this.commandHeld || (isLetter && this.language !== 'uk'))) {
       const typed = this.charKeys[e.key] as CharKey | undefined;
       if (typed) {
         // The Notepad has a Caps Lock of its own, so a letter leaves Shift to the host's.
-        this.hold(e.code, { cell: typed.cell, shift: isLetter ? null : typed.shift });
+        this.hold(e.code, isLetter ? { cell: typed.cell, shift: null } : typed);
         return true;
       }
     }

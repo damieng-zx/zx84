@@ -39,6 +39,7 @@ export class MsxTapeService implements TapeService {
   get position(): number { return this.m.tape.position; }
   get playing(): boolean { return this.m.tape.playing; }
   get paused(): boolean { return this.m.tape.paused; }
+  get seconds(): number { return this.m.tape.seconds; }
 
   /** Parse a cassette image into deck blocks. Throws on a damaged or
    *  unknown image (nothing is changed then). */

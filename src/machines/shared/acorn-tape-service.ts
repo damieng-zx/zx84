@@ -36,6 +36,7 @@ export class AcornTapeService implements TapeService {
   get position(): number { return this.drive.deck.position; }
   get playing(): boolean { return this.drive.deck.playing; }
   get paused(): boolean { return this.drive.userPaused; }
+  get seconds(): number { return this.drive.deck.seconds; }
 
   /** Parse and mount a tape image (UEF, gzipped UEF, CSW or WAVE). */
   async mountBytes(data: Uint8Array, name: string): Promise<boolean> {

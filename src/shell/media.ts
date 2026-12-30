@@ -26,7 +26,7 @@ import { entryForModel } from '@/machines/registry.ts';
 import {
   tapeName,
   setTapeLoaded, setTapeName, setTapeBlocks, setCasBlocks, setCasPosition,
-  setTapePosition, setTapePaused, setTapePlaying,
+  setTapePosition, setTapePaused, setTapePlaying, setTapeSeconds,
 } from '@/state/tape-state.ts';
 import {
   currentModel, emulationPaused,
@@ -41,7 +41,7 @@ import {
 import { setTranscribeMode, transcribeMode } from '@/state/activity-state.ts';
 import { setViewedPicture } from '@/state/display-state.ts';
 import { machine, romData, setStatus, romManager, selectedFirmware } from '@/shell/context.ts';
-import { autoBootLoad, unpause } from '@/shell/lifecycle.ts';
+import { autoBootLoad, switchModel, unpause } from '@/shell/lifecycle.ts';
 import { downloadFile } from '@/shell/download.ts';
 import { reflectPeripheralMount, restorePeripheralDrives } from '@/shell/peripheral-drives.ts';
 
@@ -52,6 +52,14 @@ export {
   loadMicrodrive, ejectMicrodrive, insertBlankMicrodrive, saveMicrodrive, setMicrodriveWriteProtect,
 } from '@/shell/peripheral-drives.ts';
 export type { PlusDBlankGeometry, BetaDiskBlankGeometry } from '@/shell/peripheral-drives.ts';
+
+// ── Tape counter ──────────────────────────────────────────────────────────
+
+/** Turn the tape counter to where the tape now is. The frame loop does this as
+ *  the tape plays; moving it by hand also works while the machine is paused. */
+function syncTapeCounter(): void {
+  setTapeSeconds(machine?.services.tape?.seconds ?? 0);
+}
 
 // ── Cassette / cartridge ──────────────────────────────────────────────────
 
@@ -67,6 +75,7 @@ function reflectInstantCassette(data: Uint8Array, name: string): void {
     setTapePosition(0);
     setTapePaused(true);
     setTapePlaying(false);
+    syncTapeCounter();
   });
   // Persist under the machine's own platform key so a reload restores it.
   persistTape(machine!.kind, data, name);
@@ -188,6 +197,13 @@ export interface LoadOptions {
 }
 
 export async function loadFile(data: Uint8Array, filename: string, unit?: number, options: LoadOptions = {}): Promise<void> {
+  // Without its ROM (the download failed) a machine would take the file and
+  // then sit there, so fetch that first. A machine that has no ROM of its own
+  // holds an empty image rather than none.
+  if (!romData) {
+    await switchModel(currentModel());
+    if (!romData) { setStatus(`Failed to download the ROM this machine needs to run ${filename}`); return; }
+  }
   if (!machine) { setStatus('Load a ROM first'); return; }
   // ZIP archives are a machine-agnostic shell concern: unwrap, pick, re-dispatch.
   if (/\.zip$/i.test(filename)) {
@@ -244,6 +260,7 @@ async function reflectMount(
       setTapePosition(0);
       setTapePaused(true);
       setTapePlaying(true);
+      syncTapeCounter();
     });
     unpause();
     persistLastFile(data, filename);
@@ -277,7 +294,7 @@ async function reflectMount(
     // A real user cartridge supersedes any hidden default-firmware cartridge and
     // is persisted across reloads (machines that declare bootCartridge only).
     if (m.descriptor.ui.bootCartridge) persistCartridge(m.kind, data, filename);
-    if (romData) m.start();
+    if (romData) { void m.start(); unpause(); }
   } else if (target === 'snapshot') {
     if (result.mediaChanged) syncMediaFromMachine(m);
     if (persistMedia) {
@@ -285,6 +302,13 @@ async function reflectMount(
       unpause();
     }
   }
+  if (result.cartridgeEjected) {
+    setCartridgeNameSig('');
+    if (m.descriptor.ui.bootCartridge) clearCartridge(m.kind);
+    // Nothing is starting by itself, so put the default firmware back in the slot.
+    if (!result.restarted) await applyBootCartridge();
+  }
+  if (result.restarted && romData) { void m.start(); unpause(); }
   setStatus(message);
 }
 
@@ -345,6 +369,7 @@ export function syncMediaFromMachine(m: Machine, persist = true): void {
       setTapePosition(tape.position);
       setTapePaused(tape.paused);
       setTapePlaying(tape.playing);
+      syncTapeCounter();
     });
     if (persist) {
       if (source) persistTape(m.kind, source, tape.name);
@@ -360,6 +385,7 @@ export function syncMediaFromMachine(m: Machine, persist = true): void {
       setTapePosition(0);
       setTapePaused(true);
       setTapePlaying(false);
+      syncTapeCounter();
     });
     if (persist) clearTape(m.kind);
   }
@@ -503,6 +529,7 @@ export function tapeRewind(): void {
   if (!machine) return;
   machine.services.tape?.rewind();
   setTapePosition(0);
+  syncTapeCounter();
 }
 
 export function tapePrev(): void {
@@ -511,19 +538,27 @@ export function tapePrev(): void {
   const pos = svc.position;
   if (pos > 0) svc.seek(pos - 1);
   setTapePosition(svc.position);
+  syncTapeCounter();
 }
 
-export function tapeTogglePlay(): void {
+/** Press Play. A tape held by Pause carries on from where it is; one that is
+ *  already running takes no notice. */
+export function tapePlay(): void {
   const svc = machine?.services.tape;
   if (!svc) return;
-  if (svc.playing) {
-    svc.stop();
-    setTapePlaying(false);
-  } else {
-    svc.play();
-    setTapePaused(false);
-    setTapePlaying(true);
-  }
+  if (!svc.playing) svc.play();
+  else if (svc.paused) svc.resume();
+  setTapePaused(false);
+  setTapePlaying(true);
+  syncTapeCounter();
+}
+
+export function tapeStop(): void {
+  const svc = machine?.services.tape;
+  if (!svc) return;
+  svc.stop();
+  setTapePlaying(false);
+  syncTapeCounter();
 }
 
 export function tapeTogglePause(): void {
@@ -540,6 +575,7 @@ export function tapeNext(): void {
   const pos = svc.position;
   if (pos < svc.rawBlocks.length) svc.seek(pos + 1);
   setTapePosition(svc.position);
+  syncTapeCounter();
 }
 
 export function tapeSetPosition(pos: number): void {
@@ -547,6 +583,7 @@ export function tapeSetPosition(pos: number): void {
   if (!svc) return;
   svc.seek(pos);
   setTapePosition(pos);
+  syncTapeCounter();
 }
 
 export function toggleAutoRewind(): void {
@@ -566,6 +603,7 @@ export function ejectTape(): void {
     setTapePosition(0);
     setTapePaused(true);
     setTapePlaying(false);
+    syncTapeCounter();
   });
   clearTape(machine.kind);
   setStatus(machine.descriptor.ui.tape === 'instant' ? 'Cassette ejected' : 'Tape ejected');
@@ -1005,6 +1043,7 @@ export function restoreTapeForMachine(m: Machine): void {
     setTapePosition(0);
     setTapePaused(true);
     setTapePlaying(false);
+    syncTapeCounter();
     setTurboMode(false);
   });
   if (svc && stash?.state.casData) {
@@ -1025,6 +1064,7 @@ export function restoreTapeForMachine(m: Machine): void {
       setTapePosition(0);
       setTapePaused(stash.state.paused ?? true);
       setTapePlaying(false);
+      syncTapeCounter();
       setTurboMode(false);
     });
   } else {
@@ -1053,6 +1093,7 @@ export async function restoreMedia(): Promise<void> {
         setTapePosition(0);
         setTapePaused(true);
         setTapePlaying(false);
+        syncTapeCounter();
       });
     }
   }

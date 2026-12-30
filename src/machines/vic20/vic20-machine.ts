@@ -46,7 +46,7 @@ import type {
 } from '@/machines/machine.ts';
 import { CbmMachineBase } from '@/machines/shared/cbm/cbm-machine.ts';
 import { VIC20_BASIC } from '@/machines/shared/cbm/program-start.ts';
-import { IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
+import { CbmSerialBus, IEC_ATN, IEC_CLK, IEC_DATA } from '@/machines/shared/cbm/serial-bus.ts';
 import { splitBasicKernalChars } from '@/machines/shared/cbm/system-rom.ts';
 import { readVic20Expansion, vic20BasicStart } from './options.ts';
 import type { Vic20Model } from './models.ts';
@@ -111,7 +111,7 @@ export class Vic20Machine extends CbmMachineBase<Vic20Timing, Vic20Cartridge> im
   private viaT = 0;
 
   constructor(readonly model: Vic20Model, display: IScreenRenderer | null = null, ntsc = false) {
-    super(display, vic20Timing(ntsc));
+    super(display, vic20Timing(ntsc), (lines) => new CbmSerialBus(lines));
     this.vic = new Vic(this.memory, this.timing);
     this.sound = new VicSound(this.vic.regs, this.timing.clockHz);
     this.pixels = new Uint8Array(this.vic.pixels.buffer);

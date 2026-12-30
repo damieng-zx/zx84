@@ -4,7 +4,7 @@
  * Each window has a paging port (10h-13h). Bits 7-6 say what it shows — 00 ROM,
  * 01 internal RAM, 10 card RAM, 11 undefined — and bits 5-0 are address lines
  * A19-A14, the 16K page within that. The NC100's 256K ROM is sixteen pages and
- * its 64K RAM four, and the NC200 has twice as much of both; a page number past
+ * its 64K RAM four, and the NC150 and NC200 have twice as much of both; a page number past
  * the end wraps, since the high address lines are simply not connected. A card is up to 1MB and wraps the same way at its own
  * size. All four ports reset to 00h, so every window starts on ROM page 0.
  *

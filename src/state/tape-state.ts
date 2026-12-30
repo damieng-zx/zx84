@@ -38,6 +38,11 @@ const _tapePosition = createSignal(0);
 export const tapePosition = _tapePosition[0];
 export const setTapePosition = _tapePosition[1];
 
+/** Seconds of tape past the head: what the tape counter is worked out from. */
+const _tapeSeconds = createSignal(0);
+export const tapeSeconds = _tapeSeconds[0];
+export const setTapeSeconds = _tapeSeconds[1];
+
 const _tapePaused = createSignal(true);
 export const tapePaused = _tapePaused[0];
 export const setTapePaused = _tapePaused[1];

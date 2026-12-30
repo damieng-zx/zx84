@@ -19,7 +19,7 @@ vi.mock('@/store/persistence.ts', async (importOriginal) => ({
   persistBetaDiskDisk: () => {},
 }));
 
-import { setMachine } from '@/shell/context.ts';
+import { setMachine, setRomData } from '@/shell/context.ts';
 import { loadFile } from '@/shell/media.ts';
 import type { Machine, MountResult } from '@/machines/machine.ts';
 
@@ -54,6 +54,7 @@ describe('loadFile autoBoot', () => {
     booted.length = 0;
     mounted = [];
     setMachine(fakeSpectrum());
+    setRomData(new Uint8Array(1));
   });
 
   it('boots TR-DOS for a .trd opened with autoBoot', async () => {

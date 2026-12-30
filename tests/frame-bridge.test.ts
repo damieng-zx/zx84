@@ -85,6 +85,7 @@ const { emu, settingsMock, panesMock } = vi.hoisted(() => ({
     setCurrentDiskInfoD: vi.fn(),
     setClockSpeedText: vi.fn(),
     setTapePosition: vi.fn(),
+    setTapeSeconds: vi.fn(),
     setTapePaused: vi.fn(),
     setTapePlaying: vi.fn(),
     setTranscribeText: vi.fn(),

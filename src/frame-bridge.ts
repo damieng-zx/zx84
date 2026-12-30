@@ -30,7 +30,7 @@ import {
   setCurrentDiskInfo, setCurrentDiskInfoB,
   setDriveCStatus, setDriveDStatus, setCurrentDiskInfoC, setCurrentDiskInfoD,
   setClockSpeedText,
-  setTapePosition, setCasPosition, tapePaused, setTapePaused, tapePlaying, setTapePlaying, transcribeMode, setTranscribeText, setTranscribeHtml, setTranscribeGrid, setTranscribeField,
+  setTapePosition, setTapeSeconds, setCasPosition, tapePaused, setTapePaused, tapePlaying, setTapePlaying, transcribeMode, setTranscribeText, setTranscribeHtml, setTranscribeGrid, setTranscribeField,
   setLedKbd, setLedKemp, setLedEar, setLedLoad, setLedText, setDisplayColumns,
   setReplayFrame, setReplayTotal,
   setNotesAvailable, setLedBeep, setLedAy, setLedDsk, setLedRainbow, setLedMouse, setLedTapeTurbo,
@@ -509,6 +509,8 @@ export function onFrame(): void {
         if (tapePlaying() !== ind.tapePlaying) setTapePlaying(ind.tapePlaying);
         if (tapePaused() !== ind.tapePaused) setTapePaused(ind.tapePaused);
       }
+      // The tape counter turns on every machine with a cassette, instant ones too.
+      setTapeSeconds(m.services.tape?.seconds ?? 0);
       // Instant-load cassette block highlight (MSX CLOAD/BLOAD sweep).
       if (ind.casBlock >= 0) setCasPosition(ind.casBlock);
 

@@ -313,7 +313,9 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   );
 }
 
-/* Pane containers — white bg, black text, 128K menu style */
+/* Pane containers — white bg, black text, 128K menu style. Every pane casts the
+   shadow, docked or floating, whatever it does with its own face: !important
+   keeps a pane's own rules (by id, so more specific) from dropping it. */
 .pane {
   background: #fff;
   color: #000;
@@ -321,7 +323,7 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   border-left: 2px solid #000;
   border-right: 2px solid #000;
   border-bottom: 2px solid #000;
-  box-shadow: 0 5px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 5px 6px rgba(0, 0, 0, 0.35) !important;
 }
 
 .pane > .section-label {
@@ -351,7 +353,7 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   min-width: 260px;
   max-width: 100vw;
   min-height: 120px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55) !important;
 }
 /* Hand the whole of a floating pane's height down to its content, so the face
    inside can use what the resize corner gives it. */
@@ -457,11 +459,10 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   flex-direction: row;
   align-items: center;
 }
-/* All face: no border, no shadow and no white around it, docked or floating. */
+/* All face: no border and no white around it, docked or floating. */
 #analyzer-panel {
   background: transparent;
   border: 0;
-  box-shadow: none;
   overflow: hidden;
 }
 #analyzer-panel > .section-label { margin-bottom: 0; }
@@ -549,7 +550,6 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
 #notes-panel {
   background: transparent;
   border: 0;
-  box-shadow: none;
   overflow: hidden;
 }
 #notes-panel > .section-label { margin-bottom: 0; }
@@ -872,23 +872,6 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
 
 .pane .slider-row { color: #333; }
 .pane .slider-row .slider-label { color: #555; }
-/* The Jupiter Ace's RAM row spans both columns of the Hardware options grid. */
-.slider-row.ace-ram-row {
-  grid-column: 1 / -1;
-}
-
-/* The BBC's disc-system and Atari's drive-model selectors likewise span the
-   full options width. */
-.slider-row.bbc-disk-row,
-.slider-row.atari-drive-row {
-  grid-column: 1 / -1;
-}
-
-/* Every VIC-20 and C128 Hardware option takes a whole row. */
-.vic20-hw-row,
-.c128-hw-row {
-  grid-column: 1 / -1;
-}
 
 .slider-row .slider-value { color: #555; }
 .pane input[type="range"] { background: #ccc; }
@@ -2901,14 +2884,12 @@ input[type="range"]::-moz-range-thumb {
 
 /* Register pane */
 
-/* Hardware option checkboxes laid out in two columns. */
+/* Hardware options, one to a line: no machine has enough short ones to pair. */
 .hw-options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
-/* A drop-down needs room for its label and its value: give it the whole line. */
-.hw-options > :has(select) { grid-column: 1 / -1; }
 /* Hardware and add-on names run longer than the other panes' slider labels
    ("RAM expansion", "Refresh link"): give them more room than the 72px default. */
 .hw-options .slider-row .slider-label,
@@ -2983,7 +2964,12 @@ input[type="range"]::-moz-range-thumb {
   gap: 4px 8px;
 }
 .periph-row { min-width: 0; }
-.periph-row.periph-wide { grid-column: 1 / -1; }
+.periph-row.periph-wide,
+/* The last of an odd number of switches has nothing beside it, so its label may
+   run across the pane instead of wrapping. */
+.periph-row:nth-last-child(1 of :not(.periph-wide)):nth-child(odd of :not(.periph-wide)) {
+  grid-column: 1 / -1;
+}
 
 /* Multiface row */
 .multiface-row {
@@ -3184,15 +3170,169 @@ input[type="range"]::-moz-range-thumb {
 
 /* Tape pane */
 
-#tape-controls {
+/* The front of a cassette recorder on one line: its counter, its keys and the
+   options. It meets the title bar and both sides of the pane, so the rest of
+   the pane keeps its own margins. */
+#tape-panel > .section-label { margin-bottom: 0; }
+#tape-panel > .pane-content { padding: 0 0 6px; }
+#tape-panel.collapsed > .pane-content { padding: 0; }
+#tape-blocks { margin: 0 6px; }
+
+.tape-deck {
+  flex-shrink: 0;
   display: flex;
-  gap: 2px;
+  align-items: center;
+  height: 34px;
+  padding-left: 7px;
+  background: linear-gradient(#3b3c3f, #2a2b2d);
 }
+.tape-deck .ddmenu-btn {
+  flex: none;
+  width: 20px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #a9abae;
+  font-size: 1rem;
+}
+.tape-deck .ddmenu-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-#tape-controls button {
+/* The keys sit side by side in a slot. One that is down stays down, its front
+   edge gone below the panel. */
+.tape-keys {
   flex: 1;
+  display: flex;
+  gap: 1px;
+  height: 100%;
+  margin-left: 9px;
+  padding: 2px 2px 0;
+  background: #0b0b0c;
+  box-shadow: inset 0 3px 4px rgba(0, 0, 0, 0.8);
+}
+.pane .tape-keys button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  border-radius: 1px 1px 2px 2px;
+  background: linear-gradient(#5b5d61, #4a4c4f 30%, #434548 80%, #55575a);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08),
+    0 4px 0 #242527;
+  color: #ecebe4;
+  font-size: 0.9rem;
+}
+.pane .tape-keys button:hover { background: linear-gradient(#686a6e, #56585b 30%, #4e5053 80%, #606265); }
+.pane .tape-keys button.down,
+.pane .tape-keys button:active {
+  transform: translateY(3px);
+  background: linear-gradient(#37393b, #3d3f42);
+  box-shadow: inset 0 3px 4px rgba(0, 0, 0, 0.45), 0 1px 0 #242527;
+}
+.pane .tape-keys button.down { color: #ffb95c; }
+.pane .tape-keys button:focus-visible { outline: 2px solid #8ab4ff; outline-offset: -2px; }
+
+/* Tape counter: numbered drums behind a window, and the reset button. One
+   digit's height sets every other size; a ten-sided drum's radius is that
+   height / (2 tan 18deg). */
+.tape-counter {
+  --digit: 17px;
+  --drum-radius: calc(var(--digit) * 1.5388);
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
+.tape-counter-window {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  padding: 1px 2px;
+  background: #050505;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px #0c0c0d,
+    0 2px 0 rgba(255, 255, 255, 0.14);
+}
+/* The clear window over the drums, catching the light along its top. */
+.tape-counter-window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: linear-gradient(168deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05) 38%, transparent 39%);
+  pointer-events: none;
+}
+
+.tape-counter-slot {
+  position: relative;
+  width: 14px;
+  height: calc(var(--digit) * 1.42);
+  overflow: hidden;
+  perspective: 120px;
+  background: #101011;
+}
+/* The drum's curve: lit across the middle, dark where it turns away. */
+.tape-counter-slot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.3) 22%, transparent 42%,
+    transparent 58%, rgba(0, 0, 0, 0.35) 78%, rgba(0, 0, 0, 0.9));
+  pointer-events: none;
+}
+
+.tape-counter-drum {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - var(--digit) / 2);
+  height: var(--digit);
+  transform-style: preserve-3d;
+}
+.tape-counter-drum > span {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  background: #1d1d1f;
+  color: #f1efe6;
+  font: 600 15px/var(--digit) 'Helvetica Neue', Arial, sans-serif;
+  text-align: center;
+  user-select: none;
+}
+/* Turning too fast to read: the number is drawn out along the way it goes. */
+.tape-counter-drum.smeared > span {
+  color: rgba(241, 239, 230, 0.4);
+  text-shadow:
+    0 -4px 1px rgba(241, 239, 230, 0.3), 0 4px 1px rgba(241, 239, 230, 0.3),
+    0 -8px 2px rgba(241, 239, 230, 0.16), 0 8px 2px rgba(241, 239, 230, 0.16);
+}
+
+/* Scoped through the surround so it outranks the shared .pane button chrome. */
+.tape-counter .tape-counter-reset {
+  width: 14px;
+  height: 12px;
+  padding: 0;
+  border: 1px solid #0b0b0c;
+  border-radius: 3px;
+  background: linear-gradient(#66686c, #434548 55%, #37393b);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 0 #131314, 0 3px 3px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+.tape-counter .tape-counter-reset:hover { background: linear-gradient(#74767a, #4e5053 55%, #404245); }
+.tape-counter .tape-counter-reset:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.tape-counter .tape-counter-reset:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 2px; }
 
 #tape-name {
   display: flex;
@@ -3205,7 +3345,7 @@ input[type="range"]::-moz-range-thumb {
   font-size: 0.75rem;
   height: 24px;
   flex-shrink: 0;
-  margin-bottom: 4px;
+  margin: 2px 6px 4px;
 }
 
 #tape-name.tape-name-clickable {
@@ -3257,6 +3397,9 @@ input[type="range"]::-moz-range-thumb {
   justify-content: center;
 }
 .tape-eject:hover { color: #c00; background: none !important; }
+#tape-name .tape-download { margin-right: 2px; font-size: 0.95rem; }
+#tape-name .tape-download + .tape-eject { margin-left: 0; }
+#tape-name .tape-download:hover { color: #22c; }
 
 /* Disk drive pane. The 20px gap here used to leave room for the LED that hung
    below each filename box; the LED now lives in the header, so drives pack
@@ -6165,6 +6308,28 @@ input[type="range"]::-moz-range-thumb {
 .nc100-key__art--left,
 .nc100-key__art--right { right: calc(var(--nc-u) * 1); bottom: calc(var(--nc-u) * -1); }
 
+/* The NC150: the NC100's case with bluer plastic, legends in Helvetica, a third
+ * one at the top right for Symbol, and a white key for the spreadsheet. */
+.nc100-key__symbol {
+  position: absolute;
+  top: calc(var(--nc-u) * 3.5);
+  right: calc(var(--nc-u) * 3.4);
+  line-height: 1;
+  font-size: calc(var(--nc-u) * 11.5);
+  -webkit-text-stroke: calc(var(--nc-u) * 0.4) currentColor;
+  pointer-events: none;
+}
+.nc150-keyboard::before { background: linear-gradient(180deg, #505863 0%, #474e58 26%, #3a404a 31%, #434a54 34%, #3c424c 100%); }
+.nc150-keyboard .nc100-key { --cap: #4a4d57; --side: #30333c; font-family: Helvetica, Arial, sans-serif; }
+.nc150-keyboard .nc100-key--yellow { --cap: #ecd704; --side: #baa501; color: #4d4a17; }
+.nc150-keyboard .nc100-key--red { --cap: #e4283f; --side: #b21d34; color: #6b1420; }
+.nc150-keyboard .nc100-key--green { --cap: #86c84d; --side: #689841; color: #26381c; }
+.nc150-keyboard .nc100-key--blue { --cap: #3f98c8; --side: #2e769a; color: #1b3f56; }
+.nc150-keyboard .nc100-key--white { --cap: #d8cfc0; --side: #b0a898; color: #3b444f; }
+.nc150-keyboard .nc100-key--narrow .nc100-key__legends { font-family: 'Arial Narrow', 'Helvetica Neue Condensed', Helvetica, Arial, sans-serif; letter-spacing: -0.02em; font-size: calc(var(--nc-u) * 6); }
+.nc100-key__art--lock { left: calc(var(--nc-u) * 1.5); top: calc(var(--nc-u) * 2.5); }
+.nc100-key__art--key { left: calc(var(--nc-u) * 7); top: calc(var(--nc-u) * -2.5); }
+
 /* The NC200: a darker case and caps, the arrows centred under their words, and
  * a white key for the spreadsheet. */
 .nc200-keyboard { --case-well: #0b0c0f; }
@@ -6175,12 +6340,12 @@ input[type="range"]::-moz-range-thumb {
 .nc200-keyboard .nc100-key--green { --cap: #7fd44a; --side: #5fb82f; color: #24401a; }
 .nc200-keyboard .nc100-key--blue { --cap: #35b4ec; --side: #1a94cf; color: #123f59; }
 .nc200-keyboard .nc100-key--white { --cap: #e4e2dc; --side: #c4c1b9; color: #3d3b38; }
-.nc200-keyboard :is(.nc100-key--red, .nc100-key--green, .nc100-key--blue, .nc100-key--white) .nc100-key__legends {
+:is(.nc150-keyboard, .nc200-keyboard) :is(.nc100-key--red, .nc100-key--green, .nc100-key--blue, .nc100-key--white) .nc100-key__legends {
   left: 0;
   right: 0;
   align-items: center;
 }
-.nc200-keyboard :is(.nc100-key__art--up, .nc100-key__art--down, .nc100-key__art--left, .nc100-key__art--right) {
+:is(.nc150-keyboard, .nc200-keyboard) :is(.nc100-key__art--up, .nc100-key__art--down, .nc100-key__art--left, .nc100-key__art--right) {
   left: calc(50% - var(--nc-u) * 10);
   right: auto;
   bottom: calc(var(--nc-u) * 2);
@@ -6839,6 +7004,99 @@ input[type="range"]::-moz-range-thumb {
 .c128-key__graphics { color: #7d8284; }
 .c128-key--grey .c128-key__line { font-size: calc(var(--c128-u) * 5.8); letter-spacing: 0; }
 .c128-key--grey.c128-key--stack .c128-key__legend { padding-left: calc(var(--c128-u) * 2); }
+
+/* ── Commodore PET keyboards ─────────────────────────────────────────── */
+.pet-keyboard {
+  --pet-u: var(--keyboard-scene-px);
+  --case-lip-lit: rgba(255,255,255,0.75);
+  --case-lip-shade: rgba(0,0,0,0.4);
+  --case-well: #141312;
+  position: relative;
+  font-family: var(--font-keycap-wide);
+}
+.pet-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #a5a08f;
+  border-radius: calc(var(--pet-u) * 5);
+  background: linear-gradient(180deg, #eceade 0%, #dcd9ca 100%);
+  box-shadow:
+    inset 0 calc(var(--pet-u) * 2) calc(var(--pet-u) * 4) rgba(255,255,255,0.5),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+.pet-plate { display: block; width: 100%; height: 100%; color: #dcdddd; fill: currentColor; }
+.pet-plate__back { fill: #171615; stroke: #050505; }
+.pet-plate--blue .pet-plate__back { fill: #23307f; stroke: #151d52; }
+.pet-plate__name { font: 900 23px Helvetica, Arial, sans-serif; }
+.pet-plate__line { font: 700 8.6px Helvetica, Arial, sans-serif; }
+.pet-plate__kind { font: 400 13px Helvetica, Arial, sans-serif; }
+
+/* The full-size caps: legends moulded in gold, graphics printed white. */
+.pet-key { --cap: #2b2928; color: #dcc47a; }
+.pet-keyboard--business .pet-key { color: #dcd8b6; }
+.pet-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+}
+.pet-key :is(.pet-key__main, .pet-key__shift) { -webkit-text-stroke: calc(var(--pet-u) * 0.35) currentColor; }
+.pet-key__main { font-size: calc(var(--pet-u) * 15); }
+.pet-key--shifted :is(.pet-key__main, .pet-key__shift) { font-size: calc(var(--pet-u) * 11.5); line-height: 1.02; }
+.pet-key--word :is(.pet-key__main, .pet-key__shift) { font-size: calc(var(--pet-u) * 8); letter-spacing: 0.03em; line-height: 1.2; }
+.pet-key__crsr { font-size: calc(var(--pet-u) * 6.6); }
+.pet-key--long .pet-key__main { font-family: var(--font-keycap-narrow); }
+.pet-key--crsr :is(.pet-key__main, .pet-key__shift) { font: 400 calc(var(--pet-u) * 10)/0.86 'Segoe UI Symbol', 'Apple Symbols', sans-serif; }
+.pet-key__graphic,
+.pet-key__pi {
+  position: absolute;
+  top: calc(100% + var(--pet-u) * 1.4);
+  left: 50%;
+  width: calc(var(--pet-u) * 9);
+  height: calc(var(--pet-u) * 9);
+  transform: translateX(-50%);
+  color: #e6e6e8;
+  pointer-events: none;
+}
+.pet-key__pi { font: 700 calc(var(--pet-u) * 13)/0.62 Georgia, 'Times New Roman', serif; text-align: center; }
+
+/* The 2001's: cream caps, each with a coloured plate, in two black frames. */
+.pet-frame {
+  border-radius: calc(var(--pet-u) * 2);
+  background: #1b1c1f;
+  box-shadow:
+    inset 0 0 0 calc(var(--pet-u) * 1.2) #33353a,
+    0 calc(var(--pet-u) * 1) calc(var(--pet-u) * 1.5) rgba(0,0,0,0.35);
+}
+.pet-keyboard--small {
+  & .pet-key { --cap: #efe9d6; color: #17171a; }
+  & .pet-key__legend {
+    inset: calc(var(--pet-u) * 3) calc(var(--pet-u) * 3.5);
+    gap: calc(var(--pet-u) * 2);
+    border-radius: calc(var(--pet-u) * 3.5);
+    background: #cfd0dc;
+    box-shadow: inset 0 0 0 calc(var(--pet-u) * 0.5) rgba(0,0,0,0.16);
+  }
+  & .pet-key--sign .pet-key__legend { background: #bcc6dc; }
+  & .pet-key--digit .pet-key__legend { background: #e6dfc9; }
+  & .pet-key--red .pet-key__legend { background: #b8312f; color: #fff; }
+  & .pet-key--blue .pet-key__legend { background: #1f7fbd; color: #fff; }
+  & .pet-key__main { font-size: calc(var(--pet-u) * 12.5); }
+  & :is(.pet-key__graphic, .pet-key__pi) { position: static; transform: none; color: inherit; }
+  & .pet-key--word .pet-key__legend,
+  & .pet-key--crsr .pet-key__legend { gap: 0; }
+  & .pet-key--word :is(.pet-key__main, .pet-key__shift) { font-size: calc(var(--pet-u) * 7); letter-spacing: 0; line-height: 1.25; }
+  & .pet-key--upright .pet-key__main { width: 1em; font-size: calc(var(--pet-u) * 8.4); line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+}
+.pet-keyboard--small .pet-key__crsr { font: 400 calc(var(--pet-u) * 8.4)/1 var(--font-keycap); }
+.pet-keyboard--small .pet-key--crsr :is(.pet-key__main, .pet-key__shift) { font-size: calc(var(--pet-u) * 9.5); line-height: 0.95; }
+.pet-keyboard--small .pet-key--word .pet-key__main { font-family: var(--font-keycap); }
+.pet-keyboard--small .pet-key--word .pet-key__shift { font-family: var(--font-keycap); }
 
 /* ── Commodore 64 keyboard ───────────────────────────────────────────── */
 .c64-keyboard {

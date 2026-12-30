@@ -51,7 +51,7 @@ function Wide(props: { text: string; x: number; y: number; width: number; weight
 
 /** The logo and maker's name: the same lettering on every badge, but each has
  *  its own size and place for it. `middle` is the centre line of both. */
-function Maker(props: { colour: string; logoX: number; logo: number; x: number; width: number; middle: number }) {
+export function Maker(props: { colour: string; logoX: number; logo: number; x: number; width: number; middle: number }) {
   const scale = () => props.logo / 508;
   // The x-height is 8 units of a line 148.9 long.
   const lift = () => 4 * props.width / 148.9;

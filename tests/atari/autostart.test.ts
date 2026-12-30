@@ -779,6 +779,70 @@ describe('atari auto-start through the media service', () => {
   });
 });
 
+// A cartridge has the first say in the OS's boot, so one left in the slot runs
+// again in place of whatever was just loaded.
+describe('atari Load with a cartridge fitted', () => {
+  const fitted = (model: 'atari800' | 'atari800xl') => {
+    const m = bare(model);
+    m.services.roms.cartridge!.insert(hiddenBasicImage(), 'GAME.ROM');
+    return m;
+  };
+  const media = [
+    ['disk', () => dosDisk([], {}), 'blank.atr'],
+    ['tape', () => bootTape(), 'boot.cas'],
+    ['executable', () => colorProgram(), 'x.xex'],
+  ] as const;
+
+  it.each(['atari800', 'atari800xl'] as const)('takes it out for a disk, tape or executable (%s)', async (model) => {
+    for (const [kind, image, name] of media) {
+      const m = fitted(model);
+      try {
+        const r = await m.services.media.mount(image(), name);
+        expect(m.memory.cart, kind).toBeNull();
+        expect(m.cartridgeName, kind).toBe('');
+        expect(r, kind).toMatchObject({ ok: true, cartridgeEjected: true, restarted: true });
+      } finally {
+        m.destroy();
+      }
+    }
+  });
+
+  it('keeps it when a disk is only put in a drive, or a tape has to be started by hand', async () => {
+    const m = fitted('atari800');
+    try {
+      const disk = await m.services.media.mount(dosDisk([], {}), 'blank.atr', 'unit:0');
+      const binary = await m.services.media.mount(tape([tapeRecord(CAS_FULL, [0xff, 0xff])]), 'bin.cas');
+      expect(m.cartridgeName).toBe('GAME.ROM');
+      for (const r of [disk, binary]) {
+        expect(r.cartridgeEjected ?? false).toBe(false);
+        expect(r.restarted ?? false).toBe(false);
+      }
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('starts a BASIC disk on the default BASIC, or says there is none', async () => {
+    const m = bare('atari800');
+    try {
+      m.services.roms.cartridge!.insert(hiddenBasicImage(), '');
+      m.services.roms.cartridge!.insert(hiddenBasicImage(), 'GAME.ROM');
+      expect((await m.services.media.mount(basicDisk(), 'game.atr')).restarted).toBe(true);
+      expect(m.memory.cart).not.toBeNull();
+      expect(m.cartridgeName).toBe('');
+    } finally {
+      m.destroy();
+    }
+    const none = fitted('atari800');
+    try {
+      expect(await none.services.media.mount(basicDisk(), 'game.atr'))
+        .toMatchObject({ ok: true, cartridgeEjected: true, restarted: false });
+    } finally {
+      none.destroy();
+    }
+  });
+});
+
 describe('atari auto-start BASIC handling', () => {
   it('pulls the hidden BASIC cartridge for BASIC off and puts it back for BASIC on (400/800)', () => {
     const m = bare('atari800');

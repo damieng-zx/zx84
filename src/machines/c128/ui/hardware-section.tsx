@@ -20,7 +20,7 @@ function rebuild(): void {
 export function C128HardwareSection() {
   return (
     <>
-      <div class="slider-row c128-hw-row">
+      <div class="slider-row">
         <span
           class="slider-label"
           title={'The 8563 VDC\'s RAM: 16K as on the 128, or 64K as on the 128D and later boards '
@@ -42,7 +42,7 @@ export function C128HardwareSection() {
           <option value="64k">64K (128D)</option>
         </select>
       </div>
-      <div class="slider-row c128-hw-row">
+      <div class="slider-row">
         <span
           class="slider-label"
           title={'Which VDC chip is fitted: the early 8563 R7A, the 8563 R8/R9 of the flat 128 and the 128D, or the 8568 of the 128DCR. '

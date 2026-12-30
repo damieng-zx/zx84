@@ -13,7 +13,7 @@ import { Drive1551 } from '@/machines/plus4/drive-1551.ts';
 import { Mos6523 } from '@/machines/plus4/mos6523.ts';
 import { Plus4Machine } from '@/machines/plus4/plus4-machine.ts';
 import { C64Machine } from '@/machines/c64/c64-machine.ts';
-import { normalizeDriveModels } from '@/machines/shared/cbm/drive/drive-unit.ts';
+import { CbmSerialBus } from '@/machines/shared/cbm/serial-bus.ts';
 import { registry } from '@/machines/registry.ts';
 import { parseD64 } from '@/media/floppy/c64-disk.ts';
 import { d64WithFiles } from '../c64/d64-helper.ts';
@@ -342,8 +342,8 @@ describe('where a 1551 can be fitted', () => {
   });
 
   it('is a 1541 in a saved list where it cannot be, so the other drives keep their numbers', () => {
-    expect(normalizeDriveModels(['1551', '1551', '1551', '1581'], true)).toEqual(['1551', '1551', '1541', '1581']);
-    expect(normalizeDriveModels(['1551', '1571'])).toEqual(['1541', '1571']);
+    expect(new CbmSerialBus(() => 0, () => new Drive1551()).normalizeModels(['1551', '1551', '1551', '1581'])).toEqual(['1551', '1551', '1541', '1581']);
+    expect(new CbmSerialBus(() => 0).normalizeModels(['1551', '1571'])).toEqual(['1541', '1571']);
     const m = new C64Machine('c64', null);
     expect(() => m.fitDrives(['1551'])).toThrow(/1551/);
     m.destroy();

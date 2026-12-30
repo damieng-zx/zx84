@@ -19,6 +19,7 @@
  */
 
 import type { TapeBlock } from '@/media/tape/tap.ts';
+import { RunningSum } from '@/media/tape/tape-time.ts';
 import {
   ORIC_TAP_SYNC, type OricTapFile,
 } from '@/media/tape/oric-tap.ts';
@@ -133,7 +134,9 @@ export class OricTape {
   loaded = false;
   name = '';
 
-  constructor(cpuClock: number) {
+  private readonly played = new RunningSum();
+
+  constructor(private readonly cpuClock: number) {
     this.recorder = new PulseRecorder();
     this.encoder = new OricTapeEncoder(cpuClock);
   }
@@ -201,6 +204,12 @@ export class OricTape {
   /** Position in the pulse list, for the tape pane. */
   get position(): number { return this.at; }
   get finished(): boolean { return this.loaded && this.at >= this.pulses.length; }
+
+  /** Seconds of tape played, for the tape counter. */
+  get seconds(): number {
+    const inPulse = this.at < this.pulses.length ? this.pulses[this.at] - this.remaining : 0;
+    return (this.played.upTo(this.pulses, this.at) + inPulse) / this.cpuClock;
+  }
 
   reset(): void {
     this.at = 0;

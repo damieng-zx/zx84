@@ -29,11 +29,11 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100' | 'pet';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
-export type MachineLocale = 'uk' | 'es' | 'fr' | 'us';
+export type MachineLocale = 'uk' | 'es' | 'fr' | 'it' | 'us';
 
 /**
  * A Hardware-pane gate on a capability: the SettingsView key whose value says
@@ -899,6 +899,12 @@ export interface MountResult {
    *  Atari snapshot carries its disks and cassette): the shell re-reads the
    *  drives and tape into the panes and persistence. */
   readonly mediaChanged?: boolean;
+  /** Set when the mount power-cycled the machine to run what was loaded: the
+   *  shell sets it going, also when it was paused. */
+  readonly restarted?: boolean;
+  /** Set when the mount took the user's cartridge out, so that it could not
+   *  take the boot: the shell empties the slot in the pane and in persistence. */
+  readonly cartridgeEjected?: boolean;
   /** Set with `ok: false` when the disk needs a different drive than the one it
    *  was meant for (a .d81 with only a 1541 fitted): the shell sets drive `index`
    *  to `model` (rebuilding the machine if that needs a ROM it has not fetched),
@@ -986,6 +992,10 @@ export interface TapeService {
   readonly position: number;
   readonly playing: boolean;
   readonly paused: boolean;
+  /** Seconds of tape that have passed the head since the start of the tape, at
+   *  the speed it really plays at: what the tape counter is worked out from.
+   *  Moving the tape by any means (seeking, a ROM trap) moves this with it. */
+  readonly seconds: number;
   /** Parse + mount persisted tape bytes (positioned at start, paused, not
    *  playing) — the reload-restore path. False when the data isn't a tape
    *  this machine understands. Async: some formats (CSW) decompress. */

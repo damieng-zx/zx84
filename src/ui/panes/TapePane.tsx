@@ -1,9 +1,10 @@
 import { createEffect, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
+import { TapeCounter } from '@/ui/components/TapeCounter.tsx';
 import { DropDownMenuButton } from '@/ui/components/DropDownMenuButton.tsx';
-import { HiOutlineBackward, HiOutlinePlay, HiOutlinePause, HiOutlineStop, HiOutlineEllipsisVertical, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineArrowDownTray } from 'solid-icons/hi';
+import { HiOutlineArrowDownTray, HiSolidChevronLeft, HiSolidChevronRight, HiSolidEllipsisVertical, HiSolidPause, HiSolidPlay, HiSolidStop } from 'solid-icons/hi';
 import {
-  tapeRewind, tapeTogglePlay, tapeTogglePause, tapeSetPosition, toggleAutoRewind,
+  tapePlay, tapeStop, tapeTogglePause, tapeSetPosition, toggleAutoRewind,
   ejectTape, loadFile, tapePrev, tapeNext, saveTape,
 } from '@/shell/media.ts';
 import { applyDisplaySettings } from '@/shell/settings.ts';
@@ -50,23 +51,27 @@ export function TapePane() {
 
   return (
     <Pane id="tape-panel" label="Tape" mono onResetSettings={() => { if (tapeLoaded()) ejectTape(); resetSettingsGroup('tape'); applyDisplaySettings(); }}>
-      <div id="tape-controls">
-        <button class="btn btn-md" title="Rewind" onClick={tapeRewind}><HiOutlineBackward /></button>
-        <button class="btn btn-md" title="Previous block" onClick={tapePrev}><HiOutlineChevronLeft /></button>
-        <button
-          title={tapePlaying() ? 'Stop' : 'Play'}
-          class={`btn btn-md${tapePlaying() ? ' active' : ''}`}
-          onClick={tapeTogglePlay}
-        >{tapePlaying() ? <HiOutlineStop /> : <HiOutlinePlay />}</button>
-        <button
-          title="Pause"
-          class={`btn btn-md${tapePaused() ? ' active' : ''}`}
-          onClick={tapeTogglePause}
-        ><HiOutlinePause /></button>
-        <button class="btn btn-md" title="Next block" onClick={tapeNext}><HiOutlineChevronRight /></button>
-        <button class="btn btn-md" title="Download tape" disabled={!tapeLoaded()} onClick={() => saveTape()}><HiOutlineArrowDownTray /></button>
+      <div class="tape-deck">
+        <TapeCounter />
+        <div class="tape-keys">
+          <button title="Previous block" onClick={tapePrev}><HiSolidChevronLeft /></button>
+          <button
+            title="Play"
+            aria-pressed={tapePlaying()}
+            classList={{ down: tapePlaying() }}
+            onClick={tapePlay}
+          ><HiSolidPlay /></button>
+          <button title="Stop" onClick={tapeStop}><HiSolidStop /></button>
+          <button
+            title="Pause"
+            aria-pressed={tapePaused()}
+            classList={{ down: tapePaused() }}
+            onClick={tapeTogglePause}
+          ><HiSolidPause /></button>
+          <button title="Next block" onClick={tapeNext}><HiSolidChevronRight /></button>
+        </div>
         <DropDownMenuButton
-          icon={<HiOutlineEllipsisVertical />}
+          icon={<HiSolidEllipsisVertical />}
           title="Tape options"
           items={[
             // Loading sounds aren't wired for the CPC (its cassette is AY-silent).
@@ -110,6 +115,9 @@ export function TapePane() {
           {tapeLoaded() ? tapeName() : 'No tape inserted'}
         </span>
         <Show when={tapeLoaded()}>
+          <button class="tape-eject tape-download" title="Download tape" onClick={(e) => { e.stopPropagation(); void saveTape(); }}>
+            <HiOutlineArrowDownTray />
+          </button>
           <button class="tape-eject" title="Eject tape" onClick={(e) => { e.stopPropagation(); ejectTape(); }}>
             <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
               <path d="M8 2L2 10h12L8 2zM2 12v2h12v-2H2z"/>

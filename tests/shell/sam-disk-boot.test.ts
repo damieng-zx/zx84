@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
-import { setMachine } from '@/shell/context.ts';
+import { setMachine, setRomData } from '@/shell/context.ts';
 import { writePort } from '@/machines/sam-coupe/io.ts';
 import { captureBuiltinDisks, restoreBuiltinDisks, loadFile, restoreMedia } from '@/shell/media.ts';
 import { currentDiskName } from '@/state/disk-state.ts';
@@ -24,6 +24,7 @@ describe.each([256, 512] as const)('SAM %iK disk loading', ramKb => {
   beforeEach(() => {
     m = new SamCoupeMachine('sam-coupe', null, ramKb);
     setMachine(m);
+    setRomData(new Uint8Array(1));
     m.reset();
   });
   afterEach(() => {
