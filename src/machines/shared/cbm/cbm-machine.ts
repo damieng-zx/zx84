@@ -1,10 +1,10 @@
 /**
  * CbmMachineBase: what the 8-bit Commodores have in common around their own
- * boards. The C64 and C128 (through `vic-ii-machine.ts`), the VIC-20, and the
- * Plus/4 and C16 extend it.
+ * boards. The C64 and C128 (through `vic-ii-machine.ts`), the VIC-20, the
+ * Plus/4 and C16, and the PET extend it.
  *
  * They were one company's machines and share their outsides: the Datasette, the
- * serial bus and its drives, a cartridge port, two or so control ports, and a
+ * bus and its drives (serial, but for the PET's IEEE-488), a cartridge port, two or so control ports, and a
  * BASIC that programs are put in front of the same way. All of that is here
  * once: the tape transport and its turbo, the drives and their ROMs, the
  * cartridge swap, starting a dropped program, the power-on and the settling
@@ -36,10 +36,11 @@ import type { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import type { C64Program } from '@/media/tape/t64.ts';
 import type { TapeDeck } from '@/media/tape/tap.ts';
 import { CbmDatasette } from './datasette.ts';
-import { normalizeDriveModels, type CbmDriveModel, type CbmDriveUnit } from './drive/drive-unit.ts';
+import type { CbmDriveModel, CbmDriveUnit } from './drive/drive-unit.ts';
 import type { CbmKeyboard } from './keyboard.ts';
 import { startBasicProgram, type CbmBasicLayout } from './program-start.ts';
-import { CbmSerialBus } from './serial-bus.ts';
+import type { CbmDriveBus } from './drive-bus.ts';
+import type { CbmSerialBus } from './serial-bus.ts';
 
 /** What of a machine's timing the shared parts go by. */
 export interface CbmTiming {
@@ -74,8 +75,9 @@ const IEC_BUSY_WRITES = 8;
 /** Frames after a reset before the screen is looked at for READY. */
 const READY_CHECK_FRAMES = 10;
 
-export abstract class CbmMachineBase<T extends CbmTiming, C extends { readonly name: string }>
-  extends M6502MachineBase {
+export abstract class CbmMachineBase<
+  T extends CbmTiming, C extends { readonly name: string }, B extends CbmDriveBus = CbmSerialBus,
+> extends M6502MachineBase {
   abstract readonly kind: MachineKind;
   abstract readonly model: MachineModel;
   abstract readonly keyboard: CbmKeyboard;
@@ -87,7 +89,8 @@ export abstract class CbmMachineBase<T extends CbmTiming, C extends { readonly n
   protected abstract get basicLayout(): CbmBasicLayout;
   /** Frames after a reset by which BASIC is ready whatever the ROMs. */
   protected abstract get bootFrames(): number;
-  /** The lines this machine pulls low on the serial bus, as `IEC_*` bits. */
+  /** The lines this machine pulls low on its drives' bus, as that bus numbers
+   *  them (`IEC_*` bits on the serial one). */
   abstract get serialOut(): number;
   /** The cassette motor line, as the CPU last wrote it. */
   abstract get motorOn(): boolean;
@@ -116,8 +119,8 @@ export abstract class CbmMachineBase<T extends CbmTiming, C extends { readonly n
   protected senseReads = 0;
   protected flagReads = 0;
 
-  /** The serial bus and the disk drives on it. */
-  readonly iec: CbmSerialBus;
+  /** The drives' bus and the disk drives on it. */
+  readonly iec: B;
   /** Writes to the bus this frame: a drive sending or taking a file. */
   protected iecWrites = 0;
 
@@ -139,14 +142,14 @@ export abstract class CbmMachineBase<T extends CbmTiming, C extends { readonly n
    *  change to the drive. Cleared by any reset. */
   refreshResumed = false;
 
-  /** `make1551` builds a 1551, on a machine with the expansion port it needs. */
+  /** `makeBus` makes the drives' bus, given a reading of `serialOut`. */
   protected constructor(
     public display: IScreenRenderer | null,
     readonly timing: T,
-    private readonly make1551?: () => CbmDriveUnit,
+    makeBus: (hostLines: () => number) => B,
   ) {
     super();
-    this.iec = new CbmSerialBus(() => this.serialOut, make1551);
+    this.iec = makeBus(() => this.serialOut);
     this.mixer = new AudioMixer(timing.clockHz);
     this.mixer.beeperGain = 1;
     this.mixer.psgGain = 1;
@@ -192,9 +195,7 @@ export abstract class CbmMachineBase<T extends CbmTiming, C extends { readonly n
    *  and list the DOS ROMs they need (fetched before the machine starts; the
    *  same files, and the same cache, whichever machine they are for). */
   prepare(view: SettingsView): AuxRomRequest[] {
-    const models = normalizeDriveModels(
-      view.get<unknown>(`drive-models:${this.kind}`, null) ?? this.defaultDrives, this.make1551 !== undefined,
-    );
+    const models = this.iec.normalizeModels(view.get<unknown>(`drive-models:${this.kind}`, null) ?? this.defaultDrives);
     this.iec.driveModels = models;
     // The Hardware pane's drive switch, by the name the descriptor gives it.
     const plugged = this.descriptor.ui.requires?.builtinDisk;
@@ -207,7 +208,7 @@ export abstract class CbmMachineBase<T extends CbmTiming, C extends { readonly n
   }
 
   /** The drives of a machine nobody has set up. */
-  protected get defaultDrives(): readonly CbmDriveModel[] { return ['1541']; }
+  protected get defaultDrives(): readonly CbmDriveModel[] { return [this.iec.defaultModel]; }
 
   ramExportBytes(): { data: Uint8Array; filename: string } {
     const ram = this.memory.ram;
@@ -284,14 +285,14 @@ export abstract class CbmMachineBase<T extends CbmTiming, C extends { readonly n
   /** The model of the first drive in that setup. */
   get driveModel(): CbmDriveModel { return this.iec.driveModel; }
 
-  /** Fit these drives, device 8 first (see `CbmSerialBus.fitDrives`). */
+  /** Fit these drives, device 8 first (see `CbmDriveBus.fitDrives`). */
   fitDrives(models: readonly CbmDriveModel[]): void { this.iec.fitDrives(models); }
 
   /** Put the DOS ROM in every drive of that model. */
   installDriveRom(model: CbmDriveModel, rom: Uint8Array): void { this.iec.installDriveRom(model, rom); }
 
   /** Fit a drive running the DOS in `rom`, or take every drive off the bus
-   *  (null); see `CbmSerialBus.installDrive`. */
+   *  (null); see `CbmDriveBus.installDrive`. */
   installDrive(rom: Uint8Array | null, model: CbmDriveModel = this.driveModel): void {
     this.iec.installDrive(rom, model);
   }
@@ -362,7 +363,7 @@ export abstract class CbmMachineBase<T extends CbmTiming, C extends { readonly n
   /** BASIC has started: READY is on the screen, or it has had long enough. */
   protected basicReady(): boolean {
     if (this.framesSinceReset >= this.bootFrames) return true;
-    return this.framesSinceReset >= READY_CHECK_FRAMES && /(^|\n)READY\./.test(this.ocrScreenForMcp());
+    return this.framesSinceReset >= READY_CHECK_FRAMES && /(^|\n)READY\./i.test(this.ocrScreenForMcp());
   }
 
   /** Put a program in RAM from its start up to `end`. */

@@ -232,6 +232,9 @@ export const SETTINGS = {
   'c128-vdc-ram': { def: '16k', pane: 'hardware', kind: 'string' },
   'c128-vdc-chip': { def: 'r8', pane: 'hardware', kind: 'string' },
   'c128-display': { def: 'auto', pane: 'hardware', kind: 'string' },
+  'pet-drive': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'pet-ram': { def: '8k', pane: 'hardware', kind: 'string' },
+  'pet-64k-board': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'plus4-drive': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'plus4-expansion': { def: 'none', pane: 'peripherals', kind: 'string' },
   'apple2-langcard': { def: 'on', pane: 'peripherals', kind: 'bool' },
@@ -721,6 +724,12 @@ export const [vic20Ram, setVic20Ram] = setting('vic20-ram',
   savedText('vic20-ram') as 'none' | '3k' | '8k' | '16k' | '24k' | '27k');
 export const [vic20Blk5, setVic20Blk5] = setting('vic20-blk5', savedFlag('vic20-blk5'));
 export const [vic20Drive, setVic20Drive] = setting('vic20-drive', savedFlag('vic20-drive'));
+
+export const [petDrive, setPetDrive] = setting('pet-drive', savedFlag('pet-drive'));
+/** A PET 2001's RAM. */
+export const [petRam, setPetRam] = setting('pet-ram', savedText('pet-ram') as '4k' | '8k' | '16k' | '32k');
+/** The 64K board that makes an 8032 an 8096. */
+export const [pet64kBoard, setPet64kBoard] = setting('pet-64k-board', savedFlag('pet-64k-board'));
 
 export const [c128Drive, setC128Drive] = setting('c128-drive', savedFlag('c128-drive'));
 /** VDC RAM: '16k' (the 128) or '64k' (the 128D and later boards). */

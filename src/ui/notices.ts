@@ -33,6 +33,7 @@ export const CREDITS_HEADING: Readonly<Record<MachineKind, string>> = {
   nc100: 'Amstrad',
   oric: 'Oric',
   pcw: 'Amstrad',
+  pet: 'Commodore',
   plus4: 'Commodore',
   'sam-coupe': 'SAM Coupé',
   spectrum: 'Sinclair and Timex',

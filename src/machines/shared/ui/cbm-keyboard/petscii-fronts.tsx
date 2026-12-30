@@ -75,6 +75,17 @@ function halftone([x, y, width, height]: readonly [number, number, number, numbe
   return d;
 }
 
+/** One character in its 8 by 8 cell, without the square round it. */
+export function GraphicCell(props: { graphic: FrontGraphic }) {
+  return (
+    <>
+      <Show when={props.graphic.fill}><path d={props.graphic.fill} fill="currentColor" /></Show>
+      <Show when={props.graphic.check}>{(area) => <path d={halftone(area())} fill="currentColor" />}</Show>
+      <Show when={props.graphic.line}><path d={props.graphic.line} fill="none" stroke="currentColor" stroke-width="1" /></Show>
+    </>
+  );
+}
+
 /** The pair on the front of cap `id`, or nothing if its front is bare. */
 export function PetsciiFront(props: { id: string; class: string }) {
   return (
@@ -84,9 +95,7 @@ export function PetsciiFront(props: { id: string; class: string }) {
           <For each={pair()}>
             {(graphic, i) => (
               <g transform={`translate(${i() * 11} 0)`}>
-                <Show when={graphic.fill}><path d={graphic.fill} fill="currentColor" /></Show>
-                <Show when={graphic.check}>{(area) => <path d={halftone(area())} fill="currentColor" />}</Show>
-                <Show when={graphic.line}><path d={graphic.line} fill="none" stroke="currentColor" stroke-width="1" /></Show>
+                <GraphicCell graphic={graphic} />
                 <rect class={i() && SHAPES.has(props.id) ? 'petscii-front__shape-frame' : undefined} width="8" height="8" fill="none" stroke="currentColor" stroke-width=".9" />
               </g>
             )}
