@@ -1,8 +1,8 @@
 /**
  * Yamaha V9938 MSX-VIDEO processor — the video chip of the Tatung Einstein
- * 256 (and every MSX2). It supersedes the TMS9918A: 128KB of main VRAM plus
- * a 64KB expansion bank (both private — the CPU reaches them only through
- * four I/O ports), a 512-colour programmable palette, 80-column text and
+ * 256 and every MSX2. It supersedes the TMS9918A: 128KB of main VRAM plus
+ * an optional 64KB expansion bank (both private — the CPU reaches them only
+ * through four I/O ports), a 512-colour programmable palette, 80-column text and
  * bitmapped graphics modes, and a blitter command engine.
  *
  * The core implements the programmer-visible V9938 display surface: all
@@ -17,14 +17,18 @@
  *   - Text 1 / Text 2 (with the blink colour table) and Graphics 1–3
  *     scanline renderers
  *
- * Command execution advances in bounded slices at scanline boundaries. This
- * preserves observable CE/TR state without putting an interface in the
- * machine's hot path.
+ * Commands are charged the cycles they take. The engine catches up at each
+ * scanline boundary and whenever the CPU touches the chip, so CE, TR and VRAM
+ * are right at the moment they are looked at. The figures are the shortest a
+ * command can take: the real chip is slower while it is also fetching a picture
+ * and sprites, which is not modelled.
  *
  * Reference: Yamaha V9938 MSX-VIDEO Technical Data Book. The register masks,
  * reset palette, GRAPHIC 7 sprite colours and power-up status values below are
  * hardware data that was cross-checked against MAME's v9938.cpp (BSD-3-Clause);
- * see THIRD_PARTY.md.
+ * see THIRD_PARTY.md. The data book leaves command timings blank; those come from
+ * the openMSX project's published logic-analyser measurements of an NMS 8250
+ * (openmsx.org/vdp-vram-timing), as does the length of the HR flag.
  */
 
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
@@ -35,12 +39,15 @@ export const V9938_WIDTH = 512;
 /** Maximum active display height (R9 LN selects 192 or 212 lines). */
 export const V9938_HEIGHT = 212;
 
-/** Total video RAM: 128KB main + 64KB expansion. */
+/** Main video RAM: what a picture can be drawn from (17 address bits). */
+const MAIN_SIZE = 0x20000;
+const MAIN_MASK = MAIN_SIZE - 1;
+/** Total video RAM with the expansion bank fitted: 128KB main + 64KB. */
 export const VRAM_SIZE = 0x30000;
 /** CPU-port address bits within a 16KB page. */
 const ADDR_LATCH_MASK = 0x3FFF;
 /** Expansion-memory window base (the second 64KB of the 192KB). */
-const EXPANSION_BASE = 0x20000;
+const EXPANSION_BASE = MAIN_SIZE;
 
 /** Pack 0xRRGGBB into the renderer's ABGR word (matches tms9918a.ts). */
 const packRgb = (hex: number): number =>
@@ -125,13 +132,28 @@ const S2_BD = 0x10;        // SRCH found border
 const S2_CE = 0x01;        // command executing
 const S2_HR = 0x20;        // horizontal retrace period flag
 
-// HR toggles once per scanline on real hardware (high during H-blank), far
-// faster than this core's per-line granularity can track precisely. Rather
-// than never asserting it (hanging any HR-polling loop), synthesise a
-// toggling pattern from the read cadence itself — same technique as
-// WD179x's synthesised INDEX pulse — so a 0→1 edge always eventually shows.
-const HR_PERIOD = 8;
-const HR_WIDTH = 2;
+/** Length of a scanline in VDP clocks (21.477 MHz). A machine's line starts where
+ *  the picture ends, at the right border. */
+export const V9938_CYCLES_PER_LINE = 1368;
+/** How long HR stays set, from the end of the picture. */
+const HR_GRAPHIC = 312;
+const HR_TEXT = 404;
+
+/** The least time each command takes, in VDP clocks per byte or dot (indexed by
+ *  the code in R46's high nibble) … SRCH has not been measured; it is charged
+ *  LINE's read. The transfers to and from the CPU go at the CPU's pace. */
+const UNIT_CYCLES: readonly number[] = [
+  0, 0, 0, 0, 0, 0, /* SRCH */ 88, /* LINE */ 112, /* LMMV */ 96, /* LMMM */ 120, 0, 0,
+  /* HMMV */ 48, /* HMMM */ 88, /* YMMM */ 64, 0,
+];
+/** … and in addition at the end of each row, or for LINE each minor step. */
+const ROW_CYCLES: readonly number[] = [
+  0, 0, 0, 0, 0, 0, 0, /* LINE */ 32, /* LMMV */ 64, /* LMMM */ 64, 0, 0,
+  /* HMMV */ 56, /* HMMM */ 64, /* YMMM */ 0, 0,
+];
+
+/** Marks a saved state that carries the command engine's progress. */
+const STATE_HAS_COMMAND_TIME = 0x80;
 
 type CommandMode = 0 | 1 | 2 | 3;
 
@@ -182,8 +204,12 @@ const MODE_BY_BITS: readonly V9938Mode[] = (() => {
 })();
 
 export class V9938 {
-  /** 192KB private video RAM (128KB main + 64KB expansion at 0x20000). */
-  readonly vram = new Uint8Array(VRAM_SIZE);
+  /** Private video RAM: 128KB, then the 64KB expansion bank if there is one. */
+  readonly vram: Uint8Array;
+
+  /** Where the CPU is in the current scanline, in VDP clocks from its start (0
+   *  to 1367). The machine supplies it. */
+  linePosition: () => number = () => 0;
 
   /** The 48 control registers (write-only on real hardware; kept readable
    *  here for debug/OCR). */
@@ -206,19 +232,24 @@ export class V9938 {
 
   /** Status registers S0–S9 (S3–S9 stay 0 until the command engine lands). */
   private readonly status = new Uint8Array(10);
-  /** Advances on each S2 status read to phase the synthesised HR pulse. */
-  private hrCounter = 0;
-
   /** Blink state machine for the Text 2 blink colour table. */
   private blinkOn = false;
   private blinkCount = 0;
 
   /** Active command-processor operation, if any. */
   private command: V9938Command | null = null;
+  /** How far the command engine has got, in clocks from the start of the
+   *  current scanline. */
+  private commandTime = 0;
 
   /** Reused scanline workspaces; rendering remains allocation-free. */
   private readonly lineBuffer = new Uint32Array(V9938_WIDTH);
   private readonly spriteLine = new Uint8Array(256);
+
+  /** @param expansion whether the board has the 64KB expansion bank */
+  constructor(private readonly expansion = true) {
+    this.vram = new Uint8Array(expansion ? VRAM_SIZE : MAIN_SIZE);
+  }
 
   // ── CPU interface ─────────────────────────────────────────────────────
 
@@ -229,21 +260,24 @@ export class V9938 {
 
   /** VRAM access honouring the expansion-memory select (R45 MXM). The
    *  expansion bank is only 64KB: with MXM set, accesses whose address has
-   *  bit 16 set float (read 0xFF, write ignored). */
+   *  bit 16 set float (read 0xFF, write ignored), and so does all of it on a
+   *  board without the bank. */
   private vramRead(): number {
+    this.catchUp();
     let addr = this.address();
     if (this.regs[45] & R45_MXM) {
       if (this.mode() === 'graphic6' || this.mode() === 'graphic7') addr >>= 1;
-      return (addr & 0x10000) ? 0xFF : this.vram[EXPANSION_BASE + addr];
+      return (addr & 0x10000) || !this.expansion ? 0xFF : this.vram[EXPANSION_BASE + addr];
     }
     return this.vram[this.mapCpuAddress(addr)];
   }
 
   private vramWrite(val: number): void {
+    this.catchUp();
     let addr = this.address();
     if (this.regs[45] & R45_MXM) {
       if (this.mode() === 'graphic6' || this.mode() === 'graphic7') addr >>= 1;
-      if (!(addr & 0x10000)) this.vram[EXPANSION_BASE + addr] = val;
+      if (!(addr & 0x10000) && this.expansion) this.vram[EXPANSION_BASE + addr] = val;
     } else {
       this.vram[this.mapCpuAddress(addr)] = val;
     }
@@ -322,9 +356,11 @@ export class V9938 {
     this.controlSecond = false;
     const reg = this.regs[15] & 0x0F;
     if (reg > 9) return 0xFF;
+    this.catchUp();
     if (reg === 2) {
-      this.hrCounter = (this.hrCounter + 1) % HR_PERIOD;
-      if (this.hrCounter < HR_WIDTH) this.status[2] |= S2_HR;
+      const mode = this.mode();
+      const length = mode === 'text1' || mode === 'text2' ? HR_TEXT : HR_GRAPHIC;
+      if (this.linePosition() < length) this.status[2] |= S2_HR;
       else this.status[2] &= ~S2_HR & 0xFF;
     }
     const ret = this.status[reg];
@@ -362,6 +398,7 @@ export class V9938 {
   /** A register write from any port path, with data-book masking. */
   private registerWrite(reg: number, val: number): void {
     if (reg > 46) return;
+    this.catchUp();
     if (reg <= 27) val &= REG_MASK[reg];
     // R25-R27 are V9958-only. A V9938 reads them internally as zero.
     if (reg >= 25 && reg <= 27) val = 0;
@@ -369,9 +406,15 @@ export class V9938 {
     // writing it resets the two-byte palette write latch so a subsequent
     // writePalette() sequence always starts clean on its first byte.
     if (reg === 16) this.paletteSecond = false;
-    const oldMode = reg <= 1 ? this.mode() : null;
     this.regs[reg] = val;
-    if (oldMode !== null && oldMode !== this.mode()) this.abortCommand();
+    // A command carries on from one bitmap mode to another, laying its dots out
+    // for the new one. The other modes have no commands, so it stops there.
+    if (reg <= 1 && this.command !== null) {
+      const mode = this.commandMode();
+      if (mode === null) this.abortCommand();
+      else this.command.mode = mode;
+    }
+    if (reg === 13) this.startBlink();
     if (reg === 44) {
       this.status[7] = val;
       this.consumeCpuWrite(val);
@@ -405,7 +448,8 @@ export class V9938 {
     } else if (!(this.regs[0] & R0_IE0)) {
       this.status[1] &= ~S1_FH & 0xFF;
     }
-    this.runCommandSlice(1024);
+    this.runCommand(V9938_CYCLES_PER_LINE);
+    this.commandTime = this.command === null ? 0 : this.commandTime - V9938_CYCLES_PER_LINE;
   }
 
   /** End of the last active line (191, or 211 with R9 LN set): raise the frame
@@ -419,7 +463,9 @@ export class V9938 {
   }
 
   /** Blink: R13 high nibble = ON period, low nibble = OFF period (in ~10
-   *  frame units). Either nibble 0 pins the state, per the data book. */
+   *  frame units). Either nibble 0 pins the state, per the data book. While it
+   *  is on, 80-column text shows its marked cells in the R12 colours, and a
+   *  bitmap mode with an odd page selected shows the even page below it. */
   private advanceBlink(): void {
     const r13 = this.regs[13];
     const on = r13 >> 4, off = r13 & 0x0F;
@@ -429,6 +475,12 @@ export class V9938 {
       this.blinkCount = 0;
       this.blinkOn = !this.blinkOn;
     }
+  }
+
+  /** Writing R13 starts its cycle afresh, with the ON period. */
+  private startBlink(): void {
+    this.blinkOn = (this.regs[13] >> 4) !== 0;
+    this.blinkCount = 0;
   }
 
   /** Whether the INT output line is asserted. */
@@ -475,22 +527,26 @@ export class V9938 {
   // ── Rendering ─────────────────────────────────────────────────────────
 
   /**
-   * Render one active scanline as V9938_WIDTH ABGR pixels starting at
-   * `rowStart` in `px`. The whole span is filled with the backdrop first,
-   * then the mode's pattern data is drawn. Text modes centre their 480-px
-   * content with 16-px margins; the 256-class graphic modes double each
-   * pixel across the full width. Lines beyond the R9-selected height show
-   * backdrop only.
+   * Render one scanline as ABGR pixels starting at `rowStart` in `px`: the
+   * V9938_WIDTH pixels of the picture with `border` more on each side. The span
+   * is filled with the backdrop first, then the mode's pattern data is drawn.
+   * Text modes centre their 480-px content with 16-px margins; the 256-class
+   * graphic modes double each pixel across the full width.
+   *
+   * `y` counts from where the picture starts without R18's display adjust, which
+   * moves the picture over the border: a line above or below the picture shows
+   * the backdrop only.
    */
-  renderScanline(px: Uint32Array, rowStart: number, y: number): void {
+  renderScanline(px: Uint32Array, rowStart: number, y: number, border = 0): void {
     const backdrop = this.backdrop();
     const mode = this.mode();
-    this.fillBackdrop(px, rowStart, mode, backdrop);
+    const width = V9938_WIDTH + border * 2;
+    this.fillBackdrop(px, rowStart, width, mode, backdrop);
     const sourceY = y - this.positionOffset(this.regs[18] >> 4);
     if (!this.displayEnabled || sourceY < 0 || sourceY >= this.visibleHeight) return;
 
     const line = this.lineBuffer;
-    this.fillBackdrop(line, 0, mode, backdrop);
+    this.fillBackdrop(line, 0, V9938_WIDTH, mode, backdrop);
     switch (mode) {
       case 'text1': this.renderText(line, 0, sourceY, 40); break;
       case 'text2': this.renderText(line, 0, sourceY, 80); break;
@@ -511,26 +567,26 @@ export class V9938 {
       this.renderSprites(line, sourceY, true, mode);
     }
 
-    const shift = this.positionOffset(this.regs[18] & 0x0F) * 2;
-    const srcStart = Math.max(0, -shift);
-    const dstStart = Math.max(0, shift);
-    const count = V9938_WIDTH - Math.abs(shift);
-    if (count > 0) px.set(line.subarray(srcStart, srcStart + count), rowStart + dstStart);
+    const left = border + this.positionOffset(this.regs[18] & 0x0F) * 2;
+    const from = Math.max(0, -left);
+    const to = Math.min(V9938_WIDTH, width - left);
+    px.set(from === 0 && to === V9938_WIDTH ? line : line.subarray(from, to), rowStart + left + from);
   }
 
   private fillBackdrop(
     px: Uint32Array,
     start: number,
+    width: number,
     mode: V9938Mode,
     backdrop: number,
   ): void {
     if (mode !== 'graphic5') {
-      px.fill(backdrop, start, start + V9938_WIDTH);
+      px.fill(backdrop, start, start + width);
       return;
     }
     const even = this.pens[(this.regs[7] >> 2) & 3];
     const odd = this.pens[this.regs[7] & 3];
-    for (let x = 0; x < V9938_WIDTH; x += 2) {
+    for (let x = 0; x < width; x += 2) {
       px[start + x] = even;
       px[start + x + 1] = odd;
     }
@@ -607,8 +663,10 @@ export class V9938 {
     }
   }
 
+  /** Whether an odd page selected in R2 is the one showing: the page below it
+   *  replaces it on even fields with R9's EO set, and in R13's ON period. */
   private secondField(): boolean {
-    return !((this.regs[9] & 0x04) && !(this.status[2] & S2_EO));
+    return !this.blinkOn && !((this.regs[9] & 0x04) && !(this.status[2] & S2_EO));
   }
 
   /**
@@ -646,14 +704,14 @@ export class V9938 {
     let x = rowStart + margin;
     let name = row * cols;
     for (let col = 0; col < cols; col++) {
-      const code = vram[(nameBase + (t2 ? (name & nameMask) : name)) % VRAM_SIZE];
-      const bits = vram[(patBase + code * 8 + line) % VRAM_SIZE];
+      const code = vram[(nameBase + (t2 ? (name & nameMask) : name)) & MAIN_MASK];
+      const bits = vram[(patBase + code * 8 + line) & MAIN_MASK];
 
       // Blink: a set bit in the colour table swaps R7 for R12 while the
       // blink phase is on (Text 2 only).
       let f = fg, b = bg;
       if (t2 && this.blinkOn) {
-        const blinkByte = vram[(colourBase + ((name >> 3) & colourMask)) % VRAM_SIZE];
+        const blinkByte = vram[(colourBase + ((name >> 3) & colourMask)) & MAIN_MASK];
         if (blinkByte & (0x80 >> (name & 7))) { f = fgBlink; b = bgBlink; }
       }
       name = t2 ? name + 1 : (name + 1) & 0x3FF;
@@ -681,9 +739,9 @@ export class V9938 {
     const patBase = this.regs[4] << 11;
     let x = rowStart;
     for (let col = 0; col < 32; col++) {
-      const code = vram[(nameBase + col) % VRAM_SIZE];
-      const bits = vram[(patBase + code * 8 + (line2 & 7)) % VRAM_SIZE];
-      const colByte = vram[(colBase + (code >> 3)) % VRAM_SIZE];
+      const code = vram[(nameBase + col) & MAIN_MASK];
+      const bits = vram[(patBase + code * 8 + (line2 & 7)) & MAIN_MASK];
+      const colByte = vram[(colBase + (code >> 3)) & MAIN_MASK];
       // Colour index 0 shows the R7 backdrop, not palette entry 0, while TP
       // (R8 bit 5) is clear — see palettePen().
       const fg = this.palettePen(colByte >> 4);
@@ -710,9 +768,9 @@ export class V9938 {
     const line = scrolled & 7;
     let x = rowStart;
     for (let col = 0; col < 32; col++) {
-      const code = vram[(nameBase + col) % VRAM_SIZE] + third;
-      const bits = vram[(patBase + ((code & patMask) << 3) + line) % VRAM_SIZE];
-      const colByte = vram[(colBase + ((code & colMask) << 3) + line) % VRAM_SIZE];
+      const code = vram[(nameBase + col) & MAIN_MASK] + third;
+      const bits = vram[(patBase + ((code & patMask) << 3) + line) & MAIN_MASK];
+      const colByte = vram[(colBase + ((code & colMask) << 3) + line) & MAIN_MASK];
       // Colour index 0 shows the R7 backdrop, not palette entry 0, while TP
       // (R8 bit 5) is clear — see palettePen().
       const fg = this.palettePen(colByte >> 4);
@@ -735,8 +793,8 @@ export class V9938 {
     const seg = (line2 >> 2) & 7;
     let x = rowStart;
     for (let col = 0; col < 32; col++) {
-      const code = vram[(nameBase + col) % VRAM_SIZE];
-      const colByte = vram[(patBase + code * 8 + seg) % VRAM_SIZE];
+      const code = vram[(nameBase + col) & MAIN_MASK];
+      const colByte = vram[(patBase + code * 8 + seg) & MAIN_MASK];
       // Colour 0 is transparent (shows the backdrop) unless R8 TP is set.
       const left = this.palettePen(colByte >> 4);
       const right = this.palettePen(colByte & 0x0F);
@@ -853,9 +911,9 @@ export class V9938 {
   private displayVramRead(addr: number): number {
     const mode = this.mode();
     if (mode === 'graphic6' || mode === 'graphic7') {
-      return this.vram[((addr & 1) << 16) | (addr >> 1)];
+      return this.vram[((addr & 1) << 16) | ((addr >> 1) & 0xFFFF)];
     }
-    return this.vram[addr];
+    return this.vram[addr & MAIN_MASK];
   }
 
   private setSpriteCollision(x: number, y: number): void {
@@ -902,7 +960,8 @@ export class V9938 {
       if (nx === 0) nx = 1024;
       if (ny === 0) ny = 1024;
     }
-    if (highSpeed) nx = Math.max(1, Math.floor(nx / ppb));
+    // A byte command drops the odd dots; with none left it does the whole width.
+    if (highSpeed) nx = Math.floor(nx / ppb) || 1024;
 
     // POINT and PSET are immediate and do not assert CE.
     if (code === 4) {
@@ -940,6 +999,7 @@ export class V9938 {
       cpuWaiting: code === 0x0A || code === 0x0B || code === 0x0F,
     };
     this.status[2] = (this.status[2] | S2_CE) & ~S2_TR;
+    this.commandTime = this.linePosition();
 
     if (code === 0x0A) this.prepareCpuRead();
     else if (code === 0x0B || code === 0x0F) {
@@ -1017,10 +1077,20 @@ export class V9938 {
     else this.prepareCpuRead();
   }
 
-  private runCommandSlice(budget: number): void {
+  /** Bring the command engine up to where the CPU is. */
+  private catchUp(): void {
+    if (this.command !== null) this.runCommand(this.linePosition());
+  }
+
+  /** Run the command until its next byte or dot would end after `until`. */
+  private runCommand(until: number): void {
     const c = this.command;
     if (c === null || c.cpuWaiting) return;
-    while (budget-- > 0 && this.command === c) {
+    const unit = UNIT_CYCLES[c.code];
+    const row = ROW_CYCLES[c.code];
+    while (this.command === c && this.commandTime + unit <= until) {
+      this.commandTime += unit;
+      const startRow = c.y;
       const sx = c.sx + c.x * c.tx;
       const sy = c.sy + c.y * c.ty;
       const dx = c.dx + c.x * c.tx;
@@ -1046,7 +1116,7 @@ export class V9938 {
           break;
         }
         case 7:
-          this.stepLine(c);
+          if (this.stepLine(c)) this.commandTime += row;
           break;
         case 8: // LMMV
           this.pset(c.mode, c.dstExpansion, dx, dy, this.regs[44], c.op);
@@ -1075,16 +1145,18 @@ export class V9938 {
           this.finishCommand();
           break;
       }
+      if (c.y !== startRow) this.commandTime += row;
     }
   }
 
-  private stepLine(c: V9938Command): void {
+  /** Draw LINE's next dot; true if it then moved a step the short way. */
+  private stepLine(c: V9938Command): boolean {
     const majorY = (this.regs[45] & 1) !== 0;
     const major = c.nx;
     const minor = c.ny;
     this.pset(c.mode, c.dstExpansion, c.dx, c.dy, this.regs[44], c.op);
     c.lineCount++;
-    if (c.lineCount > major) { this.finishCommand(); return; }
+    if (c.lineCount > major) { this.finishCommand(); return false; }
     if (majorY) c.dy += c.ty;
     else c.dx += c.tx;
     c.lineError -= minor;
@@ -1092,7 +1164,9 @@ export class V9938 {
       c.lineError += major;
       if (majorY) c.dx += c.tx;
       else c.dy += c.ty;
+      return true;
     }
+    return false;
   }
 
   // The address and pixel arithmetic in the next three is adapted from MAME's
@@ -1111,7 +1185,7 @@ export class V9938 {
   }
 
   private point(mode: CommandMode, expansion: boolean, x: number, y: number): number {
-    const value = this.vram[this.commandAddress(mode, expansion, x, y)];
+    const value = this.readCommandByte(mode, expansion, x, y);
     switch (mode) {
       case 0:
       case 2: return (value >> (((~x) & 1) << 2)) & 15;
@@ -1128,6 +1202,7 @@ export class V9938 {
     colour: number,
     op: number,
   ): void {
+    if (expansion && !this.expansion) return;
     const addr = this.commandAddress(mode, expansion, x, y);
     const shifts = [((~x) & 1) << 2, ((~x) & 3) << 1, ((~x) & 1) << 2, 0];
     const masks = [15, 3, 15, 255];
@@ -1149,7 +1224,10 @@ export class V9938 {
     this.vram[addr] = (oldByte & ~(pixelMask << shift)) | (result << shift);
   }
 
+  /** A byte for the command engine; an expansion bank that is not there reads
+   *  0xFF, and ignores writes. */
   private readCommandByte(mode: CommandMode, expansion: boolean, x: number, y: number): number {
+    if (expansion && !this.expansion) return 0xFF;
     return this.vram[this.commandAddress(mode, expansion, x, y)];
   }
 
@@ -1160,6 +1238,7 @@ export class V9938 {
     y: number,
     value: number,
   ): void {
+    if (expansion && !this.expansion) return;
     this.vram[this.commandAddress(mode, expansion, x, y)] = value & 0xFF;
   }
 
@@ -1175,7 +1254,7 @@ export class V9938 {
     this.paletteFirst = 0;
     this.paletteSecond = false;
     this.status.fill(0);
-    this.hrCounter = 0;
+    this.commandTime = 0;
     // Power-up state per the data book: S2 reports the retrace and border
     // flags set.
     this.status[2] = 0x0C;
@@ -1203,7 +1282,8 @@ export class V9938 {
     w.u8(this.controlFirst); w.bool(this.controlSecond);
     w.u8(this.paletteFirst); w.bool(this.paletteSecond);
     w.raw(this.status);
-    w.u8(this.hrCounter);
+    // This byte was once a counter below 8.
+    w.u8(STATE_HAS_COMMAND_TIME); w.f64(this.commandTime);
     w.bool(this.blinkOn); w.u16(this.blinkCount);
     const c = this.command;
     w.bool(c !== null);
@@ -1227,7 +1307,7 @@ export class V9938 {
     this.controlFirst = r.u8(); this.controlSecond = r.bool();
     this.paletteFirst = r.u8(); this.paletteSecond = r.bool();
     r.rawInto(this.status);
-    this.hrCounter = r.u8();
+    this.commandTime = r.u8() === STATE_HAS_COMMAND_TIME ? r.f64() : 0;
     this.blinkOn = r.bool(); this.blinkCount = r.u16();
     if (r.bool()) {
       const code = r.u8(), op = r.u8(), mode = (r.u8() & 3) as CommandMode;

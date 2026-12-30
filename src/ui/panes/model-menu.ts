@@ -43,6 +43,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   'hx-10': 'Toshiba HX-10',
   'hb-55': 'Sony HB-55',
   'hb-55p': 'Sony HB-55P',
+  'nms-8245': 'Philips NMS 8245',
   mtx500: 'Memotech MTX500',
   mtx512: 'Memotech MTX512',
   rs128: 'Memotech RS128',
@@ -319,6 +320,7 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('hx-10'),
       modelEntry('hb-55'),
       modelEntry('hb-55p'),
+      modelEntry('nms-8245'),
     ],
   },
   {

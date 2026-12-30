@@ -186,18 +186,15 @@ describe('V9938 status registers and frame interrupt', () => {
     expect(v.readStatus() & 0x40).toBe(0);
   });
 
-  it('asserts HR (S2 bit 5) at least once across repeated status reads', () => {
-    // Real hardware toggles HR once per scanline; this core has no sub-line
-    // T-state granularity to time it exactly, so it synthesises a toggling
-    // pattern from the read cadence (see HR_PERIOD/HR_WIDTH). A polling
-    // loop waiting for HR to assert must not hang.
+  it('asserts HR (S2 bit 5) for 312 clocks from the end of the picture, 404 in the text modes', () => {
+    let at = 0;
+    v.linePosition = () => at;
     setReg(v, 15, 2);
-    let sawSet = false, sawClear = false;
-    for (let i = 0; i < 32; i++) {
-      if (v.readStatus() & 0x20) sawSet = true; else sawClear = true;
-    }
-    expect(sawSet).toBe(true);
-    expect(sawClear).toBe(true);
+    const hr = (clock: number) => { at = clock; return (v.readStatus() & 0x20) !== 0; };
+    expect([0, 311, 312, 1367].map(hr)).toEqual([true, true, false, false]);
+    expect(hr(311)).toBe(true);            // however often it is read
+    setReg(v, 1, 0x10);                    // TEXT 1
+    expect([0, 403, 404, 1367].map(hr)).toEqual([true, true, false, false]);
   });
 
   it('returns 0xFF for status registers above S9', () => {
@@ -500,14 +497,32 @@ describe('V9938 bitmap rendering', () => {
     expect(line[3]).toBe(v.pens[1]);
   });
 
-  it('applies R18 horizontal display adjustment and clips at the edge', () => {
+  it('moves the picture over the border with R18, losing nothing', () => {
     setReg(v, 0, 0x06);
-    setReg(v, 18, 0x0F);                  // +1 character-clock position
-    v.vram[0] = 0xF0;
-    v.renderScanline(line, 0, 0);
-    expect(line[0]).toBe(v.backdrop());
-    expect(line[1]).toBe(v.backdrop());
-    expect(line[2]).toBe(v.pens[15]);
+    v.vram[0] = 0xF0;                      // leftmost dot white
+    v.vram[127] = 0x0E;                    // rightmost dot grey
+    const wide = new Uint32Array(V9938_WIDTH + 64);
+    const picture = (r18: number, y = 0) => {
+      setReg(v, 18, r18);
+      v.renderScanline(wide, 0, y, 32);
+      return [wide.indexOf(v.pens[15]), wide.lastIndexOf(v.pens[14])];
+    };
+    expect(picture(0x00)).toEqual([32, 543]);
+    expect(picture(0x07)).toEqual([32 - 14, 543 - 14]);  // H = 7: seven dots left
+    expect(picture(0x08)).toEqual([32 + 16, 543 + 16]);  // H = 8: eight dots right
+    expect(picture(0x70, -7)).toEqual([32, 543]);        // V = 7: seven lines up
+    expect(picture(0x70, -8)).toEqual([-1, -1]);
+    expect(picture(0x80, 8)).toEqual([32, 543]);         // V = 8: eight lines down
+    expect(picture(0x80, 7)).toEqual([-1, -1]);
+  });
+
+  it('draws the last line of a lowered picture below where it would have ended', () => {
+    setReg(v, 0, 0x06);
+    setReg(v, 2, 0x1F);
+    v.vram[191 * 128] = 0xF0;
+    setReg(v, 18, 0x80);
+    v.renderScanline(line, 0, 199);
+    expect(line[0]).toBe(v.pens[15]);
   });
 });
 
@@ -555,7 +570,7 @@ describe('V9938 command processor', () => {
     return v.readStatus();
   }
 
-  it('executes HMMV in a bounded scanline slice and updates CE', () => {
+  it('executes HMMV as the scanline passes and updates CE', () => {
     setReg(v, 36, 0); setReg(v, 37, 0);   // DX
     setReg(v, 38, 0); setReg(v, 39, 0);   // DY
     setReg(v, 40, 4); setReg(v, 41, 0);   // NX = 4 dots = 2 bytes

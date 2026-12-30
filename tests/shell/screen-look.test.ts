@@ -13,7 +13,7 @@ const machine = {
 vi.mock('@/shell/context.ts', () => ({ get machine() { return machine; } }));
 
 import * as s from '@/store/settings.ts';
-import { applyScreenLook } from '@/shell/settings.ts';
+import { applyScreenLook, followRefreshRate } from '@/shell/settings.ts';
 import { DITHER_DISPLAY, DITHER_MACHINE, DITHER_NONE } from '@/display/lcd.ts';
 import { MASK_LCD, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
 
@@ -157,5 +157,17 @@ describe('screen look', () => {
     expect(look().ntsc).toBe(false);
     machine.refreshHz = 59.94;
     expect(look().ntsc).toBe(true);
+  });
+
+  it('changes TV system when a program changes the field rate, and only then', () => {
+    followRefreshRate();
+    setLook.mockClear();
+    followRefreshRate();
+    expect(setLook).not.toHaveBeenCalled();
+    machine.refreshHz = 59.92;
+    followRefreshRate();
+    followRefreshRate();
+    expect(setLook).toHaveBeenCalledTimes(1);
+    expect(setLook.mock.lastCall![0].ntsc).toBe(true);
   });
 });

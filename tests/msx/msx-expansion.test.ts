@@ -1,7 +1,7 @@
 /**
  * MsxMemory secondary-slot expansion (the register at 0xFFFF).
  *
- * No shipped model enables it (HX-10, HB-55 and HB-55P have no sub-slots), so
+ * The MSX1 models have no sub-slots and the NMS 8245 has them in slot 3 only, so
  * these use a synthetic layout. Expectations follow the MSX slot model: the
  * expansion register is visible at 0xFFFF only while an expanded primary slot is
  * selected in page 3; writing it stores two bits per page choosing that page's
@@ -9,14 +9,15 @@
  * own register; reset clears them.
  */
 import { describe, it, expect } from 'vitest';
-import { MsxMemory, type MsxMemoryLayout } from '@/machines/msx/msx-memory.ts';
+import { MSX_CARTRIDGE_SLOT, MSX_EMPTY_SLOT, MsxMemory, type MsxExpandedSlot, type MsxMemoryLayout, type MsxSlotPages } from '@/machines/msx/msx-memory.ts';
 import { createMsxConfig } from '@/machines/msx/config.ts';
 
 /** HX-10-style map (ROM slot 0, cartridge slot 1, RAM slot 2) with slot 3 expanded:
- *  sub-slot 0 = the slot-3 native contents (empty here), 1 = RAM, 2 = cartridge, 3 = ROM. */
-const layout: MsxMemoryLayout = {
-  ramSlot: 2, ramFirstPage: 0, firmwarePage: null, expansions: { 3: [3, 2, 1, 0] },
-};
+ *  sub-slot 0 = empty, 1 = the same RAM as slot 2, 2 = cartridge, 3 = ROM. */
+const ROM_SLOT: MsxSlotPages = ['bios', 'bios', 'empty', 'empty'];
+const RAM_SLOT: MsxSlotPages = ['ram', 'ram', 'ram', 'ram'];
+const EXPANDED: MsxExpandedSlot = { sub: [MSX_EMPTY_SLOT, RAM_SLOT, MSX_CARTRIDGE_SLOT, ROM_SLOT] };
+const layout: MsxMemoryLayout = [ROM_SLOT, MSX_CARTRIDGE_SLOT, RAM_SLOT, EXPANDED];
 
 function make(l: MsxMemoryLayout = layout): MsxMemory {
   const mem = new MsxMemory(l);
@@ -88,7 +89,7 @@ describe('expansion register at 0xFFFF', () => {
   });
 
   it('keeps a register per expanded slot and clears them on reset', () => {
-    const mem = make({ ...layout, expansions: { 2: [2, 2, 2, 2], 3: [3, 2, 1, 0] } });
+    const mem = make([ROM_SLOT, MSX_CARTRIDGE_SLOT, { sub: [RAM_SLOT, RAM_SLOT, RAM_SLOT, RAM_SLOT] }, EXPANDED]);
     mem.setPrimarySlots(0xC0);
     mem.writeByte(0xFFFF, 0xAA);
     mem.setPrimarySlots(0x80);                       // slot 2 is expanded as well, with its own register
@@ -104,7 +105,7 @@ describe('expansion register at 0xFFFF', () => {
     expect(mem.readByte(0xFFFF)).toBe(0xFF);
   });
 
-  it('is absent on every shipped layout', () => {
+  it('is absent on every MSX1 layout', () => {
     for (const model of ['hx-10', 'hb-55', 'hb-55p'] as const) {
       const mem = new MsxMemory(createMsxConfig(model).layout);
       for (let s = 0; s < 4; s++) expect(mem.isExpanded(s)).toBe(false);

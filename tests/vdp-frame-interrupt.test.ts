@@ -7,7 +7,7 @@
  *    active while F and the interrupt enable are both 1. Section 2.1.5: the
  *    interrupt comes at the end of each active area. The active display is 192
  *    lines, so F rises with 192 lines done.
- *  - V9938 (Einstein 256): the technical data book does not say when F is set.
+ *  - V9938 (Einstein 256, NMS 8245): the technical data book does not say when F is set.
  *    It calls the chip software-compatible with the TMS9918A (part 2, section
  *    1-1), and its vertical display parameters (appendix 7-2, 7-3) put the
  *    bottom border straight after the 192 lines (LN = 0) or 212 (LN = 1).
@@ -57,6 +57,14 @@ function msx(model: 'hx-10' | 'hb-55'): MsxMachine {
   return m;
 }
 
+/** The MSX2. Line interrupts stay off (R0 bit 4 clear), so F is the only source. */
+function msx2(r9: number): MsxMachine {
+  const m = new MsxMachine('nms-8245');
+  m.loadROM(program(0x8000, 0x99, [...vdpReg(0x99, 1, 0x60), ...vdpReg(0x99, 9, r9), ...IM1]));
+  m.reset();
+  return m;
+}
+
 function mtx(): MtxMachine {
   const m = new MtxMachine('mtx512', null);
   m.loadROM(program(0x2000, 0x02, [
@@ -98,6 +106,8 @@ const statusPort = (m: VdpMachine): number => m.kind === 'msx' ? 0x99 : m.kind =
 const MACHINES = [
   ['HX-10, PAL TMS9929A', () => msx('hx-10'), 192],
   ['HB-55, NTSC TMS9918A', () => msx('hb-55'), 192],
+  ['NMS 8245, 192 lines', () => msx2(0x02), 192],
+  ['NMS 8245, 212 lines', () => msx2(0x82), 212],
   ['MTX', mtx, 192],
   ['Einstein TC-01', () => einstein('einstein-tc01'), 192],
   ['Einstein 256, 192 lines', () => einstein('einstein-256', 0x02), 192],

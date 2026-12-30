@@ -37,7 +37,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [SAM Coupé](docs/machines/sam-coupe.md) | SAM Coupé (256K or 512K) | Z80 |
 | [Jupiter Ace](docs/machines/jupiter-ace.md) | Jupiter Ace | Z80 |
 | [Memotech MTX](docs/machines/memotech-mtx.md) | MTX500, MTX512, RS128 | Z80 |
-| [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P | Z80 |
+| [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P, Philips NMS 8245 (MSX2) | Z80 |
 | [Oric-1 / Oric Atmos](docs/machines/oric-atmos.md) | Oric-1, Oric Atmos (+ Microdisc) | 6502 |
 | [Sinclair clones](docs/machines/sinclair-clones.md) | Pentagon 128, 512, 1024; Scorpion ZS-256 | Z80 |
 | [Sinclair ZX Spectrum](docs/machines/zx-spectrum.md) | 16K, 48K, 128K, +2, +2A, +3 | Z80 |
@@ -98,7 +98,7 @@ Known models:
 `zx16k` `zx48k` `tc2048` `ts2068` `zx128k` `zx128kplus2` `zx128kplus2a` `zx128kplus3`
 `pentagon128` `pentagon512` `pentagon1024` `scorpion256` `zx80` `zx81` `ts1000` `ts1500`
 `cpc464` `cpc664` `cpc6128` `cpc464plus` `cpc6128plus` `gx4000` `nc100` `nc150` `nc200` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
-`einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `mtx500` `mtx512` `rs128`
+`einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `nms-8245` `mtx500` `mtx512` `rs128`
 `lynx48` `lynx96` `lynx128` `sam-coupe` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
 `atmos` `oric1`

@@ -717,9 +717,10 @@ export function savedDriveCount(kind: string): number | undefined {
   return _driveCounts[0]()[kind];
 }
 
-/** Drives fitted for a machine kind whose model takes at most `max`. */
-export function driveCountFor(kind: string, max: number): number {
-  return Math.min(max, Math.max(1, savedDriveCount(kind) ?? max));
+/** Drives fitted for a machine kind whose model takes at most `max`, and comes
+ *  with `fallback`. */
+export function driveCountFor(kind: string, max: number, fallback = max): number {
+  return Math.min(max, Math.max(1, savedDriveCount(kind) ?? fallback));
 }
 
 /** Choose and persist how many built-in drives a machine kind has. */

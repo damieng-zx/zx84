@@ -77,7 +77,9 @@ export class MsxMediaService implements MediaService {
 
     if (DISK_PATTERN.test(filename)) {
       if (this.disks.drives.length === 0) {
-        return fail('Fit the disk interface in the Hardware pane to use disk images');
+        return fail(this.disks.builtIn
+          ? 'The Disk BASIC ROM is not loaded, so the drives cannot be used'
+          : 'Fit the disk interface in the Peripherals pane to use disk images');
       }
       const unit = target === 'b' ? 1 : target?.startsWith('unit:') ? Number(target.slice(5)) : 0;
       if (!Number.isInteger(unit) || unit < 0 || unit >= this.disks.drives.length) {

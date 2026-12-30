@@ -1,6 +1,7 @@
 /**
  * MSX peripheral-ROM requests: the Disk BASIC ROM of the optional floppy disk
- * interface and a model's optional on-board firmware ROM (HB-55 Data Bank). The machine says which ROM it wants and how to wire it in; the
+ * interface, a model's optional on-board firmware ROM (HB-55 Data Bank) and the
+ * MSX2 sub-ROM. The machine says which ROM it wants and how to wire it in; the
  * shell (or the MCP server) does the fetching and caching.
  */
 
@@ -10,6 +11,19 @@ import type { MsxMachine } from '@/machines/msx/msx-machine.ts';
 /** Hosted under the ROM base (`roms/msx/…`). A plain MSX1 Disk BASIC ROM of
  *  16KB, as shipped on the Philips / Sony / National-style disk cartridges. */
 export const MSX_DISK_ROM = 'msx/msx1_disk-basic.rom';
+
+/** The MSX2 sub-ROM (only requested when the model's config has one). It is
+ *  fetched apart from the BIOS so that a custom BIOS replaces only the BIOS. */
+export function msxSubRomAuxRom(m: MsxMachine): AuxRomRequest {
+  const rom = m.config.subRom!;
+  return {
+    cacheKey: rom.cacheKey, source: rom.source,
+    fetchingMsg: `Fetching ${rom.label}…`,
+    loadedMsg: (n) => `${rom.label} loaded (${n} bytes)`,
+    failMsg: `${rom.label} unavailable — the machine cannot start without it`, failId: 'msxsubrom',
+    apply: (d) => m.loadSubRom(d), awaitLoad: true,
+  };
+}
 
 /** The model's on-board firmware ROM (only requested when its config has one). */
 export function msxFirmwareAuxRom(m: MsxMachine): AuxRomRequest {

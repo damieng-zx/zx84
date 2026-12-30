@@ -616,6 +616,9 @@ export interface MachineUiCapabilities {
   /** Built-in drives fitted, A: onward — defaults to 2 when `builtinDisk`.
    *  The Lynx's FD1793 addresses four. Peripheral drives are not counted. */
   readonly builtinDrives?: number;
+  /** How many of them the machine was sold with, fitted until the user picks a
+   *  count — defaults to all of `builtinDrives`. */
+  readonly defaultBuiltinDrives?: number;
   /** A slot for RAM cards that the machine uses as a drive. The Drives pane shows
    *  it after any floppies, and `DiskService` has it as drive `card`. The machine
    *  keeps the card's contents itself (`MachineHost.persistMedia`). */

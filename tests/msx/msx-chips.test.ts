@@ -25,6 +25,7 @@
  *    ends and reset by reading the status register.
  */
 
+import type { Tms9918a } from '@/cores/tms9918a.ts';
 import { describe, it, expect } from 'vitest';
 import { MsxMachine } from '@/machines/msx/msx-machine.ts';
 import { blankMsxDisk } from '@/media/floppy/msx-disk.ts';
@@ -80,7 +81,7 @@ describe('MSX chip_state', () => {
   it('shows the frame flag without clearing it', () => {
     const m = new MsxMachine('hx-10');
     vdpReg(m, 1, 0xE0);
-    m.vdp.raiseFrameInterrupt();
+    (m.vdp as Tms9918a).raiseFrameInterrupt();
     expect(chip(m, 'vdp')).toContain('status 0x80  frame interrupt');
     expect(chip(m, 'vdp')).toContain('INT line asserted');
     expect(m.vdp.readStatus() & 0x80).toBe(0x80);   // still set for the CPU's read
