@@ -178,6 +178,11 @@ export class Antic {
   /** WSYNC write hook: halt the CPU until the end of the current line. */
   onWsyc: (() => void) | null = null;
 
+  /** Where the beam was when a light gun or pen last pulled a trigger line low:
+   *  the colour clock, and the line as VCOUNT counts it. Without one PENV idles
+   *  inverted. */
+  penH = 0;
+  penV = 0xFF;
   /** Current scanline within the frame, for VCOUNT and the renderer. */
   line = 0;
 
@@ -598,8 +603,8 @@ export class Antic {
   readReg(addr: number): number {
     switch (addr & 0x0F) {
       case REG_VCOUNT: return (this.line >> 1) & 0xFF;
-      case REG_PENH: return 0;
-      case REG_PENV: return 0xFF; // no light pen: the register idles inverted
+      case REG_PENH: return this.penH;
+      case REG_PENV: return this.penV;
       case REG_NMIST: return this.nmist | 0x1F; // the unused bits read high
       default: return 0xFF;
     }

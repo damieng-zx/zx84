@@ -106,6 +106,24 @@ describe('machine capabilities', () => {
   );
 
   it.each(ALL.map(a => [a.model, a] as const))(
+    '%s declares light guns and pens only if one can be aimed',
+    (_model, { entry, model }) => {
+      const guns = entry.descriptor(model).ui.lightSensorTypes ?? [];
+      if (guns.length === 0) return;
+      const machine = build(entry, model);
+      try {
+        expect(machine.services.input.lightSensor).toBeTruthy();
+        const ids = guns.map(g => g.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(ids).not.toContain('none');   // the setting's word for nothing plugged in
+        for (const g of guns) expect(g.label.length).toBeGreaterThan(0);
+      } finally {
+        machine.destroy();
+      }
+    },
+  );
+
+  it.each(ALL.map(a => [a.model, a] as const))(
     '%s declares the MOUSE indicator only alongside a mouse',
     (_model, { entry, model }) => {
       const caps = entry.descriptor(model).ui;

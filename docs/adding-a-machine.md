@@ -84,7 +84,7 @@ reactive state — the MCP/Node/test builds import it). Provide:
 Fill in `descriptor.ui` (`MachineUiCapabilities`) honestly — those flags are how
 the generic panes adapt (`builtinDisk`, `cartridge`, `tape: 'deck' | 'instant'`,
 `colorMapChoice`, `romPages`, `memoryRegions`, `hiddenPanes`,
-`mouseTypes`, `statusLeds`, …). No pane should ever need to learn your `kind`.
+`mouseTypes`, `lightSensorTypes`, `statusLeds`, …). No pane should ever need to learn your `kind`.
 
 Two of those flags are worth calling out because they are the pattern for
 everything that used to be a per-machine branch in a generic pane:
@@ -102,7 +102,8 @@ everything that used to be a per-machine branch in a generic pane:
 A capability is a promise the machine has to keep, and
 `tests/machine-capabilities.test.ts` holds you to the ones that can be checked
 mechanically — every registered model at once. Declaring `mouseTypes` without
-an `InputService.mice` to route them, or a `statusLeds` entry your frame probe
+an `InputService.mice` to route them, `lightSensorTypes` without an
+`InputService.lightSensor`, or a `statusLeds` entry your frame probe
 never drives, gives a pane that looks broken rather than absent; that test is
 what stops it shipping.
 

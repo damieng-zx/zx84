@@ -11,6 +11,7 @@ import type {
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { vectrexModelInfo, type VectrexModel } from './models.ts';
+import { VECTREX_LIGHT_PENS } from './light-pen.ts';
 import { VectrexMachine } from './vectrex-machine.ts';
 import { VECTREX_ROM_SIZE, VECTREX_SCREEN_HEIGHT, VECTREX_SCREEN_WIDTH } from './constants.ts';
 
@@ -34,6 +35,7 @@ const VECTREX_UI: MachineUiCapabilities = {
   joystickFireButtons: 4,
   joystickButtonLabels: ['B4', 'B3', 'B2', 'B1'],
   mouseTypes: [],
+  lightSensorTypes: VECTREX_LIGHT_PENS,
   cartridge: true,
   systemRomLabel: 'System ROM',
   romPages: 0,

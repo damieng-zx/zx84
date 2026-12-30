@@ -21,6 +21,7 @@ export const spectrum16K: MachineVariant = Object.freeze({
   hasIOContention: true,
   hasFloatingBus: true,
   hasGateArrayFloatingBus: false,
+  readsAyAtBFFD: false,
 
   isContended(addr: number, _currentBank: number): boolean {
     // Same as 48K: only the populated 16KB at 0x4000-0x7FFF is contended.

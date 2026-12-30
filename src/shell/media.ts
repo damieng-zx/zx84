@@ -1093,6 +1093,16 @@ export function setMouseButton(button: number, pressed: boolean, mode: MouseMode
   machine?.services.input.mice?.button(button, pressed, mode);
 }
 
+/** Point the light gun or pen at a place on the picture shown (fractions from its top
+ *  left), or away from the screen. */
+export function aimLightSensor(point: { x: number; y: number } | null): void {
+  machine?.services.input.lightSensor?.aim(point);
+}
+
+export function setLightSensorTrigger(pulled: boolean): void {
+  machine?.services.input.lightSensor?.trigger(pulled);
+}
+
 // ── Per-kind tape stash (family-independent decks) ─────────────────────────
 
 /** A loaded tape parked while another machine family is active. Decks are kept

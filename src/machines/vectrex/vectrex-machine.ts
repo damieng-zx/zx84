@@ -42,6 +42,7 @@ import {
 import { VectrexMemory } from './memory.ts';
 import { VectrexPsg } from './psg-bus.ts';
 import { VectrexAnalog } from './analog.ts';
+import { VectrexLightPen, lightPenPort } from './light-pen.ts';
 import { VectorRaster } from './raster.ts';
 import { createVectorFrame } from '@/display/vector-frame.ts';
 import { vectrexDescriptor } from './descriptor.ts';
@@ -75,6 +76,7 @@ export class VectrexMachine extends M6809MachineBase implements Machine {
   display: IScreenRenderer | null;
 
   readonly analog = new VectrexAnalog();
+  readonly lightPen = new VectrexLightPen();
   /** The segments the beam has drawn so far this frame. */
   readonly vectors = createVectorFrame(SEGMENT_CAPACITY, VECTREX_TSTATES_PER_FRAME, VECTREX_CPU_CLOCK);
   readonly raster = new VectorRaster(VECTREX_SCREEN_WIDTH, VECTREX_SCREEN_HEIGHT);
@@ -158,7 +160,17 @@ export class VectrexMachine extends M6809MachineBase implements Machine {
       analog.step(via.portAPins, via.portBOut, via.ca2Out, via.cb2Out, vectors, this.viaT - this.frameStartT);
       via.portBInput = analog.comparator ? 0xFF : (0xFF & ~PB5);
       this.viaT++;
+      if (this.lightPen.port !== null) this.stepLightPen();
     }
+  }
+
+  /** One cycle of the light pen, which looks at where the beam is now. */
+  private stepLightPen(): void {
+    const { analog, lightPen } = this;
+    const k = 1 / analog.tuning.unitsPerHalfWidth;
+    if (!lightPen.step(analog.lit, analog.x * k, analog.y * k)) return;
+    this.psg.pen = lightPen.low ? ~(0x08 << (lightPen.port! * 4)) & 0xFF : 0xFF;
+    this.driveButton4Lines();
   }
 
   /** Close the frame's beam path into the phosphor buffer. */
@@ -188,6 +200,7 @@ export class VectrexMachine extends M6809MachineBase implements Machine {
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
     this.mixer.psgGain = gains.psg ?? 1;
     this.mixer.auxGain = gains.dac ?? 1;
+    this.plugLightPen(lightPenPort(view.get('light-sensor', 'none')));
   }
 
   // ── Controllers ────────────────────────────────────────────────────────
@@ -204,10 +217,23 @@ export class VectrexMachine extends M6809MachineBase implements Machine {
   }
 
   private updateButtonLines(): void {
-    const b = this.psg.buttons;
-    this.cpu.setFIRQ((b & 0x08) === 0);
     this.syncVia();
-    this.via.setCA1((b & 0x80) !== 0);
+    this.driveButton4Lines();
+  }
+
+  private driveButton4Lines(): void {
+    const lines = this.psg.buttonLines;
+    this.cpu.setFIRQ((lines & 0x08) === 0);
+    this.via.setCA1((lines & 0x80) !== 0);
+  }
+
+  /** Plug the light pen into a controller port (0 or 1), or unplug it. */
+  plugLightPen(port: 0 | 1 | null): void {
+    if (port === this.lightPen.port) return;
+    this.lightPen.port = port;
+    this.lightPen.release();
+    this.psg.pen = 0xFF;
+    this.updateButtonLines();
   }
 
   /** A joystick direction or fire button from the host. Directions are full
@@ -261,6 +287,8 @@ export class VectrexMachine extends M6809MachineBase implements Machine {
     this.psg.reset();
     this.cpu.reset();
     this.viaT = this.cpu.tStates;
+    this.lightPen.release();
+    this.psg.pen = 0xFF;
     // The button lines are pins, not chip state: drive their levels again
     // (CA1 sits high with controller 2's button 4 up).
     this.updateButtonLines();

@@ -156,6 +156,10 @@ export const SETTINGS = {
   'joy-map-p1': { def: 'none', pane: 'joystick', kind: 'string' },
   'joy-map-p2': { def: 'none', pane: 'joystick', kind: 'string' },
 
+  // ── light gun / pen
+  // The one plugged in: an id from MachineUiCapabilities.lightSensorTypes, or none.
+  'light-sensor': { def: 'none', pane: 'peripherals', kind: 'string' },
+
   // ── font
   'font': { def: '', pane: 'font', kind: 'string' },
 
@@ -529,6 +533,10 @@ export const [joyP1, setJoyP1] = setting('joy-p1', savedText('joy-p1'));
 export const [joyP2, setJoyP2] = setting('joy-p2', savedText('joy-p2'));
 export const [joyMapP1, setJoyMapP1] = setting('joy-map-p1', savedText('joy-map-p1'));
 export const [joyMapP2, setJoyMapP2] = setting('joy-map-p2', savedText('joy-map-p2'));
+
+// ── Light gun or pen ────────────────────────────────────────────────────
+
+export const [lightSensor, setLightSensor] = setting('light-sensor', savedText('light-sensor'));
 
 // ── Gamepad configuration ───────────────────────────────────────────────
 

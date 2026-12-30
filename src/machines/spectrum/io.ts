@@ -253,7 +253,13 @@ export function wirePortIO(s: Spectrum): void {
       s.activity.tapePolls++;
       if ((port >> 8) === 0xFF) s.activity.earReads++;
     }
-    if (s.tape.loaded && !s.tape.finished) {
+    // A gun in the tape socket is polled for its trigger and its light in tight
+    // counted loops that look just like a tape loader's, so the deck does not
+    // listen while a shot is taken. A tape that is playing has the socket instead.
+    const { wiring } = s.lightSensor;
+    const gunInEar = wiring === 'ear' && !s.ula.tapeActive;
+    const shooting = (gunInEar || wiring === 'gunstick-sinclair') && !s.ula.tapeActive && s.lightSensor.shooting;
+    if (s.tape.loaded && !s.tape.finished && !shooting) {
       const playing = s.tape.playing && !s.tape.paused;
       // Auto play/stop: sniff the IN A,(0xFE) cadence to start/stop the tape.
       const event = s.loaderDetector.onULARead(s.cpu, playing);
@@ -270,7 +276,37 @@ export function wirePortIO(s: Spectrum): void {
         s.tape.paused = true;
       }
     }
-    return s.ula.readPort((port >> 8) & 0xFF);
+    const val = s.ula.readPort((port >> 8) & 0xFF);
+    if (s.ula.tapeActive) return val;
+    if (wiring === 'pen-ear') {
+      const light = s.sensorSeesLight();
+      if (light) s.activity.mouseReads++;
+      return (val & 0xBF) | (s.lightSensor.earLevel(light) << 6);
+    }
+    if (wiring === 'gunstick-sinclair' && (port & 0x1000) === 0) {
+      const bits = s.lightSensor.sinclairBits(s.sensorSeesLight());
+      if (bits !== 0) s.activity.mouseReads++;
+      return val & ~bits;
+    }
+    if (!gunInEar) return val;
+    if (shooting) s.activity.mouseReads++;
+    return (val & 0xBF) | (s.lightSensor.earLevel(s.lightSensor.triggerPulled && s.sensorSeesLight()) << 6);
+  }
+
+  /** A read of the AY register last selected. Register 14 is the I/O port the
+   *  Spectrum wires to the AUX / KEYPAD socket. As an input (R7 bit 6 clear) it
+   *  reads the socket's lines, which idle high. As an output, which is how the
+   *  128K ROM leaves it (R7 = 0xFF), a bit written high can still be held low by
+   *  what is plugged in: the light gun games write a 1 to the bit they are about
+   *  to read, and do not turn the port round first. */
+  function readAy(): number {
+    if (s.ay.selectedReg !== 14) return s.ay.readRegister(s.ay.selectedReg);
+    let pins = 0xFF;
+    if (s.lightSensor.wiring === 'aux') {
+      s.activity.mouseReads++;
+      pins = s.lightSensor.auxPins(s.sensorSeesLight());
+    }
+    return (s.ay.regs[7] & 0x40) === 0 ? pins : s.ay.readRegister(14) & pins;
   }
 
   const mmu = s.memory.timexMmu;
@@ -487,15 +523,10 @@ export function wirePortIO(s: Spectrum): void {
     // ULA port: any port with bit 0 = 0
     if ((port & 0x01) === 0) return readUla(port);
 
-    // AY register read: port 0xFFFD — 128K only
-    if (v.hasAY && (port & 0xC002) === 0xC000) {
-      // R14 (I/O port A) in input mode (R7 bit 6 = 0) reads the external
-      // AUX pins, not the last value written to the register — the
-      // Spectrum wires nothing to that port, so it idles high (0xFF).
-      // Real hardware distinguishes this from output mode, where R14
-      // reads back whatever was last written (the normal readRegister path).
-      if (s.ay.selectedReg === 14 && (s.ay.regs[7] & 0x40) === 0) return 0xFF;
-      return s.ay.readRegister(s.ay.selectedReg);
+    // AY register read: port 0xFFFD — 128K only. The +2A/+3 also answer at the
+    // data port, 0xBFFD, which is where The Living Daylights reads its light gun.
+    if (v.hasAY && ((port & 0xC002) === 0xC000 || (v.readsAyAtBFFD && (port & 0xC002) === 0x8000))) {
+      return readAy();
     }
 
     // FDC ports
@@ -571,10 +602,28 @@ export function wirePortIO(s: Spectrum): void {
       if (lo === 0x7F) return s.vtx5000.readData();
     }
 
-    // Kempston joystick: bits 5-7 of low byte all zero (only when fitted)
-    if (s.joystick.enabled && (port & 0x00E0) === 0) {
+    // A light gun on a joystick interface, in place of the Kempston joystick.
+    // Shooting Range reads the Gunstick at 0xDF, where an interface that decodes A5
+    // alone answers as well.
+    if ((s.lightSensor.wiring === 'kempston' && (port & 0x00E0) === 0)
+        || (s.lightSensor.wiring === 'gunstick-kempston' && (port & 0x0020) === 0)) {
+      s.activity.mouseReads++;
+      return s.lightSensor.kempstonByte(s.sensorSeesLight());
+    }
+
+    // Kempston joystick: bits 5-7 of low byte all zero (only when fitted).
+    // The Gunstick games look for one first and, if anything answers, take the gun to be
+    // on it: so there is none while the gun is on a Sinclair port.
+    if (s.joystick.enabled && s.lightSensor.wiring !== 'gunstick-sinclair' && (port & 0x00E0) === 0) {
       s.activity.kempstonReads++;
       return s.joystick.state;
+    }
+
+    // The dk'tronics light pen's box decodes A6 low alone: its software reads 0x3F,
+    // or 0x95 in one version.
+    if (s.lightSensor.wiring === 'pen-port' && (port & 0x40) === 0) {
+      s.activity.mouseReads++;
+      return s.lightSensor.penByte(s.sensorSeesLight());
     }
 
     // Scorpion: IN from 7FFD / 1FFD switches the Turbo+ clock, and the #FF

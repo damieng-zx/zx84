@@ -40,6 +40,7 @@
  * priority logic), and modes 9 and 11 register no playfield collisions.
  */
 
+import { isBright } from '@/machines/shared/pointed-sensor.ts';
 import type { VbxeVideo } from './vbxe/video.ts';
 import type { AtariMemory } from './memory.ts';
 import type { Antic, AnticLine } from './antic.ts';
@@ -126,6 +127,16 @@ export class AtariVideo {
   private readonly players = new Uint8Array(WIDTH);
   /** Missile presence per buffer pixel, bit per missile. */
   private readonly missiles = new Uint8Array(WIDTH);
+
+  /** How many pixels of a drawn row, from `left` to `right`, have at least the
+   *  luminance `least` (0-255). */
+  litPixels(row: number, left: number, right: number, least: number): number {
+    const scale = this.vbxe ? 2 : 1;
+    const px = this.vbxe?.out ?? this.pixels32;
+    let lit = 0;
+    for (let x = left; x <= right; x++) if (isBright(px[(row * WIDTH + x) * scale], least)) lit++;
+    return lit;
+  }
 
   /** GTIA colour value to ABGR, as the frame is drawn (for the OCR overlay). */
   get paletteTable(): Uint32Array { return this.palette; }

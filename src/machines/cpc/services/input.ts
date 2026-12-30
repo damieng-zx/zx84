@@ -7,7 +7,7 @@
  * hardware. The shell resolves those first and only forwards unclaimed keys here.
  */
 
-import type { HostKeyEvent, InputService, JoystickInput, MouseInput, MouseSink } from '@/machines/machine.ts';
+import type { HostKeyEvent, InputService, JoystickInput, LightSensorInput, MouseInput, MouseSink } from '@/machines/machine.ts';
 import type { CpcMachine } from '@/machines/cpc/cpc-machine.ts';
 import { Asic } from '@/machines/cpc/asic.ts';
 import { AnalogSticks, axisToRange } from '@/machines/shared/analog-stick.ts';
@@ -99,6 +99,11 @@ export class CpcInputService implements InputService {
       if (mode === 'kempston') this.c.kempstonMouse.setButton(index, pressed);
       else if (mode === 'amx') this.c.amxMouse.setButton(index, pressed);
     },
+  };
+
+  readonly lightSensor: LightSensorInput = {
+    aim: (point) => this.c.gunstick.aim(point),
+    trigger: (pulled) => this.c.gunstick.setTrigger(pulled),
   };
 
   /** Joystick presses land in the keyboard matrix rows 9/6 (per player).

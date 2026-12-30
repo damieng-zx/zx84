@@ -8,7 +8,7 @@
  * unclaimed keys here.
  */
 
-import type { HostKeyEvent, InputService, JoystickInput, MouseInput, MouseSink } from '@/machines/machine.ts';
+import type { HostKeyEvent, InputService, JoystickInput, LightSensorInput, MouseInput, MouseSink } from '@/machines/machine.ts';
 import type { Spectrum } from '@/machines/spectrum/spectrum.ts';
 import { joyPressForType } from '@/machines/spectrum/peripherals/joysticks.ts';
 
@@ -45,6 +45,11 @@ export class SpectrumInputService implements InputService {
       if (mode === 'kempston') this.s.kempstonMouse.setButton(index, pressed);
       else if (mode === 'amx') this.s.amxMouse.setButton(index, pressed);
     },
+  };
+
+  readonly lightSensor: LightSensorInput = {
+    aim: (point) => this.s.lightSensor.aim(point),
+    trigger: (pulled) => this.s.lightSensor.setTrigger(pulled),
   };
 
   /** Kempston port / Sinclair-row / cursor-key joystick press routing. */

@@ -1,4 +1,5 @@
-import type { HostKeyEvent, InputService, JoystickInput, MouseSink } from '@/machines/machine.ts';
+import type { HostKeyEvent, InputService, JoystickInput, LightSensorInput, MouseSink } from '@/machines/machine.ts';
+import { VECTREX_SCREEN_HEIGHT, VECTREX_SCREEN_WIDTH } from '../constants.ts';
 import type { VectrexMachine } from '../vectrex-machine.ts';
 
 /**
@@ -32,4 +33,10 @@ export class VectrexInputService implements InputService {
   };
 
   readonly mouse: MouseSink | null = null;
+
+  /** The light pen, which has no switch. */
+  readonly lightSensor: LightSensorInput = {
+    aim: (point) => this.machine.lightPen.aim(point, VECTREX_SCREEN_HEIGHT / VECTREX_SCREEN_WIDTH),
+    trigger: () => {},
+  };
 }

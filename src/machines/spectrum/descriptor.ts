@@ -12,6 +12,7 @@ import type { SpectrumModel } from './models.ts';
 import { is128kClass, isUspeechCapable, isSaaCardCapable, isPlus2AClass, isScorpionClass, isTimexClass, isTimex2068Class, isPlus3, isInterface2Capable, romPageSlotCount } from './models.ts';
 import { TIMEX_JOY_LEFT, TIMEX_JOY_RIGHT } from './peripherals/joysticks.ts';
 import { spectrumAddOns } from './add-ons.ts';
+import { lightSensorTypesFor } from './peripherals/light-sensor.ts';
 import { Spectrum } from './spectrum.ts';
 import { SCREEN_WIDTH, SCREEN_HEIGHT } from './ula.ts';
 
@@ -108,6 +109,7 @@ function spectrumUi(model: MachineModel): MachineUiCapabilities {
       { id: 'kempston', label: 'Kempston' },
       { id: 'amx', label: 'AMX' },
     ],
+    lightSensorTypes: lightSensorTypesFor(model as SpectrumModel),
     // The Interface 2 slot on the 16K/48K, the dock connector on the 2068.
     cartridge: isInterface2Capable(model) || isTimex2068Class(model),
     systemRomLabel: 'ROM',

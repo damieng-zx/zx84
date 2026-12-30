@@ -40,6 +40,7 @@ import { soundDeviceGains } from '@/machines/machine.ts';
 import type { AuxRomRequest, Machine, MachineHost, MachineKind, MachineDescriptor, BorderMode, SettingsView } from '@/machines/machine.ts';
 import { applyAySettings } from '@/machines/shared/ay-settings.ts';
 import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
+import { GUNSTICK_ID, Gunstick } from '@/machines/shared/gunstick.ts';
 import { msxDescriptor } from '@/machines/msx/descriptor.ts';
 import { createMsxServices, type MsxServices } from '@/machines/msx/services/index.ts';
 import type { MsxModel } from '@/models.ts';
@@ -127,6 +128,9 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   /** Screen-text OCR engine for the MCP `ocr` tool and the TEXT overlay. */
   readonly screenText = new MsxScreenText();
 
+  /** MHT Gunstick light gun in joystick port 1. */
+  readonly gunstick = new Gunstick();
+
   /** Cassette (.cas) — loaded on demand; served through BIOS traps. */
   readonly cassette = new MsxCassette();
 
@@ -173,6 +177,8 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     this.clock = this.config.clock ? new MsxClock() : null;
     this.keyboard = new MsxKeyboard();
     this.joystick = new MsxJoystick();
+    this.joystick.gunstick = this.gunstick;
+    this.joystick.gunSeesLight = () => this.gunSeesLight();
     this.ppi = new MsxPpi(this.memory, this.keyboard);
     this.tape = new TapeDeck(MSX_CPU_CLOCK);
     // Tape timings are written in 3.5 MHz T-states; the MSX runs at 3.58 MHz.
@@ -240,6 +246,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     this.tapeFastRom = view.get('tape-instant-rom', true);
     this.tapeTurbo = view.get('tape-turbo-load', true);
     applyAySettings(this.ay, view);
+    this.gunstick.fitted = view.get('light-sensor', 'none') === GUNSTICK_ID;
     // The Hardware pane's "reset settings" turns the option off underneath a
     // fitted card: take it out and cold-start, since Disk BASIC's hooks into
     // slot 3 must not outlive it. (Fitting is prepare()'s job — it has the ROM.)
@@ -439,6 +446,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     const frac = mode === 2 ? 1 : mode === 1 ? 0.5 : 0;
     const cropX = Math.round(this._borderL * (1 - frac));
     const cropY = Math.round(this._borderT * (1 - frac));
+    this.gunstick.crop(cropX, cropY, this._screenW, this._screenH);
     if (this.display) {
       this.display.setViewport(
         cropX, cropY,
@@ -510,6 +518,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     // how CTRL gives up the second drive and SHIFT leaves the disks out.
     this.keyboard.selectRow(0);
     this.joystick.reset();
+    this.gunstick.reset();
     this.ppi.reset();
     this.diskIf.reset();
     this.kanaLed = false;
@@ -528,6 +537,14 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   protected framePixels(): Uint8Array { return this._pixels; }
 
   protected inTurbo(): boolean { return this.turbo || (this.tapeTurbo && this.tapeMoving); }
+
+  /** Whether the Gunstick sees light now, from the lines drawn so far this frame. */
+  gunSeesLight(): boolean {
+    const top = this.raster ? this.raster.top(this._activeLines) : this._borderT;
+    // The V9938's buffer has two pixels to one of a 256-pixel screen.
+    const halfWidth = this.raster ? 6 : 3;
+    return this.gunstick.seesLight(this._pixels32, this._screenW, this._screenH, top + this.fLine - 1, halfWidth);
+  }
 
   /**
    * Execute one field (PAL or NTSC). Runs the CPU scanline by scanline; renders the
@@ -659,6 +676,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
       }
     }
 
+    if (this.gunstick.fitted) this.gunstick.endFrame();
     this.activity.fdcAccesses = this.diskIf.accesses;
     this.diskIf.tickFrame();
     this.syncTape();

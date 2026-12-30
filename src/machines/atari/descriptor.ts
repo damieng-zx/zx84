@@ -29,8 +29,9 @@ import {
 } from './constants.ts';
 import {
   ATARI_BASIC, ATARI_MODELS, ATARI_OS_SIZE, ATARI_XL_OS_SIZE, atariFirmware, atariFirmwareChoice, atariInfo,
-  atariRegionFor, isAtari5200, isAtariModel, ATARI_5200_BIOS_SIZE, type AtariModel,
+  atariLightPort, atariRegionFor, isAtari5200, isAtariModel, ATARI_5200_BIOS_SIZE, type AtariModel,
 } from './models.ts';
+import { atariLightSensorTypes } from './light-gun.ts';
 import { atariPaletteOptions } from './palette.ts';
 
 /**
@@ -150,6 +151,7 @@ function uiFor(model: AtariModel, pal: boolean): MachineUiCapabilities {
   const base: MachineUiCapabilities = {
     ...BASE_UI,
     colorMapChoice: { setting: 'atari-color-map', options: () => atariPaletteOptions(pal) },
+    lightSensorTypes: atariLightSensorTypes(atariLightPort(model) + 1),
   };
   if (!info.xl) return base;
   return {
