@@ -2,7 +2,7 @@
 
 <img src="public/mascot.svg" align="right" width="100" height="140" alt="Blip, the ZX84 robot mascot">
 
-**A browser-based emulator for classic 8-bit computers: Sinclair and Timex, Amstrad, Acorn, Apple, Atari, Commodore, Oric, MSX, Enterprise and more, with an MCP server for automated testing.**
+**A browser-based emulator for classic 8-bit computers: Sinclair and Timex, Amstrad, Acorn, Apple, Atari, Commodore, Oric, MSX, Enterprise, Sharp and more, with an MCP server for automated testing.**
 
 https://zx84.envytech.workers.dev
 
@@ -42,6 +42,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P, Philips NMS 8245 (MSX2) | Z80 |
 | [Oric-1 / Oric Atmos](docs/machines/oric-atmos.md) | Oric-1, Oric Atmos (+ Microdisc) | 6502 |
 | [Philips Videopac](docs/machines/philips-videopac.md) | G7000, Magnavox Odyssey², Videopac+ G7400 | 8048 |
+| [Sharp MZ-80](docs/machines/sharp-mz-80.md) | MZ-80K | Z80 |
 | [Sinclair clones](docs/machines/sinclair-clones.md) | Pentagon 128, 512, 1024; Scorpion ZS-256 | Z80 |
 | [Sinclair ZX Spectrum](docs/machines/zx-spectrum.md) | 16K, 48K, 128K, +2, +2A, +3 | Z80 |
 | [Sinclair ZX80 / ZX81](docs/machines/zx80-zx81.md) | ZX80, ZX81, Timex Sinclair 1000, Timex Sinclair 1500 | Z80 |
@@ -109,7 +110,7 @@ Known models:
 `trs80m1` `trs80m3` `coco2` `coco2b` `coco3` `osborne1`
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200` `atari2600`
 `pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`
-`g7000` `odyssey2` `g7400`.
+`g7000` `odyssey2` `g7400` `mz80k`.
 
 ### Display And Audio
 
@@ -227,6 +228,11 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - **Simon Owen**, for SimCoupe and for his many years of work on SAM Coupé emulation, documentation and tools.
 - The **World of SAM** contributors, for their archive of ROMs, software and documents.
+
+### Sharp
+
+- **Philip Smart**, whose SharpMZ core for the MiSTer showed how the MZ series fits together.
+- The [sharpmz.net](https://www.sharpmz.net/) archive, for its manuals and technical pages, and **G. P. Ridley**, for *Peeking and Pokeing the Sharp MZ-80K*.
 
 ### Sinclair and Timex
 

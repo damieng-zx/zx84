@@ -215,6 +215,7 @@ export const SETTINGS = {
   'uspeech': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'einstein-xtaldos': { def: 'on', pane: 'hardware', kind: 'bool' },
   'trs80-ldos': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'mz80-basic': { def: 'off', pane: 'hardware', kind: 'bool' },
   'trs80-ram': { def: 'auto', pane: 'hardware', kind: 'string' },
   'trs80-expansion': { def: 'off', pane: 'hardware', kind: 'bool' },
   'trs80-lowercase': { def: 'off', pane: 'hardware', kind: 'bool' },
@@ -617,6 +618,8 @@ export const [cpcRefresh, setCpcRefresh] = setting('cpc-refresh', savedText('cpc
 export const [einsteinXtalDos, setEinsteinXtalDos] = setting('einstein-xtaldos', savedFlag('einstein-xtaldos'));
 /** TRS-80: boot LDOS from a hidden system disk when drive :0 is empty. */
 export const [trs80Ldos, setTrs80Ldos] = setting('trs80-ldos', savedFlag('trs80-ldos'));
+/** Sharp MZ-80: start its tape BASIC at power-on. */
+export const [mz80Basic, setMz80Basic] = setting('mz80-basic', savedFlag('mz80-basic'));
 /** TRS-80 RAM from 0x4000 in K, or 'auto' for the model as shipped. */
 export const [trs80Ram, setTrs80Ram] = setting('trs80-ram', savedText('trs80-ram'));
 /** TRS-80: the Model I's Expansion Interface, or the Model III's disk drives. */
