@@ -1,7 +1,7 @@
-import { onMount, onCleanup, For, Show } from 'solid-js';
+import { createSignal, onMount, onCleanup, For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { HiOutlineFolderOpen, HiOutlineArrowDownTray, HiOutlineRectangleStack } from 'solid-icons/hi';
-import { loadFile, loadableExtensions, saveMenuItems } from '@/shell/media.ts';
+import { loadFile, loadableExtensions, saveMenuItems, type SaveMenuItemView } from '@/shell/media.ts';
 import { machineCaps, machineKind } from '@/state/machine-caps.ts';
 import { toggleLibrary, libraryVisible } from '@/ui/panes.ts';
 import { machineUi } from '@/ui/machine-ui.ts';
@@ -12,6 +12,8 @@ const hasLibrary = () => machineCaps().library;
 export function LoadSavePane() {
   let menuRef!: HTMLDivElement;
   let saveButtonRef!: HTMLButtonElement;
+  // Listed as the menu opens: the pane is drawn before there is a machine to ask.
+  const [saveItems, setSaveItems] = createSignal<SaveMenuItemView[]>([]);
 
   onMount(() => {
     function close(e: MouseEvent) {
@@ -33,6 +35,7 @@ export function LoadSavePane() {
     if (menu.style.display === 'block') {
       menu.style.display = 'none';
     } else {
+      setSaveItems(saveMenuItems());
       const rect = button.getBoundingClientRect();
       const parent = button.offsetParent as HTMLElement;
       const parentRect = parent?.getBoundingClientRect();
@@ -86,7 +89,7 @@ export function LoadSavePane() {
           <HiOutlineArrowDownTray /> Save
         </button>
         <div ref={menuRef} class="save-menu" style="display:none">
-          <For each={saveMenuItems()}>
+          <For each={saveItems()}>
             {(item) => (
               <div class="save-menu-item" onClick={handleSave(item.run)}>
                 {item.label}
