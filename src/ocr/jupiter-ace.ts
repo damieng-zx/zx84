@@ -68,7 +68,10 @@ function escapeHtml(value: string): string {
   return value === '<' ? '&lt;' : value === '>' ? '&gt;' : value === '&' ? '&amp;' : value;
 }
 
-/** Black ink on white paper, the Ace's normal way round; inverse cells swap. */
+/** Black ink on white paper, the Ace's normal way round; inverse cells swap.
+ *  The overlay sets only the letters' colour, as the machine paints the paper
+ *  into the picture: a background here would cover the tails of the letters in
+ *  the row above. */
 const INK = '#000000';
 const PAPER = '#ffffff';
 
@@ -84,7 +87,7 @@ export function aceOcrResult(cells: AceOcrCells): OcrResult {
       if (cells.inverse[idx] !== inverse) {
         if (span !== '') {
           html += inverse
-            ? `<span style="color:${PAPER};background:${INK}">${span}</span>`
+            ? `<span style="color:${PAPER}">${span}</span>`
             : `<span style="color:${INK}">${span}</span>`;
         }
         span = ''; inverse = cells.inverse[idx];
@@ -94,7 +97,7 @@ export function aceOcrResult(cells: AceOcrCells): OcrResult {
     }
     if (span !== '') {
       html += inverse
-        ? `<span style="color:${PAPER};background:${INK}">${span}</span>`
+        ? `<span style="color:${PAPER}">${span}</span>`
         : `<span style="color:${INK}">${span}</span>`;
     }
     if (row < cells.rows - 1) { text += '\n'; html += '\n'; }

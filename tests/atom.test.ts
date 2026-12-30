@@ -485,6 +485,36 @@ describe('atom OCR mapping', () => {
     expect(result.mask[0]).toBe(true);
     expect(result.mask[3]).toBe(false);
   });
+
+  it('gives the overlay letters alone and paints inverse cells green in the picture', () => {
+    const m = new AtomMachine('atom', null);
+    try {
+      m.memory.textScreen.fill(0x20);
+      m.memory.textScreen.set([0x11, 0x91]);      // Q, then an inverse Q
+      m.video.render(m.vdg, m.memory.vram);
+      const { html } = m.services.probe.transcribe.run();
+      expect(html).toContain('<span>Q</span><span style="color:#000">Q</span>');
+      expect(html).not.toContain('background');
+      const { x, y } = m.textField;
+      const px = m.video.pixels32;
+      const cell = (col: number): Set<number> => {
+        const seen = new Set<number>();
+        for (let line = 0; line < 12; line++) {
+          const at = (y + line) * m.frameWidth + x + col * 8;
+          for (const p of px.subarray(at, at + 8)) seen.add(p);
+        }
+        return seen;
+      };
+      expect(cell(0)).toEqual(new Set([0xFF000000]));
+      expect(cell(1)).toEqual(new Set([0xFF00D230]));   // the 6847's green, #30d200
+
+      m.vdg.css = true;                                 // orange, #d47f00
+      expect(m.services.probe.transcribe.run().html).toContain('color:#d47f00');
+      expect(cell(1)).toEqual(new Set([0xFF007FD4]));
+    } finally {
+      m.destroy();
+    }
+  });
 });
 
 describe('atom display', () => {

@@ -191,16 +191,16 @@ export class OricUla {
     };
   }
 
-  /** Blank the cells a transcription overlay has replaced. */
-  blankCells(mask: readonly boolean[]): void {
-    const black = ORIC_PALETTE[0];
+  /** Paint out the cells the text overlay draws, each in its `paper`. */
+  blankCells(mask: readonly boolean[], paper: readonly number[]): void {
     for (let row = 0; row * ORIC_TEXT_COLS < mask.length; row++) {
       for (let col = 0; col < ORIC_TEXT_COLS; col++) {
         if (!mask[row * ORIC_TEXT_COLS + col]) continue;
         const r = OricUla.cellRect(col, row);
+        const colour = ORIC_PALETTE[paper[row * ORIC_TEXT_COLS + col] & 7];
         for (let y = r.y; y < r.y + r.height; y++) {
           const at = y * ORIC_SCREEN_WIDTH + r.x;
-          this.pixels.fill(black, at, at + r.width);
+          this.pixels.fill(colour, at, at + r.width);
         }
       }
     }

@@ -702,7 +702,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
     return rows.join('\n');
   }
 
-  ocrScreenStyled(): OcrResult {
+  ocrScreenStyled(): OcrResult & { paper: number[] } {
     return ocrApple2Text(this.ocrInput());
   }
 
@@ -727,7 +727,6 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
     };
   }
 
-  /** Blank matched 40×24 (or 80×24) cells to black so the crisp overlay replaces them. */
   /** Where the TEXT overlay's grid sits in the frame: the Videx card's 216-line
    *  display is centred, the Apple's own text fills the 192-line active area. */
   get textField(): { x: number; y: number; width: number; height: number } {
@@ -741,7 +740,9 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
     };
   }
 
-  blankCells(mask: boolean[], cols: number, rows: number, _paper?: number[]): void {
+  /** Paint out the 40×24 (or 80×24) cells the text overlay draws: black, or
+   *  white where `paper` says the cell is inverse. */
+  blankCells(mask: readonly boolean[], cols: number, rows: number, paper: readonly number[]): void {
     const px = new Uint32Array(this.video.pixels.buffer);
     const w = APPLE2_SCREEN_WIDTH;
     const cellW = APPLE2_ACTIVE_WIDTH / cols;
@@ -754,9 +755,10 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
       for (let col = 0; col < cols; col++) {
         if (!mask[row * cols + col]) continue;
         const x0 = APPLE2_BORDER_LEFT + col * cellW;
+        const colour = paper[row * cols + col] ? 0xFFFFFFFF : 0xFF000000;
         for (let y = 0; y < cellH; y++) {
           const base = (y0 + y) * w + x0;
-          px.fill(0xFF000000, base, base + cellW);
+          px.fill(colour, base, base + cellW);
         }
       }
     }
