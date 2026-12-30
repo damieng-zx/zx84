@@ -219,7 +219,7 @@ Done when: Disk BASIC boots, and saves and reloads a program.
 ### Phase 6: optional, each its own change
 
 - Terebi Oekaki, using the mouse as the drawing tablet.
-- The Survivors multicarts.
+- The Survivors multicarts. (Done, with the Mark III's banks: see the machine sheet.)
 - Othello Multivision, a licensed SG-1000 with its own ROM and keypad.
 - The SP-400 plotter printer.
 

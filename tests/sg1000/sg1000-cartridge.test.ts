@@ -61,7 +61,7 @@ describe('SG-1000 cartridge board detection', () => {
     expect(sgCartridgeImage(headed)?.[0]).toBe(0xF3);
     expect(sgCartridgeImage(new Uint8Array(0))).toBeNull();
     expect(sgCartridgeImage(new Uint8Array(0xC000))?.length).toBe(0xC000);
-    expect(sgCartridgeImage(new Uint8Array(0xC001))).toBeNull();
+    expect(sgCartridgeImage(new Uint8Array(0xC001))).toBeNull();   // too big, and no whole number of banks
   });
 });
 

@@ -43,7 +43,9 @@ function dumpCartridge(m: Sg1000Machine): string {
   const board = sgBoard(mem.cartridgeBoard);
   const size = mem.cartridgeRom?.length ?? 0;
   return [
-    `${size} bytes of ROM at 0x0000-0xBFFF${size < 0xC000 ? ', repeated through it' : ''}`,
+    mem.cartridgeBanks
+      ? `${size / 1024}K of ROM; 16K banks ${mem.cartridgeBanks.map((b, i) => `${b} at ${hx(i * 0x4000, 4)}`).join(', ')}`
+      : `${size} bytes of ROM at 0x0000-0xBFFF${size < 0xC000 ? ', repeated through it' : ''}`,
     board.ramSize === 0 ? 'no RAM of its own'
       : `${board.ramSize / 1024}K of RAM at ${hx(board.ramBase, 4)}-${hx(board.ramEnd - 1, 4)}` +
         (board.ramEnd - board.ramBase > board.ramSize ? ', repeated through it' : '') +

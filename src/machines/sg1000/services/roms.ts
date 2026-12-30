@@ -18,7 +18,7 @@ class Sg1000CartridgeSlot implements CartridgeSlot {
     if (!image) {
       throw new Error(data.length === 0
         ? 'The file is empty'
-        : `The file is ${Math.ceil(data.length / 1024)}K; a cartridge holds up to 48K, and those that switch banks are not supported`);
+        : `The file is ${Math.ceil(data.length / 1024)}K; a cartridge holds up to 48K, or a multiple of 16K up to 4096K if it switches banks`);
     }
     this.m.stop();
     this.m.insertCartridge(image, name);

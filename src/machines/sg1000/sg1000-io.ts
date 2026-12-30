@@ -13,7 +13,7 @@
  * reads FF. A read that reaches nothing returns the byte left on the data bus.
  *
  * With all three high none of them answers, which is where the SF-7000 has its
- * ports (sf7000.ts).
+ * ports (sf7000.ts) and the Survivors cartridges their latch (cartridge.ts).
  *
  * SG-1000: a decoder on A7 and A6 gives each device a quarter of the space:
  *
@@ -95,6 +95,7 @@ export function wireSg1000PortIO(m: Sg1000Machine): void {
       case 0x40: writePsg(val); break;
       case 0x80: writeVdp(low, val); break;
     }
+    if (low >= 0xE0) m.memory.writeCartridgePort(val, false);
   }
 
   function readSg1000(low: number): number {
@@ -115,7 +116,10 @@ export function wireSg1000PortIO(m: Sg1000Machine): void {
     if ((low & 0x20) === 0) m.ppi.write(low & 3, val);
     if ((low & 0x40) === 0) writeVdp(low, val);
     if ((low & 0x80) === 0) writePsg(val);
-    if (low >= 0xE0 && m.sf7000.fitted) m.sf7000.write(low, val);
+    if (low >= 0xE0) {
+      if (m.sf7000.fitted) m.sf7000.write(low, val);
+      else m.memory.writeCartridgePort(val, true);
+    }
   }
 
   function readSc3000(low: number): number {
