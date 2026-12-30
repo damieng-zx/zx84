@@ -58,9 +58,12 @@ describe('status-bar LED declarations', () => {
 
   it('CPC gates TAPE/DISK by cassette and drive fitment', () => {
     // 6128: drive + cassette; 464: cassette, and the disk LED for a DDI-1 (it
-    // stays dark until one is fitted); GX4000: neither.
+    // stays dark until one is fitted); 464 Plus: cassette alone, as the DDI-1
+    // does not work on it; GX4000: neither.
     expect(leds('cpc6128')).toEqual(expect.arrayContaining(['load', 'dsk']));
     expect(leds('cpc464')).toEqual(expect.arrayContaining(['load', 'dsk']));
+    expect(leds('cpc464plus')).toContain('load');
+    expect(leds('cpc464plus')).not.toContain('dsk');
     expect(leds('gx4000')).not.toContain('load');
     expect(leds('gx4000')).not.toContain('dsk');
   });

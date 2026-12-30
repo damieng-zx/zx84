@@ -19,7 +19,7 @@ const SLOT = 0x4000;
 
 /** Banks per model — 4 for 464/664, 8 for 6128/6128Plus/GX4000. */
 function bankCount(model: CpcModel): number {
-  return model === 'cpc464' || model === 'cpc664' ? 4 : 8;
+  return model === 'cpc6128' || model === 'cpc6128plus' ? 8 : 4;
 }
 
 /** Fill a machine's state with distinctive, recoverable values. Bank contents
@@ -187,7 +187,11 @@ describe('CPC .SNA round-trip', () => {
     roundTrip('cpc6128plus', 3);
   });
 
-  it('restores GX4000 (128K + ASIC state) from v3', () => {
+  it('restores 464Plus (64K + ASIC state) from v3', () => {
+    roundTrip('cpc464plus', 3);
+  });
+
+  it('restores GX4000 (64K + ASIC state) from v3', () => {
     roundTrip('gx4000', 3);
   });
 });
@@ -505,13 +509,16 @@ describe('readCpcSnaModel', () => {
     expect(readCpcSnaModel(v2)).toEqual({ model: 'cpc464', version: 2 });
   });
 
-  it('uses the published CPC-type byte values (4 = 6128Plus, 6 = GX4000)', () => {
+  it('uses the published CPC-type byte values (4 = 6128Plus, 5 = 464Plus, 6 = GX4000)', () => {
     // cpcwiki SNA File Format, offset 0x6D: 0=464, 1=664, 2=6128, 3=unknown,
     // 4=6128 Plus, 5=464 Plus, 6=GX4000. Getting these wrong made WinAPE
     // 6128 Plus snapshots (type 4) load here as GX4000, and vice versa.
     const plus = saveCpcSna(new CpcMachine('cpc6128plus', null), 3);
     expect(plus[0x6D]).toBe(4);
     expect(readCpcSnaModel(plus)).toEqual({ model: 'cpc6128plus', version: 3 });
+    const plus464 = saveCpcSna(new CpcMachine('cpc464plus', null), 3);
+    expect(plus464[0x6D]).toBe(5);
+    expect(readCpcSnaModel(plus464)).toEqual({ model: 'cpc464plus', version: 3 });
     const gx = saveCpcSna(new CpcMachine('gx4000', null), 3);
     expect(gx[0x6D]).toBe(6);
     expect(readCpcSnaModel(gx)).toEqual({ model: 'gx4000', version: 3 });
@@ -523,12 +530,17 @@ describe('readCpcSnaModel', () => {
     expect(readCpcSnaModel(data).model).toBe('cpc6128');
   });
 
-  it('loads a 464 Plus (5) snapshot as the nearest modelled Plus, the 6128 Plus', () => {
-    // CPCWiki SNA: 5 = 464 Plus. It has the ASIC (so the Plus chunks apply)
-    // and 64K; the 6128 Plus is the closest Plus model zx84 has.
-    const data = saveCpcSna(new CpcMachine('cpc6128', null), 3);
-    data[0x6D] = 5;
-    expect(readCpcSnaModel(data).model).toBe('cpc6128plus');
+  it('loads the base 64K of a GX4000 snapshot that carries 128K', () => {
+    // Other emulators, and zx84 before the GX4000 had its real 64K, wrote a
+    // second 64K block. It has nowhere to go, and must not land on the first.
+    const from = new CpcMachine('cpc6128plus', null);
+    from.memory.getRamBank(0)[0x100] = 0x5A;
+    from.memory.getRamBank(4)[0x100] = 0xA5;
+    const data = saveCpcSna(from, 3);
+    data[0x6D] = 6;
+    const m = new CpcMachine('gx4000', null);
+    applyCpcSna(data, m);
+    expect(m.memory.getRamBank(0)[0x100]).toBe(0x5A);
   });
 
   it('rejects a file without the MV - SNA signature', () => {

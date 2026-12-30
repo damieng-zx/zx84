@@ -3,7 +3,7 @@
  * [+ AMSDOS]) plus the Plus cartridge slot.
  *
  * Non-Plus 464/664/6128 carry their firmware on-board and have no cartridge
- * port; `cartridge` is null for them. The Plus range (6128Plus / GX4000) has
+ * port; `cartridge` is null for them. The Plus range (464Plus / 6128Plus / GX4000) has
  * no on-board ROMs and boots from a .CPR cartridge — the slot parses the
  * RIFF/AMS! container and hands the pages to CpcMemory.loadCartridge().
  *

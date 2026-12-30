@@ -28,7 +28,7 @@ export interface CpcConfig {
    * ASIC integrates a type-3 CRTC (AMS40489).
    */
   readonly crtcType: CrtcType;
-  /** True for the Plus range (6128+ and GX4000) — gate array replaced by the
+  /** True for the Plus range (464+, 6128+ and GX4000) — gate array replaced by the
    *  Amstrad ASIC (sprites, soft scroll, split screen, raster IRQ, DMA sound,
    *  cartridge port). Selects `Asic extends GateArray` instead of `GateArray`. */
   readonly isPlus: boolean;
@@ -69,6 +69,23 @@ const CPC664: CpcConfig = {
   romLabel: 'CPC 664 (OS + BASIC 1.1 + AMSDOS)',
 };
 
+// The 464 Plus is the 6128 Plus board without the disc parts and the second
+// 64K, and with a cassette deck. With only 64K the ASIC's copy of the 6128's
+// banking PAL is off (CPCWiki "ASIC"), so the RAM bank command does nothing.
+// CPCWiki also says AMSDOS is not mapped as ROM 7 here, but Amstrad's 464 Plus /
+// 6128 Plus manual contradicts it (see CpcMemory.selectUpperRom): AMSDOS is
+// there, finds no disc controller and leaves the cassette selected.
+const CPC464PLUS: CpcConfig = {
+  model: 'cpc464plus',
+  ramKB: 64,
+  ramBanks: 4,
+  hasFDC: false,                 // built-in cassette deck, no uPD765A
+  hasTape: true,
+  crtcType: 3,                   // same ASIC as the 6128Plus
+  isPlus: true,
+  romLabel: 'CPC 464Plus (cartridge: OS 4 + BASIC 1.1 + AMSDOS)',
+};
+
 const CPC6128PLUS: CpcConfig = {
   model: 'cpc6128plus',
   ramKB: 128,
@@ -82,8 +99,8 @@ const CPC6128PLUS: CpcConfig = {
 
 const GX4000: CpcConfig = {
   model: 'gx4000',
-  ramKB: 128,
-  ramBanks: 8,
+  ramKB: 64,
+  ramBanks: 4,
   hasFDC: false,                 // console — no floppy
   hasTape: false,                // console — no cassette
   crtcType: 3,                   // same ASIC as the 6128Plus
@@ -100,6 +117,8 @@ export function createCpcConfig(model: CpcModel): CpcConfig {
       return CPC464;
     case 'cpc664':
       return CPC664;
+    case 'cpc464plus':
+      return CPC464PLUS;
     case 'cpc6128plus':
       return CPC6128PLUS;
     case 'gx4000':

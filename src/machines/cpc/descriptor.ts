@@ -95,7 +95,7 @@ function cpcUi(model: MachineModel): MachineUiCapabilities {
 // Non-Plus models: OS(16KB) + BASIC(16KB) [+ AMSDOS(16KB)] fetched, concatenated
 // (rom-manager) and split by CpcMemory.loadROM().
 //
-// The Plus range (6128Plus / GX4000) has no on-board ROMs — it boots from a
+// The Plus range (464Plus / 6128Plus / GX4000) has no on-board ROMs — it boots from a
 // cartridge. `plus-system.cpr` is the real Amstrad Plus firmware cartridge: v4
 // OS + BASIC 1.1 + AMSDOS across pages 0–3, with the bundled Burnin' Rubber
 // game on pages 4–7 (so a bare Plus boots to the authentic "f1 Amstrad BASIC /
@@ -119,6 +119,7 @@ const ROM_SOURCES: Record<string, string[]> = {
   cpc6128:     ['cpc/os-6128.rom', 'cpc/basic-1-1-6128.rom', 'cpc/amsdos.rom'],
   cpc664:      ['cpc/os-664.rom', 'cpc/basic-1-1-664.rom', 'cpc/amsdos.rom'],
   cpc464:      ['cpc/os-464.rom', 'cpc/basic-1-0.rom'],
+  cpc464plus:  [],
   cpc6128plus: [],
   gx4000:      [],
 
@@ -156,7 +157,7 @@ export function cpcDescriptor(model: MachineModel, locale: MachineLocale = 'uk')
 
 export const cpcEntry = {
   kind: 'cpc',
-  models: ['cpc464', 'cpc664', 'cpc6128', 'cpc6128plus', 'gx4000'] as const,
+  models: ['cpc464', 'cpc664', 'cpc6128', 'cpc464plus', 'cpc6128plus', 'gx4000'] as const,
   descriptor: cpcDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new CpcMachine(model as CpcModel, display);

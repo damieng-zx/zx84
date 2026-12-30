@@ -11,7 +11,7 @@ import { describe, it, expect } from 'vitest';
 import { CpcMachine } from '@/machines/cpc/cpc-machine.ts';
 
 describe('CPC FDC ports without a disk interface', () => {
-  for (const model of ['cpc464', 'gx4000'] as const) {
+  for (const model of ['cpc464', 'cpc464plus', 'gx4000'] as const) {
     it(`${model}: FDC reads float to 0xFF`, () => {
       const m = new CpcMachine(model, null);
       expect(m.cpu.portIn(0xFB7E)).toBe(0xFF);  // a 765 would report RQM (0x80)

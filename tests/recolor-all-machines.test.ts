@@ -12,7 +12,7 @@ import type { MachineModel } from '@/models.ts';
 const models = registry.flatMap(entry => entry.models.map(model => [model, entry] as const));
 
 /** Machines whose software mixes its own colours, or that draw shades: no list. */
-const NO_LIST = new Set<MachineModel>(['cpc6128plus', 'gx4000', 'einstein-256', 'vectrex']);
+const NO_LIST = new Set<MachineModel>(['cpc464plus', 'cpc6128plus', 'gx4000', 'einstein-256', 'vectrex']);
 
 /** How many colours each machine's software can number. */
 const COUNT: Record<string, number> = {

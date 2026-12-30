@@ -18,7 +18,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Acorn BBC Micro](docs/machines/bbc-micro.md) | Model B | 6502 |
 | [Acorn Electron](docs/machines/acorn-electron.md) | Electron | 6502 |
 | [Acorn System](docs/machines/acorn-system.md) | System 2, 3, 4, 5 | 6502 / 6502A |
-| [Amstrad CPC](docs/machines/amstrad-cpc.md) | CPC 464, CPC 664, CPC 6128, 6128 Plus, GX4000 | Z80 |
+| [Amstrad CPC](docs/machines/amstrad-cpc.md) | CPC 464, CPC 664, CPC 6128, 464 Plus, 6128 Plus, GX4000 | Z80 |
 | [Amstrad NC100 and NC200](docs/machines/amstrad-nc100.md) | NC100 Notepad, NC200 Notebook | Z80 |
 | [Amstrad PCW](docs/machines/amstrad-pcw.md) | 8256, 8512, 9256, 9512 | Z80 |
 | [Apple I](docs/machines/apple-i.md) | Apple I | 6502 |
@@ -95,7 +95,7 @@ Known models:
 
 `zx16k` `zx48k` `tc2048` `ts2068` `zx128k` `zx128kplus2` `zx128kplus2a` `zx128kplus3`
 `pentagon128` `pentagon512` `pentagon1024` `scorpion256` `zx80` `zx81` `ts1000` `ts1500`
-`cpc464` `cpc664` `cpc6128` `cpc6128plus` `gx4000` `nc100` `nc200` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
+`cpc464` `cpc664` `cpc6128` `cpc464plus` `cpc6128plus` `gx4000` `nc100` `nc200` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
 `einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `mtx500` `mtx512` `rs128`
 `lynx48` `lynx96` `lynx128` `sam-coupe` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`

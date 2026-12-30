@@ -4549,7 +4549,7 @@ input[type="range"]::-moz-range-thumb {
   font-size: calc(var(--cpc-u) * 6.5);
 }
 
-/* 6128 Plus: the 6128's keys in cream and grey, in a cream case whose lid has
+/* 464 Plus and 6128 Plus: the 6128's keys in cream and grey, in a cream case whose lid has
    the names moulded in it. */
 .cpc-plus-keyboard {
   --cpc-case-border: #8d8878;
