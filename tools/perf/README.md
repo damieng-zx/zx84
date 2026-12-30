@@ -78,3 +78,23 @@ frame time on the same pass, then compare the two ratios. Times are in
 
 The after ratios are within 2% of ordinary execution. This change applies
 to MCP sessions without an armed PC or reset trap.
+
+### Hidden debugger panes
+
+Compared with `c7053283`, the median time spent in the ZX128K frame
+callback changed as follows (µs per callback). The visible case still
+performs the inspections. The CPU and renderer are excluded from both.
+
+| Run | Hidden before | Hidden after | Reduction | Visible before | Visible after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.413 | 0.518 | 63.3% | 1.477 | 1.777 |
+| 2 | 1.462 | 0.510 | 65.1% | 1.491 | 2.403 |
+
+Host load rose during the two candidate runs. The unchanged Apple I case
+also slowed by 15% and 72%. A separate check loaded both worktrees in
+one Node process and alternated which callback ran first. With five
+warm-up pairs followed by 21 pairs of 20,400 calls each, the median
+paired time change was −79.5% hidden (faster in all 21 pairs) and +4.2%
+visible. Median visible callback time rose from 1.472 to 1.569 µs.
+The default hidden layout avoids both BASIC snapshots and per-frame
+memory layout construction. Visible panes still pay for visibility checks.

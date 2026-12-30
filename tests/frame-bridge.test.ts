@@ -120,14 +120,15 @@ const { emu, settingsMock, panesMock } = vi.hoisted(() => ({
     diskSoundD: vi.fn(() => false),
   },
   panesMock: {
-    isCollapsed: vi.fn((_id: string) => true),
+    isFolded: vi.fn((_id: string) => true),
+    isPaneUserHidden: vi.fn((_id: string) => false),
   },
 }));
 
 vi.mock('@/emulator.ts', () => emu);
 vi.mock('@/store/settings.ts', () => settingsMock);
 
-// Mock @/ui/panes.ts so isCollapsed is deterministic.
+// Mock @/ui/panes.ts so isFolded is deterministic.
 vi.mock('@/ui/panes.ts', () => panesMock);
 
 // Mock dsk.ts since refreshDiskMetadata is called only when an FDC format
@@ -168,6 +169,7 @@ beforeEach(() => {
   resetLedActivity();   // clear the 500ms LED hold between tests (module state)
   emu.spectrum = null;
   emu.floppySound = null;
+  panesMock.isPaneUserHidden.mockReturnValue(false);
   settingsMock.fontName.mockReturnValue('');
   for (const fn of Object.values(emu)) {
     if (typeof fn === 'function' && 'mockClear' in fn) (fn as any).mockClear();
@@ -271,6 +273,7 @@ describe('saveFontStore / loadFontStore', () => {
 function makeSpectrumWithSnap(snap: Uint8Array): MockSpectrum {
   const s: any = {
     model: 'zx48k',
+    descriptor: { ui: { hiddenPanes: [], memoryLayout: true } },
     memory: { snapshot: () => snap },
     cpu: { tStates: 0, pc: 0 },
     variant: { hasBanking: false, hasFDC: false, hasAY: false },
@@ -1072,7 +1075,7 @@ describe('updateClockSpeed', () => {
 
 describe('onFrame — disasm pane open', () => {
   afterEach(() => {
-    panesMock.isCollapsed.mockReturnValue(true);
+    panesMock.isFolded.mockReturnValue(true);
     emu.emulationPaused.mockReturnValue(false);
   });
 
@@ -1084,21 +1087,30 @@ describe('onFrame — disasm pane open', () => {
   }
 
   it('bumps setRegsRev when disasm-panel is open', () => {
-    panesMock.isCollapsed.mockImplementation((id: string) => id !== 'disasm-panel');
+    panesMock.isFolded.mockImplementation((id: string) => id !== 'disasm-panel');
     emu.spectrum = makeDisasmSpectrum();
     onFrame();
     expect(emu.setRegsRev).toHaveBeenCalled();
   });
 
+  it('retains disassembly at a breakpoint for panes opened while paused', () => {
+    panesMock.isPaneUserHidden.mockReturnValue(true);
+    emu.spectrum = makeDisasmSpectrum();
+    emu.spectrum.breakpointHit = 0x4000;
+    emu.emulationPaused.mockReturnValue(true);
+    onFrame();
+    expect(emu.setDisasmText).toHaveBeenCalledOnce();
+  });
+
   it('does not bump setRegsRev when disasm-panel is collapsed', () => {
-    panesMock.isCollapsed.mockReturnValue(true);
+    panesMock.isFolded.mockReturnValue(true);
     emu.spectrum = makeDisasmSpectrum();
     onFrame();
     expect(emu.setRegsRev).not.toHaveBeenCalled();
   });
 
   it('calls setDisasmText when disasm-panel is open and emulation is paused', () => {
-    panesMock.isCollapsed.mockImplementation((id: string) => id !== 'disasm-panel');
+    panesMock.isFolded.mockImplementation((id: string) => id !== 'disasm-panel');
     emu.emulationPaused.mockReturnValue(true);
     emu.spectrum = makeDisasmSpectrum();
     onFrame();
@@ -1106,7 +1118,7 @@ describe('onFrame — disasm pane open', () => {
   });
 
   it('does not call setDisasmText when disasm-panel is open but emulation is running', () => {
-    panesMock.isCollapsed.mockImplementation((id: string) => id !== 'disasm-panel');
+    panesMock.isFolded.mockImplementation((id: string) => id !== 'disasm-panel');
     emu.emulationPaused.mockReturnValue(false);
     emu.spectrum = makeDisasmSpectrum();
     onFrame();
@@ -1156,10 +1168,10 @@ describe('onFrame — throttled slow panel updates (_lastSlowUpdate)', () => {
 
   beforeEach(() => {
     // Advance throttleBase by 100_000ms — always > any accumulated _lastSlowUpdate + 1000.
-    // isCollapsed returns true so the priming frame sets _lastSlowUpdate but fires no signals.
+    // isFolded returns true so the priming frame sets _lastSlowUpdate but fires no signals.
     throttleBase += 100_000;
     nowSpy = vi.spyOn(performance, 'now').mockReturnValue(throttleBase);
-    panesMock.isCollapsed.mockReturnValue(true);
+    panesMock.isFolded.mockReturnValue(true);
     emu.spectrum = makeThrottleSpectrum();
     onFrame();
     emu.setSysvarRev.mockClear();
@@ -1169,12 +1181,37 @@ describe('onFrame — throttled slow panel updates (_lastSlowUpdate)', () => {
 
   afterEach(() => {
     nowSpy.mockRestore();
-    panesMock.isCollapsed.mockReturnValue(true);
+    panesMock.isFolded.mockReturnValue(true);
+  });
+
+  it('skips hidden panes even when their saved layout is expanded', () => {
+    panesMock.isFolded.mockReturnValue(false);
+    panesMock.isPaneUserHidden.mockReturnValue(true);
+    const inspect = emu.spectrum.services.inspect;
+    const map = vi.spyOn(inspect, 'memoryMap');
+    const snapshot = vi.spyOn(emu.spectrum.memory, 'snapshot');
+    nowSpy.mockReturnValue(throttleBase + 1001);
+    onFrame();
+    expect(map).not.toHaveBeenCalled();
+    expect(snapshot).not.toHaveBeenCalled();
+    expect(emu.setRegsRev).not.toHaveBeenCalled();
+    expect(emu.setSysvarRev).not.toHaveBeenCalled();
+  });
+
+  it('does not inspect a layout or BASIC pane the machine cannot display', () => {
+    emu.spectrum.descriptor.ui = { hiddenPanes: ['basic-panel'], memoryLayout: false };
+    panesMock.isFolded.mockReturnValue(false);
+    const map = vi.spyOn(emu.spectrum.services.inspect, 'memoryMap');
+    nowSpy.mockReturnValue(throttleBase + 1001);
+    onFrame();
+    expect(map).not.toHaveBeenCalled();
+    expect(emu.setBasicListing).not.toHaveBeenCalled();
+    expect(emu.setBasicVars).toHaveBeenCalledOnce();
   });
 
   it('does not call sysvar/basic signals within 1 second even if all panes open', () => {
     nowSpy.mockReturnValue(throttleBase + 500); // 500ms — under threshold
-    panesMock.isCollapsed.mockReturnValue(false);
+    panesMock.isFolded.mockReturnValue(false);
     onFrame();
     expect(emu.setSysvarRev).not.toHaveBeenCalled();
     expect(emu.setBasicListing).not.toHaveBeenCalled();
@@ -1183,42 +1220,42 @@ describe('onFrame — throttled slow panel updates (_lastSlowUpdate)', () => {
 
   it('calls setSysvarRev when sysvar-panel is open and > 1s elapsed', () => {
     nowSpy.mockReturnValue(throttleBase + 1001);
-    panesMock.isCollapsed.mockImplementation((id: string) => id !== 'sysvar-panel');
+    panesMock.isFolded.mockImplementation((id: string) => id !== 'sysvar-panel');
     onFrame();
     expect(emu.setSysvarRev).toHaveBeenCalled();
   });
 
   it('does not call setSysvarRev when sysvar-panel is collapsed even after > 1s', () => {
     nowSpy.mockReturnValue(throttleBase + 1001);
-    panesMock.isCollapsed.mockReturnValue(true);
+    panesMock.isFolded.mockReturnValue(true);
     onFrame();
     expect(emu.setSysvarRev).not.toHaveBeenCalled();
   });
 
   it('calls setBasicListing when basic-panel is open and > 1s elapsed', () => {
     nowSpy.mockReturnValue(throttleBase + 1001);
-    panesMock.isCollapsed.mockImplementation((id: string) => id !== 'basic-panel');
+    panesMock.isFolded.mockImplementation((id: string) => id !== 'basic-panel');
     onFrame();
     expect(emu.setBasicListing).toHaveBeenCalled();
   });
 
   it('does not call setBasicListing when basic-panel is collapsed even after > 1s', () => {
     nowSpy.mockReturnValue(throttleBase + 1001);
-    panesMock.isCollapsed.mockReturnValue(true);
+    panesMock.isFolded.mockReturnValue(true);
     onFrame();
     expect(emu.setBasicListing).not.toHaveBeenCalled();
   });
 
   it('calls setBasicVars when basic-vars-panel is open and > 1s elapsed', () => {
     nowSpy.mockReturnValue(throttleBase + 1001);
-    panesMock.isCollapsed.mockImplementation((id: string) => id !== 'basic-vars-panel');
+    panesMock.isFolded.mockImplementation((id: string) => id !== 'basic-vars-panel');
     onFrame();
     expect(emu.setBasicVars).toHaveBeenCalled();
   });
 
   it('updates only the open pane — basic open but vars closed: no setBasicVars', () => {
     nowSpy.mockReturnValue(throttleBase + 1001);
-    panesMock.isCollapsed.mockImplementation((id: string) => id !== 'basic-panel');
+    panesMock.isFolded.mockImplementation((id: string) => id !== 'basic-panel');
     onFrame();
     expect(emu.setBasicListing).toHaveBeenCalled();
     expect(emu.setBasicVars).not.toHaveBeenCalled();

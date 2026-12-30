@@ -18,7 +18,7 @@
 
 import { batch } from 'solid-js';
 import type { FontSource } from '@/ocr/ocr.ts';
-import { isCollapsed } from '@/ui/panes.ts';
+import { isFolded, isPaneUserHidden } from '@/ui/panes.ts';
 import * as settings from '@/store/settings.ts';
 import { refreshDiskMetadata } from '@/media/floppy/dsk.ts';
 import { driveTypeForProfile } from '@/media/floppy/floppy-sound.ts';
@@ -38,7 +38,7 @@ import {
   getPendingRunTo, clearPendingRunTo,
 } from '@/emulator.ts';
 
-import { createFrameIndicators, type FrameProbe, type TranscribeDriver } from '@/machines/machine.ts';
+import { createFrameIndicators, type FrameProbe, type Machine, type MachineUiCapabilities, type TranscribeDriver } from '@/machines/machine.ts';
 import { followRefreshRate, recolorHtml, whenColorsChange } from '@/shell/settings.ts';
 import { hex16 } from '@/utils/hex.ts';
 import { microdriveMotors, setMicrodriveMotors, microdriveCurrentSectors, setMicrodriveCurrentSectors } from '@/state/microdrive-state.ts';
@@ -91,6 +91,22 @@ function resetDriveCache(): void {
 }
 
 // ── Debug panel updates ─────────────────────────────────────────────────
+
+// Descriptors can be built on demand. Keep the static UI capabilities for
+// each machine without rebuilding its descriptor in the frame loop.
+const inspectionCaps = new WeakMap<Machine, MachineUiCapabilities>();
+
+function shouldInspect(m: Machine, id: string): boolean {
+  // A breakpoint is the last frame before a pause. Keep that snapshot for
+  // panes the user may open while stopped, as manual pause/step does.
+  if (m.breakpointHit < 0 && (isPaneUserHidden(id) || isFolded(id))) return false;
+  let caps = inspectionCaps.get(m);
+  if (!caps) {
+    caps = m.descriptor.ui;
+    inspectionCaps.set(m, caps);
+  }
+  return !caps.hiddenPanes.includes(id) && (id !== 'banks-panel' || caps.memoryLayout);
+}
 
 /** Refresh the disassembly around PC for the active machine (the CPU-family
  *  debug provider owns the formatting). */
@@ -427,7 +443,7 @@ export function onFrame(): void {
   const probe = m.services?.probe;
   if (!probe) {
     // No probe (bare test stub): keep the debugger pane alive and stop there.
-    if (!isCollapsed('disasm-panel')) {
+    if (shouldInspect(m, 'disasm-panel')) {
       setRegsRev(v => v + 1);
       if (emulationPaused()) updateDisasm();
     }
@@ -534,7 +550,7 @@ export function onFrame(): void {
       handleDriveEvents(probe);
 
       // Registers — only if debugger pane is open.
-      if (!isCollapsed('disasm-panel')) {
+      if (shouldInspect(m, 'disasm-panel')) {
         setRegsRev(v => v + 1);
         // Disassembly only when paused (breakpoint hit etc.)
         if (emulationPaused()) updateDisasm();
@@ -545,12 +561,12 @@ export function onFrame(): void {
       const now = performance.now();
       if (now - _lastSlowUpdate > 1000) {
         _lastSlowUpdate = now;
-        if (panes?.hasSysvars && !isCollapsed('sysvar-panel')) setSysvarRev(v => v + 1);
-        if (panes?.basicListing && !isCollapsed('basic-panel')) setBasicListing(panes.basicListing());
-        if (panes?.basicVars && !isCollapsed('basic-vars-panel')) setBasicVars(panes.basicVars());
+        if (panes?.hasSysvars && shouldInspect(m, 'sysvar-panel')) setSysvarRev(v => v + 1);
+        if (panes?.basicListing && shouldInspect(m, 'basic-panel')) setBasicListing(panes.basicListing());
+        if (panes?.basicVars && shouldInspect(m, 'basic-vars-panel')) setBasicVars(panes.basicVars());
       }
       // Memory layout — cheap; refresh live so paging shows as games bank-switch.
-      if (panes?.memoryMap && !isCollapsed('banks-panel')) {
+      if (panes?.memoryMap && shouldInspect(m, 'banks-panel')) {
         const map = panes.memoryMap();
         if (map !== null) setMemoryMap(map);
       }
