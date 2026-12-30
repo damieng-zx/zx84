@@ -161,8 +161,10 @@ export function Pane(props: PaneProps) {
   // observer writes back only a size it did not just receive, so setting the
   // style from the stored value cannot feed itself.
   createEffect(() => {
+    // Read before the element: a pane that starts out hidden has none until shown.
+    if (props.visible === false || !float()) return;
     const pane = paneRef;
-    if (!pane || !float()) return;
+    if (!pane) return;
     const observer = new ResizeObserver(() => {
       const stored = float();
       if (!stored) return;

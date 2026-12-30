@@ -18,7 +18,7 @@ export interface ZipEntry {
 
 // Fallback catalog: every extension any platform's loadFile()/zip re-dispatch
 // can act on — snapshots (sna/z80/szx/sp), Spectrum tapes (tap/tzx/csw), CPC
-// tape (cdt), disk images (dsk/hfe/scp/ldf/td0), MSX cartridge/cassette (rom/cas),
+// tape (cdt), disk images (dsk/hfe/scp/ldf/td0/imd), MSX cartridge/cassette (rom/cas),
 // CPC+ cartridge (cpr), Timex 2068 cartridge (dck), Memotech MTX (mtx/mfloppy*),
 // Beta Disk (trd/scl),
 // MGT +D (mgt/img), Interface 1 microdrive (mdr/mdv), and ZX80/ZX81 program
@@ -26,7 +26,7 @@ export interface ZipEntry {
 const LOADABLE_EXTS = [
   '.sna', '.z80', '.szx', '.sp',
   '.tap', '.tzx', '.csw', '.cdt',
-  '.dsk', '.hfe', '.scp', '.ldf', '.td0',
+  '.dsk', '.hfe', '.scp', '.ldf', '.td0', '.imd',
   '.rom', '.cas', '.cpr', '.dck',
   '.mtx', '.mfloppy', '.mfloppy-03', '.mfloppy-07',
   '.trd', '.scl', '.mgt', '.sad', '.sdf', '.img', '.mdr', '.mdv',

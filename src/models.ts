@@ -39,8 +39,11 @@ export type { Plus4Model } from '@/machines/plus4/models.ts';
 export type { Trs80Model } from '@/machines/trs80/models.ts';
 export type { CocoModel } from '@/machines/coco/models.ts';
 export type { Nc100Model } from '@/machines/nc100/models.ts';
+export type { OsborneModel } from '@/machines/osborne/models.ts';
 export type { PetModel } from '@/machines/pet/models.ts';
 export type { VideopacModel } from '@/machines/videopac/models.ts';
+export type { Mz80Model } from '@/machines/mz80/models.ts';
+export type { ColecovisionModel } from '@/machines/colecovision/models.ts';
 
 // ── Per-family classification helpers (re-exported from each machine folder) ─
 export {
@@ -87,8 +90,11 @@ export { isPlus4Model, isC16Model } from '@/machines/plus4/models.ts';
 export { isTrs80Model } from '@/machines/trs80/models.ts';
 export { isCocoModel } from '@/machines/coco/models.ts';
 export { isNc100Model } from '@/machines/nc100/models.ts';
+export { isOsborneModel } from '@/machines/osborne/models.ts';
 export { isPetModel } from '@/machines/pet/models.ts';
 export { isVideopacModel } from '@/machines/videopac/models.ts';
+export { isMz80Model } from '@/machines/mz80/models.ts';
+export { isColecovisionModel } from '@/machines/colecovision/models.ts';
 
 // ── System-ROM slot geometry (dispatches per family) ───────────────────────
 //
@@ -197,6 +203,9 @@ import type { VideopacModel } from '@/machines/videopac/models.ts';
 import type { CocoModel } from '@/machines/coco/models.ts';
 import type { Nc100Model } from '@/machines/nc100/models.ts';
 import type { PetModel } from '@/machines/pet/models.ts';
+import type { OsborneModel } from '@/machines/osborne/models.ts';
+import type { Mz80Model } from '@/machines/mz80/models.ts';
+import type { ColecovisionModel } from '@/machines/colecovision/models.ts';
 
 /** Any machine ZX84 can emulate. */
 export type MachineModel =
@@ -231,4 +240,7 @@ export type MachineModel =
   | 'dragon32' | 'dragon64'
   | Nc100Model
   | PetModel
-  | VideopacModel;
+  | VideopacModel
+  | OsborneModel
+  | Mz80Model
+  | ColecovisionModel;
