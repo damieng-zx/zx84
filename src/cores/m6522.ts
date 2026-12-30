@@ -262,6 +262,17 @@ export class M6522 {
 
   private setIFR(bit: number): void { this.ifr |= bit; }
 
+  // A read or a write of ORA (register 1, not 15) clears the CA1 and CA2 flags,
+  // and of ORB the CB1 and CB2 flags, except that in the "independent" input
+  // modes (PCR 001 and 011) CA2 and CB2 clear only through the IFR itself.
+  private clearPortAFlags(): void {
+    this.ifr &= ~(((this.pcr >> 1) & 5) === 1 ? VIA_IFR_CA1 : VIA_IFR_CA1 | VIA_IFR_CA2);
+  }
+
+  private clearPortBFlags(): void {
+    this.ifr &= ~(((this.pcr >> 5) & 5) === 1 ? VIA_IFR_CB1 : VIA_IFR_CB1 | VIA_IFR_CB2);
+  }
+
   // ── Handshake inputs ────────────────────────────────────────────────────
   /** CA1 edge: PCR bit 0 selects positive (1) or negative (0) edge. The active
    *  edge also returns a handshake-mode CA2 (PCR 100) high. */
@@ -329,12 +340,12 @@ export class M6522 {
     switch (reg & 0x0F) {
       case 0: {
         const v = this.outputB();
-        this.ifr &= ~(VIA_IFR_CB1 | VIA_IFR_CB2);
+        this.clearPortBFlags();
         return v;
       }
       case 1: {
         const v = this.outputA();
-        this.ifr &= ~(VIA_IFR_CA1 | VIA_IFR_CA2);
+        this.clearPortAFlags();
         this.ca2Handshake();
         return v;
       }
@@ -361,11 +372,13 @@ export class M6522 {
     switch (reg & 0x0F) {
       case 0:
         this.orb = val;
+        this.clearPortBFlags();
         this.cb2Handshake();
         this.onPortBWrite(val, this.ddrb);
         return;
       case 1:
         this.ora = val;
+        this.clearPortAFlags();
         this.ca2Handshake();
         this.onPortAWrite(val, this.ddra);
         return;
