@@ -13,7 +13,7 @@ import type { MachineModel } from '@/models.ts';
 import { isBbcCompact, isBbcMaster, isBbcPlus, type BbcModel } from './models.ts';
 import { ACORN_UI } from '@/machines/shared/acorn/ui-capabilities.ts';
 import { BbcMachine } from './bbc-machine.ts';
-import { BBC_ADD_ONS, BBC_PLUS_ADD_ONS } from './add-ons.ts';
+import { BBC_A_ADD_ONS, BBC_ADD_ONS, BBC_MASTER_ADD_ONS, BBC_PLUS_ADD_ONS } from './add-ons.ts';
 import {
   BBC_ACTIVE_WIDTH, BBC_BORDER_LEFT, BBC_LAYOUT_1X, BBC_SCREEN_WIDTH, type BbcLayout,
 } from './constants.ts';
@@ -37,13 +37,14 @@ const BBC_B_UI: MachineUiCapabilities = {
 };
 
 /** The Model A leaves the analogue and user ports unfitted, so it offers no joystick
- *  and no mouse. */
+ *  and no mouse, nor the Tube connector for a second processor. */
 const BBC_A_UI: MachineUiCapabilities = {
   ...BBC_B_UI,
   joystick: false,
   hiddenPanes: ACORN_UI.hiddenPanes,
   mouseTypes: [],
   statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  peripherals: BBC_A_ADD_ONS,
 };
 
 const BBC_PLUS_UI: MachineUiCapabilities = {
@@ -51,18 +52,19 @@ const BBC_PLUS_UI: MachineUiCapabilities = {
   peripherals: BBC_PLUS_ADD_ONS,
 };
 
-/** The Master has its RAM and its disc interface on the board: nothing to fit. */
+/** The Master has its RAM and its disc interface on the board. */
 const BBC_MASTER_UI: MachineUiCapabilities = {
   ...BBC_B_UI,
   requires: undefined,
   systemRomLabel: 'Master ROM (OS, filing systems and languages)',
-  peripherals: [],
+  peripherals: BBC_MASTER_ADD_ONS,
 };
 
-/** The Compact has no cassette port, and one port for a digital joystick or a
- *  mouse. */
+/** The Compact has no cassette port or Tube connector, and one port for a digital
+ *  joystick or a mouse. */
 const BBC_COMPACT_UI: MachineUiCapabilities = {
   ...BBC_MASTER_UI,
+  peripherals: [],
   hiddenPanes: [...BBC_MASTER_UI.hiddenPanes, 'tape-panel'],
   tape: undefined,
   tapeExtensions: [],

@@ -224,6 +224,8 @@ export const SETTINGS = {
   'msx-floppy': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'bbc-disk-system': { def: '1770', pane: 'peripherals', kind: 'string' },
   'bbc-swr': { def: '0', pane: 'peripherals', kind: 'string' },
+  'bbc-second-processor': { def: 'none', pane: 'peripherals', kind: 'string' },
+  'bbc-master-second-processor': { def: 'none', pane: 'peripherals', kind: 'string' },
   'bbc-plus-ram': { def: '128', pane: 'hardware', kind: 'string' },
   'electron-plus1': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'electron-plus3': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -777,6 +779,12 @@ export const [bbcDiskSystem, setBbcDiskSystem] = setting('bbc-disk-system',
   savedText('bbc-disk-system') as 'none' | 'acorn' | '1770');
 /** Sideways-RAM sockets fitted, as a decimal bit mask (bit n = socket n). */
 export const [bbcSwr, setBbcSwr] = setting('bbc-swr', savedText('bbc-swr'));
+/** What is on the Tube connector of a Model B or B+. */
+export const [bbcSecondProcessor, setBbcSecondProcessor] = setting('bbc-second-processor',
+  savedText('bbc-second-processor') as 'none' | '6502' | 'z80');
+/** What a Master 128 has: one inside it (the 65C102) or on the Tube connector. */
+export const [bbcMasterSecondProcessor, setBbcMasterSecondProcessor] = setting('bbc-master-second-processor',
+  savedText('bbc-master-second-processor') as 'none' | '65c102' | '6502' | 'z80');
 /** The Model B+'s RAM in KB: '64' or '128'. */
 export const [bbcPlusRam, setBbcPlusRam] = setting('bbc-plus-ram', savedText('bbc-plus-ram') as '64' | '128');
 

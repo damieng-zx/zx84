@@ -17,9 +17,11 @@ import { ampersandHex } from '@/debug/chips/format.ts';
 import { viaLines } from '@/debug/chips/m6522.ts';
 import { sn76489Lines } from '@/debug/chips/sn76489.ts';
 import { bitmapMode, teletextAddr, wrapSubtract } from './bbc-video.ts';
-import { ACCCON_D, ACCCON_E, ACCCON_X, ACCCON_Y } from './bbc-memory.ts';
+import { ACCCON_D, ACCCON_E, ACCCON_ITU, ACCCON_X, ACCCON_Y } from './bbc-memory.ts';
 import type { BbcMachine } from './bbc-machine.ts';
 import type { MasterClock } from './peripherals/master-clock.ts';
+import type { Tube6502 } from './second-processor/tube-6502.ts';
+import type { TubeZ80 } from './second-processor/tube-z80.ts';
 
 /** Acorn's own notation: & for hex. */
 const hx = ampersandHex;
@@ -171,6 +173,7 @@ function dumpMasterPaging(m: BbcMachine): string {
     `&FE30 ROMSEL ${hx(romselByte)}  ROM ${romsel}, ANDY ${pagedRamOn ? 'in at &8000-&8FFF' : 'out'}`,
     `&FE34 ACCCON ${hx(acccon)}  HAZEL ${set(ACCCON_Y) ? 'in at &C000-&DFFF' : 'out'}`,
     `LYNNE (&3000-&7FFF): ${lynne}; the screen is in ${set(ACCCON_D) ? 'LYNNE' : 'main RAM'}`,
+    `Tube (&FEE0): ${set(ACCCON_ITU) ? 'the internal one' : 'the one on the connector'}`,
   ].join('\n');
 }
 
@@ -197,6 +200,31 @@ function dumpEeprom(eeprom: I2cEeprom): string {
   return [eeprom.busy ? 'programming' : 'idle', ...configurationRows(eeprom.data)].join('\n');
 }
 
+// ── The Tube ───────────────────────────────────────────────────────────────
+
+const registers6502 = ({ cpu }: Tube6502): string =>
+  `PC ${hx(cpu.pc, 4)}  A ${hx(cpu.a)}  X ${hx(cpu.x)}  Y ${hx(cpu.y)}  S ${hx(cpu.sp)}  P ${hx(cpu.p)}`;
+
+const registersZ80 = ({ cpu }: TubeZ80): string =>
+  `PC ${hx(cpu.pc, 4)}  AF ${hx(cpu.af, 4)}  BC ${hx(cpu.bc, 4)}  DE ${hx(cpu.de, 4)}  HL ${hx(cpu.hl, 4)}` +
+  `  IX ${hx(cpu.ix, 4)}  IY ${hx(cpu.iy, 4)}  SP ${hx(cpu.sp, 4)}`;
+
+/** The Tube's flags and registers, and the CPU on its far side. */
+function dumpTube(board: Tube6502 | TubeZ80): string {
+  const { tube, romIn } = board;
+  const names = ['Q', 'I', 'J', 'M', 'V', 'P'];
+  const set = names.filter((_, bit) => (tube.flags >> bit) & 1);
+  const { toParasite, toHost } = tube.waiting();
+  return [
+    `flags ${hx(tube.flags & 0x3F)}  ${set.length > 0 ? set.join(' ') : 'none set'}`,
+    `bytes waiting for the second processor: ${toParasite.map((n, i) => `R${i + 1} ${n}`).join('  ')}`,
+    `bytes waiting for the BBC:              ${toHost.map((n, i) => `R${i + 1} ${n}`).join('  ')}`,
+    `second processor (${board.kind.toUpperCase()}): ${board.kind === 'z80' ? registersZ80(board) : registers6502(board)}` +
+      `${tube.parasiteHeld ? ', held in reset' : ''}${romIn ? ', its ROM in the map' : ''}`,
+    `its interrupts: IRQ ${tube.irq ? 'asserted' : 'clear'}, NMI ${tube.nmi ? 'asserted' : 'clear'}`,
+  ].join('\n');
+}
+
 export function bbcChips(m: BbcMachine): ChipSection[] {
   const chips: ChipSection[] = [
     { name: 'crtc', description: 'The 6845 CRTC (&FE00): timing, display start, cursor and the beam', dump: () => dumpCrtc(m) },
@@ -218,7 +246,10 @@ export function bbcChips(m: BbcMachine): ChipSection[] {
   if (m.memory.plus) {
     chips.push({ name: 'paging', description: 'The B+ memory PAL (&FE30, &FE34): ROM number, paged RAM and shadow mode', dump: () => dumpPaging(m) });
   }
-  const { clock, eeprom } = m;
+  const { clock, eeprom, secondProcessor } = m;
+  if (secondProcessor) {
+    chips.push({ name: 'tube', description: 'The Tube ULA (&FEE0): its flags, what waits in each register, and the second processor beyond it', dump: () => dumpTube(secondProcessor) });
+  }
   if (m.memory.master) {
     chips.push({ name: 'paging', description: 'The Master\'s ROMSEL and ACCCON (&FE30, &FE34): ROM number, ANDY, HAZEL and LYNNE', dump: () => dumpMasterPaging(m) });
   }
