@@ -232,6 +232,13 @@ export const paletteInOrder = (): boolean => recolor?.inOrder ?? true;
 /** The TEXT overlay's HTML in the colours the picture is shown in. */
 export const recolorHtml = (html: string): string => recolor?.html(html) ?? html;
 
+/** How the picture is curved on the canvas now, for turning a place on the canvas
+ *  into a place in the picture. The plain canvas renderer draws no glass. */
+export function screenCurve(): { curvature: number; tubeShape: number } {
+  const { curvature, tubeShape } = screenLook(isNtsc());
+  return { curvature: settings.renderer() === 'webgl' ? curvature : 0, tubeShape };
+}
+
 /**
  * Apply the shell-owned display/renderer settings to the active machine's
  * display, then push a SettingsView so the machine applies its own

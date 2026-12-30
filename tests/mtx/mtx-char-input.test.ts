@@ -35,6 +35,7 @@ describe('MTX character-intent keyboard input', () => {
   it("types '*' as Shift + the ':' cell [5,5]", () => {
     const kb = new MtxKeyboard();
     kb.handleEvent(ev('*'), true);
+    kb.tickFrame();   // the key follows SHIFT by a frame
     expect(down(kb, 5, 5)).toBe(true);
     expect(down(kb, ...SHIFT)).toBe(true);
   });
@@ -48,6 +49,7 @@ describe('MTX character-intent keyboard input', () => {
   it("puts '=' on Shift + Minus [0,5], per the MTX legend", () => {
     const kb = new MtxKeyboard();
     kb.handleEvent(ev('='), true);
+    kb.tickFrame();   // the key follows SHIFT by a frame
     expect(down(kb, 0, 5)).toBe(true);
     expect(down(kb, ...SHIFT)).toBe(true);
   });
@@ -55,6 +57,7 @@ describe('MTX character-intent keyboard input', () => {
   it("types '(' as Shift + Digit8 [1,4]", () => {
     const kb = new MtxKeyboard();
     kb.handleEvent(ev('('), true);
+    kb.tickFrame();   // the key follows SHIFT by a frame
     expect(down(kb, 1, 4)).toBe(true);
     expect(down(kb, ...SHIFT)).toBe(true);
   });
@@ -76,6 +79,34 @@ describe('MTX character-intent keyboard input', () => {
     expect(down(kb, ...SHIFT)).toBe(false);
     kb.handleEvent(ev('A'), true); // capital: still unshifted cell
     expect(down(kb, 5, 0)).toBe(true);
+    expect(down(kb, ...SHIFT)).toBe(false);
+  });
+
+  // The ROM reads SHIFT, then the character lines. A key that moves with SHIFT
+  // can be read between the two, and `"` arrives as `2`.
+  it('moves SHIFT a frame before the key it belongs to', () => {
+    const kb = new MtxKeyboard();
+    kb.handleEvent(ev('"'), true);
+    expect(down(kb, ...SHIFT)).toBe(true);
+    expect(down(kb, 1, 1)).toBe(false);
+    kb.tickFrame();
+    expect(down(kb, 1, 1)).toBe(true);
+  });
+
+  it('does not wait when SHIFT is already where the key needs it', () => {
+    const kb = new MtxKeyboard();
+    kb.handleEvent(ev('"'), true);
+    kb.tickFrame();
+    kb.handleEvent(ev('!'), true);
+    expect(down(kb, 0, 0)).toBe(true);
+  });
+
+  it('forgets a waiting key that is released first', () => {
+    const kb = new MtxKeyboard();
+    kb.handleEvent(ev('"'), true);
+    kb.handleEvent(ev('"'), false);
+    kb.tickFrame();
+    expect(down(kb, 1, 1)).toBe(false);
     expect(down(kb, ...SHIFT)).toBe(false);
   });
 

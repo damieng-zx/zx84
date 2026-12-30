@@ -141,6 +141,12 @@ export function atariInfo(model: AtariModel): AtariModelInfo {
   return ATARI_MODEL_INFO[model];
 }
 
+/** The joystick port (from 0) for a light gun or pen: ANTIC's pen input is wired to
+ *  the fourth port alone on the 400, and to every port on the others. */
+export function atariLightPort(model: AtariModel): number {
+  return model === 'atari400' ? 3 : 0;
+}
+
 const FIRMWARE_OPTIONS = [
   { value: 'altirra', label: 'Altirra' },
   { value: 'atari', label: 'Atari' },

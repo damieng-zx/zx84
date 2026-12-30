@@ -101,6 +101,7 @@ it goes to the media path rather than being installed as firmware.
 | VideoBoard XE | video | XL/XE | ◐ | FX 1.26a, 512 KB VRAM, selectable $D640 or $D740 register base |
 | Cartridge slot | ROM | all | ✅ | 4K (mirrored), 8K, 16K, OSS banked, XEGS 32/64/128K, Williams 32/64K, DB 32K, Express/Diamond 64K, SpartaDOS X 64/128K, Atarimax 128K, MegaCart 16K–1MB and Bounty Bob 40K images |
 | 810, 1050, XF551, SIO2PC drives | disk | all | ✅ | D1:–D4:, each with its own model; SIO2PC (any image) is the default |
+| XG-1 light gun, CX-75 light pen | input | all but the 5200 | ✅ | In joystick port 1, or port 4 on the 400, whose other ports do not reach ANTIC. The beam's position is latched in PENH and PENV, 42 colour clocks late for the gun and 25 for the pen. The gun's trigger line is low at rest and high when pulled; the pen's switch is the other way up. Plugged in from the Peripherals pane |
 | CX40 joysticks | input | all | ✅ | two ports, one fire button each; keys and gamepads drive the same lines |
 
 **Combination rules:** on the models with BASIC in ROM, BASIC is part of the
@@ -174,6 +175,26 @@ conflicts with display fetches or MEMAC. RAMBO and FX 1.27 extensions are
 outside this implementation. See the [FX 1.26 Programmer's Manual](https://device.report/m/2b44d7b41aed61421d774e1ac7641f99a5c3c33d3e7e568cb84f827906f70435.pdf)
 and [Altirra Hardware Reference Manual, chapter 12](https://www.atari800xl.eu/docs/reference/altirra-hardware-reference-manual.pdf#page=360).
 
+### Light gun and light pen
+
+The delays are measured ones: Analog Computing 75 (August 1989) for the XG-1, whose
+readings run from PENH 90 and PENV 17 at the playfield's top left, and Atari's own
+figures for the CX-75. The size of the spot and the brightness that counts as light
+are assumptions. The real gun's horizontal jitter is left out.
+
+A dark spot latches nothing. The gun games flash the screen white for a shot;
+Operation Blood does not, and its crosshair stays put over a black window. The pen
+takes a darker colour than the gun, as AtariGraphics draws on blue.
+
+| Software | What was tried |
+|---|---|
+| Bug Hunt, Barnyard Blaster, Crossbow, Alien Blast | A shot on a target scores, or knocks it down |
+| Crime Buster, Cementerio, Sharp Shooter | Shots land where they were aimed |
+| Operation Blood | The crosshair follows. Needs Atari's OS ROM, not AltirraOS |
+| Special Forces - Operation Blood II (light gun version) | Needs Atari's OS ROM; not got past its title |
+| AtariGraphics | Calibrates, then draws where the pen touches |
+| Letter Tutor | Calibrates; lesson and stroke menus work |
+
 ### Dungeon Walker 1.1
 
 Load the XEX on an 800XL with VBXE fitted. Press E for English or P for Polish,
@@ -208,7 +229,7 @@ screenshot, RAM dump.
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| ANTIC cycle stealing | ✅ | refresh, display-list, playfield and player/missile DMA are charged, so the CPU's effective clock drops the way it does on hardware |
+| ANTIC cycle stealing | ✅ | refresh, display-list, playfield and player/missile DMA each take the cycles of the line they take on hardware, so the CPU's effective clock drops the same way and its writes land where they should; WSYNC releases it at cycle 105 |
 | Mid-line register writes | ✅ | colour, character-set and display-list changes take effect from the cycle they land on, not from the next line |
 | GTIA modes | ✅ | the ten special modes, over the hi-res ANTIC modes |
 | Region palettes | ✅ | NTSC and PAL GTIA colour tables, chosen from the model's locale, and XFormer's in both |
@@ -249,7 +270,7 @@ screenshot, RAM dump.
 - **Printer and plotter output** — the 820/1020 and the printer handlers behind
   them are absent, so nothing is captured for the Save menu.
 - **Mouse and trackball** — the machine has no mouse interface declared; the
-  joystick ports take sticks only.
+  joystick ports take sticks, a light gun or a light pen.
 - **Second cartridge slot of the 800** — one slot is modelled.
 
 ## Faithful quirks
@@ -280,6 +301,7 @@ screenshot, RAM dump.
 | --- | --- | --- |
 | `tests/atari/altirra-boot.test.ts`, `atari-boot.test.ts` | boots the hosted AltirraOS to `READY` and runs `PRINT` in BASIC | 2026-11-22 |
 | `tests/atari/antic.test.ts`, `gtia.test.ts`, `video.test.ts`, `mid-line.test.ts`, `palette.test.ts` | playfield modes, players/missiles, GTIA special modes, mid-line writes, region palettes | 2026-11-22 |
+| `tests/atari/light-gun.test.ts` | PENH and PENV against the published readings, the switch lines, GTIA's trigger latch, which port | 2026-12-30 |
 | `tests/atari/pokey.test.ts`, `pia.test.ts`, `keyboard.test.ts` | sound channels, joystick/trigger lines, keyboard scan | 2026-11-22 |
 | `tests/atari/atr.test.ts`, `xfd`, `disks.test.ts`, `sio.test.ts`, `sio-bus.test.ts`, `ocean-drive.test.ts` | ATR/XFD geometry, drive models and the SIO fast path | 2026-11-22 |
 | `tests/atari/cassette.test.ts`, `cassette-signal.test.ts` | record-level `CLOAD`, signal-level custom loaders, `CSAVE` | 2026-11-22 |

@@ -1009,6 +1009,12 @@ input[type="file"] { display: none; }
   line-height: 0;
 }
 
+/* A light gun or pen is plugged in: the pointer aims it, and a finger must not scroll. */
+#screen-wrap.light-sensor canvas#screen {
+  cursor: crosshair;
+  touch-action: none;
+}
+
 /* Picture viewer: a still image (a GigaScreen picture) over the screen. */
 .picture-viewer {
   position: absolute;
@@ -3810,7 +3816,8 @@ input[type="range"]::-moz-range-thumb {
   font-variant-numeric: tabular-nums;
 }
 
-/* One-line caveat under a title's byline (an accessory that isn't emulated). */
+/* One line under a title's byline: what it works with, or an accessory that isn't
+   emulated. */
 .library-detail-note {
   padding: 0 8px;
   color: #864;

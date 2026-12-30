@@ -34,6 +34,8 @@ import { installMemoryHooks, wirePortIO } from '@/machines/spectrum/io.ts';
 import { KempstonJoystick, TimexJoystick } from '@/machines/spectrum/peripherals/joysticks.ts';
 import { KempstonMouse } from '@/machines/shared/kempston-mouse.ts';
 import { AmxMouse } from '@/machines/spectrum/peripherals/amx-mouse.ts';
+import { LightSensor, lightSensorWiring } from '@/machines/spectrum/peripherals/light-sensor.ts';
+import { SENSOR_LUMA } from '@/machines/shared/pointed-sensor.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { Multiface } from '@/machines/spectrum/peripherals/multiface.ts';
@@ -230,6 +232,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
 
   /** AMX mouse peripheral */
   amxMouse = new AmxMouse();
+
+  /** Light gun or pen (Magnum, Cheetah Defender, Gunstick, dk'tronics) */
+  readonly lightSensor = new LightSensor();
 
   /** Cheetah SpecDrum 8-bit DAC (port 0xDF, write-only) */
   specdrum = new SpecDrum();
@@ -641,6 +646,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     if (isTimex2068Class(this.model)) this.ay.setStereoMode('MONO');
     this.joystick.enabled = view.get<string>('joy-p1', 'kempston') === 'kempston'
       || view.get<string>('joy-p2', 'sinclair2') === 'kempston';
+    this.lightSensor.wiring = lightSensorWiring(view.get('light-sensor', 'none'), this.model);
     // Live-disable only: enabling needs a ROM load, which prepare() owns.
     if (!view.get('multiface', false)) this.multiface.enabled = false;
     if (!view.get('uspeech', false) && this.currah.enabled) {
@@ -752,6 +758,57 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.renderPendingScanlines();
   }
 
+  /** The T-state at which the beam starts the first line of the frame buffer.
+   *  displayOrigin is that of the first display pixel (varies by model); the left
+   *  border starts borderLeft/2 T-states before it on each line. On the Ferranti
+   *  ULAs the whole grid runs borderLatchLead early. */
+  private get beamOriginT(): number {
+    const timing = this.contention.timing;
+    return this.contention.frameStartTStates + timing.displayOrigin
+      - this.ula.borderTop * timing.tStatesPerLine - timing.borderLatchLead
+      - (this.ula.borderLeft >> 1);
+  }
+
+  /**
+   * What the light gun's or pen's sensor reports now. It sees a small spot round the aim
+   * point, and answers a few lines after the beam lights any line of it, for a line
+   * or more:
+   * Rookie, Robot Attack and Missile Ground Zero look just once a line (every 228
+   * or 229 T), so a shorter pulse could fall between two looks. The brightness is
+   * that of the frame buffer, drawn up to the beam first. Turbo draws no picture
+   * to look at, so the sensor is blind there.
+   */
+  sensorSeesLight(): boolean {
+    const sensor = this.lightSensor;
+    if (!sensor.onScreen || this._scanAcc !== 2) return false;
+    this.flushBeam();
+    const { pixels, screenWidth, screenHeight } = this.ula;
+    const { halfWidth, halfHeight, delayLines, holdLines, litShare } = sensor.optics;
+    const tpl = this.contention.timing.tStatesPerLine;
+    const aimX = Math.floor(sensor.aimX * screenWidth);
+    const aimY = Math.floor(sensor.aimY * screenHeight);
+    const left = Math.max(0, aimX - halfWidth);
+    const right = Math.min(screenWidth - 1, aimX + halfWidth);
+    const top = Math.max(0, aimY - halfHeight);
+    const bottom = Math.min(screenHeight - 1, aimY + halfHeight);
+    // The beam is past the spot on a line once the character it ends in is
+    // drawn (2 pixels per T-state, 8 at a time).
+    const since = this.cpu.tStates - this.beamOriginT - (((right | 7) + 1) >> 1)
+      - delayLines * tpl;
+    for (let y = top; y <= bottom; y++) {
+      const age = since - y * tpl;
+      if (age < 0) break;
+      if (age >= holdLines * tpl) continue;
+      let lit = 0;
+      for (let x = left; x <= right; x++) {
+        const i = (y * screenWidth + x) * 4;
+        if (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2] >= SENSOR_LUMA) lit++;
+      }
+      if (lit > litShare * (right - left + 1)) return true;
+    }
+    return false;
+  }
+
   /**
    * Advance the tape to the current cpu.tStates and update the ULA EAR bit.
    * Called from the port-in handler (for sub-instruction accuracy) and from
@@ -847,6 +904,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.timexJoystick.reset();
     this.kempstonMouse.reset();
     this.amxMouse.reset();
+    this.lightSensor.reset();
     this.specdrum.reset();
     this.saaCard.reset();
     this.mixer.reset();
@@ -1186,7 +1244,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
 
     // Cache accuracy level as integer for zero-cost hot-path checks
     const sa = this._scanlineAccuracy;
-    this._scanAcc = sa === 'high' ? 2 : sa === 'mid' ? 1 : 0;
+    // A light gun or pen looks at the picture as the beam draws it, which only 'high' does.
+    const forSensor = this.lightSensor.wiring !== null && !this._turboActive;
+    this._scanAcc = sa === 'high' || forSensor ? 2 : sa === 'mid' ? 1 : 0;
     // Cache the audio-skip decision once per frame so the per-instruction
     // loop doesn't re-read two properties on every iteration.
     const skipAudio = this.speedMultiplier !== 1 || this._tapeTurboActive;
@@ -1203,20 +1263,11 @@ export class Spectrum extends Z80MachineBase implements Machine {
     if (!resuming) {
       this.syncPentagonVideo();
       if (this._scanAcc > 0) this.ula.advanceFlash();
-      const borderTop = this.ula.borderTop;
-      const borderLeft = this.ula.borderLeft;
-      this.totalRenderLines = borderTop * 2 + DISPLAY_HEIGHT;
+      this.totalRenderLines = this.ula.borderTop * 2 + DISPLAY_HEIGHT;
       this.nextRenderLine = 0;
       this.nextPixelX = 0;
       this.nextDisplayCol = 0;
-      // displayOrigin = T-state of the first display pixel (varies by model).
-      // Left border starts borderLeft/2 T-states before that on each line. On the
-      // Ferranti ULAs the whole grid runs borderLatchLead early.
-      this.nextRenderT = this.contention.frameStartTStates
-                        + this.contention.timing.displayOrigin
-                        - borderTop * this.contention.timing.tStatesPerLine
-                        - this.contention.timing.borderLatchLead
-                        - (borderLeft >> 1);
+      this.nextRenderT = this.beamOriginT;
     }
 
     while (this.cpu.tStates < frameEnd && this.cpu.fetches < rzxTarget) {
@@ -1545,6 +1596,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // threshold as the AY LED) means the game has taken over from the loader,
     // so turbo should release fast.
     this.loaderDetector.onFrameEnd(this.tStatesPerFrame, this.activity.ayWrites > 5);
+    if (this.lightSensor.wiring !== null) this.lightSensor.endFrame();
 
     // Flush any remaining scanlines (bottom border / frame-end edge).
     // Low (0): bulk renderFrame() — one border color, fastest.

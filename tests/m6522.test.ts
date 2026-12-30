@@ -162,7 +162,7 @@ describe('m6522 — interrupts', () => {
     expect(via.ifr & VIA_IFR_CA1).toBe(VIA_IFR_CA1);
   });
 
-  it('writing port A preserves the CA1/CA2 flags (only a read clears them)', () => {
+  it('register 15 leaves the CA1/CA2 flags alone; register 1 clears them', () => {
     const via = new M6522();
     via.setCA1(true);
     via.setCA1(false);         // set the CA1 flag
@@ -171,5 +171,27 @@ describe('m6522 — interrupts', () => {
     expect(via.ifr & VIA_IFR_CA1).toBe(VIA_IFR_CA1);
     via.read(1);               // read ORA clears the flags
     expect(via.ifr & VIA_IFR_CA1).toBe(0);
+  });
+
+  // The data sheets' interrupt flag table: CA1 and CA2 are cleared by "read or
+  // write ORA", CB1 and CB2 by "read or write ORB", except that CA2 and CB2 in
+  // an independent input mode (PCR 001, 011) are cleared only through the IFR.
+  // Each pair of flags is set here by edges the PCR value selects.
+  describe.each([['read', (v: M6522, r: number) => { v.read(r); }], ['write', (v: M6522, r: number) => { v.write(r, 0); }]] as const)('a %s of the port register', (_name, access) => {
+    it.each([
+      // mode, CA2/CB2 after the access
+      [0, 0], [1, 1], [2, 0], [3, 1],
+    ])('in CA2/CB2 mode %i clears the 1 flag and leaves the 2 flag at %i', (mode, left) => {
+      const via = new M6522();
+      via.write(12, (mode << 1) | (mode << 5));
+      for (const level of [true, false, true]) { via.setCA1(level); via.setCA2(level); via.setCB1(level); via.setCB2(level); }
+      expect(via.ifr & 0x1B).toBe(0x1B);
+      access(via, 1);
+      expect(via.ifr & 0x1B).toBe(0x18 | left);        // port A: CA1 bit 1, CA2 bit 0
+      access(via, 0);
+      expect(via.ifr & 0x1B).toBe(left ? 0x09 : 0);    // port B: CB1 bit 4, CB2 bit 3
+      via.write(13, 0x09);
+      expect(via.ifr & 0x1B).toBe(0);
+    });
   });
 });

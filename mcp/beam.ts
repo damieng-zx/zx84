@@ -163,9 +163,8 @@ export function beamHeader(spec: Machine, log: BeamLog, opts: { relDisplay: bool
     if (info.note) lines.push(`Note: ${info.note}.`);
   }
   if (spec.kind === 'atari') {
-    lines.push('Atari: cycle 0 = the missile DMA slot at the start of the line. This core releases WSYNC at the line ' +
-      'boundary, so cycles after a WSYNC run about 9 later than the Altirra manual / hardware; DMA cycles are ' +
-      'interpolated.');
+    lines.push('Atari: cycle 0 = the missile DMA slot at the start of the line, as in the Altirra manual. DMA takes its ' +
+      'cycles where the manual puts them, and a WSYNC releases the CPU at cycle 105 (its next instruction counts from 104).');
   }
   if (info?.accessNote) {
     lines.push(info.accessNote);
@@ -236,6 +235,8 @@ const WIDTH_NAMES = ['none', 'narrow', 'normal', 'wide'];
 /** The Atari register ids an `eff` entry can carry (the entry's addr). */
 export const EFF_DMACTL = 0x20;
 export const EFF_HSCROL = 0x24;
+/** Pixels in a line of the Atari's picture: a cut past them shows on the next line. */
+const ATARI_SCREEN_WIDTH = 336;
 
 /** An `eff` entry in words: what the renderer or ANTIC decided for a register. */
 export function describeEffective(e: BeamEntry): string {
@@ -258,7 +259,9 @@ export function describeEffective(e: BeamEntry): string {
   if (colour !== undefined) {
     const cycle = e.flags >> 8;
     const x = e.regLo;
-    const from = x <= 8 ? 'the first pixel of the line' : `pixel x=${x} (colour clock ${48 + (x - 8) / 2})`;
+    const from = x <= 8 ? 'the first pixel of the line'
+      : x >= ATARI_SCREEN_WIDTH ? 'the next line'
+        : `pixel x=${x} (colour clock ${48 + (x - 8) / 2})`;
     return `${colour}=${h8(e.value & 0xFF)} (was ${h8(e.regHi & 0xFF)}) written at cycle ${cycle}, drawn from ${from}`;
   }
   return `eff addr=${h16(e.addr)} value=${e.value}`;

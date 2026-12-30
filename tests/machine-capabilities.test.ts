@@ -106,6 +106,24 @@ describe('machine capabilities', () => {
   );
 
   it.each(ALL.map(a => [a.model, a] as const))(
+    '%s declares light guns and pens only if one can be aimed',
+    (_model, { entry, model }) => {
+      const guns = entry.descriptor(model).ui.lightSensorTypes ?? [];
+      if (guns.length === 0) return;
+      const machine = build(entry, model);
+      try {
+        expect(machine.services.input.lightSensor).toBeTruthy();
+        const ids = guns.map(g => g.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(ids).not.toContain('none');   // the setting's word for nothing plugged in
+        for (const g of guns) expect(g.label.length).toBeGreaterThan(0);
+      } finally {
+        machine.destroy();
+      }
+    },
+  );
+
+  it.each(ALL.map(a => [a.model, a] as const))(
     '%s declares the MOUSE indicator only alongside a mouse',
     (_model, { entry, model }) => {
       const caps = entry.descriptor(model).ui;
@@ -180,8 +198,20 @@ describe('machine capabilities', () => {
         }
         if (cartKey) {
           expect(caps.cartridge).toBe(true);
-          expect(bare.services.roms.cartridge).toBeNull();
-          expect(fitted.services.roms.cartridge).not.toBeNull();
+          const cart = caps.requires!.cartridge!;
+          if (typeof cart !== 'string' && cart.when?.includes('false')) {
+            // An add-on that takes the slot (the SF-7000), once its ROM is in.
+            expect(cart.when).toEqual(['false']);
+            const reqs = fitted.prepare?.({
+              get: <T,>(key: string, fallback: T): T => (key === cartKey ? true : fallback) as T,
+            }) ?? [];
+            for (const r of reqs) r.apply(new Uint8Array(r.expectedBytes ?? 0x4000));
+            expect(bare.services.roms.cartridge).not.toBeNull();
+            expect(fitted.services.roms.cartridge).toBeNull();
+          } else {
+            expect(bare.services.roms.cartridge).toBeNull();
+            expect(fitted.services.roms.cartridge).not.toBeNull();
+          }
         }
       } finally {
         bare.destroy();

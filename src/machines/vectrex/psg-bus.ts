@@ -28,6 +28,8 @@ export class VectrexPsg {
   readonly ay = new AY3891x(VECTREX_CPU_CLOCK, 48000, 'MONO');
   /** Button lines into the PSG's I/O port, active low (1 = released). */
   buttons = 0xFF;
+  /** The same lines as the light pen leaves them. */
+  pen = 0xFF;
   private bc1 = false;
   private bdir = false;
   private portA = 0xFF;
@@ -55,10 +57,13 @@ export class VectrexPsg {
     else if (this.bc1) via.portAInput = this.readSelected();
   }
 
+  /** The button lines as the port sees them. */
+  get buttonLines(): number { return this.buttons & this.pen & 0xFF; }
+
   /** The selected register as the PSG drives it onto the bus. */
   readSelected(): number {
     const reg = this.ay.selectedReg;
-    return reg === REG_IO_A ? this.buttons & 0xFF : this.ay.readRegister(reg) & 0xFF;
+    return reg === REG_IO_A ? this.buttonLines : this.ay.readRegister(reg) & 0xFF;
   }
 
   /** A sound is being made: any channel has a non-zero volume. */

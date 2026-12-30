@@ -98,6 +98,9 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   oric1: 'Oric-1',
   colecovision: 'ColecoVision (NTSC)',
   'colecovision-pal': 'ColecoVision (PAL)',
+  sg1000: 'Sega SG-1000',
+  sc3000: 'Sega SC-3000 (NTSC)',
+  'sc3000-pal': 'Sega SC-3000 (PAL)',
   pet2001: 'Commodore PET 2001',
   pet3032: 'Commodore PET 3032',
   pet4032: 'Commodore PET 4032',
@@ -358,6 +361,15 @@ export const MODEL_MENU: MenuItem[] = [
     label: 'Osborne',
     children: [
       modelEntry('osborne1'),
+    ],
+  },
+  {
+    value: 'sega',
+    label: 'Sega',
+    children: [
+      modelEntry('sg1000'),
+      modelEntry('sc3000'),
+      modelEntry('sc3000-pal'),
     ],
   },
   {

@@ -1,10 +1,10 @@
 /**
  * Peripherals pane — the add-ons the active model can be fitted with: disk and
  * microdrive interfaces, RAM packs and expansion cards, sound and speech
- * boards, printers, freeze cartridges.
+ * boards, light guns and pens, printers, freeze cartridges.
  *
- * Machine-blind. It draws the active model's `MachineUiCapabilities.peripherals`
- * (grouped by category once there are enough to need headings) and fits each
+ * Machine-blind. It draws the active model's `MachineUiCapabilities.peripherals`,
+ * and its `lightSensorTypes` as one more row (grouped by category once there are enough to need headings) and fits each
  * through `setPeripheral`. A machine whose add-on needs more than a switch or a
  * list contributes that piece through the UI manifest's `Peripherals` module
  * (`PeripheralUi`): its own applier, control, accessory button or printout.
@@ -20,6 +20,7 @@ import { auxRomFailure, currentModel } from '@/state/machine-state.ts';
 import { settingValue, resetSettingsGroup } from '@/store/settings.ts';
 import { settingEnabled } from '@/shell/settings.ts';
 import { switchModel } from '@/shell/lifecycle.ts';
+import { chosen, lightSensorAddOns } from '@/shell/peripheral-rules.ts';
 import { isFitted, setPeripheral } from '@/shell/peripherals.ts';
 import { machineUi, type PeripheralControlProps, type PeripheralUi } from '@/ui/machine-ui.ts';
 import { PeripheralSwitch } from '@/ui/components/PeripheralSwitch.tsx';
@@ -50,6 +51,7 @@ function PeripheralRow(props: {
   // A ROM that failed to load stops the peripheral being fitted, but one that
   // is fitted can always be taken out again.
   const blocked = () => !!failed() && !isFitted(info());
+  const choice = () => chosen(info(), settingValue(info().setting));
   const control = (): Component<PeripheralControlProps> | undefined => props.ui?.controls?.[info().id];
   const accessory = (): Component | undefined => props.ui?.accessories?.[info().id];
   const detail = (): Component | undefined => props.ui?.details?.[info().id];
@@ -88,9 +90,10 @@ function PeripheralRow(props: {
           >
             {(choices) => (
               <div class="slider-row">
-                <span class="slider-label" title={failed() || info().title}>{info().label}</span>
+                <span class="slider-label" title={failed() || choice()?.title || info().title}>{info().label}</span>
                 <select
-                  value={String(settingValue(info().setting))}
+                  value={choice()?.value}
+                  title={failed() || choice()?.title || info().title}
                   disabled={blocked()}
                   onChange={(e) => void fit(e.currentTarget.value)}
                 >
@@ -115,7 +118,10 @@ function PeripheralRow(props: {
 export function PeripheralsPane() {
   // Memoised so the rows keep their identity while the model stays the same
   // (the descriptor builds a fresh list on every read).
-  const all = createMemo(() => machineCaps().peripherals ?? []);
+  const all = createMemo(() => {
+    const caps = machineCaps();
+    return [...(caps.peripherals ?? []), ...lightSensorAddOns(caps.lightSensorTypes)];
+  });
   // A peripheral that works through another (a DFS ROM on the Plus 3) is
   // listed only while that one is fitted.
   const shown = () => all().filter(p => settingEnabled(p.needs));

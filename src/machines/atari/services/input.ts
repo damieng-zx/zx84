@@ -10,14 +10,20 @@
  * keypad takes the host's digits (see `controllers-5200.ts`).
  */
 
-import type { HostKeyEvent, InputService, JoystickInput } from '@/machines/machine.ts';
+import type { HostKeyEvent, InputService, JoystickInput, LightSensorInput } from '@/machines/machine.ts';
 import type { AtariMachine } from '../atari-machine.ts';
 
 export class AtariInputService implements InputService {
   readonly mouse = null;
   readonly joystick: JoystickInput;
+  readonly lightSensor: LightSensorInput | null;
 
   constructor(private readonly m: AtariMachine) {
+    // None was made for the 5200.
+    this.lightSensor = m.controllers ? null : {
+      aim: (point) => m.lightGun.aim(point),
+      trigger: (pulled) => m.lightGun.setTrigger(pulled),
+    };
     this.joystick = {
       press: (dir, pressed, _mode, player) => m.pressJoystick(dir, pressed, player),
       // Only offered where it works: having it takes the axes off `press`.

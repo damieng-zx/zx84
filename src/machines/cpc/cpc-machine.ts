@@ -47,6 +47,7 @@ import { Ppi8255, installCpcMemoryHooks, wireCpcPortIO } from '@/machines/cpc/cp
 import { CpcMultiface } from '@/machines/cpc/peripherals/cpc-multiface.ts';
 import { KempstonMouse } from '@/machines/shared/kempston-mouse.ts';
 import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
+import { GUNSTICK_ID, Gunstick } from '@/machines/shared/gunstick.ts';
 import { CpcAmxMouse } from '@/machines/cpc/peripherals/cpc-amx-mouse.ts';
 import { trapCpcCasRead, scanCpcCasRead } from '@/machines/cpc/cpc-tape-loader.ts';
 import type { CpcCasReadRoutine, CpcCasReadRequest } from '@/machines/cpc/cpc-tape-loader.ts';
@@ -72,6 +73,9 @@ const TAPE_LOAD_EXIT_GAP = 5000;
 
 /** The CPC's disk controller (built in, or the DDI-1) takes two drives. */
 export const CPC_MAX_DRIVES = 2;
+
+/** Buffer pixels (two to a mode 1 pixel) to each side of the aim that a light gun sees. */
+const GUN_HALF_WIDTH = 6;
 
 export class CpcMachine extends Z80MachineBase implements Machine {
   protected get audioChip(): AY3891x { return this.ay; }
@@ -106,6 +110,8 @@ export class CpcMachine extends Z80MachineBase implements Machine {
   readonly kempstonMouse = new KempstonMouse({ 0: 1, 2: 0 });
   /** AMX mouse — presents on keyboard line 9 (joystick 0). */
   readonly amxMouse = new CpcAmxMouse();
+  /** MHT Gunstick light gun in the joystick socket (joystick 1, keyboard line 9). */
+  readonly gunstick = new Gunstick();
   readonly mixer: AudioMixer;
   readonly audio: Audio;
   display: IScreenRenderer | null;
@@ -222,6 +228,9 @@ export class CpcMachine extends Z80MachineBase implements Machine {
 
     // The AMX mouse rides keyboard line 9 (joystick 0).
     this.keyboard.amx = this.amxMouse;
+    // So does the Gunstick.
+    this.keyboard.gunstick = this.gunstick;
+    this.keyboard.gunSeesLight = () => this.gunSeesLight();
 
     installCpcMemoryHooks(this);
     wireCpcPortIO(this);
@@ -261,6 +270,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
     this.tapeTurbo = view.get('tape-turbo-load', true);
     this.tapeAutoRewind = view.get('tape-auto-rewind', false);
     applyAySettings(this.ay, view);
+    this.gunstick.fitted = view.get('light-sensor', 'none') === GUNSTICK_ID;
     // Live-disable only: enabling needs a ROM load, which prepare() owns.
     if (!view.get('multiface', false) && this.multiface.enabled) {
       this.multiface.enabled = false;
@@ -435,6 +445,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
     const frac = mode === 2 ? 1 : mode === 1 ? 0.5 : 0;
     const cropX = Math.round(CPC_BORDER_LEFT * (1 - frac));
     const cropY = Math.round(CPC_BORDER_TOP * (1 - frac));
+    this.gunstick.crop(cropX, cropY, CPC_SCREEN_WIDTH, CPC_SCREEN_HEIGHT);
     if (this.display) {
       this.display.setViewport(
         cropX, cropY,
@@ -457,6 +468,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
     this.multiface.reset();
     this.kempstonMouse.reset();
     this.amxMouse.reset();
+    this.gunstick.reset();
     this.keyboard.reset();
     this.audio.reset();
     this.mixer.reset();
@@ -533,6 +545,13 @@ export class CpcMachine extends Z80MachineBase implements Machine {
    * counter, mode latch), then run the rest of the line — so mid-frame
    * mode/palette/scroll changes take effect per line.
    */
+  /** Whether the Gunstick sees light now, from the lines drawn so far this frame.
+   *  A line is drawn as its HSYNC ends. */
+  gunSeesLight(): boolean {
+    const row = this.fDisplayTop + this.fLine - (this.fHsyncDone ? 0 : 1);
+    return this.gunstick.seesLight(this._pixels32, CPC_SCREEN_WIDTH, CPC_SCREEN_HEIGHT, row, GUN_HALF_WIDTH);
+  }
+
   protected runFrame(): void {
     const crtc = this.crtc;
     const ga = this.gateArray;
@@ -640,6 +659,8 @@ export class CpcMachine extends Z80MachineBase implements Machine {
       this.needsDisplay = true;
       return;
     }
+
+    if (this.gunstick.fitted) this.gunstick.endFrame();
 
     // Safety: once the tape is fully read, drop out of load-turbo even if the
     // program never polls Port B again (the cadence exit relies on such polls).

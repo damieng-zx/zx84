@@ -95,6 +95,7 @@ Plus, a page the cartridge does not have reads 0xFF.
 
 | Peripheral | Type | Models | Status | Notes |
 | --- | --- | --- | --- | --- |
+| MHT Gunstick light gun | input | all | ✅ | In the joystick socket, keyboard line 9: bit 1 (down) low on light, held for 16 scan lines, bit 4 (Fire 2) low while the trigger is pulled. Plugged in from the Peripherals pane; the pointer aims it. Mike Gunner, Trigger, Guillermo Tell and Space Smugglers score only where the shot lands on a figure |
 | Joystick (two ports) | input | all | ✅ | Wired into the keyboard matrix: player 1 on line 9, player 2 on line 6. The emulator's primary fire button drives CPC Fire 2 (the main button on a one-button stick) and its secondary button drives Fire 1. Physical gamepads and the touch D-pad. On the Plus models the same sticks also drive the ASIC's analogue inputs: keys at full deflection, a gamepad's analogue stick proportionally (and the digital port past half travel) |
 | Kempston mouse | input | all | ✅ | Ports &FBEE (X), &FBEF (Y), &FAEF (buttons, active low); Y counts upward |
 | AMX mouse | input | all | ✅ | Presented on keyboard line 9 as one-mickey pulses retired on line deselect; left/right/middle buttons map to Fire 2/Fire 1/Fire 3 |

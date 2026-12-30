@@ -22,6 +22,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | MSX | [MSX and MSX2](docs/machines/msx.md) Toshiba HX-10, Sony HB-55, HB-55P, Philips NMS 8245 |
 | Osborne | [Osborne 1](docs/machines/osborne-1.md) |
 | Philips | [Videopac](docs/machines/philips-videopac.md) G7000, G7400, Magnavox Odyssey² |
+| Sega | [SG-1000, SC-3000](docs/machines/sega-sc3000.md) |
 | Sharp | [MZ-80K](docs/machines/sharp-mz-80.md) |
 | Sinclair | [ZX80, ZX81](docs/machines/zx80-zx81.md) · [ZX Spectrum](docs/machines/zx-spectrum.md) 16K, 48K, 128K, +2, +2A, +3 |
 | Sinclair clones | [Pentagon 128, 512, 1024, Scorpion ZS-256](docs/machines/sinclair-clones.md) |
@@ -34,12 +35,12 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 
 - **Hardware:** shared CPU, video, sound and disk-controller cores, with each model's memory paging and custom chips emulated. Disk and microdrive interfaces, second processors, sound boards, RAM packs and other add-ons are fitted from the Peripherals pane.
 - **Firmware:** machines boot their own ROMs, which can be replaced with your own.
-- **Input:** keyboard mapping and on-screen keyboards, two-player joysticks, gamepads and touch D-pads, and mice on the machines that had them.
+- **Input:** keyboard mapping and on-screen keyboards, two-player joysticks, gamepads and touch D-pads, and mice, light guns and light pens on machines that had them.
 - **Display:** a WebGL2 CRT renderer that models signal, beam, mask, phosphor and glass in linear light, with period monitor, television, LCD and plasma presets, RGB to aerial connections with PAL or NTSC artifacts, and shareable custom presets. Integer scaling or the xBR, ScaleFX/MMPX, Depixelize and Contour (Spectrum) upscalers. Canvas fallback.
 - **Sound:** AudioWorklet output, a volume for each sound device, AY stereo placement, a graphic equalizer, a spectrum analyzer, and a view of the notes being played.
 - **Tools:** a debugger with breakpoints and stepping on every machine, plus memory, paging, BASIC and tracing views, and screen text you can select and copy. See the [developer tools](docs/developer-tools.md).
 - **Saving:** standard snapshots on the Spectrum (`.szx`, `.z80`) and CPC (`.sna`), and zx84's own save states elsewhere. Machines resume where they left off after a refresh. The Acorn System and Vectrex have no save states yet. Screenshots, RAM and what software saves to tape can be downloaded too.
-- **Library:** searchable software libraries for the Spectrum, ZX80/ZX81, Vectrex and TI-99/4A.
+- **Library:** searchable software libraries for the Spectrum, ZX80/ZX81, Vectrex, Memotech MTX and TI-99/4A.
 
 Settings, pane layout, custom ROMs and fonts, and supported media are kept in browser storage.
 
@@ -159,6 +160,13 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - **Simon Owen**, for SimCoupe and for his many years of work on SAM Coupé emulation, documentation and tools.
 - The **World of SAM** contributors, for their archive of ROMs, software and documents.
+
+### Sega
+
+- **Charles MacDonald**, whose notes from measuring a real SC-3000H are the main source for the machine.
+- **Marc Le Dourain**, for documenting the SC-3000 and the SF-7000 disk station.
+- The authors of MAME's SG-1000 driver and software lists, which show what is on each cartridge board.
+- The **SMS Power** community, for its SG-1000 and SC-3000 research.
 
 ### Sharp
 

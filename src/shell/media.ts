@@ -196,6 +196,9 @@ export interface LoadOptions {
   /** Load and drop request a boot when the mounted device supports it.
    *  Drive inserts only swap media. The library handles its own boot. */
   autoBoot?: boolean;
+  /** Take the user's cartridge out for a disk that can only boot without it. For
+   *  the library, where picking a disk is asking to run it. */
+  swapCartridge?: boolean;
   /** The file was already re-dispatched once after its drive was set to the
    *  model it needs (MountResult.needsDriveModel); not to be tried again. */
   driveFitted?: boolean;
@@ -279,7 +282,9 @@ async function reflectMount(
     u.setName(filename);
     showSide(m, u);
     const hint = m.descriptor.ui.builtinDriveHints?.[unit];
-    const boots = unit === 0 && options.autoBoot && result.bootOnOpen && m.armBootTrap !== undefined;
+    const swaps = options.swapCartridge === true && result.bootsWithDefaultCartridge === true;
+    const boots = unit === 0 && options.autoBoot && (result.bootOnOpen || swaps) && m.armBootTrap !== undefined;
+    if (boots && swaps) ejectCartridge();
     // A default cartridge still on its way is what the disk boots from.
     const canBoot = boots && (!m.services.roms.bootCartridge || await applyBootCartridge());
     if (machine !== m) return;
@@ -1086,6 +1091,16 @@ export function updateMousePosition(dx: number, dy: number, mode: MouseMode): vo
 
 export function setMouseButton(button: number, pressed: boolean, mode: MouseMode): void {
   machine?.services.input.mice?.button(button, pressed, mode);
+}
+
+/** Point the light gun or pen at a place on the picture shown (fractions from its top
+ *  left), or away from the screen. */
+export function aimLightSensor(point: { x: number; y: number } | null): void {
+  machine?.services.input.lightSensor?.aim(point);
+}
+
+export function setLightSensorTrigger(pulled: boolean): void {
+  machine?.services.input.lightSensor?.trigger(pulled);
 }
 
 // ── Per-kind tape stash (family-independent decks) ─────────────────────────

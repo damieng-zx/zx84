@@ -25,6 +25,7 @@ export function createPentagon(model: 'pentagon128' | 'pentagon512' | 'pentagon1
     // Unattached ports read 0xFF on the Pentagon; there is no ULA bus snoop.
     hasFloatingBus: false,
     hasGateArrayFloatingBus: false,
+    readsAyAtBFFD: false,
 
     isContended(_addr: number, _bank: number): boolean { return false; },
 

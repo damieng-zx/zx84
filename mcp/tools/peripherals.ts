@@ -1,11 +1,15 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import type { Spectrum } from '../../src/machines/spectrum/spectrum.ts';
+import { lightSensorWiring } from '../../src/machines/spectrum/peripherals/light-sensor.ts';
 import { variantForModel, variantLabel } from '../../src/machines/spectrum/peripherals/multiface.ts';
 import { isPlusDCapable, isBetaDiskCapable, isUspeechCapable } from '../../src/models.ts';
 import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { state, initMachine } from '../state.ts';
-import { activeCbm64, activeCbmDriveHost, activeColecovision, activeElectron, activeMsx, activeMtx, activeSpectrum } from '../concrete.ts';
+import { activeAtari, activeCbm64, activeCbmDriveHost, activeColecovision, activeCpc, activeElectron, activeMsx, activeMtx, activeSg1000, activeSpectrum, activeVectrex } from '../concrete.ts';
 import { text } from '../format.ts';
+import { SF7000_ROM } from '../../src/machines/sg1000/add-ons.ts';
+import { isSc3000 } from '../../src/machines/sg1000/models.ts';
 import { CBM_DRIVE_MODELS, CBM_DRIVE_ROM_SOURCES } from '../../src/machines/shared/cbm/drive/drive-unit.ts';
 import { fetchRomSource, fetchMFRom, fetchVTXRom, fetchPlusDRom, fetchPlusDSystemFile, fetchBetaDiskRom, fetchMsxDiskRom, fetchUspeechRom, fetchSp0256Rom } from '../rom-fetch.ts';
 
@@ -63,6 +67,132 @@ export function register(server: McpServer): void {
         `pagedIn=${mf.pagedIn}  [0x66]=${h8(spec.memory.readByte(0x66))}  [0x67]=${h8(spec.memory.readByte(0x67))}  [0x68..6A]=${h8(spec.memory.readByte(0x68))}${h8(spec.memory.readByte(0x69))}${h8(spec.memory.readByte(0x6A))}\n` +
         `SP=${h16(spec.cpu.sp)}  IFF1=${spec.cpu.iff1}  IFF2=${spec.cpu.iff2}`
       );
+    },
+  );
+
+  server.registerTool(
+    'lightgun',
+    {
+      description: 'Plug in and use a light gun on a Spectrum (not the Timex models), CPC, MSX or Atari 8-bit. "fit" plugs one in. On the CPC and MSX: gunstick. On the Atari: xg1 (light gun) or cx75 (light pen). On a Spectrum: magnum-aux (128K AUX socket, AY register 14), magnum-ear (tape socket, port 0xFE bit 6), defender (joystick port 0x1F), gunstick-sinclair (port 0xEFFE), gunstick-kempston (port 0x1F) or none; do it before the software looks for the gun. "aim" points it at a pixel of the 256x192 display on a Spectrum, or of the whole picture (as the screenshot tool shows it) on the others, or away from the screen when x and y are left out. "shoot" aims (when x and y are given), pulls the trigger for N frames, lets go and runs a few frames more. "status" shows the gun and what each port would read now. The gun stays until the machine is rebuilt.',
+      inputSchema: {
+        action: z.enum(['fit', 'aim', 'shoot', 'status']).describe('Action to perform'),
+        gun: z.enum(['magnum-aux', 'magnum-ear', 'defender', 'gunstick-sinclair', 'gunstick-kempston', 'gunstick', 'xg1', 'cx75', 'none']).optional().describe('Gun to plug in (fit)'),
+        x: z.number().optional().describe('Column to aim at. Spectrum: 0-255, or -48 to 303 with the border'),
+        y: z.number().optional().describe('Line to aim at. Spectrum: 0-191, or -48 to 239 with the border'),
+        frames: z.number().int().positive().max(500).default(10).describe('Frames to hold the trigger (shoot)'),
+      },
+    },
+    async ({ action, gun, x, y, frames }) => {
+      const spec = activeSpectrum();
+      if (!spec) return joystickPortGun(action, gun, x, y, frames);
+      const g = spec.lightSensor;
+      if (action === 'fit') {
+        if (gun === undefined) return text('Say which gun to plug in: magnum-aux, magnum-ear, defender, gunstick-sinclair, gunstick-kempston or none.');
+        const wiring = lightSensorWiring(gun, spec.model);
+        if (gun !== 'none' && wiring === null) return text(`The ${spec.model} has nowhere to plug in ${gun}.`);
+        g.wiring = wiring;
+      } else if (action !== 'status') {
+        if (action === 'shoot' && g.wiring === null) return text('No light gun plugged in. Use action=fit first.');
+        if (action === 'aim' || (x !== undefined && y !== undefined)) aimSpectrumSensor(spec, x, y);
+        if (action === 'shoot') {
+          g.setTrigger(true);
+          for (let i = 0; i < frames; i++) spec.tick();
+          g.setTrigger(false);
+          for (let i = 0; i < 10; i++) spec.tick();
+        }
+      }
+      const light = spec.sensorSeesLight();
+      return text(
+        `Light gun: ${g.wiring ?? 'none'}  aim=${spectrumAim(spec)}  trigger=${g.triggerPulled ? 'pulled' : 'released'}  light=${light ? 'yes' : 'no'}\n` +
+        `Pins now: aux=${h8(g.auxPins(light))}  ear=${g.earLevel(light)}  kempston=${h8(g.kempstonByte(light))}  sinclair=${h8(0xFF & ~g.sinclairBits(light))}`
+      );
+    },
+  );
+
+  /** The `lightgun` tool on a machine whose gun has a joystick plug. */
+  function joystickPortGun(action: string, gun: string | undefined, x: number | undefined, y: number | undefined, frames: number) {
+    const machine = activeCpc() ?? activeMsx() ?? activeAtari();
+    const types = machine?.descriptor.ui.lightSensorTypes?.map(t => t.id) ?? [];
+    if (!machine || types.length === 0) return text('No light gun or pen fits this machine.');
+    if (action === 'fit') {
+      if (gun === undefined || (gun !== 'none' && !types.includes(gun))) return text(`Say what to plug in: ${types.join(', ')} or none.`);
+      if ('lightGun' in machine) machine.lightGun.fit(gun);
+      else machine.gunstick.fitted = gun !== 'none';
+    }
+    const sensor = 'lightGun' in machine ? machine.lightGun : machine.gunstick;
+    const { frameWidth: w, frameHeight: h } = machine;
+    if (action === 'aim' || (action === 'shoot' && x !== undefined && y !== undefined)) {
+      sensor.aim(x === undefined || y === undefined ? null : { x: (x + 0.5) / w, y: (y + 0.5) / h });
+    }
+    if (action === 'shoot') {
+      if (!sensor.fitted) return text('No light gun plugged in. Use action=fit first.');
+      sensor.setTrigger(true);
+      for (let i = 0; i < frames; i++) machine.tick();
+      sensor.setTrigger(false);
+      for (let i = 0; i < 10; i++) machine.tick();
+    }
+    const at = sensor.onScreen ? `(${Math.floor(sensor.aimX * w)}, ${Math.floor(sensor.aimY * h)}) of ${w}x${h}` : 'away from the screen';
+    const beam = 'lightGun' in machine ? `  PENH=${h8(machine.antic.penH)}  PENV=${h8(machine.antic.penV)}` : '';
+    return text(`Light gun: ${sensor.fitted ? 'plugged in' : 'none'}  aim=${at}  trigger=${sensor.triggerPulled ? 'pulled' : 'released'}${beam}`);
+  }
+
+  /** Point the Spectrum's gun or pen at a display pixel, or away from the screen. */
+  function aimSpectrumSensor(spec: Spectrum, x: number | undefined, y: number | undefined): void {
+    const { ula } = spec;
+    spec.lightSensor.aim(x === undefined || y === undefined ? null : {
+      x: (ula.borderLeft + x + 0.5) / ula.logicalWidth,
+      y: (ula.borderTop + y + 0.5) / ula.screenHeight,
+    });
+  }
+
+  /** Where the Spectrum's gun or pen points, in display pixels. */
+  function spectrumAim({ lightSensor: g, ula }: Spectrum): string {
+    return g.onScreen
+      ? `(${Math.floor(g.aimX * ula.logicalWidth) - ula.borderLeft}, ${Math.floor(g.aimY * ula.screenHeight) - ula.borderTop})`
+      : 'away from the screen';
+  }
+
+  server.registerTool(
+    'lightpen',
+    {
+      description: 'Plug in and aim a light pen: the Vectrex\'s, or either dk\'tronics pen on a Spectrum (not the Timex models). "fit" plugs it in. On the Vectrex give port: 2 for Art Master, Animaction, Melody Master and Mail Plane, 1 for Engine Analyzer, 0 to unplug it. On the Spectrum give pen: expansion (port 0x3F bit 0, software v4.0/v4.1), ear (tape socket, port 0xFE bit 6, MK2/3 software) or none. "aim" holds it to a pixel (of the 640x800 screen on the Vectrex, of the 256x192 display on the Spectrum), or takes it away when x and y are left out. It has no switch: software sees it whenever the beam draws under it, and picks with a key or button. "status" shows where it is and what it reports.',
+      inputSchema: {
+        action: z.enum(['fit', 'aim', 'status']).describe('Action to perform'),
+        port: z.number().int().min(0).max(2).optional().describe('Vectrex controller port (fit): 1, 2, or 0 to unplug'),
+        pen: z.enum(['expansion', 'ear', 'none']).optional().describe('Spectrum pen to plug in (fit)'),
+        x: z.number().min(-48).max(639).optional().describe('Screen column to aim at'),
+        y: z.number().min(-48).max(799).optional().describe('Screen row to aim at, from the top'),
+      },
+    },
+    async ({ action, port, pen: spectrumPen, x, y }) => {
+      const spec = activeSpectrum();
+      if (spec) {
+        const g = spec.lightSensor;
+        if (action === 'fit') {
+          if (spectrumPen === undefined) return text('Say which pen to plug in: expansion, ear or none.');
+          const wiring = lightSensorWiring({ expansion: 'dktronics-port', ear: 'dktronics-ear', none: 'none' }[spectrumPen], spec.model);
+          if (spectrumPen !== 'none' && wiring === null) return text(`The ${spec.model} has nowhere to plug in a light pen.`);
+          g.wiring = wiring;
+        } else if (action === 'aim') {
+          aimSpectrumSensor(spec, x, y);
+        }
+        const light = spec.sensorSeesLight();
+        return text(`Light pen: ${g.wiring ?? 'none'}  aim=${spectrumAim(spec)}  sees light=${light ? 'yes' : 'no'}`);
+      }
+      const m = activeVectrex();
+      if (!m) return text('The light pens are Vectrex and Spectrum accessories — not available on this machine.');
+      if (action === 'fit') {
+        if (port === undefined) return text('Say which port: 1, 2, or 0 to unplug it.');
+        m.plugLightPen(port === 0 ? null : port === 1 ? 0 : 1);
+      } else if (action === 'aim') {
+        const here = x !== undefined && y !== undefined;
+        m.services.input.lightSensor.aim(here ? { x: (x + 0.5) / m.frameWidth, y: (y + 0.5) / m.frameHeight } : null);
+      }
+      const pen = m.lightPen;
+      const at = pen.onScreen
+        ? `(${Math.floor((pen.x + 1) * m.frameWidth / 2)}, ${Math.floor(m.frameHeight / 2 - pen.y * m.frameWidth / 2)})`
+        : 'away from the screen';
+      return text(`Light pen: ${pen.port === null ? 'not plugged in' : `port ${pen.port + 1}`}  aim=${at}  sees light=${pen.low ? 'yes' : 'no'}  button lines=${h8(m.psg.buttonLines)}`);
     },
   );
 
@@ -338,6 +468,37 @@ export function register(server: McpServer): void {
       if (!c64) return text('The SID model is a Commodore 64 and 128 option.');
       if (model) c64.sid.setModel(model);
       return text(`C64 SID: MOS ${c64.sid.model}`);
+    },
+  );
+
+  server.registerTool(
+    'sf7000',
+    {
+      description: 'Fit, remove, or inspect the SF-7000 on a Sega SC-3000: a 3" disk drive (uPD765A) and 64K of RAM in the cartridge slot, in place of the BASIC cartridge. Fitting it loads its start-up ROM and resets the machine, which then starts from the disk; mount one with the load tool.',
+      inputSchema: {
+        action: z.enum(['on', 'off', 'status']).describe('Action to perform'),
+      },
+    },
+    async ({ action }) => {
+      const m = activeSg1000();
+      if (!m || !isSc3000(m.model)) return text('The SF-7000 is an SC-3000 peripheral.');
+      const unit = m.sf7000;
+      if (action === 'status') {
+        return text(`SF-7000: ${unit.fitted ? 'ON' : 'OFF'}` + (unit.fitted
+          ? `  0000-3FFF=${unit.romPaged ? 'ROM' : 'RAM'} motor=${unit.motorOn}  A: ${unit.fdc.getDiskImage(0) ? 'disk' : 'empty'}  fdc track=${unit.fdc.getUnitTrack(0)}`
+          : ''));
+      }
+      if (action === 'on' && !unit.rom) {
+        try {
+          unit.loadRom(await fetchRomSource(SF7000_ROM));
+        } catch (err) {
+          return text(`Failed to load the SF-7000 ROM: ${err}`);
+        }
+      }
+      m.setSf7000(action === 'on');
+      if (action === 'off') m.loadROM(state.romData);   // BASIC goes back in the slot
+      m.reset();
+      return text(`SF-7000 ${action === 'on' ? 'fitted' : 'removed'}. Machine reset.`);
     },
   );
 

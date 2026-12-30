@@ -140,7 +140,9 @@ export class Audio {
    */
   async init(): Promise<void> {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') await this.ctx.resume();
+      // Not awaited: until the first click or key press the browser leaves this
+      // pending, and the machine runs without sound meanwhile.
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       return;
     }
 

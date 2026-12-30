@@ -16,6 +16,7 @@ export const spectrum48K: MachineVariant = Object.freeze({
   hasIOContention: true,
   hasFloatingBus: true,
   hasGateArrayFloatingBus: false,
+  readsAyAtBFFD: false,
 
   isContended(addr: number, _currentBank: number): boolean {
     // 48K: only 0x4000-0x7FFF is contended (no banking)

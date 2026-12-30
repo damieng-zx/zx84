@@ -37,7 +37,7 @@ import { MemoryPane } from '@/ui/panes/MemoryPane.tsx';
 import { PeripheralsPane } from '@/ui/panes/PeripheralsPane.tsx';
 
 import { machineUi } from '@/ui/machine-ui.ts';
-import { machineKind } from '@/state/machine-caps.ts';
+import { machineCaps, machineKind } from '@/state/machine-caps.ts';
 import { isPaneUserHidden } from '@/ui/panes.ts';
 import { createPaneColumn } from '@/ui/pane-column.ts';
 import { needsGamepadPolling, scale } from '@/store/settings.ts';
@@ -215,8 +215,10 @@ export function App() {
       <div id="main" {...paneDropZone('center', () => centerPanesRef)}>
         <Screen />
         <StatusBar />
-        {/* The active machine supplies its own on-screen keyboard. */}
-        <Show when={!isPaneUserHidden('keyboard-panel') && machineUi(machineKind()).Keyboard} keyed>
+        {/* The active machine supplies its own on-screen keyboard. A console in a
+            computer's family (the SG-1000) hides it. */}
+        <Show when={!isPaneUserHidden('keyboard-panel') && !machineCaps().hiddenPanes.includes('keyboard-panel')
+          && machineUi(machineKind()).Keyboard} keyed>
           {(Keyboard) => <Keyboard />}
         </Show>
         <div id="center-panes" ref={centerPanesRef}>

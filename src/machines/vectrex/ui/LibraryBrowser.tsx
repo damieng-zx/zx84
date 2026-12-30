@@ -2,14 +2,14 @@ import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 import { parseLibraryQuery } from '@/library/catalog.ts';
+import { downloadLibraryFile, fetchLibrary } from '@/library/library-source.ts';
 import {
-  describeVectrexDump, fetchVectrexCatalog, matchesVectrexGame, resolveVectrexGame, vectrexCartFileName, vectrexFileUrl,
-  vectrexOrigin, type RawVectrexCatalog, type VectrexFilters, type VectrexGame, type VectrexGameFile,
-  type VectrexOrigin,
-} from '@/library/vectrex-catalog.ts';
+  describeVectrexDump, matchesVectrexGame, vectrexCartFileName, vectrexOrigin, VECTREX_IMAGE_EXTENSIONS,
+  type VectrexFile, type VectrexFilters, type VectrexLibrary, type VectrexOrigin, type VectrexTitle,
+} from '@/library/vectrex-library.ts';
 import { loadFile } from '@/shell/media.ts';
 
-/** Categories in menu order; any the catalogue adds later follow, sorted. */
+/** Categories in menu order; any the library adds later follow, sorted. */
 const CATEGORY_ORDER = ['Games', 'Compilations', 'Applications', 'Demos - Various', 'Demos - Music', 'Demos - Slideshows'];
 
 const ORIGINS: { value: VectrexOrigin; label: string }[] = [
@@ -29,9 +29,9 @@ const HARDWARE_LABELS: Record<string, string> = {
   '3d-imager': '3D Imager',
 };
 
-/** Neither accessory is emulated yet: say so beside the title. */
+/** What a title needs beside a controller, shown with it. */
 const HARDWARE_NOTES: Record<string, string> = {
-  lightpen: 'Made for the light pen, which is not emulated yet.',
+  lightpen: 'Made for the light pen: plug it in from the Peripherals pane.',
   spinner: 'Tagged for the spinner controller, which is not emulated yet.',
   '3d-imager': 'Made for the 3D Imager, which is not emulated yet.',
 };
@@ -40,12 +40,12 @@ function categoryLabel(category: string): string {
   return category.replace(/^Demos - /, 'Demos: ');
 }
 
-function Detail(props: { game: VectrexGame; loading: VectrexGameFile | null; onPlay: (file: VectrexGameFile) => void }) {
+function Detail(props: { game: VectrexTitle; loading: VectrexFile | null; onPlay: (file: VectrexFile) => void }) {
   const byline = () => [props.game.publishers.join(', ') || 'Unknown publisher', props.game.year ?? ''].filter(Boolean).join(', ');
   const facts = () => [
     categoryLabel(props.game.category),
     vectrexOrigin(props.game) === 'homebrew' ? 'Homebrew' : '',
-    props.game.devStatus,
+    props.game.status,
   ].filter(Boolean).join(' · ');
   return (
     <div class="library-detail">
@@ -53,7 +53,7 @@ function Detail(props: { game: VectrexGame; loading: VectrexGameFile | null; onP
         <span class="library-detail-pubname">{byline()}</span>
         <span class="library-detail-genre">{facts()}</span>
       </div>
-      <For each={props.game.hardware.filter(tag => HARDWARE_NOTES[tag])}>
+      <For each={(props.game.hardware ?? []).filter(tag => HARDWARE_NOTES[tag])}>
         {tag => <div class="library-detail-note">{HARDWARE_NOTES[tag]}</div>}
       </For>
       <Show when={props.game.files.length > 1}>
@@ -76,11 +76,11 @@ function Detail(props: { game: VectrexGame; loading: VectrexGameFile | null; onP
 }
 
 export function VectrexLibraryBrowser() {
-  const [catalog, setCatalog] = createSignal<RawVectrexCatalog | null>(null);
+  const [library, setLibrary] = createSignal<VectrexLibrary | null>(null);
   const [query, setQuery] = createSignal('');
   const [error, setError] = createSignal('');
-  const [selected, setSelected] = createSignal<VectrexGame | null>(null);
-  const [loading, setLoading] = createSignal<VectrexGameFile | null>(null);
+  const [selected, setSelected] = createSignal<VectrexTitle | null>(null);
+  const [loading, setLoading] = createSignal<VectrexFile | null>(null);
   const [mounted, setMounted] = createSignal<string>('');
   const [categories, setCategories] = createSignal<Set<string>>(new Set());
   const [origins, setOrigins] = createSignal<Set<VectrexOrigin>>(new Set());
@@ -88,14 +88,11 @@ export function VectrexLibraryBrowser() {
   const [hardware, setHardware] = createSignal<Set<string>>(new Set());
 
   onMount(async () => {
-    try { setCatalog(await fetchVectrexCatalog()); }
-    catch { setError('Could not load the Vectrex software catalogue.'); }
+    try { setLibrary(await fetchLibrary<VectrexLibrary>('vectrex')); }
+    catch { setError('Could not load the Vectrex software library.'); }
   });
 
-  const games = createMemo(() => {
-    const value = catalog();
-    return value ? value.games.map(raw => resolveVectrexGame(raw, value)) : [];
-  });
+  const games = () => library()?.titles ?? [];
 
   const categoryList = createMemo(() => {
     const present = new Set(games().map(game => game.category));
@@ -105,7 +102,7 @@ export function VectrexLibraryBrowser() {
   });
 
   const hardwareList = createMemo(() => {
-    const tags = new Set(games().flatMap(game => game.hardware));
+    const tags = new Set(games().flatMap(game => game.hardware ?? []));
     return ['controller', ...[...tags].sort()];
   });
 
@@ -156,22 +153,22 @@ export function VectrexLibraryBrowser() {
     else if (facet === 'hardware') toggle(hardware, setHardware, value);
   }
 
-  async function play(game: VectrexGame, file: VectrexGameFile = game.files[0]): Promise<void> {
-    if (loading() || !file) return;
+  async function play(game: VectrexTitle, file: VectrexFile = game.files[0]): Promise<void> {
+    const sources = library()?.sources;
+    if (loading() || !file || !sources) return;
     setLoading(file);
     setError('');
     try {
-      const response = await fetch(vectrexFileUrl(file));
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      await loadFile(new Uint8Array(await response.arrayBuffer()), vectrexCartFileName(game, file));
-      setMounted(file.link);
+      const image = await downloadLibraryFile(file, sources, VECTREX_IMAGE_EXTENSIONS);
+      await loadFile(image, vectrexCartFileName(game, file));
+      setMounted(file.crc32);
     } catch {
       setError(`Could not download "${game.title}".`);
     } finally { setLoading(null); }
   }
 
-  const isMounted = (game: VectrexGame) => game.files.some(file => file.link === mounted());
-  const isLoading = (game: VectrexGame) => game.files.some(file => file === loading());
+  const isMounted = (game: VectrexTitle) => game.files.some(file => file.crc32 === mounted());
+  const isLoading = (game: VectrexTitle) => game.files.some(file => file === loading());
 
   return (
     <div class="library-browser">
@@ -180,14 +177,14 @@ export function VectrexLibraryBrowser() {
           <input class="library-search-input" type="search" placeholder="Search Vectrex software…" value={query()} onInput={event => setQuery(event.currentTarget.value)} />
           <Show when={query()}><button class="library-search-clear" onClick={() => setQuery('')} aria-label="Clear search">×</button></Show>
         </div>
-        <Show when={catalog()}>
+        <Show when={library()}>
           <div class="library-search-menu" classList={{ active: filterCount() > 0 }}>
             <DropDownMenuButton size="sm" icon={<HiOutlineFunnel />} title="Filter software" items={filterItems()} onSelect={toggleFilter} />
           </div>
         </Show>
       </div>
       <Show when={error()}><div class="library-status library-error">{error()}</div></Show>
-      <Show when={catalog()} fallback={<Show when={!error()}><div class="library-status">Loading the catalogue…</div></Show>}>
+      <Show when={library()} fallback={<Show when={!error()}><div class="library-status">Loading the library…</div></Show>}>
         <div class="library-status">{filtered().length === games().length ? `${games().length} titles` : `${filtered().length} of ${games().length} titles`}</div>
         <div class="library-list">
           <For each={filtered()} fallback={<div class="library-status">No matches.</div>}>

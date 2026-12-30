@@ -59,10 +59,12 @@ export const NEVER = 0x7fffffff;
  * 8, so x = 8 + 2 * (clock - 48).
  *
  * ANTIC's CHBASE (which the manual says takes effect two cycles after the
- * write) and CHACTL are used when a glyph row is fetched, about two cycles
- * before the glyph is shifted out, so they are cut eight clocks after the
- * write; the renderer then moves the cut to a character boundary. HSCROL is
- * sampled once as the line starts and never cuts a line.
+ * write) and CHACTL are used when a glyph row is fetched. At the normal width
+ * the first of those fetches is on cycle 21 and its glyph is at the playfield's
+ * left edge, clock 48; so the one on cycle F shows at clock 2F + 6, and the
+ * first to see a write on cycle N is F = N + 2: ten clocks after 2N. The
+ * renderer then moves the cut to a character boundary. HSCROL is sampled once
+ * as the line starts and never cuts a line.
  */
 export function writeCutX(reg: number, cycle: number): number {
   let clock: number;
@@ -72,7 +74,7 @@ export function writeCutX(reg: number, cycle: number): number {
   else if (reg === REG_PRIOR) clock = 2 * cycle;
   else if (reg === REG_PRIOR_MODE) clock = 2 * cycle + 2;
   else if (reg <= 0x1d || reg === REG_HITCLR) clock = 2 * cycle + 1; // VDELAY, GRACTL, HITCLR
-  else if (reg === REG_CHACTL || reg === REG_CHBASE) clock = 2 * cycle + 8;
+  else if (reg === REG_CHACTL || reg === REG_CHBASE) clock = 2 * cycle + 10;
   else return NEVER;
   return ATARI_BORDER_LEFT + (clock - ATARI_PLAYFIELD_LEFT_CLOCK) * 2;
 }

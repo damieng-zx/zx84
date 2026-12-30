@@ -48,7 +48,7 @@ export class Gtia {
   prior = 0;
   /** VDELAY: one bit per player. */
   vdelay = 0;
-  /** GRACTL: bit 0 = missile DMA, bit 1 = player DMA. */
+  /** GRACTL: bit 0 = missile DMA, bit 1 = player DMA, bit 2 = latch the triggers. */
   gractl = 0;
 
   readonly hposp = new Uint8Array(4);
@@ -60,6 +60,9 @@ export class Gtia {
 
   /** Joystick triggers, active low: 1 = released, 0 = pressed. */
   readonly trig = new Uint8Array([1, 1, 1, 1]);
+  /** 0 for a trigger that has been low since GRACTL bit 2 was set: it then reads 0
+   *  until that bit is cleared. All 1 while the bit is clear. */
+  private readonly trigLatch = new Uint8Array([1, 1, 1, 1]);
   /** Console switches, active low (bit 0 START, 1 SELECT, 2 OPTION). */
   consol = 0x07;
   /** Internal speaker state, set by CONSOL bit 3 on a write. The OS parks
@@ -91,6 +94,7 @@ export class Gtia {
     this.grafp.fill(0);
     this.grafm = 0;
     this.trig.fill(1);
+    this.trigLatch.fill(1);
     // CONSOL's inputs are the physical console keys, which a reset does not
     // release: an XL is booted without BASIC by holding OPTION through it.
     this.speaker = false;
@@ -116,6 +120,7 @@ export class Gtia {
     r.rawInto(this.hposp); r.rawInto(this.hposm); r.rawInto(this.sizep); this.sizem = r.u8();
     r.rawInto(this.grafp); this.grafm = r.u8();
     r.rawInto(this.trig); this.consol = r.u8(); this.consolWrite = r.u8();
+    this.writeGractl(this.gractl); // the latches are not in the file
     this.speaker = r.bool();
     r.rawInto(this.hits);
     this.speakerToggles = 0;
@@ -126,7 +131,7 @@ export class Gtia {
     if (a < 0x10) return this.hits[a];
     // TRIG0-3: only bit 0 is driven (1 = released); bits 1-7 read 0. The XL
     // OS compares TRIG3 as a whole byte with its GINTLK copy every VBI.
-    if (a < 0x14) return this.trig[a - 0x10];
+    if (a < 0x14) return this.trig[a - 0x10] & this.trigLatch[a - 0x10];
     if (a === 0x14) return this.pal ? 0x01 : 0x0F;
     // CONSOL reads 0000 SPK OPT SEL STA. A line written as 1 is grounded and
     // reads 0; the OS writes $08, so with no key down it reads $07. Games
@@ -156,7 +161,7 @@ export class Gtia {
       case 0x1A: this.colbk = v & this.colorMask; break;
       case 0x1B: this.prior = v; break;
       case 0x1C: this.vdelay = v; break;
-      case 0x1D: this.gractl = v; break;
+      case 0x1D: this.writeGractl(v); break;
       case 0x1E: this.hits.fill(0); break;
       case 0x1F: {
         this.consolWrite = v & 0x0F;
@@ -201,6 +206,19 @@ export class Gtia {
   setTrigger(index: number, pressed: boolean): void {
     if (index < 0 || index > 3) return;
     this.trig[index] = pressed ? 0 : 1;
+    if (pressed) this.pulseTrigger(index);
+  }
+
+  /** The line went low, if only for a moment, as a light gun's or pen's does when
+   *  the beam passes it: far too short for a program to catch without the latch. */
+  pulseTrigger(index: number): void {
+    if ((this.gractl & 0x04) !== 0) this.trigLatch[index] = 0;
+  }
+
+  private writeGractl(v: number): void {
+    this.gractl = v;
+    if ((v & 0x04) === 0) this.trigLatch.fill(1);
+    else for (let i = 0; i < 4; i++) this.trigLatch[i] &= this.trig[i];
   }
 
   get gtiaMode(): 0 | 9 | 10 | 11 {

@@ -4,7 +4,32 @@
  * fitting one writes. `peripherals.ts` applies them.
  */
 
-import type { PeripheralInfo } from '@/machines/machine.ts';
+import type { LightSensorTypeInfo, PeripheralChoice, PeripheralInfo } from '@/machines/machine.ts';
+
+/**
+ * The light guns and pens a machine takes, as the one row the Peripherals pane
+ * lists them by: only one can be plugged in at a time. None for a machine that
+ * takes none.
+ */
+export function lightSensorAddOns(types: readonly LightSensorTypeInfo[] = []): PeripheralInfo[] {
+  if (types.length === 0) return [];
+  const has = (kind: LightSensorTypeInfo['kind']) => types.some(t => t.kind === kind);
+  return [{
+    id: 'light-sensor', category: 'input', setting: 'light-sensor', fit: 'live',
+    label: has('gun') && has('pen') ? 'Light gun / pen' : has('gun') ? 'Light gun' : 'Light pen',
+    title: 'Aimed by pointing at the screen. Plug it in before the software starts.',
+    choices: [
+      { value: 'none', label: 'None' },
+      ...types.map(t => ({ value: t.id, label: t.label, title: `${t.title} ${t.hint}` })),
+    ],
+  }];
+}
+
+/** The choice a setting's value stands for: the first (nothing fitted) when it
+ *  names one that this model does not offer. */
+export function chosen(info: PeripheralInfo, value: unknown): PeripheralChoice | undefined {
+  return info.choices?.find(c => c.value === String(value)) ?? info.choices?.[0];
+}
 
 /** A setting value that fits or removes a peripheral. */
 export type PeripheralValue = boolean | string;

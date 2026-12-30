@@ -29,7 +29,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100' | 'pet' | 'atari2600' | 'apple3' | 'videopac' | 'osborne' | 'mz80' | 'colecovision' | 'ti99';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100' | 'pet' | 'atari2600' | 'apple3' | 'videopac' | 'osborne' | 'mz80' | 'colecovision' | 'ti99' | 'sg1000';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -516,6 +516,21 @@ export interface MouseTypeInfo {
   readonly label: string;
 }
 
+/** One light gun or light pen a machine can take — see
+ *  `MachineUiCapabilities.lightSensorTypes`. */
+export interface LightSensorTypeInfo {
+  /** The `light-sensor` setting value that plugs it in. */
+  readonly id: string;
+  /** A gun keeps its aim while a finger lifts, as the shot is still being taken;
+   *  a pen leaves the screen with the finger. */
+  readonly kind: 'gun' | 'pen';
+  readonly label: string;
+  /** Which one and which socket it is (part of the tooltip). */
+  readonly title: string;
+  /** How to use it, shown after `title`. */
+  readonly hint: string;
+}
+
 /** One joystick interface a machine offers — see
  *  `MachineUiCapabilities.joystickTypes`. */
 export interface JoystickTypeInfo {
@@ -602,8 +617,10 @@ export interface MachineUiCapabilities {
    * A key is a boolean setting (on = fitted), or an object naming the values
    * that mean "fitted" where the control is a choice rather than a switch: the
    * BBC's disc interface is `'none' | 'acorn' | '1770'`, so `'acorn'` and
-   * `'1770'` both count. A key the view does not know, or a value outside the
-   * list, means fitted — a gate that cannot be read must not hide hardware.
+   * `'1770'` both count. A switch that takes hardware away names `'false'`: the
+   * SF-7000 occupies the SC-3000's cartridge slot. A key the view does not know,
+   * or a value outside the list, means fitted — a gate that cannot be read must
+   * not hide hardware.
    */
   readonly requires?: {
     readonly builtinDisk?: CapabilityGate;
@@ -678,6 +695,11 @@ export interface MachineUiCapabilities {
    * nothing — this list and that switch are two halves of one contract.
    */
   readonly mouseTypes: readonly MouseTypeInfo[];
+  /** Light guns and pens the machine can take, listed as one row of the
+   *  Peripherals pane. Omitted or empty means none, and no row. The machine reads the one
+   *  plugged in from the `light-sensor` setting, and its
+   *  `InputService.lightSensor` takes the aim. */
+  readonly lightSensorTypes?: readonly LightSensorTypeInfo[];
   /** Cartridge slot present (MSX slot / ZX Interface 2). */
   readonly cartridge: boolean;
   /** Label for the system-ROM slot in the ROM pane. */
@@ -895,6 +917,9 @@ export interface MountResult {
   readonly target?: MediaTargetId;
   /** Allow Load and drop to reset and arm the disk boot keys for this mount. */
   readonly bootOnOpen?: boolean;
+  /** The disk would boot, but from the machine's default cartridge, and the user's
+   *  own is in the slot. Loaded with `swapCartridge`, the shell changes them over. */
+  readonly bootsWithDefaultCartridge?: boolean;
   /** The disk starts only when the machine is next reset: there is no command
    *  to type and nothing has started it. The shell adds a tip saying so. */
   readonly startsOnReset?: boolean;
@@ -1426,6 +1451,17 @@ export interface MouseInput {
   button(index: number, pressed: boolean, mode: string | null): void;
 }
 
+/** A light gun or pen, aimed with the host's pointer. Unlike a mouse it is told
+ *  where it points, not how far it moved, and it stays plugged in: software looks
+ *  for one as it starts. */
+export interface LightSensorInput {
+  /** Point it at a place on the picture shown, as fractions of its width and
+   *  height from the top left (border included), or away from the screen (null). */
+  aim(point: { readonly x: number; readonly y: number } | null): void;
+  /** The gun's trigger. Pens without a switch ignore it. */
+  trigger(pulled: boolean): void;
+}
+
 /** Joystick delivery: direction/fire press mapped onto the machine's own
  *  joystick hardware (Kempston port, PPI matrix row, …). */
 export interface JoystickInput {
@@ -1476,6 +1512,8 @@ export interface InputService {
   readonly mouse: MouseSink | null;
   /** Mode-aware two-mouse routing, or null when the machine has no mice. */
   readonly mice?: MouseInput | null;
+  /** The light gun's or pen's aim and trigger, or null when the machine takes none. */
+  readonly lightSensor?: LightSensorInput | null;
   /** Joystick press routing, or null when the machine has no joystick. */
   readonly joystick?: JoystickInput | null;
 }

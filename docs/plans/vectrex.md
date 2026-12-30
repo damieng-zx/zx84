@@ -363,19 +363,21 @@ and C.
 ### 4.8 Software library
 
 **Built and published 2026-12-07.** There is no ZXDB for the Vectrex, so the
-catalogue is built from the TOSEC set (archive.org
+library is built from the TOSEC set (archive.org
 `GCE_Vectrex_TOSEC_2012_04_23`):
 
 - `src/library/tosec-name.ts` — a TOSEC Naming Convention parser (title,
   demo, date, publishers, copyright, dev status, dump flags, more info).
   Generic: any future TOSEC-sourced library reuses it.
-- `src/library/vectrex-catalog.ts` — `buildVectrexCatalog` (pure grouping),
-  `resolveVectrexGame`, and `fetchVectrexCatalog` (versioned, cached in
-  IndexedDB, as the ZX80/81 catalogue is).
-- `tools/build-vectrex-catalog.ts` (`pnpm run catalog:vectrex <zip>`) and
-  `pnpm run deploy:catalog:vectrex` (images first, then the catalogue).
-- Tests: `tests/library/tosec-name.test.ts`,
-  `tests/library/vectrex-catalog.test.ts`.
+- `src/library/library-source.ts` — a library as one JSON document on R2 that
+  names the sites its files come from: `fetchLibrary`, `downloadLibraryFile`.
+  Generic: other machines' libraries can use it.
+- `src/library/vectrex-library.ts` — the title format, `buildVectrexTitles`
+  (pure grouping) and the browser's search and filters.
+- `tools/build-vectrex-library.ts` (`pnpm run library:vectrex`, `--check` to
+  download every image) and `pnpm run deploy:library:vectrex`.
+- Tests: `tests/library/tosec-name.test.ts`, `library-source.test.ts`,
+  `vectrex-library.test.ts`.
 
 The rules: one entry per title/date/publisher (+ demo/dev status); dumps best
 first (clean, verified, `[a]`, overdumps, hacks); a bad dump is dropped when
@@ -384,21 +386,26 @@ without the "g GCE" header the BIOS checks is not a cart (the system ROM, the
 Karrsoft fast-boot BIOS, `ZZZ-UNK` unknowns, a Dark Tower fragment); the
 Firmware folder is left out.
 
-Result: 315 images → **232 titles, 266 files**, version `31741a6ab1dc`.
-Images are content-addressed, `library/vectrex/<crc32>.bin` (immutable
-cache), so names never need escaping and a shared dump is stored once.
-Catalogue: `library/vectrex-catalog.json.gz` + `vectrex-catalog-version.json`.
+Result: 315 images → **232 titles, 266 files**, in `library/vectrex.json`.
+That document is all the app reads from zx84's own storage (since 2026-12-30);
+the images come from the sites it names. Each file carries its size,
+CRC32 and a list of `<source>:<path>` links, tried in order; the `sources`
+table gives each source's URL prefix. Today there is one, the TOSEC set on
+archive.org, which serves any file inside a zip at its own address with CORS
+headers. A download is used only when its CRC32 matches, on its own or inside
+a zip, so a link that has gone bad falls through to the next.
 
 Browser done 2026-12-09: `src/machines/vectrex/ui/LibraryBrowser.tsx`, on the
 `zx8x` pattern. It lists all 232 titles at once (no search needed), with a
 year column, and filters by category, origin (commercial, or homebrew: TOSEC
 PD/FW), status (released, or proto/beta/preview) and hardware (controller
 only, light pen, spinner). A title with several dumps opens a picker that
-spells out the TOSEC flags, and light-pen and spinner titles say the
-accessory is not emulated. Carts come from R2 only (the ZX file proxy has no
-Vectrex files) and load under a TOSEC-style name. The pure parts
+spells out the TOSEC flags, and light-pen and spinner titles say what
+they need. Carts are downloaded from the library's links and load under a
+TOSEC-style name. The pure parts
 (`matchesVectrexGame`, `vectrexCartFileName`, `describeVectrexDump`) are
-tested in `tests/library/vectrex-catalog.test.ts`. Not yet checked in a browser.
+tested in `tests/library/vectrex-library.test.ts`. Checked in a browser
+2026-12-30 (Armor Attack, downloaded from archive.org).
 
 The system ROM permission is Jay Smith's 1992 non-commercial grant. It is not
 public domain. Mine Storm is built into a real unit, so once its image is
@@ -727,7 +734,8 @@ Each phase ends with `pnpm exec tsc --noEmit`, `pnpm exec vitest run` (0 failed)
    - The browser check, which the user runs.
 9. **Deferred, each optional:**
    - a native snapshot (`.vxstate`);
-   - the light pen (beam-arrival prediction);
+   - the light pen: done 2026-12-30, without the beam-arrival prediction (see
+     `docs/machines/gce-vectrex.md`);
    - the 3D Imager (IOA6 motor and CA1 index, with per-title wheel tables);
    - overlays (a texture multiplied in the renderer's composite pass; the
      TOSEC set ships overlay scans — see §7);

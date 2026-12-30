@@ -25,6 +25,9 @@ const WANTED = new Set([
   // `languages` names the codes, which are not all ISO: numbered ones stand for
   // combinations. build-catalog reads it for the library's Language filter.
   'languages',
+  // `relations` says which programs require or support a piece of hardware, for the
+  // library's Peripheral filter.
+  'relations',
 ]);
 
 import { DatabaseSync } from 'node:sqlite';
@@ -187,7 +190,7 @@ async function convertAndLoad(entry: ZipEntry): Promise<void> {
   db.exec('COMMIT');
 
   // Sanity summary.
-  for (const t of ['entries', 'downloads', 'releases', 'publishers', 'labels', 'genretypes', 'machinetypes', 'languages']) {
+  for (const t of ['entries', 'downloads', 'releases', 'publishers', 'labels', 'genretypes', 'machinetypes', 'languages', 'relations']) {
     const row = db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number };
     console.log(`  ${t.padEnd(13)} ${row.n}`);
   }

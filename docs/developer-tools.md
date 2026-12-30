@@ -211,6 +211,7 @@ The dialects read, all with a listing and, unless noted, variables:
 | Commodore 128 | BASIC 7.0, and V2 in 64 mode |
 | Oric | Oric BASIC 1.0 and 1.1 (variables as an allocation map, without values) |
 | TI-99/4A | TI Extended BASIC |
+| SC-3000 | Sega BASIC Level II, Level III and Disk BASIC (listing only) |
 
 ## System Variables
 
@@ -312,6 +313,7 @@ The rest depend on the hardware:
 | TRS-80 | Z80 | | ✓ | | ✓ |
 | Osborne 1 | Z80 | | | | ✓ |
 | Sharp MZ-80K | Z80 | ✓ | | | ✓ |
+| Sega SG-1000, SC-3000 | Z80 | | SC-3000: listing | | ✓ |
 | ColecoVision | Z80 | | | | BIOS lettering only |
 | BBC Micro, Electron, Atom, Acorn System | 6502 | | ✓ | | ✓ |
 | Apple I, II and III | 6502 | | | | ✓ |
@@ -358,7 +360,7 @@ off.
 | `pnpm run mcp` | Start the MCP server (`pnpm run mcp --model zx128k` to pick a machine) |
 | `pnpm run mascot` | Regenerate the favicon and mascot images from `tools/build-mascot.ts` |
 | `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the Sinclair software-library catalogs from ZXDB |
-| `pnpm run catalog:vectrex <zip>`, `catalog:ti99 <zip>` | Rebuild the Vectrex and TI-99/4A catalogs from their TOSEC sets |
+| `pnpm run library:vectrex`, `library:memotech`, `library:ti99` | Rebuild the libraries that download from archive.org (the last two read the 8bitdb repository beside this one) |
 
 Run `pnpm exec tsc --noEmit`, `pnpm test` and `pnpm run depcheck` before sending a
 change; all three must pass.

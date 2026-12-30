@@ -157,6 +157,8 @@ const CONTRIBUTIONS = {
     Peripherals: () => import('@/machines/mtx/ui/add-ons.tsx').then(m => m.mtxAddOnUi),
     Keyboard: lazy(() =>
       import('@/machines/mtx/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/mtx/ui/LibraryBrowser.tsx').then(m => ({ default: m.MtxLibraryBrowser }))),
   },
   lynx: {
     Keyboard: lazy(() =>
@@ -191,6 +193,12 @@ const CONTRIBUTIONS = {
       import('@/machines/pet/ui/hardware-section.tsx').then(m => ({ default: m.PetHardwareSection }))),
     Keyboard: lazy(() =>
       import('@/machines/pet/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
+  sg1000: {
+    HardwareSection: lazy(() =>
+      import('@/machines/sg1000/ui/hardware-section.tsx').then(m => ({ default: m.Sg1000HardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/sg1000/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
   plus4: {
     Keyboard: lazy(() =>

@@ -350,11 +350,11 @@ describe('mid-line character set changes', () => {
   const HI_ON = 0x9a; // COLPF2 hue at COLPF1 luminance
 
   it('CHBASE written before the glyph fetches changes the characters from there on', () => {
-    // Write on cycle 50: effective two cycles later, and glyph data is
-    // fetched two cycles before it is shown, so from clock 2*(50+4) = 108
-    // (x 128), which is character 15's first pixel.
+    // Glyphs are fetched on cycles 21, 23 ... 99 at the normal width, and a
+    // write is effective two cycles later. Written on cycle 49 it counts from
+    // 51 = 21 + 2*15, character 15's fetch.
     const { pal, anticWrite, at, draw } = textSetup();
-    anticWrite(0x09, 0xe4, 50);
+    anticWrite(0x09, 0xe4, 49);
     draw(blankLine({ mode: 2, blank: false }));
     // Characters 0-14 use set A (bit 7 = the character's first pixel).
     expect(at(8 + 14 * 8)).toBe(pal[HI_ON]);
@@ -364,13 +364,24 @@ describe('mid-line character set changes', () => {
     expect(at(8 + 15 * 8 + 1)).toBe(pal[HI_ON]);
   });
 
-  it('a glyph is never split: the change waits for the next character boundary', () => {
+  it('a glyph is never split: a write too late for one fetch waits for the next', () => {
     const { pal, anticWrite, at, draw } = textSetup();
-    anticWrite(0x09, 0xe4, 51); // x 132, inside character 15
+    anticWrite(0x09, 0xe4, 50); // counts from 52: after character 15's fetch, before 16's
     draw(blankLine({ mode: 2, blank: false }));
     expect(at(8 + 15 * 8)).toBe(pal[HI_ON]); // character 15 still set A
     expect(at(8 + 16 * 8 + 1)).toBe(pal[HI_ON]); // character 16 is set B
     expect(at(8 + 16 * 8)).toBe(pal[0x94]);
+  });
+
+  it('a CHBASE write can change the last character up to cycle 97 and nothing after it', () => {
+    // Character 39 is fetched on cycle 99.
+    for (const [cycle, changed] of [[97, true], [98, false]] as const) {
+      const { pal, anticWrite, at, draw } = textSetup();
+      anticWrite(0x09, 0xe4, cycle);
+      draw(blankLine({ mode: 2, blank: false }));
+      expect(at(8 + 38 * 8), `character 38, cycle ${cycle}`).toBe(pal[HI_ON]);
+      expect(at(8 + 39 * 8), `character 39, cycle ${cycle}`).toBe(pal[changed ? 0x94 : HI_ON]);
+    }
   });
 
   it('a CHBASE write in the blank or after the last fetch leaves the line alone / changes all of it', () => {
@@ -507,7 +518,9 @@ describe('mid-line writes through the machine', () => {
 
   it('puts an absolute store on cycle start + 3 and an indirect-indexed one on start + 5', () => {
     for (const store of ['abs', 'indy'] as const) {
-      const { m, rows, starts } = runToggle(20, store);
+      // 48 NOPs put the store at cycle 95, past the last refresh (57): with
+      // the playfield off nothing comes between its own cycles.
+      const { m, rows, starts } = runToggle(48, store);
       try {
         const need = store === 'abs' ? 3 : 5;
         // The line a store belongs to starts on the machine's line grid.
@@ -525,7 +538,7 @@ describe('mid-line writes through the machine', () => {
   });
 
   it('a store in the horizontal blank (cycle < 23) changes the whole row', () => {
-    const { m, rows } = runToggle(3, 'abs'); // the store lands on cycle ~9
+    const { m, rows } = runToggle(8, 'abs'); // 104 + 16 + 3: cycle 9 of the next line
     try {
       const pal = m.video.paletteTable;
       const y = [...rows].filter(([r, e]) => r > 20 && r < 200 && e.value === 0x0e).map(([r]) => r)[0];
@@ -538,7 +551,7 @@ describe('mid-line writes through the machine', () => {
   });
 
   it('a store after the visible window leaves its own row alone and shows on the next', () => {
-    const { m, rows } = runToggle(48, 'abs'); // store lands past cycle 107
+    const { m, rows } = runToggle(53, 'abs'); // 10 fewer than 106 cycles in, less 9 refreshes: 105-108
     try {
       const pal = m.video.paletteTable;
       const y = [...rows].filter(([r, e]) => r > 20 && r < 200 && e.value === 0x0e).map(([r]) => r)[0];

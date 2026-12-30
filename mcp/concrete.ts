@@ -15,6 +15,7 @@ import type { CpcMachine } from '../src/machines/cpc/cpc-machine.ts';
 import type { AtariMachine } from '../src/machines/atari/atari-machine.ts';
 import type { AtariFirmware } from '../src/machines/atari/models.ts';
 import type { MsxMachine } from '../src/machines/msx/msx-machine.ts';
+import type { Sg1000Machine } from '../src/machines/sg1000/sg1000-machine.ts';
 import type { EinsteinMachine } from '../src/machines/einstein/einstein-machine.ts';
 import type { SamCoupeMachine } from '../src/machines/sam-coupe/sam-coupe.ts';
 import type { ColecovisionMachine } from '../src/machines/colecovision/colecovision-machine.ts';
@@ -24,6 +25,7 @@ import type { C128Machine } from '../src/machines/c128/c128-machine.ts';
 import type { PetMachine } from '../src/machines/pet/pet-machine.ts';
 import type { Plus4Machine } from '../src/machines/plus4/plus4-machine.ts';
 import type { ElectronMachine } from '../src/machines/electron/electron-machine.ts';
+import type { VectrexMachine } from '../src/machines/vectrex/vectrex-machine.ts';
 import type { UPD765A } from '../src/cores/upd765a.ts';
 import type { Machine } from '../src/machines/machine.ts';
 import { isZx81Class, zx8xBuiltinRamKb } from '../src/machines/zx8x/models.ts';
@@ -51,6 +53,11 @@ export function activeSpectrum(): Spectrum | null {
   return narrow<Spectrum>('spectrum');
 }
 
+/** The active machine as a VectrexMachine, or null otherwise. */
+export function activeVectrex(): VectrexMachine | null {
+  return narrow<VectrexMachine>('vectrex');
+}
+
 /** The active machine as an AtariMachine, or null. The Atari-only beam events
  *  (display list, DMA, the renderer's HSCROL decisions) are switched on here. */
 export function activeAtari(): AtariMachine | null {
@@ -65,6 +72,11 @@ export function activeCpc(): CpcMachine | null {
 /** The active machine as an MsxMachine, or null otherwise. */
 export function activeMsx(): MsxMachine | null {
   return narrow<MsxMachine>('msx');
+}
+
+/** The active machine as an SG-1000 or SC-3000, or null otherwise. */
+export function activeSg1000(): Sg1000Machine | null {
+  return narrow<Sg1000Machine>('sg1000');
 }
 
 /** The active machine as an EinsteinMachine, or null otherwise. */

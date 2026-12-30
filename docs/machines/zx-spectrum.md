@@ -84,6 +84,13 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | Cursor / Sinclair 1 / Sinclair 2 joystick | Input | all | ✅ | Keyboard-mapped (Cursor also holds Caps Shift) |
 | Kempston mouse | Input | all | ✅ | Ports FADF / FBDF / FFDF |
 | AMX mouse | Input | all | ✅ | Z80 PIO with IM2 interrupts spread across the frame |
+| Magnum Light Phaser, AUX socket | Input | 128K, +2, +2A, +3, Pentagon, Scorpion | ✅ | AY register 14: bit 5 low while the trigger is pulled, bit 4 high on light. The 128K version of the Cheetah Defender uses the same socket. Plugged in from the Peripherals pane; the pointer aims it |
+| Magnum Light Phaser, tape socket | Input | all but the Timex models | ✅ | Port FE bit 6: low while the trigger is pulled, high on light. A playing tape takes the socket |
+| Cheetah Defender, joystick port | Input | all but the Timex models | ✅ | Port 1F: bit 3 low while the trigger is pulled, bit 4 high on light, the rest 0. Takes the place of a Kempston joystick |
+| MHT Gunstick, Sinclair joystick port | Input | all but the Timex models | ✅ | Port EFFE: bit 2 low on light (joystick 1's down), bit 0 low while the trigger is pulled. No Kempston joystick answers port 1F while it is in, as three of the games would use that instead |
+| MHT Gunstick, Kempston interface | Input | all but the Timex models | ✅ | Port 1F: bit 2 high on light, bit 4 high while the trigger is pulled |
+| dk'tronics light pen, expansion port | Input | all but the Timex models | ✅ | Port 3F (any with A6 low): bit 0 low on light. For the version 4 software. No switch: a key does the picking |
+| dk'tronics light pen, EAR socket | Input | all but the Timex models | ✅ | The first model, with a knob on its box: port FE bit 6, low on light. For the MK2/3 software. A playing tape takes the socket |
 | Multiface 1 / 128 / 3 | ROM + RAM / NMI | 48K / 128K, +2 / +2A, +3 | ✅ | Variant picked by model; NMI button in the Hardware pane |
 | ZX Interface 2 | Cartridge | 16K, 48K | ✅ | 16 KB ROM cartridge replaces the internal ROM; writes ignored |
 | ZX Interface 1 + Microdrives | Storage | 48K, 128K, +2 | ◐ | Shadow ROM and up to 8 Microdrives work; RS-232 and ZX Net stubbed |
@@ -94,6 +101,29 @@ Dropping a raw ROM image picks the model by size: 16 KB → 48K, 32 KB → 128K,
 | SAA1099 sound card | Sound (six-channel stereo) | all | ✅ | The SAM Coupé's sound chip, as on the [ZXM-SoundCard](http://micklab.ru/My%20Soundcard/ZXMSoundCard.htm): register select on 0x01FF, data on 0x00FF, its own 8 MHz crystal. After a reset the chip is silent until software sends 0xF6 to 0xFFFD; 0xFE stops it again. Needs no ROM; off by default; own volume slider in the Sound pane. The card's two AY-compatible chips are not emulated, and the chip's state is not kept in snapshots |
 | ULAplus | Video (64-colour palette) | all | ✅ | Register port 0xBF3B, data port 0xFF3B (both fully decoded); 64 G3R3B2 entries in four CLUTs picked by FLASH/BRIGHT, border from entry 8 + n, Timex hi-res from 24-31. Needs no ROM; off by default. Reset turns the palette off and keeps the entries. The optional Timex modes on non-Timex models and the ZX-Uno Radastan mode are not implemented (see `docs/plans/ula-plus-graphics.md`) |
 | Currah µSpeech | Speech synthesiser | 16K, 48K, 128K, +2 | ✅ | SP0256-AL2 allophone chip (`src/cores/sp0256.ts`) behind a 2 KB ROM that any access to 0x0038 (fetch, read, write, IN or OUT) switches in or out; `LET s$="…"` speaks. Registers at 0x1000–0x1FFF (status/allophone) and 0x3000–0x3FFF (pitch, by address bit 0), for memory and port cycles alike; needs `currah-uspeech.rom` and `sp0256-al2.rom` on the ROM host. Reset drops the unit out. On a 128K/+2 its ROM leaves the menu for the 48K editor, so auto-loading starts those in 48 BASIC with paging unlocked. With a +D fitted too, the +D waits for its interrupt routine to finish |
+
+**Light guns:** the bits come from the games' own code. The sensor sees 7 × 11
+pixels of the frame buffer round the aim point and answers three scan lines
+after the beam lights them. Missile Ground Zero's column sums need that delay;
+the size of the spot and the brightness it takes for light are assumptions. The
+gun sees nothing in turbo, which draws no picture, and while one is plugged in
+the display is drawn at High accuracy. Missile Ground Zero still puts its
+explosions about ten lines above the aim point.
+
+**Gunstick:** its light line stays on for 16 scan lines, as Target Plus wants at least 12;
+anything past that is an assumption. All nine of its tape games load and react to it.
+Shooting Range times the beam to a character square, and its loop only keeps step on a
++2A or +3: on a 128K or +2 its shots mostly miss.
+
+**Light pens:** the ports, bits and senses come from the code on dk'tronics' own
+tapes. The spot is 7 × 7 pixels, and any lit pixel on a line of it is enough. The
+expansion port pen answers at once and the EAR pen 18 lines late, the values that
+put v4.0 and MK2/3 (48K versions) within a line of the aim point at their factory
+timing. The knob on the EAR pen's box is not modelled, so the 16K MK2/3 program,
+whose timing loop runs in contended memory, reads 5 lines high; the 16K v4.0 reads
+2 lines high, which its calibration keys 1 and Q can correct. Some copies of the
+first program were changed to look for the opposite level (light = high) and do not
+work with either pen.
 
 **Combination rules:** Interface 1, MGT +D and Beta Disk all overlay slot 0 and
 cannot be fitted together; Beta Disk wins when more than one is enabled. The +D

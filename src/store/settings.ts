@@ -156,6 +156,10 @@ export const SETTINGS = {
   'joy-map-p1': { def: 'none', pane: 'joystick', kind: 'string' },
   'joy-map-p2': { def: 'none', pane: 'joystick', kind: 'string' },
 
+  // ── light gun / pen
+  // The one plugged in: an id from MachineUiCapabilities.lightSensorTypes, or none.
+  'light-sensor': { def: 'none', pane: 'peripherals', kind: 'string' },
+
   // ── font
   'font': { def: '', pane: 'font', kind: 'string' },
 
@@ -230,6 +234,7 @@ export const SETTINGS = {
   'osborne-cpm': { def: 'on', pane: 'hardware', kind: 'bool' },
   'osborne-double-density': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'msx-floppy': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'sc3000-sf7000': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'bbc-disk-system': { def: '1770', pane: 'peripherals', kind: 'string' },
   'bbc-swr': { def: '0', pane: 'peripherals', kind: 'string' },
   'bbc-second-processor': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -529,6 +534,10 @@ export const [joyP2, setJoyP2] = setting('joy-p2', savedText('joy-p2'));
 export const [joyMapP1, setJoyMapP1] = setting('joy-map-p1', savedText('joy-map-p1'));
 export const [joyMapP2, setJoyMapP2] = setting('joy-map-p2', savedText('joy-map-p2'));
 
+// ── Light gun or pen ────────────────────────────────────────────────────
+
+export const [lightSensor, setLightSensor] = setting('light-sensor', savedText('light-sensor'));
+
 // ── Gamepad configuration ───────────────────────────────────────────────
 
 export type GamepadBinding =
@@ -793,6 +802,7 @@ export const [osborneCpm, setOsborneCpm] = setting('osborne-cpm', savedFlag('osb
 /** Osborne 1: the double-density disk board. */
 export const [osborneDoubleDensity, setOsborneDoubleDensity] = setting('osborne-double-density', savedFlag('osborne-double-density'));
 export const [msxFloppy, setMsxFloppy] = setting('msx-floppy', savedFlag('msx-floppy'));
+export const [sc3000Sf7000, setSc3000Sf7000] = setting('sc3000-sf7000', savedFlag('sc3000-sf7000'));
 export const [bbcColorMap, setBbcColorMap] = setting('bbc-color-map', savedText('bbc-color-map') as 'pal' | 'measured');
 
 export const [apple2Video, setApple2Video] = setting('apple2-video', 

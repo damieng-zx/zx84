@@ -26,6 +26,7 @@ export const spectrumScorpion: MachineVariant = Object.freeze({
   // separately (A0, A1, A2, A5 high) by ScorpionBoard (scorpion.ts).
   hasFloatingBus: false,
   hasGateArrayFloatingBus: false,
+  readsAyAtBFFD: false,
 
   isContended(_addr: number, _bank: number): boolean { return false; },
 

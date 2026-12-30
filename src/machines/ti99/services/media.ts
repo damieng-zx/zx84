@@ -102,8 +102,10 @@ export class Ti99MediaService implements MediaService {
     // shell waits for it.
     const { cartridge } = m.memory;
     const basic = cartridge.fitted ? extendedBasicKey(cartridge.grom) !== '' : m.extendedBasicWanted;
-    if (id !== 'a' || !basic) return { ok: true, target: id, message };
+    if (id !== 'a' || !(basic || m.extendedBasicWanted)) return { ok: true, target: id, message };
     const starts = tiDiskFiles(disk).includes(LOAD_PROGRAM);
+    // Another cartridge is in, which this disk may or may not be for.
+    if (!basic) return { ok: true, target: id, bootsWithDefaultCartridge: starts, message };
     return { ok: true, target: id, bootOnOpen: starts, message: starts ? message : `${message}. It has no LOAD program to start by itself` };
   }
 

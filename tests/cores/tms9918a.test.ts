@@ -63,6 +63,39 @@ describe('TMS9918A CPU interface', () => {
   });
 });
 
+describe('TMS9918A with 4K RAM chips selected (register 1 bit 7)', () => {
+  // A 4K chip takes six address bits at a time and a 16K chip seven, so with the
+  // wrong one selected bits 6-11 land on the pins for 7-12.
+  const setR1 = (vdp: Tms9918a, v: number) => { vdp.writeControl(v); vdp.writeControl(0x81); };
+  const poke = (vdp: Tms9918a, a: number, v: number) => {
+    vdp.writeControl(a & 0xFF); vdp.writeControl(0x40 | (a >> 8)); vdp.writeData(v);
+  };
+  const peek = (vdp: Tms9918a, a: number) => {
+    vdp.writeControl(a & 0xFF); vdp.writeControl(a >> 8); return vdp.readData();
+  };
+
+  it.each([[0x003F, 0x003F], [0x0040, 0x0080], [0x0800, 0x1000], [0x0FFF, 0x1FBF], [0x1000, 0x0040], [0x2000, 0x2000]])(
+    'writes 4K address %i where 16K address %i is', (from, to) => {
+      const vdp = new Tms9918a();
+      setR1(vdp, 0x00);
+      poke(vdp, from, 0xA5);
+      setR1(vdp, 0x80);
+      expect(peek(vdp, to)).toBe(0xA5);
+      expect(vdp.vram.filter(v => v !== 0)).toHaveLength(1);
+    });
+
+  it('shows no difference to a program that never changes its mind', () => {
+    const vdp = new Tms9918a();
+    setR1(vdp, 0x80);
+    for (let a = 0; a < 0x4000; a += 37) poke(vdp, a, a % 251);
+    setR1(vdp, 0xE2);   // the other bits do not matter
+    for (let a = 0; a < 0x4000; a += 37) expect(peek(vdp, a)).toBe(a % 251);
+    setR1(vdp, 0x00);
+    setR1(vdp, 0x80);   // there and back
+    for (let a = 0; a < 0x4000; a += 37) expect(peek(vdp, a)).toBe(a % 251);
+  });
+});
+
 describe('TMS9918A interrupt', () => {
   let vdp: Tms9918a;
   beforeEach(() => { vdp = new Tms9918a(); });

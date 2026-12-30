@@ -197,11 +197,24 @@ These use the active +3 or CPC uPD765A where fitted.
 | `plusd` | `action`: `on`, `off`, `status` | Control the MGT +D interface. |
 | `betadisk` | `action`: `on`, `off`, `status` | Control Beta Disk/TR-DOS. |
 
+### Light Guns And Pens
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `lightgun` | `action`: `fit`, `aim`, `shoot`, `status`; `gun`, `x`, `y`, `frames` | Plug in a light gun, aim it at a pixel and pull the trigger. Spectrum: `magnum-aux`, `magnum-ear`, `defender`, `gunstick-sinclair`, `gunstick-kempston`, aimed in display pixels. CPC and MSX: `gunstick`. Atari 8-bit: `xg1`, or the `cx75` pen. Those are aimed in picture pixels. Status shows what the ports would read (Spectrum) or PENH and PENV (Atari). |
+| `lightpen` | `action`: `fit`, `aim`, `status`; `port`, `pen`, `x`, `y` | Plug in a light pen and hold it to a screen pixel: the Vectrex's in controller port 1 or 2, or a Spectrum dk'tronics pen (`expansion`, `ear`). Status shows what it reports. |
+
 ### MSX Peripherals
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
 | `msxdisk` | `action`: `on`, `off`, `status` | Fit or remove the floppy disk interface (WD2793 + Disk BASIC ROM in slot 3, drives A:/B:). Fitting loads the ROM from the cache/CDN and resets so the BIOS finds it. |
+
+### Sega SC-3000 Peripherals
+
+| Tool | Parameters | Description |
+| --- | --- | --- |
+| `sf7000` | `action`: `on`, `off`, `status` | Fit or remove the SF-7000 (uPD765A, one 3" drive and 64K of RAM) in the cartridge slot. Fitting loads its ROM from the cache/CDN and resets, so it starts from the disk mounted with `load`; removing puts BASIC back. |
 
 ### Commodore Peripherals
 

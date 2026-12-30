@@ -43,6 +43,8 @@ but the vector picture and sound are not drawn yet.
 | 6522 VIA | all | ✅ | `src/cores/m6522.ts`, `timerModel: 'datasheet'` (T1 and SR timing checked against a Vectrex) |
 | AY-3-8912 | all | ◐ | registers and button port wired (`psg-bus.ts`); no audio yet |
 | Analogue board (DAC, integrators, beam) | all | ✗ | Phase 5 |
+| Light pen, port 2 | all | ✅ | [`light-pen.ts`](../../src/machines/vectrex/light-pen.ts), plugged in from the Peripherals pane and aimed with the pointer. For Art Master, Animaction and Melody Master (and Mail Plane, not tested: the only dump to hand is bad). Takes the place of controller 2 |
+| Light pen, port 1 | all | ✅ | For Engine Analyzer. Takes the place of controller 1's button 4 |
 | Controllers | all | ◐ | controller 1's buttons on A, S, D, F; no sticks yet |
 
 ---
@@ -54,6 +56,9 @@ but the vector picture and sound are not drawn yet.
 | `.vec` `.bin` `.gam` `.rom` | cartridge | cart port | ✅ | ✗ | up to 64K; over 48K banks on PB6 |
 
 **Save menu exports:** screenshot, RAM dump
+
+Animaction's cartridge also carries 2K of RAM at $2000-$27FF. It is recognised
+by its CRC-32 (`9F62E167`); without that RAM the program draws garbage.
 
 ---
 
@@ -75,6 +80,13 @@ but the vector picture and sound are not drawn yet.
 | --- | --- | --- | --- |
 | No picture or sound | everything | high | Phases 5 and 6 |
 
+**Light pen:** the pen has no switch. It pulls its port's button 4 line low when
+the beam draws under it: on port 2 that sets the VIA's CA1 flag, on port 1 it
+raises /FIRQ. Controller 1's buttons (A, S, D, F) do the actions. The size of
+the spot it sees (0.03 of half the screen's width) and the length of the pulse
+(100 cycles) are assumptions, chosen so that Art Master's crosshair follows the
+pen.
+
 ## Faithful quirks
 
 - Open bus — an empty cart slot reads the last byte on the data bus. Every
@@ -89,3 +101,4 @@ but the vector picture and sound are not drawn yet.
 | --- | --- | --- |
 | `tests/vectrex/vectrex.test.ts` with the real system ROM | executive reaches Wait_Recal every frame, Mine Storm after the logo, a header cart's code | 2026-12-08 |
 | `tests/vectrex/vectrex-chips.test.ts` | `chip_state`: the sections offered; T1's free-running rate from its latch (1498 → 1 kHz at 1.5 MHz); port B as mux, PSG bus and /RAMP; CA2 /ZERO and CB2 /BLANK from the PCR; CA1 flagged by controller 2's button 4; a PSG tone written through the VIA (TP 375 → 250 Hz); a sample-and-hold settling on the DAC; an X ramp; the comparator; T1's flag left set by a dump; a banked cart's bank and a small cart's mirroring; with the system ROM (`mcp/.cache/vectrex-system.rom` or `VECTREX_ROM`, skipped without it), the VIA as Init_VIA leaves it | 2026-12-19 |
+| `tests/vectrex/light-pen.test.ts` | the pen's two ports, what lights it, its pulse; with the system ROM and Art Master, the crosshair following the pen | 2026-12-30 |

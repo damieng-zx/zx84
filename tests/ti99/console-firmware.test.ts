@@ -109,8 +109,8 @@ describe.skipIf(!have)('Libre99’s console GROMs', () => {
   });
 
   describe('the numbers for BASIC’s functions', () => {
-    // Not read here: a skipped group's body still runs, and there may be no ROMs.
     let contents: Uint8Array;
+    // Not while the tests are being listed: that happens without the ROMs too.
     beforeAll(() => { ({ contents } = patched()); });
     /** The number at a place in the table, or null at the end of a polynomial. */
     const number = (at: number): number | null => {

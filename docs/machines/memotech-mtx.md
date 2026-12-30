@@ -159,7 +159,7 @@ RAM `.bin` (all RAM blocks, named like `mtx512-ram-576k.bin`).
 | Trace | ✅ | Full (address, disassembly, registers, T-states and operand context, with tight loops folded), a port I/O tally, and ZXTrace — the shared Z80 trace engine; a trace stops capturing at 500,000 lines |
 | Screen OCR / TEXT overlay | ✅ | Reads the VDP text and bitmap modes; with the 80-column display on, OCR returns its text and the TEXT overlay produces nothing |
 | BASIC tools | ◐ | BASIC listing only (program at 0x4000). The system-variables, microdrive and mouse panes are hidden |
-| Software library | ✗ | Not offered for this machine |
+| Software library | ✅ | Cassettes seen running in zx84, downloaded from archive.org; picks a model the tape runs on, then types `LOAD ""` and, where needed, `RUN` |
 | Memory layout pane | ✅ | Shows IOBYTE, ROM page, RAM page, CP/M (all-RAM) mode and RAM size for each region |
 | On-screen keyboard | ✅ | MTX layout with keypad, function keys and the shifted legends |
 | Status LEDs | ✅ | Keyboard, load, disk, sound chip and TEXT |

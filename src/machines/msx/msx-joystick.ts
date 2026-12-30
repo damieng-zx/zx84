@@ -14,6 +14,8 @@
  * Spectrum joystick is irrelevant on the MSX: the player index picks the port.
  */
 
+import type { Gunstick } from '@/machines/shared/gunstick.ts';
+
 interface PortState {
   up: boolean; down: boolean; left: boolean; right: boolean;
   trigA: boolean; trigB: boolean;
@@ -26,6 +28,11 @@ export class MsxJoystick {
 
   /** Port selected for reading (PSG reg 15 bit 6): 0 = port 1, 1 = port 2. */
   private selected = 0;
+
+  /** Gunstick, when plugged into port 1: Down is its light, trigger A its trigger. */
+  gunstick: Gunstick | null = null;
+  /** Whether the Gunstick sees light now (the machine has the picture). */
+  gunSeesLight: () => boolean = () => false;
 
   /** PSG register 15 write — bit 6 selects the joystick port to read. */
   setSelect(reg15: number): void { this.selected = (reg15 >> 6) & 1; }
@@ -40,6 +47,10 @@ export class MsxJoystick {
     if (s.right) v &= ~0x08;
     if (s.trigA) v &= ~0x10;
     if (s.trigB) v &= ~0x20;
+    if (this.gunstick?.fitted && this.selected === 0) {
+      if (this.gunstick.triggerPulled) v &= ~0x10;
+      if (this.gunSeesLight()) v &= ~0x02;
+    }
     return v & 0xFF;
   }
 

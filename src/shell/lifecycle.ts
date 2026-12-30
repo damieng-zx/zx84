@@ -247,10 +247,30 @@ export async function createMachine(): Promise<boolean> {
   else void applyBootCartridge();
   if (!isCurrent()) return false;
 
+  // Only now has a machine that starts from its cartridge slot been reset and
+  // started, so its resume waits until here. (A PCW has no ROM either, but it
+  // starts from its disk, which restoreMedia puts back later.)
+  if (systemRom?.length === 0 && built.descriptor.ui.bootCartridge) {
+    // An add-on in the slot (the SF-7000) boots from its own ROM.
+    if (!built.services.roms.cartridge) {
+      built.reset();
+      built.start();
+    }
+    if (built.services.snapshots?.saveSync) refreshRestored = await restoreRefreshState(isCurrent);
+    if (!isCurrent()) return false;
+  }
+
   // Refresh the ROM pane (system ROM label/size; a fresh machine has no cart).
   updateRomPaneInfo();
 
-  unpause();
+  if (autoPausedByBlur) {
+    // Focus went while the machine was being built, maybe before it was started.
+    built.stop();
+    setEmulationPaused(true);
+    syncFocusPause();
+  } else {
+    unpause();
+  }
   return refreshRestored;
 }
 
