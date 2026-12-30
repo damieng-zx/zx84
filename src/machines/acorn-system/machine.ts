@@ -402,7 +402,7 @@ export class AcornSystemMachine extends M6502MachineBase implements Machine {
   }
 
   /** Styled OCR (text, coloured HTML, match mask and paper) for the TEXT overlay. */
-  ocrScreenStyled(): OcrResult {
+  ocrScreenStyled(): OcrResult & { paper: number[] } {
     return this.screenText.ocr(this.memory.videoRam, this.crtc, this.vdu);
   }
 
@@ -414,19 +414,21 @@ export class AcornSystemMachine extends M6502MachineBase implements Machine {
     };
   }
 
-  /** Blank the cells the overlay replaces (row-major over the screen grid). */
-  blankCells(mask: readonly boolean[]): void {
+  /** Paint out the cells the overlay replaces, each in its `paper` (row-major
+   *  over the screen grid). */
+  blankCells(mask: readonly boolean[], paper: readonly number[]): void {
     const px = new Uint32Array(this.video.pixels.buffer);
     const { width, cols, cellWidth, cellHeight, borderLeft, borderTop } = this.vdu;
     for (let i = 0; i < mask.length; i++) {
       if (!mask[i]) continue;
+      const colour = this.video.hardwareColors[paper[i] & 7];
       const col = i % cols;
       const row = (i / cols) | 0;
       const x0 = borderLeft + col * cellWidth;
       const y0 = borderTop + row * cellHeight;
       for (let y = 0; y < cellHeight; y++) {
         const base = (y0 + y) * width + x0;
-        px.fill(0xFF000000, base, base + cellWidth);
+        px.fill(colour, base, base + cellWidth);
       }
     }
   }

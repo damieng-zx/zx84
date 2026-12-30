@@ -47,16 +47,20 @@ export const PAIRS: readonly ImagePair[] = [
   { sheet: 'acorn-electron', screen: 'The Acorn Electron at its BASIC prompt', keyboard: 'The Electron keyboard, with BASIC keywords on its key fronts' },
   { sheet: 'apple-i', screen: 'The Apple I at its monitor prompt', keyboard: 'The Apple I keyboard' },
   { sheet: 'apple-ii', screen: 'The Apple //e at its Apple II banner', keyboard: 'The Apple //e keyboard, with its open and solid Apple keys' },
+  { sheet: 'apple-iii', screen: 'The Apple III running Apple\'s System Utilities in 80 columns', keyboard: 'The Apple III keyboard, with its number pad and the two Apple keys' },
   { sheet: 'atari-8bit', screen: 'The Atari 800XL at the Altirra BASIC prompt', keyboard: 'The Atari 800XL keyboard, with its console keys' },
   { sheet: 'commodore-64', screen: 'The Commodore 64 at its BASIC banner', keyboard: 'The Commodore 64 breadbin keyboard, with its function keys' },
   { sheet: 'commodore-128', screen: 'The Commodore 128 at its BASIC 7.0 banner', keyboard: 'The Commodore 128 keyboard, with its numeric keypad' },
   { sheet: 'commodore-vic-20', screen: 'The VIC-20 at its BASIC banner', keyboard: 'The VIC-20 breadbin keyboard' },
+  { sheet: 'osborne-1', screen: 'The Osborne 1 asking for a disk at power-up', keyboard: 'The Osborne 1 keyboard, in the blue lid of its case' },
   { sheet: 'commodore-pet', screen: 'The PET 8032 at its BASIC 4.0 banner, in 80 columns', keyboard: 'The PET 8032 business keyboard, with its number pad' },
   { sheet: 'trs-80', screen: 'The TRS-80 Model I asking MEMORY SIZE? at power-up', keyboard: 'The TRS-80 Model I keyboard' },
   { sheet: 'coco', screen: 'The Color Computer 2 at its Extended Color BASIC prompt', keyboard: 'The Color Computer 2 keyboard' },
   { sheet: 'ti-99-4a', screen: 'The TI-99/4A at the title screen of its Libre99 firmware', keyboard: 'The TI-99/4A keyboard, with its strip of FCTN names' },
   { sheet: 'commodore-plus-4', screen: 'The Plus/4 at its BASIC 3.5 banner', keyboard: 'The Plus/4 keyboard, with its arrow-shaped cursor keys' },
   { sheet: 'oric-atmos', screen: 'The Oric Atmos at its Extended BASIC banner', keyboard: 'The Oric Atmos keyboard, with its red FUNCT key' },
+  { sheet: 'philips-videopac', screen: 'The G7000 asking SELECT GAME', keyboard: 'The G7000 keyboard, printed on one flat sheet, behind it the cartridge slot' },
+  { sheet: 'colecovision', screen: 'The ColecoVision asking for a cartridge', keyboard: 'The keypad of the ColecoVision hand controller' },
 ];
 
 /**

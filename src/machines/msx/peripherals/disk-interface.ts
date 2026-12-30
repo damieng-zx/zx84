@@ -1,8 +1,8 @@
 /**
- * MSX1 floppy disk interface — a memory-mapped WD2793 card.
+ * MSX floppy disk interface — a memory-mapped WD2793.
  *
- * MSX1 machines had no disk controller on the motherboard; the drive came as a
- * cartridge (Philips VY-0010, Sony HBD-50, Toshiba HX-F101 …) holding a 16KB
+ * An MSX2 such as the Philips NMS 8245 has it on the board. MSX1 machines had no
+ * disk controller; the drive came as a cartridge (Philips VY-0010, Sony HBD-50, Toshiba HX-F101 …) holding a 16KB
  * Disk BASIC ROM at 0x4000–0x7FFF (mirrored at 0x8000–0xBFFF) and a Western
  * Digital WD2793 whose registers overlay the top bytes of that ROM. The common layout, shared by the Philips,
  * Sony and National-style cards, is:
@@ -14,7 +14,9 @@
  *   7FFC  W   side select (bit 0)
  *   7FFD  W   drive select (bits 0-1, binary: 0 = A:, 1 = B:, 3 = none), in-use
  *             LED (bit 6), motor (bit 7)
- *   7FFF  R   INTRQ (bit 7) and DRQ (bit 6), both high when asserted
+ *   7FFF  R   DRQ (bit 7) and INTRQ (bit 6), both *low* when asserted: the
+ *             drivers loop on ADD A,A / RET P / JR C, which waits while bit 7
+ *             is high and is done when bit 6 goes low
  *
  * A second family (the SVI-707-style "7FBx" cards) packs the same chip lower and
  * folds the three control latches into one write-only register:
@@ -57,9 +59,11 @@ const STD_MOTOR = 0x80;
 const CMP_SIDE = 0x04;
 const CMP_MOTOR = 0x08;
 
-// Status port bits.
-const STATUS_DRQ = 0x40;
-const STATUS_INTRQ = 0x80;
+// Flag port bits: 7FFF (both active low), 7FBC (DRQ active low).
+const STD_DRQ = 0x80;
+const STD_INTRQ = 0x40;
+const CMP_DRQ = 0x40;
+const CMP_INTRQ = 0x80;
 
 /**
  * Guess a ROM's register family from the 16-bit constants it loads. Z80 code
@@ -272,15 +276,11 @@ export class MsxDiskInterface {
     this.fdc.motorOn = this.motorOn;
   }
 
-  /** DRQ and INTRQ, each driving one bit of the flag port. The standard family
-   *  reports both active high; the compact family inverts DRQ (bit 6 clear =
-   *  a byte is waiting), as its drivers' transfer loops show. */
+  /** DRQ and INTRQ, each driving one bit of the flag port. */
   private flags(): number {
-    let v = 0x3F;
-    if (this.interrupt) v |= STATUS_INTRQ;
-    const drqBit = this._layout === 'standard' ? this.fdc.drq : !this.fdc.drq;
-    if (drqBit) v |= STATUS_DRQ;
-    return v;
+    const { drq } = this.fdc;
+    if (this._layout === 'standard') return 0x3F | (drq ? 0 : STD_DRQ) | (this.interrupt ? 0 : STD_INTRQ);
+    return 0x3F | (drq ? 0 : CMP_DRQ) | (this.interrupt ? CMP_INTRQ : 0);
   }
 
   /** INTRQ rises when a command finishes, i.e. the controller is idle with no

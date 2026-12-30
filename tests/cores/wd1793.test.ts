@@ -710,3 +710,138 @@ describe('WD1793 READY from HLD (Beta 128 wiring)', () => {
     expect(wd.readStatus() & ST_RNF).toBe(ST_RNF);
   });
 });
+
+// FD179x data sheet, Force Interrupt: with a command under execution "the Busy
+// status bit is reset, and the rest of the status bits are unchanged"; with none,
+// the status bits "are updated or cleared" and show the Type I meanings.
+describe('WD1793 FORCE INTERRUPT status', () => {
+  const ST_TRACK0 = 0x04;             // Type I meaning of bit 2
+
+  it('reports Type I status when no command was running', () => {
+    const wd = wd1793();
+    wd.insertDisk(trdImage(), 0);
+    wd.writeCommand(0xD0);
+    expect(wd.readStatus() & (ST_BUSY | ST_TRACK0)).toBe(ST_TRACK0);
+  });
+
+  it('does not turn a stopped read into Type I status', () => {
+    const wd = wd1793();
+    wd.insertDisk(trdImage(), 0);     // the head is on track 0
+    wd.writeSectorReg(1);
+    wd.writeCommand(CMD_READ);
+    wd.readData();
+    wd.writeCommand(0xD0);
+    // Bit 2 is LOST DATA for a read, and none was lost.
+    expect(wd.readStatus()).toBe(0);
+    expect(wd.drq).toBe(false);
+    expect(wd.intrq).toBe(true);
+  });
+
+  it('keeps the record type of the sector being read', () => {
+    const img = trdImage();
+    img.tracks[0][0]!.sectors[0].st2 = 0x40;   // a deleted-data mark
+    const wd = wd1793();
+    wd.insertDisk(img, 0);
+    wd.writeSectorReg(1);
+    wd.writeCommand(CMD_READ);
+    wd.readData();
+    wd.writeCommand(0xD0);
+    expect(wd.readStatus()).toBe(ST_RECTYPE);
+  });
+
+  it('returns to Type I status on a second one, now that the chip is idle', () => {
+    const wd = wd1793();
+    wd.insertDisk(trdImage(), 0);
+    wd.writeSectorReg(1);
+    wd.writeCommand(CMD_READ);
+    wd.writeCommand(0xD0);
+    wd.writeCommand(0xD0);
+    expect(wd.readStatus() & ST_TRACK0).toBe(ST_TRACK0);
+  });
+});
+
+// FD179x data sheet, Read/Write Sector with m = 1: the chip goes on to the next
+// sector number until it "exceeds the number of sectors on the track or until
+// the Force Interrupt command is loaded", and RECORD NOT FOUND comes only after
+// five revolutions of searching. A host that counts bytes stops it in between.
+describe('WD1793 multi-sector command running off the track, with BUSY modelled', () => {
+  const busy = () => { const wd = wd1793(); wd.pulseBusy = true; wd.insertDisk(trdImage(), 0); return wd; };
+
+  it('is still searching, with no error, when the last byte has been read', () => {
+    const wd = busy();
+    wd.writeSectorReg(15);
+    wd.writeCommand(CMD_READ_MULTI);
+    for (let i = 0; i < 512; i++) wd.readData();
+    expect(wd.readStatus() & (ST_BUSY | ST_RNF)).toBe(ST_BUSY);
+    wd.writeCommand(0xD0);
+    expect(wd.readStatus()).toBe(0);
+  });
+
+  it('does the same for a write', () => {
+    const wd = busy();
+    wd.writeSectorReg(16);
+    wd.writeCommand(0xB0);
+    for (let i = 0; i < 256; i++) wd.writeData(0x55);
+    expect(wd.readStatus() & (ST_BUSY | ST_RNF)).toBe(ST_BUSY);
+    wd.writeCommand(0xD0);
+    expect(wd.readStatus()).toBe(0);
+  });
+
+  it('ends in RECORD NOT FOUND if nothing stops it', () => {
+    const wd = busy();
+    wd.writeSectorReg(16);
+    wd.writeCommand(CMD_READ_MULTI);
+    for (let i = 0; i < 256; i++) wd.readData();
+    for (let i = 0; i < 20; i++) wd.readStatus();
+    expect(wd.readStatus() & (ST_BUSY | ST_RNF)).toBe(ST_RNF);
+  });
+});
+
+describe('WD1793 with READY tied high', () => {
+  it('never reports NOT READY, even with the drive empty', () => {
+    const wd = new WD179x({ statusBit7: 'ready', formatSectorsPerTrack: 10 });
+    expect(wd.readStatus() & ST_BIT7).toBe(0);
+    wd.writeCommand(CMD_RESTORE);
+    expect(wd.readStatus() & ST_BIT7).toBe(0);
+  });
+});
+
+// FD179x data sheet, Read Sector: the data address mark must follow the ID field
+// within 30 (FM) or 43 (MFM) bytes, or the command ends in RECORD NOT FOUND.
+// Write Sector lays a new mark, data field and CRC after the ID.
+describe('WD1793 sectors with a missing or bad data field', () => {
+  const NO_MARK = [0x01, 0x01], BAD_DATA = [0x20, 0x20], BAD_ID = [0x20, 0x00];
+  const withFault = ([st1, st2]: number[]) => {
+    const img = trdImage();
+    Object.assign(img.tracks[0][0]!.sectors[0], { st1, st2 });
+    const wd = wd1793();
+    wd.insertDisk(img, 0);
+    wd.writeSectorReg(1);
+    return wd;
+  };
+  const write = (wd: WD179x) => { wd.writeCommand(CMD_WRITE); for (let i = 0; i < 256; i++) wd.writeData(0x77); };
+  const read = (wd: WD179x) => {
+    wd.writeCommand(CMD_READ);
+    const first = wd.readData();
+    for (let i = 1; i < 256; i++) wd.readData();
+    return [first, wd.readStatus()];
+  };
+
+  it('ends a read of a sector with no data mark in RECORD NOT FOUND', () => {
+    const wd = withFault(NO_MARK);
+    wd.writeCommand(CMD_READ);
+    expect(wd.readStatus() & (ST_BUSY | ST_RNF)).toBe(ST_RNF);
+  });
+
+  it.each([['no data mark', NO_MARK], ['a data CRC error', BAD_DATA]])('a write mends %s', (_, fault) => {
+    const wd = withFault(fault);
+    write(wd);
+    expect(read(wd)).toEqual([0x77, 0]);
+  });
+
+  it('a write leaves a CRC error in the ID field', () => {
+    const wd = withFault(BAD_ID);
+    write(wd);
+    expect(read(wd)).toEqual([0x77, ST_CRCERR]);
+  });
+});

@@ -19,7 +19,9 @@
  *   0xFE80-0xFE9F  floppy controller (8271 or WD1770, whichever is fitted)
  *   0xFEA0-0xFEBF  Econet
  *   0xFEC0-0xFEDF  uPD7002 ADC
- *   0xFEE0-0xFEFF  Tube ULA
+ *   0xFEE0-0xFEFF  Tube ULA, when a second processor is fitted; its eight
+ *                  registers repeat. A Master has two, picked by ACCCON's ITU
+ *                  bit: one inside it (1) and one on the connector (0)
  * Everything else in 0xFC00-0xFEFF floats high (0xFF).
  *
  * The Master 128 lays part of it out differently (`readMasterIo`):
@@ -42,6 +44,8 @@
  */
 
 import type { BbcMachine } from './bbc-machine.ts';
+import { ACCCON_ITU } from './bbc-memory.ts';
+import type { TubeBoard } from './second-processor/tube-board.ts';
 import { EEPROM_SCL, EEPROM_SDA } from './peripherals/compact-eeprom.ts';
 
 /** The floppy window. The B+ decodes all of 0xFE80-0xFE9F for it, and of the
@@ -99,6 +103,14 @@ export function keyboardPortAInput(m: BbcMachine): number {
   return pressed ? 0x80 : 0x00;
 }
 
+/** The second processor at 0xFEE0, or null when none is fitted there. Only a Master can
+ *  have ACCCON's ITU bit set, or a second processor inside it. */
+function tubeBoard(m: BbcMachine): TubeBoard | null {
+  const board = m.secondProcessor;
+  if (board === null || board.internal !== ((m.memory.acccon & ACCCON_ITU) !== 0)) return null;
+  return board;
+}
+
 export function readBbcIo(m: BbcMachine, addr: number): number {
   const a = addr & 0xFFFF;
   switch (a & 0xFFF0) {
@@ -129,9 +141,9 @@ export function readBbcIo(m: BbcMachine, addr: number): number {
   // + FE84-FE87); each claims its own registers and floats the rest high.
   const floppy = floppyRegister(m, a);
   if (floppy >= 0) return m.disc ? m.disc.read(floppy) : 0xFF;
-  // The Tube ULA is absent: the MOS's presence test ($DB3D) reads 0xFE E0 and
-  // requires bit 0 clear, so a no-Tube bus reads 0x00 rather than 0xFF.
-  if (a >= 0xFEE0) return 0x00;
+  // With no Tube ULA the MOS's presence test ($DB3D) reads 0xFEE0 and requires
+  // bit 0 clear, so a no-Tube bus reads 0x00 rather than 0xFF.
+  if (a >= 0xFEE0) return tubeBoard(m)?.hostRead(a & 7, m.busCycle(a, false)) ?? 0x00;
   return 0xFF;                                   // unclaimed bus
 }
 
@@ -158,7 +170,7 @@ export function readMasterIo(m: BbcMachine, addr: number): number {
 
 export function writeMasterIo(m: BbcMachine, addr: number, val: number): void {
   const a = addr & 0xFFFF;
-  if (a < 0xFE18 || (a >= 0xFE40 && a < 0xFE80)) { writeBbcIo(m, addr, val); return; }
+  if (a < 0xFE18 || (a >= 0xFE40 && a < 0xFE80) || a >= 0xFEE0) { writeBbcIo(m, addr, val); return; }
   switch (a & 0xFFFC) {
     case 0xFE18: case 0xFE1C: m.adc.write(a & 3, val, m.cpu.tStates); return;
     case 0xFE20: writeBbcIo(m, addr, val); return;
@@ -168,7 +180,7 @@ export function writeMasterIo(m: BbcMachine, addr: number, val: number): void {
       m.memory.romsel = val & 0x0F;
       return;
     case 0xFE34: m.memory.setAcccon(val); return;
-    default:                                     // Econet and the Tube: ignored
+    default:                                     // Econet: ignored
   }
 }
 
@@ -255,7 +267,8 @@ export function writeBbcIo(m: BbcMachine, addr: number, val: number): void {
   const floppy = floppyRegister(m, a);
   if (floppy >= 0) { m.disc?.write(floppy, v); return; }
   if (a >= 0xFEC0 && a <= 0xFEDF) { if (m.hasUserPort) m.adc.write(a & 3, v, m.cpu.tStates); return; }
-  // Econet/Tube: ignored
+  if (a >= 0xFEE0) tubeBoard(m)?.hostWrite(a & 7, v, m.busCycle(a, true));
+  // Econet: ignored
 }
 
 /** Install the IO hooks and wire the VIA port callbacks. Idempotent. */

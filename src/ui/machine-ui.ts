@@ -118,17 +118,33 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/coco/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  mz80: {
+    HardwareSection: lazy(() =>
+      import('@/machines/mz80/ui/hardware-section.tsx').then(m => ({ default: m.Mz80HardwareSection }))),
+  },
   trs80: {
     HardwareSection: lazy(() =>
       import('@/machines/trs80/ui/hardware-section.tsx').then(m => ({ default: m.Trs80HardwareSection }))),
     Keyboard: lazy(() =>
       import('@/machines/trs80/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  osborne: {
+    HardwareSection: lazy(() =>
+      import('@/machines/osborne/ui/hardware-section.tsx').then(m => ({ default: m.OsborneHardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/osborne/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   atari: {
     HardwareSection: lazy(() =>
       import('@/machines/atari/ui/hardware-section.tsx').then(m => ({ default: m.AtariHardwareSection }))),
     Keyboard: lazy(() =>
       import('@/machines/atari/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
+  atari2600: {
+    HardwareSection: lazy(() =>
+      import('@/machines/atari2600/ui/hardware-section.tsx').then(m => ({ default: m.Atari2600HardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/atari2600/ui/keyboard/SwitchPane.tsx').then(m => ({ default: m.SwitchPane }))),
   },
   msx: {
     HardwareSection: lazy(() =>
@@ -153,6 +169,12 @@ const CONTRIBUTIONS = {
   apple2: {
     Keyboard: lazy(() =>
       import('@/machines/apple2/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
+  apple3: {
+    HardwareSection: lazy(() =>
+      import('@/machines/apple3/ui/hardware-section.tsx').then(m => ({ default: m.Apple3HardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/apple3/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
   vic20: {
     Keyboard: lazy(() =>
@@ -189,9 +211,17 @@ const CONTRIBUTIONS = {
     LibraryBrowser: lazy(() =>
       import('@/machines/zx8x/ui/LibraryBrowser.tsx').then(m => ({ default: m.Zx8xLibraryBrowser }))),
   },
+  colecovision: {
+    Keyboard: lazy(() =>
+      import('@/machines/colecovision/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   vectrex: {
     LibraryBrowser: lazy(() =>
       import('@/machines/vectrex/ui/LibraryBrowser.tsx').then(m => ({ default: m.VectrexLibraryBrowser }))),
+  },
+  videopac: {
+    Keyboard: lazy(() =>
+      import('@/machines/videopac/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
   'jupiter-ace': {
     Keyboard: lazy(() =>

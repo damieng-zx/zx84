@@ -1,14 +1,14 @@
 /**
- * The badges on Apple II cases: the striped apple with the wordmark tucked into
- * its bite on a brown plate, the //e's in two plates, and the //c's apple and
- * model mark set straight into the case.
+ * The badges on Apple II and III cases: the striped apple with the wordmark tucked into
+ * its bite on a brown plate, the //e's and the ///'s in two plates, and the
+ * //c's apple and model mark set straight into the case.
  *
  * The outlines are Apple's own artwork, from the public-domain vectors on
  * Wikimedia Commons ("Apple Computer Logo rainbow", "Apple logo Motter Tektura"),
  * and the sizes and places are measured from photographs of the badges.
  */
 
-import { For, Show, createUniqueId } from 'solid-js';
+import { For, Show, createUniqueId, type ParentProps } from 'solid-js';
 import { levelBar } from '@/machines/shared/ui/stroke-lettering.tsx';
 
 /** The apple and its leaf, 89.9 by 104.6; the Apple keys carry it too. */
@@ -91,18 +91,44 @@ const ModelMark = (props: { letter: 'e' | 'c'; colour: string; transform?: strin
   </g>
 );
 
-/** The //e: the name in one plate and the model in another, 188 by 53. */
-export function Apple2eBadge() {
+/** The name in one plate and the model in another, 188 by 53. */
+function TwoPlates(props: ParentProps<{ label: string }>) {
   return (
-    <svg viewBox="0 0 188 53" role="img" aria-label="apple //e">
+    <svg viewBox="0 0 188 53" role="img" aria-label={props.label}>
       <g fill="#4b4640" stroke="#a89d86" stroke-width="1">
         <rect x=".5" y=".5" width="131" height="52" rx="4.5" />
         <rect x="136.5" y=".5" width="51" height="52" rx="4.5" />
       </g>
       <StripedApple transform="translate(9.2 6.2) scale(.397)" />
       <g fill="#dcdfe6"><Letters text={NAME} transform="translate(41.3 20.3) scale(.522)" /></g>
-      <ModelMark letter="e" colour="#dcdfe6" transform="translate(144.7 13.7)" />
+      {props.children}
     </svg>
+  );
+}
+
+export function Apple2eBadge() {
+  return (
+    <TwoPlates label="apple //e">
+      <ModelMark letter="e" colour="#dcdfe6" transform="translate(144.7 13.7)" />
+    </TwoPlates>
+  );
+}
+
+/** The ///, whose Plus has the word in green across the foot of the bars. */
+export function Apple3Badge(props: { plus: boolean }) {
+  return (
+    <TwoPlates label={props.plus ? 'apple /// plus' : 'apple ///'}>
+      <path
+        d={[0, 8.6, 17.2].map((x) => levelBar(x + 5.6, 0, x, 21, 5.2)).join('')}
+        fill="#dcdfe6"
+        transform={`translate(${props.plus ? 149 : 148.6} ${props.plus ? 13.4 : 16})`}
+      />
+      <Show when={props.plus}>
+        <g fill="#6cc04f" stroke="#4b4640" stroke-width="5" paint-order="stroke">
+          <Letters text={PLUS} transform="translate(156.4 30.4) skewX(-10) scale(.205)" />
+        </g>
+      </Show>
+    </TwoPlates>
   );
 }
 

@@ -531,6 +531,42 @@ describe('Acorn System 2 transcription', () => {
       m.destroy();
     }
   });
+
+  it('keeps text hidden when it is in its own background colour', () => {
+    const m = new AcornSystemMachine('acorn-system2', null);
+    try {
+      // Blue alpha, new background, "Q": blue on blue.
+      [0x04, 0x1D, 0x51].forEach((b, i) => m.memory.writeByte(0x0400 + i, b));
+      const r = m.ocrScreenStyled();
+      expect(r.text.split('\n')[0].trimEnd()).toBe('  Q');
+      expect(r.html).not.toContain('Q');
+      expect(r.mask[2]).toBe(false);
+    } finally {
+      m.destroy();
+    }
+  });
+
+  it('gives the overlay letters alone and paints their paper into the picture', () => {
+    const m = new AcornSystemMachine('acorn-system2', null);
+    try {
+      // Green alpha, new background, blue alpha, then "Q": blue on green.
+      [0x02, 0x1D, 0x04, 0x51].forEach((b, i) => m.memory.writeByte(0x0400 + i, b));
+      m.tick();
+      const { html } = m.services.probe.transcribe.run();
+      expect(html).toContain('<span style="color:#5555ff">Q</span>');
+      expect(html).not.toContain('background');
+      const { x, y } = m.textField;
+      const px = new Uint32Array(m.pixels.buffer);
+      const cell: number[] = [];
+      for (let k = 0; k < 10; k++) {
+        const at = (y + k) * m.frameWidth + x + 3 * 12;
+        cell.push(...px.subarray(at, at + 12));
+      }
+      expect(new Set(cell)).toEqual(new Set([0xFF00FF00]));
+    } finally {
+      m.destroy();
+    }
+  });
 });
 
 /**

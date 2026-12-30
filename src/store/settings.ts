@@ -48,6 +48,7 @@ export const SETTINGS = {
   'einstein-color-map': { def: 'accurate', pane: 'display', kind: 'string' },
   'bbc-color-map': { def: 'pal', pane: 'display', kind: 'string' },
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
+  'apple3-video': { def: 'color', pane: 'display', kind: 'string' },
   'atari-vbxe-aspect': { def: 'square', pane: 'display', kind: 'string' },
   'atari-color-map': { def: 'tv', pane: 'display', kind: 'string' },
   'dragon-artifact': { def: 'red-blue', pane: 'display', kind: 'string' },
@@ -200,6 +201,12 @@ export const SETTINGS = {
   'atari-vbxe': { def: 'none', pane: 'peripherals', kind: 'string' },
   'atari-firmware': { def: 'altirra', pane: 'hardware', kind: 'string' },
   'atari5200-firmware': { def: 'atari', pane: 'hardware', kind: 'string' },
+  'atari2600-tv': { def: 'auto', pane: 'hardware', kind: 'string' },
+  'atari2600-controllers': { def: 'joysticks', pane: 'hardware', kind: 'string' },
+  'atari2600-boards': { def: '', pane: 'hardware', kind: 'string' },
+  'atari2600-bw': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'atari2600-left-a': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'atari2600-right-a': { def: 'off', pane: 'hardware', kind: 'bool' },
   'cpc-parados': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'cpc-crtc-type': { def: '0', pane: 'hardware', kind: 'string' },
   'cpc-ram-expansion': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -212,6 +219,7 @@ export const SETTINGS = {
   'uspeech': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'einstein-xtaldos': { def: 'on', pane: 'hardware', kind: 'bool' },
   'trs80-ldos': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'mz80-basic': { def: 'off', pane: 'hardware', kind: 'bool' },
   'trs80-ram': { def: 'auto', pane: 'hardware', kind: 'string' },
   'trs80-expansion': { def: 'off', pane: 'hardware', kind: 'bool' },
   'trs80-lowercase': { def: 'off', pane: 'hardware', kind: 'bool' },
@@ -219,9 +227,13 @@ export const SETTINGS = {
   'mtx-80-column': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-512k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'mtx-floppy': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'osborne-cpm': { def: 'on', pane: 'hardware', kind: 'bool' },
+  'osborne-double-density': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'msx-floppy': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'bbc-disk-system': { def: '1770', pane: 'peripherals', kind: 'string' },
   'bbc-swr': { def: '0', pane: 'peripherals', kind: 'string' },
+  'bbc-second-processor': { def: 'none', pane: 'peripherals', kind: 'string' },
+  'bbc-master-second-processor': { def: 'none', pane: 'peripherals', kind: 'string' },
   'bbc-plus-ram': { def: '128', pane: 'hardware', kind: 'string' },
   'electron-plus1': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'electron-plus3': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -229,6 +241,7 @@ export const SETTINGS = {
   'lynx-fdc': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'pcw-60hz': { def: 'off', pane: 'hardware', kind: 'bool' },
   'apple2-disk2': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'apple3-ram': { def: '256', pane: 'hardware', kind: 'string' },
   'c64-drive': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'vic20-ram': { def: 'none', pane: 'peripherals', kind: 'string' },
   'vic20-blk5': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -253,6 +266,8 @@ export const SETTINGS = {
   'atom-ram': { def: '12k', pane: 'hardware', kind: 'string' },
   'oric-microdisc': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'enterprise-exdos': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'colecovision-expansion': { def: 'auto', pane: 'peripherals', kind: 'string' },
+  'colecovision-controllers': { def: 'hand', pane: 'peripherals', kind: 'string' },
   'zx8x-16k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'zx81-udg-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'zx81-udg128-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -406,6 +421,15 @@ export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', save
  *  'altirra' (see machines/atari/models.ts). */
 export const [atariFirmware, setAtariFirmware] = setting('atari-firmware', savedText('atari-firmware'));
 export const [atari5200Firmware, setAtari5200Firmware] = setting('atari5200-firmware', savedText('atari5200-firmware'));
+/** The Atari 2600's TV standard ('auto' is the program's), what is in its two
+ *  ports, the cartridge boards chosen by hand (machines/atari2600/detect.ts),
+ *  and the console's three levers. */
+export const [atari2600Tv, setAtari2600Tv] = setting('atari2600-tv', savedText('atari2600-tv'));
+export const [atari2600Controllers, setAtari2600Controllers] = setting('atari2600-controllers', savedText('atari2600-controllers'));
+export const [atari2600Boards, setAtari2600Boards] = setting('atari2600-boards', savedText('atari2600-boards'));
+export const [atari2600Bw, setAtari2600Bw] = setting('atari2600-bw', savedFlag('atari2600-bw'));
+export const [atari2600LeftA, setAtari2600LeftA] = setting('atari2600-left-a', savedFlag('atari2600-left-a'));
+export const [atari2600RightA, setAtari2600RightA] = setting('atari2600-right-a', savedFlag('atari2600-right-a'));
 /** SAM Coupé internal RAM. */
 export const [samRam, setSamRam] = setting('sam-ram', savedText('sam-ram') as '256k' | '512k');
 export const [samOneMeg, setSamOneMeg] = setting('sam-one-meg', savedFlag('sam-one-meg'));
@@ -605,6 +629,8 @@ export const [cpcRefresh, setCpcRefresh] = setting('cpc-refresh', savedText('cpc
 export const [einsteinXtalDos, setEinsteinXtalDos] = setting('einstein-xtaldos', savedFlag('einstein-xtaldos'));
 /** TRS-80: boot LDOS from a hidden system disk when drive :0 is empty. */
 export const [trs80Ldos, setTrs80Ldos] = setting('trs80-ldos', savedFlag('trs80-ldos'));
+/** Sharp MZ-80: start its tape BASIC at power-on. */
+export const [mz80Basic, setMz80Basic] = setting('mz80-basic', savedFlag('mz80-basic'));
 /** TRS-80 RAM from 0x4000 in K, or 'auto' for the model as shipped. */
 export const [trs80Ram, setTrs80Ram] = setting('trs80-ram', savedText('trs80-ram'));
 /** TRS-80: the Model I's Expansion Interface, or the Model III's disk drives. */
@@ -709,9 +735,10 @@ export function savedDriveCount(kind: string): number | undefined {
   return _driveCounts[0]()[kind];
 }
 
-/** Drives fitted for a machine kind whose model takes at most `max`. */
-export function driveCountFor(kind: string, max: number): number {
-  return Math.min(max, Math.max(1, savedDriveCount(kind) ?? max));
+/** Drives fitted for a machine kind whose model takes at most `max`, and comes
+ *  with `fallback`. */
+export function driveCountFor(kind: string, max: number, fallback = max): number {
+  return Math.min(max, Math.max(1, savedDriveCount(kind) ?? fallback));
 }
 
 /** Choose and persist how many built-in drives a machine kind has. */
@@ -761,16 +788,30 @@ export const [atomRam, setAtomRam] = setting('atom-ram', savedText('atom-ram') a
 export const [oricMicrodisc, setOricMicrodisc] = setting('oric-microdisc', savedFlag('oric-microdisc'));
 export const [mtx512kRam, setMtx512kRam] = setting('mtx-512k-ram', savedFlag('mtx-512k-ram'));
 export const [mtxFloppy, setMtxFloppy] = setting('mtx-floppy', savedFlag('mtx-floppy'));
+/** Osborne 1: start CP/M from a hidden system disk when drive A is empty. */
+export const [osborneCpm, setOsborneCpm] = setting('osborne-cpm', savedFlag('osborne-cpm'));
+/** Osborne 1: the double-density disk board. */
+export const [osborneDoubleDensity, setOsborneDoubleDensity] = setting('osborne-double-density', savedFlag('osborne-double-density'));
 export const [msxFloppy, setMsxFloppy] = setting('msx-floppy', savedFlag('msx-floppy'));
 export const [bbcColorMap, setBbcColorMap] = setting('bbc-color-map', savedText('bbc-color-map') as 'pal' | 'measured');
 
 export const [apple2Video, setApple2Video] = setting('apple2-video', 
   savedText('apple2-video') as 'mono' | 'ntsc' | 'pal');
+/** Which of the Apple III's two video outputs is shown. */
+export const [apple3Video, setApple3Video] = setting('apple3-video', savedText('apple3-video') as 'color' | 'grey');
+/** The Apple III's RAM in KB. */
+export const [apple3Ram, setApple3Ram] = setting('apple3-ram', savedText('apple3-ram') as '128' | '256' | '512');
 
 export const [bbcDiskSystem, setBbcDiskSystem] = setting('bbc-disk-system', 
   savedText('bbc-disk-system') as 'none' | 'acorn' | '1770');
 /** Sideways-RAM sockets fitted, as a decimal bit mask (bit n = socket n). */
 export const [bbcSwr, setBbcSwr] = setting('bbc-swr', savedText('bbc-swr'));
+/** What is on the Tube connector of a Model B or B+. */
+export const [bbcSecondProcessor, setBbcSecondProcessor] = setting('bbc-second-processor',
+  savedText('bbc-second-processor') as 'none' | '6502' | 'z80');
+/** What a Master 128 has: one inside it (the 65C102) or on the Tube connector. */
+export const [bbcMasterSecondProcessor, setBbcMasterSecondProcessor] = setting('bbc-master-second-processor',
+  savedText('bbc-master-second-processor') as 'none' | '65c102' | '6502' | 'z80');
 /** The Model B+'s RAM in KB: '64' or '128'. */
 export const [bbcPlusRam, setBbcPlusRam] = setting('bbc-plus-ram', savedText('bbc-plus-ram') as '64' | '128');
 
@@ -783,6 +824,8 @@ export const [pcw60Hz, setPcw60Hz] = setting('pcw-60hz', savedFlag('pcw-60hz'));
 
 /** Enterprise EXDOS disk card (WD1770 + EXDOS ROM) fitted. */
 export const [enterpriseExdos, setEnterpriseExdos] = setting('enterprise-exdos', savedFlag('enterprise-exdos'));
+export const [colecovisionExpansion, setColecovisionExpansion] = setting('colecovision-expansion', savedText('colecovision-expansion'));
+export const [colecovisionControllers, setColecovisionControllers] = setting('colecovision-controllers', savedText('colecovision-controllers'));
 export const [zx8x16kRam, setZx8x16kRam] = setting('zx8x-16k-ram', savedFlag('zx8x-16k-ram'));
 export const [zx81UdgRam, setZx81UdgRam] = setting('zx81-udg-ram', savedFlag('zx81-udg-ram'));
 export const [zx81Udg128Ram, setZx81Udg128Ram] = setting('zx81-udg128-ram', savedFlag('zx81-udg128-ram'));

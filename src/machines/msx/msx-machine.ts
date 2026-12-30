@@ -1,5 +1,6 @@
 /**
- * MsxMachine — MSX1 orchestrator (Toshiba HX-10 PAL, Sony HB-55 NTSC).
+ * MsxMachine — MSX orchestrator (MSX1: Toshiba HX-10, Sony HB-55 and HB-55P;
+ * MSX2: Philips NMS 8245).
  *
  * The MSX counterpart to `Spectrum` / `CpcMachine` / `EinsteinMachine`: it owns
  * the Z80, AY-3-8910 PSG and TMS9929A VDP (all reused unchanged) plus MSX-
@@ -14,6 +15,9 @@
  * because MSX BASIC lives in the 32KB internal ROM, the machine boots straight
  * to the BASIC "Ok" prompt with no disk.
  *
+ * An MSX2 has a V9938 in place of the TMS9918A, whose software picks a 313- or
+ * 262-line field as it runs, and a battery-backed clock.
+ *
  * Snapshots are zx84's own `.msxstate` (see snapshots/msx-state.ts).
  */
 
@@ -22,6 +26,8 @@ import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { WD179x } from '@/cores/wd179x.ts';
 import { Tms9918a, MSX_PALETTES } from '@/cores/tms9918a.ts';
+import { V9938, V9938_CYCLES_PER_LINE } from '@/cores/v9938.ts';
+import { V9938Raster } from '@/cores/v9938-raster.ts';
 import { TapeDeck } from '@/media/tape/tap.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { Audio } from '@/audio.ts';
@@ -41,32 +47,40 @@ import type { OcrGridName, OcrResult } from '@/ocr/ocr.ts';
 import { MsxScreenText, msxTextGrid } from '@/ocr/msx.ts';
 import { MsxCassette, MSX_TAPION, MSX_TAPIN, MSX_TAPOON, MSX_TAPOUT } from '@/machines/msx/msx-tape.ts';
 import { MsxMemory, type MsxMapper } from '@/machines/msx/msx-memory.ts';
+import { MsxClock } from '@/machines/msx/msx-clock.ts';
 import { MsxKeyboard } from '@/machines/msx/msx-keyboard.ts';
 import { MsxJoystick } from '@/machines/msx/msx-joystick.ts';
 import { MsxDiskInterface } from '@/machines/msx/peripherals/disk-interface.ts';
-import { msxDiskAuxRom, msxFirmwareAuxRom } from '@/machines/msx/aux-roms.ts';
+import { msxDiskAuxRom, msxFirmwareAuxRom, msxSubRomAuxRom } from '@/machines/msx/aux-roms.ts';
 import { MsxPpi, installMsxMemoryHooks, wireMsxPortIO } from '@/machines/msx/msx-io.ts';
 import { createMsxConfig, type MsxConfig } from '@/machines/msx/config.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { msxChips } from '@/machines/msx/chip-dump.ts';
-import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
+import { crc32, StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import { readDskImage, writeDskImage } from '@/media/floppy/disk-state.ts';
 import {
   MSX_CPU_CLOCK, MSX_PSG_CLOCK, MSX_MAX_DRIVES,
-  MSX_SCREEN_WIDTH, MSX_SCREEN_HEIGHT,
-  MSX_BORDER_LEFT, MSX_BORDER_TOP,
+  MSX_NTSC_LINES, MSX_PAL_LINES, MSX_T_PER_LINE,
 } from '@/machines/msx/constants.ts';
 
 /** The key click's level against the AY at full scale, before its Sound-pane volume. */
 const KEY_CLICK_GAIN = 0.5;
 
-/** Active display lines (0..191); the VDP raises its vblank at line 192. */
+/** The TMS9918A's active lines (0..191); it raises its vblank as line 191 ends.
+ *  The V9938 has 192 or 212. */
 const ACTIVE_LINES = 192;
+
+/** V9938 R9 bit 1 (NT): set for a 313-line 50 Hz field, clear for 262 at 60 Hz. */
+const R9_NT = 0x02;
+/** How often the clock is looked at for something new to store: once a second. */
+const CLOCK_CHECK_FRAMES = 50;
+/** The V9938's own 128KB of VRAM, below its expansion bank. */
+const V9938_MAIN_VRAM = 0x20000;
 
 export class MsxMachine extends Z80MachineBase implements Machine {
   protected get audioChip(): AY3891x { return this.ay; }
-  protected override get frameHz(): number { return this.config.frameHz; }
+  protected override get frameHz(): number { return this._frameHz; }
   readonly kind: MachineKind = 'msx';
   readonly model: MsxModel;
   readonly config: MsxConfig;
@@ -78,16 +92,19 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   readonly cpu: Z80;
   readonly memory: MsxMemory;
   readonly ay: AY3891x;
-  readonly vdp: Tms9918a;
+  readonly vdp: Tms9918a | V9938;
+  /** The MSX2's clock chip, or null. */
+  readonly clock: MsxClock | null;
   readonly keyboard: MsxKeyboard;
   readonly joystick: MsxJoystick;
   readonly ppi: MsxPpi;
-  /** The optional floppy disk interface (slot 3): WD2793 + Disk BASIC ROM. */
+  /** The floppy disk interface: WD2793 + Disk BASIC ROM. A card in slot 3 of an
+   *  MSX1, on the board in 3-3 of the NMS 8245. */
   readonly diskIf = new MsxDiskInterface();
   /** Its controller, as the shared `Machine.fdc` surface (inert until fitted). */
   readonly fdc: WD179x = this.diskIf.fdc;
   /** Disk interface fitted (needs its Disk BASIC ROM loaded as well). */
-  floppyEnabled = false;
+  floppyEnabled: boolean;
   /** How many of the interface's two drives are fitted (Drives pane choice). */
   driveCount = MSX_MAX_DRIVES;
   /** The cassette recorder's pulse-level deck: its signal is PSG register 14
@@ -120,23 +137,40 @@ export class MsxMachine extends Z80MachineBase implements Machine {
    *  in kana input mode. Always false on a machine whose BIOS never drives it. */
   kanaLed = false;
 
+  /** Frame-buffer geometry, from the descriptor. */
+  private readonly _screenW: number;
+  private readonly _screenH: number;
+  private readonly _borderL: number;
+  private readonly _borderT: number;
   /** RGBA frame buffer + a Uint32 view for fast VDP writes. */
-  private readonly _pixels = new Uint8Array(MSX_SCREEN_WIDTH * MSX_SCREEN_HEIGHT * 4);
-  private readonly _pixels32 = new Uint32Array(this._pixels.buffer);
+  private readonly _pixels: Uint8Array;
+  private readonly _pixels32: Uint32Array;
   get pixels(): Uint8Array { return this._pixels; }
 
-  get tStatesPerFrame(): number { return this.config.tStatesPerFrame; }
+  /** The field in progress: its scanlines, T-states and rate. Fixed on an MSX1;
+   *  a V9938's follow R9 and are latched as each field starts. */
+  private _lines: number;
+  private _tStatesPerFrame: number;
+  private _frameHz: number;
+  private _activeLines = ACTIVE_LINES;
+  /** Lays the V9938's lines out in the buffer; null with a TMS9918A. */
+  private readonly raster: V9938Raster | null;
+  /** T-state the scanline in progress started at. */
+  private lineStartT = 0;
+  get tStatesPerFrame(): number { return this._tStatesPerFrame; }
 
   constructor(model: MsxModel, display?: IScreenRenderer | null) {
     super();
     this.model = model;
     this.config = createMsxConfig(model);
+    this.floppyEnabled = this.config.hasFDC;
     this.cpu = new Z80();
     this.cpu.m1WaitStates = 1; // MSX adds one WAIT clock to each opcode fetch.
     this.cpu.onInterrupt = (handler, nmi) => this.noteInterrupt(handler, nmi);
-    this.memory = new MsxMemory(this.config.layout);
+    this.memory = new MsxMemory(this.config.layout, this.config.ramKB, this.config.ramAtPowerOn);
     this.ay = new AY3891x(MSX_PSG_CLOCK, 48000, 'ABC');
-    this.vdp = new Tms9918a();
+    this.vdp = this.config.vdp === 'v9938' ? new V9938(false) : new Tms9918a();
+    this.clock = this.config.clock ? new MsxClock() : null;
     this.keyboard = new MsxKeyboard();
     this.joystick = new MsxJoystick();
     this.ppi = new MsxPpi(this.memory, this.keyboard);
@@ -149,6 +183,24 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     this.mixer.ayGain = 1;
     this.display = display ?? null;
 
+    const { screen } = this.descriptor;
+    this._screenW = screen.width;
+    this._screenH = screen.height;
+    this._borderL = screen.borderLeft;
+    this._borderT = screen.borderTop;
+    this._pixels = new Uint8Array(this._screenW * this._screenH * 4);
+    this._pixels32 = new Uint32Array(this._pixels.buffer);
+    this._lines = this.config.linesPerFrame;
+    this._tStatesPerFrame = this.config.tStatesPerFrame;
+    this._frameHz = this.config.frameHz;
+
+    this.raster = null;
+    if (this.vdp instanceof V9938) {
+      this.vdp.linePosition = () => Math.min(V9938_CYCLES_PER_LINE - 1,
+        Math.max(0, (this.cpu.tStates - this.lineStartT) * (V9938_CYCLES_PER_LINE / MSX_T_PER_LINE)));
+      this.raster = new V9938Raster(this.vdp, screen.borderLeft, screen.height, screen.activeHeight);
+    }
+
     installMsxMemoryHooks(this);
     wireMsxPortIO(this);
 
@@ -158,23 +210,26 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   attachHost(host: MachineHost): void { this.host = host; }
 
   get descriptor(): MachineDescriptor { return msxDescriptor(this.model); }
-  get frameWidth(): number { return MSX_SCREEN_WIDTH; }
-  get frameHeight(): number { return MSX_SCREEN_HEIGHT; }
+  get frameWidth(): number { return this._screenW; }
+  get frameHeight(): number { return this._screenH; }
   /** Nominal CPU clock (3.58 MHz). */
   get cpuClockHz(): number { return this.tape.cpuClock; }
 
-  /** `.scr` export: the TMS9918A's 16KB VRAM *is* the screen. */
-  screenExportBytes(): Uint8Array { return this.vdp.vram.slice(); }
+  /** `.scr` export: the VDP's VRAM *is* the screen (16KB, or the V9938's 128KB). */
+  screenExportBytes(): Uint8Array { return this.vdp.vram.slice(0, V9938_MAIN_VRAM); }
 
-  /** RAM export: the physical RAM image (64K on the HX-10, 16K on the HB-55). */
+  /** RAM export: the physical RAM image (64K on the HX-10, 16K on the HB-55,
+   *  the mapper's segments in order on an MSX2). */
   ramExportBytes(): { data: Uint8Array; filename: string } {
     return { data: this.memory.ramBytes(), filename: `ram-${this.config.ramKB}k.bin` };
   }
 
-  /** Apply the MSX-specific settings: the TMS9918A colour map and the
-   *  master volume (AY/PSG-only). */
+  /** Apply the MSX-specific settings: the TMS9918A colour map (a V9938's palette
+   *  is its software's) and the master volume (AY/PSG-only). */
   applySettings(view: SettingsView): void {
-    this.vdp.palette = MSX_PALETTES[view.get('msx-color-map', 'pal') as keyof typeof MSX_PALETTES];
+    if (this.vdp instanceof Tms9918a) {
+      this.vdp.palette = MSX_PALETTES[view.get('msx-color-map', 'pal') as keyof typeof MSX_PALETTES];
+    }
     this.audio.setVolume(view.get('volume', 70) / 100);
     // The key click and the AY each have a volume; 100 % keeps the hardware's levels.
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
@@ -188,7 +243,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     // The Hardware pane's "reset settings" turns the option off underneath a
     // fitted card: take it out and cold-start, since Disk BASIC's hooks into
     // slot 3 must not outlive it. (Fitting is prepare()'s job — it has the ROM.)
-    if (this.floppyEnabled && !view.get('msx-floppy', false)) {
+    if (this.floppyEnabled && !this.config.hasFDC && !view.get('msx-floppy', false)) {
       const wasRunning = this.running;
       this.setFloppyEnabled(false);
       this.reset();
@@ -208,6 +263,11 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     this.memory.loadFirmware(data);
   }
 
+  /** Install the MSX2 sub-ROM. */
+  loadSubRom(data: Uint8Array): void {
+    this.memory.loadSubRom(data);
+  }
+
   /** Insert a disk into drive `unit` (0 = A:, 1 = B:) of the disk interface. */
   loadDisk(image: DskImage, unit = 0): void {
     this.fdc.insertDisk(image, unit);
@@ -219,7 +279,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     this.syncDiskSlot();
   }
 
-  /** Fit or remove the floppy disk interface. Removing it ejects both drives. */
+  /** Fit or remove an MSX1's floppy disk interface. Removing it ejects both drives. */
   setFloppyEnabled(enabled: boolean): void {
     if (!enabled && this.floppyEnabled) {
       this.fdc.ejectDisk(0);
@@ -240,10 +300,11 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   prepare(view: SettingsView): AuxRomRequest[] {
     this.fdc.writeProtect[0] = view.get('write-protect-a', false);
     this.fdc.writeProtect[1] = view.get('write-protect-b', false);
-    this.driveCount = resolveDriveCount(view, 'msx', MSX_MAX_DRIVES);
+    this.driveCount = resolveDriveCount(view, 'msx', MSX_MAX_DRIVES, this.descriptor.ui.defaultBuiltinDrives);
     for (let u = 0; u < this.fdc.connected.length; u++) this.fdc.connected[u] = u < this.driveCount;
-    this.setFloppyEnabled(view.get('msx-floppy', false));
+    if (!this.config.hasFDC) this.setFloppyEnabled(view.get('msx-floppy', false));
     const requests: AuxRomRequest[] = [];
+    if (this.config.subRom !== null && !this.memory.hasSubRom) requests.push(msxSubRomAuxRom(this));
     // Optional on-board firmware (HB-55 Data Bank): a missing ROM only costs
     // that feature — the BIOS and BASIC still boot without it.
     if (this.config.firmware !== null && !this.memory.hasFirmware) requests.push(msxFirmwareAuxRom(this));
@@ -313,7 +374,9 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   resolveMemoryRegion(value: string): { data: Uint8Array; baseAddr: number } | null {
     if (value === 'rom0') return { data: this.memory.getRom(), baseAddr: 0x0000 };
     const firmware = this.memory.getFirmware();
-    if (value === 'rom-firmware' && firmware) return { data: firmware, baseAddr: (this.config.layout.firmwarePage ?? 0) * 0x4000 };
+    if (value === 'rom-firmware' && firmware) return { data: firmware, baseAddr: (this.memory.firmwarePage ?? 0) * 0x4000 };
+    const subRom = this.memory.getSubRom();
+    if (value === 'rom-sub' && subRom) return { data: subRom, baseAddr: 0x0000 };
     if (value === 'rom-disk' && this.diskIf.romLoaded) return { data: this.diskIf.getRom(), baseAddr: 0x4000 };
     return null;
   }
@@ -374,15 +437,64 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     // The VDP always renders into the full framebuffer with the active area
     // centred; cropping is a pure display concern.
     const frac = mode === 2 ? 1 : mode === 1 ? 0.5 : 0;
-    const cropX = Math.round(MSX_BORDER_LEFT * (1 - frac));
-    const cropY = Math.round(MSX_BORDER_TOP * (1 - frac));
+    const cropX = Math.round(this._borderL * (1 - frac));
+    const cropY = Math.round(this._borderT * (1 - frac));
     if (this.display) {
       this.display.setViewport(
         cropX, cropY,
-        MSX_SCREEN_WIDTH - cropX * 2,
-        MSX_SCREEN_HEIGHT - cropY * 2,
+        this._screenW - cropX * 2,
+        this._screenH - cropY * 2,
       );
     }
+  }
+
+  // ── The clock's battery ──────────────────────────────────────────────
+  //
+  // The clock keeps the time and the SET options (screen, title, prompt,
+  // password) while the machine is off. The host stores them.
+
+  /** Set once the host has been asked for the stored clock, so that a machine
+   *  thrown away before that cannot overwrite it. */
+  private clockRestored = false;
+  private clockFrames = 0;
+  private get clockKey(): string { return `${this.model}-clock`; }
+
+  async restorePersisted(): Promise<void> {
+    const { clock, host } = this;
+    if (!clock || !host?.restoreMedia) return;
+    try {
+      const saved = await host.restoreMedia(this.clockKey);
+      if (saved) clock.loadState(new StateReader(saved.data));
+    } catch { /* unreadable storage: a clock with a flat battery */ }
+    clock.changed = false;
+    this.clockRestored = true;
+  }
+
+  /** Hand the clock to the host. */
+  private keepClock(): void {
+    const { clock, host } = this;
+    if (!clock || !host || !this.clockRestored) return;
+    const w = new StateWriter();
+    clock.saveState(w);
+    clock.changed = false;
+    host.persistMedia(this.clockKey, w.finish(), 'clock');
+  }
+
+  /** Once a frame: store the clock soon after the program sets something. */
+  private checkClock(): void {
+    if (++this.clockFrames < CLOCK_CHECK_FRAMES) return;
+    this.clockFrames = 0;
+    if (this.clock?.changed) this.keepClock();
+  }
+
+  override stop(): void {
+    this.keepClock();
+    super.stop();
+  }
+
+  override destroy(): void {
+    this.keepClock();
+    super.destroy();
   }
 
   reset(): void {
@@ -392,6 +504,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     // defaults im=1, so — unlike the Einstein — we must NOT force im=2 here.
     this.ay.reset();
     this.vdp.reset();
+    this.raster?.reset();
     this.memory.reset();
     this.keyboard.reset();
     this.joystick.reset();
@@ -409,13 +522,13 @@ export class MsxMachine extends Z80MachineBase implements Machine {
 
   // start / stop / destroy / tick / runUntil live on BaseMachine.
 
-  get hardwareColors(): HardwareColors | undefined { return this.vdp.visiblePalette; }
+  get hardwareColors(): HardwareColors | undefined { return this.vdp instanceof Tms9918a ? this.vdp.visiblePalette : undefined; }
   protected framePixels(): Uint8Array { return this._pixels; }
 
   protected inTurbo(): boolean { return this.turbo || (this.tapeTurbo && this.tapeMoving); }
 
   /**
-   * Execute one field (PAL or NTSC). Runs the CPU scanline by scanline; renders the 192
+   * Execute one field (PAL or NTSC). Runs the CPU scanline by scanline; renders the
    * active lines; at the end of the active display raises the VDP vblank, which
    * (with R1 interrupt-enable set) pulls the Z80 /INT — serviced in IM 1.
    */
@@ -423,32 +536,50 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   private fLine = 0;
 
   /** Frame line 0 is the VDP's first active line; the frame interrupt comes
-   *  at the end of line 192. Each line is drawn when the CPU reaches its end. */
+   *  at the end of the last active line. Each line is drawn when the CPU
+   *  reaches its end. */
   beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
-      cyclesPerLine: this.config.tStatesPerFrame / this.config.linesPerFrame,
-      linesPerFrame: this.config.linesPerFrame,
+      cyclesPerLine: this._tStatesPerFrame / this._lines,
+      linesPerFrame: this._lines,
       displayStart: 0,
-      note: 'line 0 is the first active line of the VDP; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in',
+      note: 'line 0 is the first active line of the VDP; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in; the frame interrupt comes at the end of the last active line (191, or 211 in the V9938\'s 212-line mode)',
     };
+  }
+
+  /** Take the length and active height of the next field from the V9938. */
+  private latchField(vdp: V9938): void {
+    this._lines = (vdp.regs[9] & R9_NT) !== 0 ? MSX_PAL_LINES : MSX_NTSC_LINES;
+    this._tStatesPerFrame = this._lines * MSX_T_PER_LINE;
+    this._frameHz = MSX_CPU_CLOCK / this._tStatesPerFrame;
+    this._activeLines = vdp.visibleHeight;
   }
 
   protected runFrame(): void {
     const skipAudio = this.speedMultiplier !== 1 || (this.tapeTurbo && this.tapeMoving);
     const scc = this.memory.cart.scc;
     if (scc) scc.clocksPerSample = this.mixer.tStatesPerSample;
-    const linesPerFrame = this.config.linesPerFrame;
-    const tPerLine = this.config.tStatesPerFrame / linesPerFrame;
-    // A frame a stop left part-way carries on from the line it was in.
-    if (!this.openFrame(this.config.tStatesPerFrame)) {
+    const v9938 = this.vdp instanceof V9938 ? this.vdp : null;
+    if (v9938 && !this.midFrame) this.latchField(v9938);
+    const linesPerFrame = this._lines;
+    const tPerLine = this._tStatesPerFrame / linesPerFrame;
+    const activeLines = this._activeLines;
+    const raster = this.raster;
+    const screenW = this._screenW;
+    // A frame a stop left part-way carries on in the line it was in, whose
+    // start-of-line VDP work is already done.
+    let resumed = this.openFrame(this._tStatesPerFrame);
+    if (!resumed) {
       this.activity.kbdReads = 0;
       this.activity.ayWrites = 0;
       this.activity.casReads = 0;
       this.activity.tapeReads = 0;
       this.diskIf.accesses = 0;
+      v9938?.beginFrame();
+      if (raster) raster.beginFrame(this._pixels32, activeLines);
       // Fill the whole buffer (incl. border) with the current backdrop.
-      this._pixels32.fill(this.vdp.backdrop());
+      else this._pixels32.fill(this.vdp.backdrop());
       this.fLine = 0;
     }
     this.portWatchHit = null;
@@ -460,6 +591,9 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     for (; this.fLine < linesPerFrame; this.fLine++) {
       const line = this.fLine;
       const lineEnd = this.frameStartT + (line + 1) * tPerLine;
+      this.lineStartT = lineEnd - tPerLine;
+      if (v9938 && !resumed) v9938.advanceScanline(line);
+      resumed = false;
 
       while (this.cpu.tStates < lineEnd) {
         if (this.checkStops(this.cpu.pc)) { broke = true; break; }
@@ -511,26 +645,32 @@ export class MsxMachine extends Z80MachineBase implements Machine {
       }
 
       // Render active scanlines into the centred active area.
-      if (line < ACTIVE_LINES) {
-        const rowStart = (MSX_BORDER_TOP + line) * MSX_SCREEN_WIDTH + MSX_BORDER_LEFT;
-        this.vdp.renderScanline(this._pixels32, rowStart, line);
-      } else if (line === ACTIVE_LINES) {
-        this.vdp.raiseFrameInterrupt();
+      if (raster) raster.drawLine(this._pixels32, line, activeLines, linesPerFrame);
+      else if (line < activeLines) {
+        const rowStart = (this._borderT + line) * screenW + this._borderL;
+        (this.vdp as Tms9918a).renderScanline(this._pixels32, rowStart, line);
+      }
+      // F is set at the end of the last active line (TI data manual 2.3.1).
+      if (line === activeLines - 1) {
+        if (v9938) v9938.endActiveDisplay();
+        else (this.vdp as Tms9918a).raiseFrameInterrupt();
       }
     }
 
     this.activity.fdcAccesses = this.diskIf.accesses;
     this.diskIf.tickFrame();
     this.syncTape();
+    if (this.clock) this.checkClock();
     this.needsDisplay = true;
   }
 
   // ── Snapshot state (.msxstate) ─────────────────────────────────────────
 
-  /** CRC-32s of the BIOS/BASIC ROM, the on-board firmware ROM and the Disk
-   *  BASIC ROM (0 for one that is not there), for the snapshot header. */
+  /** CRC-32s of the BIOS/BASIC ROM, the on-board firmware ROM (or the sub-ROM;
+   *  no model has both) and the Disk BASIC ROM (0 for one that is not there),
+   *  for the snapshot header. */
   stateRomCrcs(): number[] {
-    const firmware = this.memory.getFirmware();
+    const firmware = this.memory.getFirmware() ?? this.memory.getSubRom();
     return [
       crc32(this.memory.getRom()),
       firmware ? crc32(firmware) : 0,
@@ -587,6 +727,8 @@ export class MsxMachine extends Z80MachineBase implements Machine {
       }
       this.diskIf.saveState(w);
     });
+    const clock = this.clock;
+    if (clock) w.section('RTC ', () => clock.saveState(w));
   }
 
   /** Restore a state written by {@link saveState}. The frame loop must be
@@ -599,8 +741,8 @@ export class MsxMachine extends Z80MachineBase implements Machine {
       const drives = s.u8();
       if (fitted !== this.diskFitted) {
         throw new Error(fitted
-          ? 'This snapshot was saved with the disk interface fitted; fit it in the Hardware pane and load it again'
-          : 'This snapshot was saved without the disk interface; remove it in the Hardware pane and load it again');
+          ? 'This snapshot was saved with the disk interface fitted; fit it in the Peripherals pane and load it again'
+          : 'This snapshot was saved without the disk interface; remove it in the Peripherals pane and load it again');
       }
       if (fitted && drives !== this.driveCount) {
         const n = (k: number) => (k === 1 ? 'one drive' : `${k} drives`);
@@ -624,6 +766,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
     }
     this.ppi.loadState(r.section('PPI '));
     this.vdp.loadState(r.section('VDP '));
+    if (this.vdp instanceof V9938) this.latchField(this.vdp);
     this.ay.loadState(r.section('PSG '));
     // PSG port B bit 6 picks the joystick port that port A reads.
     this.joystick.setSelect(this.ay.regs[15]);
@@ -644,6 +787,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
         this.diskIf.loadState(s);
       }
     }
+    this.clock?.loadState(r.section('RTC '));
     // What the state does not hold: the host's keys and sticks are whatever
     // they are now, and nothing is part-way through a frame.
     this.midFrame = false;
@@ -681,30 +825,48 @@ export class MsxMachine extends Z80MachineBase implements Machine {
 
   /** Styled OCR (text + coloured HTML + match mask) for the TEXT overlay. */
   ocrScreenStyled(): OcrResult {
-    return this.screenText.ocrStyled(this.vdp.vram, this.vdp.regs, this.vdp.mode(), this.vdp.palette);
+    return this.screenText.ocrStyled(this.vdp.vram, this.vdp.regs, this.vdp.mode(),
+      this.vdp instanceof V9938 ? this.vdp.pens : this.vdp.palette);
+  }
+
+  /**
+   * Where the text lands in the framebuffer, in buffer pixels, or null when the
+   * VDP is not in a text mode. A V9938's R18 display adjust moves the whole
+   * picture, text included.
+   */
+  ocrFieldBox(): { x: number; y: number; width: number; height: number } | null {
+    const vdp = this.vdp;
+    const g = msxTextGrid(vdp.mode());
+    if (!g) return null;
+    const box = { x: this._borderL + g.xOffset, y: this._borderT, width: g.cols * g.cellWidth, height: ACTIVE_LINES };
+    if (vdp instanceof V9938) {
+      box.x += vdp.displayShiftX;
+      box.y = this.raster!.top(vdp.visibleHeight) + vdp.displayShiftY;
+    }
+    return box;
   }
 
   /**
    * Blank the matched character cells in the framebuffer to their paper colour
    * so the crisp overlay glyphs replace the underlying bitmap. `mask` is
-   * row-major `cols×rows`; cell width/x-origin follow the current VDP mode
-   * (text = 6px from x=8, graphics I = 8px from x=0).
+   * row-major `cols×rows`; the cells fill the box `ocrFieldBox` gives.
    */
   blankCells(mask: boolean[], cols: number, rows: number, paper?: number[]): void {
-    const g = msxTextGrid(this.vdp.mode());
-    if (!g) return;
-    const cellW = g.cellWidth, cellH = 8;
-    const pal = this.vdp.palette;
+    const field = this.ocrFieldBox();
+    if (!field) return;
+    const cellW = field.width / cols, cellH = 8;
+    const width = this._screenW;
+    const pal = this.vdp instanceof V9938 ? this.vdp.pens : this.vdp.palette;
     for (let row = 0; row < rows; row++) {
-      const y0 = MSX_BORDER_TOP + row * cellH;
-      if (y0 + cellH > MSX_SCREEN_HEIGHT) break;
+      const y0 = field.y + row * cellH;
+      if (y0 + cellH > this._screenH) break;
       for (let col = 0; col < cols; col++) {
         if (!mask[row * cols + col]) continue;
-        const x0 = MSX_BORDER_LEFT + g.xOffset + col * cellW;
-        if (x0 + cellW > MSX_SCREEN_WIDTH) continue;
+        const x0 = field.x + col * cellW;
+        if (x0 + cellW > width) continue;
         const fill = pal[(paper ? paper[row * cols + col] : 0) & 0x0F];
         for (let y = 0; y < cellH; y++) {
-          const b = (y0 + y) * MSX_SCREEN_WIDTH + x0;
+          const b = (y0 + y) * width + x0;
           this._pixels32.fill(fill, b, b + cellW);
         }
       }

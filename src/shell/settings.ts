@@ -173,6 +173,18 @@ export function applyScreenLook(): void {
   if (machine?.setFlatPanel?.(lcdSelected())) applyPalette();
 }
 
+/** The refresh rate the display's look was last checked against. */
+let lookHz = 0;
+
+/** Keep the TV system in step with a program that changes the field rate, as
+ *  MSX2 software does through the V9938. Called once a frame. */
+export function followRefreshRate(): void {
+  const hz = refreshHz();
+  if (hz === lookHz) return;
+  lookHz = hz;
+  applyScreenLook();
+}
+
 /** Push the Equalizer pane's settings, and nothing else, to the machine's sound. */
 export function applyEqualizer(): void {
   machine?.setEqualizer({

@@ -77,8 +77,8 @@ describe('B+ registration', () => {
     expect(bbcEntry.romSources('bbc-b')).toEqual(['bbc/os12.rom', 'bbc/basic2.rom']);
   });
 
-  it('offers a disc interface but no sideways RAM boards', () => {
-    expect(bbcDescriptor('bbc-b-plus').ui.peripherals?.map(p => p.id)).toEqual(['disk']);
+  it('offers a disc interface and a second processor but no sideways RAM boards', () => {
+    expect(bbcDescriptor('bbc-b-plus').ui.peripherals?.map(p => p.id)).toEqual(['disk', 'tube']);
   });
 
   it('is a 128K unless set otherwise, whatever RAM boards the Model B has', () => {

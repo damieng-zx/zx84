@@ -6,6 +6,10 @@
  * a cell's ink and paper come from the SAA5050 (the control bytes that set them
  * share the same 1K as the text); the 80x25 card is a monochrome character
  * generator, so every cell is white on black.
+ *
+ * The overlay gets the letters alone. The colour behind each is `paper`, for
+ * the picture's own pixels: a background in the overlay would cover the tails
+ * of the letters in the row above.
  */
 
 import { Saa5050, createSaa5050Cells, type Saa5050Cell } from '@/cores/saa5050.ts';
@@ -36,7 +40,7 @@ export class AcornSystemScreenText {
   private readonly rowChars = new Uint8Array(80);
 
   /** The screen as the CRTC's window shows it: text, coloured HTML and a mask. */
-  ocr(videoRam: Uint8Array, crtc: Crtc6845, vdu: AcornSystemVduConfig): OcrResult {
+  ocr(videoRam: Uint8Array, crtc: Crtc6845, vdu: AcornSystemVduConfig): OcrResult & { paper: number[] } {
     const regs = crtc.regs;
     const cols = Math.min(vdu.cols, regs[1] || vdu.cols);
     const rows = Math.min(vdu.rows, regs[6] || vdu.rows);
@@ -59,12 +63,14 @@ export class AcornSystemScreenText {
       for (let c = 0; c < cols; c++) {
         const ch = displayChar(this.rowChars[c], teletext);
         const i = row * cols + c;
-        cells[i] = ch !== ' ';
+        // Text in its own background colour is hidden: leave it as drawn, since
+        // these inks are paler than the screen's and would show it.
+        const hidden = teletext && this.cells[c].fg === this.cells[c].bg;
+        cells[i] = ch !== ' ' && !hidden;
         const fg = teletext ? COLOURS[this.cells[c].fg & 7] : '#ffffff';
-        const bg = teletext ? COLOURS[this.cells[c].bg & 7] : '#000000';
         paper[i] = teletext ? this.cells[c].bg : 0;
         text += ch;
-        html += `<span style="color:${fg};background:${bg}">${escape(ch)}</span>`;
+        html += `<span style="color:${fg}">${hidden ? ' ' : escape(ch)}</span>`;
       }
       textLines.push(text);
       htmlLines.push(`<div>${html}</div>`);

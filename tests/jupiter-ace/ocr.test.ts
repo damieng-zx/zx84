@@ -90,9 +90,10 @@ describe('aceOcrResult', () => {
     expect(result.text.split('\n')).toHaveLength(24);
   });
 
-  it('paints an inverse run white on black', () => {
+  it('letters an inverse run in white, and leaves its black to the picture', () => {
     const result = aceOcrResult(aceScreenCells(screenOf(['Hi'], [0])));
-    expect(result.html).toContain('color:#ffffff;background:#000000');
+    expect(result.html).toContain('<span style="color:#ffffff">Hi</span>');
+    expect(result.html).not.toContain('background');
   });
 
   it('escapes markup characters it transcribes', () => {

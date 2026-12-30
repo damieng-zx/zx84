@@ -27,6 +27,7 @@ export type { BbcModel } from '@/machines/bbc/models.ts';
 export type { ElectronModel } from '@/machines/electron/models.ts';
 export type { AcornSystemModel } from '@/machines/acorn-system/models.ts';
 export type { Apple2Model } from '@/machines/apple2/models.ts';
+export type { Apple3Model } from '@/machines/apple3/models.ts';
 export type { EnterpriseModel } from '@/machines/enterprise/models.ts';
 export type { AtariModel } from '@/machines/atari/models.ts';
 export type { C64Model } from '@/machines/c64/models.ts';
@@ -38,7 +39,11 @@ export type { Plus4Model } from '@/machines/plus4/models.ts';
 export type { Trs80Model } from '@/machines/trs80/models.ts';
 export type { CocoModel } from '@/machines/coco/models.ts';
 export type { Nc100Model } from '@/machines/nc100/models.ts';
+export type { OsborneModel } from '@/machines/osborne/models.ts';
 export type { PetModel } from '@/machines/pet/models.ts';
+export type { VideopacModel } from '@/machines/videopac/models.ts';
+export type { Mz80Model } from '@/machines/mz80/models.ts';
+export type { ColecovisionModel } from '@/machines/colecovision/models.ts';
 export type { Ti99Model } from '@/machines/ti99/models.ts';
 
 // ── Per-family classification helpers (re-exported from each machine folder) ─
@@ -86,7 +91,11 @@ export { isPlus4Model, isC16Model } from '@/machines/plus4/models.ts';
 export { isTrs80Model } from '@/machines/trs80/models.ts';
 export { isCocoModel } from '@/machines/coco/models.ts';
 export { isNc100Model } from '@/machines/nc100/models.ts';
+export { isOsborneModel } from '@/machines/osborne/models.ts';
 export { isPetModel } from '@/machines/pet/models.ts';
+export { isVideopacModel } from '@/machines/videopac/models.ts';
+export { isMz80Model } from '@/machines/mz80/models.ts';
+export { isColecovisionModel } from '@/machines/colecovision/models.ts';
 export { isTi99Model } from '@/machines/ti99/models.ts';
 
 // ── System-ROM slot geometry (dispatches per family) ───────────────────────
@@ -185,6 +194,7 @@ import type { BbcModel } from '@/machines/bbc/models.ts';
 import type { ElectronModel } from '@/machines/electron/models.ts';
 import type { AcornSystemModel } from '@/machines/acorn-system/models.ts';
 import type { Apple2Model } from '@/machines/apple2/models.ts';
+import type { Apple3Model } from '@/machines/apple3/models.ts';
 import type { Apple1Model } from '@/machines/apple1/models.ts';
 import type { EnterpriseModel } from '@/machines/enterprise/models.ts';
 import type { AtariModel } from '@/machines/atari/models.ts';
@@ -196,9 +206,14 @@ import type { OricModel } from '@/machines/oric/models.ts';
 import type { Plus4Model } from '@/machines/plus4/models.ts';
 import type { Trs80Model } from '@/machines/trs80/models.ts';
 import type { VectrexModel } from '@/machines/vectrex/models.ts';
+import type { Atari2600Model } from '@/machines/atari2600/models.ts';
+import type { VideopacModel } from '@/machines/videopac/models.ts';
 import type { CocoModel } from '@/machines/coco/models.ts';
 import type { Nc100Model } from '@/machines/nc100/models.ts';
 import type { PetModel } from '@/machines/pet/models.ts';
+import type { OsborneModel } from '@/machines/osborne/models.ts';
+import type { Mz80Model } from '@/machines/mz80/models.ts';
+import type { ColecovisionModel } from '@/machines/colecovision/models.ts';
 import type { Ti99Model } from '@/machines/ti99/models.ts';
 
 /** Any machine ZX84 can emulate. */
@@ -217,6 +232,7 @@ export type MachineModel =
   | ElectronModel
   | AcornSystemModel
   | Apple2Model
+  | Apple3Model
   | Apple1Model
   | EnterpriseModel
   | AtariModel
@@ -228,8 +244,13 @@ export type MachineModel =
   | Plus4Model
   | Trs80Model
   | VectrexModel
+  | Atari2600Model
   | CocoModel
   | 'dragon32' | 'dragon64'
   | Nc100Model
   | PetModel
+  | VideopacModel
+  | OsborneModel
+  | Mz80Model
+  | ColecovisionModel
   | Ti99Model;

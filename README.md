@@ -2,7 +2,7 @@
 
 <img src="public/mascot.svg" align="right" width="100" height="140" alt="Blip, the ZX84 robot mascot">
 
-**A browser-based emulator for classic 8-bit computers: Sinclair and Timex, Amstrad, Acorn, Apple, Atari, Commodore, Oric, MSX, Enterprise and more, with an MCP server for automated testing.**
+**A browser-based emulator for classic 8-bit computers: Sinclair and Timex, Amstrad, Acorn, Apple, Atari, Commodore, Oric, MSX, Enterprise, Sharp and more, with an MCP server for automated testing.**
 
 https://zx84.envytech.workers.dev
 
@@ -23,8 +23,11 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Amstrad PCW](docs/machines/amstrad-pcw.md) | 8256, 8512, 9256, 9512 | Z80 |
 | [Apple I](docs/machines/apple-i.md) | Apple I | 6502 |
 | [Apple II](docs/machines/apple-ii.md) | Apple ][, ][+, //e, Enhanced //e, //c | 6502 / 65C02 |
+| [Apple III](docs/machines/apple-iii.md) | Apple ///, /// Plus | 6502B |
+| [Atari 2600](docs/machines/atari-2600.md) | Atari 2600 (NTSC and PAL) | 6507 |
 | [Atari 8-bit](docs/machines/atari-8bit.md) | 400, 800, 600XL, 800XL, 1200XL, 65XE, 130XE, 800XE, 5200 | 6502 |
 | [Camputers Lynx](docs/machines/camputers-lynx.md) | 48K, 96K, 128K | Z80 |
+| [ColecoVision](docs/machines/colecovision.md) | ColecoVision (NTSC and PAL) | Z80 |
 | [Commodore 64](docs/machines/commodore-64.md) | Commodore 64 (PAL and NTSC) | 6510 |
 | [Commodore 128](docs/machines/commodore-128.md) | Commodore 128 (PAL and NTSC) | 8502 / Z80 |
 | [Commodore PET](docs/machines/commodore-pet.md) | PET 2001, 3032, 4032, 8032 (8096) | 6502 |
@@ -33,11 +36,14 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Dragon Data](docs/machines/dragon.md) | Dragon 32 and Dragon 64 (PAL and NTSC) | 6809 |
 | [Enterprise](docs/machines/enterprise.md) | 64, 128 | Z80 |
 | [GCE Vectrex](docs/machines/gce-vectrex.md) | Vectrex | 6809 |
+| [Osborne 1](docs/machines/osborne-1.md) | Osborne 1 | Z80 |
 | [SAM Coupé](docs/machines/sam-coupe.md) | SAM Coupé (256K or 512K) | Z80 |
 | [Jupiter Ace](docs/machines/jupiter-ace.md) | Jupiter Ace | Z80 |
 | [Memotech MTX](docs/machines/memotech-mtx.md) | MTX500, MTX512, RS128 | Z80 |
-| [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P | Z80 |
+| [MSX](docs/machines/msx.md) | Toshiba HX-10, Sony HB-55, Sony HB-55P, Philips NMS 8245 (MSX2) | Z80 |
 | [Oric-1 / Oric Atmos](docs/machines/oric-atmos.md) | Oric-1, Oric Atmos (+ Microdisc) | 6502 |
+| [Philips Videopac](docs/machines/philips-videopac.md) | G7000, Magnavox Odyssey², Videopac+ G7400 | 8048 |
+| [Sharp MZ-80](docs/machines/sharp-mz-80.md) | MZ-80K | Z80 |
 | [Sinclair clones](docs/machines/sinclair-clones.md) | Pentagon 128, 512, 1024; Scorpion ZS-256 | Z80 |
 | [Sinclair ZX Spectrum](docs/machines/zx-spectrum.md) | 16K, 48K, 128K, +2, +2A, +3 | Z80 |
 | [Sinclair ZX80 / ZX81](docs/machines/zx80-zx81.md) | ZX80, ZX81, Timex Sinclair 1000, Timex Sinclair 1500 | Z80 |
@@ -98,14 +104,16 @@ Known models:
 `zx16k` `zx48k` `tc2048` `ts2068` `zx128k` `zx128kplus2` `zx128kplus2a` `zx128kplus3`
 `pentagon128` `pentagon512` `pentagon1024` `scorpion256` `zx80` `zx81` `ts1000` `ts1500`
 `cpc464` `cpc664` `cpc6128` `cpc464plus` `cpc6128plus` `gx4000` `nc100` `nc150` `nc200` `pcw8256` `pcw8512` `pcw9256` `pcw9512`
-`einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `mtx500` `mtx512` `rs128`
+`einstein-tc01` `einstein-256` `hx-10` `hb-55` `hb-55p` `nms-8245` `mtx500` `mtx512` `rs128`
 `lynx48` `lynx96` `lynx128` `sam-coupe` `jupiter-ace` `ep64` `ep128` `dragon32` `dragon64`
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
 `atmos` `oric1`
-`bbc-b` `bbc-a` `bbc-b-plus` `bbc-master` `bbc-compact` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`
-`trs80m1` `trs80m3` `coco2` `coco2b` `coco3` `ti99-4a`
-`atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200`
-`pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`.
+`bbc-b` `bbc-a` `bbc-b-plus` `bbc-master` `bbc-compact` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c` `apple3` `apple3-plus`
+`trs80m1` `trs80m3` `coco2` `coco2b` `coco3` `osborne1` `ti99-4a`
+`atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200` `atari2600`
+`pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`
+`g7000` `odyssey2` `g7400` `mz80k` `colecovision`
+`colecovision-pal`.
 
 ### Display And Audio
 
@@ -171,10 +179,17 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 ### Atari
 
 - **Avery Lee**, for AltirraOS, Altirra BASIC and the Altirra 5200 OS, which the Atari models can run in place of Atari's own firmware, and for the Altirra Hardware Reference Manual, which their colour palettes follow.
+- **Andrew Towers**, for his TIA Hardware Notes, and the author of **jigo2600**, for a study of the chip's schematics. Together they show how the Atari 2600 makes its picture and sound.
+- **Kevin Horton**, for his notes on the bank switching in Atari 2600 cartridges, and **Christopher Salomon**, for his on the Starpath Supercharger.
 
 ### Camputers Lynx
 
 - **Robbbert** and **Nigel Barnes**, whose MAME work is the only public description of the machine.
+
+### ColecoVision
+
+- The authors of MAME's ColecoVision driver, which showed how the console and its controllers are wired.
+- **Joe Huber** and **James Carter**, for the Coleco FAQ.
 
 ### Color Computer and Dragon
 
@@ -206,10 +221,26 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - The **Oricutron** developers, whose emulator showed how the keyboard and disk images work.
 
+### Osborne
+
+- **Dave Dunfield**, for ImageDisk, the format most Osborne disks survive in, and for documenting it.
+- Everyone who kept and scanned the Osborne 1's technical and service manuals.
+
+### Philips
+
+- **Daniel Boris**, for the Odyssey 2 Technical Specs, worked out from the console itself.
+- **Kevin Horton** and the authors of MAME's Odyssey² driver, whose measurements of the 8244 and the 8048's timer we test against.
+- **Whipmywillows**, for the public-domain picture of the Odyssey² character set that ours was read from.
+
 ### SAM Coupé
 
 - **Simon Owen**, for SimCoupe and for his many years of work on SAM Coupé emulation, documentation and tools.
 - The **World of SAM** contributors, for their archive of ROMs, software and documents.
+
+### Sharp
+
+- **Philip Smart**, whose SharpMZ core for the MiSTer showed how the MZ series fits together.
+- The [sharpmz.net](https://www.sharpmz.net/) archive, for its manuals and technical pages, and **G. P. Ridley**, for *Peeking and Pokeing the Sharp MZ-80K*.
 
 ### Sinclair and Timex
 

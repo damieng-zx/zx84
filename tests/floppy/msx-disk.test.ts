@@ -188,7 +188,8 @@ describe('blank MSX-DOS disk', () => {
     expect(b[0x16] | (b[0x17] << 8)).toBe(3);          // sectors per FAT
     expect(b[0x18] | (b[0x19] << 8)).toBe(9);          // sectors per track
     expect(b[0x1A] | (b[0x1B] << 8)).toBe(2);          // heads
-    expect(b[0x1E]).toBe(0xD0);                        // RET NC boot stub
+    // RET NC ; JP 4022h, the disk ROM's way into Disk BASIC when there is no MSX-DOS.
+    expect([...b.subarray(0x1E, 0x22)]).toEqual([0xD0, 0xC3, 0x22, 0x40]);
   });
 
   it('puts the descriptor at the head of both FATs and leaves the rest empty', () => {

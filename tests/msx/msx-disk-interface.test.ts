@@ -3,7 +3,9 @@
  *
  * Register map (Philips / Sony / National family): 7FF8 status/command, 7FF9
  * track, 7FFA sector, 7FFB data, 7FFC side (bit 0), 7FFD drive select (bits
- * 0-1) + motor (bit 7), 7FFF flags with DRQ on bit 6 and INTRQ on bit 7. The
+ * 0-1) + motor (bit 7), 7FFF flags with DRQ on bit 7 and INTRQ on bit 6,
+ * both low when asserted (the NMS 8245's own driver waits for a byte with
+ * LD A,(7FFF) / ADD A,A / RET P / JR C: bit 7 high waits, bit 6 low ends). The
  * WD2793 command set is from the datasheet: 0x00 RESTORE, 0x80 READ SECTOR,
  * 0xA0 WRITE SECTOR; Type I status bit 2 = TRACK 0, bit 7 = NOT READY.
  *
@@ -21,6 +23,10 @@ import { blankMsxDisk, parseMsxRaw } from '@/media/floppy/msx-disk.ts';
 
 const STATUS = 0x7FF8, TRACK = 0x7FF9, SECTOR = 0x7FFA, DATA = 0x7FFB;
 const SIDE = 0x7FFC, DRIVE = 0x7FFD, FLAGS = 0x7FFF;
+/** The two flags as the standard family has them. */
+const drq = (di: MsxDiskInterface) => (di.read(FLAGS) & 0x80) === 0;
+const intrq = (di: MsxDiskInterface) => (di.read(FLAGS) & 0x40) === 0;
+/** And in the compact family's 7FBC: DRQ low, INTRQ high when asserted. */
 const DRQ = 0x40, INTRQ = 0x80;
 
 /** A 720K disk whose sector (c,h,r) holds bytes derived from its address. */
@@ -46,7 +52,7 @@ function fitted(): MsxDiskInterface {
 function readSector(di: MsxDiskInterface, len = 512): number[] {
   const out: number[] = [];
   for (let i = 0; i < len; i++) {
-    expect(di.read(FLAGS) & DRQ).toBe(DRQ);
+    expect(drq(di)).toBe(true);
     out.push(di.read(DATA));
   }
   return out;
@@ -100,9 +106,15 @@ describe('MsxDiskInterface registers', () => {
   it('raises INTRQ when a Type I command finishes and drops it on a status read', () => {
     const di = fitted();
     di.write(STATUS, 0x00);
-    expect(di.read(FLAGS) & INTRQ).toBe(INTRQ);
+    expect(intrq(di)).toBe(true);
     di.read(STATUS);
-    expect(di.read(FLAGS) & INTRQ).toBe(0);
+    expect(intrq(di)).toBe(false);
+  });
+
+  it('leaves both flags high while there is neither a byte nor a finished command', () => {
+    // A driver's wait loop takes bit 6 low for the end, so an idle controller
+    // reading 0 there would look finished.
+    expect(fitted().read(FLAGS)).toBe(0xFF);
   });
 
   it('READ SECTOR streams 512 bytes with DRQ, then ends with INTRQ and no DRQ', () => {
@@ -111,13 +123,11 @@ describe('MsxDiskInterface registers', () => {
     di.write(STATUS, 0x00);                 // restore
     di.write(SECTOR, 3);
     di.write(STATUS, 0x80);                 // read sector
-    expect(di.read(FLAGS) & INTRQ).toBe(0); // busy: no completion yet
+    expect(intrq(di)).toBe(false); // busy: no completion yet
     // Cylinder 0, head 0, sector 3 = logical sector 2.
     const expected = Array.from({ length: 512 }, (_, i) => (2 * 7 + i) & 0xFF);
     expect(readSector(di)).toEqual(expected);
-    const flags = di.read(FLAGS);
-    expect(flags & DRQ).toBe(0);
-    expect(flags & INTRQ).toBe(INTRQ);
+    expect(di.read(FLAGS)).toBe(0xBF);      // INTRQ alone
     expect(di.read(STATUS) & 0x01).toBe(0);
   });
 
@@ -160,9 +170,9 @@ describe('MsxDiskInterface registers', () => {
     di.write(STATUS, 0x00);
     di.write(SECTOR, 1);
     di.write(STATUS, 0xA0);
-    expect(di.read(FLAGS) & DRQ).toBe(DRQ);
+    expect(drq(di)).toBe(true);
     for (let i = 0; i < 512; i++) di.write(DATA, 0xC0 ^ (i & 0xFF));
-    expect(di.read(FLAGS) & INTRQ).toBe(INTRQ);
+    expect(intrq(di)).toBe(true);
     const sec = di.fdc.getDiskImage(0)!.tracks[0][0]!.sectors[0];
     expect(sec.data[0]).toBe(0xC0);
     expect(sec.data[1]).toBe(0xC1);
@@ -177,7 +187,7 @@ describe('MsxDiskInterface registers', () => {
     di.write(SECTOR, 1);
     di.write(STATUS, 0xA0);
     expect(di.read(STATUS) & 0x40).toBe(0x40);
-    expect(di.read(FLAGS) & DRQ).toBe(0);
+    expect(drq(di)).toBe(false);
   });
 
   it('decodes drive select and the motor bit', () => {
@@ -205,7 +215,7 @@ describe('MsxDiskInterface registers', () => {
     di.write(STATUS, 0x00);
     di.reset();
     expect([di.selectedDrive, di.selectedSide, di.motorOn]).toEqual([0, 0, false]);
-    expect(di.read(FLAGS) & INTRQ).toBe(0);
+    expect(intrq(di)).toBe(false);
   });
 });
 
@@ -326,7 +336,7 @@ describe('slot 3 mapping', () => {
     mem.peekByte(DATA);
     mem.readBlock(0x7FF8, 8);
     mem.snapshot();
-    expect(di.read(FLAGS) & DRQ).toBe(DRQ);
+    expect(drq(di)).toBe(true);
     expect(mem.readByte(DATA)).toBe(0x00);       // first byte of logical sector 0
     expect(mem.readByte(DATA)).toBe(0x01);       // second: nothing was consumed early
   });
@@ -374,8 +384,8 @@ const READ_PROGRAM = [
   0x21, 0x00, 0xC0,                   // LD HL,C000h
   0x11, 0x00, 0x02,                   // LD DE,0200h
   0x3A, 0xFF, 0x7F,                   // rd: LD A,(7FFFh)
-  0xE6, 0x40,                         //     AND 40h
-  0x28, 0xF9,                         //     JR Z,rd
+  0xE6, 0x80,                         //     AND 80h
+  0x20, 0xF9,                         //     JR NZ,rd
   0x3A, 0xFB, 0x7F,                   //     LD A,(7FFBh)
   0x77, 0x23, 0x1B,                   //     LD (HL),A ; INC HL ; DEC DE
   0x7A, 0xB3,                         //     LD A,D ; OR E
@@ -408,9 +418,7 @@ describe('MsxMachine with the disk interface', () => {
       const ram = m.memory.ramSnapshot();
       const expected = Array.from({ length: 512 }, (_, i) => i & 0xFF);   // logical sector 0
       expect(Array.from(ram.subarray(0xC000, 0xC200))).toEqual(expected);
-      const flags = ram[0xF000];
-      expect(flags & INTRQ).toBe(INTRQ);
-      expect(flags & DRQ).toBe(0);
+      expect(ram[0xF000]).toBe(0xBF);   // INTRQ, no DRQ
     } finally { m.destroy(); }
   });
 

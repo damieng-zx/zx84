@@ -4730,6 +4730,97 @@ input[type="range"]::-moz-range-thumb {
   display: none;
 }
 
+/* Philips NMS 8245: charcoal case, grey typing caps between near-black ones,
+   and flat function keys with a groove along them. */
+.nms-keyboard {
+  --nms-u: var(--keyboard-scene-px);
+  --case-lip-lit: rgba(255,255,255,0.16);
+  --case-lip-shade: rgba(0,0,0,0.6);
+  --case-well: #101211;
+  position: relative;
+  color: #e4e6e4;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.nms-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #1c1e1e;
+  background: linear-gradient(180deg, #505354, #454848 45%, #3b3d3d);
+}
+.nms-print { color: #d9dcda; }
+.nms-lamps {
+  display: flex;
+  justify-content: space-between;
+  font-size: calc(var(--nms-u) * 5.4);
+  line-height: 1;
+  white-space: nowrap;
+}
+.nms-lamps > span { display: flex; flex-direction: column; align-items: center; gap: calc(var(--nms-u) * 3); }
+.nms-lamp {
+  width: calc(var(--nms-u) * 15);
+  height: calc(var(--nms-u) * 7);
+  border: calc(var(--nms-u) * 1.4) solid #1b1d1d;
+  border-radius: calc(var(--nms-u) * 1.4);
+  background: var(--lens);
+}
+.nms-lamp--green { --lens: #17402c; --light: #35d982; }
+.nms-lamp--orange { --lens: #5c3118; --light: #ff8a3c; }
+.nms-lamp--lit { background: var(--light); box-shadow: 0 0 calc(var(--nms-u) * 4) var(--light); }
+.nms-pad-centre { background: linear-gradient(135deg, #4a4d4d, #3f4242); }
+.nms-key {
+  --cap: #7f8484;
+  --side: #6c7171;
+  color: #f4f6f4;
+}
+.nms-key--dark { --cap: #343b39; --side: #2a302f; }
+.nms-key--function, .nms-key--edit { --cap: #83888a; --side: #74797b; }
+.nms-key--cursor { --cap: #313836; --side: #2a302e; }
+.nms-key__main, .nms-key__shift {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.nms-key__main { font-size: calc(var(--nms-u) * 12.5); }
+.nms-key--shifted .nms-key__main { top: 40%; font-size: calc(var(--nms-u) * 9.5); }
+.nms-key--shifted .nms-key__shift { bottom: 38%; font-size: calc(var(--nms-u) * 9.5); }
+.nms-key--word .nms-key__main { font-size: calc(var(--nms-u) * 8.6); }
+.nms-key--graph .nms-key__main, .nms-key--code .nms-key__main, .nms-key--esc .nms-key__main { font-size: calc(var(--nms-u) * 8); }
+.nms-key--function .nms-key__main, .nms-key--edit .nms-key__main {
+  bottom: 38%;
+  font-size: calc(var(--nms-u) * 7.2);
+}
+.nms-key--home .nms-key__main { letter-spacing: -0.03em; }
+/* One groove runs along all five function caps; the others have one each. */
+.nms-key__groove {
+  position: absolute;
+  left: calc(var(--nms-u) * 1.5);
+  right: calc(var(--nms-u) * 1.5);
+  bottom: calc(var(--nms-u) * 2.4);
+  height: calc(var(--nms-u) * 4.6);
+  border-radius: calc(var(--nms-u) * 2.3);
+  background: linear-gradient(180deg, rgba(0,0,0,0.34), rgba(0,0,0,0.12) 45%, rgba(255,255,255,0.2));
+  pointer-events: none;
+}
+.nms-key--function:not(.nms-key--stop) .nms-key__groove { left: 0; right: 0; border-radius: 0; }
+.nms-key--f1 .nms-key__groove { left: calc(var(--nms-u) * 2.5) !important; border-radius: calc(var(--nms-u) * 2.3) 0 0 calc(var(--nms-u) * 2.3) !important; }
+.nms-key--f5 .nms-key__groove { right: calc(var(--nms-u) * 2.5) !important; border-radius: 0 calc(var(--nms-u) * 2.3) calc(var(--nms-u) * 2.3) 0 !important; }
+.nms-key__drawn {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: currentColor;
+  font-family: Helvetica, Arial, sans-serif;
+  pointer-events: none;
+}
+
 /* Legend lettering for the machines whose caps were engraved or moulded in this
    style: Routed Gothic cut down to what the caps need
    (tools/build-keycap-font.py). It has no arrows, so those come from the next
@@ -4866,6 +4957,19 @@ input[type="range"]::-moz-range-thumb {
   --a2-cap: #e2e0d8;
   --a2-legend: #47443e;
 }
+/* The ///'s dark caps with light ones for the keys that only modify or move,
+   and the Plus's, all of one taupe. */
+.a2-keyboard--apple3 {
+  --a2-cap: #433d34;
+  --a3-light-cap: #9a917c;
+}
+.a2-keyboard--apple3-plus {
+  --a2-case-top: #ddd3bf;
+  --a2-case-bottom: #cbbfa8;
+  --a2-case-edge: #8c836d;
+  --a2-cap: #ab9d92;
+  --a2-legend: #2b2521;
+}
 /* The scene keeps its fixed key coordinates; the case — colour, edges and
    moulding — is painted by a full-bleed backdrop so it fills the pane rather
    than a centred strip. Nothing may declare `container-type` between here and
@@ -4936,7 +5040,33 @@ input[type="range"]::-moz-range-thumb {
 /* The Apple I's 1 is a plain bar. */
 .a2-keyboard--apple1 .a2-key { font-feature-settings: 'ss01'; }
 
-/* The //e and //c print legends small in the top-left corner. */
+/* The Apple /// has the ][+'s lettering, and its Apples in the middle. */
+.a2-keyboard--apple3 .a2-key { font-family: var(--font-keycap); }
+.a2-keyboard--apple3 .a2-key--light { --cap: var(--a3-light-cap); }
+.a2-keyboard--apple3 .a2-key--word .a2-key__main {
+  font-size: calc(var(--a2-u) * 7);
+  font-weight: 400;
+  -webkit-text-stroke: calc(var(--a2-u) * 0.12) currentColor;
+}
+.a2-keyboard--apple3 .a2-key__logo {
+  left: calc(50% - var(--a2-u) * 6.5);
+  top: calc(50% - var(--a2-u) * 7.5);
+  width: calc(var(--a2-u) * 13);
+  height: calc(var(--a2-u) * 15);
+}
+/* Its power lamp is a pale lens let flush into the case. */
+.a3-lamp {
+  border: 1px solid rgba(90,80,55,0.5);
+  background: linear-gradient(160deg, #eef0dc, #d5d8bf);
+  box-shadow: inset 0 0 calc(var(--a2-u) * 5) rgba(255,255,235,0.8);
+}
+/* RESET is a bar behind the keyboard. */
+.a2-key--reset-bar { border-radius: calc(var(--a2-u) * 2); color: #efe9d8; }
+.a2-keyboard .a2-key--reset-bar .a2-key__legend { align-items: center; justify-content: center; padding: 0; }
+.a2-keyboard .a2-key--reset-bar .a2-key__main { font-size: calc(var(--a2-u) * 6.6); }
+
+/* The //e, //c and /// Plus print legends small in the top-left corner. */
+.a2-keyboard--apple3-plus .a2-key__legend,
 .a2-keyboard--apple2e .a2-key__legend,
 .a2-keyboard--apple2c .a2-key__legend {
   align-items: flex-start;
@@ -4944,26 +5074,32 @@ input[type="range"]::-moz-range-thumb {
   padding: calc(var(--a2-u) * 4) calc(var(--a2-u) * 5);
   gap: calc(var(--a2-u) * 2);
 }
+.a2-keyboard--apple3-plus .a2-key__main,
 .a2-keyboard--apple2e .a2-key__main,
 .a2-keyboard--apple2c .a2-key__main {
   font-size: calc(var(--a2-u) * 10);
 }
+.a2-keyboard--apple3-plus .a2-key__shift,
+.a2-keyboard--apple3-plus .a2-key--shifted .a2-key__main,
 .a2-keyboard--apple2e .a2-key__shift,
 .a2-keyboard--apple2c .a2-key__shift,
 .a2-keyboard--apple2e .a2-key--shifted .a2-key__main,
 .a2-keyboard--apple2c .a2-key--shifted .a2-key__main {
   font-size: calc(var(--a2-u) * 9);
 }
+.a2-keyboard--apple3-plus .a2-key--word .a2-key__main,
 .a2-keyboard--apple2e .a2-key--word .a2-key__main,
 .a2-keyboard--apple2c .a2-key--word .a2-key__main {
   font-size: calc(var(--a2-u) * 8);
   font-weight: 400;
   letter-spacing: 0;
 }
+.a2-keyboard--apple3-plus .a2-key--cursor .a2-key__main,
 .a2-keyboard--apple2e .a2-key--cursor .a2-key__main,
 .a2-keyboard--apple2c .a2-key--cursor .a2-key__main {
   font-size: calc(var(--a2-u) * 13);
 }
+.a2-keyboard--apple3-plus .a2-key--word .a2-key__main { font-size: calc(var(--a2-u) * 7.2); }
 .a2-keyboard--apple2e .a2-key--reset,
 .a2-keyboard--apple2c .a2-key--reset {
   border-radius: calc(var(--a2-u) * 2);
@@ -5267,6 +5403,99 @@ input[type="range"]::-moz-range-thumb {
 .a5200-key:hover { filter: brightness(1.2); }
 .a5200-key.pressed { filter: brightness(1.45); }
 .a5200-key--figure.pressed { transform: translateY(calc(var(--a5-u) * 1.2)); }
+
+/* Atari 2600: the switch panel, black in two orange lines. */
+.a2600-panel {
+  --a26-u: var(--keyboard-scene-px);
+  --a26-orange: #ee9a3e;
+  position: relative;
+}
+.a2600-panel::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  background: linear-gradient(180deg, #232324 0%, #1a1a1b 60%, #111112 100%);
+}
+.a2600-face {
+  background: linear-gradient(180deg, #2f3032, #28292b);
+  box-shadow:
+    0 0 0 calc(var(--a26-u) * 1.2) #0d0d0e,
+    0 0 0 calc(var(--a26-u) * 2) #c96a34,
+    0 0 0 calc(var(--a26-u) * 3.2) #141415,
+    0 0 0 calc(var(--a26-u) * 5) #e9803c;
+}
+.a2600-print, .a2600-lever { display: block; width: 100%; height: 100%; }
+.a2600-title { color: #eceae4; }
+.a2600-legend { color: var(--a26-orange); }
+.a2600-legend--power { color: #d9505a; }
+.a2600-opening { fill: #131314; stroke: #46474a; stroke-width: 2.4; }
+.a2600-opening__deep { fill: #1f2022; }
+.a2600-cart { fill: #29292a; stroke: #4a4a4c; stroke-width: 0.8; }
+.a2600-cart__label { fill: #c9c5ba; }
+.a2600-switch { z-index: 2; cursor: pointer; user-select: none; touch-action: none; }
+.a2600-slot { fill: #0a0a0b; stroke: #5a5b5e; stroke-width: 1.8; }
+.a2600-lever line { stroke-linecap: round; }
+.a2600-lever__shade { stroke: #000; stroke-width: 11; opacity: 0.5; }
+.a2600-lever__stem { stroke: #7b7d81; stroke-width: 8; }
+.a2600-lever__glint { stroke: #b9bbbf; stroke-width: 2.4; }
+.a2600-lever__tip { fill: #e6e6e4; stroke: #9b9c9f; stroke-width: 0.8; }
+.a2600-switch:hover .a2600-lever__tip { fill: #fff; }
+
+/* ColecoVision: the controller's keypad on its black grained plate. Every key
+   sits in a well with rounded corners, darkest under the well's top edge. */
+.coleco-controllers { display: flex; justify-content: center; gap: 4px; padding: 4px 0; }
+.coleco-controllers .btn { flex: 0 0 auto; width: auto; }
+.coleco-keypad {
+  --cv-u: var(--keyboard-scene-px);
+  position: relative;
+}
+.coleco-keypad::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #060606;
+  border-radius: calc(var(--cv-u) * 4);
+  background: linear-gradient(180deg, #333334 0%, #29292a 60%, #222223 100%);
+  box-shadow:
+    inset 0 calc(var(--cv-u) * 1) calc(var(--cv-u) * 1) rgba(255,255,255,0.12),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+.coleco-badge {
+  box-sizing: border-box;
+  padding: calc(var(--cv-u) * 2.6) calc(var(--cv-u) * 3);
+  border-radius: calc(var(--cv-u) * 2);
+  background: #242425;
+  box-shadow:
+    inset 0 calc(var(--cv-u) * 0.7) 0 #0d0d0d,
+    inset calc(var(--cv-u) * 0.5) 0 0 #101010,
+    0 calc(var(--cv-u) * 0.5) 0 rgba(255,255,255,0.14);
+}
+.coleco-badge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #323234;
+  filter: drop-shadow(calc(var(--cv-u) * 0.4) calc(var(--cv-u) * 0.5) 0 #080808);
+}
+.coleco-key {
+  z-index: 2;
+  border-radius: calc(var(--cv-u) * 4.5);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  box-shadow:
+    0 0 0 calc(var(--cv-u) * 2) #101011,
+    0 calc(var(--cv-u) * -1) 0 calc(var(--cv-u) * 2) #0a0a0a,
+    0 calc(var(--cv-u) * 0.7) 0 calc(var(--cv-u) * 2) rgba(255,255,255,0.1);
+}
+.coleco-key svg { display: block; width: 100%; height: 100%; }
+.coleco-key--white { background: linear-gradient(180deg, #dcdddf, #cfd0d2); fill: #1a1a1b; }
+.coleco-key--black { background: linear-gradient(180deg, #252526, #1c1c1d); fill: #ececed; }
+.coleco-key:hover { filter: brightness(1.08); }
+.coleco-key--black:hover { filter: brightness(1.3); }
+.coleco-key.pressed { filter: brightness(0.86); }
+.coleco-key--black.pressed { filter: brightness(1.6); }
 
 /* Atari 800: the XL's caps, a shade blacker, in the beige case itself. */
 .atarixl-keyboard--800 {
@@ -7529,6 +7758,73 @@ input[type="range"]::-moz-range-thumb {
 }
 .trs80-key--reset .trs80-key__main { font-size: calc(var(--trs80-u) * 4.4); letter-spacing: 0; }
 
+/* Osborne 1 keyboard: warm grey caps with white legends in a textured blue
+   plate, inside the cream rim of the case. Reference photographs: Wikimedia
+   Commons, "Osborne OCC1, personal computer, 1981.jpg" and "Osborne 1 keyboard
+   closeup.jpg". */
+.osborne-keyboard {
+  --ob-u: var(--keyboard-scene-px);
+  --ob-plate: #454c66;
+  position: relative;
+  --case-well: #14161d;
+  --case-lip-lit: rgba(190,200,230,0.35);
+}
+.osborne-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #a9a493;
+  border-radius: calc(var(--ob-u) * 9);
+  background:
+    linear-gradient(170deg, rgba(255,255,255,0.4), transparent 40%),
+    linear-gradient(180deg, #ddd8c8 0%, #c6c0ae 100%);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+.osborne-plate > svg,
+.osborne-badge > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.osborne-plate path {
+  fill: var(--ob-plate);
+  stroke: #2a2f41;
+  stroke-width: 1.6;
+}
+.osborne-trough {
+  border-radius: calc(var(--ob-u) * 3);
+  background: linear-gradient(180deg, #23283a 0%, #353b52 45%, #4b5370 88%, #59617f 100%);
+  box-shadow:
+    inset 0 calc(var(--ob-u) * 2) calc(var(--ob-u) * 3) rgba(0,0,0,0.45),
+    0 var(--ob-u) 0 rgba(160,172,210,0.3);
+}
+.osborne-badge__lit { fill: #8089a8; }
+.osborne-badge__shade { fill: #1d2130; }
+.osborne-badge__face { fill: #4d5471; }
+.osborne-key {
+  --cap: #928f8c;
+  color: #f7f7f4;
+  font-family: var(--font-keycap-wide);
+}
+.osborne-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+  font-feature-settings: 'zero';
+}
+.osborne-key__main { font-size: calc(var(--ob-u) * 17); }
+.osborne-key__shift { font-size: calc(var(--ob-u) * 13); }
+.osborne-key--pair .osborne-key__main { font-size: calc(var(--ob-u) * 13); }
+.osborne-key--pair .osborne-key__main,
+.osborne-key--pair .osborne-key__shift { line-height: 0.95; }
+.osborne-key__dash { transform: scaleX(1.5); }
+.osborne-key--word .osborne-key__main { font-family: var(--font-keycap); font-size: calc(var(--ob-u) * 8.4); line-height: 1.05; }
+.osborne-key--long .osborne-key__main { font-family: var(--font-keycap-narrow); }
+.osborne-key--bell .osborne-key__shift { font-family: var(--font-keycap); font-size: calc(var(--ob-u) * 7.6); }
+.osborne-key--bell .osborne-key__main { font-size: calc(var(--ob-u) * 15); line-height: 0.95; }
+.osborne-key__arrow { width: calc(var(--ob-u) * 17); height: calc(var(--ob-u) * 17); }
+
 /* Color Computer 2 keyboard: cream caps with dark legends on a navy plate in
    a light grey case; the arrows, SHIFTs, ENTER and CLEAR a yellower cream,
    BREAK red. Reference photograph: Wikimedia Commons, "TRS-80 Color
@@ -7612,3 +7908,147 @@ input[type="range"]::-moz-range-thumb {
 .coco-keyboard--coco3 .coco-key--break .coco-key__legend { gap: calc(var(--coco-u) * 5); }
 .coco-keyboard--coco3 .coco-key--break .coco-key__shift { font-size: calc(var(--coco-u) * 7); font-weight: 700; }
 .coco-key__arrow { width: calc(var(--coco-u) * 13); height: calc(var(--coco-u) * 13); fill: currentColor; }
+
+/* Videopac G7000 and Odyssey²: a black sheet with white keys printed on it, let
+   into the case behind a bevel. Nothing on it moves, so a key that is down turns
+   blue. The G7000's case is cream and the Odyssey²'s silver. */
+.videopac-keyboard {
+  --vp-u: var(--keyboard-scene-px);
+  --vp-case: #d8d1b8;
+  position: relative;
+}
+.videopac-keyboard--odyssey2 { --vp-case: #b9b7b5; }
+.videopac-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid color-mix(in srgb, var(--vp-case), black 38%);
+  border-radius: calc(var(--vp-u) * 6);
+  background:
+    linear-gradient(165deg, rgba(255,255,255,0.28), transparent 34%),
+    linear-gradient(180deg, var(--vp-case), color-mix(in srgb, var(--vp-case), black 9%));
+  box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+}
+.videopac-well {
+  border-radius: calc(var(--vp-u) * 12);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--vp-case), black 48%),
+    color-mix(in srgb, var(--vp-case), black 24%));
+  box-shadow: 0 0 0 calc(var(--vp-u) * 0.8) color-mix(in srgb, var(--vp-case), white 45%);
+}
+.videopac-sheet {
+  border-radius: calc(var(--vp-u) * 7);
+  background: #232527;
+}
+.videopac-lines, .videopac-bars { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* A group's name sits in a break in the line round it. */
+.videopac-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #e9ebe8;
+  font: 600 calc(var(--vp-u) * 9.6)/1 Helvetica, Arial, sans-serif;
+  letter-spacing: 0.02em;
+}
+.videopac-name > span { padding: 0 calc(var(--vp-u) * 7); background: #232527; }
+.videopac-name__red { color: #c8343a; }
+
+.videopac-key {
+  z-index: 2;
+  padding: calc(var(--vp-u) * 1.5);
+  border-radius: calc(var(--vp-u) * 4);
+  background: #edefec;
+  color: #1d1f21;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+.videopac-key--red { background: #b23038; }
+.videopac-key__face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  border-radius: calc(var(--vp-u) * 3);
+  background: #e6e8e6;
+  box-shadow: 0 0 0 calc(var(--vp-u) * 0.6) #3a3c3e;
+  transition: background 0.06s ease;
+}
+.videopac-key--red .videopac-key__face { box-shadow: none; }
+.videopac-key__face > svg { display: block; width: 100%; height: 100%; }
+.videopac-key--reset .videopac-key__face { background: #cf2b2f; color: #4a1013; }
+.videopac-key__face > .videopac-key__triangle { width: calc(var(--vp-u) * 11); height: calc(var(--vp-u) * 10); }
+.videopac-key:hover { filter: brightness(1.08); }
+.videopac-key.pressed .videopac-key__face { background: #86b9ec; }
+.videopac-key--reset.pressed .videopac-key__face { background: #8d6bb0; }
+
+/* The G7400: a silver-grey case, and white pills printed on the black sheet. */
+.videopac-keyboard--plus { --vp-case: #a9a7a0; }
+.videopac-sheet--plus {
+  border-radius: calc(var(--vp-u) * 4);
+  background: #202426;
+  box-shadow:
+    0 0 0 calc(var(--vp-u) * 1.4) color-mix(in srgb, var(--vp-case), black 45%),
+    0 calc(var(--vp-u) * 2.6) 0 color-mix(in srgb, var(--vp-case), white 40%);
+}
+.videopac-plus-catch {
+  border-radius: calc(var(--vp-u) * 3);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vp-case), white 12%), var(--vp-case));
+  box-shadow: 0 calc(var(--vp-u) * 1.4) 0 color-mix(in srgb, var(--vp-case), black 45%);
+}
+.videopac-plus-print { color: #eceeed; font-family: Helvetica, Arial, sans-serif; }
+.videopac-plus-print text { fill: currentColor; }
+.videopac-plus-key {
+  z-index: 2;
+  border-radius: calc(var(--vp-u) * 10.2);
+  background: #e9ebea;
+  color: #1d2124;
+  font-family: Helvetica, Arial, sans-serif;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: background 0.06s ease;
+}
+.videopac-plus-key svg { display: block; width: 100%; height: 100%; }
+.videopac-plus-key text { fill: currentColor; }
+.videopac-plus-key--reset { background: #e8372c; color: #5c1210; }
+.videopac-plus-key:hover { filter: brightness(1.08); }
+.videopac-plus-key.pressed { background: #86b9ec; }
+.videopac-plus-key--reset.pressed { background: #8d6bb0; }
+.videopac-plus-strip {
+  background: color-mix(in srgb, var(--vp-case), white 16%);
+  box-shadow:
+    0 calc(var(--vp-u) * -1) 0 color-mix(in srgb, var(--vp-case), white 45%),
+    0 calc(var(--vp-u) * 1) 0 color-mix(in srgb, var(--vp-case), black 25%);
+}
+.videopac-plus-power {
+  background: linear-gradient(180deg, #ef4138 0 24%, #dc2219 26% 100%);
+  box-shadow: 0 0 0 calc(var(--vp-u) * 0.8) color-mix(in srgb, var(--vp-case), black 40%);
+}
+.videopac-plus-recess {
+  padding: calc(var(--vp-u) * 5) calc(var(--vp-u) * 6) calc(var(--vp-u) * 13);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vp-case), black 22%), color-mix(in srgb, var(--vp-case), white 8%));
+  box-shadow: 0 0 0 calc(var(--vp-u) * 1) color-mix(in srgb, var(--vp-case), black 34%);
+}
+.videopac-plus-recess > .videopac-slot { height: 100%; }
+
+/* The panel behind the keyboard, with the cartridge slot in it. */
+.videopac-print svg { display: block; width: 100%; height: 100%; }
+.videopac-panel {
+  border: calc(var(--vp-u) * 2) solid #ebeae2;
+  border-radius: calc(var(--vp-u) * 6);
+  background: #2c2d2a;
+  box-shadow: 0 0 0 calc(var(--vp-u) * 3) color-mix(in srgb, var(--vp-case), black 42%);
+}
+.videopac-panel > * { position: absolute; margin: calc(var(--vp-u) * -2); }
+.videopac-panel > .videopac-bars { inset: calc(var(--vp-u) * -2); width: auto; height: auto; margin: 0; }
+.videopac-slot {
+  border-radius: calc(var(--vp-u) * 3);
+  background: linear-gradient(180deg, #050505, #121312);
+  box-shadow: 0 calc(var(--vp-u) * 0.8) 0 rgba(255,255,255,0.22);
+}
+.videopac-power {
+  border-radius: calc(var(--vp-u) * 2);
+  background: linear-gradient(180deg, #da2424, #c71618 74%, #94090c 78%, #7d0709);
+  box-shadow: 0 0 0 calc(var(--vp-u) * 1.2) #101010;
+}

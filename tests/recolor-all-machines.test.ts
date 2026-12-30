@@ -12,13 +12,14 @@ import type { MachineModel } from '@/models.ts';
 const models = registry.flatMap(entry => entry.models.map(model => [model, entry] as const));
 
 /** Machines whose software mixes its own colours, or that draw shades: no list. */
-const NO_LIST = new Set<MachineModel>(['cpc464plus', 'cpc6128plus', 'gx4000', 'einstein-256', 'vectrex']);
+const NO_LIST = new Set<MachineModel>(['cpc464plus', 'cpc6128plus', 'gx4000', 'einstein-256', 'nms-8245', 'vectrex']);
 
 /** How many colours each machine's software can number. */
 const COUNT: Record<string, number> = {
   spectrum: 16, cpc: 27, einstein: 16, msx: 16, zx8x: 2, mtx: 16, lynx: 8, 'jupiter-ace': 2, pcw: 2, bbc: 8,
   electron: 8, 'acorn-system': 8, apple2: 16, apple1: 2, enterprise: 256, atari: 256, c64: 16, vic20: 16, c128: 16,
-  atom: 9, oric: 8, plus4: 128, trs80: 2, dragon: 12, coco: 12, pet: 2, ti99: 16,
+  atom: 9, oric: 8, plus4: 128, trs80: 2, dragon: 12, coco: 12, pet: 2,
+  atari2600: 128, apple3: 16, osborne: 3, mz80: 2, colecovision: 16, ti99: 16,
 };
 
 describe.each(models)('%s', (model, entry) => {

@@ -25,7 +25,8 @@ import { Z80 } from '@/cores/z80.ts';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
 import { WD179x } from '@/cores/wd179x.ts';
 import { Tms9918a, EINSTEIN_PALETTES } from '@/cores/tms9918a.ts';
-import { V9938 } from '@/cores/v9938.ts';
+import { V9938, V9938_CYCLES_PER_LINE, V9938_HEIGHT } from '@/cores/v9938.ts';
+import { V9938Raster } from '@/cores/v9938-raster.ts';
 import { Z80Ctc } from '@/cores/z80-ctc.ts';
 import { TapeDeck } from '@/media/tape/tap.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
@@ -84,6 +85,10 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   readonly fdc: WD179x;
   /** Video chip: TMS9929A on the TC-01, V9938 on the Einstein 256. */
   readonly vdp: Tms9918a | V9938;
+  /** Lays the V9938's lines out in the buffer; null on the TC-01. */
+  private readonly raster: V9938Raster | null;
+  /** T-state the scanline in progress started at. */
+  private lineStartT = 0;
   readonly ctc: Z80Ctc;
   /** Leftover CPU T-state (0/1) toward the next 2MHz CLK/TRG0-2 edge. */
   private ctcTrgPhase = 0;
@@ -196,6 +201,13 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     }
     this._pixels = new Uint8Array(this._screenW * this._screenH * 4);
     this._pixels32 = new Uint32Array(this._pixels.buffer);
+    this.raster = null;
+    if (this.vdp instanceof V9938) {
+      const cyclesPerT = V9938_CYCLES_PER_LINE * LINES_PER_FRAME / EINSTEIN_T_PER_FRAME;
+      this.vdp.linePosition = () => Math.min(V9938_CYCLES_PER_LINE - 1,
+        Math.max(0, (this.cpu.tStates - this.lineStartT) * cyclesPerT));
+      this.raster = new V9938Raster(this.vdp, EINSTEIN_256_BORDER_LEFT, EINSTEIN_256_SCREEN_HEIGHT, V9938_HEIGHT);
+    }
 
     installEinsteinMemoryHooks(this);
     wireEinsteinPortIO(this);
@@ -281,6 +293,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     this.ay.reset();
     this.fdc.reset();
     this.vdp.reset();
+    this.raster?.reset();
     this.ctc.reset();
     this.ctcTrgPhase = 0;
     this.memory.reset();
@@ -318,7 +331,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       cyclesPerLine: EINSTEIN_T_PER_FRAME / LINES_PER_FRAME,
       linesPerFrame: LINES_PER_FRAME,
       displayStart: 0,
-      note: 'line 0 is the first active line of the VDP; the 4MHz PAL field is split evenly over 313 lines, so a line is a fractional ~255.6 cycles; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in; the frame flag rises at the end of the last active line (192, or 212 in the V9938\'s 212-line mode); the CTC interrupts run off the cycle count, not the raster',
+      note: 'line 0 is the first active line of the VDP; the 4MHz PAL field is split evenly over 313 lines, so a line is a fractional ~255.6 cycles; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in; the frame flag rises at the end of the last active line (191, or 211 in the V9938\'s 212-line mode); the CTC interrupts run off the cycle count, not the raster',
     };
   }
 
@@ -332,6 +345,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   protected runFrame(): void {
     const skipAudio = this.speedMultiplier !== 1;
     const vdp = this.vdp;
+    const raster = this.raster;
     const is256 = vdp instanceof V9938;
     // Active lines rendered per frame: the V9938's R9 LN bit picks 192/212.
     const activeLines = is256 ? vdp.visibleHeight : 192;
@@ -345,8 +359,9 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       this.activity.tapeReads = 0;
       this.activity.ayWrites = 0;
       if (is256) vdp.beginFrame();
+      if (raster) raster.beginFrame(this._pixels32, activeLines);
       // Fill the whole buffer (incl. border) with the current backdrop.
-      this._pixels32.fill(vdp.backdrop());
+      else this._pixels32.fill(vdp.backdrop());
       this.fLine = 0;
     }
     this.portWatchHit = null;
@@ -359,6 +374,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     for (; this.fLine < LINES_PER_FRAME; this.fLine++) {
       const line = this.fLine;
       const lineEnd = this.frameStartT + (line + 1) * tPerLine;
+      this.lineStartT = lineEnd - tPerLine;
       if (is256 && !resumed) vdp.advanceScanline(line);
       resumed = false;
 
@@ -453,19 +469,22 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       }
 
       // Render active scanlines into the centred active area.
-      if (line < activeLines) {
-        // R9's 192-line mode starts ten lines later than 212-line mode on the
-        // V9938, keeping both modes centred in the same output aperture.
-        const activeTop = this._borderT + (is256 ? (212 - activeLines) >> 1 : 0);
-        const rowStart = (activeTop + line) * this._screenW + this._borderL;
-        vdp.renderScanline(this._pixels32, rowStart, line);
-      } else if (line === activeLines) {
-        // End of active display. On the TC-01 the VDP INT line is NOT wired
-        // to the CPU (MAME confirms) — the MOS polls the status flag. On the
-        // 256 the V9938's INT is on the daisy chain (serviced above). Either
-        // way the CPU's periodic interrupts also come from the Z80 CTC
-        // (4MHz-clocked timer prescaler, ch2→ch3 chain), advanced by
-        // ctc.addCycles above.
+      if (raster) raster.drawLine(this._pixels32, line, activeLines, LINES_PER_FRAME);
+      else if (line < activeLines) {
+        const rowStart = (this._borderT + line) * this._screenW + this._borderL;
+        (vdp as Tms9918a).renderScanline(this._pixels32, rowStart, line);
+      }
+      // The last active line has ended, which is when the TMS9929A sets F
+      // (TI data manual 2.3.1). The V9938 data book gives no set point, only
+      // that the chip is software-compatible with the TMS9918A and that the
+      // bottom border follows straight after the 192 or 212 display lines.
+      //
+      // On the TC-01 the VDP INT line is NOT wired to the CPU (MAME
+      // confirms) — the MOS polls the status flag. On the 256 the V9938's
+      // INT is on the daisy chain (serviced above). Either way the CPU's
+      // periodic interrupts also come from the Z80 CTC (4MHz-clocked timer
+      // prescaler, ch2→ch3 chain), advanced by ctc.addCycles above.
+      if (line === activeLines - 1) {
         if (is256) vdp.endActiveDisplay();
         else (vdp as Tms9918a).raiseFrameInterrupt();
       }
@@ -703,7 +722,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     const vdp = this.vdp;
     return {
       x: this._borderL + vdp.displayShiftX,
-      y: this._borderT + ((212 - vdp.visibleHeight) >> 1) + vdp.displayShiftY,
+      y: this.raster!.top(vdp.visibleHeight) + vdp.displayShiftY,
       width: cols * 12,
       height: rows * 8,
     };

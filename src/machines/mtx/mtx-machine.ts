@@ -387,15 +387,15 @@ export class MtxMachine extends Z80MachineBase implements Machine {
   private fLine = 0;
 
   /** Frame line 0 is the VDP's first active line; its frame flag (to CTC
-   *  channel 0) comes at the end of line 192. Each line is drawn when the CPU
-   *  reaches its end. */
+   *  channel 0) comes at the end of line 191, the last active one. Each line is
+   *  drawn when the CPU reaches its end. */
   beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: MTX_TSTATES_PER_FRAME / MTX_LINES_PER_FRAME,
       linesPerFrame: MTX_LINES_PER_FRAME,
       displayStart: 0,
-      note: 'line 0 is the first active line of the VDP; the 4MHz PAL field is split evenly over 313 lines, so a line is a fractional ~255.6 cycles; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in; the frame flag rises at the end of line 192 and reaches /INT through CTC channel 0; the 80-column card\'s picture is drawn once at the end of the frame',
+      note: 'line 0 is the first active line of the VDP; the 4MHz PAL field is split evenly over 313 lines, so a line is a fractional ~255.6 cycles; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in; the frame flag rises at the end of line 191 and reaches /INT through CTC channel 0; the 80-column card\'s picture is drawn once at the end of the frame',
     };
   }
 
@@ -468,10 +468,12 @@ export class MtxMachine extends Z80MachineBase implements Machine {
       if (line < MTX_ACTIVE_LINES) {
         const rowStart = (MTX_BORDER_TOP + line) * MTX_SCREEN_WIDTH + MTX_BORDER_LEFT;
         this.vdp.renderScanline(this.vdpPixels32, rowStart, line);
-      } else if (line === MTX_ACTIVE_LINES) {
+        // F is set at the end of the last active line (TI data manual 2.3.1).
         // VDP INT is wired to CTC channel 0's trigger, not directly to /INT.
-        this.vdp.raiseFrameInterrupt();
-        this.sampleVdpInt();
+        if (line === MTX_ACTIVE_LINES - 1) {
+          this.vdp.raiseFrameInterrupt();
+          this.sampleVdpInt();
+        }
       }
     }
 

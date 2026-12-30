@@ -9,46 +9,38 @@ import type { MachineInspection, MemoryMapSnapshot } from '@/machines/machine.ts
 import { parseMsxBasic, parseMsxBasicVariables } from '@/basic/msx-basic-parser.ts';
 import { hex8 } from '@/utils/hex.ts';
 import type { MsxMachine } from '../msx-machine.ts';
+import type { MsxDevice } from '../msx-memory.ts';
 
-/** Label the source paged into one MSX 16KB page given its primary slot number.
- *  slot 0 = internal ROM (BIOS+BASIC, pages 0-1 only; the HB-55 adds its Data
- *  Bank ROM in page 2), slot 1 = cartridge, slot 3 = rear expansion connector
- *  (the floppy disk interface's Disk BASIC ROM in page 1 when fitted, else
- *  empty). The on-board RAM is in slot 2 on the HX-10 and slot 0 page 3 on the
- *  HB-55 — the memory object knows which. */
-function msxSlotLabel(m: MsxMachine, slot: number, page: number): { read: string } {
-  const mem = m.memory;
-  if (mem.ramCoversPage(slot, page)) return { read: 'RAM' };
-  switch (slot) {
-    case 0:
-      if (page < 2) return { read: 'ROM' };
-      return { read: mem.firmwareCoversPage(slot, page) ? 'Data Bank ROM' : '(empty)' };
-    case 1: return { read: mem.cartCoversPage(page) ? 'Cartridge' : '(empty)' };
-    case 2: return { read: '(empty)' };
-    case 3: return { read: page === 1 && mem.hasDiskInterface ? 'Disk ROM' : '(empty)' };
-    default: return { read: '?' };
-  }
-}
+const LABELS: Readonly<Record<MsxDevice, string>> = {
+  empty: '(empty)',
+  bios: 'ROM',
+  'sub-rom': 'Sub ROM',
+  firmware: 'Data Bank ROM',
+  cartridge: 'Cartridge',
+  ram: 'RAM',
+  mapper: 'RAM',
+  disk: 'Disk ROM',
+  'disk-registers': 'Disk registers',
+};
 
 /** Build the MSX memory-layout snapshot: four 16KB pages each selecting one of
- *  four primary slots via the 2-bit fields of PPI port A (0xA8). */
+ *  four primary slots via the 2-bit fields of PPI port A (0xA8), and on an MSX2
+ *  a sub-slot and a RAM segment too. */
 function msxMemoryMap(m: MsxMachine): MemoryMapSnapshot | null {
   const mem = m.memory;
-  const primary = mem.getPrimarySlot();
   const ranges = ['0000-3FFF', '4000-7FFF', '8000-BFFF', 'C000-FFFF'];
-
   const slots = ranges.map((range, page) => {
-    const slot = (primary >> (page * 2)) & 3;
-    const label = msxSlotLabel(m, slot, page);
-    return { range, ...label };
+    const { device, segment } = mem.pageSource(page);
+    return { range, read: segment === null ? LABELS[device] : `${LABELS[device]} ${segment}` };
   });
 
-  return {
-    slots,
-    registers: mem.cartridgeMapper === 'plain'
-      ? [{ name: 'Port A8', value: hex8(primary) }]
-      : [{ name: 'Port A8', value: hex8(primary) }, { name: 'Mapper', value: mem.cartridgeMapper }],
-  };
+  const registers = [{ name: 'Port A8', value: hex8(mem.getPrimarySlot()) }];
+  for (let slot = 0; slot < 4; slot++) {
+    // The value written, which is what the BIOS works with; it reads inverted.
+    if (mem.isExpanded(slot)) registers.push({ name: `Slot ${slot} sub-slots`, value: hex8(~mem.getExpansionRegister(slot) & 0xFF) });
+  }
+  if (mem.cartridgeMapper !== 'plain') registers.push({ name: 'Mapper', value: mem.cartridgeMapper });
+  return { slots, registers };
 }
 
 export class MsxInspection implements MachineInspection {

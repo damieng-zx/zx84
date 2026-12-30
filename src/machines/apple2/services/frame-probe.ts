@@ -50,7 +50,7 @@ export class Apple2FrameProbe implements FrameProbe {
     out.beeper = this.machine.activity.beeperToggled ? 1 : 0;
     out.psg = 0;
     out.videoFx = 0;
-    out.tapeTurbo = false;
+    out.tapeTurbo = this.machine.loadTurbo.active;
     out.tapeLoaded = this.machine.cassette.loaded;
     out.tapePlaying = this.machine.cassette.playing;
     out.tapePaused = !this.machine.cassette.playing;

@@ -221,9 +221,11 @@ export function isRegularMsxImage(image: DskImage): boolean {
 /**
  * A freshly formatted, empty MSX-DOS disk: boot sector with a valid BPB, two
  * zeroed FATs carrying the media descriptor, an empty root directory and a data
- * area of formatter filler. The boot sector holds `RET NC` at offset 0x1E, which
- * is what a non-bootable MSX disk has there — the Disk BASIC ROM calls the boot
- * sector with carry clear and the stub returns straight to BASIC.
+ * area of formatter filler. The Disk BASIC ROM calls offset 0x1E of the boot
+ * sector twice: with carry clear before it sets itself up, and on a machine with
+ * 64KB of RAM again with carry set, to start MSX-DOS, which must not return. With
+ * no MSX-DOS on the disk that call goes to 0x4022, the ROM's way into Disk BASIC,
+ * as it does from the boot sector `FORMAT` writes.
  */
 export function blankMsxDisk(id: number): DskImage {
   const g = msxGeometryForId(id);
@@ -252,7 +254,7 @@ export function blankMsxDisk(id: number): DskImage {
   w16(0x18, g.sectorsPerTrack);
   w16(0x1A, g.sides);
   w16(0x1C, 0);
-  boot[0x1E] = 0xD0;   // RET NC
+  boot.set([0xD0, 0xC3, 0x22, 0x40], 0x1E);   // RET NC ; JP 4022h
 
   for (let f = 0; f < fats; f++) {
     const fat = (reserved + f * g.sectorsPerFat) * MSX_SECTOR_SIZE;

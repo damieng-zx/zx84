@@ -125,7 +125,7 @@ automatically at 500,000 lines.
 | **ZXTrace** | Z80 machines only. The ZXTL text format: cycle count, address, the four bytes at PC, disassembly and the full register set including MEMPTR, with jumps marked. Useful for diffing against other emulators that write the same format. |
 
 The Z80 machines offer all three modes; the 6502 machines (BBC Micro, Electron,
-Apple I and II, Atari, Commodore 64) offer Full and Port IO, and Full adds each
+Apple I and II, Atari, Atari 2600, Commodore 64) offer Full and Port IO, and Full adds each
 instruction's effective address and value and marks interrupt entries.
 
 ## Memory
@@ -271,7 +271,7 @@ supports:
 | --- | --- |
 | Snapshot (`.szx`, `.z80`) | Spectrum |
 | Snapshot (`.sna` v2/v3) | CPC |
-| zx84 save state (`.acestate`, `.zx8xstate`, `.lynxstate`, `.mtxstate`, `.msxstate`, `.einstate`, `.nc100state`, `.pcwstate`, `.epstate`, `.bbcstate`, `.elkstate`, `.a1state`, `.a2state`, `.a8state`, `.c64state`, `.ti99state`) | Every other machine, each in its own extension |
+| zx84 save state (`.acestate`, `.zx8xstate`, `.lynxstate`, `.mtxstate`, `.msxstate`, `.einstate`, `.nc100state`, `.pcwstate`, `.epstate`, `.bbcstate`, `.elkstate`, `.a1state`, `.a2state`, `.a8state`, `.a26state`, `.c64state`, `.osbornestate`, `.ti99state`) | Every other machine, each in its own extension |
 | Screenshot (`.png`) | All |
 | Screen (`.scr`) | Spectrum, ZX80/ZX81, CPC, Einstein, MSX, MTX, PCW |
 | RAM (`.bin`) | All |
@@ -302,6 +302,8 @@ rest depend on the hardware:
 | BBC Micro, Electron | 6502 | ✓ | | ✓ | | | ✓ |
 | Apple I | 6502 | ✓ | | | | | ✓ |
 | Apple II | 6502 / 65C02 | ✓ | | | | | ✓ |
+| Apple III | 6502B | ✓ | | | | | ✓ |
+| Atari 2600 | 6507 | ✓ | ✓ | | | | |
 | Commodore 64 | 6510 | ✓ | ✓ | ✓ | | | ✓ |
 | Oric-1 / Oric Atmos | 6502 | V | V (Microdisc) | V | | | V |
 | Commodore 128 | 8502 | ✓ | ✓ | | | | ✓ |

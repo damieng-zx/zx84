@@ -43,6 +43,7 @@ import { bbcEntry } from '@/machines/bbc/descriptor.ts';
 import { electronEntry } from '@/machines/electron/descriptor.ts';
 import { acornSystemEntry } from '@/machines/acorn-system/descriptor.ts';
 import { apple2Entry } from '@/machines/apple2/descriptor.ts';
+import { apple3Entry } from '@/machines/apple3/descriptor.ts';
 import { apple1Entry } from '@/machines/apple1/descriptor.ts';
 import { enterpriseEntry } from '@/machines/enterprise/descriptor.ts';
 import { atariEntry } from '@/machines/atari/descriptor.ts';
@@ -58,6 +59,11 @@ import { dragonEntry } from '@/machines/dragon/descriptor.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
 import { nc100Entry } from '@/machines/nc100/descriptor.ts';
 import { petEntry } from '@/machines/pet/descriptor.ts';
+import { atari2600Entry } from '@/machines/atari2600/descriptor.ts';
+import { videopacEntry } from '@/machines/videopac/descriptor.ts';
+import { osborneEntry } from '@/machines/osborne/descriptor.ts';
+import { mz80Entry } from '@/machines/mz80/descriptor.ts';
+import { colecovisionEntry } from '@/machines/colecovision/descriptor.ts';
 import { ti99Entry } from '@/machines/ti99/descriptor.ts';
 
 /**
@@ -83,6 +89,7 @@ const entries = [
   bbcEntry,
   electronEntry,
   apple2Entry,
+  apple3Entry,
   apple1Entry,
   enterpriseEntry,
   atariEntry,
@@ -100,6 +107,11 @@ const entries = [
   cocoEntry,
   nc100Entry,
   petEntry,
+  atari2600Entry,
+  videopacEntry,
+  osborneEntry,
+  mz80Entry,
+  colecovisionEntry,
 ] as const satisfies readonly MachineEntry[];
 
 /** The parts catalog every consumer binds to. */

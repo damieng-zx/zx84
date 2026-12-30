@@ -39,7 +39,7 @@ import {
 } from '@/emulator.ts';
 
 import { createFrameIndicators, type FrameProbe, type TranscribeDriver } from '@/machines/machine.ts';
-import { recolorHtml, whenColorsChange } from '@/shell/settings.ts';
+import { followRefreshRate, recolorHtml, whenColorsChange } from '@/shell/settings.ts';
 import { hex16 } from '@/utils/hex.ts';
 import { microdriveMotors, setMicrodriveMotors, microdriveCurrentSectors, setMicrodriveCurrentSectors } from '@/state/microdrive-state.ts';
 import type { DriveStatus, DriveLed } from '@/state/disk-state.ts';
@@ -217,13 +217,14 @@ function sampleSpeed(now: number): void {
  *  clock; uncapped/tape turbo uses the measured rate once a sample is ready. */
 function clockLabel(): string {
   if (!machine) return '';
+  const clock = machine.ratedClockHz ?? machine.cpuClockHz;
   if (machine.turbo || lastTapeTurbo) {
     if (_spdMultiplier <= 0) return 'Max';
-    const measuredMhz = (_spdMultiplier * machine.cpuClockHz) / 1_000_000;
+    const measuredMhz = (_spdMultiplier * clock) / 1_000_000;
     return measuredMhz > 28 ? Math.round(measuredMhz).toString() : measuredMhz.toFixed(2);
   }
   const multiplier = machine.speedMultiplier ?? 1;
-  const requestedMhz = (machine.cpuClockHz * multiplier) / 1_000_000;
+  const requestedMhz = (clock * multiplier) / 1_000_000;
   return requestedMhz > 28
     ? Math.round(requestedMhz).toString()
     : (Math.trunc(requestedMhz * 100) / 100).toFixed(2);
@@ -418,6 +419,7 @@ export function onFrame(): void {
   const m = machine;
   // Clock-speed readout applies to every machine.
   updateClockSpeed();
+  followRefreshRate();
   setNotesAvailable(m.tellsNotes);
   // Breakpoint / run-to check runs every rAF, even under turbo.
   checkBreakpoint();

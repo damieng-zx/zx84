@@ -46,6 +46,14 @@ export function defaultConfiguration(): Uint8Array {
   return ram;
 }
 
+/** Set what `*CONFIGURE TUBE` or `NOTUBE` does and, when there is one, what `INTUBE`
+ *  or `EXTUBE` does: bit 0 of byte 15, and bit 2 of byte 16 for the external one
+ *  (as MOS 3.20 reads them before it looks for a second processor). */
+export function configureTube(ram: Uint8Array, tube: 'none' | 'internal' | 'external'): void {
+  ram[15] = (ram[15] & ~1) | (tube === 'none' ? 0 : 1);
+  if (tube !== 'none') ram[16] = (ram[16] & ~4) | (tube === 'external' ? 4 : 0);
+}
+
 export class MasterClock {
   readonly chip = new Mc146818();
   private enabled = false;

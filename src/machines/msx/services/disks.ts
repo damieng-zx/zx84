@@ -1,7 +1,7 @@
 /**
- * MSX DiskService — the two drives ('a'/'b') behind the optional floppy disk
- * interface. Drives only exist while the interface is fitted with its ROM; with
- * no card in slot 3 the list is empty and the Drives pane hides itself.
+ * MSX DiskService — the two drives ('a'/'b') behind the floppy disk interface.
+ * Drives only exist while the interface is fitted with its ROM; with no card in
+ * an MSX1's slot 3 the list is empty and the Drives pane hides itself.
  */
 
 import { baseName } from '@/machines/shared/disk-save.ts';
@@ -18,6 +18,9 @@ export class MsxDiskService implements DiskService {
   private readonly names = new Map<string, string>();
 
   constructor(private readonly m: MsxMachine) {}
+
+  /** The controller is on the machine's own board. */
+  get builtIn(): boolean { return this.m.config.hasFDC; }
 
   get drives(): readonly DriveDescriptor[] {
     const m = this.m;

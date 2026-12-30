@@ -24,6 +24,7 @@ const PANELS: Record<CpuFamily, Component> = {
   z80: Z80Registers,
   m6502: M6502Registers,
   m6809: GenericRegisters,
+  mcs48: GenericRegisters,
   tms9900: GenericRegisters,
 };
 

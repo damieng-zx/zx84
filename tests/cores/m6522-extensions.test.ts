@@ -612,3 +612,35 @@ describe('m6522 snapshot state', () => {
     expect(() => new M6522().loadExtendedState(new StateReader(w.finish()))).toThrow();
   });
 });
+
+describe('m6522 — pulse counting on PB6', () => {
+  const counting = (): M6522 => {
+    const via = new M6522({ pb6Counting: true });
+    via.write(11, 0x20);
+    via.write(8, 2);
+    via.write(9, 0);
+    return via;
+  };
+
+  it('counts edges and not cycles, and flags the one that passes zero, once', () => {
+    const via = counting();
+    via.addCycles(1000);
+    expect(via.t2Counter).toBe(2);
+    via.pulsePB6();
+    via.pulsePB6();
+    expect([via.t2Counter, via.ifr & 0x20]).toEqual([0, 0]);
+    via.pulsePB6();
+    expect([via.t2Counter, via.ifr & 0x20]).toEqual([0xFFFF, 0x20]);
+    via.write(13, 0x20);
+    for (let i = 0; i < 0x10001; i++) via.pulsePB6();
+    expect(via.ifr & 0x20).toBe(0);
+  });
+
+  it('counts cycles again when ACR bit 5 is cleared, and ignores the pin', () => {
+    const via = counting();
+    via.write(11, 0);
+    via.pulsePB6();
+    via.addCycles(1);
+    expect(via.t2Counter).toBe(1);
+  });
+});

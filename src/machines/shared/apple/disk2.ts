@@ -1,7 +1,8 @@
 /**
- * Apple Disk II controller card (slot 6) and its drives, at the bit level.
+ * Apple's Disk II controller and its drives, at the bit level: the card in an
+ * Apple II's slot 6, and the same circuit on the Apple III's board.
  *
- * The card has no disk controller chip: a 16-state sequencer (the "logic state
+ * The controller has no disk controller chip: a 16-state sequencer (the "logic state
  * sequencer", a PROM clocked at 2 MHz) moves bit cells between the drive and an
  * 8-bit data register, and software does everything else — finding address
  * fields, decoding GCR, timing its writes. So the drive is modelled as what it
@@ -46,16 +47,10 @@ import {
   APPLE2_TRACK_BITS, blankBitTrack, type Apple2BitTrack,
 } from '@/media/floppy/apple2-bitstream.ts';
 import { foldApple2Track, nibblizeApple2Disk, type Apple2Disk } from '@/media/floppy/apple2-media.ts';
-import { APPLE2_CPU_CLOCK } from '../constants.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
 const MOTOR_OFF = 0x08;
 const MOTOR_ON = 0x09;
-/** The controller card keeps the drive running for about a second after a
- *  motor-off access (a one-shot timer on the card), so the disk is still
- *  rotating when a following read begins. Loaders that switch the motor off
- *  between sectors and then test for rotation depend on it. */
-const MOTOR_OFF_DELAY_CYCLES = APPLE2_CPU_CLOCK;
 const DRIVE1 = 0x0A;
 const DRIVE2 = 0x0B;
 const Q6_OFF = 0x0C;
@@ -68,27 +63,53 @@ const MAX_QUARTER_TRACK = APPLE2_QUARTER_TRACKS - 1;
 /** Fixed seed of the MC3470 noise generator, so runs are repeatable. */
 const NOISE_SEED = 0x2545F491;
 
+/** What differs between the machines the mechanism is built into. */
+export interface Disk2Options {
+  /** Drives on the controller. */
+  drives: number;
+  /** Rate of the clock `cpuCycles` counts, in Hz. */
+  clock: number;
+  /** Bit-timing units (125 ns) in one count of that clock. */
+  unitsPerCycle: number;
+}
+
+/** The Disk II card in an Apple II: two drives, on the 1.0227 MHz CPU clock. */
+const APPLE2_CARD: Disk2Options = { drives: 2, clock: 1_022_727, unitsPerCycle: APPLE2_TIMING_UNITS_PER_CYCLE };
+
+const perDrive = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, make);
+
 export class Disk2 {
-  private readonly disks: (Apple2Disk | null)[] = [null, null];
-  readonly writeProtect = [false, false];
+  /** Drives on the controller. */
+  readonly driveCount: number;
+  /** The controller keeps the drive running for about a second after a
+   *  motor-off access (a one-shot timer), so the disk is still rotating when a
+   *  following read begins. Loaders that switch the motor off between sectors
+   *  and then test for rotation depend on it. */
+  private readonly motorOffDelay: number;
+  private readonly unitsPerCycle: number;
+  private readonly disks: (Apple2Disk | null)[];
+  readonly writeProtect: boolean[];
   /** The Drives pane's write-protect switch per drive. It stays as set when a
    *  disk is changed; a disk can add protection of its own. */
-  private readonly protectSwitch = [false, false];
+  private readonly protectSwitch: boolean[];
   /** Track slots written since the last fold, per drive. */
-  private readonly dirtyTracks: Set<number>[] = [new Set(), new Set()];
-  private readonly wrote = [false, false];
+  private readonly dirtyTracks: Set<number>[];
+  private readonly wrote: boolean[];
 
   /** Per-drive head position in quarter tracks (0 = track 0, 4 = track 1). */
-  private readonly quarterTrack = [0, 0];
+  private readonly quarterTrack: number[];
   /** Per-drive bit position on the track under the head. */
-  private readonly bitPos = [0, 0];
+  private readonly bitPos: number[];
   /** Per-drive length of the revolution `bitPos` counts in (the track under the
    *  head, or the last one when the head is over a blank quarter track). */
-  private readonly revolution = [APPLE2_TRACK_BITS, APPLE2_TRACK_BITS];
+  private readonly revolution: number[];
   /** The stepper magnets that are on (bit n = phase n); the card drives the
    *  selected drive's stepper. */
   private phases = 0;
   private currentDrive = 0;
+  /** The enable line reaches a drive. Always so on the Disk II card; the Apple
+   *  III can select none. */
+  protected enabled = true;
   /** Motor state as commanded by $C0E8/$C0E9. */
   private motor = false;
   /** CPU cycle at which a commanded motor-off takes effect; -1 = none pending. */
@@ -107,6 +128,8 @@ export class Disk2 {
   /** CPU cycle the drive has been turned to, and the timing units carried
    *  past the last whole cell. */
   private lastCycles = 0;
+  /** Reads of the data latch with a disk turning, for {@link LoadTurbo}. */
+  dataReads = 0;
   private units = 0;
   /** The track under the selected drive's head (null: blank or no disk). */
   private track: Apple2BitTrack | null = null;
@@ -114,7 +137,20 @@ export class Disk2 {
 
   /** `cpuCycles(write)` gives the CPU cycle of the bus access in progress (or
    *  the current count outside one). */
-  constructor(private readonly cpuCycles: (write?: boolean) => number) {}
+  constructor(private readonly cpuCycles: (write?: boolean) => number, options: Disk2Options = APPLE2_CARD) {
+    const n = options.drives;
+    this.driveCount = n;
+    this.motorOffDelay = options.clock;
+    this.unitsPerCycle = options.unitsPerCycle;
+    this.disks = perDrive(n, () => null);
+    this.writeProtect = perDrive(n, () => false);
+    this.protectSwitch = perDrive(n, () => false);
+    this.dirtyTracks = perDrive(n, () => new Set<number>());
+    this.wrote = perDrive(n, () => false);
+    this.quarterTrack = perDrive(n, () => 0);
+    this.bitPos = perDrive(n, () => 0);
+    this.revolution = perDrive(n, () => APPLE2_TRACK_BITS);
+  }
 
   // ── Media ──────────────────────────────────────────────────────────────
 
@@ -155,7 +191,7 @@ export class Disk2 {
   isDirty(unit: number): boolean { return this.wrote[unit]; }
 
   get hasPendingWrites(): boolean {
-    return this.dirtyTracks[0].size > 0 || this.dirtyTracks[1].size > 0;
+    return this.dirtyTracks.some(tracks => tracks.size > 0);
   }
 
   clearDirty(unit: number): void { this.wrote[unit] = false; }
@@ -170,7 +206,7 @@ export class Disk2 {
     this.reg = 0;
     this.restart = false;
     this.window = 0;
-    this.wrote[0] = this.wrote[1] = false;
+    this.wrote.fill(false);
     this.lastCycles = this.cpuCycles();
     this.units = 0;
     this.selectTrack();
@@ -179,11 +215,11 @@ export class Disk2 {
   /** Whether the drive is physically rotating: commanded on, or commanded off
    *  but still inside the card's spin-down delay. */
   private get spinning(): boolean {
-    if (!this.motor) return false;
+    if (!this.motor || !this.enabled) return false;
     if (this.motorOffAt >= 0) {
       const now = this.cpuCycles();
       // A CPU reset rewinds the cycle count; treat that as the delay expiring.
-      if (now >= this.motorOffAt || now < this.motorOffAt - MOTOR_OFF_DELAY_CYCLES) return false;
+      if (now >= this.motorOffAt || now < this.motorOffAt - this.motorOffDelay) return false;
     }
     return true;
   }
@@ -193,6 +229,7 @@ export class Disk2 {
   read(offset: number): number {
     this.catchUp(this.cpuCycles(false));
     this.applySwitch(offset & 0x0F);
+    if ((offset & 0x0F) === Q6_OFF && this.motorOn) this.dataReads++;
     return this.reg;
   }
 
@@ -219,11 +256,11 @@ export class Disk2 {
     }
     switch (offset) {
       case MOTOR_OFF:
-        if (this.motor && this.motorOffAt < 0) this.motorOffAt = this.cpuCycles() + MOTOR_OFF_DELAY_CYCLES;
+        if (this.motor && this.motorOffAt < 0) this.motorOffAt = this.cpuCycles() + this.motorOffDelay;
         break;
       case MOTOR_ON: this.motor = true; this.motorOffAt = -1; break;
-      case DRIVE1: if (this.currentDrive !== 0) { this.currentDrive = 0; this.selectTrack(); } break;
-      case DRIVE2: if (this.currentDrive !== 1) { this.currentDrive = 1; this.selectTrack(); } break;
+      case DRIVE1: this.driveSwitch(0); break;
+      case DRIVE2: this.driveSwitch(1); break;
       case Q6_OFF: this.q6 = false; break;
       case Q6_ON: this.q6 = true; break;
       case Q7_OFF: this.q7 = false; break;
@@ -231,6 +268,20 @@ export class Disk2 {
       default: break;
     }
   }
+
+  /** The $C0xA/$C0xB switch: on the Disk II card it picks drive 1 or 2. */
+  protected driveSwitch(position: 0 | 1): void { this.selectDrive(position); }
+
+  /** Connect the data path and the stepper to another drive. */
+  protected selectDrive(unit: number): void {
+    if (unit === this.currentDrive) return;
+    this.currentDrive = unit;
+    this.selectTrack();
+  }
+
+  /** Turn the selected drive up to now, before something outside the sixteen
+   *  switches changes what is selected. */
+  protected sync(write: boolean): void { this.catchUp(this.cpuCycles(write)); }
 
   /**
    * Settle the selected drive's head under the magnets that are on. Magnet n
@@ -311,10 +362,10 @@ export class Disk2 {
       this.motorOffAt = -1;
     }
     const cycles = end - last;
-    if (cycles <= 0) return;
+    if (cycles <= 0 || !this.enabled) return;
     if (this.q6 && !this.q7) this.senseWriteProtect(cycles);
     const timing = this.disks[this.currentDrive]?.apple2.bits.bitTiming ?? APPLE2_BIT_TIMING;
-    this.units += cycles * APPLE2_TIMING_UNITS_PER_CYCLE;
+    this.units += cycles * this.unitsPerCycle;
     const cells = Math.floor(this.units / timing);
     this.units -= cells * timing;
     if (cells > 0) this.clockCells(cells);
@@ -324,7 +375,8 @@ export class Disk2 {
    *  write-protect switch. */
   private senseWriteProtect(cycles: number): void {
     const fill = this.writeProtect[this.currentDrive] ? 0xFF : 0x00;
-    const steps = cycles * 2;
+    // Two shifts a microsecond: one every four timing units.
+    const steps = Math.floor(cycles * this.unitsPerCycle / 4);
     this.reg = steps >= 8 ? fill : ((this.reg >> steps) | (fill << (8 - steps))) & 0xFF;
     this.restart = false;
   }
@@ -425,8 +477,7 @@ export class Disk2 {
 
   /** Once per frame: fold any written tracks back into the mounted images. */
   tickFrame(): void {
-    this.flush(0);
-    this.flush(1);
+    for (let unit = 0; unit < this.driveCount; unit++) this.flush(unit);
   }
 
   // ── Frame-probe indicators ─────────────────────────────────────────────
@@ -452,7 +503,7 @@ export class Disk2 {
   // The disks themselves (their bit tracks) are the media, restored first.
 
   saveState(w: StateSink): void {
-    for (let u = 0; u < 2; u++) {
+    for (let u = 0; u < this.driveCount; u++) {
       w.u8(this.quarterTrack[u]); w.u32(this.bitPos[u]); w.u32(this.revolution[u]);
       w.bool(this.wrote[u]);
       w.u16(this.dirtyTracks[u].size);
@@ -466,14 +517,14 @@ export class Disk2 {
 
   /** Restore what `saveState` wrote, after the disks are back in the drives. */
   loadState(r: StateSource): void {
-    for (let u = 0; u < 2; u++) {
+    for (let u = 0; u < this.driveCount; u++) {
       this.quarterTrack[u] = Math.min(r.u8(), MAX_QUARTER_TRACK);
       this.bitPos[u] = r.u32(); this.revolution[u] = r.u32() || APPLE2_TRACK_BITS;
       this.wrote[u] = r.bool();
       this.dirtyTracks[u].clear();
       for (let n = r.u16(); n > 0; n--) this.dirtyTracks[u].add(r.u16());
     }
-    this.phases = r.u8() & 0x0F; this.currentDrive = r.u8() & 1; this.motor = r.bool(); this.motorOffAt = r.f64();
+    this.phases = r.u8() & 0x0F; this.currentDrive = Math.min(r.u8(), this.driveCount - 1); this.motor = r.bool(); this.motorOffAt = r.f64();
     this.q6 = r.bool(); this.q7 = r.bool(); this.reg = r.u8(); this.restart = r.bool();
     this.window = r.u8() & 0x0F; this.noise = r.u32();
     this.lastCycles = r.f64(); this.units = r.f64();

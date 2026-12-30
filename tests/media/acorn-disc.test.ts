@@ -38,7 +38,7 @@ function adfsDisc(): Uint8Array {
 describe('sniffDiskContainer', () => {
   it.each([
     ['HXCPICFE', 'hfe'], ['HXCHFEV3', 'hfe'], ['MV - CPCEMU', 'cpc-dsk'], ['EXTENDED CPC', 'cpc-dsk'],
-    ['SCP\x00', 'scp'], ['TD\x00', 'td0'], ['td\x00', 'td0'],
+    ['SCP\x00', 'scp'], ['TD\x00', 'td0'], ['td\x00', 'td0'], ['IMD 1.18: ', 'imd'],
   ] as const)('names %j as %s', (sig, want) => {
     const d = new Uint8Array(512);
     d.set([...sig].map(c => c.charCodeAt(0)));

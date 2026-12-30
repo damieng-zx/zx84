@@ -7,6 +7,10 @@
  * fetches — and only the styling (ink, paper, inverse, blink, the cell's own
  * attribute) needs decoding from the serial attributes on the line.
  *
+ * The overlay gets the letters alone. The colour behind each is `paper`, for
+ * the picture's own pixels: a background in the overlay would cover the tails
+ * of the letters in the row above. Cells without a letter are left as drawn.
+ *
  * Hires screens have no text to recover, so the result is empty when the mode
  * register says hires and no text tail has been written.
  */
@@ -46,10 +50,10 @@ interface LineState {
  * one was drawn in. Attributes take a cell of their own and update the state
  * for the rest of the line, exactly as the ULA does.
  */
-function scanLine(ram: Uint8Array, base: number): { text: string; cells: { ink: number; paper: number; inverse: boolean }[] } {
+function scanLine(ram: Uint8Array, base: number): { text: string; cells: { ink: number; paper: number }[] } {
   const state: LineState = { ink: 7, paper: 0, style: 0 };
   let text = '';
-  const cells: { ink: number; paper: number; inverse: boolean }[] = [];
+  const cells: { ink: number; paper: number }[] = [];
   for (let col = 0; col < ORIC_TEXT_COLS; col++) {
     const ch = ram[(base + col) & 0xFFFF];
     if ((ch & 0x60) === 0) {
@@ -60,7 +64,7 @@ function scanLine(ram: Uint8Array, base: number): { text: string; cells: { ink: 
         default: break;
       }
       text += ' ';
-      cells.push({ ink: state.paper, paper: state.paper, inverse: false });
+      cells.push({ ink: state.paper, paper: state.paper });
       continue;
     }
     const ascii = oricCodeToAscii(ch);
@@ -69,7 +73,6 @@ function scanLine(ram: Uint8Array, base: number): { text: string; cells: { ink: 
     cells.push({
       ink: inverse ? state.paper : state.ink,
       paper: inverse ? state.ink : state.paper,
-      inverse,
     });
   }
   return { text, cells };
@@ -82,7 +85,7 @@ export const ORIC_CSS_COLOURS = [
 ] as const;
 
 /** Read the whole text screen, trailing blank lines trimmed. */
-export function ocrOricText(ram: Uint8Array): OcrResult {
+export function ocrOricText(ram: Uint8Array): OcrResult & { paper: number[] } {
   const lines: string[] = [];
   const html: string[] = [];
   const mask: boolean[] = [];
@@ -93,16 +96,17 @@ export function ocrOricText(ram: Uint8Array): OcrResult {
     const { text, cells } = scanLine(ram, base);
     const trimmed = text.replace(/\s+$/, '');
     lines.push(trimmed);
-    mask.push(...cells.map(c => c.paper !== 0 || c.inverse));
     paper.push(...cells.map(c => c.paper));
 
     let rowHtml = '';
     for (let col = 0; col < cells.length; col++) {
       const c = cells[col];
       const ch = text[col] ?? ' ';
-      if (ch === ' ' && c.paper === 0) { rowHtml += '&nbsp;'; continue; }
-      const style = `color:${ORIC_CSS_COLOURS[c.ink & 7]};background:${ORIC_CSS_COLOURS[c.paper & 7]}`;
-      rowHtml += `<span style="${style}">${ch === ' ' ? '&nbsp;' : escapeHtml(ch)}</span>`;
+      const letter = ch > ' ' && ch < '\x7F';
+      mask.push(letter);
+      rowHtml += letter
+        ? `<span style="color:${ORIC_CSS_COLOURS[c.ink & 7]}">${escapeHtml(ch)}</span>`
+        : '&nbsp;';
     }
     html.push(rowHtml);
   }

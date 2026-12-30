@@ -23,7 +23,7 @@ class OricTranscribeDriver implements TranscribeDriver {
     const m = this.m;
     const result = m.ocrScreenStyled();
     if (result.mask.some(Boolean)) {
-      m.blankCells(result.mask);
+      m.blankCells(result.mask, result.paper);
       if (m.display) m.display.updateTexture(m.pixels);
     }
     return { text: result.text, html: result.html, grid: result.grid, field: m.textField };
