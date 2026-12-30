@@ -2,7 +2,7 @@
  *  interpreter where the ROMs have been fetched. */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { ti99Entry } from '@/machines/ti99/descriptor.ts';
 import type { Ti99Machine } from '@/machines/ti99/ti99-machine.ts';
 import { patchConsoleGrom, patchConsoleRom } from '@/machines/ti99/console-firmware.ts';
@@ -109,7 +109,9 @@ describe.skipIf(!have)('Libre99’s console GROMs', () => {
   });
 
   describe('the numbers for BASIC’s functions', () => {
-    const { contents } = patched();
+    // Not read here: a skipped group's body still runs, and there may be no ROMs.
+    let contents: Uint8Array;
+    beforeAll(() => { ({ contents } = patched()); });
     /** The number at a place in the table, or null at the end of a polynomial. */
     const number = (at: number): number | null => {
       const b = contents.subarray(MATHS_ADDRESS + at, MATHS_ADDRESS + at + 8);
