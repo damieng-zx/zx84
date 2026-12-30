@@ -1,17 +1,18 @@
 /**
- * Skeuomorphic BBC Micro Model B keyboard: the red function-key strip and the
- * main QWERTY deck, filling the pane's width.
+ * Skeuomorphic BBC Micro keyboard: the acrylic strip over the speaker and the
+ * function key overlay, the red function keys and the main QWERTY deck, filling
+ * the pane's width.
  */
 
 import { For, Show } from 'solid-js';
-import { BbcName } from './BbcName.tsx';
+import { BbcStrip } from './BbcStrip.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { resetMachine } from '@/shell/lifecycle.ts';
 import { useBbcKeyboard } from './keyboard-common.tsx';
 import type { BbcKeyboardController, BbcLed } from './keyboard-common.tsx';
-import { BBC_LED_BOX, BBC_SCENE, placeBbcKeys, type PlacedBbcKey } from './scene-geometry.ts';
+import { BBC_LED_BOX, BBC_SCENE, BBC_STRIP, placeBbcKeys, type PlacedBbcKey } from './scene-geometry.ts';
 
 const LEDS: readonly { id: BbcLed; label: string }[] = [
   { id: 'motor', label: 'cassette motor' },
@@ -32,6 +33,22 @@ function BbcLeds(props: { keyboard: BbcKeyboardController }) {
         )}
       </For>
     </SceneElement>
+  );
+}
+
+/**
+ * A function key's legend, traced from photographs of the caps: an engraved
+ * slanted f (the keycap font has none), and beside its foot an upright figure a
+ * little over half as tall. The f is in the scene's own units, standing on 0.
+ */
+function FunctionLegend(props: { figure: string }) {
+  return (
+    <span class="bbc-fn">
+      <svg viewBox="-.6 -9 6.3 9" aria-hidden="true">
+        <path d="M0-.55L1.9-6.1C2.4-7.6 3.1-8.45 4.1-8.45C4.75-8.45 5.05-8 5.1-7.4M.15-5H3.35" />
+      </svg>
+      {props.figure}
+    </span>
   );
 }
 
@@ -62,7 +79,9 @@ function BbcKey(props: { placed: PlacedBbcKey; keyboard: BbcKeyboardController }
         <span class="bbc-key__shift">{key.shift}</span>
       </Show>
       <span class="bbc-key__main">
-        <For each={lines()}>{(line) => <span>{line}</span>}</For>
+        <Show when={key.region !== 'function'} fallback={<FunctionLegend figure={key.main.slice(1)} />}>
+          <For each={lines()}>{(line) => <span>{line}</span>}</For>
+        </Show>
       </span>
     </SceneKey>
   );
@@ -79,14 +98,15 @@ export function KeyboardPane() {
         fill
         class="bbc-keyboard"
         surround={{
-          top: 46,
+          // The deck's own margin leaves a sliver of case below the strip.
+          top: BBC_STRIP.height - 8,
           trim: (
-            <SceneElement box={{ x: BBC_SCENE.width - 178, y: 9, width: 164, height: 38 }} class="case-plate">
-              <BbcName />
+            <SceneElement box={{ x: 0, y: 0, width: BBC_SCENE.width, height: BBC_STRIP.height }} class="bbc-strip">
+              <BbcStrip />
             </SceneElement>
           ),
         }}
-        label="BBC Micro Model B keyboard"
+        label="BBC Micro keyboard"
       >
         <CaseOpening boxes={openingsFor(placeBbcKeys().map((placed) => placed.box))} />
         <For each={placeBbcKeys()}>
