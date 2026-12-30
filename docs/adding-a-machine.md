@@ -44,8 +44,8 @@ machine-blind.
 Populate it as a motherboard (omit what your hardware lacks):
 
 - `<name>-machine.ts` — the machine class. Extend the base for its CPU family —
-  `Z80MachineBase`, `M6502MachineBase`, `M6809MachineBase` or `Mcs48MachineBase`
-  (`src/machines/shared/`), which extends
+  `Z80MachineBase`, `M6502MachineBase`, `M6809MachineBase`, `Mcs48MachineBase` or
+  `Tms9900MachineBase` (`src/machines/shared/`), which extends
   `BaseMachine` (frame loop, pacing, turbo, audio back-pressure, debug-field
   storage) — and implement the `Machine` SPI from `machines/machine.ts`. The
   family base answers the CPU-facing debug seams (`cpuCycles`, `stackPointer`,
@@ -162,7 +162,7 @@ board itself (a board issue, a CRTC type, the RAM on the board).
 ### 5. Optional new `debug/<family>/` (new CPU family)
 
 If your machine's CPU isn't already supported (i.e. not `z80`, `m6502`,
-`m6809` or `mcs48`):
+`m6809`, `mcs48` or `tms9900`):
 
 - Add `src/debug/<family>/` — the disassembler, step-over/step-out reasoning,
   trace formats, register descriptors, and the family's **text formatting**
