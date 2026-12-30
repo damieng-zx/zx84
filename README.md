@@ -23,6 +23,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Amstrad PCW](docs/machines/amstrad-pcw.md) | 8256, 8512, 9256, 9512 | Z80 |
 | [Apple I](docs/machines/apple-i.md) | Apple I | 6502 |
 | [Apple II](docs/machines/apple-ii.md) | Apple ][, ][+, //e, Enhanced //e, //c | 6502 / 65C02 |
+| [Atari 2600](docs/machines/atari-2600.md) | Atari 2600 (NTSC and PAL) | 6507 |
 | [Atari 8-bit](docs/machines/atari-8bit.md) | 400, 800, 600XL, 800XL, 1200XL, 65XE, 130XE, 800XE, 5200 | 6502 |
 | [Camputers Lynx](docs/machines/camputers-lynx.md) | 48K, 96K, 128K | Z80 |
 | [Commodore 64](docs/machines/commodore-64.md) | Commodore 64 (PAL and NTSC) | 6510 |
@@ -103,7 +104,7 @@ Known models:
 `atmos` `oric1`
 `bbc-b` `bbc-a` `bbc-b-plus` `bbc-master` `bbc-compact` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c`
 `trs80m1` `trs80m3` `coco2` `coco2b` `coco3`
-`atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200`
+`atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200` `atari2600`
 `pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`.
 
 ### Display And Audio
@@ -170,6 +171,8 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 ### Atari
 
 - **Avery Lee**, for AltirraOS, Altirra BASIC and the Altirra 5200 OS, which the Atari models can run in place of Atari's own firmware, and for the Altirra Hardware Reference Manual, which their colour palettes follow.
+- **Andrew Towers**, for his TIA Hardware Notes, and the author of **jigo2600**, for a study of the chip's schematics. Together they show how the Atari 2600 makes its picture and sound.
+- **Kevin Horton**, for his notes on the bank switching in Atari 2600 cartridges.
 
 ### Camputers Lynx
 
