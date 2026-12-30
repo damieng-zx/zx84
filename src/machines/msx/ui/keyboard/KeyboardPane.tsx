@@ -1,6 +1,7 @@
 /**
- * Skeuomorphic UK Toshiba HX-10P keyboard: the key deck alone, without the
- * case top that carried the branding, vents and cartridge slot.
+ * The MSX keyboards. The NMS 8245 has a face of its own; the others share the
+ * UK Toshiba HX-10P's key deck, drawn without the case top that carried the
+ * branding, vents and cartridge slot.
  */
 
 import { createMemo, For, Show } from 'solid-js';
@@ -10,7 +11,8 @@ import { msxKeyForModel, type Hx10KeyDef } from './layout.ts';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { openingsFor } from '@/ui/components/cap-shape.ts';
-import { useHx10Keyboard } from './keyboard-common.tsx';
+import { useHx10Keyboard, type Hx10KeyboardController } from './keyboard-common.tsx';
+import { Nms8245Deck } from './Nms8245Deck.tsx';
 import {
   HX10_SCENE,
   placeHx10Keys,
@@ -21,7 +23,7 @@ import {
 function Hx10Key(props: {
   placed: PlacedHx10Key;
   key: Hx10KeyDef;
-  keyboard: ReturnType<typeof useHx10Keyboard>;
+  keyboard: Hx10KeyboardController;
 }) {
   const key = props.key;
   const isWord = key.main.length > 1;
@@ -80,10 +82,16 @@ function MsxBadge() {
   );
 }
 
-export function KeyboardPane() {
-  const keyboard = useHx10Keyboard();
-  // The deck is the HX-10's; the caps carry the running model's own legends.
-  const model = (): MsxModel => (isMsxModel(currentModel()) ? currentModel() as MsxModel : 'hx-10');
+const KEYBOARD_NAMES: Readonly<Record<MsxModel, string>> = {
+  'hx-10': 'Toshiba HX-10',
+  'hb-55': 'Sony HB-55',
+  'hb-55p': 'Sony HB-55P',
+  'nms-8245': 'Philips NMS 8245',
+};
+
+/** The HX-10's deck, its caps carrying the running model's own legends. */
+function Hx10Deck(props: { model: MsxModel; keyboard: Hx10KeyboardController; label: string }) {
+  const model = () => props.model;
   const isToshiba = () => model() === 'hx-10';
   const top = () => (isToshiba() ? 40 : 0);
   const keys = createMemo(() => placeHx10Keys().flatMap((placed) => {
@@ -91,45 +99,56 @@ export function KeyboardPane() {
     return key ? [{ placed, key }] : [];
   }));
   return (
-    <Pane id="keyboard-panel" label="Keyboard" floatable>
-      <KeyboardScene
-        width={HX10_SCENE.width}
-        height={HX10_SCENE.height}
-        unit={HX10_SCENE.unit}
-        class="hx10-keyboard"
-        surround={{
-          top: top(),
-          bottom: 26,
-          trim: (<>
-            {/* The Sonys borrow this deck, but not the Toshiba's name. */}
-            <Show when={isToshiba()}>
-              <SceneElement box={{ x: 0, y: 0, width: HX10_SCENE.width, height: 36 }} class="case-band hx10-strip" />
-              <SceneElement box={{ x: 18, y: 7, width: 300, height: 22 }} class="case-plate">
-                <ToshibaName />
-              </SceneElement>
-            </Show>
-            <SceneElement box={{ x: 0, y: top() + HX10_SCENE.height, width: HX10_SCENE.width, height: 26 }} class="case-band hx10-strip" />
-            <SceneElement box={{ x: 606, y: top() + HX10_SCENE.height + 3, width: 120, height: 20 }} class="case-plate">
-              <MsxBadge />
+    <KeyboardScene
+      width={HX10_SCENE.width}
+      height={HX10_SCENE.height}
+      unit={HX10_SCENE.unit}
+      class="hx10-keyboard"
+      surround={{
+        top: top(),
+        bottom: 26,
+        trim: (<>
+          {/* The others borrow this deck, but not the Toshiba's name. */}
+          <Show when={isToshiba()}>
+            <SceneElement box={{ x: 0, y: 0, width: HX10_SCENE.width, height: 36 }} class="case-band hx10-strip" />
+            <SceneElement box={{ x: 18, y: 7, width: 300, height: 22 }} class="case-plate">
+              <ToshibaName />
             </SceneElement>
-          </>),
-        }}
-        label={isToshiba() ? 'Toshiba HX-10 keyboard' : 'Sony HB-55 keyboard'}
-      >
-        <SceneElement
-          box={{ x: 28, y: 26, width: 12, height: 12 }}
-          class="hx10-lamp hx10-lamp--power"
-        />
-        <SceneElement
-          box={{ x: 80, y: 238, width: 12, height: 12 }}
-          class="hx10-lamp hx10-lamp--caps"
-        />
+          </Show>
+          <SceneElement box={{ x: 0, y: top() + HX10_SCENE.height, width: HX10_SCENE.width, height: 26 }} class="case-band hx10-strip" />
+          <SceneElement box={{ x: 606, y: top() + HX10_SCENE.height + 3, width: 120, height: 20 }} class="case-plate">
+            <MsxBadge />
+          </SceneElement>
+        </>),
+      }}
+      label={props.label}
+    >
+      <SceneElement
+        box={{ x: 28, y: 26, width: 12, height: 12 }}
+        class="hx10-lamp hx10-lamp--power"
+      />
+      <SceneElement
+        box={{ x: 80, y: 238, width: 12, height: 12 }}
+        class="hx10-lamp hx10-lamp--caps"
+      />
 
-        <CaseOpening boxes={openingsFor(hx10Openings(keys().map((item) => ({ id: item.key.id, box: item.placed.box }))))} />
-        <For each={keys()}>
-          {(item) => <Hx10Key placed={item.placed} key={item.key} keyboard={keyboard} />}
-        </For>
-      </KeyboardScene>
+      <CaseOpening boxes={openingsFor(hx10Openings(keys().map((item) => ({ id: item.key.id, box: item.placed.box }))))} />
+      <For each={keys()}>
+        {(item) => <Hx10Key placed={item.placed} key={item.key} keyboard={props.keyboard} />}
+      </For>
+    </KeyboardScene>
+  );
+}
+
+export function KeyboardPane() {
+  const keyboard = useHx10Keyboard();
+  const model = (): MsxModel => (isMsxModel(currentModel()) ? currentModel() as MsxModel : 'hx-10');
+  const label = () => `${KEYBOARD_NAMES[model()]} keyboard`;
+  return (
+    <Pane id="keyboard-panel" label="Keyboard" floatable>
+      <Show when={model() === 'nms-8245'} fallback={<Hx10Deck model={model()} keyboard={keyboard} label={label()} />}>
+        <Nms8245Deck keyboard={keyboard} label={label()} />
+      </Show>
     </Pane>
   );
 }

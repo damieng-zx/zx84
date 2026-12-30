@@ -1,5 +1,5 @@
 /**
- * MSX port I/O dispatch + memory hooks (Toshiba HX-10, Sony HB-55).
+ * MSX port I/O dispatch + memory hooks.
  *
  * The MSX analogue of `src/io-ports.ts` / `einstein/einstein-io.ts`. On-board
  * devices decode on the low byte of the port:
@@ -10,10 +10,17 @@
  *   0xA8–0xAB  Intel 8255 PPI (A8 port A = slot select, A9 port B = keyboard
  *              columns, AA port C = keyboard row + LEDs, AB control)
  *
+ * An MSX2 adds:
+ *
+ *   0x9A/0x9B  V9938 palette and indirect-register ports (write only)
+ *   0xB4/0xB5  RP-5C01 clock   (B4 register number, B5 data)
+ *   0xFC–0xFF  RAM mapper      (the 16KB segment pages 0–3 show)
+ *
  * The keyboard is scanned through the 8255 (port C low nibble selects the row,
  * port B reads its columns) — not through the AY as on the Einstein/CPC.
  */
 
+import { V9938 } from '@/cores/v9938.ts';
 import type { MsxMachine } from '@/machines/msx/msx-machine.ts';
 import type { MsxMemory } from '@/machines/msx/msx-memory.ts';
 import type { MsxKeyboard } from '@/machines/msx/msx-keyboard.ts';
@@ -128,13 +135,16 @@ export function installMsxMemoryHooks(m: MsxMachine): void {
   cpu.contend = () => {};
 }
 
-/** Wire CPU port-in/out to the VDP, PSG and PPI. */
+/** Wire CPU port-in/out to the VDP, PSG and PPI, and the MSX2's extra parts. */
 export function wireMsxPortIO(m: MsxMachine): void {
   const cpu = m.cpu;
   const ay = m.ay;
   const vdp = m.vdp;
   const ppi = m.ppi;
   const joy = m.joystick;
+  const memory = m.memory;
+  const v9938 = vdp instanceof V9938 ? vdp : null;
+  const clock = m.clock;
 
   /** PSG register 14 = I/O port A: the selected joystick's directions/triggers. */
   const AY_PORT_A = 14;
@@ -148,6 +158,8 @@ export function wireMsxPortIO(m: MsxMachine): void {
     switch (port & 0xFF) {
       case 0x98: vdp.writeData(val); break;
       case 0x99: vdp.writeControl(val); break;
+      case 0x9A: v9938?.writePalette(val); break;
+      case 0x9B: v9938?.writeRegister(val); break;
       case 0xA0: ay.selectRegister(val); break;
       case 0xA1:
         ay.writeRegister(ay.selectedReg, val);
@@ -163,7 +175,10 @@ export function wireMsxPortIO(m: MsxMachine): void {
       // before it changes.
       case 0xAA: m.syncTape(); ppi.writeC(val); break;
       case 0xAB: m.syncTape(); ppi.writeControl(val); break;
-      // 0xA9 (port B) is input-only; 0x99 handled above.
+      // 0xA9 (port B) is input-only.
+      case 0xB4: clock?.select(val); break;
+      case 0xB5: clock?.write(val); break;
+      case 0xFC: case 0xFD: case 0xFE: case 0xFF: memory.setMapper(port & 3, val); break;
     }
   };
 
@@ -187,6 +202,8 @@ export function wireMsxPortIO(m: MsxMachine): void {
       case 0xA8: return ppi.readA();
       case 0xA9: m.activity.kbdReads++; return ppi.readB();
       case 0xAA: return ppi.readC();
+      case 0xB5: return clock ? clock.read() : 0xFF;
+      case 0xFC: case 0xFD: case 0xFE: case 0xFF: return memory.getMapper(port & 3);
       default: return 0xFF;
     }
   }

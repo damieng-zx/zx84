@@ -494,7 +494,7 @@ export function DrivePane() {
     : null;
   const builtinCount = () => {
     const models = driveSetupModels();
-    return models ? Math.min(builtinMax(), Math.max(1, models.length)) : driveCountFor(driveKind(), builtinMax());
+    return models ? Math.min(builtinMax(), Math.max(1, models.length)) : driveCountFor(driveKind(), builtinMax(), machineCaps().defaultBuiltinDrives);
   };
   const driveLabel = (unit: number) => machineCaps().builtinDriveLabels?.[unit] ?? `${'ABCD'[unit]}:`;
   const driveSetupFor = (unit: number) => {

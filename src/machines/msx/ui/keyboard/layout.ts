@@ -141,6 +141,8 @@ type LegendOverride = { readonly main: string; readonly shift?: string } | null;
  * The HB-55 is JIS: `;+ :* ]}` where the HX-10 has `;: '" \`~`, `@` and `[` in
  * the bracket pair, `-= ^~ ¥|` on the number row, SHIFT+digit giving `"&'()`,
  * SHIFT+0 and the unshifted ろ key typing nothing, and the CODE key is かな. The
+ * NMS 8245 has a dead key on the HX-10's `£` cell: a grave accent for the next
+ * letter, or an acute one with SHIFT. The
  * HB-55P types `£~` on the HX-10's `` `~ `` cell and nothing on its `£` cell.
  */
 const MODEL_LEGENDS: Partial<Record<MsxModel, Readonly<Record<string, LegendOverride>>>> = {
@@ -165,6 +167,11 @@ const MODEL_LEGENDS: Partial<Record<MsxModel, Readonly<Record<string, LegendOver
   'hb-55p': {
     backquote: { main: '£', shift: '~' },
     pound: null,
+  },
+  'nms-8245': {
+    pound: { main: '`', shift: '´' },
+    graph: { main: 'GRPH' },
+    home: { main: 'CLR HOME' },
   },
 };
 

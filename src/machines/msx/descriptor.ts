@@ -5,6 +5,7 @@
 
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
+import { V9938_WIDTH } from '@/cores/v9938.ts';
 import { MSX_COLOR_MAP_CHOICE } from '@/machines/shared/msx-color-map.ts';
 import type { MachineModel } from '@/models.ts';
 import { isMsxModel, type MsxModel } from './models.ts';
@@ -13,20 +14,18 @@ import { MsxMachine } from './msx-machine.ts';
 import { MSX_ADD_ONS } from './add-ons.ts';
 import {
   MSX_SCREEN_WIDTH, MSX_SCREEN_HEIGHT, MSX_BORDER_LEFT, MSX_BORDER_TOP,
+  MSX2_ACTIVE_HEIGHT, MSX2_BORDER_LEFT, MSX2_BORDER_TOP, MSX2_SCREEN_HEIGHT, MSX2_SCREEN_WIDTH,
 } from './constants.ts';
 
-const MSX_UI: MachineUiCapabilities = {
+/** What every MSX has in common. */
+const COMMON_UI: Omit<MachineUiCapabilities, 'colorMapChoice' | 'memoryRegions' | 'peripherals'> = {
   // No system-variables view (only the Spectrum contributes one).
   hiddenPanes: ['sysvar-panel'],
   memoryLayout: true,
   trace: true,
-  colorMapChoice: MSX_COLOR_MAP_CHOICE,
   accuracy: false,
   frameBlendHint: 'sprites flickered to show more than four on a line',
-  // The floppy interface is a Hardware-pane option: the Drives pane shows only
-  // while it is fitted (see the `requires` gate below).
   builtinDisk: true,
-  requires: { builtinDisk: 'msx-floppy' },
   builtinDrives: 2,
   joystick: true,
   fixedJoystick: true,
@@ -49,7 +48,6 @@ const MSX_UI: MachineUiCapabilities = {
     { id: 'scc', label: 'Konami SCC (cartridge)', volumeSetting: 'scc-volume', maxVolume: 200 },
   ],
   statusLeds: ['kbd', 'load', 'chip', 'text'],
-  peripherals: MSX_ADD_ONS,
   keyboardBus: 'ula',
   // A pulse-level recorder (PSG register 14 bit 7, motor relay on PPI port C
   // bit 4) with the BIOS TAPION/TAPIN traps as the fast path for .cas.
@@ -63,34 +61,64 @@ const MSX_UI: MachineUiCapabilities = {
   persistMedia: false,
   bootDisk: false,
   library: false,
+  charset: 'spectrum',
+};
+
+const MSX_UI: MachineUiCapabilities = {
+  ...COMMON_UI,
+  colorMapChoice: MSX_COLOR_MAP_CHOICE,
+  // The floppy interface is a cartridge, listed with the peripherals: the Drives
+  // pane shows only while it is fitted.
+  requires: { builtinDisk: 'msx-floppy' },
+  peripherals: MSX_ADD_ONS,
   memoryRegions: [
     { value: 'rom0', label: 'ROM 0' },
     { value: 'rom-firmware', label: 'Data Bank ROM' },
     { value: 'rom-disk', label: 'Disk ROM' },
   ],
-  charset: 'spectrum',
+};
+
+/** The MSX2 has no colour map to choose: software sets the V9938's palette. Its
+ *  disk controller is on the board, with one drive and room for another. */
+const MSX2_UI: MachineUiCapabilities = {
+  ...COMMON_UI,
+  defaultBuiltinDrives: 1,
+  peripherals: [],
+  memoryRegions: [
+    { value: 'rom0', label: 'ROM 0' },
+    { value: 'rom-sub', label: 'Sub ROM' },
+    { value: 'rom-disk', label: 'Disk ROM' },
+  ],
 };
 
 /** Descriptor for an MSX model — shared by the registry entry and the machine
- *  instance's own `descriptor` getter. */
+ *  instance's own `descriptor` getter. The MSX2's buffer pixels are half as
+ *  wide, so that its 512-pixel modes fit the same window. */
 export function msxDescriptor(model: MachineModel, locale: MachineLocale = 'uk'): MachineDescriptor {
+  const msx2 = isMsxModel(model) && createMsxConfig(model).vdp === 'v9938';
   return {
     kind: 'msx',
     model,
     locale,
     cpuFamily: 'z80',
-    screen: {
-      width: MSX_SCREEN_WIDTH, height: MSX_SCREEN_HEIGHT, pixelAspectX: 1,
-      activeWidth: 256, activeHeight: 192,
-      borderLeft: MSX_BORDER_LEFT, borderTop: MSX_BORDER_TOP,
-    },
-    ui: MSX_UI,
+    screen: msx2
+      ? {
+        width: MSX2_SCREEN_WIDTH, height: MSX2_SCREEN_HEIGHT, pixelAspectX: 0.5,
+        activeWidth: V9938_WIDTH, activeHeight: MSX2_ACTIVE_HEIGHT,
+        borderLeft: MSX2_BORDER_LEFT, borderTop: MSX2_BORDER_TOP,
+      }
+      : {
+        width: MSX_SCREEN_WIDTH, height: MSX_SCREEN_HEIGHT, pixelAspectX: 1,
+        activeWidth: 256, activeHeight: 192,
+        borderLeft: MSX_BORDER_LEFT, borderTop: MSX_BORDER_TOP,
+      },
+    ui: msx2 ? MSX2_UI : MSX_UI,
   };
 }
 
 export const msxEntry = {
   kind: 'msx',
-  models: ['hx-10', 'hb-55', 'hb-55p'] as const,
+  models: ['hx-10', 'hb-55', 'hb-55p', 'nms-8245'] as const,
   descriptor: msxDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new MsxMachine(model as MsxModel, display);

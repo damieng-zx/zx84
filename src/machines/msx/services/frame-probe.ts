@@ -9,7 +9,7 @@ import type {
 } from '@/machines/machine.ts';
 import { DRIVE_PROFILE, fixedDrive } from '@/media/floppy/floppy-sound.ts';
 import type { MsxMachine } from '@/machines/msx/msx-machine.ts';
-import type { OcrGridName } from '@/ocr/ocr.ts';
+import { V9938 } from '@/cores/v9938.ts';
 
 /** The disk interface's drives are 3.5" units. */
 const DRIVE = fixedDrive('3.5inch');
@@ -19,14 +19,16 @@ class MsxTranscribeDriver implements TranscribeDriver {
   get active(): boolean { return this.m.screenText.active; }
   activate(): void { this.m.screenText.activate(); }
   deactivate(): void { this.m.screenText.deactivate(); }
-  run(): { text: string; html: string; grid: OcrGridName } {
+  run(): ReturnType<TranscribeDriver['run']> {
     const m = this.m;
     const result = m.ocrScreenStyled();
     if (result.mask.length > 0) {
       m.blankCells(result.mask, result.cols, result.rows, result.paper);
       if (m.display) m.display.updateTexture(m.pixels);
     }
-    return result;
+    // The V9938's text neither fills nor starts at the corner of its window.
+    const field = m.vdp instanceof V9938 ? m.ocrFieldBox() : null;
+    return field ? { ...result, field } : result;
   }
 }
 

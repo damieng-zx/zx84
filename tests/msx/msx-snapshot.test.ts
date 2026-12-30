@@ -43,7 +43,7 @@ function syntheticBios(slots: number): Uint8Array {
 
 /** Page 2/3 slots for the RAM: slot 2 on the HX-10; the HB-55's RAM sits in
  *  slot 0 page 3, so everything stays on slot 0 there. */
-const SLOTS: Record<MsxModel, number> = { 'hx-10': 0xA0, 'hb-55': 0x00, 'hb-55p': 0x00 };
+const SLOTS: Record<MsxModel, number> = { 'hx-10': 0xA0, 'hb-55': 0x00, 'hb-55p': 0x00, 'nms-8245': 0xF0 };
 
 /** A Disk BASIC ROM stand-in: the card only needs a ROM to appear in slot 3. */
 function diskRom(): Uint8Array {

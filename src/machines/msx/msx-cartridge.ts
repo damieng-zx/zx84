@@ -42,6 +42,7 @@
 
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import { Scc } from '@/machines/msx/scc.ts';
+import { crc32 } from '@/utils/crc32.ts';
 
 const PAGE_SIZE = 0x4000;
 const SEG_SIZE = 0x2000;
@@ -245,10 +246,22 @@ function bestBoard(rom: Uint8Array, stores: readonly Store[]): Board | null {
 }
 
 /**
+ * Images whose code does not give their board away, by CRC-32. Bomber King
+ * works its register addresses out as it runs; the one bank write that can be
+ * read from the image, 4 to 6000h, fits three of the boards equally well.
+ */
+const KNOWN_BOARDS: ReadonlyMap<number, Exclude<MsxMapper, 'plain'>> = new Map([
+  [0x8CF0E6C0, 'ascii8'],   // Bomber King (Hudson Soft, 1988)
+]);
+
+/**
  * Which board a mega-ROM image needs, from the bank numbers its code writes
  * and where it writes them. An image that shows nothing gets ASCII8.
  */
 export function guessMegaRomMapper(rom: Uint8Array): Exclude<MsxMapper, 'plain'> {
+  const known = KNOWN_BOARDS.get(crc32(rom));
+  if (known) return known;
+
   // R-Type's board fixes 16KB segment 0Fh at 4000h, so its header is there.
   if (!hasHeader(rom, 0) && hasHeader(rom, 0x0F * PAGE_SIZE)) return 'rtype';
 
@@ -258,9 +271,9 @@ export function guessMegaRomMapper(rom: Uint8Array): Exclude<MsxMapper, 'plain'>
   // Each bank number a program is seen to write to an address counts once, or
   // a value used in a loop of similar code would outweigh the rest. 0 is left
   // out: clearing a variable looks the same.
-  const known = new Map<number, Store>();
-  for (const s of stores) if (s.value) known.set((s.addr << 8) | s.value, s);
-  const banked = [...known.values()];
+  const seen = new Map<number, Store>();
+  for (const s of stores) if (s.value) seen.set((s.addr << 8) | s.value, s);
+  const banked = [...seen.values()];
   // Failing that, the stores whose value comes from elsewhere in the program.
   const board = bestBoard(rom, banked) ?? bestBoard(rom, stores);
   if (!board) return 'ascii8';

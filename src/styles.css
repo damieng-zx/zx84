@@ -4730,6 +4730,97 @@ input[type="range"]::-moz-range-thumb {
   display: none;
 }
 
+/* Philips NMS 8245: charcoal case, grey typing caps between near-black ones,
+   and flat function keys with a groove along them. */
+.nms-keyboard {
+  --nms-u: var(--keyboard-scene-px);
+  --case-lip-lit: rgba(255,255,255,0.16);
+  --case-lip-shade: rgba(0,0,0,0.6);
+  --case-well: #101211;
+  position: relative;
+  color: #e4e6e4;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.nms-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #1c1e1e;
+  background: linear-gradient(180deg, #505354, #454848 45%, #3b3d3d);
+}
+.nms-print { color: #d9dcda; }
+.nms-lamps {
+  display: flex;
+  justify-content: space-between;
+  font-size: calc(var(--nms-u) * 5.4);
+  line-height: 1;
+  white-space: nowrap;
+}
+.nms-lamps > span { display: flex; flex-direction: column; align-items: center; gap: calc(var(--nms-u) * 3); }
+.nms-lamp {
+  width: calc(var(--nms-u) * 15);
+  height: calc(var(--nms-u) * 7);
+  border: calc(var(--nms-u) * 1.4) solid #1b1d1d;
+  border-radius: calc(var(--nms-u) * 1.4);
+  background: var(--lens);
+}
+.nms-lamp--green { --lens: #17402c; --light: #35d982; }
+.nms-lamp--orange { --lens: #5c3118; --light: #ff8a3c; }
+.nms-lamp--lit { background: var(--light); box-shadow: 0 0 calc(var(--nms-u) * 4) var(--light); }
+.nms-pad-centre { background: linear-gradient(135deg, #4a4d4d, #3f4242); }
+.nms-key {
+  --cap: #7f8484;
+  --side: #6c7171;
+  color: #f4f6f4;
+}
+.nms-key--dark { --cap: #343b39; --side: #2a302f; }
+.nms-key--function, .nms-key--edit { --cap: #83888a; --side: #74797b; }
+.nms-key--cursor { --cap: #313836; --side: #2a302e; }
+.nms-key__main, .nms-key__shift {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.nms-key__main { font-size: calc(var(--nms-u) * 12.5); }
+.nms-key--shifted .nms-key__main { top: 40%; font-size: calc(var(--nms-u) * 9.5); }
+.nms-key--shifted .nms-key__shift { bottom: 38%; font-size: calc(var(--nms-u) * 9.5); }
+.nms-key--word .nms-key__main { font-size: calc(var(--nms-u) * 8.6); }
+.nms-key--graph .nms-key__main, .nms-key--code .nms-key__main, .nms-key--esc .nms-key__main { font-size: calc(var(--nms-u) * 8); }
+.nms-key--function .nms-key__main, .nms-key--edit .nms-key__main {
+  bottom: 38%;
+  font-size: calc(var(--nms-u) * 7.2);
+}
+.nms-key--home .nms-key__main { letter-spacing: -0.03em; }
+/* One groove runs along all five function caps; the others have one each. */
+.nms-key__groove {
+  position: absolute;
+  left: calc(var(--nms-u) * 1.5);
+  right: calc(var(--nms-u) * 1.5);
+  bottom: calc(var(--nms-u) * 2.4);
+  height: calc(var(--nms-u) * 4.6);
+  border-radius: calc(var(--nms-u) * 2.3);
+  background: linear-gradient(180deg, rgba(0,0,0,0.34), rgba(0,0,0,0.12) 45%, rgba(255,255,255,0.2));
+  pointer-events: none;
+}
+.nms-key--function:not(.nms-key--stop) .nms-key__groove { left: 0; right: 0; border-radius: 0; }
+.nms-key--f1 .nms-key__groove { left: calc(var(--nms-u) * 2.5) !important; border-radius: calc(var(--nms-u) * 2.3) 0 0 calc(var(--nms-u) * 2.3) !important; }
+.nms-key--f5 .nms-key__groove { right: calc(var(--nms-u) * 2.5) !important; border-radius: 0 calc(var(--nms-u) * 2.3) calc(var(--nms-u) * 2.3) 0 !important; }
+.nms-key__drawn {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: currentColor;
+  font-family: Helvetica, Arial, sans-serif;
+  pointer-events: none;
+}
+
 /* Legend lettering for the machines whose caps were engraved or moulded in this
    style: Routed Gothic cut down to what the caps need
    (tools/build-keycap-font.py). It has no arrows, so those come from the next

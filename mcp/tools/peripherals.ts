@@ -363,6 +363,7 @@ export function register(server: McpServer): void {
         );
       }
       if (action === 'off') {
+        if (msx.config.hasFDC) return text('This MSX has its disk controller built in.');
         msx.setFloppyEnabled(false);
         msx.reset();
         return text('MSX disk interface removed. Machine reset.');

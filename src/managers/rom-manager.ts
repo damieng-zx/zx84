@@ -90,13 +90,20 @@ const SPECTRUM_SHORT_NAMES: Record<string, string> = {
   zx128k: '128K', zx128kplus2: '+2', zx128kplus2a: '+2A', zx128kplus3: '+3',
 };
 
+const MSX_ROM_LABELS: Record<string, string> = {
+  'hx-10': 'Toshiba HX-10 (MSX BASIC 1.0)',
+  'hb-55': 'Sony HB-55 (MSX BASIC 1.0, Japanese)',
+  'hb-55p': 'Sony HB-55P (MSX BASIC 1.0)',
+  'nms-8245': 'Philips NMS 8245 (MSX BASIC 2.1)',
+};
+
 function defaultRomLabel(key: string): string {
+  // The MSX ids have a dash of their own and no locales.
+  const msx = MSX_ROM_LABELS[key.toLowerCase()];
+  if (msx !== undefined) return msx;
   // Strip locale suffix to get the base model for display
   const model = key.split('-')[0].toLowerCase();
   if (model === 'zx16k' || model === 'zx48k') return 'Sinclair BASIC';
-  if (model === 'hx-10') return 'Toshiba HX-10 (MSX BASIC 1.0)';
-  if (model === 'hb-55') return 'Sony HB-55 (MSX BASIC 1.0, Japanese)';
-  if (model === 'hb-55p') return 'Sony HB-55P (MSX BASIC 1.0)';
   if (model === 'zx80') return 'Sinclair ZX80 BASIC';
   if (model === 'zx81') return 'Sinclair ZX81 BASIC';
   if (model === 'ts1000') return 'Timex Sinclair 1000 BASIC';
