@@ -2,7 +2,7 @@
 
 Status: **phases 1 to 6 built and in `dev`.** The picture is drawn by the CPU raster
 (§4.2). Not built: the GPU vector renderer (§5) and the optional items in phase 9
-(save states, light pen, 3D Imager, overlays, speech). What the machine does now is
+(save states, 3D Imager, overlays, speech). What the machine does now is
 in its sheet, [`docs/machines/gce-vectrex.md`](../machines/gce-vectrex.md).
 
 The Vectrex is unlike anything zx84 runs today in three ways:

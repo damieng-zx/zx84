@@ -40,6 +40,8 @@ server's `model` target. New sheets start from [`TEMPLATE.md`](TEMPLATE.md).
 | [Osborne 1](osborne-1.md) | 1981 | `osborne1` | Z80 |
 | **Philips** | | | |
 | [Videopac](philips-videopac.md) | 1978–1983 | G7000 `g7000`, Magnavox Odyssey² `odyssey2`, Videopac+ G7400 `g7400` | 8048 |
+| **Sega** | | | |
+| [SG-1000 and SC-3000](sega-sc3000.md) | 1983 | SG-1000 `sg1000`, SC-3000 NTSC `sc3000`, PAL `sc3000-pal` | Z80 |
 | **Sharp** | | | |
 | [MZ-80](sharp-mz-80.md) | 1978 | MZ-80K `mz80k` | Z80 |
 | **Sinclair** | | | |

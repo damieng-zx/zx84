@@ -29,13 +29,15 @@ what a machine does today, read its sheet.
 | [Commodore Plus/4](plans/commodore-plus-4.md) | Built | |
 | [Commodore VIC-20](plans/commodore-vic-20.md) | Built | |
 | [Floppy timing](plans/floppy-timing.md) | Built for the +3 | CPC, PCW, +D and Beta Disk |
+| [Light guns and pens](plans/light-guns-and-pens.md) | Audit; guns and pens built on several machines | 6845 light pens on the CPC and BBC, C64, Atari 2600 |
 | [MSX2](plans/msx2.md) | Built | |
 | [NC150 in English](plans/nc150-english.md) | Built | |
 | [Osborne 1](plans/osborne-1.md) | Phases 1–3 built | SCREEN-PAC, printing |
 | [SAM Coupé](plans/sam-coupe-integration.md) and [verification notes](plans/sam-coupe-verification.md) | Built | |
 | [Sharp MZ-80](plans/sharp-mz-80.md) | MZ-80K built | MZ-80A, on-screen keyboard, BASIC listing, disks |
 | [TI-99/4A](plans/ti-99-4a.md) | Built | Super Space cartridges, RS232, double-density disks |
+| [Sega SG-1000 and SC-3000](plans/sega-sc3000.md) | Phases 1–5 built | Instant tape loading, most of phase 6 |
 | [TRS-80](plans/trs-80.md) | Built | Disk doublers, 50 Hz Model III |
 | [ULAplus and Spectrum graphics](plans/ula-plus-graphics.md) | ULAplus built | Timex video on other models, Radastan mode |
 | [Videopac](plans/videopac.md) | Built | |
-| [Vectrex](plans/vectrex.md) | Built | GPU renderer, save states, light pen, 3D Imager, overlays, speech |
+| [Vectrex](plans/vectrex.md) | Built | GPU renderer, save states, 3D Imager, overlays, speech |
