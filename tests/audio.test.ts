@@ -379,7 +379,48 @@ class PacedAudioMachine extends BaseMachine {
     for (let i = 0; i < this.audio.sampleRate / 50; i++) this.audio.pushSample(0.5, 0.5);
   }
   pace(now: number) { this.runPacedFrames(now); }
+  get isRunning() { return this.running; }
 }
+
+describe('a machine started while sound is blocked', () => {
+  // Until the first click or key press a browser leaves resume() pending.
+  const blockSound = (): void => {
+    (globalThis as any).AudioContext = function () {
+      currentCtx = new MockCtx();
+      currentCtx.state = 'suspended';
+      currentCtx.resume = () => new Promise(() => {});
+      return currentCtx;
+    } as any;
+  };
+  /** Let every promise that is going to settle do so. */
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  it('runs again after a pause, at its own speed', async () => {
+    blockSound();
+    const m = new PacedAudioMachine();
+    await m.start();
+    m.stop();
+    void m.start();
+    await settle();
+    expect(m.isRunning).toBe(true);
+    // One second in 60Hz steps, with nothing taking samples from the ring.
+    const from = performance.now();
+    for (let i = 0; i <= 60; i++) m.pace(from + i * 1000 / 60);
+    expect(m.frames).toBeGreaterThanOrEqual(49);
+    expect(m.frames).toBeLessThanOrEqual(51);
+    m.destroy();
+  });
+
+  it('stays stopped when it is stopped before it has started', async () => {
+    blockSound();
+    const m = new PacedAudioMachine();
+    void m.start();
+    m.stop();
+    await settle();
+    expect(m.isRunning).toBe(false);
+    m.destroy();
+  });
+});
 
 describe('driver audio back-pressure', () => {
   it.each([44100, 48000])('feeds every 4096-sample fallback callback at %i Hz', async (sampleRate) => {
