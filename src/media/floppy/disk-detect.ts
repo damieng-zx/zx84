@@ -3,7 +3,7 @@
  * sniffing for the raw bytes of a disk file.
  *
  * `sniffDiskContainer` names the self-describing container a file is (HFE, SCP,
- * Teledisk, CPC DSK) from its signature; `detectAcornRawFormat` tells an ADFS
+ * Teledisk, ImageDisk, CPC DSK) from its signature; `detectAcornRawFormat` tells an ADFS
  * sector dump from a DFS one. Extensions such as `.dsk` and `.img` mean
  * different things on different machines, so callers ask these first.
  *
@@ -27,7 +27,7 @@ import type { DskImage, DskTrack, DskSector } from './disk-image.ts';
 // ── Content sniffing (raw file bytes) ───────────────────────────────────────
 
 /** A disk container that identifies itself by a signature. */
-export type DiskContainer = 'hfe' | 'scp' | 'td0' | 'cpc-dsk';
+export type DiskContainer = 'hfe' | 'scp' | 'td0' | 'imd' | 'cpc-dsk';
 
 function asciiAt(data: Uint8Array, offset: number, len: number): string {
   let s = '';
@@ -38,8 +38,8 @@ function asciiAt(data: Uint8Array, offset: number, len: number): string {
 /**
  * The container a disk file is, from its signature, or null for a headerless
  * sector dump (whose meaning depends on the machine): "HXCPICFE"/"HXCHFEV3"
- * (HFE v1/v3), "SCP" (SuperCard Pro flux), "TD"/"td" (Teledisk) and
- * "MV - CPC"/"EXTENDED" (the CPC DSK family).
+ * (HFE v1/v3), "SCP" (SuperCard Pro flux), "TD"/"td" (Teledisk), "IMD "
+ * (ImageDisk) and "MV - CPC"/"EXTENDED" (the CPC DSK family).
  */
 export function sniffDiskContainer(data: Uint8Array): DiskContainer | null {
   if (data.length >= 8) {
@@ -51,6 +51,7 @@ export function sniffDiskContainer(data: Uint8Array): DiskContainer | null {
   if (data.length >= 12) {
     const td = asciiAt(data, 0, 2);
     if (td === 'TD' || td === 'td') return 'td0';
+    if (asciiAt(data, 0, 4) === 'IMD ') return 'imd';
   }
   return null;
 }

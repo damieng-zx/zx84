@@ -35,6 +35,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Dragon Data](docs/machines/dragon.md) | Dragon 32 and Dragon 64 (PAL and NTSC) | 6809 |
 | [Enterprise](docs/machines/enterprise.md) | 64, 128 | Z80 |
 | [GCE Vectrex](docs/machines/gce-vectrex.md) | Vectrex | 6809 |
+| [Osborne 1](docs/machines/osborne-1.md) | Osborne 1 | Z80 |
 | [SAM Coupé](docs/machines/sam-coupe.md) | SAM Coupé (256K or 512K) | Z80 |
 | [Jupiter Ace](docs/machines/jupiter-ace.md) | Jupiter Ace | Z80 |
 | [Memotech MTX](docs/machines/memotech-mtx.md) | MTX500, MTX512, RS128 | Z80 |
@@ -106,7 +107,7 @@ Known models:
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
 `atmos` `oric1`
 `bbc-b` `bbc-a` `bbc-b-plus` `bbc-master` `bbc-compact` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c` `apple3` `apple3-plus`
-`trs80m1` `trs80m3` `coco2` `coco2b` `coco3`
+`trs80m1` `trs80m3` `coco2` `coco2b` `coco3` `osborne1`
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200` `atari2600`
 `pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`
 `g7000` `odyssey2` `g7400` `mz80k`.
@@ -211,6 +212,11 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 ### Oric
 
 - The **Oricutron** developers, whose emulator showed how the keyboard and disk images work.
+
+### Osborne
+
+- **Dave Dunfield**, for ImageDisk, the format most Osborne disks survive in, and for documenting it.
+- Everyone who kept and scanned the Osborne 1's technical and service manuals.
 
 ### Philips
 

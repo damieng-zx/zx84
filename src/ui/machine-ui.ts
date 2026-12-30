@@ -119,6 +119,12 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/trs80/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  osborne: {
+    HardwareSection: lazy(() =>
+      import('@/machines/osborne/ui/hardware-section.tsx').then(m => ({ default: m.OsborneHardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/osborne/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   atari: {
     HardwareSection: lazy(() =>
       import('@/machines/atari/ui/hardware-section.tsx').then(m => ({ default: m.AtariHardwareSection }))),

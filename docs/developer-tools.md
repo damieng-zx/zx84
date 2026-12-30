@@ -271,7 +271,7 @@ supports:
 | --- | --- |
 | Snapshot (`.szx`, `.z80`) | Spectrum |
 | Snapshot (`.sna` v2/v3) | CPC |
-| zx84 save state (`.acestate`, `.zx8xstate`, `.lynxstate`, `.mtxstate`, `.msxstate`, `.einstate`, `.nc100state`, `.pcwstate`, `.epstate`, `.bbcstate`, `.elkstate`, `.a1state`, `.a2state`, `.a8state`, `.a26state`, `.c64state`) | Every other machine, each in its own extension |
+| zx84 save state (`.acestate`, `.zx8xstate`, `.lynxstate`, `.mtxstate`, `.msxstate`, `.einstate`, `.nc100state`, `.pcwstate`, `.epstate`, `.bbcstate`, `.elkstate`, `.a1state`, `.a2state`, `.a8state`, `.a26state`, `.c64state`, `.osbornestate`) | Every other machine, each in its own extension |
 | Screenshot (`.png`) | All |
 | Screen (`.scr`) | Spectrum, ZX80/ZX81, CPC, Einstein, MSX, MTX, PCW |
 | RAM (`.bin`) | All |

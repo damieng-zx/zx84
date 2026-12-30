@@ -939,6 +939,14 @@ export function setTrs80LdosEnabled(on: boolean): void {
   void applyBootDisk();
 }
 
+/** Toggle the Osborne 1's "CP/M" hardware option and apply it immediately. */
+export function setOsborneCpmEnabled(on: boolean): void {
+  settings.setOsborneCpm(on);
+  settings.persistSetting('osborne-cpm', on ? 'on' : 'off');
+  machine?.services.disks?.setBootDiskEnabled?.(on);
+  void applyBootDisk();
+}
+
 /**
  * Flip a combined "flippy" disk in drive `unit` (0 = A:, 1 = B:) to its other side.
  */

@@ -104,6 +104,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   c16: 'Commodore 16',
   trs80m1: 'TRS-80 Model I',
   trs80m3: 'TRS-80 Model III',
+  osborne1: 'Osborne 1',
   dragon32: 'Dragon 32',
   dragon64: 'Dragon 64',
   coco2: 'TRS-80 Color Computer 2',
@@ -338,6 +339,13 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('g7000'),
       modelEntry('odyssey2'),
       modelEntry('g7400'),
+    ],
+  },
+  {
+    value: 'osborne',
+    label: 'Osborne',
+    children: [
+      modelEntry('osborne1'),
     ],
   },
   {

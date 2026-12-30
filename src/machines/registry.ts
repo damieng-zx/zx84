@@ -61,6 +61,7 @@ import { nc100Entry } from '@/machines/nc100/descriptor.ts';
 import { petEntry } from '@/machines/pet/descriptor.ts';
 import { atari2600Entry } from '@/machines/atari2600/descriptor.ts';
 import { videopacEntry } from '@/machines/videopac/descriptor.ts';
+import { osborneEntry } from '@/machines/osborne/descriptor.ts';
 import { mz80Entry } from '@/machines/mz80/descriptor.ts';
 
 /**
@@ -104,6 +105,7 @@ const entries = [
   petEntry,
   atari2600Entry,
   videopacEntry,
+  osborneEntry,
   mz80Entry,
 ] as const satisfies readonly MachineEntry[];
 

@@ -35,6 +35,7 @@ export const CREDITS_HEADING: Readonly<Record<MachineKind, string>> = {
   mz80: 'Sharp',
   nc100: 'Amstrad',
   oric: 'Oric',
+  osborne: 'Osborne',
   pcw: 'Amstrad',
   pet: 'Commodore',
   plus4: 'Commodore',
