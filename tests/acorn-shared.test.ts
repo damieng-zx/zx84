@@ -8,6 +8,9 @@
  *    low), a program puts a key number on System VIA PA0-PA6 and reads PA7. The
  *    VIA's sixteen registers repeat through &FE40-&FE5F.
  *  - SHIFT+BREAK holds SHIFT only until the OS has looked at it.
+ *  - SHIFT is a key like any other: the OS waits for it at the foot of a page and
+ *    games read it. A PC's symbols are shifted differently, so a typed character
+ *    brings the Acorn's own shift.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -169,4 +172,87 @@ describe('a BBC with no disc interface', () => {
     expect((await m.services.media.mount(disc(), 'game.ssd', 'a')).ok).toBe(true);
     m.destroy();
   });
+});
+
+describe("the host's SHIFT key", () => {
+  type M = BbcMachine | ElectronMachine;
+  // SHIFT is column 0, row 0 on the BBC and column 13, row 3 on the Electron;
+  // A is column 1, row 4 and column 12, row 2.
+  const machines = [
+    { name: 'BBC', make: bbc as () => M, shift: [0, 0], a: [1, 4] },
+    { name: 'Electron', make: electron as () => M, shift: [13, 3], a: [12, 2] },
+  ] as const;
+
+  for (const { name, make, shift, a } of machines) {
+    const setup = () => {
+      const m = make();
+      const send = (down: boolean) => (code: string, key: string, shifted = false) => {
+        const event = { code, key, shift: shifted, ctrl: false, alt: false };
+        return down ? m.services.input.keyDown(event) : m.services.input.keyUp(event);
+      };
+      const isShift = () => ((m.keyboard.columns[shift[0]] >> shift[1]) & 1) === 1;
+      return { m, down: send(true), up: send(false), isShift };
+    };
+
+    it(`is SHIFT on the ${name} by itself, from either side`, () => {
+      const { m, down, up, isShift } = setup();
+      expect(down('ShiftLeft', 'Shift', true)).toBe(true);
+      expect(isShift()).toBe(true);
+      down('ShiftRight', 'Shift', true);
+      up('ShiftLeft', 'Shift', true);                    // the right one is still down
+      expect(isShift()).toBe(true);
+      up('ShiftRight', 'Shift');
+      expect(isShift()).toBe(false);
+      m.destroy();
+    });
+
+    it(`hides SHIFT on the ${name} while a character that has none is typed`, () => {
+      const { m, down, up, isShift } = setup();
+      down('ShiftLeft', 'Shift', true);
+      down('Semicolon', ':', true);                      // has a key of its own on both
+      expect(isShift()).toBe(false);
+      up('Semicolon', ':', true);
+      expect(isShift()).toBe(true);
+      down('Digit2', '"', true);
+      up('ShiftLeft', 'Shift');
+      expect(isShift()).toBe(true);                      // the character still needs it
+      up('Digit2', '"');
+      expect(isShift()).toBe(false);
+      m.destroy();
+    });
+
+    it(`gives the ${name} a SHIFT pressed after another key, or with SPACE`, () => {
+      const { m, down, up, isShift } = setup();
+      down('Slash', '/');
+      down('ShiftLeft', 'Shift', true);
+      expect(isShift()).toBe(true);
+      down('Space', ' ', true);
+      expect(isShift()).toBe(true);
+      up('Space', ' ', true);
+      up('ShiftLeft', 'Shift');
+      expect(isShift()).toBe(false);
+      m.destroy();
+    });
+
+    it(`lets go of the ${name}'s key though SHIFT changed its character meanwhile`, () => {
+      const { m, down, up } = setup();
+      down('ShiftLeft', 'Shift', true);
+      down('Digit2', '"', true);
+      up('ShiftLeft', 'Shift');
+      up('Digit2', '2');                                 // the host now calls it 2
+      expect(m.keyboard.anyPressed()).toBe(false);
+      m.destroy();
+    });
+
+    it(`lets go of SHIFT on the ${name} when the window loses the keyboard`, () => {
+      const { m, down, isShift } = setup();
+      down('ShiftLeft', 'Shift', true);
+      m.services.input.releaseAll();
+      expect(isShift()).toBe(false);
+      down('KeyA', 'a');
+      expect(((m.keyboard.columns[a[0]] >> a[1]) & 1)).toBe(1);
+      expect(isShift()).toBe(false);
+      m.destroy();
+    });
+  }
 });

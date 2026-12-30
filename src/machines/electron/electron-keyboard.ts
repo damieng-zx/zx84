@@ -8,6 +8,7 @@
  */
 
 import type { HostKeyEvent } from '@/machines/machine.ts';
+import { HostShift } from '@/machines/shared/acorn/host-shift.ts';
 import {
   ELK_CHAR_CHORDS, ELK_CODE_KEYS, ELK_FUNCTION_KEYS, ELK_KEYS,
   type ElectronKeyName,
@@ -16,6 +17,7 @@ import {
 export const ELECTRON_KEYBOARD_COLUMNS = 14;
 
 const cellIndex = (col: number, row: number): number => col * 4 + (row & 3);
+const SHIFT = cellIndex(ELK_KEYS.shift[0], ELK_KEYS.shift[1]);
 
 export class ElectronKeyboard {
   /** How many holds each of the 14×4 cells has. */
@@ -24,6 +26,7 @@ export class ElectronKeyboard {
   readonly columns = new Uint8Array(ELECTRON_KEYBOARD_COLUMNS);
   /** Cells each held host key pressed. */
   private readonly held = new Map<string, number[]>();
+  private readonly hostShift = new HostShift();
 
   /** Whether caps lock is on (the ULA's LED), so typed letters get the right case. */
   capsLock = false;
@@ -32,13 +35,20 @@ export class ElectronKeyboard {
   reads = 0;
 
   private press(index: number): void {
-    if (this.holds[index]++ === 0) this.columns[index >> 2] |= 1 << (index & 3);
+    this.holds[index]++;
+    this.refresh(index);
   }
 
   private release(index: number): void {
-    if (this.holds[index] > 0 && --this.holds[index] === 0) {
-      this.columns[index >> 2] &= ~(1 << (index & 3));
-    }
+    if (this.holds[index] > 0) this.holds[index]--;
+    this.refresh(index);
+  }
+
+  /** Bring a cell's bit in `columns` into step with what holds it. */
+  private refresh(index: number): void {
+    const down = this.holds[index] > 0 || (index === SHIFT && this.hostShift.showing);
+    const bit = 1 << (index & 3);
+    if (down) this.columns[index >> 2] |= bit; else this.columns[index >> 2] &= ~bit;
   }
 
   /** Press/release a raw matrix cell — used by the on-screen keyboard. */
@@ -47,7 +57,7 @@ export class ElectronKeyboard {
   }
 
   isPressed(column: number, row: number): boolean {
-    return this.holds[cellIndex(column, row)] > 0;
+    return ((this.columns[column] >> (row & 3)) & 1) === 1;
   }
 
   anyPressed(): boolean {
@@ -93,30 +103,35 @@ export class ElectronKeyboard {
         return cells;
       }
     }
-    // Typed characters carry their own shift (above), so the host SHIFT key has
-    // no cell of its own; it is passed on only to keys that aren't characters
-    // (cursors, COPY, DELETE, RETURN, f-keys), which the machine shifts itself.
-    const shifted = event.shift ? [cell('shift')] : [];
+    // Typed characters carry their own shift (above). Other keys (cursors, COPY,
+    // DELETE, RETURN, f-keys) take the host's, which is a key of its own unless
+    // the host sends only the flag.
+    const shifted = event.shift && !this.hostShift.held ? [SHIFT] : [];
     const fn = ELK_FUNCTION_KEYS[event.code];
     if (fn) return [cell(fn), cell('func'), ...shifted];
-    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') return null;
     const name = ELK_CODE_KEYS[event.code];
     return name ? [cell(name), ...shifted] : null;
   }
 
   handleEvent(event: HostKeyEvent, down: boolean): boolean {
+    if (this.hostShift.handle(event, down)) { this.refresh(SHIFT); return true; }
+    const id = event.code || event.key;
     if (down) {
-      if (this.held.has(event.code)) return true;           // auto-repeat
+      if (this.held.has(id)) return true;                   // auto-repeat
       const cells = this.cellsFor(event);
       if (!cells) return false;
-      this.held.set(event.code, cells);
+      this.held.set(id, cells);
       for (const c of cells) this.press(c);
-      return true;
+      // A shifted space is still a space, and games read the two together.
+      this.hostShift.pressed(id, event.key.length === 1 && event.key !== ' ' && !cells.includes(SHIFT));
+    } else {
+      const cells = this.held.get(id);
+      if (!cells) return false;
+      this.held.delete(id);
+      for (const c of cells) this.release(c);
+      this.hostShift.released(id);
     }
-    const cells = this.held.get(event.code);
-    if (!cells) return false;
-    this.held.delete(event.code);
-    for (const c of cells) this.release(c);
+    this.refresh(SHIFT);
     return true;
   }
 
@@ -124,5 +139,6 @@ export class ElectronKeyboard {
     this.holds.fill(0);
     this.columns.fill(0);
     this.held.clear();
+    this.hostShift.reset();
   }
 }

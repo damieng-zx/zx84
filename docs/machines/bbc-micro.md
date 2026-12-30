@@ -194,7 +194,7 @@ Econet hardware is fitted.
 | IC32 addressable latch | all | ◐ | Sound write strobe, keyboard auto-scan enable, screen-wrap C0/C1 (hardware scroll address wrap), CAPS LOCK and SHIFT LOCK lamps. Outputs 1 and 2 work the Master 128's clock; on the others they go to the speech processor and are ignored |
 | SN76489 sound | all | ✅ | [`sn76489.ts`](../../src/cores/sn76489.ts), 4 MHz clock, TI 15-bit noise variant; reached through the System VIA slow data bus. Optional stereo placement of the three tone channels |
 | Numeric keypad | `bbc-master`, `bbc-compact` | ✅ | 19 keys in matrix columns 10–12, worked by the host's keypad. Its # and DELETE are on the on-screen keyboard only |
-| Keyboard matrix | all | ✅ | Host keys mapped by produced character (so BBC shifted symbols type correctly) or by physical position; SHIFT is matrix cell (0,0) |
+| Keyboard matrix | all | ✅ | Host keys mapped by produced character (so BBC shifted symbols type correctly) or by physical position; SHIFT is matrix cell (0,0). The host's SHIFT holds it too, except while a typed character needs no SHIFT |
 | Keyboard option links | all | ◐ | Modelled as row-0 matrix bits that the MOS reads at power-on. None are fitted by default, giving the standard Model B start-up (Mode 7, SHIFT+BREAK boots the disc). There is no control for changing them |
 | 6850 ACIA + serial ULA | not the Compact | ✅ | [`mc6850.ts`](../../src/cores/mc6850.ts); serial ULA at 0xFE10 (baud rates, motor relay, and bit 6: cassette or RS423 for the ACIA; nothing is attached to RS423, so its receive line is idle) |
 | Cassette interface | not the Compact | ✅ | Pulse-level playback through an FSK demodulator into the ACIA, 1200 and 300 baud; motor relay moves the tape; what the OS writes to the ACIA is recorded |
