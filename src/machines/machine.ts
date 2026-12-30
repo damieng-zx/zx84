@@ -29,7 +29,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100' | 'pet' | 'atari2600' | 'apple3';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100' | 'pet' | 'atari2600' | 'apple3' | 'videopac';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -155,6 +155,9 @@ export interface Machine {
   readonly tStatesPerFrame: number;
   /** Nominal CPU clock in Hz (drives the speed readout). */
   readonly cpuClockHz: number;
+  /** The CPU's rated clock, where one t-state takes several of its cycles (15 on
+   *  the 8048). The speed readout shows it instead of `cpuClockHz`. */
+  readonly ratedClockHz?: number;
   /** Video frames per second (tells a 50 Hz PAL picture from a 60 Hz NTSC one). */
   readonly refreshHz: number;
   /** How the picture falls against the colour subcarrier, on a machine that
@@ -296,7 +299,7 @@ export interface Machine {
 
 /** CPU families the debug layer can host. Extended when a new family arrives
  *  (the first 6502 machine adds 'm6502' panels/disassembler — §3.7). */
-export type CpuFamily = 'z80' | 'm6502' | 'm6809';
+export type CpuFamily = 'z80' | 'm6502' | 'm6809' | 'mcs48';
 
 /**
  * Static, construction-free metadata for one model of one machine. Everything

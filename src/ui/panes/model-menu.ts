@@ -68,6 +68,9 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   electron: 'Electron',
   apple1: 'Apple I',
   vectrex: 'GCE Vectrex',
+  g7000: 'Philips Videopac G7000',
+  odyssey2: 'Magnavox Odyssey²',
+  g7400: 'Philips Videopac+ G7400',
   apple2: 'Apple ][',
   'apple2-plus': 'Apple ][+',
   apple2e: 'Apple //e',
@@ -325,6 +328,15 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('hb-55'),
       modelEntry('hb-55p'),
       modelEntry('nms-8245'),
+    ],
+  },
+  {
+    value: 'philips',
+    label: 'Philips',
+    children: [
+      modelEntry('g7000'),
+      modelEntry('odyssey2'),
+      modelEntry('g7400'),
     ],
   },
   {

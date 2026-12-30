@@ -1031,6 +1031,15 @@ describe('updateClockSpeed', () => {
     expect(emu.setClockSpeedText).toHaveBeenLastCalledWith('0.88');
   });
 
+  it('shows the rated clock where a t-state takes several of its cycles', () => {
+    // The G7000's 8048: 17.734476 MHz / 3, and 15 clocks to a cycle.
+    const s = makeBasicSpectrum(17_734_476 / 3 / 15);
+    Object.defineProperty(s, 'ratedClockHz', { value: 17_734_476 / 3 });
+    emu.spectrum = s;
+    resetSpeedTracking();
+    expect(emu.setClockSpeedText).toHaveBeenLastCalledWith('5.91');
+  });
+
   it('drops decimal places above 28 MHz', () => {
     const s = makeBasicSpectrum(3_546_900);
     (s as any).speedMultiplier = 16;

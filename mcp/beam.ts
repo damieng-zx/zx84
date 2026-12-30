@@ -55,8 +55,9 @@ export const FLAG_REGS = 1;
 /**
  * Pack the CPU's registers into the four words a `pc` entry has room for.
  * 6502: A, X, Y, SP in the first word, P in the second. 6809: D (A high) and
- * X, then Y and U, then S with DP and CC above it. Z80: AF and BC, DE and HL,
- * IX and IY, then SP with I and IM above it (the shadow set is not captured).
+ * X, then Y and U, then S with DP and CC above it. 8048: A, PSW, T and P1, then
+ * R0-R3, then R4-R7. Z80: AF and BC, DE and HL, IX and IY, then SP with I and
+ * IM above it (the shadow set is not captured).
  */
 export function packRegs(spec: Machine): [number, number, number, number] {
   const dbg = spec.services.debug;
@@ -71,6 +72,11 @@ export function packRegs(spec: Machine): [number, number, number, number] {
       (g('S') | (g('DP') << 16) | (g('CC') << 24)) | 0,
       0,
     ];
+  }
+  if (dbg.cpuFamily === 'mcs48') {
+    const pack = (a: string, b: string, c: string, d: string): number =>
+      g(a) | (g(b) << 8) | (g(c) << 16) | (g(d) << 24);
+    return [pack('A', 'PSW', 'T', 'P1'), pack('R0', 'R1', 'R2', 'R3'), pack('R4', 'R5', 'R6', 'R7'), 0];
   }
   return [
     (g('AF') | (g('BC') << 16)) | 0,
@@ -89,6 +95,11 @@ function formatRegs(spec: Machine, e: BeamEntry): string {
     const d = e.regLo & 0xFFFF, x = (e.regLo >>> 16) & 0xFFFF, y = e.regHi & 0xFFFF, u = (e.regHi >>> 16) & 0xFFFF;
     const s = e.regX0 & 0xFFFF, dp = (e.regX0 >>> 16) & 0xFF, cc = (e.regX0 >>> 24) & 0xFF;
     return `[A=${h8(d >> 8)} B=${h8(d & 0xFF)} X=${h16(x)} Y=${h16(y)} U=${h16(u)} S=${h16(s)} DP=${h8(dp)} CC=${h8(cc)}]`;
+  }
+  if (spec.services.debug.cpuFamily === 'mcs48') {
+    const byte = (word: number, i: number): string => h8((word >>> (i * 8)) & 0xFF);
+    const bank = [0, 1, 2, 3, 4, 5, 6, 7].map(i => byte(i < 4 ? e.regHi : e.regX0, i & 3)).join(' ');
+    return `[A=${byte(e.regLo, 0)} R=${bank} PSW=${byte(e.regLo, 1)} T=${byte(e.regLo, 2)} P1=${byte(e.regLo, 3)}]`;
   }
   const af = e.regLo & 0xFFFF, bc = (e.regLo >>> 16) & 0xFFFF, de = e.regHi & 0xFFFF, hl = (e.regHi >>> 16) & 0xFFFF;
   const ix = e.regX0 & 0xFFFF, iy = (e.regX0 >>> 16) & 0xFFFF;
@@ -149,6 +160,9 @@ export function beamHeader(spec: Machine, log: BeamLog, opts: { relDisplay: bool
       'their own cycle of the instruction; stack, vector and interrupt-entry accesses on its last.');
   } else if (spec.services.debug.cpuFamily === 'm6809') {
     lines.push('6809 accesses are stamped on their own bus cycle (the core counts each one as it makes it).');
+  } else if (spec.services.debug.cpuFamily === 'mcs48') {
+    lines.push('8048 cycles are machine cycles (15 clocks); a MOVX is stamped on the second cycle of its instruction, ' +
+      'which makes the access.');
   } else {
     lines.push('Z80 accesses are stamped at about the start of their machine cycle (the core counts each one as it goes).');
   }
