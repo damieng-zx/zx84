@@ -44,5 +44,6 @@ export class Sg1000RomService extends SingleRomService<Sg1000Machine> {
     this.slot = new Sg1000CartridgeSlot(machine);
   }
 
-  override get cartridge(): CartridgeSlot { return this.slot; }
+  /** None while the SF-7000 is plugged into it. */
+  override get cartridge(): CartridgeSlot | null { return this.machine.sf7000.fitted ? null : this.slot; }
 }

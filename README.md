@@ -241,7 +241,7 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 ### Sega
 
 - **Charles MacDonald**, whose notes from measuring a real SC-3000H are the main source for the machine.
-- **Marc Le Dourain**, for documenting the SC-3000.
+- **Marc Le Dourain**, for documenting the SC-3000 and the SF-7000 disk station.
 - The authors of MAME's SG-1000 driver and software lists, which show what is on each cartridge board.
 - The **SMS Power** community, for its SG-1000 and SC-3000 research.
 

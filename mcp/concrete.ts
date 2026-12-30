@@ -15,6 +15,7 @@ import type { CpcMachine } from '../src/machines/cpc/cpc-machine.ts';
 import type { AtariMachine } from '../src/machines/atari/atari-machine.ts';
 import type { AtariFirmware } from '../src/machines/atari/models.ts';
 import type { MsxMachine } from '../src/machines/msx/msx-machine.ts';
+import type { Sg1000Machine } from '../src/machines/sg1000/sg1000-machine.ts';
 import type { EinsteinMachine } from '../src/machines/einstein/einstein-machine.ts';
 import type { SamCoupeMachine } from '../src/machines/sam-coupe/sam-coupe.ts';
 import type { ColecovisionMachine } from '../src/machines/colecovision/colecovision-machine.ts';
@@ -65,6 +66,11 @@ export function activeCpc(): CpcMachine | null {
 /** The active machine as an MsxMachine, or null otherwise. */
 export function activeMsx(): MsxMachine | null {
   return narrow<MsxMachine>('msx');
+}
+
+/** The active machine as an SG-1000 or SC-3000, or null otherwise. */
+export function activeSg1000(): Sg1000Machine | null {
+  return narrow<Sg1000Machine>('sg1000');
 }
 
 /** The active machine as an EinsteinMachine, or null otherwise. */

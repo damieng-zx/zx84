@@ -28,10 +28,11 @@ import type { OcrGridName, OcrResult } from '@/ocr/ocr.ts';
 import { Tms9918ScreenText, tms9918TextGrid } from '@/ocr/tms9918.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
-  Machine, MachineHost, MachineKind, MachineDescriptor, BorderMode, SettingsView,
+  AuxRomRequest, Machine, MachineHost, MachineKind, MachineDescriptor, BorderMode, SettingsView,
 } from '@/machines/machine.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
+import { crc32 } from '@/utils/crc32.ts';
 import type { Sg1000Model } from './models.ts';
 import { isSc3000 } from './models.ts';
 import { sg1000Descriptor } from './descriptor.ts';
@@ -40,6 +41,8 @@ import { Sg1000Memory } from './sg1000-memory.ts';
 import { Sg1000Keyboard } from './sg1000-keyboard.ts';
 import { Sg1000Cassette } from './cassette.ts';
 import type { SgBoard } from './cartridge.ts';
+import { Sf7000 } from './sf7000.ts';
+import { SF7000_SETTING, sf7000RomRequest } from './add-ons.ts';
 import { installSg1000MemoryHooks, wireSg1000PortIO } from './sg1000-io.ts';
 import { sg1000Chips } from './chip-dump.ts';
 import {
@@ -65,6 +68,8 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
   readonly ppi = new I8255();
   readonly keyboard = new Sg1000Keyboard();
   readonly cassette = new Sg1000Cassette(SG_CPU_CLOCK);
+  /** The disk drive the computer can have in its slot; inert until fitted. */
+  readonly sf7000 = new Sf7000(() => this.cpu.tStates);
   readonly mixer: AudioMixer;
   readonly audio: Audio;
   display: IScreenRenderer | null;
@@ -111,6 +116,7 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
     this.mixer.psgGain = 1;
     this.display = display ?? null;
     this.ppi.onPortCWrite = () => this.portCChanged();
+    this.sf7000.onPage = () => this.memory.diskRomPaged();
 
     installSg1000MemoryHooks(this);
     wireSg1000PortIO(this);
@@ -145,11 +151,31 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
     this.tapeTurbo = view.get('tape-turbo-load', true);
   }
 
+  /** Plug in the add-ons, before anything goes in the cartridge slot. */
+  prepare(view: SettingsView): AuxRomRequest[] {
+    if (!isSc3000(this.model)) return [];
+    this.sf7000.fdc.writeProtect[0] = view.get('write-protect-a', false);
+    this.setSf7000(view.get(SF7000_SETTING, false));
+    if (!this.sf7000.enabled || this.sf7000.rom) return [];
+    const request = sf7000RomRequest(this.sf7000);
+    return [{ ...request, apply: data => { request.apply(data); this.setSf7000(true); } }];
+  }
+
   // ── Cartridge slot ───────────────────────────────────────────────────
 
-  /** There is no system ROM: an image offered as one is the start-up cartridge. */
+  /** Plug in the SF-7000 or take it out. It does nothing without its ROM. The
+   *  caller resets the machine. */
+  setSf7000(on: boolean): void {
+    this.sf7000.enabled = on;
+    if (!on) this.services.disks?.eject('a');
+    if (this.sf7000.fitted) this.cartridgeName = '';
+    this.memory.setDiskUnit(this.sf7000.fitted ? this.sf7000 : null);
+  }
+
+  /** There is no system ROM: an image offered as one is the start-up cartridge,
+   *  which there is no room for with the SF-7000 in the slot. */
   loadROM(data: Uint8Array): void {
-    if (data.length > 0) this.insertCartridge(data);
+    if (data.length > 0 && !this.sf7000.fitted) this.insertCartridge(data);
   }
 
   /** Put a cartridge in the slot, on `board` or the one it looks like. The
@@ -190,8 +216,9 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
   /** PAUSE on the console, RESET on the computer: one NMI for each press. */
   pressPause(): void { this.nmiRequested = true; }
 
-  /** Resolve the Memory-pane ROM region: the cartridge. */
+  /** Resolve the Memory-pane ROM region: the cartridge or the SF-7000's ROM. */
   resolveMemoryRegion(value: string): { data: Uint8Array; baseAddr: number } | null {
+    if (value === 'rom-disk') return this.sf7000.fitted ? { data: this.sf7000.rom!, baseAddr: 0x0000 } : null;
     const rom = this.memory.cartridgeRom;
     return value === 'cart' && rom ? { data: rom, baseAddr: 0x0000 } : null;
   }
@@ -213,6 +240,7 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
     this.memory.reset();
     this.keyboard.reset();
     this.ppi.reset();
+    this.sf7000.reset();
     this.cassette.reset(this.cpu.tStates);
     this.nmiRequested = false;
     this.audio.reset();
@@ -255,6 +283,7 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
       this.activity.psgWrites = 0;
       this.activity.joyReads = 0;
       this.activity.kbdReads = 0;
+      this.sf7000.accesses = 0;
       // Fill the whole buffer (incl. border) with the current backdrop.
       this._pixels32.fill(this.vdp.backdrop());
       this.fLine = 0;
@@ -325,12 +354,13 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
 
   // ── Snapshot state (.sgstate) ────────────────────────────────────────
 
-  /** None: a cartridge travels with the state. */
-  stateRomCrcs(): number[] { return []; }
+  /** Only the SF-7000's: a cartridge travels with the state. */
+  stateRomCrcs(): number[] { return this.sf7000.fitted ? [crc32(this.sf7000.rom!)] : []; }
 
   /** Write the machine's sections (see snapshots/sg1000-state.ts). */
-  saveState(w: StateWriter): void {
+  saveState(w: StateWriter, withMedia: boolean): void {
     this.completeFrame();
+    w.section('CONF', () => w.bool(this.sf7000.fitted));
     w.section('CPU ', () => this.cpu.saveState(w));
     w.section('MACH', () => {
       w.f64(this.frameStartT); w.f64(this.frameEndT); w.f64(this.frameNumber);
@@ -343,10 +373,24 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
     w.section('PPI ', () => this.ppi.saveState(w));
     w.section('VDP ', () => this.vdp.saveState(w));
     w.section('PSG ', () => this.psg.saveState(w));
+    if (this.sf7000.fitted) {
+      w.section('DISK', () => {
+        w.bool(withMedia);
+        if (withMedia) this.services.disks!.saveState(w);
+        this.sf7000.saveState(w);
+      });
+    }
   }
 
-  /** Restore a state written by {@link saveState}. The frame loop must be stopped. */
+  /** Restore a state written by {@link saveState}. The frame loop must be stopped.
+   *  Throws, having changed nothing, if one of the two has an SF-7000. */
   loadState(r: StateReader): void {
+    const fitted = r.section('CONF').bool();
+    if (fitted !== this.sf7000.fitted) {
+      throw new Error(fitted
+        ? 'This snapshot was saved with the SF-7000 fitted; fit it in the Peripherals pane and load it again'
+        : 'This snapshot was saved without the SF-7000; remove it in the Peripherals pane and load it again');
+    }
     this.cpu.loadState(r.section('CPU '));
     {
       const s = r.section('MACH');
@@ -361,6 +405,11 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
     this.ppi.loadState(r.section('PPI '));
     this.vdp.loadState(r.section('VDP '));
     this.psg.loadState(r.section('PSG '));
+    if (fitted) {
+      const s = r.section('DISK');
+      if (s.bool()) this.services.disks!.loadState(s);
+      this.sf7000.loadState(s);
+    }
     // The host's keys and sticks are whatever they are now, and its tape stays
     // where it is, held until the program or the user wants it.
     this.keyboard.reset();

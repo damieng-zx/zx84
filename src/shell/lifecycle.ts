@@ -251,6 +251,11 @@ export async function createMachine(): Promise<boolean> {
   // started, so its resume waits until here. (A PCW has no ROM either, but it
   // starts from its disk, which restoreMedia puts back later.)
   if (systemRom?.length === 0 && built.descriptor.ui.bootCartridge) {
+    // An add-on in the slot (the SF-7000) boots from its own ROM.
+    if (!built.services.roms.cartridge) {
+      built.reset();
+      built.start();
+    }
     if (built.services.snapshots?.saveSync) refreshRestored = await restoreRefreshState(isCurrent);
     if (!isCurrent()) return false;
   }

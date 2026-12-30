@@ -180,8 +180,20 @@ describe('machine capabilities', () => {
         }
         if (cartKey) {
           expect(caps.cartridge).toBe(true);
-          expect(bare.services.roms.cartridge).toBeNull();
-          expect(fitted.services.roms.cartridge).not.toBeNull();
+          const cart = caps.requires!.cartridge!;
+          if (typeof cart !== 'string' && cart.when?.includes('false')) {
+            // An add-on that takes the slot (the SF-7000), once its ROM is in.
+            expect(cart.when).toEqual(['false']);
+            const reqs = fitted.prepare?.({
+              get: <T,>(key: string, fallback: T): T => (key === cartKey ? true : fallback) as T,
+            }) ?? [];
+            for (const r of reqs) r.apply(new Uint8Array(r.expectedBytes ?? 0x4000));
+            expect(bare.services.roms.cartridge).not.toBeNull();
+            expect(fitted.services.roms.cartridge).toBeNull();
+          } else {
+            expect(bare.services.roms.cartridge).toBeNull();
+            expect(fitted.services.roms.cartridge).not.toBeNull();
+          }
         }
       } finally {
         bare.destroy();

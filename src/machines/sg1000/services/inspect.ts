@@ -1,5 +1,5 @@
-/** SC-3000 on-demand inspection: the program in BASIC Level II or Level III.
- *  The console has no BASIC to run, so it has none of this. */
+/** SC-3000 on-demand inspection: the program in BASIC Level II, Level III or Disk
+ *  BASIC. The console has no BASIC to run, so it has none of this. */
 
 import type { MachineInspection } from '@/machines/machine.ts';
 import { parseSegaBasic } from '@/basic/sega-basic-parser.ts';

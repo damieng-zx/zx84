@@ -4,6 +4,8 @@
  * The shared native container (`machines/shared/native-state.ts`, magic 'ZXSG')
  * around the machine's own sections, written by `Sg1000Machine.saveState`:
  *
+ *   CONF  bool the SF-7000 is fitted; a machine without it refuses the state, and
+ *         one with it refuses a state without
  *   CPU   the Z80 (`Z80.saveState`)
  *   MACH  f64 frame start, f64 frame end, f64 frame number, bool a PAUSE or
  *         RESET the CPU has not taken yet
@@ -12,9 +14,11 @@
  *   PPI   the 8255 (`I8255.saveState`), idle on the SG-1000
  *   VDP   the TMS9918A (`Tms9918a.saveState`)
  *   PSG   the SN76489AN (`Sn76489.saveState`)
+ *   DISK  with the SF-7000 only: bool the disk is here and, if so, bool there is
+ *         one, its name and image; then the unit (`Sf7000.saveState`)
  *
  * The cartridge is in every state, for it is the only program the machine has.
- * The cassette is not.
+ * The cassette is not. A refresh leaves the disk out too: the app keeps that.
  */
 
 import type { NativeStateSpec } from '@/machines/shared/native-state.ts';
@@ -30,7 +34,8 @@ export const SG1000_STATE: NativeStateSpec = {
   magic: 'ZXSG',
   version: 1,
   machineName: 'SG-1000 / SC-3000',
-  // 16K of VRAM, 34K of RAM and a 48K cartridge.
-  maxBody: 1 << 20,
+  // 16K of VRAM, 66K of RAM, and a 48K cartridge or a disk, which can be a
+  // bitstream of several times its 160K.
+  maxBody: 8 << 20,
   modelName: model => MODEL_NAMES[model] ?? null,
 };

@@ -39,9 +39,10 @@ describe('Sega BASIC listing', () => {
     ]);
   });
 
-  it('finds the program of Level II', () => {
-    expect(parseSegaBasic(memory([DATA], 0x1780, 0xC07C))).toEqual([{ lineNumber: 1000, text: 'DATA 1,2' }]);
-  });
+  it.each([['Level II', 0x1780, 0xC07C], ['Disk BASIC', 0x84EE, 0x9954]])(
+    'finds the program of %s', (_name, keywords, pointer) => {
+      expect(parseSegaBasic(memory([DATA], keywords, pointer))).toEqual([{ lineNumber: 1000, text: 'DATA 1,2' }]);
+    });
 
   it('leaves graphics in a string or a remark as codes, not keywords', () => {
     const line = [0x0A, 0x01, 0, 0, 0, 0x91, 0x22, 0x9D, 0x80, 0x22, 0x3A, 0x90, 0x9D, 0x80, 0x82, 0x0D];

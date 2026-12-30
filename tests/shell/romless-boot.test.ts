@@ -1,6 +1,7 @@
 /**
  * Starting a machine that has no ROM on its board, through the shell's own build
- * path: from its start-up cartridge, and back from a page refresh.
+ * path: from its start-up cartridge, from an add-on that has taken the cartridge
+ * slot, and back from a page refresh.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +25,7 @@ import { createMachine, destroy, resetMachine, saveRefreshState } from '@/shell/
 import { BaseMachine } from '@/machines/base-machine.ts';
 import type { Sg1000Machine } from '@/machines/sg1000/sg1000-machine.ts';
 import { setCurrentModel } from '@/state/machine-state.ts';
+import { setSc3000Sf7000 } from '@/store/settings.ts';
 
 const store = new Map<string, string>();
 const sega = (): Sg1000Machine => machine as unknown as Sg1000Machine;
@@ -43,7 +45,10 @@ beforeEach(() => {
     setItem: (k: string, v: string) => { store.set(k, v); },
     removeItem: (k: string) => { store.delete(k); },
   });
-  vi.stubGlobal('fetch', async () => { throw new Error('offline'); });
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (!String(url).includes('sf7000.rom')) throw new Error('offline');
+    return new Response(program(0x77, 0x2000).buffer as ArrayBuffer);
+  });
   // No frame loop: each test runs the frames it wants.
   started = vi.spyOn(BaseMachine.prototype, 'start').mockImplementation(async () => {});
   vi.spyOn(romManager, 'fetchBootCartridge').mockImplementation(async () => program(0x33, 0x8000));
@@ -54,6 +59,7 @@ beforeEach(() => {
 
 afterEach(() => {
   destroy();
+  setSc3000Sf7000(false);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -69,7 +75,18 @@ describe('a machine with no ROM of its own', () => {
     expect(started).toHaveBeenCalled();
   });
 
-  it('carries on after a refresh', async () => {
+  it('starts from an add-on in the slot, and asks for no cartridge', async () => {
+    setSc3000Sf7000(true);
+    await createMachine();
+    expect(sega().sf7000.fitted).toBe(true);
+    expect(started).toHaveBeenCalled();
+    expect(romManager.fetchBootCartridge).not.toHaveBeenCalled();
+    sega().tick();
+    expect(sega().memory.readByte(0xC000)).toBe(0x77);
+  });
+
+  it.each([false, true])('carries on after a refresh (SF-7000 fitted: %s)', async fitted => {
+    setSc3000Sf7000(fitted);
     await createMachine();
     sega().tick();
     sega().memory.writeByte(0xC123, 0xA5);

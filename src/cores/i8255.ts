@@ -112,11 +112,11 @@ export class I8255 {
   private writeControl(value: number): void {
     if ((value & CTRL_MODE_SET) !== 0) {
       this.control = value;
+      // Setting the mode clears every output latch (Intel 8255A datasheet).
+      this.out[0] = this.out[1] = this.out[2] = 0;
       this.ddr[0] = (value & CTRL_A_DIR) ? 0 : 0xFF;
       this.ddr[1] = (value & CTRL_B_DIR) ? 0 : 0xFF;
       this.ddr[2] = this.cDirection();
-      // A direction change makes the driven pin levels change even though the
-      // output latches did not.
       this.notify(0);
       this.notify(1);
       this.notify(2);

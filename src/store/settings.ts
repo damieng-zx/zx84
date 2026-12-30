@@ -230,6 +230,7 @@ export const SETTINGS = {
   'osborne-cpm': { def: 'on', pane: 'hardware', kind: 'bool' },
   'osborne-double-density': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'msx-floppy': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'sc3000-sf7000': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'bbc-disk-system': { def: '1770', pane: 'peripherals', kind: 'string' },
   'bbc-swr': { def: '0', pane: 'peripherals', kind: 'string' },
   'bbc-second-processor': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -793,6 +794,7 @@ export const [osborneCpm, setOsborneCpm] = setting('osborne-cpm', savedFlag('osb
 /** Osborne 1: the double-density disk board. */
 export const [osborneDoubleDensity, setOsborneDoubleDensity] = setting('osborne-double-density', savedFlag('osborne-double-density'));
 export const [msxFloppy, setMsxFloppy] = setting('msx-floppy', savedFlag('msx-floppy'));
+export const [sc3000Sf7000, setSc3000Sf7000] = setting('sc3000-sf7000', savedFlag('sc3000-sf7000'));
 export const [bbcColorMap, setBbcColorMap] = setting('bbc-color-map', savedText('bbc-color-map') as 'pal' | 'measured');
 
 export const [apple2Video, setApple2Video] = setting('apple2-video', 

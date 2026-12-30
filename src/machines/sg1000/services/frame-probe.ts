@@ -5,8 +5,11 @@
 
 import type { FrameIndicators, FrameProbe, TranscribeDriver } from '@/machines/machine.ts';
 import type { OcrGridName } from '@/ocr/ocr.ts';
-import { DRIVE_PROFILE } from '@/media/floppy/floppy-sound.ts';
+import { DRIVE_PROFILE, fixedDrive } from '@/media/floppy/floppy-sound.ts';
+import type { DskImage } from '@/media/floppy/disk-image.ts';
 import type { Sg1000Machine } from '../sg1000-machine.ts';
+
+const DRIVE = fixedDrive('3inch');
 
 /** TEXT-overlay driver: reads the VDP's name table, blanks the matched cells
  *  and returns the text to draw over them. */
@@ -46,7 +49,7 @@ export class Sg1000FrameProbe implements FrameProbe {
     out.beeper = 0;
     out.psg = m.activity.psgWrites;
     out.videoFx = 0;
-    out.disk = 0;
+    out.disk = m.sf7000.accesses;
     out.tapeTurbo = m.cassette.turboActive;
 
     out.tapeLoaded = tape.loaded;
@@ -61,7 +64,25 @@ export class Sg1000FrameProbe implements FrameProbe {
     out.driveLed[0] = out.driveLed[1] = out.driveLed[2] = out.driveLed[3] = -1;
     out.mdvCount = 0;
     out.mdvMotorMask = 0;
-    out.floppySlot = -1;
-    out.floppyProfile = DRIVE_PROFILE.keep;
+    if (!m.sf7000.fitted) {
+      out.floppySlot = -1;
+      out.floppyProfile = DRIVE_PROFILE.keep;
+      return;
+    }
+    const { fdc, motorOn } = m.sf7000;
+    out.driveLed[0] = !motorOn ? 0 : fdc.isWriting ? 3 : fdc.isExecuting ? 2 : 1;
+    out.driveTrack[0] = fdc.getUnitTrack(0);
+    out.driveSector[0] = fdc.currentSector;
+    out.driveDirty[0] = fdc.isDirty(0) ? 1 : 0;
+    out.floppySlot = motorOn ? 0 : -1;
+    out.floppyMotor = motorOn;
+    out.floppyTrack = fdc.getUnitTrack(0);
+    out.floppyProfile = DRIVE();
+  }
+
+  frameTick(): void { this.m.sf7000.fdc.tickFrame(); }
+
+  diskImageForSlot(slot: number): DskImage | null {
+    return slot === 0 && this.m.sf7000.fitted ? this.m.sf7000.fdc.getDiskImage(0) : null;
   }
 }

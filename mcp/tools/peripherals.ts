@@ -4,8 +4,10 @@ import { variantForModel, variantLabel } from '../../src/machines/spectrum/perip
 import { isPlusDCapable, isBetaDiskCapable, isUspeechCapable } from '../../src/models.ts';
 import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { state, initMachine } from '../state.ts';
-import { activeCbm64, activeCbmDriveHost, activeColecovision, activeElectron, activeMsx, activeMtx, activeSpectrum } from '../concrete.ts';
+import { activeCbm64, activeCbmDriveHost, activeColecovision, activeElectron, activeMsx, activeMtx, activeSg1000, activeSpectrum } from '../concrete.ts';
 import { text } from '../format.ts';
+import { SF7000_ROM } from '../../src/machines/sg1000/add-ons.ts';
+import { isSc3000 } from '../../src/machines/sg1000/models.ts';
 import { CBM_DRIVE_MODELS, CBM_DRIVE_ROM_SOURCES } from '../../src/machines/shared/cbm/drive/drive-unit.ts';
 import { fetchRomSource, fetchMFRom, fetchVTXRom, fetchPlusDRom, fetchPlusDSystemFile, fetchBetaDiskRom, fetchMsxDiskRom, fetchUspeechRom, fetchSp0256Rom } from '../rom-fetch.ts';
 
@@ -338,6 +340,37 @@ export function register(server: McpServer): void {
       if (!c64) return text('The SID model is a Commodore 64 and 128 option.');
       if (model) c64.sid.setModel(model);
       return text(`C64 SID: MOS ${c64.sid.model}`);
+    },
+  );
+
+  server.registerTool(
+    'sf7000',
+    {
+      description: 'Fit, remove, or inspect the SF-7000 on a Sega SC-3000: a 3" disk drive (uPD765A) and 64K of RAM in the cartridge slot, in place of the BASIC cartridge. Fitting it loads its start-up ROM and resets the machine, which then starts from the disk; mount one with the load tool.',
+      inputSchema: {
+        action: z.enum(['on', 'off', 'status']).describe('Action to perform'),
+      },
+    },
+    async ({ action }) => {
+      const m = activeSg1000();
+      if (!m || !isSc3000(m.model)) return text('The SF-7000 is an SC-3000 peripheral.');
+      const unit = m.sf7000;
+      if (action === 'status') {
+        return text(`SF-7000: ${unit.fitted ? 'ON' : 'OFF'}` + (unit.fitted
+          ? `  0000-3FFF=${unit.romPaged ? 'ROM' : 'RAM'} motor=${unit.motorOn}  A: ${unit.fdc.getDiskImage(0) ? 'disk' : 'empty'}  fdc track=${unit.fdc.getUnitTrack(0)}`
+          : ''));
+      }
+      if (action === 'on' && !unit.rom) {
+        try {
+          unit.loadRom(await fetchRomSource(SF7000_ROM));
+        } catch (err) {
+          return text(`Failed to load the SF-7000 ROM: ${err}`);
+        }
+      }
+      m.setSf7000(action === 'on');
+      if (action === 'off') m.loadROM(state.romData);   // BASIC goes back in the slot
+      m.reset();
+      return text(`SF-7000 ${action === 'on' ? 'fitted' : 'removed'}. Machine reset.`);
     },
   );
 

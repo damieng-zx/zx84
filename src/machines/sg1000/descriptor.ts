@@ -6,6 +6,8 @@
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
+import { blankSf7 } from '@/media/floppy/sf7-disk.ts';
+import { SC3000_ADD_ONS, SF7000_SETTING } from './add-ons.ts';
 import type { Sg1000Model } from './models.ts';
 import { isSc3000 } from './models.ts';
 import { Sg1000Machine } from './sg1000-machine.ts';
@@ -51,8 +53,15 @@ const SG1000_UI: MachineUiCapabilities = {
 
 const SC3000_UI: MachineUiCapabilities = {
   ...SG1000_UI,
-  hiddenPanes: [...NO_PANES, 'drive-panel'],
-  statusLeds: ['kbd', 'load', 'chip', 'text'],
+  hiddenPanes: [...NO_PANES],
+  statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  // The SF-7000 is the disk drive, and it goes where a cartridge would.
+  builtinDisk: true,
+  builtinDrives: 1,
+  requires: { builtinDisk: SF7000_SETTING, cartridge: { setting: SF7000_SETTING, when: ['false'] } },
+  peripherals: SC3000_ADD_ONS,
+  blankDisk: { label: 'Blank 160K, formatted for Disk BASIC', name: 'blank.sf7', create: blankSf7 },
+  memoryRegions: [{ value: 'cart', label: 'Cartridge ROM' }, { value: 'rom-disk', label: 'SF-7000 ROM' }],
   // The keyboard is laid out like no PC's: the character decides the key.
   typedCharacters: true,
   tape: 'deck',

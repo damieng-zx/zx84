@@ -1,8 +1,7 @@
 # Plan: Sega SG-1000 and SC-3000
 
-Status: **phases 1 to 4 built** (2026-12-30), tested with programs written for the
-tests, the TOSEC cartridges, both BASIC Level III ROMs and 19 real tapes. The disk
-drive, phase 5, is a separate change.
+Status: **phases 1 to 5 built** (2026-12-30), tested with programs written for the
+tests, the TOSEC cartridges and disks, both BASIC Level III ROMs and 19 real tapes.
 Instant tape loading was not built: turbo is quick enough. Of phase 6, only Terebi
 Oekaki's tablet is built. What was built is
 described in [the machine sheet](../machines/sega-sc3000.md).

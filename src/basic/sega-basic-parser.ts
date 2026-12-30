@@ -1,11 +1,12 @@
 /**
- * Sega SC-3000 BASIC listing parser: Level II and Level III, by Mitec.
+ * Sega SC-3000 BASIC listing parser: Level II, Level III and the SF-7000's Disk
+ * BASIC, all by Mitec.
  *
  * A line is its length, its number (two bytes, low first), two zero bytes, the
  * tokenised text and a carriage return. The length counts the text alone, and a
  * length of zero ends the program. Spaces and numbers are kept as they were typed.
  *
- * The two have different keywords, and each keeps a table of its own in memory:
+ * The three have different keywords, and each keeps a table of its own in memory:
  * every name is followed by its token, and a zero ends the table. The names are
  * read from there, so a listing always speaks the dialect that is running. Where
  * the table is says which BASIC it is, and so where the program's address is kept.
@@ -19,6 +20,7 @@ import type { BasicListingLine } from './types.ts';
 const DIALECTS: readonly { readonly table: number; readonly program: number }[] = [
   { table: 0x17C0, program: 0x8160 },   // Level III
   { table: 0x1780, program: 0xC07C },   // Level II
+  { table: 0x84EE, program: 0x9954 },   // Disk BASIC 1.0 and 1.1
 ];
 
 /** The first entry of each table: LIST for statements, ABS for functions. */

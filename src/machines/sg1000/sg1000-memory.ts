@@ -12,13 +12,17 @@
  *
  * Terebi Oekaki's cartridge has a drawing tablet at 6000-BFFF (see tablet.ts).
  *
- * The space is a table of 1K pages, rebuilt when a cartridge goes in or out, so
- * an access is one lookup.
+ * The SF-7000 goes in the slot instead of a cartridge, and its 64K of RAM is then
+ * the whole space, with its ROM over the start of it for reads (see sf7000.ts).
+ *
+ * The space is a table of 1K pages, rebuilt when a cartridge goes in or out or the
+ * SF-7000's ROM does, so an access is one lookup.
  */
 
 import type { IMachineMemory } from '@/machines/machine.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import { SG_CART_MAX, detectSgBoard, hasTablet, isSgBoard, sgBoard, type SgBoard } from './cartridge.ts';
+import type { Sf7000 } from './sf7000.ts';
 import { DrawingTablet } from './tablet.ts';
 
 const PAGE = 0x400;
@@ -27,6 +31,8 @@ const PAGES = 0x10000 / PAGE;
 const WORK_BASE = 0xC000;
 const TABLET_STATUS = 0x8000;
 const TABLET_POSITION = 0xA000;
+/** The SF-7000's ROM socket: 16K, which its 8K ROM fills twice. */
+const DISK_ROM_END = 0x4000;
 const NO_RAM = new Uint8Array(0);
 
 export class Sg1000Memory implements IMachineMemory {
@@ -41,6 +47,7 @@ export class Sg1000Memory implements IMachineMemory {
   private rom: Uint8Array | null = null;
   private cartRam: Uint8Array = NO_RAM;
   private _board: SgBoard = 'plain';
+  private diskUnit: Sf7000 | null = null;
   private _tablet: DrawingTablet | null = null;
 
   constructor(computer: boolean) {
@@ -68,6 +75,16 @@ export class Sg1000Memory implements IMachineMemory {
     this.map();
   }
 
+  /** Plug the SF-7000 into the slot, where a cartridge would go, or take it out. */
+  setDiskUnit(unit: Sf7000 | null): void {
+    if (unit) this.removeCartridge();
+    this.diskUnit = unit;
+    this.map();
+  }
+
+  /** The SF-7000's ROM has been switched in or out. */
+  diskRomPaged(): void { if (this.diskUnit) this.map(); }
+
   /** The image in the slot, or null. */
   get cartridgeRom(): Uint8Array | null { return this.rom; }
   get cartridgeBoard(): SgBoard { return this._board; }
@@ -81,6 +98,17 @@ export class Sg1000Memory implements IMachineMemory {
   get workRamReplaced(): boolean { return this.cartRam.length > 0 && sgBoard(this._board).ramEnd > WORK_BASE; }
 
   private map(): void {
+    const unit = this.diskUnit;
+    if (unit) {
+      const rom = unit.romPaged ? unit.rom : null;
+      for (let p = 0; p < PAGES; p++) {
+        const addr = p * PAGE;
+        this.writePages[p] = unit.ram.subarray(addr, addr + PAGE);
+        const at = rom ? addr % rom.length : 0;
+        this.readPages[p] = rom && addr < DISK_ROM_END ? rom.subarray(at, at + PAGE) : this.writePages[p];
+      }
+      return;
+    }
     const rom = this.rom;
     const board = sgBoard(this._board);
     // Whole kilobytes, so every page of the image is a view of it.
@@ -129,12 +157,15 @@ export class Sg1000Memory implements IMachineMemory {
     return out;
   }
 
-  /** The RAM a program runs in: the cartridge's where it replaces the machine's or is
-   *  the larger, otherwise the machine's own. */
-  get mainRam(): Uint8Array { return this.cartRam.length > this.work.length ? this.cartRam : this.work; }
+  /** RAM that whatever is in the slot adds. */
+  private get slotRam(): Uint8Array { return this.diskUnit?.ram ?? this.cartRam; }
 
-  getRamBank(n: number): Uint8Array { return n === 1 && this.cartRam.length > 0 ? this.cartRam : this.work; }
-  get ramBankCount(): number { return this.cartRam.length > 0 ? 2 : 1; }
+  /** The RAM a program runs in: the slot's where it replaces the machine's or is
+   *  the larger, otherwise the machine's own. */
+  get mainRam(): Uint8Array { return this.slotRam.length > this.work.length ? this.slotRam : this.work; }
+
+  getRamBank(n: number): Uint8Array { return n === 1 && this.slotRam.length > 0 ? this.slotRam : this.work; }
+  get ramBankCount(): number { return this.slotRam.length > 0 ? 2 : 1; }
 
   reset(): void {
     this.work.fill(0);
