@@ -897,6 +897,9 @@ export interface MountResult {
   readonly target?: MediaTargetId;
   /** Allow Load and drop to reset and arm the disk boot keys for this mount. */
   readonly bootOnOpen?: boolean;
+  /** The disk would boot, but from the machine's default cartridge, and the user's
+   *  own is in the slot. Loaded with `swapCartridge`, the shell changes them over. */
+  readonly bootsWithDefaultCartridge?: boolean;
   /** The disk starts only when the machine is next reset: there is no command
    *  to type and nothing has started it. The shell adds a tip saying so. */
   readonly startsOnReset?: boolean;

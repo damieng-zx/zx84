@@ -196,6 +196,9 @@ export interface LoadOptions {
   /** Load and drop request a boot when the mounted device supports it.
    *  Drive inserts only swap media. The library handles its own boot. */
   autoBoot?: boolean;
+  /** Take the user's cartridge out for a disk that can only boot without it. For
+   *  the library, where picking a disk is asking to run it. */
+  swapCartridge?: boolean;
   /** The file was already re-dispatched once after its drive was set to the
    *  model it needs (MountResult.needsDriveModel); not to be tried again. */
   driveFitted?: boolean;
@@ -279,7 +282,9 @@ async function reflectMount(
     u.setName(filename);
     showSide(m, u);
     const hint = m.descriptor.ui.builtinDriveHints?.[unit];
-    const boots = unit === 0 && options.autoBoot && result.bootOnOpen && m.armBootTrap !== undefined;
+    const swaps = options.swapCartridge === true && result.bootsWithDefaultCartridge === true;
+    const boots = unit === 0 && options.autoBoot && (result.bootOnOpen || swaps) && m.armBootTrap !== undefined;
+    if (boots && swaps) ejectCartridge();
     // A default cartridge still on its way is what the disk boots from.
     const canBoot = boots && (!m.services.roms.bootCartridge || await applyBootCartridge());
     if (machine !== m) return;

@@ -30,7 +30,7 @@ function Detail(props: { title: Ti99Title; loading: Ti99File | null; onPlay: (fi
       </div>
       <For each={notes()}>{note => <div class="library-detail-note">{note}</div>}</For>
       <Show when={hasDisk()}>
-        <div class="library-detail-note">Goes in drive 1. A disk with a LOAD program starts by itself while Extended BASIC is in the cartridge port. For one without, pick the cartridge it needs from the console's menu.</div>
+        <div class="library-detail-note">Goes in drive 1. A disk with a LOAD program starts by itself in Extended BASIC, which takes the place of any other cartridge. For one without, pick the cartridge it needs from the console's menu.</div>
       </Show>
       <Show when={props.title.files.length > 1 || props.title.files[0].label?.startsWith('Needs')}>
         <div class="library-dumps">
@@ -102,7 +102,7 @@ export function Ti99LibraryBrowser() {
     try {
       const images = await Promise.all(file.dumps.map(dump => downloadLibraryFile(dump, sources, TI99_IMAGE_EXTENSIONS)));
       // The chips of one cartridge: each joins the one before it.
-      for (const [i, image] of images.entries()) await loadFile(image, file.dumps[i].name, undefined, { autoBoot: true });
+      for (const [i, image] of images.entries()) await loadFile(image, file.dumps[i].name, undefined, { autoBoot: true, swapCartridge: true });
       setMounted(file);
     } catch {
       setError(`Could not download "${title.title}" from archive.org.`);
