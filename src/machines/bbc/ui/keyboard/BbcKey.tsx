@@ -1,5 +1,5 @@
 /**
- * What the keyboards of the BBC Micros and the Master have in common: a keycap,
+ * What the keyboards of the BBC Micros and the Masters have in common: a keycap,
  * and a row of lamps with their names.
  */
 
@@ -45,6 +45,13 @@ function FunctionLegend(props: { figure: string }) {
   );
 }
 
+/** The Compact's CODE key: two squares, one above the other. */
+function CodeLegend() {
+  return (
+    <svg class="bbc-code" viewBox="0 0 9 21" aria-hidden="true"><path d="M1 1H8V8.5H1ZM1 12.5H8V20H1Z" /></svg>
+  );
+}
+
 export function BbcKey(props: { placed: PlacedBbcKey; keyboard: BbcKeyboardController }) {
   const key = props.placed.key;
   const lines = () => key.main.split('\n');
@@ -72,7 +79,8 @@ export function BbcKey(props: { placed: PlacedBbcKey; keyboard: BbcKeyboardContr
         <span class="bbc-key__shift">{key.shift}</span>
       </Show>
       <span class="bbc-key__main">
-        <Show when={key.region !== 'function'} fallback={<FunctionLegend figure={key.main.slice(1)} />}>
+        <Show when={key.region !== 'function' && key.id !== 'code'}
+          fallback={key.id === 'code' ? <CodeLegend /> : <FunctionLegend figure={key.main.slice(1)} />}>
           <For each={lines()}>{(line) => <span>{line}</span>}</For>
         </Show>
       </span>

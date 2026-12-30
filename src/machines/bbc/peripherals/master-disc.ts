@@ -1,7 +1,8 @@
 /**
- * The Master 128's own disc interface: a WD1770 at &FE28-&FE2B (status/command,
- * track, sector, data) and a drive-control latch at &FE24-&FE27. Unlike the
- * Model B's, the latch can be read back, and its bits are in another order.
+ * The disc interface of the Master 128 and the Compact: a WD1770 (WD1772) at
+ * &FE28-&FE2B (status/command, track, sector, data) and a drive-control latch at
+ * &FE24-&FE27. Unlike the Model B's, the latch can be read back, and its bits are
+ * in another order.
  * What each does is plain from the machine's two filing systems, which write it:
  *
  *   bits 0, 1  drive select

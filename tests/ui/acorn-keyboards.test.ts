@@ -13,6 +13,7 @@ import { ElectronKeyboard } from '@/machines/electron/electron-keyboard.ts';
 import { useBbcKeyboard } from '@/machines/bbc/ui/keyboard/keyboard-common.tsx';
 import { useElectronKeyboard } from '@/machines/electron/ui/keyboard/keyboard-common.tsx';
 import { BBC_KEYPAD_KEYS, BBC_KEYS } from '@/machines/bbc/ui/keyboard/layout.ts';
+import { COMPACT_SCENE, placeCompactKeys } from '@/machines/bbc/ui/keyboard/compact-geometry.ts';
 import { MASTER_SCENE, placeMasterKeys } from '@/machines/bbc/ui/keyboard/master-geometry.ts';
 import { ELECTRON_KEYS } from '@/machines/electron/ui/keyboard/layout.ts';
 
@@ -41,14 +42,17 @@ const find = <K extends { id: string }>(keys: readonly K[], id: string): K => {
   return key;
 };
 
-describe('BBC Master on-screen keyboard', () => {
+describe.each([
+  ['Master 128', placeMasterKeys, MASTER_SCENE, {}],
+  ['Master Compact', placeCompactKeys, COMPACT_SCENE, { 0: 'compact-0', at: 'code' }],
+] as const)('BBC %s on-screen keyboard', (_name, place, scene, own: Record<string, string>) => {
   it('has every key of the Model B and a keypad of 19, none on top of another', () => {
-    const placed = placeMasterKeys();
+    const placed = place();
     const ids = placed.map((p) => p.key.id).sort();
     expect(BBC_KEYPAD_KEYS).toHaveLength(19);
-    expect(ids).toEqual([...BBC_KEYS, ...BBC_KEYPAD_KEYS].map((k) => k.id).sort());
+    expect(ids).toEqual([...BBC_KEYS, ...BBC_KEYPAD_KEYS].map((k) => own[k.id] ?? k.id).sort());
     for (const { key, box } of placed) {
-      expect(box.x >= 0 && box.x + box.width <= MASTER_SCENE.width && box.y + box.height <= MASTER_SCENE.height, key.id).toBe(true);
+      expect(box.x >= 0 && box.x + box.width <= scene.width && box.y + box.height <= scene.height, key.id).toBe(true);
       const over = placed.filter((o) => o.key !== key && o.box.x < box.x + box.width && box.x < o.box.x + o.box.width
         && o.box.y < box.y + box.height && box.y < o.box.y + o.box.height);
       expect(over.map((o) => o.key.id), key.id).toEqual([]);
@@ -56,8 +60,17 @@ describe('BBC Master on-screen keyboard', () => {
   });
 
   it('gives each key a cell of its own, but for the two SHIFTs', () => {
-    const cells = placeMasterKeys().flatMap(({ key }) => (key.cell && key.id !== 'shift-right' ? [key.cell.join()] : []));
+    const cells = place().flatMap(({ key }) => (key.cell && key.id !== 'shift-right' ? [key.cell.join()] : []));
     expect(new Set(cells).size).toBe(cells.length);
+  });
+});
+
+describe('BBC Master Compact caps', () => {
+  it('put @ over the 0, and CODE where @ was, on the same two switches', () => {
+    const at = (id: string) => placeCompactKeys().find((p) => p.key.id === id)?.key;
+    expect([at('compact-0')?.main, at('compact-0')?.shift]).toEqual(['0', '@']);
+    expect(at('compact-0')?.cell).toEqual(find(BBC_KEYS, '0').cell);
+    expect(at('code')?.cell).toEqual(find(BBC_KEYS, 'at').cell);
   });
 });
 

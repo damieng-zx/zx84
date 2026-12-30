@@ -10,7 +10,7 @@ import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
-import { isBbcMaster, isBbcPlus, type BbcModel } from './models.ts';
+import { isBbcCompact, isBbcMaster, isBbcPlus, type BbcModel } from './models.ts';
 import { ACORN_UI } from '@/machines/shared/acorn/ui-capabilities.ts';
 import { BbcMachine } from './bbc-machine.ts';
 import { BBC_ADD_ONS, BBC_PLUS_ADD_ONS } from './add-ons.ts';
@@ -53,6 +53,25 @@ const BBC_MASTER_UI: MachineUiCapabilities = {
   peripherals: [],
 };
 
+/** The Compact has no cassette port, and one digital joystick. */
+const BBC_COMPACT_UI: MachineUiCapabilities = {
+  ...BBC_MASTER_UI,
+  hiddenPanes: [...BBC_MASTER_UI.hiddenPanes, 'tape-panel'],
+  tape: undefined,
+  tapeExtensions: [],
+  statusLeds: ['kbd', 'dsk', 'chip', 'text'],
+  joystickPlayers: 1,
+  systemRomLabel: 'Master Compact ROM (OS, ADFS, BASIC and utilities)',
+  saveMenu: ['screenshot-png', 'ram-bin'],
+};
+
+const uiFor = (model: MachineModel): MachineUiCapabilities => {
+  if (model === 'bbc-a') return BBC_A_UI;
+  if (isBbcCompact(model)) return BBC_COMPACT_UI;
+  if (isBbcMaster(model)) return BBC_MASTER_UI;
+  return isBbcPlus(model) ? BBC_PLUS_UI : BBC_B_UI;
+};
+
 export function bbcDescriptor(
   model: MachineModel,
   locale: MachineLocale = 'uk',
@@ -77,21 +96,22 @@ export function bbcDescriptor(
       borderLeft: BBC_BORDER_LEFT,
       borderTop: layout.borderTop,
     },
-    ui: model === 'bbc-a' ? BBC_A_UI : isBbcPlus(model) ? BBC_PLUS_UI : isBbcMaster(model) ? BBC_MASTER_UI : BBC_B_UI,
+    ui: uiFor(model),
   };
 }
 
 export const bbcEntry = {
   kind: 'bbc',
-  models: ['bbc-b', 'bbc-a', 'bbc-b-plus', 'bbc-master'] as const,
+  models: ['bbc-b', 'bbc-a', 'bbc-b-plus', 'bbc-master', 'bbc-compact'] as const,
   descriptor: bbcDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new BbcMachine(model as BbcModel, display);
   },
   // Concatenated in the order BbcMemory.loadRom expects: 16K OS then 16K BASIC.
   // The B+ had the two in one 32K chip, with OS 2.00 and the same BASIC II.
-  // The Master's 128K ROM is one file, OS first (see BBC_MASTER_ROMS).
+  // A Master's ROM is one file, OS first (see BBC_MASTER_ROMS and BBC_COMPACT_ROMS).
   romSources(model: MachineModel) {
+    if (isBbcCompact(model)) return ['bbc/mos510.rom'];
     if (isBbcMaster(model)) return ['bbc/mos320.rom'];
     return [isBbcPlus(model) ? 'bbc/os20.rom' : 'bbc/os12.rom', 'bbc/basic2.rom'];
   },

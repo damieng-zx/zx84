@@ -37,7 +37,8 @@ export abstract class AcornMediaService<M extends AcornMediaMachine> implements 
   constructor(
     protected readonly machine: M,
     private readonly disks: AcornDiskService,
-    private readonly tape: AcornTapeService,
+    /** Null for a machine with no cassette port. */
+    private readonly tape: AcornTapeService | null,
     private readonly snapshots: NativeSnapshotService,
     /** The machine's snapshot file extension, dot included. */
     protected readonly snapshotExt: string,
@@ -63,14 +64,14 @@ export abstract class AcornMediaService<M extends AcornMediaMachine> implements 
     filename: string,
     target?: MediaTargetId,
   ): Promise<MountResult> {
-    if (TAPE_EXT.test(filename)) return this.mountTape(data, filename);
+    if (this.tape && TAPE_EXT.test(filename)) return this.mountTape(this.tape, data, filename);
     if (this.discExt.test(filename)) return this.mountDisc(data, filename, target);
     if (filename.toLowerCase().endsWith(this.snapshotExt)) return this.mountSnapshot(data, filename);
     return this.mountOther(data, filename);
   }
 
-  private async mountTape(data: Uint8Array, filename: string): Promise<MountResult> {
-    if (!(await this.tape.mountBytes(data, filename))) {
+  private async mountTape(tape: AcornTapeService, data: Uint8Array, filename: string): Promise<MountResult> {
+    if (!(await tape.mountBytes(data, filename))) {
       return { ok: false, message: `Tape error: ${filename} is not a readable UEF, CSW or WAVE image` };
     }
     return { ok: true, target: 'tape', message: `Tape loaded: ${filename} — type ${this.tapeHint} (or *RUN)` };

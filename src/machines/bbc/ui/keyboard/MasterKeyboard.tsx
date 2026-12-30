@@ -16,7 +16,7 @@ import {
   MASTER_BADGE_BOX, MASTER_CASE, MASTER_LED_BOX, MASTER_OWL_BOX, MASTER_SCENE, mu, placeMasterKeys,
 } from './master-geometry.ts';
 
-const LAMPS: readonly BbcLamp[] = [
+export const MASTER_LAMPS: readonly BbcLamp[] = [
   { id: 'power', label: 'POWER ON' },
   { id: 'caps', label: 'CAPS LOCK' },
   { id: 'shift', label: 'SHIFT LOCK' },
@@ -144,7 +144,7 @@ export function MasterKeyboard(props: { keyboard: BbcKeyboardController }) {
       <For each={placeMasterKeys()}>
         {(placed) => <BbcKey placed={placed} keyboard={props.keyboard} />}
       </For>
-      <BbcLeds keyboard={props.keyboard} lamps={LAMPS} box={MASTER_LED_BOX} class="bbc-leds--master" />
+      <BbcLeds keyboard={props.keyboard} lamps={MASTER_LAMPS} box={MASTER_LED_BOX} class="bbc-leds--master" />
     </KeyboardScene>
   );
 }

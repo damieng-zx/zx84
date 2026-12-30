@@ -1,17 +1,19 @@
 /**
  * Skeuomorphic BBC Micro keyboard: the acrylic strip over the speaker and the
  * function key overlay, the red function keys and the main QWERTY deck, filling
- * the pane's width. The Master has a face of its own (MasterKeyboard).
+ * the pane's width. The Masters have faces of their own (MasterKeyboard and
+ * CompactKeyboard).
  */
 
-import { For, Show } from 'solid-js';
+import { For, Match, Switch } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement } from '@/ui/components/KeyboardScene.tsx';
 import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { currentModel } from '@/state/machine-state.ts';
-import { isBbcMaster } from '../../models.ts';
+import { isBbcCompact, isBbcMaster } from '../../models.ts';
 import { BbcKey, BbcLeds, type BbcLamp } from './BbcKey.tsx';
 import { BbcStrip } from './BbcStrip.tsx';
+import { CompactKeyboard } from './CompactKeyboard.tsx';
 import { MasterKeyboard } from './MasterKeyboard.tsx';
 import { useBbcKeyboard, type BbcKeyboardController } from './keyboard-common.tsx';
 import { BBC_LED_BOX, BBC_SCENE, BBC_STRIP, placeBbcKeys } from './scene-geometry.ts';
@@ -55,9 +57,10 @@ export function KeyboardPane() {
   const keyboard = useBbcKeyboard();
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
-      <Show when={isBbcMaster(currentModel())} fallback={<MicroKeyboard keyboard={keyboard} />}>
-        <MasterKeyboard keyboard={keyboard} />
-      </Show>
+      <Switch fallback={<MicroKeyboard keyboard={keyboard} />}>
+        <Match when={isBbcCompact(currentModel())}><CompactKeyboard keyboard={keyboard} /></Match>
+        <Match when={isBbcMaster(currentModel())}><MasterKeyboard keyboard={keyboard} /></Match>
+      </Switch>
     </Pane>
   );
 }

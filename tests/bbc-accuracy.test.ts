@@ -423,8 +423,7 @@ describe.skipIf(!haveRoms)('through the real MOS 1.20 and BASIC 2', { timeout: 3
     a.destroy();
   });
 
-  // A 24-byte routine POKEd in by a BASIC loop (the '#' of immediate mode is
-  // not typeable here): SEI, page in bank 4, STA 42 to $8000, read it back to
+  // A 24-byte routine POKEd in by a BASIC loop: SEI, page in bank 4, STA 42 to $8000, read it back to
   // $950, page back in the ROM the MOS says is in use ($F4: BASIC), CLI, RTS.
   const SWR_LINES = [
     '10FORI%=0TO23:READA%:?(&900+I%)=A%:NEXT',

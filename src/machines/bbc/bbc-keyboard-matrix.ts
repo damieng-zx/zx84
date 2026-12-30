@@ -68,7 +68,8 @@ export const BBC_CHAR_KEYS: Record<string, { code: string; shift: boolean }> = {
   '0': { code: 'Digit0', shift: false },
   '1': { code: 'Digit1', shift: false }, '!': { code: 'Digit1', shift: true },
   '2': { code: 'Digit2', shift: false }, '"': { code: 'Digit2', shift: true },
-  '3': { code: 'Digit3', shift: false }, '4': { code: 'Digit4', shift: false },
+  '3': { code: 'Digit3', shift: false }, '#': { code: 'Digit3', shift: true },
+  '4': { code: 'Digit4', shift: false },
   '$': { code: 'Digit4', shift: true },
   '5': { code: 'Digit5', shift: false }, '%': { code: 'Digit5', shift: true },
   '6': { code: 'Digit6', shift: false }, '&': { code: 'Digit6', shift: true },
@@ -88,4 +89,10 @@ export const BBC_CHAR_KEYS: Record<string, { code: string; shift: boolean }> = {
   '@': { code: 'BbcAt', shift: false },
   '_': { code: 'BbcUnderscore', shift: false }, '£': { code: 'BbcUnderscore', shift: true },
   ' ': { code: 'Space', shift: false },
+};
+
+/** Where the Master Compact differs: @ is over the 0, and its old key is CODE. */
+export const BBC_COMPACT_CHAR_KEYS: typeof BBC_CHAR_KEYS = {
+  ...BBC_CHAR_KEYS,
+  '@': { code: 'Digit0', shift: true },
 };

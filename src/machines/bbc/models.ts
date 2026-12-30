@@ -1,13 +1,15 @@
 /** The Model B (32 KB), the Model A (16 KB, the early home machine without the
  *  User VIA, analogue port or disc interface fitted as standard), the Model
  *  B+ (shadow screen memory and 12 KB of paged RAM), sold as a 64K and as a
- *  128K: one board, the second with 64 KB of sideways RAM (a setting here), and
- *  the Master 128 (a 65C12, a clock with battery-backed RAM, a keypad). */
-export type BbcModel = 'bbc-a' | 'bbc-b' | 'bbc-b-plus' | 'bbc-master';
+ *  128K: one board, the second with 64 KB of sideways RAM (a setting here),
+ *  the Master 128 (a 65C12, a clock with battery-backed RAM, a keypad), and the
+ *  Master Compact (the same with an EEPROM for the clock, a digital joystick for
+ *  the analogue port, one 3.5" ADFS drive, and no cassette). */
+export type BbcModel = 'bbc-a' | 'bbc-b' | 'bbc-b-plus' | 'bbc-master' | 'bbc-compact';
 
-/** The three circuit boards, as far as the memory map and the port decode go:
+/** The four circuit boards, as far as the memory map and the port decode go:
  *  the Models A and B share one. */
-export type BbcBoard = 'b' | 'plus' | 'master';
+export type BbcBoard = 'b' | 'plus' | 'master' | 'compact';
 
 /** Each model's own name. */
 export const BBC_MODEL_NAMES: Readonly<Record<BbcModel, string>> = {
@@ -15,6 +17,7 @@ export const BBC_MODEL_NAMES: Readonly<Record<BbcModel, string>> = {
   'bbc-b': 'BBC Micro Model B',
   'bbc-b-plus': 'BBC Micro Model B+',
   'bbc-master': 'BBC Master 128',
+  'bbc-compact': 'BBC Master Compact',
 };
 
 export function isBbcModel(model: string): model is BbcModel {
@@ -25,12 +28,17 @@ export function isBbcPlus(model: string): boolean {
   return model === 'bbc-b-plus';
 }
 
+/** Either of the Masters. */
 export function isBbcMaster(model: string): boolean {
-  return model === 'bbc-master';
+  return model === 'bbc-master' || isBbcCompact(model);
+}
+
+export function isBbcCompact(model: string): boolean {
+  return model === 'bbc-compact';
 }
 
 export function bbcBoard(model: BbcModel): BbcBoard {
-  return isBbcMaster(model) ? 'master' : isBbcPlus(model) ? 'plus' : 'b';
+  return isBbcCompact(model) ? 'compact' : isBbcMaster(model) ? 'master' : isBbcPlus(model) ? 'plus' : 'b';
 }
 
 /** The B+'s RAM in KB, as its Memory setting holds it. */
@@ -40,13 +48,16 @@ export type BbcPlusRam = '64' | '128';
  *  socket on the B+ board: 0, 1, 12 and 13 (a bit mask of banks). */
 export const BBC_PLUS_128_SWR = 0x3003;
 
-/** The Master's 64 KB of sideways RAM: banks 4 to 7 (links LK18 and LK19 as
- *  shipped). */
+/** The Masters' 64 KB of sideways RAM: banks 4 to 7 (on the 128, links LK18 and
+ *  LK19 as shipped). */
 export const BBC_MASTER_SWR = 0x00F0;
 /** The Master's 128 KB ROM holds the OS and then these seven banks. */
 export const BBC_MASTER_FIRST_ROM = 9;
 /** What is in them (MOS 3.20). */
 export const BBC_MASTER_ROMS: readonly string[] = ['DFS', 'ViewSheet', 'Edit', 'BASIC', 'ADFS', 'View', 'Terminal'];
+/** The Compact's is 64 KB: the OS and then these three (MOS 5.10). */
+export const BBC_COMPACT_FIRST_ROM = 13;
+export const BBC_COMPACT_ROMS: readonly string[] = ['ADFS', 'BASIC', 'Utilities'];
 
 /** RAM fitted below the sideways window: 16 KB on the Model A, 32 KB on the
  *  rest (the B+ and the Master have another 32 KB, for the shadow screen and

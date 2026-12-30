@@ -6532,6 +6532,7 @@ input[type="range"]::-moz-range-thumb {
   justify-content: flex-end;
   padding-bottom: calc(var(--bbc-u) * 2);
   font-size: calc(var(--bbc-u) * 12);
+  font-feature-settings: 'zero';
 }
 .bbc-key__shift {
   top: calc(var(--bbc-u) * 2);
@@ -6645,6 +6646,29 @@ input[type="range"]::-moz-range-thumb {
   height: calc(var(--bbc-u) * 9);
   margin: 0 0 calc(var(--bbc-u) * 2.5);
 }
+
+/* The Master Compact: a browner panel, brown cursor keys, and ribs in the case. */
+.bbc-keyboard--compact::before { background: linear-gradient(180deg, #2f2724 0%, #241d1b 100%); }
+.bbc-keyboard--compact .bbc-key--cursor { --cap: #51453a; --side: #342b23; }
+.bbc-compact-ribs { isolation: isolate; }
+.bbc-compact-ribs::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  background:
+    linear-gradient(180deg, transparent 92%, rgba(255,250,232,0.35) 100%),
+    repeating-linear-gradient(90deg,
+      #7f7458 0, #7f7458 calc(var(--bbc-u) * 0.9),
+      #a99d7e calc(var(--bbc-u) * 1.4), #ddd2b4 calc(var(--bbc-u) * 4.5),
+      #d3c7a8 calc(var(--bbc-u) * 9), #b9ad8d calc(var(--bbc-u) * 12));
+}
+.bbc-compact-lock {
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #b9b4a8, #6f6a60 70%);
+  box-shadow: 0 0 0 calc(var(--bbc-u) * 0.6) #14100e;
+}
+.bbc-code { width: calc(var(--bbc-u) * 7.7); height: calc(var(--bbc-u) * 18); overflow: visible; }
+.bbc-code path { fill: none; stroke: currentColor; stroke-width: 1.5; }
 
 /* ── Acorn Electron keyboard ────────────────────────────────────────────── */
 

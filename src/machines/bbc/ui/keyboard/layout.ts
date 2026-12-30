@@ -1,5 +1,5 @@
 /**
- * BBC Micro keyboard keys (the Master has the same ones and a keypad) — matrix cells ([column, row]) and legends.
+ * BBC Micro keyboard keys (the Masters have the same ones and a keypad) — matrix cells ([column, row]) and legends.
  *
  * Cells follow the BBC's scan-code matrix (col = low nibble, row = bits 4-6;
  * see beebwiki). The legends are the machine's own: the number row is
@@ -111,7 +111,14 @@ export const BBC_KEYS: readonly BbcKeyDef[] = [
   { id: 'space', cell: [2, 6], main: '' },
 ];
 
-/** The Master's keypad. */
+/** The Compact's two caps of its own: @ has gone over the 0, and the key it had
+ *  is CODE, marked with one square above another. */
+export const BBC_COMPACT_KEYS: readonly BbcKeyDef[] = [
+  { id: 'compact-0', cell: [7, 2], main: '0', shift: '@' },
+  { id: 'code', cell: [7, 4], main: 'CODE' },
+];
+
+/** The Masters' keypad. */
 export const BBC_KEYPAD_KEYS: readonly BbcKeyDef[] = [
   { id: 'pad-plus', cell: PAD.NumpadAdd, main: '+' },
   { id: 'pad-minus', cell: PAD.NumpadSubtract, main: '-' },
@@ -135,4 +142,4 @@ export const BBC_KEYPAD_KEYS: readonly BbcKeyDef[] = [
 ];
 
 export const BBC_KEY_INDEX: ReadonlyMap<string, BbcKeyDef> =
-  new Map([...BBC_KEYS, ...BBC_KEYPAD_KEYS].map(key => [key.id, key]));
+  new Map([...BBC_KEYS, ...BBC_COMPACT_KEYS, ...BBC_KEYPAD_KEYS].map(key => [key.id, key]));

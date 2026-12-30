@@ -49,7 +49,7 @@ function startTape(m: BbcMachine): void {
 describe('BBC cassette hardware', () => {
   it('moves the tape only while the serial ULA motor bit is set', async () => {
     const m = spinning();
-    await m.services.tape.mountBytes(buildUef([chunk(0x0110, 0xE8, 0x03)]), 't.uef');
+    await m.services.tape!.mountBytes(buildUef([chunk(0x0110, 0xE8, 0x03)]), 't.uef');
     for (let i = 0; i < 5; i++) m.tick();
     expect(m.cassette.deck.position).toBe(0);
     expect(m.cassette.running).toBe(false);
@@ -62,7 +62,7 @@ describe('BBC cassette hardware', () => {
 
   it('raises ACIA carrier detect (status bit 2) during the leader and drops it for data', async () => {
     const m = spinning();
-    await m.services.tape.mountBytes(buildUef([
+    await m.services.tape!.mountBytes(buildUef([
       chunk(0x0110, 0xB0, 0x04),                   // 0.5 s leader
       chunk(0x0100, 0x55, 0x55, 0x55, 0x55),
       chunk(0x0110, 0x60, 0x00),
@@ -84,7 +84,7 @@ describe('BBC cassette hardware', () => {
     // How Castle Quest's own loader finds its blocks. MC6850 datasheet: a master
     // reset clears the DCD interrupt though the pin, and the status bit, stay high.
     const m = spinning();
-    await m.services.tape.mountBytes(buildUef([
+    await m.services.tape!.mountBytes(buildUef([
       chunk(0x0110, 0xB0, 0x04),                   // 0.5 s leader
       chunk(0x0100, 0x40),
       chunk(0x0110, 0x60, 0x00),
@@ -111,7 +111,7 @@ describe('BBC cassette hardware', () => {
     m.loadROM(rom);
     m.reset();
     const payload = [0x2A, 0x48, 0x49, 0x00, 0xFF, 0x80, 0x01, 0x55];
-    await m.services.tape.mountBytes(buildUef([
+    await m.services.tape!.mountBytes(buildUef([
       chunk(0x0110, 0xB0, 0x04), chunk(0x0100, ...payload), chunk(0x0110, 0x60, 0x00),
     ]), 't.uef');
     startTape(m);
@@ -134,7 +134,7 @@ describe('BBC cassette hardware', () => {
       m.memory.writeByte(ACIA_DATA, b);
     }
     for (let i = 0; i < 5; i++) m.tick();
-    const rec = m.services.tape.recordedBytes();
+    const rec = m.services.tape!.recordedBytes();
     expect(rec).not.toBeNull();
     expect(rec!.filename).toBe('bbc-tape.uef');
     // Header signature, then a carrier chunk (0110) before the data chunk (0100).
@@ -150,7 +150,7 @@ describe('BBC cassette hardware', () => {
     m.tick();
     m.memory.writeByte(ACIA_DATA, 0x41);
     for (let i = 0; i < 5; i++) m.tick();
-    expect(m.services.tape.recordedBytes()).toBeNull();
+    expect(m.services.tape!.recordedBytes()).toBeNull();
     m.destroy();
   });
 });
@@ -193,13 +193,13 @@ describe.skipIf(!haveRoms)('BBC Micro cassette filing system (MOS 1.20 + BASIC 2
     typeA('\n');                                    // "RECORD then RETURN"
     run(a, 3000);
     expect(a.ocrScreenForMcp()).toMatch(/HI\s+00 0015/);
-    const rec = a.services.tape.recordedBytes();
+    const rec = a.services.tape!.recordedBytes();
     expect(rec).not.toBeNull();
     a.destroy();
 
     const b = boot();
     const typeB = typist(b);
-    expect(await b.services.tape.mountBytes(rec!.data, 'rec.uef')).toBe(true);
+    expect(await b.services.tape!.mountBytes(rec!.data, 'rec.uef')).toBe(true);
     typeB('*TAPE\nLOAD "HI"\n');
     run(b, 6000);
     typeB('LIST\n');

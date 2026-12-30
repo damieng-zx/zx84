@@ -31,9 +31,9 @@ export class BbcKeyboard {
   /** Reads of the matrix by the program this frame, for the KEY activity LED. */
   reads = 0;
 
-  /** `keypad`: the Master's numeric keypad is fitted. Without it the host's
-   *  keypad types on the main keys. */
-  constructor(private readonly keypad = false) {}
+  /** `keypad`: the Masters' numeric keypad is fitted. Without it the host's
+   *  keypad types on the main keys. `charKeys`: which key makes each character. */
+  constructor(private readonly keypad = false, private readonly charKeys = BBC_CHAR_KEYS) {}
 
   /** Press/release a raw matrix cell — used by the on-screen keyboard. */
   setCell(column: number, row: number, down: boolean): void {
@@ -43,7 +43,7 @@ export class BbcKeyboard {
   handleEvent(event: HostKeyEvent, down: boolean): boolean {
     const pad = this.keypad ? BBC_KEYPAD_MATRIX[event.code] : undefined;
     if (pad) { this.setCell(pad[0], pad[1], down); return true; }
-    const mapped = event.key.length === 1 ? BBC_CHAR_KEYS[event.key] : undefined;
+    const mapped = event.key.length === 1 ? this.charKeys[event.key] : undefined;
     if (mapped) {
       const cell = BBC_KEY_MATRIX[mapped.code];
       if (cell) this.setCell(cell[0], cell[1], down);

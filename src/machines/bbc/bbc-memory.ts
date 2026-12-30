@@ -1,5 +1,5 @@
 /**
- * BBC Micro Model A / B / B+ and Master 128 memory map.
+ * BBC Micro Model A / B / B+ and Master 128 / Compact memory map.
  *
  *   0x0000-0x7FFF  32K RAM (Model A: 16K, the upper half a mirror of the lower
  *                  because the RAM array does not decode address line A14)
@@ -35,7 +35,7 @@
  *                  (IFJ) and 7 (IRR) are the machine's
  *
  * E follows the code and not the address, so it needs the drivers in the map: it
- * does nothing while Y is set.
+ * does nothing while Y is set. The Master Compact's map is the same.
  *
  * `readByte` and `writeByte` follow every bit but the B+'s shadow mode and the
  * Master's E, which depend on what code is running. That is the machine's to
@@ -46,7 +46,8 @@
 
 import type { IMachineMemory } from '@/machines/machine.ts';
 import {
-  BBC_BASIC_SOCKET, BBC_BOARD_SOCKETS, BBC_MASTER_FIRST_ROM, BBC_PLUS_BASIC_SOCKET, BBC_ROM_SIZE, type BbcBoard,
+  BBC_BASIC_SOCKET, BBC_BOARD_SOCKETS, BBC_COMPACT_FIRST_ROM, BBC_MASTER_FIRST_ROM, BBC_PLUS_BASIC_SOCKET, BBC_ROM_SIZE,
+  type BbcBoard,
 } from './models.ts';
 
 const RAM_SIZE = 0x8000;
@@ -93,8 +94,10 @@ export class BbcMemory implements IMachineMemory {
   /** The B+ board: `aux` is fitted, and a ROM answers to both numbers of its
    *  32K socket. */
   readonly plus: boolean;
-  /** The Master 128's board. */
+  /** The Master 128's board, or the Compact's. */
   readonly master: boolean;
+  /** The first ROM number a Master's own ROM fills, after its OS. */
+  readonly firstRom: number;
   /** The second 32K, as the 64K RAM chips of the B+ and the Master hold it above
    *  the main 32K: the paged RAM at 0x0000-0x2FFF (12K at 0x8000 to the B+'s
    *  CPU; the Master's 4K ANDY and then its 8K HAZEL), then the shadow RAM at the
@@ -123,7 +126,8 @@ export class BbcMemory implements IMachineMemory {
 
   constructor(board: BbcBoard = 'b') {
     this.plus = board === 'plus';
-    this.master = board === 'master';
+    this.master = board === 'master' || board === 'compact';
+    this.firstRom = board === 'compact' ? BBC_COMPACT_FIRST_ROM : BBC_MASTER_FIRST_ROM;
     this.basicSocket = this.plus ? BBC_PLUS_BASIC_SOCKET : BBC_BASIC_SOCKET;
     this.aux = new Uint8Array(board === 'b' ? 0 : RAM_SIZE);
     this.pagedRamEnd = this.master ? ANDY_END : PAGED_RAM_END;
@@ -247,13 +251,13 @@ export class BbcMemory implements IMachineMemory {
     return out;
   }
 
-  /** Load the system ROM: the 16K OS followed by 16K of BASIC or, on the Master,
-   *  by the other seven banks of its 128K ROM (numbers 9 to 15). */
+  /** Load the system ROM: the 16K OS followed by 16K of BASIC or, on a Master,
+   *  by the rest of its one ROM: banks 9 to 15, or the Compact's 13 to 15. */
   loadRom(data: Uint8Array): void {
     if (data.length >= BBC_ROM_SIZE) this.osRom.set(data.subarray(0, BBC_ROM_SIZE));
     if (this.master) {
-      for (let n = BBC_MASTER_FIRST_ROM; n < ROM_SOCKETS; n++) {
-        const at = (n - BBC_MASTER_FIRST_ROM + 1) * BBC_ROM_SIZE;
+      for (let n = this.firstRom; n < ROM_SOCKETS; n++) {
+        const at = (n - this.firstRom + 1) * BBC_ROM_SIZE;
         if (data.length >= at + BBC_ROM_SIZE) this.loadSidewaysRom(n, data.subarray(at, at + BBC_ROM_SIZE));
       }
       return;

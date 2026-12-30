@@ -1,7 +1,7 @@
 import type { SidewaysRomSlot } from '@/machines/machine.ts';
 import { AcornRomService } from '@/machines/shared/acorn/rom-service.ts';
 import type { BbcMachine } from '../bbc-machine.ts';
-import { BBC_BOARD_SOCKETS, BBC_MASTER_FIRST_ROM, BBC_MASTER_ROMS, BBC_ROM_SIZE } from '../models.ts';
+import { BBC_BOARD_SOCKETS, BBC_COMPACT_ROMS, BBC_MASTER_ROMS, BBC_ROM_SIZE } from '../models.ts';
 
 const SOCKETS = 16;
 /** The ROM numbers a B+ user can put a ROM in: its five sockets are 2-11. BASIC
@@ -43,16 +43,22 @@ export class BbcRomService extends AcornRomService<BbcMachine> {
   }
 
   /** The Master's banks: its own ROMs, the spare socket (8), the sideways RAM
-   *  and the two cartridge slots (0 to 3). */
+   *  and the two cartridge slots (0 to 3). The Compact has three free sockets, 2,
+   *  3 and 8, and brings 0 and 1 out to its expansion connector. */
   private masterSlots(): SidewaysRomSlot[] {
     const slot = (index: number, title: string, label: string): SidewaysRomSlot =>
       ({ index, title, label, size: label ? BBC_ROM_SIZE : 0, overridden: false });
-    return [
-      ...BBC_MASTER_ROMS.map((name, n) => slot(BBC_MASTER_FIRST_ROM + n, `${name} (bank ${BBC_MASTER_FIRST_ROM + n})`, name)),
-      slot(8, 'ROM socket 8', ''),
-      ...[7, 6, 5, 4].map(n => slot(n, `Sideways RAM ${n}`, 'RAM')),
-      ...[0, 1, 2, 3].map(n => slot(n, `Cartridge bank ${n}`, '')),
-    ];
+    const { compact, memory: { firstRom } } = this.machine;
+    const own = (compact ? BBC_COMPACT_ROMS : BBC_MASTER_ROMS)
+      .map((name, n) => slot(firstRom + n, `${name} (bank ${firstRom + n})`, name));
+    const ram = [7, 6, 5, 4].map(n => slot(n, `Sideways RAM ${n}`, 'RAM'));
+    if (compact) {
+      return [
+        ...own, ...ram, ...[2, 3, 8].map(n => slot(n, `ROM socket ${n}`, '')),
+        ...[0, 1].map(n => slot(n, `Expansion ROM ${n}`, '')),
+      ];
+    }
+    return [...own, slot(8, 'ROM socket 8', ''), ...ram, ...[0, 1, 2, 3].map(n => slot(n, `Cartridge bank ${n}`, ''))];
   }
 
   installSidewaysRom(index: number, data: Uint8Array): void {

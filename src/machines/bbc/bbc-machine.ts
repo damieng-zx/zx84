@@ -17,6 +17,7 @@ import { M6502 } from '@/cores/m6502.ts';
 import { M6522 } from '@/cores/m6522.ts';
 import { M65C02 } from '@/cores/m65c02.ts';
 import { Crtc6845 } from '@/cores/crtc-6845.ts';
+import { I2cEeprom } from '@/cores/i2c-eeprom.ts';
 import { Sn76489, type Sn76489AntialiasMode, type Sn76489StereoMode } from '@/cores/sn76489.ts';
 import { Mc6850 } from '@/cores/mc6850.ts';
 import {
@@ -41,15 +42,16 @@ import {
   type BbcBitmapOcrInput,
 } from '@/ocr/bbc.ts';
 import {
-  BBC_MASTER_FIRST_ROM, BBC_MASTER_SWR, BBC_PLUS_128_SWR, bbcBoard, bbcRamSize, isBbcMaster,
+  BBC_MASTER_SWR, BBC_PLUS_128_SWR, bbcBoard, bbcRamSize, isBbcCompact, isBbcMaster,
   type BbcBoard, type BbcModel, type BbcPlusRam, type BbcDiskSystem,
 } from './models.ts';
 import { ACCCON_IRR, BbcMemory } from './bbc-memory.ts';
 import { BbcKeyboard } from './bbc-keyboard.ts';
-import { BBC_KEY_MATRIX } from './bbc-keyboard-matrix.ts';
+import { BBC_CHAR_KEYS, BBC_COMPACT_CHAR_KEYS, BBC_KEY_MATRIX } from './bbc-keyboard-matrix.ts';
 import { BbcVideo, bitmapMode, wrapSubtract } from './bbc-video.ts';
 import { BbcDfs1770 } from './peripherals/wd1770-dfs.ts';
 import { BbcAcornDfs } from './peripherals/acorn-8271-dfs.ts';
+import { compactConfiguration, EEPROM_WRITE_CYCLES } from './peripherals/compact-eeprom.ts';
 import { MasterClock } from './peripherals/master-clock.ts';
 import { BbcMasterDisc } from './peripherals/master-disc.ts';
 import { Upd7002 } from './peripherals/upd7002.ts';
@@ -76,6 +78,8 @@ const SERIAL_BAUD = [19200, 1200, 4800, 150, 9600, 300, 2400, 75] as const;
  *  have it at the start of the OS ROM. */
 const MASTER_FONT_BANK = 15;
 const MASTER_FONT = 0x3900;
+/** The Compact's joystick switches, from User VIA PB0 up. */
+const COMPACT_STICK: readonly string[] = ['fire', 'left', 'down', 'up', 'right'];
 /** Frames between checks for a changed configuration (2 s). */
 const CONFIGURATION_CHECK_FRAMES = 100;
 /** Longest a stored clock is wound on, in seconds: ten years. */
@@ -116,6 +120,8 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   /** The Model B has the User VIA and the analogue port; the Model A leaves
    *  them unfitted, so those addresses float. */
   readonly hasUserPort: boolean;
+  /** The Compact has the first without the second, and no cassette. */
+  readonly compact: boolean;
   readonly keyboard: BbcKeyboard;
   readonly sysVia = new M6522();
   readonly userVia = new M6522();
@@ -124,11 +130,15 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   /** The 1770 interface: the Models A, B and B+'s, or the Master's own. */
   readonly fdc1770: BbcDfs1770 | BbcMasterDisc;
   readonly acorn8271 = new BbcAcornDfs(() => this.cpu.nmi());
-  /** The Master's clock chip and its configuration RAM; null on the others. */
+  /** The Master 128's clock chip and its configuration RAM; null on the others. */
   readonly clock: MasterClock | null;
+  /** The Master Compact's configuration EEPROM; null on the others. */
+  readonly eeprom: I2cEeprom | null;
   /** The analogue port's uPD7002 ADC (&FEC0-&FEDF; &FE18 on the Master); end of
    *  conversion is System VIA CB1. */
   readonly adc = new Upd7002();
+  /** The Compact's joystick, as User VIA port B sees it. */
+  private stickPins = 0xFF;
   /** Joystick fire buttons, System VIA PB4 (joystick 1) and PB5 (joystick 2). */
   private readonly fire = [false, false];
   /** The 6850 ACIA behind the serial ULA, serving the cassette port (nothing is
@@ -184,15 +194,16 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     const { master } = this.memory;
     const onDisc = (asserted: boolean): void => { if (asserted) this.cpu.nmi(); };
     this.fdc1770 = master ? new BbcMasterDisc(onDisc) : new BbcDfs1770(onDisc);
-    this.clock = master ? new MasterClock() : null;
-    this.keyboard = new BbcKeyboard(master);
-    if (master) {
-      this.memory.setRamBanks(BBC_MASTER_SWR);
-      this.setClockToHostTime();
-    }
+    this.compact = isBbcCompact(model);
+    this.clock = master && !this.compact ? new MasterClock() : null;
+    this.eeprom = this.compact ? new I2cEeprom(() => this.cpu.tStates, EEPROM_WRITE_CYCLES) : null;
+    this.eeprom?.data.set(compactConfiguration());
+    this.keyboard = new BbcKeyboard(master, this.compact ? BBC_COMPACT_CHAR_KEYS : BBC_CHAR_KEYS);
+    if (master) this.memory.setRamBanks(BBC_MASTER_SWR);
+    if (this.clock) this.setClockToHostTime();
     // IC88 on the Model B; the B+'s IC68, the highest socket the user has; part
-    // of the Master's one ROM.
-    this.discSocket = master ? BBC_MASTER_FIRST_ROM : this.memory.plus ? 11 : 13;
+    // of a Master's one ROM.
+    this.discSocket = master ? this.memory.firstRom : this.memory.plus ? 11 : 13;
     this.hasUserPort = model !== 'bbc-a';
     this.memory.mirror16k = bbcRamSize(model) === 0x4000;
     this.cpu.read = (addr) => {
@@ -316,6 +327,21 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     return true;
   }
 
+  /** The Compact's joystick is switches on the User VIA's port B, which are low
+   *  while they are held: fire, left, down, up and right on PB0 to PB4. */
+  override joystickPress(dir: string, pressed: boolean, player: number): void {
+    if (!this.compact) { super.joystickPress(dir, pressed, player); return; }
+    const bit = COMPACT_STICK.indexOf(dir);
+    if (player !== 0 || bit < 0) return;
+    if (pressed) this.stickPins &= ~(1 << bit); else this.stickPins |= 1 << bit;
+    this.userVia.portBInput = this.stickPins;
+  }
+
+  override releaseJoysticks(): void {
+    if (!this.compact) { super.releaseJoysticks(); return; }
+    this.userVia.portBInput = this.stickPins = 0xFF;
+  }
+
   /** A joystick's fire button: System VIA PB4 (joystick 1) or PB5 (joystick 2). */
   protected setFire(player: number, pressed: boolean): void {
     this.fire[player] = pressed;
@@ -342,7 +368,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   /** The disc in drive 0 says which of the Master's filing systems it needs, and
    *  its user would hold that one's key with BREAK. */
   protected override bootFilingSystemKey(): readonly [number, number] | null {
-    if (!this.memory.master) return null;
+    if (!this.memory.master || this.compact) return null;
     const image = this.fdc1770.getDiskImage(0);
     const fs = image ? acornFilingSystem(image) : null;
     return fs === 'adfs' ? ADFS_KEY : fs === 'dfs' ? DFS_KEY : null;
@@ -352,6 +378,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.resetShared();
     this.memory.reset();
     this.clock?.reset();
+    this.eeprom?.reset();
     this.crtc.reset();
     this.video.reset();
     this.fdc1770.reset();
@@ -360,6 +387,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.userVia.reset();
     // Nothing is attached to CA1 (the printer acknowledge): it is pulled high.
     this.userVia.setCA1(true);
+    this.userVia.portBInput = this.stickPins;
     this.busExtra = 0;
     // Park the active-low handshake lines high so their active edge is a
     // genuine transition (VSYNC on CA1, ADC EOC on CB1).
@@ -545,6 +573,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     if (!this.openFrame(BBC_TSTATES_PER_FRAME)) {
       this.activity.psgWrites = 0;
       this.syncClock();
+      this.checkConfiguration();
       this.crtc.beginFrame();
       this.fLine = 0;
       this.frameVideo = this.chosenVideo();
@@ -686,10 +715,10 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     });
   }
 
-  // ── The Master's battery ───────────────────────────────────────────────
+  // ── The Masters' configuration ─────────────────────────────────────────
   //
-  // The clock chip's RAM holds what `*CONFIGURE` sets, and the host keeps it.
-  // The time is kept as the host's own local time with whatever the user has set
+  // The 128's clock chip has RAM on its battery and the Compact has an EEPROM.
+  // Either holds what `*CONFIGURE` sets, and the host keeps it. The time is kept as the host's own local time with whatever the user has set
   // it apart by, so summer time comes and goes with the host's.
 
   /** Injectable for tests: the host's local time, in milliseconds. */
@@ -700,40 +729,54 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   private savedConfiguration: Uint8Array | null = null;
   private configurationFrames = 0;
 
+  /** What the machine remembers while it is off; null for one that does not. */
+  private get configuration(): Uint8Array | null {
+    return this.clock?.ram ?? this.eeprom?.data ?? null;
+  }
+
   private get batteryKey(): string { return `${this.model}-cmos`; }
 
   async restorePersisted(): Promise<void> {
-    const { clock, host } = this;
-    if (!clock || !host?.restoreMedia) return;
+    const { clock, configuration, host } = this;
+    if (!configuration || !host?.restoreMedia) return;
     try {
       const saved = await host.restoreMedia(this.batteryKey);
       if (saved) {
         const r = new StateReader(saved.data);
-        this.lastHostTime = r.f64();
-        clock.chip.loadState(r);
-        this.syncClock();
+        if (clock) {
+          this.lastHostTime = r.f64();
+          clock.chip.loadState(r);
+          this.syncClock();
+        } else {
+          r.rawInto(configuration);
+        }
       }
     } catch { /* unreadable storage: as it left the factory */ }
-    this.savedConfiguration = clock.ram.slice();
+    this.savedConfiguration = configuration.slice();
   }
 
-  /** Hand the clock and the configuration to the host, if the configuration has
+  /** Hand the configuration, and the clock, to the host, if the configuration has
    *  changed or `force` says to anyway. */
   private keepConfiguration(force: boolean): void {
-    const { clock, host, savedConfiguration: saved } = this;
-    if (!clock || !host || !saved) return;
-    if (!force && clock.ram.every((byte, n) => byte === saved[n])) return;
+    const { clock, configuration, host, savedConfiguration: saved } = this;
+    if (!configuration || !host || !saved) return;
+    if (!force && configuration.every((byte, n) => byte === saved[n])) return;
     const w = new StateWriter();
-    w.f64(this.lastHostTime);
-    clock.chip.saveState(w);
+    if (clock) {
+      w.f64(this.lastHostTime);
+      clock.chip.saveState(w);
+    } else {
+      w.raw(configuration);
+    }
     host.persistMedia(this.batteryKey, w.finish(), 'configuration');
-    this.savedConfiguration = clock.ram.slice();
+    this.savedConfiguration = configuration.slice();
   }
 
-  /** Put the Master's configuration back to what it was sold with. It takes
+  /** Put a Master's configuration back to what it was sold with. It takes
    *  effect at the next reset, as `*CONFIGURE` does. */
   restoreConfiguration(): void {
     this.clock?.restoreConfiguration();
+    this.eeprom?.data.set(compactConfiguration());
     this.keepConfiguration(true);
     this.setStatus('Configuration restored; it takes effect at the next reset');
   }
@@ -755,6 +798,11 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     const seconds = (now - this.lastHostTime) / 1000;
     this.lastHostTime = now;
     if (seconds > 0) this.clock.chip.advance(Math.min(seconds, CLOCK_CATCH_UP_LIMIT));
+  }
+
+  /** Once a frame: hand the host a configuration the program has changed. */
+  private checkConfiguration(): void {
+    if (this.savedConfiguration === null) return;
     if (++this.configurationFrames >= CONFIGURATION_CHECK_FRAMES) {
       this.configurationFrames = 0;
       this.keepConfiguration(false);
@@ -835,12 +883,12 @@ export class BbcMachine extends AcornMachineBase implements Machine {
         w.bool(this.memory.pagedRamOn); w.bool(this.memory.shadowOn);
       });
     }
-    const { clock } = this;
-    if (clock) {
+    if (this.memory.master) {
       w.section('MAST', () => {
         w.raw(this.memory.aux);
         w.bool(this.memory.pagedRamOn); w.u8(this.memory.acccon);
-        clock.saveState(w);
+        this.clock?.saveState(w);
+        this.eeprom?.saveState(w);
       });
     }
     w.section('CRTC', () => this.crtc.saveState(w));
@@ -918,15 +966,17 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       s.rawInto(this.memory.aux);
       this.memory.pagedRamOn = s.bool(); this.memory.setShadow(s.bool());
     }
-    if (this.clock) {
+    if (this.memory.master) {
       const s = r.section('MAST');
       s.rawInto(this.memory.aux);
       this.memory.pagedRamOn = s.bool(); this.memory.setAcccon(s.u8());
-      this.clock.loadState(s);
+      this.clock?.loadState(s);
+      this.eeprom?.loadState(s);
     }
     this.crtc.loadState(r.section('CRTC'));
     this.sysVia.loadState(r.section('SVIA'));
     this.userVia.loadState(r.section('UVIA'));
+    if (this.compact) this.userVia.portBInput = this.stickPins;   // as the host holds it
     this.psg.loadState(r.section('PSG '));
     this.acia.loadState(r.section('ACIA'));
     {
@@ -957,8 +1007,9 @@ function bbcIoLabel(addr: number, board: BbcBoard): string {
   if (addr < 0xFE00) return 'JIM';
   const o = addr & 0xFF;
   if (o < 0x08) return 'CRTC';
+  if (board === 'compact' && o < 0x20) return 'SHEILA';
   if (o < 0x10) return 'ACIA';
-  if (board === 'master') {
+  if (board === 'master' || board === 'compact') {
     if (o < 0x18) return 'SERULA';
     if (o < 0x20) return 'ADC';
     if (o < 0x24) return 'VIDULA';

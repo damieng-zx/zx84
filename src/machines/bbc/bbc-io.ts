@@ -31,12 +31,18 @@
  *   0xFE80-0xFEDF  nothing but Econet, when it is fitted
  * and has its clock chip on the System VIA (see peripherals/master-clock.ts).
  *
+ * The Master Compact is a Master 128 without the ACIA, the serial ULA, the ADC
+ * and the clock: those addresses float. In place of the last two it has an EEPROM
+ * on System VIA PB4 and PB5 (peripherals/compact-eeprom.ts) and a digital
+ * joystick on User VIA PB0-PB4.
+ *
  * The Model A does not fit the User VIA or the ADC: those windows float too.
  * The machine holds the CPU for an access to a 1 MHz device (see bus-timing.ts)
  * before it gets here.
  */
 
 import type { BbcMachine } from './bbc-machine.ts';
+import { EEPROM_SCL, EEPROM_SDA } from './peripherals/compact-eeprom.ts';
 
 /** The floppy window. The B+ decodes all of 0xFE80-0xFE9F for it, and of the
  *  address only A0-A2, so its eight registers repeat (Service Manual 5.5.1). */
@@ -166,6 +172,34 @@ export function writeMasterIo(m: BbcMachine, addr: number, val: number): void {
   }
 }
 
+/** What the Compact leaves out: the ACIA (its RS232 is an option), the serial ULA
+ *  that worked the cassette, and the ADC. */
+function compactUnfitted(a: number): boolean { return a >= 0xFE08 && a < 0xFE20; }
+
+export function readCompactIo(m: BbcMachine, addr: number): number {
+  return compactUnfitted(addr & 0xFFFF) ? 0xFF : readMasterIo(m, addr);
+}
+
+export function writeCompactIo(m: BbcMachine, addr: number, val: number): void {
+  const a = addr & 0xFFFF;
+  if (compactUnfitted(a)) return;
+  writeMasterIo(m, a, val);
+  // The I2C bus can be worked by the port's data or by its direction.
+  const reg = a & 0x0F;
+  if ((a & 0xFFE0) === 0xFE40 && (reg === 0 || reg === 2)) driveEeprom(m);
+}
+
+/** Put System VIA port B's two I2C lines on the bus, and the bus back on its
+ *  pins. A line the VIA is not driving is pulled up. */
+function driveEeprom(m: BbcMachine): void {
+  const { eeprom, sysVia } = m;
+  if (eeprom === null) return;
+  const low = ~sysVia.orb & sysVia.ddrb;
+  const sda = (low & EEPROM_SDA) === 0;
+  eeprom.setLines((low & EEPROM_SCL) === 0, sda);
+  sysVia.portBInput = sda && eeprom.sdaOut ? 0xFF : 0xFF & ~EEPROM_SDA;
+}
+
 export function writeBbcIo(m: BbcMachine, addr: number, val: number): void {
   const a = addr & 0xFFFF;
   const v = val & 0xFF;
@@ -226,7 +260,10 @@ export function writeBbcIo(m: BbcMachine, addr: number, val: number): void {
 
 /** Install the IO hooks and wire the VIA port callbacks. Idempotent. */
 export function wireBbcIo(m: BbcMachine): void {
-  if (m.memory.master) {
+  if (m.eeprom !== null) {
+    m.memory.ioRead = (addr) => readCompactIo(m, addr);
+    m.memory.ioWrite = (addr, val) => writeCompactIo(m, addr, val);
+  } else if (m.memory.master) {
     m.memory.ioRead = (addr) => readMasterIo(m, addr);
     m.memory.ioWrite = (addr, val) => writeMasterIo(m, addr, val);
   } else {
@@ -260,7 +297,7 @@ export function wireBbcIo(m: BbcMachine): void {
   m.adc.onEoc = (level) => m.sysVia.setCB1(level);
 
   // Nothing is attached to the printer port (User VIA port A) or the user port
-  // (port B), so their pins read high.
+  // (port B; the Compact's joystick is), so their pins read high.
   m.userVia.portAInput = 0xFF;
   m.userVia.portBInput = 0xFF;
 }
