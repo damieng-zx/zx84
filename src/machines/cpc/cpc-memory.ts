@@ -489,6 +489,8 @@ export class CpcMemory implements IMachineMemory {
     this.ramConfig = 0;
     this.ram64kBlock = 0;
     this.lowerRomEnabled = true;
+    // On for the Plus too: World of Sports selects a page and jumps to &C000
+    // without ever writing the ROM enable bits.
     this.upperRomEnabled = true;
     // ROM 0 (BASIC), which is cartridge page 1 on the Plus.
     this.selectedUpperRom = this.isPlus ? 1 : 0;

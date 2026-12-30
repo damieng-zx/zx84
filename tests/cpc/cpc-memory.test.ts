@@ -310,6 +310,17 @@ describe('CpcMemory Plus ROM-select (logical → physical mapping)', () => {
     expect(mem.readByte(0xC000)).toBe(0xFF);
   });
 
+  it('a Plus resets with the upper ROM on', () => {
+    // World of Sports selects a page and jumps to &C000 without ever writing
+    // the ROM enable bits.
+    const mem = new CpcMemory(createCpcConfig('gx4000'));
+    mem.loadCartridge([0x11, 0x22, 0x33].map(v => new Uint8Array(SLOT).fill(v)));
+    mem.setUpperRomEnabled(false);
+    mem.reset();
+    mem.selectUpperRom(0x82);
+    expect(mem.readByte(0xC000)).toBe(0x33);
+  });
+
   it('reset selects ROM 0, which is cartridge page 1', () => {
     // The ROM number latch powers on at 0 = BASIC = page 1 on a Plus.
     const mem = new CpcMemory(createCpcConfig('cpc464plus'));
