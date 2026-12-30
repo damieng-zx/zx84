@@ -4,7 +4,9 @@ A games console with a keyboard, sold in Europe by Philips and in the US by Magn
 
 <p align="center">
   <img src="../images/machines/philips-videopac.png" alt="The G7000 asking SELECT GAME"><br>
-  <img src="../images/machines/philips-videopac-keyboard.png" alt="The G7000 keyboard, printed on one flat sheet, behind it the cartridge slot">
+  <img src="../images/machines/philips-videopac-keyboard.png" alt="The G7000 keyboard, printed on one flat sheet, behind it the cartridge slot"><br>
+  <img src="../images/machines/philips-videopac-odyssey2-keyboard.png" alt="The Odyssey² keyboard in its silver case, with the Magnavox name and the red power button"><br>
+  <img src="../images/machines/philips-videopac-g7400-keyboard.png" alt="The G7400 keyboard, with an extra row of keys and the red power switch">
 </p>
 
 | | |
