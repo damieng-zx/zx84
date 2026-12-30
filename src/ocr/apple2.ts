@@ -11,6 +11,10 @@
  * The grid is always the full text area (so the overlay lines up with the
  * screen); rows not currently showing text — the top of a mixed-mode display —
  * come back blank and unmasked.
+ *
+ * The overlay gets the letters alone. `paper` says which cells are inverse (1,
+ * else 0), for the picture's own pixels: a background in the overlay would
+ * cover the tails of the letters in the row above.
  */
 
 import type { OcrResult } from './ocr.ts';
@@ -57,7 +61,7 @@ export interface Apple2OcrInput {
   readonly mouseText?: boolean;
   /** A Videx Videoterm's screen: `ram` is the card's RAM, read as 80 columns from `start`. */
   readonly videx?: { readonly start: number };
-  /** Colour the overlay draws text in (CSS); inverse-video cells swap it with black. */
+  /** Colour the overlay draws text in (CSS); inverse-video cells are black on it. */
   readonly ink?: string;
 }
 
@@ -72,7 +76,7 @@ function escape(ch: string): string {
   return ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch;
 }
 
-export function ocrApple2Text(input: Apple2OcrInput): OcrResult {
+export function ocrApple2Text(input: Apple2OcrInput): OcrResult & { paper: number[] } {
   const page = input.page2 ? 'page2' : 'page1';
   const cols = input.col80 || input.videx ? 80 : APPLE2_OCR_COLS;
   const mask: boolean[] = new Array(cols * APPLE2_OCR_ROWS).fill(false);
@@ -111,8 +115,10 @@ export function ocrApple2Text(input: Apple2OcrInput): OcrResult {
       const ch = decode(input.videx ? byte & 0x7F : byte);
       mask[row * cols + c] = true;
       text += ch;
-      html += isInverse(byte, input)
-        ? `<span style="color:#000;background:${ink}">${escape(ch)}</span>`
+      const inverse = isInverse(byte, input);
+      paper[row * cols + c] = inverse ? 1 : 0;
+      html += inverse
+        ? `<span style="color:#000">${escape(ch)}</span>`
         : `<span>${escape(ch)}</span>`;
     }
     textLines.push(text);

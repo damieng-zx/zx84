@@ -1031,13 +1031,39 @@ describe('apple2-plus OCR', () => {
     expect(r.mask[20 * 40]).toBe(true);
   });
 
-  it('draws inverse-video cells as swapped colours and normal ones in the ink colour', () => {
+  it('draws inverse-video letters in black and normal ones in the ink colour', () => {
     const ram = new Uint8Array(0x10000);
     ram[0x400] = 0x01;                 // inverse 'A'
     ram[0x401] = 0xC1;                 // normal 'A'
     const r = ocrApple2Text({ ram, page2: false, textRows: { first: 0, last: 23 }, ink: '#33ff66' });
     expect(r.html).toContain('<div style="color:#33ff66">');
-    expect(r.html).toContain('<span style="color:#000;background:#33ff66">A</span><span>A</span>');
+    expect(r.html).toContain('<span style="color:#000">A</span><span>A</span>');
+    expect(r.html).not.toContain('background');
+  });
+
+  it('paints the white behind inverse letters into the picture', () => {
+    const m = new Apple2Machine('apple2-plus', null);
+    try {
+      m.memory.ram.fill(0xA0, 0x400, 0x800);
+      m.memory.ram[0x400] = 0x01;                 // inverse 'A'
+      m.memory.ram[0x401] = 0xC1;                 // normal 'A'
+      m.memory.readByte(0xC051);                  // text
+      m.services.probe.transcribe.run();
+      const { x, y } = m.textField;
+      const px = new Uint32Array(m.pixels.buffer);
+      const cell = (col: number): Set<number> => {
+        const seen = new Set<number>();
+        for (let line = 0; line < 8; line++) {
+          const at = (y + line) * m.frameWidth + x + col * 14;
+          for (const p of px.subarray(at, at + 14)) seen.add(p);
+        }
+        return seen;
+      };
+      expect(cell(0)).toEqual(new Set([0xFFFFFFFF]));
+      expect(cell(1)).toEqual(new Set([0xFF000000]));
+    } finally {
+      m.destroy();
+    }
   });
 
   it('offers the TEXT overlay and places it over the screen it describes', () => {

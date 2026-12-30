@@ -469,7 +469,7 @@ export class OricMachine extends M6502MachineBase implements Machine {
     return ocrOricText(this.memory.ram).text;
   }
 
-  ocrScreenStyled(): OcrResult {
+  ocrScreenStyled(): OcrResult & { paper: number[] } {
     return ocrOricText(this.memory.ram);
   }
 
@@ -477,7 +477,7 @@ export class OricMachine extends M6502MachineBase implements Machine {
     return OricUla.activeRect;
   }
 
-  blankCells(mask: boolean[]): void { this.ula.blankCells(mask); }
+  blankCells(mask: readonly boolean[], paper: readonly number[]): void { this.ula.blankCells(mask, paper); }
 
   ramExportBytes(): { data: Uint8Array; filename: string } {
     return { data: this.memory.ram.slice(), filename: 'oric-ram.bin' };

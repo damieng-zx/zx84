@@ -573,6 +573,34 @@ describe('oric OCR', () => {
       m.destroy();
     }
   });
+
+  it('gives the overlay letters alone and paints their paper into the picture', () => {
+    const m = new OricMachine('atmos', null);
+    try {
+      const { ram } = m.memory;
+      ram.fill(0x20, ORIC_TEXT_SCREEN, ORIC_TEXT_SCREEN + ORIC_TEXT_COLS * 28);
+      ram.fill(0x3F, 0xB400, 0xB800);             // every glyph solid
+      // Q; an inverse q; paper blue; a yellow ink; g; an inverse space.
+      ram.set([0x51, 0xF1, 0x14, 0x03, 0x67, 0xA0], ORIC_TEXT_SCREEN);
+      m.ula.renderLine(0);
+      const px = m.ula.pixels;
+      const { x, y } = m.textField;
+      const cell = (col: number) => px[y * ORIC_SCREEN_WIDTH + x + col * 6];
+      const [, , blue, , yellow, space] = [0, 1, 2, 3, 4, 5].map(cell);
+      const white = cell(0);
+      const { html } = m.services.probe.transcribe.run();
+      expect(html).not.toContain('background');
+      expect(html).toContain('<span style="color:#ffffff">Q</span><span style="color:#000000">q</span>');
+      expect(html).toContain('<span style="color:#ffff00">g</span>');
+      expect(new Set([white, blue, yellow]).size).toBe(3);
+      expect(cell(0)).toBe(0xFF000000);           // Q's black paper
+      expect(cell(1)).toBe(white);                // the inverse q's
+      expect(cell(4)).toBe(blue);                 // g's
+      expect(cell(5)).toBe(space);                // no letter: left as drawn
+    } finally {
+      m.destroy();
+    }
+  });
 });
 
 describe.runIf(hasRom('oric-basic11b.rom'))('oric Atmos boot', () => {

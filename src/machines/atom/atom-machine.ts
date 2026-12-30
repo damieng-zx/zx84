@@ -428,9 +428,14 @@ export class AtomMachine extends M6502MachineBase implements Machine {
     return lines.join('\n');
   }
 
-  ocrScreenStyled(): OcrResult {
-    return ocrAtomText(this.memory.textScreen);
+  ocrScreenStyled(): OcrResult & { paper: number[] } {
+    const c = this.textInk;
+    const rgb = ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+    return ocrAtomText(this.memory.textScreen, `#${rgb.toString(16).padStart(6, '0')}`);
   }
+
+  /** The 6847's text colour: green, or orange with its CSS pin high. */
+  private get textInk(): number { return this.vdg.palette[this.vdg.css ? 15 : 13]; }
 
   get textField(): { x: number; y: number; width: number; height: number } {
     return {
@@ -439,7 +444,9 @@ export class AtomMachine extends M6502MachineBase implements Machine {
     };
   }
 
-  blankCells(mask: boolean[]): void { this.video.blankCells(mask); }
+  blankCells(mask: readonly boolean[], paper: readonly number[]): void {
+    this.video.blankCells(mask, paper, this.textInk);
+  }
 
   ramExportBytes(): { data: Uint8Array; filename: string } {
     return { data: this.memory.ram.slice(0, 0xA000), filename: 'atom-ram.bin' };
