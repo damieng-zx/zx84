@@ -518,7 +518,7 @@ export class Apple3Machine extends M6502MachineBase implements Machine {
     ioLabel: apple3IoLabel,
   });
 
-  ocrScreenStyled(): OcrResult {
+  ocrScreenStyled(): OcrResult & { paper: number[] } {
     const { video, memory: { ram, system } } = this;
     const css = (c: number): string => `#${(((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF)).toString(16).padStart(6, '0')}`;
     const page = system + (video.page2 ? 0x800 : 0x400);
@@ -530,8 +530,9 @@ export class Apple3Machine extends M6502MachineBase implements Machine {
       code: (row, col) => (video.columns === 80
         ? ram[system + (col & 1 ? 0x800 : 0x400) + textRowOffset(row) + (col >> 1)]
         : ram[page + textRowOffset(row) + col]),
-      ink: (row, col) => css(video.palette[attr(row, col) >> 4]),
-      paper: (row, col) => css(video.palette[attr(row, col) & 0x0F]),
+      ink: (row, col) => attr(row, col) >> 4,
+      paper: (row, col) => attr(row, col) & 0x0F,
+      css: (color) => css(video.palette[color]),
     });
   }
 
@@ -541,16 +542,17 @@ export class Apple3Machine extends M6502MachineBase implements Machine {
 
   readonly textField = { x: APPLE3_BORDER_LEFT, y: APPLE3_BORDER_TOP, width: APPLE3_ACTIVE_WIDTH, height: APPLE3_ACTIVE_HEIGHT };
 
-  /** Black out the cells the text overlay draws. */
-  blankCells(mask: readonly boolean[], cols: number, rows: number): void {
+  /** Paint out the cells the text overlay draws, each in its `paper`. */
+  blankCells(mask: readonly boolean[], paper: readonly number[], cols: number, rows: number): void {
     const px = new Uint32Array(this.video.pixels.buffer);
     const width = APPLE3_ACTIVE_WIDTH / cols;
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         if (!mask[row * cols + col]) continue;
+        const color = this.video.palette[paper[row * cols + col]];
         for (let y = 0; y < 8; y++) {
           const at = (APPLE3_BORDER_TOP + row * 8 + y) * APPLE3_SCREEN_WIDTH + APPLE3_BORDER_LEFT + col * width;
-          px.fill(0xFF000000, at, at + width);
+          px.fill(color, at, at + width);
         }
       }
     }

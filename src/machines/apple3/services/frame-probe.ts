@@ -16,7 +16,7 @@ class Apple3TranscribeDriver implements TranscribeDriver {
     const { m } = this;
     const result = m.ocrScreenStyled();
     if (result.mask.some(Boolean)) {
-      m.blankCells(result.mask, result.cols, result.rows);
+      m.blankCells(result.mask, result.paper, result.cols, result.rows);
       m.display?.updateTexture(m.pixels);
     }
     return { text: result.text, html: result.html, grid: result.grid, field: m.textField };

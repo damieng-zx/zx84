@@ -135,6 +135,24 @@ describe('Apple III text modes', () => {
     m.memory.writeByte(0xC057, 0);
     expect(m.ocrScreenForMcp()).toBe('');
   });
+
+  it('puts cell colours in the picture, not in the text overlay, where they would cover the tails of the row above', () => {
+    const m = new Apple3Machine('apple3', null);
+    m.memory.writeByte(0xC051, 0);               // 40 columns in colour
+    const { ram, system } = m.memory;
+    ram[system + 0x400] = 0xF1;                  // a normal q, ink 13 on paper 2
+    ram[system + 0x800] = 0xD2;
+    ram[system + 0x401] = 0x51;                  // an inverse Q, so ink 2 on paper 13
+    ram[system + 0x801] = 0xD2;
+    const { html } = m.services.probe.transcribe.run();
+    // Colour 13 is yellow and colour 2 dark blue.
+    expect(html).toContain('<span style="color:#ffff00">q</span><span style="color:#000099">Q</span>');
+    expect(html).not.toContain('background');
+    const px = new Uint32Array(m.pixels.buffer);
+    const at = 24 * 688 + 64;
+    expect([px[at], px[at + 7 * 688 + 13], px[at + 14], px[at + 7 * 688 + 27]])
+      .toEqual([0xFF990000, 0xFF990000, 0xFF00FFFF, 0xFF00FFFF]);
+  });
 });
 
 describe('Apple III joysticks', () => {
