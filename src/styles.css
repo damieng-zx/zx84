@@ -313,7 +313,9 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   );
 }
 
-/* Pane containers — white bg, black text, 128K menu style */
+/* Pane containers — white bg, black text, 128K menu style. Every pane casts the
+   shadow, docked or floating, whatever it does with its own face: !important
+   keeps a pane's own rules (by id, so more specific) from dropping it. */
 .pane {
   background: #fff;
   color: #000;
@@ -321,7 +323,7 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   border-left: 2px solid #000;
   border-right: 2px solid #000;
   border-bottom: 2px solid #000;
-  box-shadow: 0 5px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 5px 6px rgba(0, 0, 0, 0.35) !important;
 }
 
 .pane > .section-label {
@@ -351,7 +353,7 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   min-width: 260px;
   max-width: 100vw;
   min-height: 120px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55) !important;
 }
 /* Hand the whole of a floating pane's height down to its content, so the face
    inside can use what the resize corner gives it. */
@@ -457,11 +459,10 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
   flex-direction: row;
   align-items: center;
 }
-/* All face: no border, no shadow and no white around it, docked or floating. */
+/* All face: no border and no white around it, docked or floating. */
 #analyzer-panel {
   background: transparent;
   border: 0;
-  box-shadow: none;
   overflow: hidden;
 }
 #analyzer-panel > .section-label { margin-bottom: 0; }
@@ -549,7 +550,6 @@ body:not(.sinclair-mode):not(.cpc-mode) .section-label::after {
 #notes-panel {
   background: transparent;
   border: 0;
-  box-shadow: none;
   overflow: hidden;
 }
 #notes-panel > .section-label { margin-bottom: 0; }
