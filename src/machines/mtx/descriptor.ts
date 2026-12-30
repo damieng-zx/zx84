@@ -45,7 +45,7 @@ const MTX_UI: MachineUiCapabilities = {
   zipPolicy: 'media',
   persistMedia: false,
   bootDisk: true,
-  library: false,
+  library: true,
   memoryRegions: [
     { value: 'rom-os', label: 'OS ROM' },
     { value: 'rom-basic', label: 'BASIC ROM' },

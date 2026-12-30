@@ -38,6 +38,7 @@ import { MtxFdx } from './peripherals/fdx.ts';
 import {
   Mtx80ColumnCard, MTX_80_COLUMN_HEIGHT, MTX_80_COLUMN_WIDTH,
 } from './peripherals/fdx-80-column.ts';
+import { MtxAutoLoad } from './auto-load.ts';
 import { installMtxMemoryHooks, wireMtxPortIO } from './mtx-io.ts';
 import { mtxDescriptor } from './descriptor.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
@@ -85,6 +86,17 @@ export class MtxMachine extends Z80MachineBase implements Machine {
   readonly cassette = new MtxCassette();
   /** What the ROM tape routine was asked to SAVE since the last reset. */
   readonly tapeRecorder = new MtxTapeRecorder();
+  /** Types LOAD (and RUN) for a cassette the shell asked to start. */
+  readonly autoLoad = new MtxAutoLoad({
+    key: (char, down) => {
+      const enter = char === '\n';
+      this.keyboard.handleEvent({
+        code: enter ? 'Enter' : '', key: enter ? 'Enter' : char, shift: false, ctrl: false, alt: false,
+      }, down);
+    },
+    screen: () => this.ocrScreenForMcp(),
+    tapeReads: () => this.cassette.reads,
+  });
   readonly activity = { kbdReads: 0, psgWrites: 0, casReads: 0, fdcAccesses: 0 };
   cpmSystemEnabled = false;
   /** FDX floppy subsystem fitted (drives B:/C: + FDX Disk BASIC ROM). */
@@ -134,6 +146,11 @@ export class MtxMachine extends Z80MachineBase implements Machine {
   }
 
   attachHost(host: MachineHost): void { this.host = host; }
+
+  /** The shell has reset the machine and wants its mounted cassette started. */
+  armBootTrap(): void {
+    if (this.cassette.loaded) this.autoLoad.start();
+  }
 
   loadROM(data: Uint8Array): void {
     this.memory.loadRom(data);
@@ -269,6 +286,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
+    this.autoLoad.cancel();
     this.cpu.powerOn();
     this.memory.reset();
     this.vdp.reset();
@@ -479,6 +497,8 @@ export class MtxMachine extends Z80MachineBase implements Machine {
 
     if (this.column80.enabled) this.column80.renderFrame();
     this.fdx.tickFrame();
+    this.keyboard.tickFrame();
+    this.autoLoad.tick();
     this.needsDisplay = true;
   }
 
@@ -558,6 +578,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
       throw new Error(`This snapshot was saved with ${saved[4]} drive${saved[4] === 1 ? '' : 's'} fitted and this MTX has ${live[4]}; change it in the Drives pane and load it again`);
     }
 
+    this.autoLoad.cancel();
     this.cpu.loadState(r.section('CPU '));
     {
       const s = r.section('MACH');

@@ -157,6 +157,8 @@ const CONTRIBUTIONS = {
     Peripherals: () => import('@/machines/mtx/ui/add-ons.tsx').then(m => m.mtxAddOnUi),
     Keyboard: lazy(() =>
       import('@/machines/mtx/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/mtx/ui/LibraryBrowser.tsx').then(m => ({ default: m.MtxLibraryBrowser }))),
   },
   lynx: {
     Keyboard: lazy(() =>
