@@ -11,6 +11,7 @@ import { Plus4Machine } from '@/machines/plus4/plus4-machine.ts';
 import { Coco3Machine } from '@/machines/coco/coco3-machine.ts';
 import { SamCoupeMachine } from '@/machines/sam-coupe/sam-coupe.ts';
 import { AtomMachine } from '@/machines/atom/atom-machine.ts';
+import { Ti99Machine } from '@/machines/ti99/ti99-machine.ts';
 import type { MachineHost, SettingsView } from '@/machines/machine.ts';
 
 type Settings = Record<string, unknown>;
@@ -109,5 +110,39 @@ describe('Atom RAM', () => {
     b.applySettings(viewOf({ ...settings, volume: 10 }));
 
     expect(b.memory.ramKb).toBe(kb);
+  });
+});
+
+describe('TI-99/4A 32K expansion', () => {
+  it('stays fitted, with its RAM, after a snapshot that had it', async () => {
+    const a = new Ti99Machine('ti99-4a', null);
+    a.applySettings(viewOf({ 'ti99-32k': true }));
+    a.memory.writeByte(0xA123, 0x5A);
+
+    const settings: Settings = { 'ti99-32k': false };
+    const b = new Ti99Machine('ti99-4a', null);
+    b.applySettings(viewOf(settings));
+    b.attachHost(hostFor(b, settings));
+    expect(await b.services.snapshots!.restoreSync!(a.services.snapshots!.saveSync!()!)).toBe(true);
+    b.applySettings(viewOf({ ...settings, volume: 10 }));
+
+    expect(settings['ti99-32k']).toBe(true);
+    expect(b.memory.readByte(0xA123)).toBe(0x5A);
+  });
+});
+
+describe('TI-99/4A speech synthesizer', () => {
+  it('stays fitted after a snapshot that had it', async () => {
+    const a = new Ti99Machine('ti99-4a', null);
+    a.applySettings(viewOf({ 'ti99-speech': true }));
+
+    const settings: Settings = { 'ti99-speech': false };
+    const b = new Ti99Machine('ti99-4a', null);
+    b.applySettings(viewOf(settings));
+    b.attachHost(hostFor(b, settings));
+    expect(await b.services.snapshots!.restoreSync!(a.services.snapshots!.saveSync!()!)).toBe(true);
+    b.applySettings(viewOf({ ...settings, volume: 10 }));
+
+    expect([settings['ti99-speech'], b.speech.fitted]).toEqual([true, true]);
   });
 });

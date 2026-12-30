@@ -13,7 +13,7 @@ depcheck`, zero exceptions).
 
 - `src/cores/` — **commodity silicon only**: chips that shipped in more than one
   machine (Z80, AY-3-891x, TMS9918A, CRTC 6845, uPD765A, WD179x/1772/1793, Z80
-  CTC, i8255, MOS 6502, 6522 VIA, Intel 8271, SAA5050). Pure — imports only other cores, `src/media/` *types*, `src/utils/`.
+  CTC, i8255, MOS 6502, 6522 VIA, Intel 8271, SAA5050, TMS9900, TMS9901, TMS5200). Pure — imports only other cores, `src/media/` *types*, `src/utils/`.
   Custom silicon that only ever existed in one machine (the Spectrum's Ferranti
   ULA, the CPC's Amstrad gate array, the microdrive) is **not** here — it lives
   in that machine's folder.
@@ -32,7 +32,8 @@ depcheck`, zero exceptions).
   `MachineDescriptor` + `MachineUiCapabilities`, `MachineHost`, `MachineEntry`.
 - `src/machines/base-machine.ts` — shared driver loop (frame pacing, turbo pump,
   audio back-pressure, lifecycle, debug-field storage). Untouched by machines.
-- `src/machines/shared/z80-machine-base.ts` / `m6502-machine-base.ts` — the
+- `src/machines/shared/z80-machine-base.ts` / `m6502-machine-base.ts` /
+  `tms9900-machine-base.ts` — the
   CPU-family bases every machine extends. They answer the CPU-facing debug seams
   (`cpuCycles`/`stackPointer`/`cpuPc`/`interruptedPc`, the 6502's deferred access
   stamps) from the machine's `cpu`, so a machine supplies only its frame loop,
@@ -86,7 +87,8 @@ depcheck`, zero exceptions).
   debug substrate in `src/debug/<family>/`
   (`z80/`: `disasm.ts` disassembler + `service.ts` `Z80DebugService`/`z80Cpu()`,
   step-over/out logic, register surface — shared by every Z80 machine;
-  `m6502/`: the same for the 6502 — used by the BBC Micro). A
+  `m6502/`: the same for the 6502 — used by the BBC Micro;
+  `tms9900/`: the same for the TMS9900 — used by the TI-99/4A). A
   machine may import its *family* module — that's substrate, not another
   machine. Imports only cores, utils, and machine SPI *types*. These tools take
   `Uint8Array`, not `ByteReader`.

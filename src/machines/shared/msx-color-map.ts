@@ -1,6 +1,7 @@
 /**
  * The Display pane's choice of colours for the machines that share the
- * `msx-color-map` setting: the MSX and the MTX, which have the same video chip.
+ * `msx-color-map` setting: the MSX, the MTX and the TI-99/4A, which have the
+ * same video chip.
  * The colours are `MSX_PALETTES`, in `cores/tms9918a.ts`.
  */
 

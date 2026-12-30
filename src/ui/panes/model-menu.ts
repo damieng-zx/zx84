@@ -116,6 +116,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   nc100: 'NC100 Notepad',
   nc150: 'NC150 Notepad',
   nc200: 'NC200 Notebook',
+  'ti99-4a': 'TI-99/4A',
 };
 
 /**
@@ -176,13 +177,14 @@ export const MODEL_LOCALES: Partial<Record<MachineModel, MachineLocale[]>> = {
   ts2068: ['uk', 'us'],
   plus4: ['uk', 'us'],
   c16: ['uk', 'us'],
+  'ti99-4a': ['uk', 'us'],
 };
 
 /** Models whose locale variants are TV standards rather than languages. */
 const TV_STANDARD_MODELS: ReadonlySet<MachineModel> = new Set<MachineModel>([
   'atari400', 'atari800', 'atari600xl', 'atari800xl', 'atari1200xl',
   'atari65xe', 'atari130xe', 'atari800xe', 'c64', 'vic20', 'c128', 'ts2068', 'plus4', 'c16',
-  'dragon32', 'dragon64',
+  'dragon32', 'dragon64', 'ti99-4a',
 ]);
 const TV_STANDARD_LABELS: Partial<Record<MachineLocale, string>> = { uk: 'PAL', us: 'NTSC' };
 
@@ -409,6 +411,13 @@ export const MODEL_MENU: MenuItem[] = [
       modelEntry('coco2'),
       modelEntry('coco2b'),
       modelEntry('coco3'),
+    ],
+  },
+  {
+    value: 'texas-instruments',
+    label: 'Texas Instruments',
+    children: [
+      modelEntry('ti99-4a'),
     ],
   },
   {

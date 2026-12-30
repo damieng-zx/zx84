@@ -19,7 +19,7 @@ const recording = (): TapeBlock[] => [
 ];
 
 /** Decks whose tape is not a list of blocks, so there is nothing to seek to. */
-const WITHOUT_BLOCKS = ['apple1', 'apple2', 'atari', 'mtx', 'oric'];
+const WITHOUT_BLOCKS = ['apple1', 'apple2', 'atari', 'mtx', 'oric', 'ti99'];
 
 const machines = registry.flatMap(entry => {
   const model = entry.models[0];

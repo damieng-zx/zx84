@@ -116,7 +116,8 @@ function DiskInfo(props: {
     onRemove?: () => void;
   };
 }) {
-  const unitLabel = () => props.label.replace(/^drive /i, '');
+  /** In a sentence: "drive A:", "drive 8", or a name of its own such as "DSK1". */
+  const driveName = () => (/^[a-z]{2,}\d$/i.test(props.label) ? props.label : `drive ${props.label.replace(/^drive /i, '')}`);
   return (
     <div class="disk-section">
       <div class="drive-header">
@@ -129,7 +130,7 @@ function DiskInfo(props: {
         </span>
         <DropDownMenuButton
           icon={<HiOutlineDocumentPlus />}
-          title={`New disk in drive ${unitLabel()}`}
+          title={`New disk in ${driveName()}`}
           size="sm"
           items={props.newItems}
           onSelect={(value) => props.onNewDisk(value)}
@@ -137,7 +138,7 @@ function DiskInfo(props: {
         <button
           class="btn btn-sm ddmenu-btn"
           classList={{ 'btn-dirty': props.status.dirty }}
-          title={props.status.dirty ? `Save drive ${unitLabel()} (unsaved changes)` : `Save drive ${unitLabel()}`}
+          title={props.status.dirty ? `Save ${driveName()} (unsaved changes)` : `Save ${driveName()}`}
           disabled={!props.diskInfo}
           onClick={() => props.onSave()}
         >
@@ -145,7 +146,7 @@ function DiskInfo(props: {
         </button>
         <DropDownMenuButton
           icon={<HiOutlineEllipsisVertical />}
-          title={`Drive ${unitLabel()} options`}
+          title={`${driveName().replace(/^d(?=rive )/, 'D')} options`}
           size="sm"
           items={[
             { value: 'sound', label: 'Drive sounds', checked: props.soundEnabled },

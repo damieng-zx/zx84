@@ -271,7 +271,7 @@ supports:
 | --- | --- |
 | Snapshot (`.szx`, `.z80`) | Spectrum |
 | Snapshot (`.sna` v2/v3) | CPC |
-| zx84 save state (`.acestate`, `.zx8xstate`, `.lynxstate`, `.mtxstate`, `.msxstate`, `.einstate`, `.nc100state`, `.pcwstate`, `.epstate`, `.bbcstate`, `.elkstate`, `.a1state`, `.a2state`, `.a8state`, `.a26state`, `.c64state`, `.osbornestate`) | Every other machine, each in its own extension |
+| zx84 save state (`.acestate`, `.zx8xstate`, `.lynxstate`, `.mtxstate`, `.msxstate`, `.einstate`, `.nc100state`, `.pcwstate`, `.epstate`, `.bbcstate`, `.elkstate`, `.a1state`, `.a2state`, `.a8state`, `.a26state`, `.c64state`, `.osbornestate`, `.ti99state`) | Every other machine, each in its own extension |
 | Screenshot (`.png`) | All |
 | Screen (`.scr`) | Spectrum, ZX80/ZX81, CPC, Einstein, MSX, MTX, PCW |
 | RAM (`.bin`) | All |
@@ -309,6 +309,7 @@ rest depend on the hardware:
 | Commodore 128 | 8502 | ✓ | ✓ | | | | ✓ |
 | Commodore VIC-20 | 6502 | ✓ | ✓ | ✓ | | | ✓ |
 | Commodore PET | 6502 | ✓ | ✓ | ✓ | | | ✓ |
+| TI-99/4A | TMS9900 | ✓ | ✓ | | | | ✓ |
 
 ## Working on ZX84
 
@@ -341,6 +342,7 @@ off.
 | `pnpm run mcp` | Start the MCP server (`pnpm run mcp --model zx128k` to pick a machine) |
 | `pnpm run mascot` | Regenerate the favicon and mascot images from `tools/build-mascot.ts` |
 | `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the software-library catalogs from ZXDB |
+| `pnpm run catalog:vectrex <zip>`, `catalog:ti99 <zip>` | Rebuild the Vectrex and TI-99/4A catalogs from their TOSEC sets |
 
 Run `pnpm exec tsc --noEmit`, `pnpm test` and `pnpm run depcheck` before sending a
 change; all three must pass.

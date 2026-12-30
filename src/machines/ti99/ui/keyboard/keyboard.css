@@ -1,0 +1,80 @@
+.ti99-keyboard {
+  --u: var(--keyboard-scene-px);
+  position: relative;
+}
+/* Brushed steel, the grain running along the case. */
+.ti99-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border-radius: calc(5 * var(--u));
+  background:
+    repeating-linear-gradient(180deg, #ffffff12 0 calc(0.5 * var(--u)), transparent calc(0.5 * var(--u)) calc(1.3 * var(--u))),
+    repeating-linear-gradient(180deg, #00000008 0 calc(0.8 * var(--u)), transparent calc(0.8 * var(--u)) calc(2.1 * var(--u))),
+    linear-gradient(#cfd0cf, #bdbebd 16%, #c6c7c6 60%, #b2b3b2);
+  box-shadow: inset 0 1px #fffc, inset 0 -2px #8b8c8b;
+}
+.ti99-panel {
+  border-radius: calc(9 * var(--u));
+  background: linear-gradient(#1b1c1e, #242527 12%, #1d1e20);
+  box-shadow:
+    inset 0 0 0 calc(1.2 * var(--u)) #0b0c0d,
+    inset 0 calc(2 * var(--u)) calc(3 * var(--u)) #000a,
+    0 0 0 calc(0.8 * var(--u)) #e9e9e7;
+}
+.ti99-strip { box-shadow: 0 calc(-1.6 * var(--u)) 0 calc(0.6 * var(--u)) #000, 0 calc(1.6 * var(--u)) 0 calc(0.6 * var(--u)) #000; }
+.ti99-key {
+  --cap: #2b2c2f;
+  color: #f4f4f1;
+  font-family: var(--font-keycap);
+}
+.ti99-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  pointer-events: none;
+}
+.ti99-key__main { font-size: calc(17 * var(--u)); text-align: center; white-space: pre; }
+.ti99-key--shifted .ti99-key__main,
+.ti99-key__shift { font-size: calc(12 * var(--u)); }
+.ti99-key--word .ti99-key__main {
+  font-size: calc(7.4 * var(--u));
+  line-height: 1.12;
+  -webkit-text-stroke: calc(0.12 * var(--u)) currentColor;
+}
+/* On the slope below the face, which is 12.5 units tall. */
+.ti99-key__front,
+.ti99-key__dot {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: calc(1.5 * var(--u));
+  pointer-events: none;
+}
+.ti99-key__front {
+  height: calc(9 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d7dadd;
+  font-size: calc(9.5 * var(--u));
+  line-height: 1;
+}
+.ti99-key__front svg { width: calc(12 * var(--u)); height: calc(6 * var(--u)); }
+.ti99-key__dot {
+  width: calc(8 * var(--u));
+  height: calc(3.6 * var(--u));
+  margin-inline: auto;
+  margin-top: calc(3.6 * var(--u));
+  border-radius: 50%;
+}
+.ti99-key__dot--red { background: #e2402f; }
+.ti99-key__dot--yellow { background: #e2c25a; }
+.ti99-key__dot--blue { background: #a9bbe4; }
+/* The keys stand in a black panel, so the edge of their wells barely shows. */
+.ti99-keyboard { --case-lip-lit: #4b4d50; --case-lip-shade: #000a; --case-well: #0d0e0f; }

@@ -25,6 +25,7 @@ const PANELS: Record<CpuFamily, Component> = {
   m6502: M6502Registers,
   m6809: GenericRegisters,
   mcs48: GenericRegisters,
+  tms9900: GenericRegisters,
 };
 
 export function Registers() {

@@ -260,8 +260,14 @@ export class ROMManager {
    * in-memory then IndexedDB cache first. Machine-agnostic: the source string
    * is supplied by the machine entry's `bootCartridgeSource` hook, so no
    * per-machine specifics leak into this layer. Returns null if unobtainable.
+   * What is kept is what `unpack` makes of the file, so a page sent in its place
+   * is not. `onFetch` is called when it has to come from the network.
    */
-  async fetchBootCartridge(source: string): Promise<Uint8Array | null> {
+  async fetchBootCartridge(
+    source: string,
+    unpack?: (data: Uint8Array) => Promise<Uint8Array>,
+    onFetch?: () => void,
+  ): Promise<Uint8Array | null> {
     const mem = this.bootCartridges.get(source);
     if (mem) return mem;
     const key = `boot-cart-${source.split('/').pop()}`;
@@ -270,9 +276,11 @@ export class ROMManager {
       if (cached) { this.bootCartridges.set(source, cached); return cached; }
     } catch { /* fall through to network */ }
     try {
+      onFetch?.();
       const resp = await fetch(resolveRomSource(source));
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = new Uint8Array(await resp.arrayBuffer());
+      const raw = new Uint8Array(await resp.arrayBuffer());
+      const data = unpack ? await unpack(raw) : raw;
       this.bootCartridges.set(source, data);
       try { await dbSave(key, data); } catch { /* non-fatal */ }
       return data;

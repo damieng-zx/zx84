@@ -124,6 +124,12 @@ export function m6809ReturnAddress(s: number, peek: (addr: number) => number): n
   return ((peek(at & 0xFFFF) & 0xFF) << 8) | (peek((at + 1) & 0xFFFF) & 0xFF);
 }
 
+/** The return address a TMS9900 saved on taking an interrupt, read with `peek`
+ *  right after the entry: R14 of the new workspace, a big-endian word. */
+export function tms9900ReturnAddress(wp: number, peek: (addr: number) => number): number {
+  return ((peek((wp + 28) & 0xFFFF) & 0xFF) << 8) | (peek((wp + 29) & 0xFFFF) & 0xFF);
+}
+
 export const DEFAULT_BEAM_LOG_CAPACITY = 100_000;
 
 export class BeamLog {

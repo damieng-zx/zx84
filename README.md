@@ -50,6 +50,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | [Tandy TRS-80 Color Computer](docs/machines/coco.md) | Color Computer 2, 2B, 3 | 6809 |
 | [Tandy TRS-80](docs/machines/trs-80.md) | Model I, Model III | Z80 |
 | [Tatung Einstein](docs/machines/tatung-einstein.md) | TC-01, 256 | Z80 |
+| [Texas Instruments TI-99/4A](docs/machines/ti-99-4a.md) | TI-99/4A (PAL and NTSC) | TMS9900 |
 | [Timex Computer 2048](docs/machines/timex-computer-2048.md) | Timex Computer 2048 | Z80 |
 | [Timex Sinclair 2068](docs/machines/timex-sinclair-2068.md) | Timex Sinclair 2068, Timex Computer 2068 | Z80 |
 
@@ -108,7 +109,7 @@ Known models:
 `acorn-system2` `acorn-system3` `acorn-system4` `acorn-system5` `atom`
 `atmos` `oric1`
 `bbc-b` `bbc-a` `bbc-b-plus` `bbc-master` `bbc-compact` `electron` `apple1` `apple2` `apple2-plus` `apple2e` `apple2e-enhanced` `apple2c` `apple3` `apple3-plus`
-`trs80m1` `trs80m3` `coco2` `coco2b` `coco3` `osborne1`
+`trs80m1` `trs80m3` `coco2` `coco2b` `coco3` `osborne1` `ti99-4a`
 `atari400` `atari800` `atari600xl` `atari800xl` `atari1200xl` `atari65xe` `atari130xe` `atari800xe` `atari5200` `atari2600`
 `pet2001` `pet3032` `pet4032` `pet8032` `c64` `c128` `vic20` `plus4` `c16` `vectrex`
 `g7000` `odyssey2` `g7400` `mz80k` `colecovision`
@@ -143,7 +144,7 @@ Known models:
 
 ## Development
 
-ZX84 is written in TypeScript with SolidJS and Vite, and runs entirely in the browser. Each machine is assembled from shared chip cores — Z80 and 6502 CPUs, video chips, sound chips and disk controllers — behind a common machine interface. That same interface powers the built-in developer tools: a debugger with breakpoints and stepping on every machine, memory and paging views, and, depending on the machine, BASIC listings, system variables, instruction tracing and screen-text extraction. It also powers a headless MCP server, so any machine can be driven by scripts and AI assistants for automated testing and reverse engineering.
+ZX84 is written in TypeScript with SolidJS and Vite, and runs entirely in the browser. Each machine is assembled from shared chip cores — Z80, 6502 and other CPUs, video chips, sound chips and disk controllers — behind a common machine interface. That same interface powers the built-in developer tools: a debugger with breakpoints and stepping on every machine, memory and paging views, and, depending on the machine, BASIC listings, system variables, instruction tracing and screen-text extraction. It also powers a headless MCP server, so any machine can be driven by scripts and AI assistants for automated testing and reverse engineering.
 
 - **[Developer tools](docs/developer-tools.md)** — a guided tour of the debugger, memory, BASIC and tracing tools, with screenshots, and everything you need to build, test and contribute to ZX84.
 - **[MCP server](mcp/README.md)** — set up the headless server and drive any machine from an MCP client: run, step and set breakpoints and watchpoints, read and write memory, load media, read the screen as text, and inspect disks.
@@ -251,6 +252,13 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - The authors of MAME's Einstein driver, which showed how the machine behaves.
 
+### TI-99/4A
+
+- **Joel Odom**, for [Libre99](https://github.com/joelodom/libre99), the rewritten console firmware the TI-99/4A runs in place of Texas Instruments' own.
+- The **Ninerpedia** contributors, for their TI-99/4A hardware, disk and BASIC reference.
+- **[TOSEC](https://www.tosecdev.org)** and the **Internet Archive**, for the software set the TI-99/4A's library reads.
+- **Frank Palazzolo, Couriersud and Jonathan Gevaryahu** of the MAME project, for the speech chip's tables, read from the chip itself.
+
 ### TRS-80
 
 - The TRS-80 community, whose manuals and disk archives keep the Model I and Model III alive.
@@ -264,7 +272,7 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 
 - **The MAME team** and the authors of HxC and the other open-source emulators and tools whose published behaviour and documentation taught us how the hardware works.
 - The many people who wrote hardware references, ROM disassemblies and technical notes.
-- **Einar Saukas** and the contributors to [ZXDB](https://github.com/zxdb/ZXDB), the open database that powers the software library. The catalogs zx84 builds from it are derived from ZXDB and are meant to stay open.
+- **Einar Saukas** and the contributors to [ZXDB](https://github.com/zxdb/ZXDB), the open database that powers the Sinclair software libraries. The catalogs zx84 builds from it are derived from ZXDB and are meant to stay open.
 - The communities around all of these machines, whose documentation, emulators and tools keep them alive.
 
 ### The app itself

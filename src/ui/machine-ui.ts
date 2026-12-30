@@ -104,6 +104,15 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/dragon/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  ti99: {
+    HardwareSection: lazy(() =>
+      import('@/machines/ti99/ui/hardware-section.tsx').then(m => ({ default: m.Ti99HardwareSection }))),
+    Peripherals: () => import('@/machines/ti99/ui/add-ons.ts').then(m => m.ti99AddOnUi),
+    Keyboard: lazy(() =>
+      import('@/machines/ti99/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/ti99/ui/LibraryBrowser.tsx').then(m => ({ default: m.Ti99LibraryBrowser }))),
+  },
   coco: {
     Peripherals: () => import('@/machines/coco/ui/add-ons.tsx').then(m => m.cocoAddOnUi),
     Keyboard: lazy(() =>
