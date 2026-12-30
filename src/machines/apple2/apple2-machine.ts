@@ -44,7 +44,8 @@ import { apple2Chips } from './apple2-chips.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
 import { Apple2Cassette } from './apple2-cassette.ts';
 import { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
-import { Disk2 } from './peripherals/disk2.ts';
+import { Disk2 } from '@/machines/shared/apple/disk2.ts';
+import { LoadTurbo } from '@/machines/shared/apple/load-turbo.ts';
 import { Mockingboard } from './peripherals/mockingboard.ts';
 import { Videx, VIDEX_SLOT } from './peripherals/videx.ts';
 import { apple2Descriptor } from './descriptor.ts';
@@ -118,6 +119,8 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
   private disk2UsingRom13 = false;
   readonly speaker = new Apple2Speaker();
   readonly mixer = new AudioMixer(APPLE2_CPU_CLOCK);
+  /** The frames it runs make no sound, so what the mixer holds is stale. */
+  readonly loadTurbo = new LoadTurbo(this.disk2, () => this.mixer.reset());
   readonly audio = new Audio();
   display: IScreenRenderer | null;
 
@@ -298,6 +301,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
     const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
     this.mixer.beeperGain = gains.beeper;
     if (this.mockingboard) this.mixer.psgGain = gains.psg;
+    this.loadTurbo.setEnabled(view.get('tape-turbo-load', true));
     this.videoAccuracy = view.get<'high' | 'mid' | 'low'>('scanline-accuracy', 'high');
     const mode = view.get<Apple2VideoMode>('apple2-video', 'ntsc');
     if (mode !== this.videoState.mode) {
@@ -516,6 +520,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
     this.activity.beeperToggled = false;
     this.activity.cassetteToggles = 0;
     this.activity.kbdReads = 0;
+    this.loadTurbo.stop();
     this.mixer.reset();
     this.video.reset();
     this.needsDisplay = true;
@@ -523,7 +528,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
 
   get hardwareColors(): HardwareColors | undefined { return LORES; }
   protected framePixels(): Uint8Array { return this.video.pixels; }
-  protected inTurbo(): boolean { return this.turbo; }
+  protected inTurbo(): boolean { return this.turbo || this.loadTurbo.active; }
 
   // ── Beam ───────────────────────────────────────────────────────────────
 
@@ -595,7 +600,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
   }
 
   protected runFrame(): void {
-    const skipAudio = this.speedMultiplier !== 1;
+    const skipAudio = this.speedMultiplier !== 1 || this.loadTurbo.active;
     const board = this.mockingboard;
     const now = this.cpu.tStates;
     if (!this.openFrame(APPLE2_TSTATES_PER_FRAME, now - (now % APPLE2_TSTATES_PER_FRAME))) {
@@ -656,6 +661,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
 
     this.cassette.advanceTo(this.cpu.tStates / APPLE2_CPU_CLOCK);
     this.disk2.tickFrame();
+    this.loadTurbo.endFrame();
     this.needsDisplay = true;
   }
 
@@ -903,6 +909,7 @@ export class Apple2Machine extends M6502MachineBase implements Machine {
     this.activity.beeperToggled = false;
     this.activity.cassetteToggles = 0;
     this.activity.kbdReads = 0;
+    this.loadTurbo.stop();
     this.audio.reset();
     this.mixer.reset();
     this.syncVideoState();

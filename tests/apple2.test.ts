@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { Apple2Machine } from '@/machines/apple2/apple2-machine.ts';
 import { apple2Entry } from '@/machines/apple2/descriptor.ts';
-import { Disk2 } from '@/machines/apple2/peripherals/disk2.ts';
+import { Disk2 } from '@/machines/shared/apple/disk2.ts';
 import { createFrameIndicators } from '@/machines/machine.ts';
 import { Apple2Cassette } from '@/machines/apple2/apple2-cassette.ts';
 import { apple2KeyByte } from '@/machines/apple2/apple2-keyboard.ts';

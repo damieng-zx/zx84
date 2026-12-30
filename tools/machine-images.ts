@@ -29,6 +29,8 @@ export interface Shot {
   readonly label: string;
   /** Frames to settle on before the capture. */
   readonly frames?: number;
+  /** Its screen shows software from a disk, so it is not captured here. */
+  readonly byHand?: boolean;
 }
 
 export const SHOTS: readonly Shot[] = [
@@ -53,6 +55,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'acorn-electron', model: 'electron', label: 'Acorn Electron' },
   { sheet: 'apple-i', model: 'apple1', label: 'Apple I' },
   { sheet: 'apple-ii', model: 'apple2e', label: 'Apple //e' },
+  { sheet: 'apple-iii', model: 'apple3', label: 'Apple III', byHand: true },
   { sheet: 'atari-8bit', model: 'atari800xl', label: 'Atari 800XL' },
   { sheet: 'commodore-64', model: 'c64', label: 'Commodore 64' },
   { sheet: 'commodore-128', model: 'c128', label: 'Commodore 128' },
@@ -83,6 +86,7 @@ export async function screenPng(model: string, frames: number): Promise<{ png: U
 async function captureScreens(args: readonly string[]): Promise<void> {
   fs.mkdirSync(OUT, { recursive: true });
   for (const shot of shotsFor(args)) {
+    if (shot.byHand) continue;
     const frames = shot.frames ?? 150;
     try {
       const { png, width, height } = await screenPng(shot.model, frames);

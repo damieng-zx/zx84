@@ -183,7 +183,7 @@ without a reboot or a head move.
 | Double lo-res | ✅ | `80COL` on, `TEXT` and `HIRES` off, AN3 off (`$C05E`): 80 blocks across, the auxiliary RAM nibble left of the main one in each pair, low nibble for a block's top four lines. The auxiliary nibble shows as the colour of its value rotated left one place (aux `$1` looks like main `$2`, aux `$8` like main `$1`). With 80COL on but AN3 on, lores stays 40-column. Drawn from the fixed 16-colour table like lores |
 | 80-column text | ✅ | Even columns from auxiliary RAM, odd from main; drawn white (or green) without colour fringes |
 | Border size | ✅ | None / small / normal (shared border control) |
-| Fast loading / turbo loading | ✗ | Cassette and disks run in real emulated time; no trap or accelerator |
+| Turbo while loading | ◐ | Disks only: runs flat out while a disk is being read, and for 25 frames after; the option in each drive's menu, on by default. The cassette runs in real emulated time |
 | Tape sound | ✗ | `tapeSound` is off for this machine |
 | Media persistence | ✅ | Mounted disks and tape come back after a reload |
 | Disk activity indicators | ✅ | Per-drive LED and track number; disk sounds from the shared 5.25-inch floppy model |

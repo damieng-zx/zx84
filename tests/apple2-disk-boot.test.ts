@@ -231,8 +231,10 @@ function physical(raw: Uint8Array, t: number, r: number): Uint8Array {
 /** Boot `data` (named `name`) running the loader; returns the machine. */
 async function boot(
   data: Uint8Array, name: string, model: 'apple2-plus' | 'apple2e-enhanced' = 'apple2-plus',
+  eachFrame?: (m: Apple2Machine) => void,
 ): Promise<Apple2Machine> {
   const m = new Apple2Machine(model, null);
+  if (eachFrame) m.applySettings({ get: (_key: string, fallback: unknown) => fallback } as never);
   m.services.roms.installSystemRom(makeRom(model !== 'apple2-plus'));
   m.memory.ram.set(assemble(LOADER, loaderSource), LOADER);
   m.memory.ram.set(GCR_READ_TABLE, XLATE);
@@ -241,7 +243,10 @@ async function boot(
   m.memory.ram[0xF0] = 0;
   const res = await m.services.media.mount(data, name, 'a');
   expect(res.ok, res.message).toBe(true);
-  for (let frame = 0; frame < 600 && m.memory.ram[0xF0] !== 0xA5; frame++) m.tick();
+  for (let frame = 0; frame < 600 && m.memory.ram[0xF0] !== 0xA5; frame++) {
+    m.tick();
+    eachFrame?.(m);
+  }
   return m;
 }
 
@@ -353,5 +358,33 @@ describe('Disk ][ boots through the CPU (own loader)', () => {
   it('loads the same disk wrapped in a .2mg', async () => {
     const m = await boot(makeTwoImg(raw), 'boot.2mg');
     try { expectLoaded(m, raw); } finally { m.destroy(); }
+  });
+});
+
+describe('Apple II turbo while loading', () => {
+  const raw = makeDsk();
+
+  it('is on from the first frame of a load to the last, seeks and all, then lets go', async () => {
+    const seen: boolean[] = [];
+    const m = await boot(raw, 'boot.dsk', 'apple2-plus', (a) => seen.push(a.loadTurbo.active));
+    try {
+      expectLoaded(m, raw);
+      expect(seen.length).toBeGreaterThan(10);
+      expect(seen.every(Boolean)).toBe(true);
+      for (let i = 0; i < 26; i++) m.tick();
+      expect(m.loadTurbo.active).toBe(false);
+    } finally { m.destroy(); }
+  });
+
+  it('stays off for a machine hunting for a disk that is not there', async () => {
+    const m = await boot(raw, 'boot.dsk', 'apple2-plus', () => {});
+    try {
+      m.services.disks.eject('a');
+      // LDA $C0E9 (motor on); LDA $C0EC; JMP back to the read.
+      m.memory.ram.set([0xAD, 0xE9, 0xC0, 0xAD, 0xEC, 0xC0, 0x4C, 0x03, 0x03], 0x300);
+      m.cpu.pc = 0x300;
+      for (let i = 0; i < 40; i++) m.tick();
+      expect(m.loadTurbo.active).toBe(false);
+    } finally { m.destroy(); }
   });
 });

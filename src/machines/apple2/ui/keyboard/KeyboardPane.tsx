@@ -8,7 +8,7 @@ import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';
 import { openingsFor } from '@/ui/components/cap-shape.ts';
 import { currentModel } from '@/state/machine-state.ts';
-import { APPLE, Apple2Badge, Apple2cApple, Apple2cName, Apple2eBadge } from './AppleBadge.tsx';
+import { APPLE, Apple2Badge, Apple2cApple, Apple2cName, Apple2eBadge } from '@/machines/shared/ui/AppleBadge.tsx';
 import { useApple2Keyboard, type Apple2KeyboardController } from './keyboard-common.tsx';
 import { apple2KeyboardVariant, apple2Keys, type Apple2KeyboardVariant } from './layout.ts';
 import {

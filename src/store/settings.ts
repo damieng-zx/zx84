@@ -48,6 +48,7 @@ export const SETTINGS = {
   'einstein-color-map': { def: 'accurate', pane: 'display', kind: 'string' },
   'bbc-color-map': { def: 'pal', pane: 'display', kind: 'string' },
   'apple2-video': { def: 'ntsc', pane: 'display', kind: 'string' },
+  'apple3-video': { def: 'color', pane: 'display', kind: 'string' },
   'atari-vbxe-aspect': { def: 'square', pane: 'display', kind: 'string' },
   'atari-color-map': { def: 'tv', pane: 'display', kind: 'string' },
   'dragon-artifact': { def: 'red-blue', pane: 'display', kind: 'string' },
@@ -233,6 +234,7 @@ export const SETTINGS = {
   'lynx-fdc': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'pcw-60hz': { def: 'off', pane: 'hardware', kind: 'bool' },
   'apple2-disk2': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'apple3-ram': { def: '256', pane: 'hardware', kind: 'string' },
   'c64-drive': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'vic20-ram': { def: 'none', pane: 'peripherals', kind: 'string' },
   'vic20-blk5': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -775,6 +777,10 @@ export const [bbcColorMap, setBbcColorMap] = setting('bbc-color-map', savedText(
 
 export const [apple2Video, setApple2Video] = setting('apple2-video', 
   savedText('apple2-video') as 'mono' | 'ntsc' | 'pal');
+/** Which of the Apple III's two video outputs is shown. */
+export const [apple3Video, setApple3Video] = setting('apple3-video', savedText('apple3-video') as 'color' | 'grey');
+/** The Apple III's RAM in KB. */
+export const [apple3Ram, setApple3Ram] = setting('apple3-ram', savedText('apple3-ram') as '128' | '256' | '512');
 
 export const [bbcDiskSystem, setBbcDiskSystem] = setting('bbc-disk-system', 
   savedText('bbc-disk-system') as 'none' | 'acorn' | '1770');

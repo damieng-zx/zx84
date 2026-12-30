@@ -78,6 +78,10 @@ export interface M6522Options {
    *  as the data sheet specifies. Default false: the older machines read ORB/
    *  the input pins there, as they always have. */
   pb7OnRead?: boolean;
+  /** Timer 2 counts pulses on PB6 while ACR bit 5 is set, as the data sheet
+   *  specifies: the machine calls `pulsePB6` at each falling edge. Default
+   *  false: T2 counts cycles whatever ACR bit 5 says. */
+  pb6Counting?: boolean;
 }
 
 /** Extended-state stream version (see `saveExtendedState`). */
@@ -132,6 +136,7 @@ export class M6522 {
   // ── Options ─────────────────────────────────────────────────────────────
   readonly timerModel: M6522TimerModel;
   readonly pb7OnRead: boolean;
+  readonly pb6Counting: boolean;
   /** Datasheet-grain timers ('datasheet'). */
   private readonly exactTimers: boolean;
 
@@ -170,6 +175,7 @@ export class M6522 {
   constructor(options: M6522Options = {}) {
     this.timerModel = options.timerModel ?? 'legacy';
     this.pb7OnRead = options.pb7OnRead ?? false;
+    this.pb6Counting = options.pb6Counting ?? false;
     this.exactTimers = this.timerModel !== 'legacy';
     this.reset();
   }
@@ -304,6 +310,18 @@ export class M6522 {
     const mode = (this.pcr >> 5) & 7;
     if ((mode === 2 || mode === 3) && level) this.setIFR(VIA_IFR_CB2);
     else if ((mode === 0 || mode === 1) && !level) this.setIFR(VIA_IFR_CB2);
+  }
+
+  /** T2 is counting PB6 pulses, not cycles (ACR bit 5, where modelled). */
+  private get t2CountsPulses(): boolean { return this.pb6Counting && (this.acr & 0x20) !== 0; }
+
+  /** A falling edge on PB6: one count of T2 in pulse-counting mode, and
+   *  nothing otherwise. The flag is set when the count passes zero, as in the
+   *  one-shot mode, and only once per load. */
+  pulsePB6(): void {
+    if (!this.t2CountsPulses) return;
+    this.t2Hold = false;
+    this.stepTimer2(1);
   }
 
   // ── Register access ─────────────────────────────────────────────────────
@@ -591,10 +609,10 @@ export class M6522 {
    *  still happen, but all at the batch's end as far as the caller sees. */
   addCycles(n: number): void {
     if (this.exactTimers) {
-      for (let i = 0; i < n; i++) { this.tickT1Exact(); this.tickT2Exact(); }
+      for (let i = 0; i < n; i++) { this.tickT1Exact(); if (!this.t2CountsPulses) this.tickT2Exact(); }
     } else {
       this.stepTimer1(n);
-      this.stepTimer2(n);
+      if (!this.t2CountsPulses) this.stepTimer2(n);
     }
     if ((this.acr & 0x1C) !== 0 || this.ca2Pulse !== 0 || this.cb2Pulse !== 0) this.stepAux(n);
   }
@@ -605,10 +623,10 @@ export class M6522 {
   tick(): void {
     if (this.exactTimers) {
       this.tickT1Exact();
-      this.tickT2Exact();
+      if (!this.t2CountsPulses) this.tickT2Exact();
     } else {
       this.stepTimer1(1);
-      this.stepTimer2(1);
+      if (!this.t2CountsPulses) this.stepTimer2(1);
     }
     if ((this.acr & 0x1C) !== 0 || this.ca2Pulse !== 0 || this.cb2Pulse !== 0) this.stepAux(1);
   }
@@ -703,8 +721,8 @@ export class M6522 {
 
   /** One cycle of T2 in the exact models: hold on the load cycle, count
    *  N…0, then $FFFF with the flag (the sheet's N+1.5, rounded as for T1),
-   *  and carry on down from $FFFF. Pulse counting (ACR bit 5) is not modelled
-   *  in any timer model. */
+   *  and carry on down from $FFFF. Pulse counting (ACR bit 5) is `pulsePB6`,
+   *  for a machine that asks for it. */
   private tickT2Exact(): void {
     if (this.t2Hold) { this.t2Hold = false; return; }
     if (this.t2Counter === 0) {

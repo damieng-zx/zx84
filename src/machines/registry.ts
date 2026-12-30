@@ -43,6 +43,7 @@ import { bbcEntry } from '@/machines/bbc/descriptor.ts';
 import { electronEntry } from '@/machines/electron/descriptor.ts';
 import { acornSystemEntry } from '@/machines/acorn-system/descriptor.ts';
 import { apple2Entry } from '@/machines/apple2/descriptor.ts';
+import { apple3Entry } from '@/machines/apple3/descriptor.ts';
 import { apple1Entry } from '@/machines/apple1/descriptor.ts';
 import { enterpriseEntry } from '@/machines/enterprise/descriptor.ts';
 import { atariEntry } from '@/machines/atari/descriptor.ts';
@@ -81,6 +82,7 @@ const entries = [
   bbcEntry,
   electronEntry,
   apple2Entry,
+  apple3Entry,
   apple1Entry,
   enterpriseEntry,
   atariEntry,

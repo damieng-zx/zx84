@@ -27,6 +27,7 @@ export type { BbcModel } from '@/machines/bbc/models.ts';
 export type { ElectronModel } from '@/machines/electron/models.ts';
 export type { AcornSystemModel } from '@/machines/acorn-system/models.ts';
 export type { Apple2Model } from '@/machines/apple2/models.ts';
+export type { Apple3Model } from '@/machines/apple3/models.ts';
 export type { EnterpriseModel } from '@/machines/enterprise/models.ts';
 export type { AtariModel } from '@/machines/atari/models.ts';
 export type { C64Model } from '@/machines/c64/models.ts';
@@ -177,6 +178,7 @@ import type { BbcModel } from '@/machines/bbc/models.ts';
 import type { ElectronModel } from '@/machines/electron/models.ts';
 import type { AcornSystemModel } from '@/machines/acorn-system/models.ts';
 import type { Apple2Model } from '@/machines/apple2/models.ts';
+import type { Apple3Model } from '@/machines/apple3/models.ts';
 import type { Apple1Model } from '@/machines/apple1/models.ts';
 import type { EnterpriseModel } from '@/machines/enterprise/models.ts';
 import type { AtariModel } from '@/machines/atari/models.ts';
@@ -209,6 +211,7 @@ export type MachineModel =
   | ElectronModel
   | AcornSystemModel
   | Apple2Model
+  | Apple3Model
   | Apple1Model
   | EnterpriseModel
   | AtariModel

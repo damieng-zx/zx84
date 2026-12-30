@@ -302,6 +302,7 @@ rest depend on the hardware:
 | BBC Micro, Electron | 6502 | ✓ | | ✓ | | | ✓ |
 | Apple I | 6502 | ✓ | | | | | ✓ |
 | Apple II | 6502 / 65C02 | ✓ | | | | | ✓ |
+| Apple III | 6502B | ✓ | | | | | ✓ |
 | Atari 2600 | 6507 | ✓ | ✓ | | | | |
 | Commodore 64 | 6510 | ✓ | ✓ | ✓ | | | ✓ |
 | Oric-1 / Oric Atmos | 6502 | V | V (Microdisc) | V | | | V |
