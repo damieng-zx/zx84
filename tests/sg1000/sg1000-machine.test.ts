@@ -186,9 +186,9 @@ describe('media', () => {
     expect(m.memory.cartridgeRom).toBeNull();
   });
 
-  it('refuses a bank-switched image and leaves the slot alone', async () => {
-    const { m, result } = mount('sg1000', new Uint8Array(0x20000), 'multicart.sg');
-    expect(await result).toMatchObject({ ok: false, message: expect.stringContaining('128K') });
+  it('refuses an image no cartridge can be and leaves the slot alone', async () => {
+    const { m, result } = mount('sg1000', new Uint8Array(0x1E000), 'odd.sg');
+    expect(await result).toMatchObject({ ok: false, message: expect.stringContaining('120K') });
     expect(m.memory.cartridgeRom).toBeNull();
   });
 

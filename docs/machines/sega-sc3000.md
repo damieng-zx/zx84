@@ -15,7 +15,7 @@ Sega's first console and the home computer built around it, both sold from 15 Ju
 | **zx84 kind** | `sg1000` — [`src/machines/sg1000/`](../../src/machines/sg1000/) |
 | **Model ids** | `sg1000` `sc3000` `sc3000-pal` — the MCP `model` target and the `?model=` value |
 | **Accuracy** | Scanline: the CPU runs a line at a time and each line is drawn as it ends; no accuracy setting |
-| **Status** | Runs the 131 cartridge images of up to 48 KB in the TOSEC SG-1000 set, BASIC Level II, Level III and Home BASIC, 19 commercial tape recordings, and 25 of the 26 disk images in the TOSEC SF-7000 set |
+| **Status** | Runs the 133 cartridge images in the TOSEC SG-1000 set, BASIC Level II, Level III and Home BASIC, 19 commercial tape recordings, and 25 of the 26 disk images in the TOSEC SF-7000 set |
 
 **Legend:** ✅ supported · ◐ partial (see notes) · ✗ not emulated · — not applicable to this model
 
@@ -70,7 +70,7 @@ BASIC is a cartridge, put in the slot when no other is there. It and the SF-7000
 
 **Terebi Oekaki.** The drawing tablet built into this cartridge is worked with the mouse: press "Terebi Oekaki pen" in the Mouse pane, and the left button is the pen's tip. How long the real tablet took to measure is not known, so this one is always ready.
 
-**Cartridge boards.** Some cartridges have RAM of their own. The board is worked out from the ROM, and the Hardware pane can choose another.
+**Cartridge boards.** Some cartridges have RAM of their own, and those over 48 KB switch banks. The board is worked out from the ROM, and the Hardware pane can choose another.
 
 | Board | RAM | Used by |
 | --- | --- | --- |
@@ -80,6 +80,9 @@ BASIC is a cartridge, put in the slot when no other is there. It and the SF-7000
 | Music, BASIC Level II | 16 KB at 8000-BFFF | Music editors, BASIC Level II |
 | BASIC Level III | 32 KB at 8000-FFFF, in place of the machine's | BASIC Level III |
 | Taiwanese, two kinds | 8 KB at 2000-3FFF, or 8 KB at C000-FFFF | MSX games converted for the SG-1000. The second is also the memory of a Mark III, which the Korean Circus Charlie and the Fudebrowser programs expect |
+| Mark III banks | 8 KB at C000-FFFF, in place of the machine's | Home-made programs over 48 KB: Music Station, Fudebrowser's Winnie Cooper Gallery. Three 16 KB windows, their banks written at FFFD, FFFE and FFFF, with the first 1 KB fixed |
+| SC-3000 Survivors Mk II Multicart | 32 KB at 8000-FFFF, in place of the machine's | 64 blocks of 32 KB at 0000-7FFF, chosen by a write to ports E0-FF, with the menu in the last. SC-3000 only, as the real one is |
+| SC-3000 Survivors Megacart | 32 KB at 8000-FFFF, in place of the machine's | The same with 128 blocks, and it works on the SG-1000 too |
 
 ---
 
@@ -87,7 +90,7 @@ BASIC is a cartridge, put in the slot when no other is there. It and the SF-7000
 
 | Extension | Kind | Device | Load | Save | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `.sg` `.sc` `.rom` `.bin` | cartridge | Cartridge slot | ✅ | — | Up to 48 KB, with or without a 512-byte copier header |
+| `.sg` `.sc` `.rom` `.bin` | cartridge | Cartridge slot | ✅ | — | Up to 48 KB, or a multiple of 16 KB up to 4 MB if it switches banks, with or without a 512-byte copier header |
 | `.wav` | tape | Cassette (SC-3000) | ✅ | ✅ | SAVE is recorded, and downloads named after the program |
 | `.bit` | tape | Cassette (SC-3000) | ✅ | ✗ | Text of `1`, `0` and space, each 1/1200 second |
 | `.csw` `.tzx` | tape | Cassette (SC-3000) | ✅ | ✗ | |
@@ -106,7 +109,7 @@ BASIC is a cartridge, put in the slot when no other is there. It and the SF-7000
 | Automatic tape start | ✅ | The cassette port has no motor control. A mounted tape waits, starts when a program times the tape signal, and is held again when it stops listening. Play and Pause take over |
 | Turbo while loading | ✅ | Runs flat out while a program reads the tape |
 | Instant tape loading | ✗ | Turbo is quick enough: the longest tape tried runs for 2 minutes 40 seconds and loads in a few seconds |
-| Resume after a page refresh | ✅ | With the cartridge |
+| Resume after a page refresh | ✅ | With the cartridge, except a 4 MB one, which is more than the browser keeps for it |
 
 ---
 
@@ -147,7 +150,8 @@ On the SG-1000 the arrow keys, Z or Space (left button) and X (right button) are
 
 | Issue | Affects | Severity | Notes |
 | --- | --- | --- | --- |
-| Cartridges over 48 KB are refused | all | low | The SC-3000 Survivors multicarts, and home-made programs for the Mark III's bank switching (Music Station, Fudebrowser's Winnie Cooper Gallery) |
+| The Survivors boards have not run a real image | all | low | They are built from their makers' description and tested with small programs written for the purpose. The Megacart's order of bits is MAME's |
+| No reset button on the Survivors cartridges | all | low | It brings back the menu without switching off. The app's Reset does that by switching the machine off and on |
 
 ## Not emulated
 
@@ -171,8 +175,8 @@ On the SG-1000 the arrow keys, Z or Space (left button) and X (right button) are
 | Reference | Result | Last checked |
 | --- | --- | --- |
 | Test cartridges, tapes, disks and a start-up ROM in [`tests/sg1000/`](../../tests/sg1000/) | Pass | 2026-12-30 |
-| TOSEC SG-1000 set, 133 images, 1,500 frames each on all three models with the joystick worked | 131 load; the other two switch banks. All but Omikuji and S_Sniper run | 2026-12-30 |
-| The same 131 on the PAL SC-3000: a snapshot saved after 800 frames, loaded into another machine, and both run on for 120 | Every picture the same | 2026-12-30 |
+| TOSEC SG-1000 set, 133 images, 1,500 frames each on all three models with the joystick worked | All load, and all but Omikuji and S_Sniper run. The two over 48 KB ran for 1,788 frames on the SG-1000 and the PAL SC-3000, and 700 on the NTSC one | 2026-12-30 |
+| The 131 of up to 48 KB on the PAL SC-3000: a snapshot saved after 800 frames, loaded into another machine, and both run on for 120 | Every picture the same | 2026-12-30 |
 | BASIC Level III, both regions: typed programs, every key against the character it prints, SAVE, LOAD and VERIFY, RESET, BREAK | Pass | 2026-12-30 |
 | 19 recordings of 11 commercial tapes, decoded and then loaded by BASIC Level III | Every check byte right, and all load | 2026-12-30 |
 | BASIC listing against each BASIC's own LIST: lines from those tapes on Level III, and an 11-line program on Level II and Disk BASIC 1.0 and 1.1 | The same | 2026-12-30 |

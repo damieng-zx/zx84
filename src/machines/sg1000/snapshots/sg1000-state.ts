@@ -10,7 +10,8 @@
  *   MACH  f64 frame start, f64 frame end, f64 frame number, bool a PAUSE or
  *         RESET the CPU has not taken yet
  *   MEM   the cartridge's length and bytes, its board, the machine's RAM (1K or
- *         2K by model), the board's RAM, the cartridge's name
+ *         2K by model), the board's RAM, its three 16K banks if it switches any,
+ *         the cartridge's name
  *   PPI   the 8255 (`I8255.saveState`), idle on the SG-1000
  *   VDP   the TMS9918A (`Tms9918a.saveState`)
  *   PSG   the SN76489AN (`Sn76489.saveState`)
