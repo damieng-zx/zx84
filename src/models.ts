@@ -40,6 +40,7 @@ export type { Trs80Model } from '@/machines/trs80/models.ts';
 export type { CocoModel } from '@/machines/coco/models.ts';
 export type { Nc100Model } from '@/machines/nc100/models.ts';
 export type { PetModel } from '@/machines/pet/models.ts';
+export type { VideopacModel } from '@/machines/videopac/models.ts';
 
 // ── Per-family classification helpers (re-exported from each machine folder) ─
 export {
@@ -87,6 +88,7 @@ export { isTrs80Model } from '@/machines/trs80/models.ts';
 export { isCocoModel } from '@/machines/coco/models.ts';
 export { isNc100Model } from '@/machines/nc100/models.ts';
 export { isPetModel } from '@/machines/pet/models.ts';
+export { isVideopacModel } from '@/machines/videopac/models.ts';
 
 // ── System-ROM slot geometry (dispatches per family) ───────────────────────
 //
@@ -191,6 +193,7 @@ import type { Plus4Model } from '@/machines/plus4/models.ts';
 import type { Trs80Model } from '@/machines/trs80/models.ts';
 import type { VectrexModel } from '@/machines/vectrex/models.ts';
 import type { Atari2600Model } from '@/machines/atari2600/models.ts';
+import type { VideopacModel } from '@/machines/videopac/models.ts';
 import type { CocoModel } from '@/machines/coco/models.ts';
 import type { Nc100Model } from '@/machines/nc100/models.ts';
 import type { PetModel } from '@/machines/pet/models.ts';
@@ -227,4 +230,5 @@ export type MachineModel =
   | CocoModel
   | 'dragon32' | 'dragon64'
   | Nc100Model
-  | PetModel;
+  | PetModel
+  | VideopacModel;

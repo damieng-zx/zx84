@@ -31,6 +31,26 @@ export interface Shot {
   readonly frames?: number;
   /** Its screen shows software from a disk, so it is not captured here. */
   readonly byHand?: boolean;
+  /** A cartridge to fit first, on a console that shows nothing without one. */
+  readonly cartridge?: Uint8Array;
+}
+
+/**
+ * The least a Videopac cartridge can hold: the vectors at $400. The BIOS jumps to
+ * the first at power-on, and this one goes to its SELECT GAME routine. The others
+ * go to the BIOS's own handlers, and a chosen game waits for ever.
+ */
+function videopacSelectGame(): Uint8Array {
+  const image = new Uint8Array(0x800);
+  image.set([
+    0x44, 0xC3, // $400 power-on: JMP $2C3, SELECT GAME
+    0x04, 0x09, // $402 external interrupt: JMP $009
+    0x04, 0x44, // $404 timer: JMP $044
+    0x24, 0x76, // $406 vertical blanking: JMP $176
+    0x84, 0x08, // $408 a game was chosen: JMP $408
+    0x04, 0x4A, // $40A the end of vertical blanking: JMP $04A
+  ]);
+  return image;
 }
 
 export const SHOTS: readonly Shot[] = [
@@ -65,6 +85,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'coco', model: 'coco2', label: 'Tandy Color Computer 2' },
   { sheet: 'commodore-plus-4', model: 'plus4', label: 'Commodore Plus/4' },
   { sheet: 'oric-atmos', model: 'atmos', label: 'Oric Atmos' },
+  { sheet: 'philips-videopac', model: 'g7000', label: 'Philips Videopac G7000', cartridge: videopacSelectGame() },
 ];
 
 function shotsFor(args: readonly string[]): readonly Shot[] {
@@ -73,8 +94,14 @@ function shotsFor(args: readonly string[]): readonly Shot[] {
 }
 
 /** Boot `model`, settle it, and return the frame as a PNG. */
-export async function screenPng(model: string, frames: number): Promise<{ png: Uint8Array; width: number; height: number }> {
+export async function screenPng(
+  model: string, frames: number, cartridge?: Uint8Array,
+): Promise<{ png: Uint8Array; width: number; height: number }> {
   await initMachine(model as never);
+  if (cartridge) {
+    const fitted = await state.spec.services.media.mount(cartridge, 'cartridge.bin');
+    if (!fitted.ok) throw new Error(fitted.message);
+  }
   state.spec.runUntil(frames);
   const width = state.spec.frameWidth;
   const height = state.spec.frameHeight;
@@ -89,7 +116,7 @@ async function captureScreens(args: readonly string[]): Promise<void> {
     if (shot.byHand) continue;
     const frames = shot.frames ?? 150;
     try {
-      const { png, width, height } = await screenPng(shot.model, frames);
+      const { png, width, height } = await screenPng(shot.model, frames, shot.cartridge);
       const file = path.join(OUT, `${shot.sheet}.png`);
       fs.writeFileSync(file, png);
       console.log(`${shot.sheet}.png  ${shot.model}  ${width}x${height}  ${png.length} bytes`);

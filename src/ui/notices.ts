@@ -42,6 +42,7 @@ export const CREDITS_HEADING: Readonly<Record<MachineKind, string>> = {
   trs80: 'TRS-80',
   vectrex: 'Vectrex',
   vic20: 'Commodore',
+  videopac: 'Philips',
   zx8x: 'Sinclair and Timex',
 };
 
