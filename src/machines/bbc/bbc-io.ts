@@ -213,7 +213,7 @@ export function writeBbcIo(m: BbcMachine, addr: number, val: number): void {
         if ((a & 4) !== 0) { m.memory.setShadow((v & 0x80) !== 0); return; }
         m.memory.pagedRamOn = (v & 0x80) !== 0;
       }
-      m.memory.romsel = v & 0x0F;                  // the whole 16-byte block latches it
+      m.memory.selectRom(v);                       // the whole 16-byte block latches it
       return;
     default: break;
   }

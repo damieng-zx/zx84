@@ -62,8 +62,16 @@ export type BbcDiskSystem = 'none' | 'acorn' | '1770';
 /** Size of one sideways-ROM socket, and of the OS ROM window. */
 export const BBC_ROM_SIZE = 0x4000;
 
+/** The first of the Model A and B's own four ROM sockets: IC52, IC88, IC100 and
+ *  IC101 are 12 to 15. */
+export const BBC_BOARD_SOCKETS = 12;
+/** Acorn fitted BASIC in IC52 (Service Manual, October 1985, parts list). */
+export const BBC_BASIC_SOCKET = 12;
+/** The B+'s BASIC is half of the OS chip, and answers to 14 as well. */
+export const BBC_PLUS_BASIC_SOCKET = 15;
+
 /** Sideways sockets whose RAM can be fitted from the Hardware pane: the three
- *  groups of four below the BASIC/DFS sockets (12-15), the way RAM boards in
+ *  groups of four below the main board's (12-15), the way RAM boards in
  *  the ROM sockets are usually arranged. The setting is a bit mask of banks. */
 export const BBC_SWR_GROUPS: readonly { label: string; mask: number }[] = [
   { label: '0–3', mask: 0x000F },

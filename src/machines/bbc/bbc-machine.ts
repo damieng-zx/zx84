@@ -808,7 +808,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.completeFrame();
     // The disc interface first, so a restore can refuse a mismatch before it
     // changes anything.
-    w.section('CONF', () => { w.str(this.diskSystem); w.u8(this.driveCount); });
+    w.section('CONF', () => { w.str(this.diskSystem); w.u8(this.driveCount); w.u8(this.memory.basicSocket); });
     // Sideways RAM: which sockets are RAM, then their contents. Early in the
     // file so a restore can refuse a mismatch before it changes anything.
     w.section('SWR ', () => {
@@ -865,6 +865,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
    * drives and tape stay as they are.
    */
   loadState(r: StateReader): void {
+    let basicSocket: number;
     {
       const s = r.section('CONF');
       const disc = s.str();
@@ -873,6 +874,8 @@ export class BbcMachine extends AcornMachineBase implements Machine {
         throw new Error(`This snapshot was saved with ${BbcMachine.discName(disc)} and this BBC has ${BbcMachine.discName(this.diskSystem)}; change it in the Hardware pane and load it again`);
       }
       if (disc !== 'none') this.checkDriveCount(drives, 'BBC');
+      // A state from 0.14.0 or before does not say: BASIC was in 15.
+      basicSocket = s.remaining > 0 ? s.u8() : 15;
     }
     // A state from before sideways RAM existed has none.
     let swr: StateReader | null = null;
@@ -889,6 +892,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       throw new Error(`This snapshot was saved with sideways RAM in ${BbcMachine.swrName(swrMask)} and this BBC has ${BbcMachine.swrName(this.memory.ramBanks)}; change it in the Hardware pane and load it again`);
     }
     this.abandonFrame();
+    this.memory.seatBasic(basicSocket);
     if (swr !== null) {
       for (let n = 0; n < 16; n++) if ((swrMask >> n) & 1) swr.rawInto(this.memory.roms[n]);
     }
@@ -907,7 +911,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     {
       const s = r.section('MEM ');
       s.rawInto(this.memory.ram);
-      this.memory.romsel = s.u8();
+      this.memory.selectRom(s.u8());
     }
     if (this.memory.plus) {
       const s = r.section('PLUS');

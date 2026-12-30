@@ -1,10 +1,8 @@
 import type { SidewaysRomSlot } from '@/machines/machine.ts';
 import { AcornRomService } from '@/machines/shared/acorn/rom-service.ts';
 import type { BbcMachine } from '../bbc-machine.ts';
-import { BBC_MASTER_FIRST_ROM, BBC_MASTER_ROMS, BBC_ROM_SIZE } from '../models.ts';
+import { BBC_BOARD_SOCKETS, BBC_MASTER_FIRST_ROM, BBC_MASTER_ROMS, BBC_ROM_SIZE } from '../models.ts';
 
-/** The sixteenth sideways socket holds the language ROM (BASIC). */
-const BASIC_SOCKET = 15;
 const SOCKETS = 16;
 /** The ROM numbers a B+ user can put a ROM in: its five sockets are 2-11. BASIC
  *  is half of the OS chip and answers to 14 as well as 15; 0, 1, 12 and 13 have
@@ -12,7 +10,8 @@ const SOCKETS = 16;
 const isPlusSocket = (n: number): boolean => n >= 2 && n <= 11;
 
 export class BbcRomService extends AcornRomService<BbcMachine> {
-  /** All the sideways banks there are. The disc-interface ROM and BASIC are the
+  /** All the sideways banks there are: the Model B's four sockets, or sixteen
+   *  when a sideways-RAM board gives it the rest. The disc-interface ROM and BASIC are the
    *  machine-loaded defaults; the rest start empty until a user image is
    *  stored (the shell marks those overridden). The two default ROMs are
    *  listed first so they aren't buried among the empty sockets. */
@@ -24,8 +23,8 @@ export class BbcRomService extends AcornRomService<BbcMachine> {
     // in socket order.
     const order: number[] = [];
     if (disc) order.push(discSocket);
-    order.push(BASIC_SOCKET);
-    for (let index = 0; index < SOCKETS; index++) {
+    order.push(memory.basicSocket);
+    for (let index = memory.fourSockets ? BBC_BOARD_SOCKETS : 0; index < SOCKETS; index++) {
       const there = !memory.plus || isPlusSocket(index) || ((memory.ramBanks >> index) & 1) !== 0;
       if (there && !order.includes(index)) order.push(index);
     }
@@ -33,7 +32,7 @@ export class BbcRomService extends AcornRomService<BbcMachine> {
       if (index === discSocket && disc) {
         return { index, title: 'Disc interface ROM', label: disc, size: BBC_ROM_SIZE, overridden: false };
       }
-      if (index === BASIC_SOCKET) {
+      if (index === memory.basicSocket) {
         return { index, title: 'Language ROM (BASIC)', label: 'BASIC', size: BBC_ROM_SIZE, overridden: false };
       }
       if ((memory.ramBanks >> index) & 1) {

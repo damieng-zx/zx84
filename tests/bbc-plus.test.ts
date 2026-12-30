@@ -117,8 +117,8 @@ describe('B+ paged RAM (ROMSEL bit 7)', () => {
 
   it('does nothing on the Model B, which latches only the ROM number', () => {
     const m = board('bbc-b');
-    m.memory.loadSidewaysRom(4, new Uint8Array(0x4000).fill(0x44));
-    poke(m, 0xFE30, 0x84);
+    m.memory.loadSidewaysRom(14, new Uint8Array(0x4000).fill(0x44));
+    poke(m, 0xFE30, 0x8E);
     poke(m, 0x8000, 1);
     expect(peek(m, 0x8000)).toBe(0x44);
     m.destroy();
@@ -261,10 +261,10 @@ describe('B+ ROM numbers', () => {
     m.destroy();
   });
 
-  it('does not repeat a ROM on the Model B', () => {
+  it('does not repeat a ROM at the other number of the pair on the Model B', () => {
     const m = board('bbc-b');
-    m.loadSidewaysRom(4, rom(0x44));
-    expect(seen(m).slice(4, 6)).toEqual([0x44, 0]);
+    m.loadSidewaysRom(14, rom(0x44));
+    expect(seen(m).slice(14)).toEqual([0x44, 0]);
     m.destroy();
   });
 
@@ -287,7 +287,7 @@ describe('B+ ROM numbers', () => {
     };
     expect(listed('64')).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15]);
     expect(listed('128')).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15]);
-    expect(listed('bbc-b')).toHaveLength(16);
+    expect(listed('bbc-b')).toEqual([12, 13, 14, 15]);
   });
 });
 

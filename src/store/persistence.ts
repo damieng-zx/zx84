@@ -303,6 +303,41 @@ export async function migrateModelIds(): Promise<void> {
   if (complete) setSaved('model-ids-version', '2');
 }
 
+/** BASIC moved from ROM socket 15 of the BBC Model A and B to 12 (IC52, where
+ *  Acorn fitted it) after 0.14.0. A stored image is keyed by its socket, so the
+ *  images of those two change places once, at startup before any ROM is
+ *  restored: one that replaced BASIC still does, and one that shared the board
+ *  with it still does. */
+export async function migrateBbcRomSockets(): Promise<void> {
+  if (getSaved('bbc-rom-sockets-version', '') === '2') return;
+  let complete = true;
+  for (const model of ['bbc-a', 'bbc-b']) {
+    const keys = [12, 15].map(socket => `rom-${model}-sideways-${socket}`);
+    try {
+      const images = await Promise.all(keys.map(dbLoad));
+      if (images.every(image => !image)) continue;
+      const labels = keys.map(key => localStorage.getItem(`zx84-rom-label-${key.slice(4)}`));
+      const put = async (to: number, from: number): Promise<void> => {
+        const image = images[from];
+        const label = labels[from];
+        if (image) await dbSave(keys[to], image); else await dbDelete(keys[to]);
+        const name = `zx84-rom-label-${keys[to].slice(4)}`;
+        if (image && label !== null) localStorage.setItem(name, label); else localStorage.removeItem(name);
+      };
+      try {
+        await put(0, 1);
+        await put(1, 0);
+      } catch (e) {
+        // Half a swap would lose an image: put both back, and try again next time.
+        await put(0, 0);
+        await put(1, 1);
+        throw e;
+      }
+    } catch { complete = false; }
+  }
+  if (complete) setSaved('bbc-rom-sockets-version', '2');
+}
+
 // MGT +D drives C:/D: (WD1772 units 0/1) — separate keys from the main FDC.
 
 export async function persistPlusDDisk(unit: number, data: Uint8Array, filename: string): Promise<void> {

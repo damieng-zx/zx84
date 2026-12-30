@@ -147,12 +147,12 @@ describe('bbc 1770 interface', () => {
     const m = new BbcMachine('bbc-b', null);
     try {
       const slots = m.services.roms.sidewaysSlots!;
-      expect(slots.length).toBe(16);
+      expect(slots.map(s => s.index).sort()).toEqual([12, 13, 14, 15]);     // IC52, 88, 100, 101
       // The disc-interface ROM and language ROM are listed first.
       expect(slots[0].index).toBe(13);
       expect(slots[0].title).toBe('Disc interface ROM');
       expect(slots[0].label).toBe('Acorn 1770 DFS');
-      expect(slots[1].index).toBe(15);
+      expect(slots[1].index).toBe(12);
       expect(slots[1].title).toBe('Language ROM (BASIC)');
       const at13 = () => m.services.roms.sidewaysSlots!.find(s => s.index === 13)!;
       m.setDiskSystem('acorn');
@@ -160,7 +160,11 @@ describe('bbc 1770 interface', () => {
       m.setDiskSystem('none');
       expect(at13().label).toBe('');
       // With no disc interface fitted the language ROM still leads.
-      expect(m.services.roms.sidewaysSlots![0].index).toBe(15);
+      expect(m.services.roms.sidewaysSlots![0].index).toBe(12);
+      // A sideways-RAM board brings the other twelve.
+      m.memory.setRamBanks(0x00F0);
+      expect(m.services.roms.sidewaysSlots).toHaveLength(16);
+      expect(m.services.roms.sidewaysSlots!.filter(s => s.label === 'RAM').map(s => s.index)).toEqual([4, 5, 6, 7]);
     } finally {
       m.destroy();
     }

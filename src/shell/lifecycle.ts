@@ -12,7 +12,7 @@ import type { RomPage } from '@/managers/rom-manager.ts';
 import { type TraceMode } from '@/managers/debug-manager.ts';
 import * as settings from '@/store/settings.ts';
 import {
-  clearLastFile, clearNonVolatile, migrateDiskStorage, migrateModelIds,
+  clearLastFile, clearNonVolatile, migrateBbcRomSockets, migrateDiskStorage, migrateModelIds,
   persistNonVolatile, restoreNonVolatile,
 } from '@/store/persistence.ts';
 import { decideFocusPause } from '@/focus-pause.ts';
@@ -525,6 +525,7 @@ export async function init(): Promise<void> {
   const generation = ++modelSwitchGeneration;
   await migrateDiskStorage();
   await migrateModelIds();
+  await migrateBbcRomSockets();
   if (generation !== modelSwitchGeneration) return;
   const model = currentModel();
   const locale = currentLocale();

@@ -3,9 +3,12 @@
  *
  *   0x0000-0x7FFF  32K RAM (Model A: 16K, the upper half a mirror of the lower
  *                  because the RAM array does not decode address line A14)
- *   0x8000-0xBFFF  sideways ROM selected by the ROMSEL latch (0xFE30-0xFE3F);
- *                  ROM 15 is BASIC on a standard machine. A socket fitted with
- *                  RAM (a sideways-RAM board, `ramBanks`) is also writeable
+ *   0x8000-0xBFFF  sideways ROM selected by the ROMSEL latch (0xFE30-0xFE3F).
+ *                  The Model A and B have four sockets, IC52, 88, 100 and 101,
+ *                  and decode only the latch's low two bits, so each answers to
+ *                  four ROM numbers: BASIC, in IC52, to 0, 4, 8 and 12. A
+ *                  sideways-RAM board (`ramBanks`) decodes all four bits, and
+ *                  the main board's sockets are then 12 to 15. RAM is writeable
  *   0xC000-0xFBFF  OS ROM
  *   0xFC00-0xFEFF  memory-mapped hardware (1 MHz bus + "sheila"); addresses the
  *                  machine's IO decoder does not claim fall through to OS ROM
@@ -42,7 +45,9 @@
  */
 
 import type { IMachineMemory } from '@/machines/machine.ts';
-import { BBC_MASTER_FIRST_ROM, BBC_ROM_SIZE, type BbcBoard } from './models.ts';
+import {
+  BBC_BASIC_SOCKET, BBC_BOARD_SOCKETS, BBC_MASTER_FIRST_ROM, BBC_PLUS_BASIC_SOCKET, BBC_ROM_SIZE, type BbcBoard,
+} from './models.ts';
 
 const RAM_SIZE = 0x8000;
 const ROM_SOCKETS = 16;
@@ -66,13 +71,14 @@ const SHADOW_START = 0x3000;
 export class BbcMemory implements IMachineMemory {
   /** 0x0000-0x7FFF, split into two 16K banks for the debug memory pane. */
   readonly ram = new Uint8Array(RAM_SIZE);
-  /** Sixteen 16K sideways-ROM sockets. */
+  /** The sixteen 16K sideways ROMs by number. The Model B's own four sockets are
+   *  12 to 15, the highest number each answers to. */
   readonly roms: Uint8Array[] = Array.from({ length: ROM_SOCKETS }, () => new Uint8Array(BBC_ROM_SIZE));
   /** 0xC000-0xFFFF OS ROM. */
   readonly osRom = new Uint8Array(BBC_ROM_SIZE);
 
-  /** ROMSEL latch (0xFE30-0xFE3F). The Model B latches only the low nibble,
-   *  the ROM number. Defaults to BASIC in socket 15. */
+  /** The ROM number in the map, from the ROMSEL latch (0xFE30-0xFE3F). Set it
+   *  with `selectRom`, which knows how many sockets there are. */
   romsel = 0x0F;
 
   /** Bit n set: sideways socket n holds RAM (a sideways-RAM board) rather than
@@ -110,12 +116,15 @@ export class BbcMemory implements IMachineMemory {
   /** The 32K the video circuits fetch from: `ram`, or `aux` for the shadow
    *  screen. */
   screen: Uint8Array = this.ram;
+  /** Where the system ROM's BASIC is. */
+  basicSocket: number;
   /** Bit n set: ROM number n was given an image of its own, not its pair's. */
   private ownRoms = 0;
 
   constructor(board: BbcBoard = 'b') {
     this.plus = board === 'plus';
     this.master = board === 'master';
+    this.basicSocket = this.plus ? BBC_PLUS_BASIC_SOCKET : BBC_BASIC_SOCKET;
     this.aux = new Uint8Array(board === 'b' ? 0 : RAM_SIZE);
     this.pagedRamEnd = this.master ? ANDY_END : PAGED_RAM_END;
   }
@@ -132,6 +141,24 @@ export class BbcMemory implements IMachineMemory {
     const from = this.aux.length > 0 && (n & 2) !== 0 ? this.aux : this.ram;
     const bank = n & 1;
     return from.subarray(bank * 0x4000, (bank + 1) * 0x4000);
+  }
+
+  /** The Model A or B as Acorn made it: four sockets, and no board in them that
+   *  decodes the rest of the latch. */
+  get fourSockets(): boolean { return this.aux.length === 0 && this.ramBanks === 0; }
+
+  /** Write the ROM number into the ROMSEL latch. */
+  selectRom(n: number): void {
+    this.romsel = this.fourSockets ? BBC_BOARD_SOCKETS | (n & 3) : n & 0x0F;
+  }
+
+  /** Swap BASIC into another of the Model B's sockets: 15 is where it was in
+   *  states saved up to 0.14.0, whose programs look for it there. */
+  seatBasic(socket: number): void {
+    if (this.aux.length > 0 || socket < BBC_BOARD_SOCKETS || socket >= ROM_SOCKETS) return;
+    const { roms, basicSocket } = this;
+    [roms[socket], roms[basicSocket]] = [roms[basicSocket], roms[socket]];
+    this.basicSocket = socket;
   }
 
   /** Write the B+'s shadow latch. */
@@ -231,7 +258,7 @@ export class BbcMemory implements IMachineMemory {
       }
       return;
     }
-    if (data.length >= BBC_ROM_SIZE * 2) this.loadSidewaysRom(0x0F, data.subarray(BBC_ROM_SIZE, BBC_ROM_SIZE * 2));
+    if (data.length >= BBC_ROM_SIZE * 2) this.loadSidewaysRom(this.basicSocket, data.subarray(BBC_ROM_SIZE, BBC_ROM_SIZE * 2));
   }
 
   /** Install a sideways ROM into a socket. An 8K image (e.g. Acorn DFS 1.20)

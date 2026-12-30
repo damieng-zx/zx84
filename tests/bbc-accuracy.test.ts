@@ -233,6 +233,21 @@ describe('sideways RAM', () => {
     m.destroy();
   });
 
+  it('gives a board without RAM four sockets, each seen at four ROM numbers', () => {
+    // Service Manual, October 1985, 5.1: links 20 and 22 take the ROM decoder's
+    // two inputs from ROMSEL 0 and 1. BASIC is in the first socket, IC52.
+    const m = withCode([0xEA]);
+    for (const n of [12, 13, 14, 15]) m.memory.roms[n].fill(0xA0 | n);
+    const seen = (): number[] => Array.from({ length: 16 }, (_, n) => {
+      select(m, n);
+      return m.memory.readByte(0x8000);
+    });
+    expect(seen()).toEqual([1, 2, 3, 4].flatMap(() => [0xAC, 0xAD, 0xAE, 0xAF]));
+    m.memory.setRamBanks(0x00F0);                   // its board decodes all four bits
+    expect(seen()).toEqual([...new Array<number>(12).fill(0), 0xAC, 0xAD, 0xAE, 0xAF]);
+    m.destroy();
+  });
+
   it('turns a socket back to ROM empty, and lets a loaded image fill a RAM bank', () => {
     const m = withCode([0xEA]);
     m.memory.setRamBanks(0x0010);
@@ -410,10 +425,10 @@ describe.skipIf(!haveRoms)('through the real MOS 1.20 and BASIC 2', { timeout: 3
 
   // A 24-byte routine POKEd in by a BASIC loop (the '#' of immediate mode is
   // not typeable here): SEI, page in bank 4, STA 42 to $8000, read it back to
-  // $950, page BASIC back in, CLI, RTS.
+  // $950, page back in the ROM the MOS says is in use ($F4: BASIC), CLI, RTS.
   const SWR_LINES = [
     '10FORI%=0TO23:READA%:?(&900+I%)=A%:NEXT',
-    '20DATA&78,&A9,4,&8D,&30,&FE,&A9,&2A,&8D,0,&80,&AD,0,&80,&8D,&50,9,&A9,15,&8D,&30,&FE,&58,&60',
+    '20DATA&78,&A9,4,&8D,&30,&FE,&A9,&2A,&8D,0,&80,&AD,0,&80,&8D,&50,9,&A5,&F4,&8D,&30,&FE,&58,&60',
     'RUN',
     'CALL&900',
     'PRINT?&950',
@@ -431,8 +446,63 @@ describe.skipIf(!haveRoms)('through the real MOS 1.20 and BASIC 2', { timeout: 3
     expect(probeBank(0x00F0)).toMatch(/^ *42$/m);
   });
 
-  it('the same routine reads back 0 where the socket is a ROM socket (writes ignored)', () => {
-    expect(probeBank(0)).toMatch(/^ *0$/m);
+  it('the same routine finds BASIC at 4 when there is no RAM board, its first byte unchanged', () => {
+    // Four sockets: 4 is IC52 again. BASIC II begins &C9 (CMP #1).
+    expect(probeBank(0)).toMatch(/^ *201$/m);
+  });
+
+  /** What BASIC says after a program of 1987 set up a Master's ACCCON (&FE34), as
+   *  Micro Power's Castle Quest does; on a Model B that is ROMSEL. */
+  function afterMasterCode(swr: number): string {
+    const m = boot('bbc-b', swr);
+    typist(m)('?&FE34=24\nPRINT 6*7\n');
+    run(m, 30);
+    const screen = m.ocrScreenForMcp();
+    m.destroy();
+    return screen;
+  }
+
+  it('BASIC goes on running after ROM 8 is selected, which on Acorn\'s board is BASIC', () => {
+    expect(afterMasterCode(0)).toMatch(/^>\?&FE34=24\n>PRINT 6\*7\n *42$/m);
+  });
+
+  it('BASIC is paged out from under itself by the same write when RAM is fitted at 8', () => {
+    expect(afterMasterCode(0x0F00)).not.toMatch(/^>\?&FE34=24\n>PRINT/m);
+  });
+
+  it('goes on with a state from 0.14.0, whose BASIC was in 15', () => {
+    const old = boot();
+    old.memory.seatBasic(15);
+    old.reset();
+    run(old, 150);
+    typist(old)('A=6*7\n');
+    expect(old.memory.ram[0x24B], 'the MOS found BASIC in 15').toBe(15);
+    const w = new StateWriter();
+    old.saveState(w, false);
+    const state = w.finish();
+    // The section it starts with, CONF, lacked its last byte: BASIC's socket.
+    const length = new DataView(state.buffer, state.byteOffset).getUint32(4, true);
+    const bytes = new Uint8Array([...state.subarray(0, 8 + length - 1), ...state.subarray(8 + length)]);
+    new DataView(bytes.buffer).setUint32(4, length - 1, true);
+
+    const m = boot();
+    expect(m.memory.ram[0x24B], 'and here in 12').toBe(12);
+    m.loadState(new StateReader(bytes));
+    typist(m)('PRINT A\n');
+    run(m, 20);
+    expect(m.ocrScreenForMcp()).toMatch(/^ *42$/m);
+    expect(m.stateRomCrcs()).toEqual(old.stateRomCrcs());
+
+    // A state of today's puts it back in 12.
+    const now = boot();
+    const w2 = new StateWriter();
+    now.saveState(w2, false);
+    m.loadState(new StateReader(w2.finish()));
+    expect(m.stateRomCrcs()).toEqual(now.stateRomCrcs());
+    typist(m)('PRINT 6*9\n');
+    run(m, 20);
+    expect(m.ocrScreenForMcp()).toMatch(/^ *54$/m);
+    for (const each of [old, m, now]) each.destroy();
   });
 });
 
