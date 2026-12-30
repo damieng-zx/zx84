@@ -16,8 +16,8 @@
  * pot and keyboard lines (controllers-5200.ts).
  *
  * The frame loop is scanline-based: ANTIC is stepped at the start of each of
- * the 262/312 lines, its DMA steals are charged against the 114 cycles the
- * CPU gets per line, the CPU runs to the line boundary (WSYNC ends it early),
+ * the 262/312 lines and lays out which of its 114 cycles DMA takes, the CPU
+ * runs in the others to the line boundary (WSYNC holds it until cycle 105),
  * and the line is drawn. NMI/DLI/VBI are raised from ANTIC's own flags, and
  * POKEY's IRQ is sampled after every instruction.
  */
@@ -43,7 +43,7 @@ import {
 import { ANTIC_BASE, REG_HSCROL } from './line-writes.ts';
 import type { StopKind } from '@/debug/stop-reason.ts';
 import type { ChipSection } from '@/debug/chip-state.ts';
-import { accessCycle } from '@/debug/m6502/bus-cycles.ts';
+import { accessCycle, isReadModifyWrite } from '@/debug/m6502/bus-cycles.ts';
 import { M6502Trace } from '@/debug/m6502/trace.ts';
 import { Antic, ANTIC_FIRST_LINE, ANTIC_LAST_LINE, ANTIC_MODES } from './antic.ts';
 import { AtariCartridge, isAtariCartType } from './cartridge.ts';
@@ -83,8 +83,17 @@ import {
   AtariAutostart, compileAutostart, opsNeedBasic, type AutostartHost, type AutostartOp,
 } from './autostart.ts';
 
-/** Cycle of the line at which ANTIC posts NMIST and raises a VBI/DLI NMI. */
-const NMI_CYCLE = 7;
+/** Cycle of the line at which ANTIC posts a VBI or DLI in NMIST. */
+const NMIST_CYCLE = 7;
+/** NMIEN decides whether the line's NMI is raised as it stands here: a store
+ *  that enables it must be made by the cycle before. */
+const NMIEN_CYCLE = 8;
+/** The 6502 takes that NMI at the first instruction boundary from here on. */
+const NMI_CYCLE = 10;
+/** A CPU halted by WSYNC runs again from cycle 105. It has already had the
+ *  first cycle of its next instruction (the one after the store, unless DMA
+ *  took that), so the instruction runs as if it had started one earlier. */
+const WSYNC_END = 105;
 /** How long after a tape read the tape still counts as loading (see
  *  `AtariMachine.tapeLoadingActive`): longer than a BASIC loader takes to
  *  poke the bytes of one record. */
@@ -94,22 +103,16 @@ const TAPE_IDLE_SECONDS = 3;
 const XL_SPEAKER_LEVEL = 0.4;
 /** The 400/800's internal speaker against POKEY at full scale. */
 const SPEAKER_GAIN = 0.5;
-/** An instruction starting this many cycles before NMI_CYCLE still does its
+/** An instruction starting this many cycles before NMIST_CYCLE still does its
  *  read (on its last cycle) after the status went up. */
 const NMIST_READ_LEAD = 3;
-/** The part of the line over which ANTIC's DMA takes its cycles (refresh
- *  and playfield fetches), so the CPU's own cycles spread across the line as
- *  they do on hardware: none before STEAL_START, all by STEAL_END. */
-const STEAL_START = 16;
-const STEAL_END = 106;
 /** The point of the line where ANTIC samples DMACTL's playfield width and
- *  fetches the mode line's screen bytes (it reads them over the cycles from
- *  about here to STEAL_END): a store the CPU made before it counts for this
+ *  fetches the mode line's screen bytes (it reads them over the rest of the
+ *  line, from about here on): a store the CPU made before it counts for this
  *  line, one made after it for the next. */
-const FETCH_SAMPLE_CYCLE = STEAL_START;
+const FETCH_SAMPLE_CYCLE = 16;
 /** Cycles from the start of an instruction to its data read (an absolute load). */
 const VCOUNT_READ_LEAD = 3;
-const STEAL_SPAN = STEAL_END - STEAL_START;
 
 /** The POKEY interrupt sources an IRQST value (active low) shows as pending. */
 function atariPendingIrq(irqst: number): string {
@@ -144,8 +147,8 @@ interface AtariLineState {
   nmiAt: number;
   statusDue: boolean;
   nmiDue: boolean;
-  steal: number;
-  stolen: number;
+  /** NMIEN has been looked at, and let this line's NMI through. */
+  nmiLatched: boolean;
   sampled: boolean;
 }
 
@@ -257,7 +260,7 @@ export class AtariMachine extends BaseMachine implements Machine {
   private fSkipAudio = false;
   private readonly ls: AtariLineState = {
     al: null as unknown as AnticLine, line: 0, start: 0, end: 0, visible: false, vbi: false, dli: false,
-    rnmi: false, nmiAt: 0, statusDue: false, nmiDue: false, steal: 0, stolen: 0, sampled: false,
+    rnmi: false, nmiAt: 0, statusDue: false, nmiDue: false, nmiLatched: false, sampled: false,
   };
   /** The lowest and highest address any memory watchpoint covers (lo above hi
    *  when there are none), so the CPU's bus closures pay one range compare and
@@ -278,8 +281,12 @@ export class AtariMachine extends BaseMachine implements Machine {
   private stepsLeft = -1;
   /** Set while the rest of a frame is run for a snapshot: nothing may stop it. */
   private ignoreStops = false;
-  /** A WSYNC store ended past its line's end: the next line is spent halted. */
+  /** A WSYNC store was made after its line's release: it waits for the next line's. */
   private wsyncCarried = false;
+  /** The CPU had the first cycle of its next instruction before WSYNC halted it. */
+  private wsyncStarted = false;
+  /** The cycles the instruction in progress takes of the CPU's own, without DMA's. */
+  private insnCycles = 0;
   private lastAudioT = 0;
   /** CPU cycle count at which the current frame began. Frames sit on a fixed
    *  grid of `tStatesPerFrame`, so an instruction that overruns a frame's
@@ -768,15 +775,16 @@ export class AtariMachine extends BaseMachine implements Machine {
     const q = this.accessLog;
     if (log !== null) {
       const cpl = this.timing.cyclesPerLine;
-      const startT = this.insnStartT - this.beamFrameStart;
-      const cycles = this.cpu.tStates - this.insnStartT;
+      const lineT = this.lineStartT - this.beamFrameStart;
+      const start = this.insnStartT - this.lineStartT;
+      const cycles = this.insnCycles;
       // The opcode, to place each access on its own cycle (see bus-cycles.ts).
       // An interrupt-entry step runs no instruction: its accesses take the last cycle.
       const opcode = this.stepEntersInterrupt || q.length === 0 ? -1 : this.memory.readByte(q[3]);
       for (let i = 0; i < q.length; i += 4) {
         let flags = q[i + 2];
         const cycle = opcode < 0 ? cycles : accessCycle(opcode, q[i + 3], q[i], (flags & 1) !== 0, cycles);
-        const t = startT + cycle - 1;
+        const t = lineT + this.antic.afterCpuCycles(start, cycle) - 1;
         let kind = BEAM_IO;
         if ((flags & ACCESS_DL) !== 0) {
           // A display-list pointer write: note whether ANTIC is drawing the
@@ -872,11 +880,11 @@ export class AtariMachine extends BaseMachine implements Machine {
   }
 
   /** Log the line's DMA steal. */
-  private logDma(line: number, steal: number): void {
+  private logDma(line: number): void {
     const log = this.beamLog;
     if (!this.dmaLogging || log === null) return;
     const b = this.antic.stealBreakdown();
-    log.push(BEAM_DMA, this.frameNumber, line * this.timing.cyclesPerLine, 0, 0, steal, 0,
+    log.push(BEAM_DMA, this.frameNumber, line * this.timing.cyclesPerLine, 0, 0, this.antic.stealCycles(), 0,
       b.dl | (b.screen << 8) | (b.glyph << 16) | (b.pm << 24), b.refresh);
   }
 
@@ -928,6 +936,8 @@ export class AtariMachine extends BaseMachine implements Machine {
       w.bool(this.cassetteMotor); w.bool(this.sioCommand);
       w.u32(this.tapeIdleFrames);
       w.bool(this.xexHoldsOption);
+      // A program can be halted by WSYNC across the end of the frame.
+      w.bool(this.wsyncCarried); w.bool(this.wsyncStarted);
     });
     w.section('MEM ', () => {
       w.u8(mem.portB);
@@ -995,6 +1005,9 @@ export class AtariMachine extends BaseMachine implements Machine {
       this.cassetteMotor = s.bool(); this.sioCommand = s.bool();
       this.tapeIdleFrames = s.u32();
       this.xexHoldsOption = s.bool();
+      // Snapshots from before WSYNC's release was timed end here.
+      this.wsyncCarried = s.remaining > 0 && s.bool();
+      this.wsyncStarted = s.remaining > 0 && s.bool();
     }
     {
       const s = r.section('MEM ');
@@ -1430,8 +1443,8 @@ export class AtariMachine extends BaseMachine implements Machine {
     // the 6502 only takes it at the end of the instruction in progress. A
     // poll of NMIST whose read lands at or after that point sees the bit
     // before the OS handler clears it (games spin on exactly that), so the
-    // status goes up for an instruction that *ends* past NMI_CYCLE, and
-    // the NMI itself before the next one.
+    // status goes up for an instruction that *ends* past NMIST_CYCLE, and
+    // the NMI itself comes a little later.
     const vbi = this.antic.takeVbi();
     const dli = al.dli;
     const rnmi = line === ANTIC_VBI_LINE && this.rnmiPending;
@@ -1447,51 +1460,65 @@ export class AtariMachine extends BaseMachine implements Machine {
     ls.rnmi = rnmi;
     ls.statusDue = vbi || dli || rnmi;
     // Whether the NMI is enabled is decided when it is raised, not at the
-    // top of the line: a store to NMIEN just after a WSYNC (cycle 0-6 of
-    // the line) is in time for it.
+    // top of the line.
     ls.nmiDue = ls.statusDue;
+    ls.nmiLatched = false;
     ls.nmiAt = lineStart + NMI_CYCLE;
-    // ANTIC's DMA halts the CPU: the line is still 114 cycles long, but the
-    // CPU only gets what DMA leaves it, and POKEY keeps counting meanwhile.
-    // The stolen cycles are charged once the line is past the NMI point,
-    // where the refresh and playfield fetches really fall.
-    ls.steal = this.antic.stealCycles();
-    ls.stolen = 0;
     ls.sampled = false;
 
     const controllers = this.controllers;
-    if (controllers !== null) {
-      this.pokey.scanKeypadLine(controllers.key, controllers.topButton);
-      // With no power the CPU gets no cycles: hold it through the line.
-      if (this.memory.cart === null) this.wsyncCarried = true;
-    }
+    if (controllers !== null) this.pokey.scanKeypadLine(controllers.key, controllers.topButton);
 
     this.wsyncRequested = false;
     this.lineWrites.clear();
-    if (this.wsyncCarried) {
-      // The WSYNC store ended past the line it started in, after the point
-      // where ANTIC releases the CPU: it waits for the next release, which
-      // is this whole line.
+    // ANTIC's DMA halts the CPU: the line is still 114 cycles long, but the
+    // CPU only gets the cycles DMA leaves it, and POKEY keeps counting
+    // meanwhile. The end of an instruction that began on the line before has
+    // to fit round this line's DMA too.
+    const over = cpu.tStates - lineStart;
+    if (over > 0) this.holdCpu(lineStart + this.antic.afterCpuCycles(0, over));
+    if (controllers !== null && this.memory.cart === null) {
+      // With no power the CPU gets no cycles: hold it through the line.
       this.wsyncCarried = false;
-      if (cpu.tStates < lineEnd) {
-        this.clockChips(lineEnd - cpu.tStates);
-        cpu.tStates = lineEnd;
-      }
-      this.wsyncRequested = true;
+      this.holdCpu(lineEnd);
+    } else if (this.wsyncCarried) {
+      // The WSYNC store was made after the line's release, so it waits for
+      // this one's.
+      this.wsyncCarried = false;
+      if (over > 0 && this.antic.dmaAt(cpu.tStates - lineStart)) this.wsyncStarted = false;
+      this.waitForWsyncEnd();
     }
     this.lineLive = true;
   }
 
+  /** Keep the CPU halted until `t`, with the chips running on. */
+  private holdCpu(t: number): void {
+    const cpu = this.cpu;
+    if (cpu.tStates >= t) return;
+    this.clockChips(t - cpu.tStates);
+    cpu.tStates = t;
+  }
+
+  /**
+   * Halt the CPU until WSYNC releases it on the line in progress. The 6502 is
+   * stopped inside its next instruction, so an NMI raised during the wait is
+   * taken after that instruction and not before it; one already recognised by
+   * the end of the store is taken first.
+   */
+  private waitForWsyncEnd(): void {
+    const ls = this.ls;
+    const from = this.cpu.tStates;
+    const resume = this.antic.resumeCycle(WSYNC_END, this.wsyncStarted);
+    if (from < ls.nmiAt) ls.nmiAt = ls.start + resume + 1;
+    this.holdCpu(ls.start + resume);
+  }
+
   /** Save the loop's locals into the line in progress so a later call can
    *  carry on from here. */
-  private parkLine(
-    statusDue: boolean, nmiDue: boolean, steal: number, stolen: number, sampled: boolean, skipPc: number,
-  ): void {
+  private parkLine(statusDue: boolean, nmiDue: boolean, sampled: boolean, skipPc: number): void {
     const ls = this.ls;
     ls.statusDue = statusDue;
     ls.nmiDue = nmiDue;
-    ls.steal = steal;
-    ls.stolen = stolen;
     ls.sampled = sampled;
     // A skip that was not used up is still owed to the first instruction run.
     if (skipPc >= 0) this.resumeSkipPc = skipPc;
@@ -1514,11 +1541,9 @@ export class AtariMachine extends BaseMachine implements Machine {
     const vbi = ls.vbi;
     const dli = ls.dli;
     const rnmi = ls.rnmi;
-    const nmiAt = ls.nmiAt;
+    const antic = this.antic;
     let statusDue = ls.statusDue;
     let nmiDue = ls.nmiDue;
-    let steal = ls.steal;
-    let stolen = ls.stolen;
     let sampled = ls.sampled;
     const writes = this.lineWrites;
     const board = this.vbxe;
@@ -1531,6 +1556,9 @@ export class AtariMachine extends BaseMachine implements Machine {
     // Completing a frame for a snapshot must not stop anywhere.
     const ignore = this.ignoreStops;
     let stopAfter: StopKind | null = null;
+    // The next instruction is the one a WSYNC halted: it finishes before the
+    // CPU looks at an IRQ that came up during the wait.
+    let released = false;
 
     while (cpu.tStates < lineEnd) {
       // A beam target: stop at the first instruction boundary at or after it.
@@ -1540,34 +1568,31 @@ export class AtariMachine extends BaseMachine implements Machine {
             (this.frameNumber === target.frame && cpu.tStates - this.beamFrameStart >= target.t))) {
         this.beamTarget = null;
         this.markStop('beam', cpu.pc);
-        this.parkLine(statusDue, nmiDue, steal, stolen, sampled, skipPc);
+        this.parkLine(statusDue, nmiDue, sampled, skipPc);
         return LINE_PARKED;
       }
-      if (!sampled && cpu.tStates - lineStart >= FETCH_SAMPLE_CYCLE) {
+      const at = cpu.tStates - lineStart;
+      if (!sampled && at >= FETCH_SAMPLE_CYCLE) {
         sampled = true;
-        steal = this.sampleLineFetch(al, visible);
+        this.sampleLineFetch(al, visible);
       }
-      if (statusDue && cpu.tStates + NMIST_READ_LEAD >= nmiAt) {
-        this.antic.postNmiStatus(vbi, dli, rnmi);
+      if (statusDue && at + NMIST_READ_LEAD >= NMIST_CYCLE) {
+        antic.postNmiStatus(vbi, dli, rnmi);
         statusDue = false;
       }
-      if (nmiDue && cpu.tStates >= nmiAt) {
-        if (rnmi || this.nmiEnabled(vbi, dli)) cpu.nmi(); // RNMI ignores NMIEN
-        nmiDue = false;
-      }
-      if (stolen < steal) {
-        const t = cpu.tStates - lineStart;
-        if (t > STEAL_START) {
-          const due = t >= STEAL_END ? steal : ((steal * (t - STEAL_START)) / STEAL_SPAN) | 0;
-          if (due > stolen) {
-            cpu.tStates += due - stolen;
-            this.clockChips(due - stolen);
-            stolen = due;
-            if (cpu.tStates >= lineEnd) break;
-          }
+      if (nmiDue && at >= NMIEN_CYCLE) {
+        if (!ls.nmiLatched) {
+          // RNMI ignores NMIEN.
+          if (rnmi || this.nmiEnabled(vbi, dli)) ls.nmiLatched = true;
+          else nmiDue = false;
+        }
+        if (nmiDue && cpu.tStates >= ls.nmiAt) {
+          cpu.nmi();
+          nmiDue = false;
         }
       }
-      cpu.setIRQ(this.pokey.irq || this.pia.irqA || this.pia.irqB || !!board?.blitter.irq);
+      if (released) released = false;
+      else cpu.setIRQ(this.pokey.irq || this.pia.irqA || this.pia.irqB || !!board?.blitter.irq);
       // The first instruction after a breakpoint or trap stopped the run at
       // this pc must not stop there again, or a resume makes no progress.
       let skipBreakpoint = false;
@@ -1581,14 +1606,14 @@ export class AtariMachine extends BaseMachine implements Machine {
       }
       if (!skipBreakpoint && !ignore && this.breakpoints.has(cpu.pc)) {
         this.markStop('breakpoint', cpu.pc);
-        this.parkLine(statusDue, nmiDue, steal, stolen, sampled, -1);
+        this.parkLine(statusDue, nmiDue, sampled, -1);
         return LINE_PARKED;
       }
       // The next step may enter an interrupt instead of running the
       // instruction at pc; a trap there would report one that does not run.
       if (this.onTrap !== null && !cpu.interruptPending() && this.onTrap(cpu.pc, trapResume) && !ignore) {
         this.markStop('trap', cpu.pc);
-        this.parkLine(statusDue, nmiDue, steal, stolen, sampled, -1);
+        this.parkLine(statusDue, nmiDue, sampled, -1);
         return LINE_PARKED;
       }
       // Service an SIO call natively instead of letting the OS bit-bang it.
@@ -1613,6 +1638,9 @@ export class AtariMachine extends BaseMachine implements Machine {
       this.stepEntersInterrupt = this.watchHi >= 0 && cpu.interruptPending();
       cpu.step();
       this.inStep = false;
+      // The instruction ran in the cycles DMA left free.
+      this.insnCycles = cpu.tStates - before;
+      cpu.tStates = lineStart + antic.afterCpuCycles(at, this.insnCycles);
       if (this.intOpen > 0) this.closeInterrupts();
       // A store's bus write is its last cycle (the core counts the
       // instruction's cycles after its access).
@@ -1626,36 +1654,36 @@ export class AtariMachine extends BaseMachine implements Machine {
       if (this.pokeyWrites.length > 0) this.clockWithPokeyWrites(cpu.tStates - before);
       else this.clockChips(cpu.tStates - before);
       if (this.wsyncRequested) {
-        // WSYNC holds the CPU (RDY low) until the line ends.
-        if (cpu.tStates < lineEnd) {
-          this.clockChips(lineEnd - cpu.tStates);
-          cpu.tStates = lineEnd;
-        } else {
+        // WSYNC halts the CPU (RDY low) one cycle after the store. That cycle
+        // starts the next instruction, unless DMA has it or it is the second
+        // write of a read-modify-write.
+        const next = cpu.tStates - lineStart;
+        this.wsyncStarted = !antic.dmaAt(next) && !isReadModifyWrite(this.memory.readByte(this.insnPc));
+        this.wsyncRequested = false;
+        if (next >= WSYNC_END) {
+          // Too late for this line's release: it waits for the next line's.
           this.wsyncCarried = true;
+          this.holdCpu(lineEnd);
+          break;
         }
-        break;
+        this.waitForWsyncEnd();
+        released = true;
       }
       // A watchpoint fired, or a single step was asked for, during this
       // instruction: stop with the chips clocked up to the end of it.
       if (stopAfter !== null) {
         this.markStop(stopAfter, cpu.pc);
-        this.parkLine(statusDue, nmiDue, steal, stolen, sampled, skipPc);
+        this.parkLine(statusDue, nmiDue, sampled, skipPc);
         return LINE_PARKED;
       }
     }
 
-    if (!sampled) steal = this.sampleLineFetch(al, visible);
+    if (!sampled) this.sampleLineFetch(al, visible);
 
-    // A CPU held by WSYNC (or past the line already) still gets the
-    // line's interrupt, as it comes out of the halt.
-    // DMA the CPU ran past without paying for (an instruction that crossed
-    // the end of the line) is still owed; a WSYNC halt already covered it.
-    if (stolen < steal && !this.wsyncRequested) {
-      cpu.tStates += steal - stolen;
-      this.clockChips(steal - stolen);
-    }
-    if (statusDue) this.antic.postNmiStatus(vbi, dli, rnmi);
-    if (nmiDue && (rnmi || this.nmiEnabled(vbi, dli))) cpu.nmi();
+    // An interrupt the line raised with the CPU held through it, or in the
+    // middle of its last instruction, is still to come.
+    if (statusDue) antic.postNmiStatus(vbi, dli, rnmi);
+    if (nmiDue && (ls.nmiLatched || rnmi || this.nmiEnabled(vbi, dli))) cpu.nmi();
 
     const now = cpu.tStates;
     if (!this.fSkipAudio) {
@@ -1673,7 +1701,7 @@ export class AtariMachine extends BaseMachine implements Machine {
       this.video.renderLine(ls.line - ANTIC_FIRST_LINE, al, this.antic, this.gtia, this.memory, writes);
       board?.video.finishLine();
     }
-    if (this.dmaLogging) this.logDma(ls.line, steal);
+    if (this.dmaLogging) this.logDma(ls.line);
     if (this.effOn && visible) this.logDmactl(ls.line);
     this.lineLive = false;
     // The instruction that ended the line by WSYNC left the instruction loop
@@ -1688,12 +1716,11 @@ export class AtariMachine extends BaseMachine implements Machine {
   }
 
   /** ANTIC samples DMACTL's width and fetches the mode line's screen bytes:
-   *  settle the line on them and return the DMA cycles it now costs. */
-  private sampleLineFetch(al: AnticLine, visible: boolean): number {
+   *  settle the line, and the cycles its DMA takes, on them. */
+  private sampleLineFetch(al: AnticLine, visible: boolean): void {
     this.antic.sampleFetch();
     this.sampledDmactl = this.antic.dmactl;
     if (visible && al.fetch !== false) this.video.fetchScreen(al, this.memory);
-    return this.antic.stealCycles();
   }
 
   /** NMIEN lets the VBI and/or DLI this line raised through. */

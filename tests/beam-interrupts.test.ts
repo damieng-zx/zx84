@@ -181,8 +181,10 @@ describe('Atari display-list log', () => {
       m.tick();
       const dma = entries(m.beamLog, BEAM_DMA);
       expect(dma.length).toBe(312);
-      expect(dma.every(e => e.regHi === 9)).toBe(true);        // refresh, every line
-      expect(dma.every(e => e.value >= 9)).toBe(true);
+      // Nine refreshes on every line but the text row's first, whose names and
+      // glyphs leave room for one.
+      expect(dma.every((e, line) => e.regHi === (line === 32 ? 1 : 9))).toBe(true);
+      expect(dma.every((e, line) => line === 32 || e.value >= 9)).toBe(true);
       // Line 32 is the mode-2 line's first scanline: 40 screen bytes and 40 glyph bytes.
       const l32 = dma[32];
       expect((l32.regLo >>> 8) & 0xFF).toBe(40);
@@ -192,10 +194,12 @@ describe('Atari display-list log', () => {
 });
 
 describe('Atari HSCROL decisions', () => {
-  /** A scrolling display: LMS mode-2 line then mode-2 lines, all with HSCROL on. */
+  /** A scrolling display: rows of mode 8, all with HSCROL on. (Its few fetches
+   *  leave the loops below time to go round on every line; the first line of a
+   *  scrolled text row would not.) */
   function withScrollingList(m: AtariMachine): void {
-    const dl = [0x52, 0x00, 0x40];
-    for (let i = 0; i < 29; i++) dl.push(0x12);
+    const dl = [0x58, 0x00, 0x40];
+    for (let i = 0; i < 29; i++) dl.push(0x18);
     dl.push(0x41, 0x00, 0x06);
     dl.forEach((b, i) => { m.memory.ram[0x0600 + i] = b; });
     m.antic.writeReg(0xD402, 0x00);
@@ -204,12 +208,14 @@ describe('Atari HSCROL decisions', () => {
   }
 
   it('reports the value used, the write that supplied it, and a write that came too late', () => {
-    // LDX #0 ; loop: STA WSYNC ; NOP x6 ; STX HSCROL ; INX ; JMP loop
-    // The write lands about 15 cycles into the line: after the cutoff of 10.
-    const late = bootAtari([0xa2, 0x00, 0x8d, 0x0a, 0xd4, 0xea, 0xea, 0xea, 0xea, 0xea, 0xea,
+    // LDX #0 ; loop: STA WSYNC ; NOP x11 ; STX HSCROL ; INX ; JMP loop
+    // A WSYNC ends 10 cycles before the line does, so the write lands about 15
+    // cycles into the next line: after the cutoff of 10.
+    const nops = (n: number) => new Array(n).fill(0xea);
+    const late = bootAtari([0xa2, 0x00, 0x8d, 0x0a, 0xd4, ...nops(11),
       0x8e, 0x04, 0xd4, 0xe8, 0x4c, 0x02, 0xe0]);
-    // The same with the write straight after the WSYNC: cycle 3.
-    const early = bootAtari([0xa2, 0x00, 0x8d, 0x0a, 0xd4, 0x8e, 0x04, 0xd4, 0xe8, 0x4c, 0x02, 0xe0]);
+    // The same with five: about cycle 4.
+    const early = bootAtari([0xa2, 0x00, 0x8d, 0x0a, 0xd4, ...nops(5), 0x8e, 0x04, 0xd4, 0xe8, 0x4c, 0x02, 0xe0]);
     try {
       for (const m of [late, early]) {
         withScrollingList(m);
@@ -221,7 +227,7 @@ describe('Atari HSCROL decisions', () => {
       }
       const e1 = entries(early.beamLog!, BEAM_EFF);
       expect(e1.length).toBeGreaterThan(200);
-      // X counts up one a line; the write at cycle 3 of line N is X = N-ish and counts for line N.
+      // X counts up one a line; the write a few cycles into line N counts for line N.
       const row = e1[40];
       expect(row.flags & 1).toBe(1);                    // a write supplied it
       expect(row.regLo & 0xFFFF).toBeLessThanOrEqual(10);
@@ -252,7 +258,9 @@ describe('Atari colour and DMACTL decisions', () => {
 
   it('reports each colour change with the pixel the renderer starts it at', () => {
     // STA WSYNC ; (NOPs) ; STX COLBK ; INX — a new background every line, at a fixed cycle.
-    const early = bootAtari([0xa2, 0x00, 0x8d, 0x0a, 0xd4, 0x8e, 0x1a, 0xd0, 0xe8, 0x4c, 0x02, 0xe0]);
+    // Five NOPs use up the 10 cycles a WSYNC leaves of the line it ends on.
+    const early = bootAtari([0xa2, 0x00, 0x8d, 0x0a, 0xd4, ...new Array(5).fill(0xea),
+      0x8e, 0x1a, 0xd0, 0xe8, 0x4c, 0x02, 0xe0]);
     const mid = bootAtari([0xa2, 0x00, 0x8d, 0x0a, 0xd4, ...new Array(30).fill(0xea),
       0x8e, 0x1a, 0xd0, 0xe8, 0x4c, 0x02, 0xe0]);
     try {
@@ -292,7 +300,7 @@ describe('Atari colour and DMACTL decisions', () => {
       0xa2, 0x00,                                     // LDX #0
       0x8d, 0x0a, 0xd4, 0xe8, 0xe0, 0x64, 0xd0, 0xf8, // loop: STA WSYNC ; INX ; CPX #100 ; BNE loop
       0x8d, 0x0a, 0xd4,                               // STA WSYNC
-      ...new Array(10).fill(0xea),                    // 20 cycles
+      ...new Array(15).fill(0xea),                    // 10 cycles to the end of the line, and 20 more
       0xa9, 0x01, 0x8d, 0x00, 0xd4,                   // LDA #1 ; STA DMACTL
       0x8d, 0x0a, 0xd4, 0x4c, 0x1a, 0xe0,             // idle: STA WSYNC ; JMP idle
     ]);

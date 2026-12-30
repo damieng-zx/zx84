@@ -84,15 +84,12 @@ describe('Atari memory watchpoints (log mode)', () => {
       expect(log.length).toBeGreaterThan(1000);
       const first = log.get(0);
       expect(first).toMatchObject({ kind: BEAM_IO, frame: 0, pc: 0xE002, addr: 0xD01A, value: 0x1E, flags: 1 });
-      // The loop is nine cycles a trip, plus the DMA cycles the core spreads
-      // across each line: consecutive stamps are 9 to 11 apart, except across
-      // a line end.
-      let near = 0;
-      for (let i = 1; i < 500; i++) {
-        const d = log.get(i).t - log.get(i - 1).t;
-        if (d >= 9 && d <= 11) near++;
-      }
-      expect(near).toBeGreaterThan(450);
+      // The loop is nine cycles a trip. Refresh takes every fourth cycle from 25
+      // to 57 of each line, so a trip among them meets two or three (11 or 12
+      // cycles) and one clear of them none.
+      const gaps = Array.from({ length: 499 }, (_, i) => log.get(i + 1).t - log.get(i).t);
+      expect(Math.min(...gaps)).toBe(9);
+      expect(Math.max(...gaps)).toBe(12);
       // The first store is the last cycle of LDA(2) + STA(4) from the first
       // instruction: 5 cycles in, plus whatever reset left t at.
       expect(first.t).toBeGreaterThanOrEqual(5);
@@ -143,6 +140,10 @@ describe('Atari memory watchpoints (log mode)', () => {
 });
 
 describe('Atari access stamps fall on their own cycle', () => {
+  /** Clear of the refresh cycles (25-57), and with room for an instruction
+   *  before they start or the line ends: nothing comes between its cycles. */
+  const clear = (t: number) => t % 114 < 20 || (t % 114 > 57 && t % 114 < 108);
+
   it('stamps the read of a read-modify-write two cycles before its write', () => {
     // INC $80 is 5 cycles: it reads on the 3rd and writes on the 5th.
     const m = bootAtari([0xe6, 0x80, 0x4c, 0x00, 0xe0]);
@@ -152,12 +153,16 @@ describe('Atari access stamps fall on their own cycle', () => {
       m.tick();
       const log = m.beamLog;
       expect(log.length).toBeGreaterThan(100);
-      for (let i = 0; i < 40; i += 2) {
+      let checked = 0;
+      for (let i = 0; i < 400; i += 2) {
         const read = log.get(i), write = log.get(i + 1);
         expect([read.flags & 1, write.flags & 1]).toEqual([0, 1]);
         expect(read.pc).toBe(0xE000);
+        if (!clear(read.t)) continue;
         expect(write.t - read.t).toBe(2);
+        checked++;
       }
+      expect(checked).toBeGreaterThan(80);
     } finally { m.destroy(); }
   });
 
@@ -170,11 +175,15 @@ describe('Atari access stamps fall on their own cycle', () => {
       m.memWatchpoints.push({ start: 0x0100, end: 0x0100, mode: 'read', action: 'log' });
       m.tick();
       const log = m.beamLog;
-      for (let i = 0; i < 40; i += 4) {
+      let checked = 0;
+      for (let i = 0; i < 400; i += 4) {
         const t0 = log.get(i).t;
         expect([0, 1, 2, 3].map(k => log.get(i + k).addr)).toEqual([0xE000, 0xE001, 0xE002, 0x0100]);
+        if (!clear(t0)) continue;
         expect([1, 2, 3].map(k => log.get(i + k).t - t0)).toEqual([1, 2, 3]);
+        checked++;
       }
+      expect(checked).toBeGreaterThan(40);
     } finally { m.destroy(); }
   });
 });

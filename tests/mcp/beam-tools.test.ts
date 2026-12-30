@@ -70,13 +70,14 @@ describe('MCP beam tools on the Atari', () => {
 
   it('run until_line stops mid-frame at the raster position, and again a frame later', async () => {
     const first = await call('run', { frames: 1, until_line: 31 });
-    expect(first).toMatch(/Stopped at frame 0, line 31, cycle 0 /);
+    // The loop waits in WSYNC from the line's first cycles until 104.
+    expect(first).toMatch(/Stopped at frame 0, line 31, cycle 104 /);
     expect(first).toMatch(/Paused mid-frame/);
     const second = await call('run', { frames: 1, until_line: 31 });
-    expect(second).toMatch(/Stopped at frame 1, line 31, cycle 0 /);
+    expect(second).toMatch(/Stopped at frame 1, line 31, cycle 104 /);
     // An absolute frame, and a cycle in the line.
     const third = await call('run', { frames: 1, until_line: 100, until_cycle: 50, until_frame: 4 });
-    expect(third).toMatch(/Stopped at frame 4, line 101, cycle 0 /); // WSYNC-halted: next boundary is line 101
+    expect(third).toMatch(/Stopped at frame 4, line 100, cycle 104 /); // WSYNC-halted until then
     // The machine is resumable: a normal run finishes the frame.
     const done = await call('run', { frames: 1 });
     expect(done).toMatch(/Ran 1 frame/);
@@ -104,10 +105,10 @@ describe('MCP beam tools on the Atari', () => {
     expect(out).toMatch(/display starts at t=912 \(line 8, cycle 0\)/);
     expect(out).toMatch(/Atari: cycle 0 = the missile DMA slot/);
     // frame line cycle pc label [regs]
-    expect(out).toMatch(/^0 1 0 E005 trap@E005 \[A=00 X=00 Y=00 SP=FD P=/m);
+    expect(out).toMatch(/^0 0 104 E005 trap@E005 \[A=00 X=00 Y=00 SP=FD P=/m);
     // E008 is the INX: X has not changed yet. The next trip round, it has.
-    expect(out).toMatch(/^0 1 4 E008 trap@E008 \[A=00 X=00 /m);
-    expect(out).toMatch(/^0 2 0 E005 trap@E005 \[A=00 X=01 /m);
+    expect(out).toMatch(/^0 0 108 E008 trap@E008 \[A=00 X=00 /m);
+    expect(out).toMatch(/^0 1 104 E005 trap@E005 \[A=00 X=01 /m);
     const kinds = await call('beam_log_read', { ...READ_DEFAULTS, kinds: 'io' });
     expect(kinds).toMatch(/No matching entries/);
     const json = JSON.parse((await call('beam_log_read', { ...READ_DEFAULTS, limit: 1, format: 'json' })).split('\n').filter(l => l.startsWith('{'))[0]);
@@ -175,12 +176,15 @@ describe('MCP interrupt and view tools', () => {
     expect(armed).toMatch(/Interrupt logging armed/);
     await call('run', { frames: 4 });
     const rows = await call('beam_log_read', { ...READ_DEFAULTS, kinds: 'irq' });
-    // Entered on the vertical-blank line, 16 cycles in (the NMI point, the rest
-    // of the JMP in progress and the 7-cycle entry); from = the interrupted JMP.
+    // Entered on the vertical-blank line, 19 cycles in. The 6 cycles before the
+    // JMP loop and 105 free ones (35 JMPs) a line put its boundaries on cycles
+    // 0, 3, 6, 9, 12: the NMI is taken at 12, the first from 10 on, and its
+    // entry takes 7. INC and RTI are 11 more, with refresh on 25 and 29 among
+    // them: 13 cycles, to 32. from = the interrupted JMP.
     // (This synthetic OS never runs CLI, so the interrupted code has the I flag set from reset: the
     // log says the deferred VBI would be skipped.)
-    expect(rows).toMatch(/^0 248 16 NMI enter VBI handler=E100 from=E005 depth=0 \[deferred VBI skipped: interrupted code had I set\]$/m);
-    expect(rows).toMatch(/^0 248 27 NMI end handler=E100 to=E005 cost=11 cycles depth=0 \(entered 0 248 16\)$/m);
+    expect(rows).toMatch(/^0 248 19 NMI enter VBI handler=E100 from=E005 depth=0 \[deferred VBI skipped: interrupted code had I set\]$/m);
+    expect(rows).toMatch(/^0 248 32 NMI end handler=E100 to=E005 cost=13 cycles depth=0 \(entered 0 248 19\)$/m);
     const stats = await call('beam_log_read', { ...READ_DEFAULTS, stats: true });
     expect(stats).toMatch(/NMI VBI\s+n=\s*4\s+start line min\/avg\/max 248\.0\/248\.0\/248\.0/);
     expect(await call('beam_log', { action: 'status' })).toMatch(/Also logging: interrupts/);
@@ -246,7 +250,8 @@ describe('MCP interrupt and view tools', () => {
     const colbk = await call('beam_log_read', { ...READ_DEFAULTS, summary: true, regs: 'colbk' });
     expect(colbk).toMatch(/What the renderer and ANTIC decided/);
     // COLBK ignores bit 0, so the rainbow's INX changes it every second line.
-    const m = /^0 \d+ 3 COLBK=([0-9A-F]{2}) \(was ([0-9A-F]{2})\) written at cycle 3, drawn from the first pixel of the line$/m.exec(colbk);
+    // Stored straight after the WSYNC, its write is on cycle 107: the picture has passed the right edge.
+    const m = /^0 \d+ 107 COLBK=([0-9A-F]{2}) \(was ([0-9A-F]{2})\) written at cycle 107, drawn from the next line$/m.exec(colbk);
     expect(m).not.toBeNull();
     expect(parseInt(m![1], 16) - parseInt(m![2], 16)).toBe(2);
     expect(await call('beam_log_read', { ...READ_DEFAULTS, summary: true, regs: 'hscrol' })).toMatch(/No decisions recorded/);

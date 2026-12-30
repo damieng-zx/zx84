@@ -71,9 +71,10 @@ describe('Atari resumable frame loop', () => {
       expect(m.frameNumber).toBe(1);
       const at = m.beam();
       expect(at.frame).toBe(1);
-      // The CPU sits in a WSYNC halt from cycle ~3 to the end of line 31, so the
-      // first instruction boundary at or after 31:20 is the start of line 32.
-      expect(at.t).toBe(32 * 114);
+      // The CPU sits in a WSYNC halt from cycle ~3 of line 31 until it is
+      // released on cycle 105, one cycle into its next instruction: the first
+      // boundary at or after 31:20 is 31:104.
+      expect(at.t).toBe(31 * 114 + 104);
       m.beamTarget = { frame: 1, t: 200 * 114 + 3 };
       m.runUntil(5);
       expect(m.stopReason?.kind).toBe('beam');
@@ -148,14 +149,14 @@ describe('Atari resumable frame loop', () => {
     } finally { m.destroy(); }
   });
 
-  it('stepping over STA WSYNC halts the CPU to the end of the line, as a run does', () => {
+  it('stepping over STA WSYNC halts the CPU until the line\'s release, as a run does', () => {
     const m = boot();
     try {
       m.stepInstruction();                 // LDX #0
       m.stepInstruction();                 // STA WSYNC
       expect(m.cpu.pc).toBe(0xE005);
-      // Released at the line boundary: line 1, cycle 0.
-      expect(m.beam().t).toBe(114);
+      // Released on cycle 105 of line 0, with its next instruction begun.
+      expect(m.beam().t).toBe(104);
     } finally { m.destroy(); }
   });
 

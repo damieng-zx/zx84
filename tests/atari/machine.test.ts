@@ -222,9 +222,11 @@ describe('atari boot and frame loop', () => {
  *
  * DMA off: every line still loses 9 refresh cycles, so the CPU gets
  *   262 * (114 - 9) = 27,510 cycles  ->  ~2,500 passes per frame.
- * GRAPHICS 0 (3 x $70, LMS mode 2, 23 x mode 2, JVB): refresh 262 * 9 = 2,358,
- *   display list 32, character names 24 * 40 = 960, glyph bytes 192 * 40 =
- *   7,680; 11,030 stolen leaves 18,838 cycles  ->  ~1,712 passes per frame.
+ * GRAPHICS 0 (3 x $70, LMS mode 2, 23 x mode 2, JVB): refresh 262 * 9 = 2,358
+ *   less the 8 there is no room for on the first scanline of each of 24 rows
+ *   = 2,166, display list 32, character names 24 * 40 = 960, glyph bytes
+ *   192 * 40 = 7,680; 10,838 stolen leaves 19,030 cycles  ->  ~1,730 passes
+ *   per frame.
  */
 describe('atari DMA cycle stealing', () => {
   function passesPerFrame(dmactl: number): number {
@@ -260,15 +262,15 @@ describe('atari DMA cycle stealing', () => {
 
   it('takes a GRAPHICS 0 screen\'s fetches out of the CPU time', () => {
     const passes = passesPerFrame(0x22);
-    expect(passes).toBeGreaterThan(18_838 / 11 * 0.99);
-    expect(passes).toBeLessThan(18_838 / 11 * 1.01);
+    expect(passes).toBeGreaterThan(19_030 / 11 * 0.995);
+    expect(passes).toBeLessThan(19_030 / 11 * 1.005);
   });
 });
 
 /**
  * NMI timing. ANTIC posts NMIST and raises the NMI a few cycles into the
- * line (cycle 7 for VBI); the 6502 takes it only after the instruction in
- * progress. So a program polling NMIST for the VBI bit sees it whenever its
+ * line (cycle 7 for VBI); the 6502 takes it at the first instruction boundary
+ * from cycle 10 on. So a program polling NMIST for the VBI bit sees it whenever its
  * read lands in that gap, before the OS's NMI handler clears it again. Games
  * wait for the vertical blank exactly this way (Spy's Demise does).
  */
@@ -293,8 +295,8 @@ describe('atari NMI timing', () => {
       m.reset();
       m.setSpeedMultiplier(0);
       for (let f = 0; f < 60; f++) m.tick();
-      // The 9-cycle poll loop lands in the 3-cycle gap about a third of the
-      // time: some frames, never all of them.
+      // The 9-cycle poll loop reads NMIST in the few cycles between the two
+      // on some frames, never on all of them.
       const seen = m.memory.readByte(0x80);
       expect(seen).toBeGreaterThan(5);
       expect(seen).toBeLessThan(60);
@@ -429,8 +431,9 @@ describe('atari border cropping', () => {
  * STIMER write cycle; the machine takes an IRQ at the first instruction
  * boundary after it latches.
  *
- * After STA WSYNC the CPU starts the next line at cycle 0, and no DMA cycle
- * is taken before cycle 16, so the run below is cycle for cycle:
+ * After STA WSYNC the CPU runs on from cycle 104, and with DMA off nothing is
+ * taken from there to cycle 25 of the next line, so the run below (counted
+ * from that 104) is cycle for cycle:
  *   STA STIMER  0-3  (writes at 3: the IRQ latches at 11)
  *   STA IRQEN   4-7  (enables timer 1 at 7, after the old pipeline drains)
  *   CLI         8-9
@@ -628,7 +631,7 @@ describe('atari NMIEN and WSYNC timing', () => {
   it('takes a DLI whose NMIEN store lands right after the WSYNC that ends the line before it', () => {
     // DLIST $2000: lines 8-39 blank, line 40 one blank line, line 41 one blank
     // line with a DLI, then JVB. The program finds line 40 (VCOUNT 20 is its
-    // first read), WSYNCs to the start of line 41 and enables the DLI there.
+    // first read), WSYNCs to the end of it and enables the DLI there.
     const m = boot([
       0xa9, 0x00, 0x8d, 0x0e, 0xd4,       // LDA #0 ; STA NMIEN
       0xa9, 0x00, 0x8d, 0x02, 0xd4,       // DLISTL
@@ -668,11 +671,10 @@ describe('atari NMIEN and WSYNC timing', () => {
     }
   });
 
-  it('spends the line after a WSYNC that ended past the line end halted', () => {
-    // 49 NOPs, INC, STA WSYNC, JMP is 110 CPU cycles a time, more than a
-    // line's 105 free ones, so the WSYNC store always ends in a later line
-    // than it began. Each such WSYNC then costs a whole line of waiting, so
-    // the loop turns over about once per two lines, not once per line.
+  it('makes a WSYNC store that misses its line\'s release wait for the next line\'s', () => {
+    // 49 NOPs, INC, STA WSYNC, JMP is 110 CPU cycles a time, more than the 105
+    // DMA leaves between one release and the next, so each store comes after
+    // the release it was aimed at and the loop turns over once per two lines.
     const m = boot([
       ...new Array(49).fill(0xea),         // NOPs
       0xe6, 0x81,                          // INC $81
@@ -688,5 +690,157 @@ describe('atari NMIEN and WSYNC timing', () => {
     } finally {
       m.destroy();
     }
+  });
+
+  /** Cycle of the frame (line * 114 + cycle) each store to a GTIA register
+   *  began on, in the frame after `warm` frames. */
+  function gtiaStores(m: AtariMachine, warm: number): { reg: number; at: number }[] {
+    for (let f = 0; f < warm; f++) m.tick();
+    const base = (m as unknown as { frameBase: number }).frameBase;
+    const seen: { reg: number; at: number }[] = [];
+    const write = m.gtia.writeReg.bind(m.gtia);
+    m.gtia.writeReg = (a: number, v: number) => { seen.push({ reg: a & 0x1f, at: m.cpu.tStates - base }); write(a, v); };
+    m.tick();
+    return seen;
+  }
+
+  /** WSYNC ; STA COLPF0 (4 cycles) ; `pad` ; WSYNC by `store` ; STA COLBK. */
+  const twoWaits = (pad: number[], store: number) => [
+    0x8d, 0x0a, 0xd4, 0x8d, 0x16, 0xd0, ...pad, store, 0x0a, 0xd4, 0x8d, 0x1a, 0xd0, 0x4c, 0x00, 0xe0,
+  ];
+  /** Where the COLBK store began: its cycle of the line, and how many lines
+   *  after the COLPF0 one. */
+  function secondWait(pad: number[], store = 0x8d): { cycle: number; lines: number } {
+    const m = boot(twoWaits(pad, store));
+    try {
+      const seen = gtiaStores(m, 1);
+      const i = seen.findIndex((e, j) => j > 4 && e.reg === 0x16);
+      expect(seen[i].at % 114).toBe(104);
+      expect(seen[i + 1].reg).toBe(0x1a);
+      const line = (t: number) => Math.floor(t / 114);
+      return { cycle: seen[i + 1].at % 114, lines: line(seen[i + 1].at) - line(seen[i].at) };
+    } finally {
+      m.destroy();
+    }
+  }
+  const NOP = 0xea;
+  const LDA_ZP = [0xa5, 0x90]; // 3 cycles
+
+  it('releases a WSYNC written on cycle 103 on that line, and one on cycle 104 a line later', () => {
+    // Manual 4.9, "Deadline for writes to WSYNC". From the first release the
+    // CPU has cycles 104-113 of one line (10) and, of the next, 0-103 less the
+    // nine refresh cycles (95): a store whose write is the 105th of those
+    // lands on cycle 103. STA COLPF0 takes 4 and STA WSYNC 4, so 97 between.
+    expect(secondWait([...new Array(47).fill(NOP), ...LDA_ZP])).toEqual({ cycle: 104, lines: 1 });
+    expect(secondWait(new Array(49).fill(NOP))).toEqual({ cycle: 104, lines: 2 });
+  });
+
+  it('runs on from cycle 105 after INC WSYNC, whose second write takes the odd cycle', () => {
+    // Manual 4.9, "Read-modify-write instructions".
+    expect(secondWait(new Array(10).fill(NOP), 0xee)).toEqual({ cycle: 105, lines: 1 });
+  });
+
+  it('finishes the instruction a WSYNC halted before taking an NMI raised during the wait', () => {
+    // Manual 4.9, "Interrupt delays due to WSYNC". VCOUNT first reads 123 on
+    // line 245; the first WSYNC runs on from cycle 104 of line 246. 51 NOPs and
+    // the store's own 4 put the second one's write past cycle 103 of line 247,
+    // so it waits into line 248, where the VBI is raised. INC $81 comes first.
+    const m = boot([
+      0xa9, 0x40, 0x8d, 0x0e, 0xd4,       // LDA #$40 ; STA NMIEN (VBI)
+      0xad, 0x0b, 0xd4,                   // wait: LDA VCOUNT
+      0xc9, 0x7b, 0xd0, 0xf9,             //       CMP #123 ; BNE wait
+      0x8d, 0x0a, 0xd4,                   // STA WSYNC
+      ...new Array(51).fill(NOP),
+      0x8d, 0x0a, 0xd4,                   // STA WSYNC
+      0xe6, 0x81,                         // INC $81
+      0x4c, 0x47, 0xe0,                   // JMP *
+    ]);
+    m.memory.osRom.set([0xa5, 0x81, 0x85, 0x82, 0x40], NMI_HANDLER - 0xd800); // LDA $81 ; STA $82 ; RTI
+    try {
+      m.memory.writeByte(0x81, 0);
+      m.memory.writeByte(0x82, 0xff);
+      m.tick();
+      expect(m.memory.readByte(0x82)).toBe(1);
+    } finally {
+      m.destroy();
+    }
+  });
+});
+
+/**
+ * The CPU among ANTIC's fetches: a display-list interrupt on a row of text,
+ * through an NMI entry like the OS's (BIT NMIST ; BPL ; JMP (VDSLST), 11
+ * cycles). The figures are the Altirra Hardware Reference Manual's 4.15.
+ */
+describe('atari display-list interrupts on a line of text', () => {
+  function writesOnDliLine(handler: number[], regs: readonly number[]): number[] {
+    const m = new AtariMachine('atari800', null);
+    const rom = new Uint8Array(ATARI_OS_SIZE);
+    rom.set([0x4c, 0x00, 0xe0], 0x800);                                 // $E000 JMP *
+    rom.set([0x2c, 0x0f, 0xd4, 0x10, 0x03, 0x6c, 0x00, 0x02], 0x900);   // $E100 the OS's entry
+    rom.set(handler, 0xa00);                                            // $E200
+    rom[0x27fa] = 0x00; rom[0x27fb] = 0xe1;
+    rom[0x27fc] = 0x00; rom[0x27fd] = 0xe0;
+    m.services.roms.installSystemRom(rom);
+    m.reset();
+    m.setSpeedMultiplier(0);
+    try {
+      m.memory.ram.set([0x70, 0x70, 0x70, 0xc2, 0x00, 0x30, 0x02, 0x41, 0x00, 0x20], 0x2000); // DLI on lines 32-39
+      m.memory.ram.set([0x00, 0xe2], 0x0200);
+      m.memory.ram.set([0x0e, 0x24], 0x90);                             // NEWCL1, NEWCL2
+      m.antic.dlist = 0x2000;
+      m.antic.dmactl = 0x22;
+      m.antic.nmien = 0x80;
+      const found: number[] = [];
+      const render = m.video.renderLine.bind(m.video);
+      m.video.renderLine = (y, line, an, gt, mem, w) => {
+        if (y === 39 - 8 && w !== undefined) {
+          found.length = 0;
+          for (let i = 0; i < w.count; i++) if (regs.includes(w.reg[i])) found.push(w.cycle[i]);
+        }
+        render(y, line, an, gt, mem, w);
+      };
+      for (let f = 0; f < 3; f++) {
+        m.gtia.colpf[1] = 0; m.gtia.colpf[2] = 0; m.antic.chbase = 0; // so the stores change something
+        m.tick();
+      }
+      return found;
+    } finally {
+      m.destroy();
+    }
+  }
+
+  it('makes the example handler\'s two colour writes on cycles 107 and 111', () => {
+    const handler = (pad: number) => [
+      0x48, 0x8a, 0x48,                   // PHA ; TXA ; PHA
+      0xa6, 0x90, 0xa5, 0x91,             // LDX NEWCL1 ; LDA NEWCL2
+      ...new Array(pad).fill(0xea),
+      0x8d, 0x0a, 0xd4,                   // STA WSYNC
+      0x8e, 0x17, 0xd0, 0x8d, 0x18, 0xd0, // STX COLPF1 ; STA COLPF2
+      0x68, 0xaa, 0x68, 0x40,             // PLA ; TAX ; PLA ; RTI
+    ];
+    // The example's NMI is taken six cycles later than this one, so three NOPs
+    // put the STA WSYNC where it has it, on cycle 94 or just after. The cycle
+    // after its write is free, and starts the STX.
+    expect(writesOnDliLine(handler(3), [0x17, 0x18])).toEqual([107, 111]);
+    // Without them it is among the glyph fetches, and one has the cycle after
+    // the write. The STX then starts from nothing on 105, a cycle later (4.9).
+    expect(writesOnDliLine(handler(0), [0x17, 0x18])).toEqual([108, 112]);
+  });
+
+  it('lands a character-set change made without WSYNC after the last glyph fetches', () => {
+    // Barnyard Blaster's handler: 21 cycles from its first instruction to the
+    // STA CHBASE's write. With the entry's 7 and the OS's 11 the write is the
+    // CPU's 39th cycle from an NMI taken on cycle 10, 11 or 12 (the JMP being
+    // interrupted takes 3). On such a line the CPU has 10-20, 22, 24, every
+    // fourth cycle from 28 to 60 and every second from 62: the 39th is 94,
+    // 96 or 98. At 90 or before, the last characters show the wrong set.
+    const [cycle] = writesOnDliLine([
+      0xea, 0x85, 0x9e, 0x86, 0x9f, 0x84, 0xa0, // NOP ; STA $9E ; STX $9F ; STY $A0
+      0xa9, 0xe0, 0xa2, 0x00, 0xa0, 0x00,       // LDA # ; LDX # ; LDY #
+      0x8d, 0x09, 0xd4,                         // STA CHBASE
+      0x40,
+    ], [0x29]);
+    expect([94, 96, 98]).toContain(cycle);
   });
 });
