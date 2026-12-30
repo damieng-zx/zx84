@@ -5,11 +5,13 @@
  * console has.
  */
 
+import { LOAD_BYTES } from './supercharger.ts';
+
 export const K = 1024;
 
 export type BoardId =
   | 'plain' | 'f8' | 'f6' | 'f4' | 'f8sc' | 'f6sc' | 'f4sc'
-  | 'e0' | '3f' | 'fa' | 'e7' | 'f0' | 'fe' | 'ua' | 'cv';
+  | 'e0' | '3f' | 'fa' | 'e7' | 'f0' | 'fe' | 'ua' | 'cv' | 'dpc' | 'ar';
 
 export interface BoardInfo {
   readonly id: BoardId;
@@ -35,6 +37,10 @@ export const BOARDS: readonly BoardInfo[] = [
   { id: 'e7', label: 'M Network (E7)', sizes: [16 * K] },
   { id: 'f0', label: 'MegaBoy (F0)', sizes: [64 * K] },
   { id: 'cv', label: 'CommaVid (CV)', sizes: [2 * K, 4 * K] },
+  // 8K of program and 2K of display data. Most copies have the chip's 255 random
+  // numbers after them, which are worked out here.
+  { id: 'dpc', label: 'Activision DPC (Pitfall II)', sizes: [10 * K, 10 * K + 255] },
+  { id: 'ar', label: 'Starpath Supercharger (AR)', sizes: [1, 2, 3, 4, 5, 6, 7, 8].map(loads => loads * LOAD_BYTES) },
 ];
 
 export const boardInfo = (id: BoardId): BoardInfo => BOARDS.find(b => b.id === id)!;

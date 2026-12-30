@@ -3,8 +3,8 @@
 Atari's Video Computer System of 1977: a 6507, 128 bytes of RAM and the TIA, a
 video and sound chip with no picture memory, so the program draws each line as
 the beam crosses it. zx84 emulates the console, both TV standards, the joysticks
-and paddles, and fifteen makes of cartridge board. There is no system ROM: load a
-cartridge to begin.
+and paddles, and seventeen makes of cartridge board, with *Pitfall II*'s own chip and
+the Starpath Supercharger among them. There is no system ROM: load a cartridge to begin.
 
 <p align="center">
   <img src="../images/machines/atari-2600-keyboard.png" alt="The Atari 2600's switch panel, with a cartridge in the slot">
@@ -18,7 +18,7 @@ cartridge to begin.
 | **zx84 kind** | `atari2600` — [`src/machines/atari2600/`](../../src/machines/atari2600/) |
 | **Model ids** | `atari2600` |
 | **Accuracy** | Colour clock: the TIA is stepped one pixel at a time, and every CPU bus access lands on its own cycle |
-| **Status** | Working: 577 different 2K to 64K images were run headless, and one of them does not work (see [Known issues](#known-issues)) |
+| **Status** | Working: 592 different images were run headless, and one of them does not work (see [Known issues](#known-issues)) |
 
 **Legend:** ✅ supported · ◐ partial (see notes) · ✗ not emulated · — not applicable to this model
 
@@ -76,7 +76,7 @@ travel covers that much.
 
 | Extension | Kind | Device | Load | Save | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `.a26` `.bin` `.rom` | cartridge | cartridge slot | ✅ | ✗ | 2K, 4K, 8K, 12K, 16K, 32K and 64K |
+| `.a26` `.bin` `.rom` | cartridge | cartridge slot | ✅ | ✗ | 2K, 4K, 8K, 12K, 16K, 32K and 64K; 10K for *Pitfall II*; 8,448 bytes a load for the Supercharger |
 | `.a26state` | snapshot | machine | ✅ | ✅ | zx84's own exact save state, with the cartridge in it |
 
 **Save menu exports:** snapshot `.a26state`, screenshot, RAM (the 128 bytes).
@@ -103,6 +103,22 @@ made there is kept for that cartridge.
 | M Network (E7) | 16K | $1FE0–$1FE7, and $1FE8–B for the small RAM | 2K |
 | MegaBoy (F0) | 64K | $1FF0, one bank on | — |
 | CommaVid (CV) | 2K, 4K | — | 1K |
+| Activision DPC (*Pitfall II*) | 8K, and 2K of display data | $1FF8–9 | — |
+| Starpath Supercharger (AR) | 6K a load, up to 8 loads | $1FF8, with a byte sent as an address | 6K, all of it RAM |
+
+**The DPC** ([`dpc.ts`](../../src/machines/atari2600/dpc.ts)) hands out display data,
+makes random numbers and plays three voices of music. The music starts when you first
+move. Its pitch differed from one cartridge to another; ours has an oscillator of 20 kHz,
+as owners have measured.
+
+**The Supercharger** ([`supercharger.ts`](../../src/machines/atari2600/supercharger.ts))
+loaded games from cassette. Its images hold what was on the tape, and load at once.
+Starpath's own loader ROM is not used: a short one of ours does its job.
+
+- A game in parts, such as *Dragonstomper*, brings in the next part by itself.
+- *Party Mix* has its games in three loads that start by themselves. **Reset** plays on
+  to the next, as switching the console off and on did.
+- A red screen means that a game asked for a part its image does not have.
 
 ---
 
@@ -116,7 +132,7 @@ made there is kept for that cartridge.
 | Screen OCR / TEXT overlay | — | every character is drawn by hand |
 | Software library | ✗ | |
 | Machine-specific panes | ✅ | Switches |
-| MCP tools | ✅ | The generic tools. `chip_state` dumps `tia` (beam, playfield, each object's pixel, copies and motion, sound, collisions and input pins), `riot` (ports, switches and timer) and `cartridge` (board and banks) |
+| MCP tools | ✅ | The generic tools. `chip_state` dumps `tia` (beam, playfield, each object's pixel, copies and motion, sound, collisions and input pins), `riot` (ports, switches and timer) and `cartridge` (board and banks, and a DPC's data fetchers) |
 
 ---
 
@@ -129,8 +145,8 @@ made there is kept for that cartridge.
 
 ## Not emulated
 
-- *Pitfall II*'s DPC chip — its 10K image is refused.
-- The Starpath Supercharger — its images (8,448 bytes, or several of those) are refused.
+- Recordings of Supercharger tapes, and Starpath's loading screen — they need its ROM.
+- The DPC's "draw line" adder — *Pitfall II*, the only program there is, does not use it.
 - Keypads, the driving controller and other special controllers.
 - Cartridges with processors in them, such as later home-made ones.
 - SECAM consoles.
@@ -143,6 +159,8 @@ made there is kept for that cartridge.
   *Warplock* and *Gamma-Attack* are among those that do.
 - The picture goes away for a moment — *Computer Chess* turns it off to have time
   to think, and *Quadrun* to say its name, which takes all of the CPU.
+- *Suicide Mission* looks like every other line is missing — it draws half the lines and
+  half the letters on one frame and the rest on the next. Turn on frame blending.
 - A cartridge's RAM changes when it is read at its writing addresses — the slot
   has no read/write line.
 
@@ -152,10 +170,12 @@ made there is kept for that cartridge.
 
 | Reference | Result | Last checked |
 | --- | --- | --- |
-| 592 different images from a local collection, run headless | 577 of a size that is supported: none jammed the CPU, and 563 made a steady, moving picture of a usual height. The other 14 were looked into one by one, and only *CompuMate* fails. 15 refused by size (14 Supercharger, 1 DPC) | 2026-12-30 |
+| 592 different images from a local collection, run headless | none jammed the CPU. Of the 577 ordinary cartridges, 563 made a steady, moving picture of a usual height. The other 14 were looked into one by one, and only *CompuMate* fails. *Pitfall II* and all 14 Supercharger images play, and every later part of the four that have more than one starts | 2026-12-30 |
 | `tests/cores/m6507.test.ts`, `m6532.test.ts` | every bus access by cycle; the data sheet's worked timer example | 2026-12-30 |
 | `tests/atari2600/tia.test.ts`, `objects.test.ts` | playfield write times, object positions against CPU cycle, every `HMOVE` value and the late one, copies, delay, priority, collisions | 2026-12-30 |
 | `tests/atari2600/sound.test.ts` | the repeat length of all sixteen waveforms, the clock and its divider | 2026-12-30 |
 | `tests/atari2600/cartridge.test.ts`, `detect.test.ts` | every board's switching and RAM; finding the board and TV standard | 2026-12-30 |
+| `tests/atari2600/dpc.test.ts` | the fetchers, flags, random numbers and voices of the patent | 2026-12-30 |
+| `tests/atari2600/supercharger.test.ts` | every choice of banks, how a byte is written, and the loader | 2026-12-30 |
 | `tests/atari2600/controls.test.ts` | every controller line and switch; latches; paddle charge times | 2026-12-30 |
 | `tests/snapshot/atari2600-state.test.ts` | a restored console matches the original frame for frame; damaged files refused | 2026-12-30 |

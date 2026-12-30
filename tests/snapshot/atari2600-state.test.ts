@@ -51,6 +51,44 @@ describe('Atari 2600 snapshot', () => {
     await expectExactFromFile(m, new Atari2600Machine('atari2600'), EXT, 40);
   });
 
+  it('is exact with a DPC, its fetchers and voices running', async () => {
+    const rom = new Uint8Array(10 * 1024);
+    for (let i = 0; i < 2048; i++) rom[0x2000 + i] = (i * 29) & 0xFF;
+    // Fetcher 0 through its data and voice 5 to the volume, for ever.
+    const program = [
+      ...lda(0x30), STA_ABS, 0x5D, 0xF0, ...lda(0x51), STA_ABS, 0x45, 0xF0, STA_ABS, 0x55, 0xF0,
+      ...lda(0x28), STA_ABS, 0x4D, 0xF0,
+    ];
+    const loop = [
+      ...sta(WSYNC), LDA_ABS, 0x06, 0xF0, ...sta(0x19), LDA_ABS, 0x08, 0xF0, ...sta(0x09), LDA_ABS, 0x00, 0xF0, ...sta(0x0E),
+      ...jmp(0xF100 + program.length),
+    ];
+    for (const bank of [0, 0x1000]) {
+      rom.set([...program, ...loop], bank + 0x100);
+      rom.set([0x00, 0xF1], bank + 0xFFC);
+    }
+    const m = new Atari2600Machine('atari2600');
+    m.fitCartridge(rom, 'Fetcher');
+    m.stop();
+    for (let i = 0; i < 10; i++) m.tick();
+    expect(new Set(m.tia.picture).size, 'the data shows').toBeGreaterThan(2);
+    await expectExactFromFile(m, new Atari2600Machine('atari2600'), EXT, 20);
+  });
+
+  it('is exact with a Supercharger, its RAM changed since it was loaded', async () => {
+    const image = new Uint8Array(0x2100);
+    // Count in $F700 (LDX $F700, INX, CMP $F000,X, NOP, CMP $F700) and show it.
+    image.set([0xAE, 0x00, 0xF7, 0xE8, 0xDD, 0x00, 0xF0, 0xEA, 0xCD, 0x00, 0xF7, 0x86, 0x09, ...sta(WSYNC), ...jmp(0xF200)], 0x1200);
+    image.set([0x00, 0xF2, 0x0B, 24], 0x2000);
+    for (let n = 0; n < 24; n++) image[0x2010 + n] = ((n & 7) << 2) | (n >> 3);
+    const m = new Atari2600Machine('atari2600');
+    m.fitCartridge(image, 'Counter');
+    m.stop();
+    for (let i = 0; i < 10; i++) m.tick();
+    expect(new Set(m.tia.picture).size, 'the count shows').toBeGreaterThan(20);
+    await expectExactFromFile(m, new Atari2600Machine('atari2600'), EXT, 20);
+  });
+
   it('brings its cartridge, on the board it was on', async () => {
     const m = playing();
     const file = await m.services.snapshots!.save(EXT);
