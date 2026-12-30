@@ -1595,8 +1595,13 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // flash tear on a column-0 FLASH cell, e.g. the editing cursor).
     if (xEnd >= borderLeft && colStart < colEnd) {
       const dy = i - borderTop;
+      // No CPU writes or paging within a segment. A Timex can expose a
+      // different HOME backing store for each half of the display.
+      const mmu = this.memory.timexMmu;
+      const screen = mmu ? mmu.screen0 : this.memory.screenBank;
+      const screen1 = mmu ? mmu.screen1 : screen;
       for (let col = colStart; col < colEnd; col++) {
-        ula.renderDisplayCell(dy, col, this.memory.screenBank, 0x4000);
+        ula.renderDisplayCell(dy, col, screen, 0x4000, screen1);
       }
     }
     if (xEnd > dispEnd && xStart < w) {

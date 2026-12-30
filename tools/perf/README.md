@@ -49,3 +49,16 @@ workloads. They do not predict browser frame rate or game performance.
 | mcp-apple1 | 207.903 |
 | bridge-hidden | 1.455 |
 | bridge-visible | 1.508 |
+
+## Individual changes
+
+Each comparison runs the indicated parent and candidate consecutively on
+the same logical CPU (Windows processor affinity mask 1024). The numbers
+below are median µs/frame. Compare within rows, since machine load and
+clock speed differ between runs.
+
+| Change | Parent | Case | Before | After | Time saved |
+| --- | --- | --- | ---: | ---: | ---: |
+| Screen views | `62024eee` | zx48k-registers | 768.034 | 699.681 | 8.9% |
+| Screen views | `62024eee` | zx48k-memory | 635.922 | 580.017 | 8.8% |
+| Screen views | `62024eee` | ts2068-overlay | 2127.218 | 627.553 | 70.5% |
