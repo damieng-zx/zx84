@@ -64,6 +64,7 @@ export const ACCCON_D = 0x01;
 export const ACCCON_E = 0x02;
 export const ACCCON_X = 0x04;
 export const ACCCON_Y = 0x08;
+export const ACCCON_ITU = 0x10;
 export const ACCCON_TST = 0x40;
 export const ACCCON_IRR = 0x80;
 /** Where the screen, and so the shadow RAM, starts. */

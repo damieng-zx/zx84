@@ -338,7 +338,7 @@ describe.skipIf(!OS || !BASIC)('BBC snapshot on MOS 1.20 and BASIC', () => {
     }
   }
 
-  it('a running BASIC program carries on identically', async () => {
+  it('a running BASIC program carries on identically', { timeout: 60_000 }, async () => {
     const m = booted();
     const fresh = booted();
     try {

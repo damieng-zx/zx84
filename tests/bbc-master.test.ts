@@ -62,11 +62,11 @@ function loadFrom(m: BbcMachine, pc: number, addr: number): number {
 const KEY = (code: string, key = code) => ({ code, key, shift: false, ctrl: false, alt: false });
 
 describe('Master 128 registration', () => {
-  it('takes one ROM and has nothing to fit', () => {
+  it('takes one ROM and has only a second processor to fit', () => {
     expect(bbcEntry.models).toContain('bbc-master');
     expect(bbcEntry.romSources('bbc-master')).toEqual(['bbc/mos320.rom']);
     const { ui } = bbcDescriptor('bbc-master');
-    expect(ui.peripherals).toEqual([]);
+    expect(ui.peripherals?.map(p => [p.id, p.needs])).toEqual([['tube', undefined]]);
     expect(ui.requires).toBeUndefined();
   });
 

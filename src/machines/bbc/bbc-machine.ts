@@ -43,7 +43,7 @@ import {
 } from '@/ocr/bbc.ts';
 import {
   BBC_MASTER_SWR, BBC_PLUS_128_SWR, bbcBoard, bbcRamSize, isBbcCompact, isBbcMaster,
-  type BbcBoard, type BbcModel, type BbcPlusRam, type BbcDiskSystem,
+  type BbcBoard, type BbcModel, type BbcPlusRam, type BbcDiskSystem, type BbcSecondProcessor,
 } from './models.ts';
 import { ACCCON_IRR, BbcMemory } from './bbc-memory.ts';
 import { BbcKeyboard } from './bbc-keyboard.ts';
@@ -53,13 +53,15 @@ import { BbcDfs1770 } from './peripherals/wd1770-dfs.ts';
 import { BbcAcornDfs } from './peripherals/acorn-8271-dfs.ts';
 import { compactConfiguration, EEPROM_WRITE_CYCLES } from './peripherals/compact-eeprom.ts';
 import { AMX_WIRING, BbcMouse, COMPACT_WIRING } from './peripherals/bbc-mouse.ts';
-import { MasterClock } from './peripherals/master-clock.ts';
+import { configureTube, MasterClock } from './peripherals/master-clock.ts';
 import { BbcMasterDisc } from './peripherals/master-disc.ts';
 import { Upd7002 } from './peripherals/upd7002.ts';
 import {
   hasDummyAccess, inHardware, instructionCycle, instructionCycles, onSlowBus, stretchAt,
 } from './bus-timing.ts';
 import type { BbcDiscController } from './peripherals/disc-controller.ts';
+import { Tube6502, TUBE_6502_ROM_SIZE } from './second-processor/tube-6502.ts';
+import { TubeZ80, TUBE_Z80_ROM_SIZE } from './second-processor/tube-z80.ts';
 import { wireBbcIo } from './bbc-io.ts';
 import { bbcChips } from './chip-dump.ts';
 import { bbcDescriptor } from './descriptor.ts';
@@ -109,6 +111,25 @@ export interface BbcIc32 {
   capsLock: boolean;
   shiftLock: boolean;
 }
+
+/** What each second processor takes: its boot ROM, and the board that goes with it. */
+const SECOND_PROCESSORS: Record<Exclude<BbcSecondProcessor, 'none'>, {
+  cacheKey: string; source: string; name: string; bytes: number;
+  fit(rom: Uint8Array): Tube6502 | TubeZ80;
+}> = {
+  '6502': {
+    cacheKey: 'bbc-tube-6502-110', source: 'bbc/tube-6502-1.10.rom', name: '6502 Second Processor',
+    bytes: TUBE_6502_ROM_SIZE, fit: (rom) => new Tube6502(rom),
+  },
+  '65c102': {
+    cacheKey: 'bbc-tube-65c102-120', source: 'bbc/tube-65c102-1.20.rom', name: '65C102 Co-Processor',
+    bytes: TUBE_6502_ROM_SIZE, fit: (rom) => new Tube6502(rom, '65c102'),
+  },
+  z80: {
+    cacheKey: 'bbc-tube-z80-120', source: 'bbc/tube-z80-1.20.rom', name: 'Z80 Second Processor',
+    bytes: TUBE_Z80_ROM_SIZE, fit: (rom) => new TubeZ80(rom),
+  },
+};
 
 export class BbcMachine extends AcornMachineBase implements Machine {
   readonly kind: MachineKind = 'bbc';
@@ -172,6 +193,9 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     if (this.diskSystem === 'none') return null;
     return this.diskSystem === 'acorn' ? this.acorn8271 : this.fdc1770;
   }
+
+  /** The second processor on the Tube, or null when none is fitted. */
+  secondProcessor: Tube6502 | TubeZ80 | null = null;
 
   private viaAccum = 0;
   private prevVsync = false;
@@ -263,14 +287,17 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   prepare(view: SettingsView): AuxRomRequest[] {
     this.setDiskSystem(this.diskSystemFrom(view));
     this.prepareDrives(view);
-    // The Master's RAM and ROMs are all on its board.
-    if (this.memory.master) return [];
+    // The Master's RAM and ROMs are all on its board, the BBC's half of the Tube's
+    // software among them. The Compact has nowhere to connect a second processor.
+    if (this.memory.master) {
+      return this.compact ? [] : this.secondProcessorRoms(view.get<BbcSecondProcessor>('bbc-master-second-processor', 'none'));
+    }
     // The Model B takes RAM boards in its sockets; the B+ is a 64K or a 128K.
     this.memory.setRamBanks(!this.memory.plus ? Number(view.get<string>('bbc-swr', '0')) || 0
       : view.get<BbcPlusRam>('bbc-plus-ram', '128') === '128' ? BBC_PLUS_128_SWR : 0);
     if (this.diskSystem === 'none') return [];
     const acorn = this.diskSystem === 'acorn';
-    return [acornRomRequest({
+    const roms = [acornRomRequest({
       cacheKey: acorn ? 'bbc-dnfs-120' : 'bbc-dfs-226',
       source: acorn ? 'bbc/dnfs.rom' : 'bbc/dfs-2.26.rom',
       name: acorn ? 'BBC DNFS' : 'BBC 1770 DFS',
@@ -278,6 +305,20 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       failId: 'bbc-dfs',
       apply: (data) => this.loadSidewaysRom(this.discSocket, data),
     })];
+    // The BBC's half of the Tube's software is in the DFS ROM, so this needs a
+    // disc interface. The Model A has no connector for one.
+    if (this.hasUserPort) roms.push(...this.secondProcessorRoms(view.get<BbcSecondProcessor>('bbc-second-processor', 'none')));
+    return roms;
+  }
+
+  /** The boot ROM of a second processor, which fits its board once it is here. */
+  private secondProcessorRoms(kind: BbcSecondProcessor): AuxRomRequest[] {
+    if (kind === 'none') return [];
+    const { cacheKey, source, name, bytes, fit } = SECOND_PROCESSORS[kind];
+    return [{
+      ...acornRomRequest({ cacheKey, source, name, failId: 'bbc-tube', apply: (data) => { this.secondProcessor = fit(data); } }),
+      expectedBytes: bytes,
+    }];
   }
 
   /** The disc interface chosen; the Master has its own, whatever that says. */
@@ -393,6 +434,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.resetShared();
     this.memory.reset();
     this.clock?.reset();
+    this.configureForSecondProcessor();
     this.eeprom?.reset();
     this.crtc.reset();
     this.video.reset();
@@ -405,6 +447,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.mouse?.reset();
     this.updateUserPort();
     this.busExtra = 0;
+    this.secondProcessor?.reset();
     // Park the active-low handshake lines high so their active edge is a
     // genuine transition (VSYNC on CA1, ADC EOC on CB1).
     this.sysVia.setCA1(true);
@@ -545,6 +588,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     if (this.mouse !== null && this.mouse.moving) this.mouse.tick(now);
     this.cpu.setIRQ(this.sysVia.irq || (this.hasUserPort && this.userVia.irq) || this.acia.irq
       || (this.memory.acccon & ACCCON_IRR) !== 0);
+    if (this.secondProcessor !== null) this.secondProcessor.run(elapsed);
   }
 
   // ── Beam ───────────────────────────────────────────────────────────────
@@ -569,15 +613,19 @@ export class BbcMachine extends AcornMachineBase implements Machine {
 
   // ── Frame ──────────────────────────────────────────────────────────────
 
+  /** How many cycles into its instruction the CPU makes the access to `addr` it is
+   *  making now, with the time it has been held for the 1 MHz bus. */
+  busCycle(addr: number, write: boolean): number {
+    const pc = this.insnPc;
+    return accessTime(0, this.peekOpcode(pc), pc, addr, write, this.isa) + this.busExtra;
+  }
+
   /** Draw the scanline in progress up to where the beam is for an access the
    *  CPU is making to `addr` now (the 6502 core calls its bus before it counts
    *  the instruction's cycles, so the access's own cycle is worked out). */
   private catchUpVideo(addr: number): void {
     if (!this.frameOpen) return;
-    const pc = this.insnPc;
-    // `busExtra` holds the cycles earlier accesses of the instruction, and this
-    // one if it is on the 1 MHz bus, have been held for.
-    const t = accessTime(this.cpu.tStates, this.peekOpcode(pc), pc, addr, true, this.isa) + this.busExtra;
+    const t = this.cpu.tStates + this.busCycle(addr, true);
     const lineStart = this.frameStartT + (this.fLine * BBC_TSTATES_PER_FRAME) / LINES_PER_FRAME;
     // A character a cycle in the 2MHz modes, every other cycle in the 1MHz ones.
     const perChar = (this.videoUlaControl & 0x10) !== 0 ? 1 : 2;
@@ -745,6 +793,8 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   private lastHostTime = 0;
   /** The configuration the host holds; null until it has been asked for one. */
   private savedConfiguration: Uint8Array | null = null;
+  /** The second processor the configuration was last set up for. */
+  private configuredFor = 'none';
   private configurationFrames = 0;
 
   /** What the machine remembers while it is off; null for one that does not. */
@@ -764,6 +814,8 @@ export class BbcMachine extends AcornMachineBase implements Machine {
         if (clock) {
           this.lastHostTime = r.f64();
           clock.chip.loadState(r);
+          // Kept since second processors were added.
+          this.configuredFor = r.remaining > 0 ? r.str() : 'none';
           this.syncClock();
         } else {
           r.rawInto(configuration);
@@ -783,6 +835,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     if (clock) {
       w.f64(this.lastHostTime);
       clock.chip.saveState(w);
+      w.str(this.configuredFor);
     } else {
       w.raw(configuration);
     }
@@ -794,9 +847,20 @@ export class BbcMachine extends AcornMachineBase implements Machine {
    *  effect at the next reset, as `*CONFIGURE` does. */
   restoreConfiguration(): void {
     this.clock?.restoreConfiguration();
+    this.configuredFor = 'none';                 // set again for what is fitted at the reset
     this.eeprom?.data.set(compactConfiguration());
     this.keepConfiguration(true);
     this.setStatus('Configuration restored; it takes effect at the next reset');
+  }
+
+  /** The Master's OS looks for a second processor only when it is configured to.
+   *  Its owner had to `*CONFIGURE` it after fitting one; here fitting or removing
+   *  one does that, once, so what the user configures afterwards stands. */
+  private configureForSecondProcessor(): void {
+    if (this.clock === null || this.configuredFor === this.secondProcessorKind) return;
+    this.configuredFor = this.secondProcessorKind;
+    const board = this.secondProcessor;
+    configureTube(this.clock.ram, board === null ? 'none' : board.internal ? 'internal' : 'external');
   }
 
   private setClockToHostTime(): void {
@@ -863,6 +927,13 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     return system === 'acorn' ? 'the 8271 interface' : system === '1770' ? 'the 1770 interface' : 'no disc interface';
   }
 
+  private get secondProcessorKind(): BbcSecondProcessor { return this.secondProcessor?.kind ?? 'none'; }
+
+  /** A second processor, as the Peripherals pane names it. */
+  private static secondProcessorName(kind: string): string {
+    return kind === 'none' ? 'no second processor' : `a ${kind.toUpperCase()} second processor`;
+  }
+
   /**
    * Write the machine's state between frames. The video ULA's line drawing,
    * the SAA5050's attributes and the frame's accuracy are all started afresh
@@ -874,7 +945,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.completeFrame();
     // The disc interface first, so a restore can refuse a mismatch before it
     // changes anything.
-    w.section('CONF', () => { w.str(this.diskSystem); w.u8(this.driveCount); w.u8(this.memory.basicSocket); });
+    w.section('CONF', () => { w.str(this.diskSystem); w.u8(this.driveCount); w.u8(this.memory.basicSocket); w.str(this.secondProcessorKind); });
     // Sideways RAM: which sockets are RAM, then their contents. Early in the
     // file so a restore can refuse a mismatch before it changes anything.
     w.section('SWR ', () => {
@@ -922,6 +993,8 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     w.section('TAPE', () => this.cassette.saveState(w, withMedia));
     this.saveMedia(w, withMedia);
     w.section('DISC', () => this.disc?.saveState(w));
+    const second = this.secondProcessor;
+    if (second !== null) w.section('TUBE', () => second.saveState(w));
   }
 
   /**
@@ -942,6 +1015,10 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       if (disc !== 'none') this.checkDriveCount(drives, 'BBC');
       // A state from 0.14.0 or before does not say: BASIC was in 15.
       basicSocket = s.remaining > 0 ? s.u8() : 15;
+      const second = s.remaining > 0 ? s.str() : 'none';
+      if (second !== this.secondProcessorKind) {
+        throw new Error(`This snapshot was saved with ${BbcMachine.secondProcessorName(second)} and this BBC has ${BbcMachine.secondProcessorName(this.secondProcessorKind)}; change it in the Peripherals pane and load it again`);
+      }
     }
     // A state from before sideways RAM existed has none.
     let swr: StateReader | null = null;
@@ -1009,6 +1086,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
       const s = r.section('DISC');
       this.disc?.loadState(s);
     }
+    this.secondProcessor?.loadState(r.section('TUBE'));
     // States from 0.13.0 end with 'PRNT' and 'RS42' sections, for printer and
     // RS423 ports that are no longer emulated; they are left unread.
 
