@@ -17,12 +17,14 @@ export function Nc100HardwareSection() {
   return (
     <div class="multiface-row">
       <button
+        class="btn btn-sm"
         title="Press the machine's On/Off button. It carries on where it was when you switch it back on"
         onClick={() => activeNc100()?.pressPower()}
       >
         On/Off
       </button>
       <button
+        class="btn btn-sm"
         title="Wipe the battery-backed RAM and restart, as taking out the batteries would"
         onClick={clearMemory}
       >

@@ -20,6 +20,8 @@ export function BbcHardwareSection() {
           Configuration
         </span>
         <button
+          class="btn btn-sm"
+          style={{ width: 'auto' }}
           title={`Put every *CONFIGURE setting back to its default: BASIC, the ${isBbcCompact(currentModel()) ? 'ADFS' : 'DFS'}, Mode 7. Takes effect at the next reset.`}
           onClick={() => activeBbc()?.restoreConfiguration()}
         >
