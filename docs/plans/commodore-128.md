@@ -1,10 +1,9 @@
 # Plan: Commodore 128
 
-Status: **decisions settled; Phases 0-2 and 4-7 done (research, shared parts, C128 mode booting to READY, the VDC 80-column display, C64 mode, the drives with burst mode, and the machine as part of the app: descriptor, services, UI; cartridges are done: 64 boards in 64 mode and function ROMs in 128 mode; 2 MHz mode too).** Worktree `F:/src/zx/zx84-c128`, branch
-`feature/c128`, cut from `dev` and fast-forwarded to 12cdae9d (the VIC-20 merge). When the machine lands, this file
-becomes `docs/machines/commodore-128.md`, written to
-[`TEMPLATE.md`](../machines/TEMPLATE.md). Follow
-[`docs/adding-a-machine.md`](../adding-a-machine.md) for the definition of done.
+Status: **built and in `dev`.** Not built: the 1571's MFM mode, so CP/M disks in 1571
+format do not boot. What the machine does now is in its sheet,
+[`docs/machines/commodore-128.md`](../machines/commodore-128.md), and the answers to
+this plan's open questions are in [the research notes](commodore-128-research.md).
 
 The 128 is three computers in one case: a C128-mode machine (8502, MMU banking,
 BASIC 7.0, two displays), a complete C64 (**GO64**), and a Z80 CP/M machine. It

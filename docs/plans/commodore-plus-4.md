@@ -1,10 +1,7 @@
 # Plan: Commodore Plus/4 (and Commodore 16)
 
-Status: **research done, building.** Worktree `F:/src/zx/zx84-plus4`, branch
-`feature/plus4`, cut from `dev` at dc3b3d31. When the machine lands, this file
-becomes `docs/machines/commodore-plus-4.md`, written to
-[`TEMPLATE.md`](../machines/TEMPLATE.md). Follow
-[`docs/adding-a-machine.md`](../adding-a-machine.md) for the definition of done.
+Status: **built and in `dev`.** What the machines do now is in their sheet,
+[`docs/machines/commodore-plus-4.md`](../machines/commodore-plus-4.md).
 
 Two model ids of one motherboard: `plus4` (64K, the 3+1 function ROMs, the
 6551A RS-232 interface) and `c16` (16K, no ACIA, no user port). The C16/116 is a

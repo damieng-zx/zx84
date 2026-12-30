@@ -5,15 +5,17 @@ You may learn how old hardware works from other open source emulators. You may n
 ## Architecture
 
 The codebase is layered "machines as hardware, components as chips" — see
-`docs/adding-a-machine.md` for the new-machine checklist. Dependencies point
-strictly downward and the boundaries are enforced mechanically (`pnpm run
-depcheck`, zero exceptions).
+`docs/adding-a-machine.md` for the new-machine checklist, and `docs/README.md`
+for every other guide. Dependencies point strictly downward and the boundaries
+are enforced mechanically (`pnpm run depcheck`, zero exceptions).
 
 ### Layer map
 
 - `src/cores/` — **commodity silicon only**: chips that shipped in more than one
-  machine (Z80, AY-3-891x, TMS9918A, CRTC 6845, uPD765A, WD179x/1772/1793, Z80
-  CTC, i8255, MOS 6502, 6522 VIA, Intel 8271, SAA5050). Pure — imports only other cores, `src/media/` *types*, `src/utils/`.
+  machine: CPUs (Z80, 6502 and 65C02, 6809, 8048), video (TMS9918A, V9938, 6845, 6847,
+  VIC-II), sound (AY-3-891x, SN76489, SID, SAA1099), disk controllers (uPD765A,
+  WD179x/1772, Intel 8271) and I/O (8255, 6522, 6526, 6820, Z80 CTC). Pure —
+  imports only other cores, `src/media/` *types*, `src/utils/`.
   Custom silicon that only ever existed in one machine (the Spectrum's Ferranti
   ULA, the CPC's Amstrad gate array, the microdrive) is **not** here — it lives
   in that machine's folder.
@@ -32,7 +34,8 @@ depcheck`, zero exceptions).
   `MachineDescriptor` + `MachineUiCapabilities`, `MachineHost`, `MachineEntry`.
 - `src/machines/base-machine.ts` — shared driver loop (frame pacing, turbo pump,
   audio back-pressure, lifecycle, debug-field storage). Untouched by machines.
-- `src/machines/shared/z80-machine-base.ts` / `m6502-machine-base.ts` — the
+- `src/machines/shared/z80-machine-base.ts` / `m6502-machine-base.ts` /
+  `m6809-machine-base.ts` / `mcs48-machine-base.ts` — the
   CPU-family bases every machine extends. They answer the CPU-facing debug seams
   (`cpuCycles`/`stackPointer`/`cpuPc`/`interruptedPc`, the 6502's deferred access
   stamps) from the machine's `cpu`, so a machine supplies only its frame loop,
@@ -54,6 +57,8 @@ depcheck`, zero exceptions).
 - `src/machines/shared/apple/` — the Disk II controller and drives (`disk2.ts`)
   and turbo while loading (`load-turbo.ts`), which the Apple II and the Apple III share. Each machine passes in its drive
   count and clock and decodes its own drive selects.
+- `src/machines/shared/sam/` — the board the Color Computer and Dragon share: the
+  6809, MC6883 SAM and 6847. (The SAM Coupé is unrelated: `sam-coupe/`.)
 - `src/machines/registry.ts` — the **parts catalog**: one entry per
   `MachineKind`, with a literal list of that family's `MachineModel`s.
   Compile-time assertions hold it to the `MachineKind` union in
@@ -86,7 +91,7 @@ depcheck`, zero exceptions).
   debug substrate in `src/debug/<family>/`
   (`z80/`: `disasm.ts` disassembler + `service.ts` `Z80DebugService`/`z80Cpu()`,
   step-over/out logic, register surface — shared by every Z80 machine;
-  `m6502/`: the same for the 6502 — used by the BBC Micro). A
+  `m6502/`, `m6809/` and `mcs48/`: the same for those CPUs). A
   machine may import its *family* module — that's substrate, not another
   machine. Imports only cores, utils, and machine SPI *types*. These tools take
   `Uint8Array`, not `ByteReader`.

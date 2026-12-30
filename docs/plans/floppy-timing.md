@@ -1,6 +1,6 @@
 # Realistic floppy drive timing
 
-Status: **phases 0–2 built for the +3** (uncommitted, 2026-12-19); phase 3
+Status: **phases 0–2 built for the +3 and in `dev`**; phase 3
 started (see "First results"): OpenCP/M boots with realistic timing after
 the loop fixes on its `fix/fdc-contention` branch. CPC and PCW not yet wired. First targets: the
 Spectrum +3/+2A, the Amstrad CPC and the Amstrad PCW, which all use the uPD765A.

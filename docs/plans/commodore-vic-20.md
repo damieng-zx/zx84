@@ -10,9 +10,7 @@ the order to build it in, and the one decision that has to come first: how
 the VIC-20 gets the parts it shares with the C64.
 
 Follow [`docs/adding-a-machine.md`](../adding-a-machine.md) for the
-definition of done. When the machine lands, this file becomes
-`docs/machines/commodore-vic-20.md`, written to
-[`TEMPLATE.md`](../machines/TEMPLATE.md).
+definition of done.
 
 ---
 

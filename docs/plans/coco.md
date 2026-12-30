@@ -1,22 +1,9 @@
 # Plan: Tandy TRS-80 Color Computer (CoCo 2, then CoCo 3)
 
-Status: **phases 0-4 committed** on `feature/coco`, in the sibling worktree
-`F:/src/zx/zx84-coco`, rebased onto `dev` at b1788961 on 2026-12-19: phase 0
-is 8ecda2ec, phases 1-2 6ed57c03, phase 3 05a3d5c6, phase 4 1c7de033, the
-software sweep and its two fixes f6e36c96, phase 5 (the CoCo 3) 5af6b172:
-5a-5c are done, and 5d's ALT/CTRL/F1/F2, 512K, OCR and sweep; 5d's PAL board
-and token table are not. `coco3.rom` went up to R2 on 2026-12-19. Nothing is pushed. The 6809 core, debugger and machine base
-reached `dev` with the Vectrex (PR #106). Phase 0 added the 6809 HALT input
-and the MC6821 port A pin-level read-back. Phase 1 boots the CoCo 2 and 2B to
-`OK` headless; phase 2 adds the SAM's CPU rates, sound, joysticks, the
-cassette, artifact colours, cartridges and snapshots; phase 3 the FD-500 and
-Disk BASIC 1.1; phase 4 the BASIC listing, OCR, fast tape loading, the
-on-screen keyboard and the machine sheet. All of it is tested headless against
-the real ROMs. Nothing has been checked in the browser. The ROMs are on R2
-under `roms/coco/` (2026-12-17).
-
-The machine sheet is [`docs/machines/coco.md`](../machines/coco.md), written to
-[`TEMPLATE.md`](../machines/TEMPLATE.md). This plan stays for phase 5.
+Status: **built and in `dev`**, CoCo 3 included. Not built: the PAL CoCo 3, Super
+Extended BASIC's tokens in the listing, the GIME's keyboard and cartridge
+interrupts, and a software library. What the machines do now is in their sheet,
+[`docs/machines/coco.md`](../machines/coco.md).
 
 There is one new machine kind, `coco`, in a new folder `src/machines/coco/`. It
 has nothing in common with the TRS-80 Model I/III (`src/machines/trs80/`) except

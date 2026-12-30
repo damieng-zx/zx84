@@ -4,7 +4,7 @@ Written 2026-11-15 on `feature/c128`. This answers the list of "things I am unsu
 after the cartridge, 2 MHz, Z80 debug and banked-cartridge work, using the VICE test programs as the source of
 truth wherever they have one.
 
-## Status: what has been fixed from this (2026-11-15, uncommitted on the same branch)
+## Status: what has been fixed from this (2026-11-15, now in `dev`)
 
 Section 4's items are done as follows. Nothing here was checked in a browser.
 
