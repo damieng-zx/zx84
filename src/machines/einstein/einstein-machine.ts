@@ -318,7 +318,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       cyclesPerLine: EINSTEIN_T_PER_FRAME / LINES_PER_FRAME,
       linesPerFrame: LINES_PER_FRAME,
       displayStart: 0,
-      note: 'line 0 is the first active line of the VDP; the 4MHz PAL field is split evenly over 313 lines, so a line is a fractional ~255.6 cycles; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in; the frame flag rises at the end of the last active line (192, or 212 in the V9938\'s 212-line mode); the CTC interrupts run off the cycle count, not the raster',
+      note: 'line 0 is the first active line of the VDP; the 4MHz PAL field is split evenly over 313 lines, so a line is a fractional ~255.6 cycles; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in; the frame flag rises at the end of the last active line (191, or 211 in the V9938\'s 212-line mode); the CTC interrupts run off the cycle count, not the raster',
     };
   }
 
@@ -459,15 +459,20 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
         const activeTop = this._borderT + (is256 ? (212 - activeLines) >> 1 : 0);
         const rowStart = (activeTop + line) * this._screenW + this._borderL;
         vdp.renderScanline(this._pixels32, rowStart, line);
-      } else if (line === activeLines) {
-        // End of active display. On the TC-01 the VDP INT line is NOT wired
-        // to the CPU (MAME confirms) — the MOS polls the status flag. On the
-        // 256 the V9938's INT is on the daisy chain (serviced above). Either
-        // way the CPU's periodic interrupts also come from the Z80 CTC
-        // (4MHz-clocked timer prescaler, ch2→ch3 chain), advanced by
-        // ctc.addCycles above.
-        if (is256) vdp.endActiveDisplay();
-        else (vdp as Tms9918a).raiseFrameInterrupt();
+        // The last active line has ended, which is when the TMS9929A sets F
+        // (TI data manual 2.3.1). The V9938 data book gives no set point, only
+        // that the chip is software-compatible with the TMS9918A and that the
+        // bottom border follows straight after the 192 or 212 display lines.
+        //
+        // On the TC-01 the VDP INT line is NOT wired to the CPU (MAME
+        // confirms) — the MOS polls the status flag. On the 256 the V9938's
+        // INT is on the daisy chain (serviced above). Either way the CPU's
+        // periodic interrupts also come from the Z80 CTC (4MHz-clocked timer
+        // prescaler, ch2→ch3 chain), advanced by ctc.addCycles above.
+        if (line === activeLines - 1) {
+          if (is256) vdp.endActiveDisplay();
+          else (vdp as Tms9918a).raiseFrameInterrupt();
+        }
       }
     }
 

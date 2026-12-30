@@ -408,8 +408,9 @@ export class V9938 {
     this.runCommandSlice(1024);
   }
 
-  /** End of the active display: raise the frame flag, enter the retrace
-   *  period, flip the field flag, and advance the blink state. */
+  /** End of the last active line (191, or 211 with R9 LN set): raise the frame
+   *  flag, enter the retrace period, flip the field flag, and advance the blink
+   *  state. */
   endActiveDisplay(): void {
     this.status[0] |= S0_F;
     this.status[2] |= S2_VR;

@@ -61,7 +61,7 @@ import {
 /** The key click's level against the AY at full scale, before its Sound-pane volume. */
 const KEY_CLICK_GAIN = 0.5;
 
-/** Active display lines (0..191); the VDP raises its vblank at line 192. */
+/** Active display lines (0..191); the VDP raises its vblank as line 191 ends. */
 const ACTIVE_LINES = 192;
 
 export class MsxMachine extends Z80MachineBase implements Machine {
@@ -423,14 +423,15 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   private fLine = 0;
 
   /** Frame line 0 is the VDP's first active line; the frame interrupt comes
-   *  at the end of line 192. Each line is drawn when the CPU reaches its end. */
+   *  at the end of line 191, the last active one. Each line is drawn when the
+   *  CPU reaches its end. */
   beam(): BeamPos { return this.gridBeam(); }
   beamInfo(): BeamInfo {
     return {
       cyclesPerLine: this.config.tStatesPerFrame / this.config.linesPerFrame,
       linesPerFrame: this.config.linesPerFrame,
       displayStart: 0,
-      note: 'line 0 is the first active line of the VDP; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in',
+      note: 'line 0 is the first active line of the VDP; each line is drawn whole when the CPU reaches its end, so a VDP write shows from the line it is made in; the frame interrupt comes at the end of line 191',
     };
   }
 
@@ -514,8 +515,8 @@ export class MsxMachine extends Z80MachineBase implements Machine {
       if (line < ACTIVE_LINES) {
         const rowStart = (MSX_BORDER_TOP + line) * MSX_SCREEN_WIDTH + MSX_BORDER_LEFT;
         this.vdp.renderScanline(this._pixels32, rowStart, line);
-      } else if (line === ACTIVE_LINES) {
-        this.vdp.raiseFrameInterrupt();
+        // F is set at the end of the last active line (TI data manual 2.3.1).
+        if (line === ACTIVE_LINES - 1) this.vdp.raiseFrameInterrupt();
       }
     }
 
