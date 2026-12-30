@@ -7702,6 +7702,73 @@ input[type="range"]::-moz-range-thumb {
 }
 .trs80-key--reset .trs80-key__main { font-size: calc(var(--trs80-u) * 4.4); letter-spacing: 0; }
 
+/* Osborne 1 keyboard: warm grey caps with white legends in a textured blue
+   plate, inside the cream rim of the case. Reference photographs: Wikimedia
+   Commons, "Osborne OCC1, personal computer, 1981.jpg" and "Osborne 1 keyboard
+   closeup.jpg". */
+.osborne-keyboard {
+  --ob-u: var(--keyboard-scene-px);
+  --ob-plate: #454c66;
+  position: relative;
+  --case-well: #14161d;
+  --case-lip-lit: rgba(190,200,230,0.35);
+}
+.osborne-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #a9a493;
+  border-radius: calc(var(--ob-u) * 9);
+  background:
+    linear-gradient(170deg, rgba(255,255,255,0.4), transparent 40%),
+    linear-gradient(180deg, #ddd8c8 0%, #c6c0ae 100%);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+.osborne-plate > svg,
+.osborne-badge > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.osborne-plate path {
+  fill: var(--ob-plate);
+  stroke: #2a2f41;
+  stroke-width: 1.6;
+}
+.osborne-trough {
+  border-radius: calc(var(--ob-u) * 3);
+  background: linear-gradient(180deg, #23283a 0%, #353b52 45%, #4b5370 88%, #59617f 100%);
+  box-shadow:
+    inset 0 calc(var(--ob-u) * 2) calc(var(--ob-u) * 3) rgba(0,0,0,0.45),
+    0 var(--ob-u) 0 rgba(160,172,210,0.3);
+}
+.osborne-badge__lit { fill: #8089a8; }
+.osborne-badge__shade { fill: #1d2130; }
+.osborne-badge__face { fill: #4d5471; }
+.osborne-key {
+  --cap: #928f8c;
+  color: #f7f7f4;
+  font-family: var(--font-keycap-wide);
+}
+.osborne-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+  font-feature-settings: 'zero';
+}
+.osborne-key__main { font-size: calc(var(--ob-u) * 17); }
+.osborne-key__shift { font-size: calc(var(--ob-u) * 13); }
+.osborne-key--pair .osborne-key__main { font-size: calc(var(--ob-u) * 13); }
+.osborne-key--pair .osborne-key__main,
+.osborne-key--pair .osborne-key__shift { line-height: 0.95; }
+.osborne-key__dash { transform: scaleX(1.5); }
+.osborne-key--word .osborne-key__main { font-family: var(--font-keycap); font-size: calc(var(--ob-u) * 8.4); line-height: 1.05; }
+.osborne-key--long .osborne-key__main { font-family: var(--font-keycap-narrow); }
+.osborne-key--bell .osborne-key__shift { font-family: var(--font-keycap); font-size: calc(var(--ob-u) * 7.6); }
+.osborne-key--bell .osborne-key__main { font-size: calc(var(--ob-u) * 15); line-height: 0.95; }
+.osborne-key__arrow { width: calc(var(--ob-u) * 17); height: calc(var(--ob-u) * 17); }
+
 /* Color Computer 2 keyboard: cream caps with dark legends on a navy plate in
    a light grey case; the arrows, SHIFTs, ENTER and CLEAR a yellower cream,
    BREAK red. Reference photograph: Wikimedia Commons, "TRS-80 Color

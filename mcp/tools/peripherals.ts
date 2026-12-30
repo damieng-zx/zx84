@@ -523,7 +523,7 @@ export function register(server: McpServer): void {
 
   server.registerTool(
     'ocr',
-    { description: 'Read text from the active display. ZX80/ZX81 decode their 32x24 display file; bitmap machines use OCR. mode: auto (default) | 32x24 | 51x24 (CP/M Plus) | 64x24 (Tasword) | 64x24h, 85x24h, 128x24h (Timex hi-res, 512 pixels across).', inputSchema: { mode: z.enum(['auto', '32x24', '51x24', '64x24', '64x24h', '85x24h', '128x24h']).optional().describe('Cell grid (default: auto-detect).') } },
+    { description: 'Read text from the active display. ZX80/ZX81 decode their 32x24 display file; bitmap machines use OCR. mode: auto (default) | 32x24 | 51x24 (CP/M Plus) | 64x24 (Tasword) | 64x24h, 85x24h, 128x24h (Timex hi-res, 512 pixels across) | 128x32 (the Osborne 1\'s whole page, not only the 52 columns on screen).', inputSchema: { mode: z.enum(['auto', '32x24', '51x24', '64x24', '64x24h', '85x24h', '128x24h', '128x32']).optional().describe('Cell grid (default: auto-detect).') } },
     async ({ mode }) => text(state.spec.services.debug.ocr(mode ?? 'auto')),
   );
 }

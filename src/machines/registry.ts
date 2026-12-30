@@ -61,6 +61,7 @@ import { nc100Entry } from '@/machines/nc100/descriptor.ts';
 import { petEntry } from '@/machines/pet/descriptor.ts';
 import { atari2600Entry } from '@/machines/atari2600/descriptor.ts';
 import { videopacEntry } from '@/machines/videopac/descriptor.ts';
+import { osborneEntry } from '@/machines/osborne/descriptor.ts';
 
 /**
  * The catalog in literal form. `as const satisfies` keeps each entry's own type
@@ -103,6 +104,7 @@ const entries = [
   petEntry,
   atari2600Entry,
   videopacEntry,
+  osborneEntry,
 ] as const satisfies readonly MachineEntry[];
 
 /** The parts catalog every consumer binds to. */
