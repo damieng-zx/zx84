@@ -26,6 +26,17 @@ export const CV_M1_WAITS = 1;
  *  T-states (T2 and the automatic wait), leaving 30. */
 export const CV_PSG_WAITS = 30;
 
+/** The Super Game Module's ports. */
+export const SGM_AY_REGISTER = 0x50;
+export const SGM_AY_DATA = 0x51;
+export const SGM_AY_READ = 0x52;
+/** Bit 0 set: its RAM at 0x2000–0x7FFF. */
+export const SGM_RAM_SWITCH = 0x53;
+/** Bit 1 clear: its RAM at 0x0000–0x1FFF in place of the BIOS. */
+export const SGM_BIOS_SWITCH = 0x7F;
+/** Its AY-3-8910's clock (Hz): half the CPU's. */
+export const SGM_AY_CLOCK = CV_CPU_CLOCK / 2;
+
 /** CPU T-states per VDP scanline: the TMS99x8 line runs 342 pixel clocks at
  *  10.738635 MHz / 2 (≈15.70 kHz), which is 228 T-states at 3.579545 MHz. */
 export const CV_T_PER_LINE = 228;

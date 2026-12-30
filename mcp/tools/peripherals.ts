@@ -434,20 +434,25 @@ export function register(server: McpServer): void {
   );
 
   server.registerTool(
-    'coleco24kram',
+    'colecoports',
     {
-      description: 'Fit, remove, or inspect the ColecoVision 24K RAM expansion at 0x2000-0x7FFF (the Dragon\'s Lair prototype and early Donkey Kong Arcade builds need it).',
+      description: 'Choose or inspect what is plugged into the ColecoVision: the memory expansion (auto, none, ram24k, or sgm for the Super Game Module) and the controllers. With turn_x and turn_y, turns the roller, ball or wheel by that many steps, right and down positive.',
       inputSchema: {
-        action: z.enum(['on', 'off', 'status']).describe('Action to perform'),
+        expansion: z.enum(['auto', 'none', 'ram24k', 'sgm']).optional().describe('Memory expansion to fit; a change restarts the console'),
+        controllers: z.enum(['none', 'hand', 'super-action', 'roller', 'wheel']).optional().describe('Controllers to plug in'),
+        turn_x: z.number().int().optional().describe('Steps to turn right (negative: left)'),
+        turn_y: z.number().int().optional().describe('Steps to roll down (negative: up)'),
       },
     },
-    async ({ action }) => {
+    async ({ expansion, controllers, turn_x, turn_y }) => {
       const cv = activeColecovision();
-      if (!cv) return text('The 24K RAM expansion is for the ColecoVision.');
-      const was = cv.memory.expansionFitted;
-      if (action !== 'status') cv.setRamExpansion(action === 'on');
-      const now = cv.memory.expansionFitted;
-      return text(`24K RAM expansion: ${now ? 'ON' : 'OFF'}${now === was ? '' : '. Machine reset.'}`);
+      if (!cv) return text('This is for the ColecoVision.');
+      const was = cv.memory.expansion;
+      if (expansion) cv.setExpansion(expansion);
+      if (controllers) cv.controllers.setKind(controllers);
+      if (turn_x || turn_y) cv.controllers.turn(turn_x ?? 0, turn_y ?? 0);
+      const now = cv.memory.expansion;
+      return text(`Expansion: ${now}${now === was ? '' : ' (machine reset)'}  controllers: ${cv.controllers.kind}`);
     },
   );
 

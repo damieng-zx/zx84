@@ -34,7 +34,7 @@ export class ColecovisionMediaService implements MediaService {
       if (data.length === 0) return fail(`${filename} is empty`);
       const image = cartridgeImage(data);
       if (!image) {
-        return fail(`${filename} is ${Math.ceil(data.length / 1024)}K; cartridges over 32K switch banks, which zx84 does not support yet`);
+        return fail(`${filename} is ${Math.ceil(data.length / 1024)}K; over 32K, only a MegaCart of 64K to 1M with its header in the last 16K is supported`);
       }
       // Into the 0x8000 window and power-cycle, so the BIOS finds and runs it.
       this.roms.cartridge.insert(image, filename);

@@ -262,7 +262,8 @@ export const SETTINGS = {
   'atom-ram': { def: '12k', pane: 'hardware', kind: 'string' },
   'oric-microdisc': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'enterprise-exdos': { def: 'on', pane: 'peripherals', kind: 'bool' },
-  'colecovision-24k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'colecovision-expansion': { def: 'auto', pane: 'peripherals', kind: 'string' },
+  'colecovision-controllers': { def: 'hand', pane: 'peripherals', kind: 'string' },
   'zx8x-16k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'zx81-udg-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'zx81-udg128-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -814,7 +815,8 @@ export const [pcw60Hz, setPcw60Hz] = setting('pcw-60hz', savedFlag('pcw-60hz'));
 
 /** Enterprise EXDOS disk card (WD1770 + EXDOS ROM) fitted. */
 export const [enterpriseExdos, setEnterpriseExdos] = setting('enterprise-exdos', savedFlag('enterprise-exdos'));
-export const [colecovision24kRam, setColecovision24kRam] = setting('colecovision-24k-ram', savedFlag('colecovision-24k-ram'));
+export const [colecovisionExpansion, setColecovisionExpansion] = setting('colecovision-expansion', savedText('colecovision-expansion'));
+export const [colecovisionControllers, setColecovisionControllers] = setting('colecovision-controllers', savedText('colecovision-controllers'));
 export const [zx8x16kRam, setZx8x16kRam] = setting('zx8x-16k-ram', savedFlag('zx8x-16k-ram'));
 export const [zx81UdgRam, setZx81UdgRam] = setting('zx81-udg-ram', savedFlag('zx81-udg-ram'));
 export const [zx81Udg128Ram, setZx81Udg128Ram] = setting('zx81-udg128-ram', savedFlag('zx81-udg128-ram'));

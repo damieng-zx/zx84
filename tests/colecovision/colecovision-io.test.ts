@@ -110,6 +110,7 @@ describe('Colecovision port decode', () => {
   });
 
   it('returns 0xFF from unmapped ports', () => {
+    m.setExpansion('none');
     for (const port of [0x00, 0x30, 0x50, 0x52, 0x7F, 0x80, 0x9F, 0xC0, 0xDF]) {
       expect(m.cpu.portIn(port)).toBe(0xFF);
     }
@@ -123,5 +124,58 @@ describe('Colecovision port decode', () => {
     expect(m.cpu.read8(0x7C00)).toBe(0x77);   // 1KB RAM mirror
     m.cpu.write8(0x0000, 0x00);               // ROM: silently discarded
     expect(m.cpu.read8(0x0000)).toBe(0x42);
+  });
+
+  // Super Game Module: 0x50 register, 0x51 write, 0x52 read, 0x53 RAM, 0x7F BIOS.
+  it('reaches the Super Game Module\'s AY, which reads back what was written', () => {
+    m.setExpansion('sgm');
+    m.cpu.portOut(0x50, 2);
+    m.cpu.portOut(0x51, 0xAA);
+    m.cpu.portOut(0x50, 0);
+    m.cpu.portOut(0x51, 0x55);
+    expect(m.cpu.portIn(0x52)).toBe(0x55);
+    m.cpu.portOut(0x50, 2);
+    expect(m.cpu.portIn(0x52)).toBe(0xAA);
+    expect(m.psg.attenuation[0]).toBe(0x0F);
+  });
+
+  it('reaches the Super Game Module\'s RAM and BIOS switches', () => {
+    m.setExpansion('sgm');
+    m.cpu.portOut(0x53, 0x01);
+    m.cpu.portOut(0x7F, 0x0D);
+    m.memory.writeByte(0x0000, 0x12);
+    m.memory.writeByte(0x2000, 0x34);
+    expect([m.memory.readByte(0x0000), m.memory.readByte(0x2000)]).toEqual([0x12, 0x34]);
+  });
+
+  it('has nothing at the Super Game Module\'s ports without one', () => {
+    m.setExpansion('none');
+    m.cpu.portOut(0x50, 2);
+    m.cpu.portOut(0x51, 0xAA);
+    m.cpu.portOut(0x53, 0x01);
+    expect(m.cpu.portIn(0x52)).toBe(0xFF);
+    expect(m.memory.readByte(0x2000)).toBe(0xFF);
+  });
+
+  // The AY runs from half the CPU clock: 1.789772 MHz / (16 x 256) = 437 Hz.
+  it.each([['sgm', 437], ['none', 0]] as const)('with %s fitted, AY tone 256 is heard at %i Hz', async (expansion, hz) => {
+    m.loadROM(new Uint8Array(0x2000).fill(0x76));               // HALT
+    m.setExpansion(expansion);
+    for (const [reg, value] of [[0, 0x00], [1, 0x01], [7, 0x3E], [8, 0x0F]]) {
+      m.cpu.portOut(0x50, reg);
+      m.cpu.portOut(0x51, value);
+    }
+    // Any rate but the chips' own first guess: starting has to tell both of them.
+    m.audio.sampleRate = 44100;
+    await m.start();
+    m.stop();
+    const heard: number[] = [];
+    m.audio.pushSample = (left: number) => { heard.push(left); };
+    for (let i = 0; i < 60; i++) m.tick();
+    let rises = 0;
+    for (let i = 1; i < heard.length; i++) if (heard[i - 1] < 0 && heard[i] >= 0) rises++;
+    const seconds = m.cpu.tStates / 3579545;
+    expect(heard.length).toBeGreaterThan(40000);
+    expect(Math.abs(rises / seconds - hz)).toBeLessThan(3);
   });
 });

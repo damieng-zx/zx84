@@ -49,6 +49,31 @@ describe.skipIf(!haveRoms)('Colecovision with its real BIOS', () => {
       return m;
     };
 
+    // The interrupt vector at 0x801E leads to a handler that calls the BIOS's
+    // UPDATE_SPINNER (0x1F88), which keeps the two counts at 0x73EB and 0x73EC.
+    it(`${model}: the BIOS counts every step of the roller`, () => {
+      const cart = new Uint8Array(0x2000).fill(0xC9);
+      cart.set([0x55, 0xAA, 0, 0, 0, 0, 0, 0, MAP & 0xFF, MAP >> 8, 0x40, 0x80]);
+      cart.set([0xC3, 0x60, 0x80, 0xED, 0x45], 0x1E);          // INT: JP 8060; NMI: RETN
+      cart.set([
+        0xCD, 0x85, 0x1F,                                      // CALL MODE_1
+        0xAF, 0x32, 0xEB, 0x73, 0x32, 0xEC, 0x73,              // both counts to zero
+        0xED, 0x56, 0xFB, 0xCD, 0xEB, 0x1F, 0x18, 0xFB,        // IM 1; EI; CALL POLLER for ever
+      ], 0x40);
+      cart.set([0xF5, 0xE5, 0xCD, 0x88, 0x1F, 0xE1, 0xF1, 0xFB, 0xED, 0x4D], 0x60);
+      const m = make();
+      m.insertCartridge(cart);
+      m.controllers.setKind('roller');
+      m.reset();
+      m.runUntil(30);
+      m.controllers.turn(-7, 12);
+      m.runUntil(5);
+      expect([m.memory.readByte(0x73EB), m.memory.readByte(0x73EC)]).toEqual([7, 12]);
+      m.controllers.turn(10, 0);
+      m.runUntil(5);
+      expect(m.memory.readByte(0x73EB)).toBe(0xFD);            // 7 - 10
+    });
+
     it(`${model}: asks for a cartridge when there is none`, () => {
       const m = make();
       m.reset();

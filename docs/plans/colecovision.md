@@ -2,7 +2,7 @@
 
 Status: **phases 1 to 3 built** on `feature/colecovision-console` (2026-12-30).
 A sweep of 499 cartridge images found one fault, now fixed (2026-12-30). Tried in
-the running app by its owner on 2026-12-30. Phase 4 has not been started. What was found on
+the running app by its owner on 2026-12-30. Phase 4's cartridge, memory and controller items were built the same day. What was found on
 the way is under [Findings](#findings).
 
 The ColecoVision was emulated once, NTSC and PAL, in a single commit:
@@ -120,8 +120,7 @@ user's TOSEC collection.
 - **24K RAM** (added after the sweep): a Peripherals switch, off by default, that
   makes 0x2000-0x7FFF one run of RAM from power-on, as on an Adam. All seven run
   with it. None of them writes port 0x53, so the Super Game Module's switched RAM
-  would not have helped. It is off by default because the Monkey Academy
-  prototype hangs if RAM answers at 0x3800.
+  would not have helped. The switch has since become one of the choices below.
 - **Key release**: losing the window's focus also reset the controller mode the
   game had chosen.
 
@@ -138,6 +137,27 @@ user's TOSEC collection.
 5. Machine sheet, boot and keypad pictures, README table and credits.
 
 Done when: it has been tried in the running app, with sound heard.
+
+## Phase 4: what was built
+
+- **MegaCart**: the sources agree once the bank number is masked. Each size uses
+  the select addresses it has banks for, counted back from FFFF. Only a read by
+  the CPU switches; the debugger's reads do not. Three 128K homebrew games play.
+- **Super Game Module**: bit 0 of port 0x53 for the 24K, bit 1 of 0x7F for the
+  BIOS. Space Trouble plays, and Tursi's memTest passes. Its notes suggest that
+  0x7F does nothing until 0x53 is on, but call that a theory, and the module's
+  own programming notes do not say so. If it is right, Super DK! needs no
+  exception below. The AY's loudness against the SN76489 is an estimate.
+- **Expansion on Auto**: a cartridge is known by its CRC. Seven get the 24K RAM.
+  One, the Super DK! prototype, gets nothing: it writes the Adam's memory-map
+  port, 0x7F, and the module would take the BIOS away.
+- **Super Action, roller and wheel**: a step interrupts through INT, with bit 4
+  of the port low and bit 5 giving the direction, as the BIOS's own routine
+  reads it. The roller's sideways axis and the wheel run backwards on port 1.
+- **Donkey Kong Arcade (2005)**: unfinished, not a fault here. Its table of game
+  states points at routines that are not in the image.
+
+What follows is the original list.
 
 ## Phase 4: optional, each its own change
 

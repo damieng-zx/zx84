@@ -1,5 +1,5 @@
 /**
- * The Colecovision's keypad: controller 1 from above, without its stick and
+ * The Colecovision's keypad: one of the two controllers from above, without its stick and
  * side buttons, which are the Joysticks pane's. Games ask for a skill level on
  * it before they start. Drawn from a photograph (Wikimedia Commons,
  * "ColecoVision-Controller-FL"): a black grained plate with the maker's name
@@ -33,30 +33,31 @@ function Badge() {
   );
 }
 
-function ControllerKeypad() {
+function ControllerKeypad(props: { player: number }) {
   const [held, setHeld] = createSignal<readonly KeypadKey[]>([], {
     equals: (a, b) => a.length === b.length && a.every((k, i) => k === b[i]),
   });
-  /** Keys held under the pointer. */
-  const pressed = new Set<KeypadKey>();
+  /** Keys held under the pointer, and the controller each is on. */
+  const pressed = new Map<KeypadKey, number>();
 
   const set = (key: KeypadKey, down: boolean) => {
-    if (down) pressed.add(key);
-    else if (!pressed.delete(key)) return;
-    activeColecovision()?.controllers.setKeypad(key, down, 0);
+    const player = down ? props.player : pressed.get(key);
+    if (player === undefined) return;
+    if (down) pressed.set(key, player); else pressed.delete(key);
+    activeColecovision()?.controllers.setKeypad(key, down, player);
   };
 
   // Per-frame poll, so host keystrokes light the keys too.
   onMount(() => {
     let raf = 0;
     const tick = () => {
-      setHeld(activeColecovision()?.controllers.heldKeys(0) ?? []);
+      setHeld(activeColecovision()?.controllers.heldKeys(props.player) ?? []);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     onCleanup(() => {
       cancelAnimationFrame(raf);
-      for (const key of [...pressed]) set(key, false);
+      for (const key of [...pressed.keys()]) set(key, false);
     });
   });
 
@@ -65,7 +66,7 @@ function ControllerKeypad() {
       width={KEYPAD_SCENE.width}
       height={KEYPAD_SCENE.height}
       class="coleco-keypad"
-      label="ColecoVision controller keypad"
+      label={`ColecoVision controller ${props.player + 1} keypad`}
     >
       <SceneElement box={KEYPAD_BADGE} class="coleco-badge"><Badge /></SceneElement>
       <For each={placeKeypadKeys()}>
@@ -90,9 +91,21 @@ function ControllerKeypad() {
 }
 
 export function KeyboardPane() {
+  const [player, setPlayer] = createSignal(0);
   return (
     <Pane id="keyboard-panel" label="Keyboard" floatable>
-      <ControllerKeypad />
+      <div class="coleco-controllers">
+        <For each={[0, 1]}>
+          {(which) => (
+            <button
+              class={`btn btn-sm${player() === which ? ' active' : ''}`}
+              aria-pressed={player() === which}
+              onClick={() => setPlayer(which)}
+            >Controller {which + 1}</button>
+          )}
+        </For>
+      </div>
+      <ControllerKeypad player={player()} />
     </Pane>
   );
 }

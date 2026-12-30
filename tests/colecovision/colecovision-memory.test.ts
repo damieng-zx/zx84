@@ -57,7 +57,7 @@ describe('ColecovisionMemory', () => {
   // An Adam gives a cartridge RAM in the whole of 0x2000-0x7FFF, with the
   // console's BIOS below it and the cartridge above.
   describe('24KB RAM expansion', () => {
-    beforeEach(() => mem.setExpansionFitted(true));
+    beforeEach(() => mem.setExpansion('ram24k'));
 
     it('is one run of RAM from 0x2000 to 0x7FFF with no repeats', () => {
       // Each 1KB block gets its own number at both ends; a mirror would lose one.
@@ -92,16 +92,122 @@ describe('ColecovisionMemory', () => {
     it('is emptied by reset() and stays fitted', () => {
       mem.writeByte(0x3000, 0x55);
       mem.reset();
-      expect(mem.expansionFitted).toBe(true);
+      expect(mem.expansion).toBe('ram24k');
       expect(mem.readByte(0x3000)).toBe(0x00);
     });
 
     it('gives the console its mirrored 1KB back when removed', () => {
-      mem.setExpansionFitted(false);
+      mem.setExpansion('none');
       mem.writeByte(0x2000, 0x11);
       mem.writeByte(0x6000, 0x5A);
       expect(mem.readByte(0x2000)).toBe(0xFF);
       expect(mem.readByte(0x7C00)).toBe(0x5A);
+    });
+  });
+
+  // Port 0x53 bit 0 set: RAM at 0x2000-0x7FFF. Port 0x7F bit 1 clear (the
+  // documented 0x0D, against 0x0F): RAM in place of the BIOS.
+  describe('Super Game Module RAM', () => {
+    beforeEach(() => mem.setExpansion('sgm'));
+
+    it('is not there until a program switches it in', () => {
+      mem.writeByte(0x2000, 0x11);
+      mem.writeByte(0x6000, 0x5A);
+      expect(mem.readByte(0x2000)).toBe(0xFF);
+      expect(mem.readByte(0x7C00)).toBe(0x5A);
+      expect(mem.readByte(0x1FFF)).toBe(0xC3);
+    });
+
+    it('takes the place of the console\'s 1KB, which keeps its contents', () => {
+      mem.writeByte(0x6000, 0x5A);
+      mem.writeRamSwitch(0x01);
+      mem.writeByte(0x2000, 0x11);
+      mem.writeByte(0x6000, 0x22);
+      expect([mem.readByte(0x2000), mem.readByte(0x6000), mem.readByte(0x6400)]).toEqual([0x11, 0x22, 0x00]);
+      mem.writeRamSwitch(0xFE);
+      expect([mem.readByte(0x2000), mem.readByte(0x6000), mem.readByte(0x6400)]).toEqual([0xFF, 0x5A, 0x5A]);
+      mem.writeRamSwitch(0x01);
+      expect(mem.readByte(0x2000)).toBe(0x11);
+    });
+
+    it('takes the place of the BIOS on 0x0D and gives it back on 0x0F', () => {
+      mem.writeBiosSwitch(0x0D);
+      mem.writeByte(0x1FFF, 0x77);
+      expect(mem.readByte(0x1FFF)).toBe(0x77);
+      expect(mem.snapshot()[0x1FFF]).toBe(0x77);
+      mem.writeBiosSwitch(0x0F);
+      mem.writeByte(0x1FFF, 0x00);
+      expect(mem.readByte(0x1FFF)).toBe(0xC3);
+    });
+
+    it('is switched out and emptied by reset()', () => {
+      mem.writeRamSwitch(1); mem.writeBiosSwitch(0);
+      mem.writeByte(0x3000, 0x55);
+      mem.reset();
+      expect(mem.readByte(0x0000)).toBe(0x42);
+      expect(mem.readByte(0x3000)).toBe(0xFF);
+      mem.writeRamSwitch(1);
+      expect(mem.readByte(0x3000)).toBe(0x00);
+    });
+
+    it.each(['none', 'ram24k'] as const)('has no switches with %s fitted', (other) => {
+      mem.setExpansion(other);
+      mem.writeRamSwitch(other === 'none' ? 1 : 0);
+      mem.writeBiosSwitch(0);
+      expect(mem.readByte(0x2000)).toBe(other === 'none' ? 0xFF : 0x00);
+      expect(mem.readByte(0x0000)).toBe(0x42);
+    });
+  });
+
+  // MegaCart: 16KB banks, the last fixed at 0x8000, the one at 0xC000 chosen by
+  // a read of the top 64 addresses, of which a board uses the low bits it has
+  // banks for: 0xFFFC-0xFFFF on 64KB, 0xFFF8-0xFFFF on 128KB, 0xFFC0 up on 1MB.
+  describe('MegaCart', () => {
+    /** Every bank filled with its own number. */
+    const banked = (banks: number): Uint8Array => {
+      const image = new Uint8Array(banks * 0x4000);
+      for (let b = 0; b < banks; b++) image.fill(b, b * 0x4000, (b + 1) * 0x4000);
+      return image;
+    };
+
+    it.each([[4, 0xFFFC], [8, 0xFFF8], [16, 0xFFF0], [32, 0xFFE0], [64, 0xFFC0]])(
+      '%i banks: the last at 0x8000, the first of its select addresses %i', (banks, first) => {
+        mem.insertCartridge(banked(banks));
+        expect(mem.readByte(0x8000)).toBe(banks - 1);
+        expect(mem.readByte(0xC000)).toBe(0);
+        for (const bank of [1, banks - 1, 0]) {
+          mem.cpuRead(first + bank);
+          expect(mem.readByte(0xC000)).toBe(bank);
+          expect(mem.readByte(0xFFBF)).toBe(bank);
+          expect(mem.readByte(0xBFFF)).toBe(banks - 1);
+        }
+      });
+
+    it('switches on a CPU read of the top 64 addresses only', () => {
+      mem.insertCartridge(banked(4));
+      mem.cpuRead(0xFFFE);
+      mem.cpuRead(0xFFBF);
+      mem.cpuRead(0xBFFD);
+      mem.writeByte(0xFFFD, 0);
+      mem.readByte(0xFFFD);
+      mem.snapshot();
+      mem.readBlock(0xFFC0, 0x40);
+      expect(mem.cartBank).toBe(2);
+    });
+
+    it('goes back to the first bank on reset', () => {
+      mem.insertCartridge(banked(4));
+      mem.cpuRead(0xFFFF);
+      mem.reset();
+      expect(mem.readByte(0xC000)).toBe(0);
+    });
+
+    it('a 32KB cartridge has no banks to switch', () => {
+      const cart = new Uint8Array(0x8000).fill(1, 0x4000);
+      mem.insertCartridge(cart);
+      mem.cpuRead(0xFFC0);
+      expect(mem.readByte(0xC000)).toBe(1);
+      expect(mem.cartBanks).toBe(0);
     });
   });
 
@@ -142,15 +248,11 @@ describe('ColecovisionMemory', () => {
       expect(mem.readByte(0xFFFF)).toBe(0xFF);
     });
 
-    it('maps a 32KB cartridge verbatim and clamps larger images', () => {
+    it('maps a 32KB cartridge verbatim', () => {
       const cart = new Uint8Array(0x8000);
       cart[0x7FFF] = 0x7E;
       mem.insertCartridge(cart);
       expect(mem.readByte(0xFFFF)).toBe(0x7E);
-
-      const huge = new Uint8Array(0x8200).fill(0x77);
-      mem.insertCartridge(huge);
-      expect(mem.readByte(0xFFFF)).toBe(0x77);   // first 32KB mapped
     });
 
     it('ejecting a cartridge restores an empty 0xFF window', () => {

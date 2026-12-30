@@ -17,10 +17,10 @@ const CV_UI: MachineUiCapabilities = {
   // A console with no keyboard bus, BASIC, system variables, tape or disk. The
   // Keyboard pane shows the first controller's keypad.
   hiddenPanes: [
-    'microdrive-panel', 'mouse-panel', 'sysvar-panel', 'font-panel', 'banks-panel',
+    'microdrive-panel', 'sysvar-panel', 'font-panel', 'banks-panel',
     'basic-panel', 'basic-vars-panel', 'tape-panel', 'drive-panel',
   ],
-  memoryLayout: false,       // fixed address space, nothing to page
+  memoryLayout: false,
   trace: true,
   // No colour choice: the model's VDP (TMS9928A/TMS9929A) fixes the colours.
   accuracy: false,
@@ -28,8 +28,10 @@ const CV_UI: MachineUiCapabilities = {
   builtinDisk: false,
   joystick: true,
   fixedJoystick: true,
-  joystickButtonLabels: ['L', 'R'],
-  mouseTypes: [],
+  // The Super Action Controller's purple and blue buttons are the last two.
+  joystickFireButtons: 4,
+  joystickButtonLabels: ['L', 'R', 'P', 'B'],
+  mouseTypes: [{ id: 'spinner', label: 'Roller, ball or wheel' }],
   cartridge: true,
   systemRomLabel: 'BIOS ROM',
   romPages: 0,

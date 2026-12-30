@@ -5443,6 +5443,8 @@ input[type="range"]::-moz-range-thumb {
 
 /* ColecoVision: the controller's keypad on its black grained plate. Every key
    sits in a well with rounded corners, darkest under the well's top edge. */
+.coleco-controllers { display: flex; justify-content: center; gap: 4px; padding: 4px 0; }
+.coleco-controllers .btn { flex: 0 0 auto; width: auto; }
 .coleco-keypad {
   --cv-u: var(--keyboard-scene-px);
   position: relative;
