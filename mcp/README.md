@@ -187,6 +187,7 @@ These use the active +3 or CPC uPD765A where fitted.
 | --- | --- | --- |
 | `mtx80column` | `action`: `on`, `off`, `status` | Control the FDX 6845-based 80-column display and select it as the active monitor. |
 | `mtx512kram` | `action`: `on`, `off`, `status` | Control the 512 KiB SDX/FDX RAM expansion (576 KiB total on an MTX512, 640 KiB on an RS128); the bundled CP/M disk exposes it as type-43 SiDisc drive F:. |
+| `coleco24kram` | `action`: `on`, `off`, `status` | Fit or remove the ColecoVision's 24K RAM expansion at 0x2000-0x7FFF, in place of its 1K. A change restarts the console with its cartridge still in. |
 | `mtxcpm` | `action`: `on`, `off`, `status` | Configure the MTX512 CP/M profile, fetch its public Type-07 system disk when needed, and reset. |
 
 ### Acorn Electron Expansions

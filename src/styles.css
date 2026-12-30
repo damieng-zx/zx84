@@ -5441,6 +5441,60 @@ input[type="range"]::-moz-range-thumb {
 .a2600-lever__tip { fill: #e6e6e4; stroke: #9b9c9f; stroke-width: 0.8; }
 .a2600-switch:hover .a2600-lever__tip { fill: #fff; }
 
+/* ColecoVision: the controller's keypad on its black grained plate. Every key
+   sits in a well with rounded corners, darkest under the well's top edge. */
+.coleco-keypad {
+  --cv-u: var(--keyboard-scene-px);
+  position: relative;
+}
+.coleco-keypad::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #060606;
+  border-radius: calc(var(--cv-u) * 4);
+  background: linear-gradient(180deg, #333334 0%, #29292a 60%, #222223 100%);
+  box-shadow:
+    inset 0 calc(var(--cv-u) * 1) calc(var(--cv-u) * 1) rgba(255,255,255,0.12),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+.coleco-badge {
+  box-sizing: border-box;
+  padding: calc(var(--cv-u) * 2.6) calc(var(--cv-u) * 3);
+  border-radius: calc(var(--cv-u) * 2);
+  background: #242425;
+  box-shadow:
+    inset 0 calc(var(--cv-u) * 0.7) 0 #0d0d0d,
+    inset calc(var(--cv-u) * 0.5) 0 0 #101010,
+    0 calc(var(--cv-u) * 0.5) 0 rgba(255,255,255,0.14);
+}
+.coleco-badge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #323234;
+  filter: drop-shadow(calc(var(--cv-u) * 0.4) calc(var(--cv-u) * 0.5) 0 #080808);
+}
+.coleco-key {
+  z-index: 2;
+  border-radius: calc(var(--cv-u) * 4.5);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  box-shadow:
+    0 0 0 calc(var(--cv-u) * 2) #101011,
+    0 calc(var(--cv-u) * -1) 0 calc(var(--cv-u) * 2) #0a0a0a,
+    0 calc(var(--cv-u) * 0.7) 0 calc(var(--cv-u) * 2) rgba(255,255,255,0.1);
+}
+.coleco-key svg { display: block; width: 100%; height: 100%; }
+.coleco-key--white { background: linear-gradient(180deg, #dcdddf, #cfd0d2); fill: #1a1a1b; }
+.coleco-key--black { background: linear-gradient(180deg, #252526, #1c1c1d); fill: #ececed; }
+.coleco-key:hover { filter: brightness(1.08); }
+.coleco-key--black:hover { filter: brightness(1.3); }
+.coleco-key.pressed { filter: brightness(0.86); }
+.coleco-key--black.pressed { filter: brightness(1.6); }
+
 /* Atari 800: the XL's caps, a shade blacker, in the beige case itself. */
 .atarixl-keyboard--800 {
   --case-lip-lit: rgba(255,255,255,0.6);

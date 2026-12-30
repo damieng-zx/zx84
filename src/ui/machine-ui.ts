@@ -202,6 +202,10 @@ const CONTRIBUTIONS = {
     LibraryBrowser: lazy(() =>
       import('@/machines/zx8x/ui/LibraryBrowser.tsx').then(m => ({ default: m.Zx8xLibraryBrowser }))),
   },
+  colecovision: {
+    Keyboard: lazy(() =>
+      import('@/machines/colecovision/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   vectrex: {
     LibraryBrowser: lazy(() =>
       import('@/machines/vectrex/ui/LibraryBrowser.tsx').then(m => ({ default: m.VectrexLibraryBrowser }))),

@@ -4,7 +4,7 @@ import { variantForModel, variantLabel } from '../../src/machines/spectrum/perip
 import { isPlusDCapable, isBetaDiskCapable, isUspeechCapable } from '../../src/models.ts';
 import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { state, initMachine } from '../state.ts';
-import { activeCbm64, activeCbmDriveHost, activeElectron, activeMsx, activeMtx, activeSpectrum } from '../concrete.ts';
+import { activeCbm64, activeCbmDriveHost, activeColecovision, activeElectron, activeMsx, activeMtx, activeSpectrum } from '../concrete.ts';
 import { text } from '../format.ts';
 import { CBM_DRIVE_MODELS, CBM_DRIVE_ROM_SOURCES } from '../../src/machines/shared/cbm/drive/drive-unit.ts';
 import { fetchRomSource, fetchMFRom, fetchVTXRom, fetchPlusDRom, fetchPlusDSystemFile, fetchBetaDiskRom, fetchMsxDiskRom, fetchUspeechRom, fetchSp0256Rom } from '../rom-fetch.ts';
@@ -430,6 +430,24 @@ export function register(server: McpServer): void {
         `512 KiB RAM expansion ${action === 'on' ? 'enabled' : 'disabled'}; ` +
         `${mtx.memory.ramSizeBytes / 1024} KiB total. Machine reset.`,
       );
+    },
+  );
+
+  server.registerTool(
+    'coleco24kram',
+    {
+      description: 'Fit, remove, or inspect the ColecoVision 24K RAM expansion at 0x2000-0x7FFF (the Dragon\'s Lair prototype and early Donkey Kong Arcade builds need it).',
+      inputSchema: {
+        action: z.enum(['on', 'off', 'status']).describe('Action to perform'),
+      },
+    },
+    async ({ action }) => {
+      const cv = activeColecovision();
+      if (!cv) return text('The 24K RAM expansion is for the ColecoVision.');
+      const was = cv.memory.expansionFitted;
+      if (action !== 'status') cv.setRamExpansion(action === 'on');
+      const now = cv.memory.expansionFitted;
+      return text(`24K RAM expansion: ${now ? 'ON' : 'OFF'}${now === was ? '' : '. Machine reset.'}`);
     },
   );
 

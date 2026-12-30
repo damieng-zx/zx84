@@ -23,6 +23,7 @@ export const CREDITS_HEADING: Readonly<Record<MachineKind, string>> = {
   c128: 'Commodore',
   c64: 'Commodore',
   coco: 'Color Computer and Dragon',
+  colecovision: 'ColecoVision',
   cpc: 'Amstrad',
   dragon: 'Color Computer and Dragon',
   einstein: 'Tatung Einstein',
