@@ -14,7 +14,7 @@
 
 import type { ChannelNotes } from '@/cores/channel-notes.ts';
 import { VIA_SR_DISABLED, VIA_SR_OUT_FREE_T2, type M6522 } from '@/cores/m6522.ts';
-import { VideoChipSound } from '@/machines/shared/cbm/video-chip-sound.ts';
+import { VideoChipSound } from '@/machines/shared/video-chip-sound.ts';
 import { PET_CLOCK } from './constants.ts';
 
 export class PetSound extends VideoChipSound {

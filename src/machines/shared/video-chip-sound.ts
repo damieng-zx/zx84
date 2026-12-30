@@ -1,9 +1,9 @@
 /**
- * What the sound half of a Commodore video chip has in common, the VIC's in the
- * VIC-20 and the TED's in the Plus/4: a register file read live, a clock the
- * machine runs lazily to its own cycle, and the queue of output samples the
- * mixer takes one at a time. The voices are each chip's own: its `advanceTo`
- * steps them and hands every cycle's level to `addLevel`.
+ * What the sound half of a video chip has in common, the VIC's in the VIC-20,
+ * the TED's in the Plus/4 and the TIA's in the Atari 2600: a register file read
+ * live, a clock the machine runs lazily to its own cycle, and the queue of output
+ * samples the mixer takes one at a time. The voices are each chip's own: its
+ * `advanceTo` steps them and hands every cycle's level to `addLevel`.
  */
 
 import type { ChannelNotes } from '@/cores/channel-notes.ts';
@@ -18,6 +18,7 @@ export abstract class VideoChipSound {
   audible = true;
   readonly channels: ChannelQueue;
 
+  private sampleRate = 44100;
   private cyclesPerSample: number;
   private sampleLeft: number;
   private sum = 0;
@@ -29,9 +30,9 @@ export abstract class VideoChipSound {
   private readonly lastOut = { left: 0, right: 0 };
 
   /** `regs` is the video chip's register file, read live. */
-  constructor(protected readonly regs: Uint8Array, protected readonly clockHz: number, voices: string[]) {
+  constructor(protected readonly regs: Uint8Array, protected clockHz: number, voices: string[]) {
     this.channels = new ChannelQueue(voices, SAMPLE_BUFFER, (out, at) => this.readNotes(out, at));
-    this.cyclesPerSample = clockHz / 44100;
+    this.cyclesPerSample = clockHz / this.sampleRate;
     this.sampleLeft = this.cyclesPerSample;
   }
 
@@ -42,8 +43,15 @@ export abstract class VideoChipSound {
 
   setSampleRate(rate: number): void {
     if (!Number.isFinite(rate) || rate <= 0) return;
+    this.sampleRate = rate;
     this.cyclesPerSample = this.clockHz / rate;
     this.flush();
+  }
+
+  /** Run from another crystal from here on (the machine's TV standard changed). */
+  setClock(clockHz: number): void {
+    this.clockHz = clockHz;
+    this.setSampleRate(this.sampleRate);
   }
 
   /** Bring the chip's clock to `t` without stepping it (after a reset or a
@@ -53,11 +61,16 @@ export abstract class VideoChipSound {
     this.flush();
   }
 
-  /** One cycle's output level, 0..1: a sample is the mean of its cycles. */
-  protected addLevel(level: number): void {
-    this.sum += level;
-    this.sumCount++;
-    if (--this.sampleLeft <= 0) {
+  /** Cycles left in the sample being made, 1 or more. */
+  protected get sampleCycles(): number { return Math.max(1, Math.ceil(this.sampleLeft)); }
+
+  /** The output level, 0..1, of the next `cycles` cycles, which must be no more
+   *  than `sampleCycles`: a sample is the mean of its cycles. */
+  protected addLevel(level: number, cycles = 1): void {
+    this.sum += level * cycles;
+    this.sumCount += cycles;
+    this.sampleLeft -= cycles;
+    if (this.sampleLeft <= 0) {
       this.sampleLeft += this.cyclesPerSample;
       this.emit(this.sum / this.sumCount);
       this.sum = 0;

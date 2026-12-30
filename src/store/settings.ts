@@ -196,6 +196,12 @@ export const SETTINGS = {
   'atari-vbxe': { def: 'none', pane: 'peripherals', kind: 'string' },
   'atari-firmware': { def: 'altirra', pane: 'hardware', kind: 'string' },
   'atari5200-firmware': { def: 'atari', pane: 'hardware', kind: 'string' },
+  'atari2600-tv': { def: 'auto', pane: 'hardware', kind: 'string' },
+  'atari2600-controllers': { def: 'joysticks', pane: 'hardware', kind: 'string' },
+  'atari2600-boards': { def: '', pane: 'hardware', kind: 'string' },
+  'atari2600-bw': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'atari2600-left-a': { def: 'off', pane: 'hardware', kind: 'bool' },
+  'atari2600-right-a': { def: 'off', pane: 'hardware', kind: 'bool' },
   'cpc-parados': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'cpc-crtc-type': { def: '0', pane: 'hardware', kind: 'string' },
   'cpc-ram-expansion': { def: 'none', pane: 'peripherals', kind: 'string' },
@@ -402,6 +408,15 @@ export const [atariColorMap, setAtariColorMap] = setting('atari-color-map', save
  *  'altirra' (see machines/atari/models.ts). */
 export const [atariFirmware, setAtariFirmware] = setting('atari-firmware', savedText('atari-firmware'));
 export const [atari5200Firmware, setAtari5200Firmware] = setting('atari5200-firmware', savedText('atari5200-firmware'));
+/** The Atari 2600's TV standard ('auto' is the program's), what is in its two
+ *  ports, the cartridge boards chosen by hand (machines/atari2600/detect.ts),
+ *  and the console's three levers. */
+export const [atari2600Tv, setAtari2600Tv] = setting('atari2600-tv', savedText('atari2600-tv'));
+export const [atari2600Controllers, setAtari2600Controllers] = setting('atari2600-controllers', savedText('atari2600-controllers'));
+export const [atari2600Boards, setAtari2600Boards] = setting('atari2600-boards', savedText('atari2600-boards'));
+export const [atari2600Bw, setAtari2600Bw] = setting('atari2600-bw', savedFlag('atari2600-bw'));
+export const [atari2600LeftA, setAtari2600LeftA] = setting('atari2600-left-a', savedFlag('atari2600-left-a'));
+export const [atari2600RightA, setAtari2600RightA] = setting('atari2600-right-a', savedFlag('atari2600-right-a'));
 /** SAM Coupé internal RAM. */
 export const [samRam, setSamRam] = setting('sam-ram', savedText('sam-ram') as '256k' | '512k');
 export const [samOneMeg, setSamOneMeg] = setting('sam-one-meg', savedFlag('sam-one-meg'));

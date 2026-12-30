@@ -83,6 +83,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   atari130xe: 'Atari 130XE',
   atari800xe: 'Atari 800XE',
   atari5200: 'Atari 5200',
+  atari2600: 'Atari 2600',
   c64: 'Commodore 64',
   vic20: 'Commodore VIC-20',
   c128: 'Commodore 128',
@@ -276,15 +277,17 @@ export const MODEL_MENU: MenuItem[] = [
     value: 'atari',
     label: 'Atari',
     children: [
+      // By the year each went on sale: 1977, 1979, 1982, 1983, 1985, 1987.
+      modelEntry('atari2600'),
       modelEntry('atari400'),
       modelEntry('atari800'),
+      modelEntry('atari5200'),
+      modelEntry('atari1200xl'),
       modelEntry('atari600xl'),
       modelEntry('atari800xl'),
-      modelEntry('atari1200xl'),
       modelEntry('atari65xe'),
       modelEntry('atari130xe'),
       modelEntry('atari800xe'),
-      modelEntry('atari5200'),
     ],
   },
   {

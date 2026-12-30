@@ -121,6 +121,12 @@ const CONTRIBUTIONS = {
     Keyboard: lazy(() =>
       import('@/machines/atari/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
   },
+  atari2600: {
+    HardwareSection: lazy(() =>
+      import('@/machines/atari2600/ui/hardware-section.tsx').then(m => ({ default: m.Atari2600HardwareSection }))),
+    Keyboard: lazy(() =>
+      import('@/machines/atari2600/ui/keyboard/SwitchPane.tsx').then(m => ({ default: m.SwitchPane }))),
+  },
   msx: {
     HardwareSection: lazy(() =>
       import('@/machines/msx/ui/hardware-section.tsx').then(m => ({ default: m.MsxHardwareSection }))),
