@@ -37,13 +37,13 @@ import { MemoryPane } from '@/ui/panes/MemoryPane.tsx';
 import { PeripheralsPane } from '@/ui/panes/PeripheralsPane.tsx';
 
 import { machineUi } from '@/ui/machine-ui.ts';
-import { machineCaps, machineKind } from '@/state/machine-caps.ts';
-import { paneOrder, isPaneUserHidden, type PaneColumn } from '@/ui/panes.ts';
+import { machineKind } from '@/state/machine-caps.ts';
+import { isPaneUserHidden } from '@/ui/panes.ts';
+import { createPaneColumn } from '@/ui/pane-column.ts';
 import { needsGamepadPolling, scale } from '@/store/settings.ts';
 import { initAudio, init, syncFocusPause } from '@/shell/lifecycle.ts';
 import { loadFile } from '@/shell/media.ts';
 import { loadStartupMedia } from '@/shell/url-media.ts';
-import { transcribeMode } from '@/state/activity-state.ts';
 import { configuringPlayer } from '@/ui/panes/JoystickPane.tsx';
 import { InputController } from '@/input-controller.ts';
 
@@ -75,21 +75,9 @@ const PANE_COMPONENTS: Record<string, () => JSX.Element> = {
   'memory-panel': MemoryPane,
 };
 
-function renderPanes(side: PaneColumn) {
-  return () => {
-    const order = paneOrder();
-    const hidden = machineCaps().hiddenPanes;
-    const textMode = transcribeMode() !== 'off';
-    return order
-      .filter(p => p.sidebar === side)
-      .filter(p => !isPaneUserHidden(p.id))
-      .filter(p => !hidden.includes(p.id))
-      .filter(p => p.id !== 'text-panel' || textMode)
-      .map(p => {
-        const Component = PANE_COMPONENTS[p.id];
-        return Component ? <Component /> : null;
-      });
-  };
+function renderPane(id: string): JSX.Element {
+  const Component = PANE_COMPONENTS[id];
+  return Component ? <Component /> : null;
 }
 
 // ── Input Controller ────────────────────────────────────────────────────
@@ -97,9 +85,9 @@ function renderPanes(side: PaneColumn) {
 const inputController = new InputController();
 
 export function App() {
-  const leftPanes = renderPanes('left');
-  const rightPanes = renderPanes('right');
-  const centerPanes = renderPanes('center');
+  const leftPanes = createPaneColumn('left', renderPane);
+  const rightPanes = createPaneColumn('right', renderPane);
+  const centerPanes = createPaneColumn('center', renderPane);
   let centerPanesRef!: HTMLDivElement;
   const [isDragging, setIsDragging] = createSignal(false);
 
