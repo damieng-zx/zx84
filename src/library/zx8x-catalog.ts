@@ -1,5 +1,4 @@
-import { dbLoad, dbSave, getSaved, setSaved } from '@/store/persistence.ts';
-import { gunzip } from '@/utils/compress.ts';
+import { fetchPublishedCatalog, publishedCatalogUrl } from './published-catalog.ts';
 import { zx8xHardwareOverride, type Zx81HiResMode } from './zx8x-hardware.ts';
 
 export interface RawZx8xGame {
@@ -101,37 +100,6 @@ export function resolveZx8xGamesForModel(
     .map(raw => resolveZx8xGame(raw, catalog));
 }
 
-const BASE = 'https://zx84files.bitsparse.com/library';
-export const DEFAULT_ZX8X_CATALOG_URL = `${BASE}/zx8x-catalog.json.gz`;
-const VERSION_URL = `${BASE}/zx8x-catalog-version.json`;
-const CACHE_KEY = 'zx8x-game-catalog';
-const VERSION_KEY = 'zx8x-catalog-version';
+export const DEFAULT_ZX8X_CATALOG_URL = publishedCatalogUrl('zx8x');
 
-async function remoteVersion(): Promise<string> {
-  try {
-    const response = await fetch(`${VERSION_URL}?_=${Date.now()}`, { cache: 'no-store' });
-    if (!response.ok) return '';
-    return String(((await response.json()) as { version?: string }).version ?? '');
-  } catch { return ''; }
-}
-
-export async function fetchZx8xCatalog(): Promise<RawZx8xCatalog> {
-  const published = await remoteVersion();
-  const savedVersion = getSaved(VERSION_KEY, '');
-  let bytes = await dbLoad(CACHE_KEY);
-  const cached = !!bytes?.length;
-  if (!cached || (published && published !== savedVersion)) {
-    try {
-      const response = await fetch(published ? `${DEFAULT_ZX8X_CATALOG_URL}?v=${published}` : DEFAULT_ZX8X_CATALOG_URL, { cache: 'reload' });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      bytes = new Uint8Array(await response.arrayBuffer());
-      await dbSave(CACHE_KEY, bytes).catch(() => {});
-      if (published) setSaved(VERSION_KEY, published);
-    } catch (error) {
-      if (!cached) throw error;
-    }
-  }
-  if (!bytes?.length) throw new Error('No ZX80/ZX81 catalog data');
-  const decoded = bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(bytes) : bytes;
-  return JSON.parse(new TextDecoder().decode(decoded)) as RawZx8xCatalog;
-}
+export const fetchZx8xCatalog = (): Promise<RawZx8xCatalog> => fetchPublishedCatalog('zx8x');

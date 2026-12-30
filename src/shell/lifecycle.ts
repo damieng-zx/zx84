@@ -44,7 +44,7 @@ import {
 import {
   stashOutgoingTape, restoreTapeForMachine, restoreMedia, syncMediaFromMachine,
   applyBootDisk, resetBootDiskPhantom,
-  applyBootCartridge,
+  applyBootCartridge, syncDefaultCartridge,
   captureBuiltinDisks, restoreBuiltinDisks, restoredDiskHint,
 } from '@/shell/media.ts';
 import { applyDisplaySettings, buildSettingsView } from '@/shell/settings.ts';
@@ -241,7 +241,10 @@ export async function createMachine(): Promise<boolean> {
   // CPC Plus / GX4000: boot the cartridge slot — restore a persisted user
   // cartridge, or hidden-mount the default firmware cartridge. This is the
   // Plus's only boot path (no on-board system ROM), so it is awaited.
-  await applyBootCartridge();
+  // A machine that starts without one is not held up by the download.
+  syncDefaultCartridge();
+  if (!built.services.roms.bootCartridge) await applyBootCartridge();
+  else void applyBootCartridge();
   if (!isCurrent()) return false;
 
   // Refresh the ROM pane (system ROM label/size; a fresh machine has no cart).
@@ -466,10 +469,10 @@ async function selectModel(model: MachineModel): Promise<boolean> {
   let entry = await restoreROM(key);
   if (!entry) entry = await fetchDefaultROM(romModel, key, locale, firmware);
   if (stale()) return false;
-  const data = entry ? await assembleSystemRom(entry.data, romModel, key) : null;
+  const data = await assembleSystemRom(entry?.data ?? null, romModel, key);
   if (stale()) return false;
   setRomData(data);
-  setRomStatus(entry ? '' : romMissing(key));
+  setRomStatus(data ? '' : romMissing(key));
   if (stale()) return false;
 
   // Capture just before rebuilding to include writes made while loading
@@ -541,9 +544,9 @@ export async function init(): Promise<void> {
   if (!entry) entry = await fetchDefaultROM(romModel, key, locale, firmware);
 
   if (generation !== modelSwitchGeneration || currentModel() !== model) return;
-  if (entry) {
-    const data = await assembleSystemRom(entry.data, romModel, key);
-    if (generation !== modelSwitchGeneration || currentModel() !== model) return;
+  const data = await assembleSystemRom(entry?.data ?? null, romModel, key);
+  if (generation !== modelSwitchGeneration || currentModel() !== model) return;
+  if (data) {
     setRomData(data);
     setRomStatus('');
     const resumed = await createMachine();

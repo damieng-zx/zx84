@@ -60,6 +60,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'commodore-pet', model: 'pet8032', label: 'Commodore PET 8032' },
   { sheet: 'trs-80', model: 'trs80m1', label: 'TRS-80 Model I' },
   { sheet: 'coco', model: 'coco2', label: 'Tandy Color Computer 2' },
+  { sheet: 'ti-99-4a', model: 'ti99-4a', label: 'TI-99/4A' },
   { sheet: 'commodore-plus-4', model: 'plus4', label: 'Commodore Plus/4' },
   { sheet: 'oric-atmos', model: 'atmos', label: 'Oric Atmos' },
 ];

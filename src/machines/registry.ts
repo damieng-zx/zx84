@@ -58,6 +58,7 @@ import { dragonEntry } from '@/machines/dragon/descriptor.ts';
 import { cocoEntry } from '@/machines/coco/descriptor.ts';
 import { nc100Entry } from '@/machines/nc100/descriptor.ts';
 import { petEntry } from '@/machines/pet/descriptor.ts';
+import { ti99Entry } from '@/machines/ti99/descriptor.ts';
 
 /**
  * The catalog in literal form. `as const satisfies` keeps each entry's own type
@@ -67,6 +68,8 @@ import { petEntry } from '@/machines/pet/descriptor.ts';
 const entries = [
   // Check exact Dragon ROM checksums before the size-based ROM detectors.
   dragonEntry,
+  // Known by its contents, where others take any 32K image.
+  ti99Entry,
   spectrumEntry,
   cpcEntry,
   einsteinEntry,

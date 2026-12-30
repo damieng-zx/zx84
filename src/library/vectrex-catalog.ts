@@ -13,10 +13,9 @@
  * library browser uses.
  */
 
-import { dbLoad, dbSave, getSaved, setSaved } from '@/store/persistence.ts';
-import { gunzip } from '@/utils/compress.ts';
 import { crc32 } from '@/utils/crc32.ts';
-import { hasDumpFlag, parseTosecName, type TosecName } from './tosec-name.ts';
+import { fetchPublishedCatalog, LIBRARY_BASE } from './published-catalog.ts';
+import { describeDumpFlags, dumpRank, hasDumpFlag, parseTosecName, type TosecName } from './tosec-name.ts';
 
 // ── Catalogue format (compact, as shipped) ─────────────────────────────────
 
@@ -94,25 +93,6 @@ function hardwareTag(info: string): string | null {
   if (s.includes('spinner')) return 'spinner';
   if (s.includes('3d imager') || s.includes('3-d imager')) return '3d-imager';
   return null;
-}
-
-/** Lower is better: the clean dump first, then verified, alternates, and the
- *  rest, with bad dumps last. */
-function dumpRank(n: TosecName): number {
-  if (hasDumpFlag(n, 'b')) return 100;
-  let rank = 0;
-  for (const f of n.flags) {
-    switch (f.code) {
-      case '!': rank -= 1; break;
-      case 'a': rank += 2 + (f.n ?? 1) * 0.01; break;
-      case 'o': rank += 5; break;
-      case 'f': rank += 6; break;
-      case 'h': rank += 10; break;
-      case 't': rank += 12; break;
-      default: rank += 8; break;
-    }
-  }
-  return rank;
 }
 
 /** The square-bracket text of a name, flags then more info. */
@@ -298,62 +278,18 @@ export function vectrexCartFileName(game: VectrexGame, file: VectrexGameFile): s
   return `${name.replace(/[\\/:*?"<>|]/g, '-')}.bin`;
 }
 
-/** TOSEC dump flags, spelt out for the dump picker. */
-const DUMP_FLAGS: Record<string, string> = {
-  a: 'alternate', b: 'bad dump', f: 'fixed', h: 'hack', o: 'overdump', p: 'pirate', t: 'trained', '!': 'verified',
-};
-
 /** A dump's TOSEC brackets in words: "[h Fred Taft][a2]" → "hack (Fred Taft),
  *  alternate". Brackets that are not dump flags ("[64k]") stay as written. */
 export function describeVectrexDump(file: VectrexGameFile): string {
   if (!file.label) return file.bad ? 'Bad dump' : 'Clean dump';
-  return [...file.label.matchAll(/\[([^\]]*)\]/g)].map(([, body]) => {
-    const flag = DUMP_FLAGS[body[0]];
-    if (!flag || !/^.\d*(\s|$)/.test(body)) return body;
-    const note = body.replace(/^.\d*\s*/, '');
-    return note ? `${flag} (${note})` : flag;
-  }).join(', ');
+  return describeDumpFlags(file.label);
 }
-
-const BASE = 'https://zx84files.bitsparse.com/library';
 
 /** Where a dump is hosted. Only R2: the ZX file proxy fetches from Spectrum
  *  Computing, which has no Vectrex images. */
 export function vectrexFileUrl(file: VectrexGameFile): string {
-  return BASE + file.link;
-}
-
-export const DEFAULT_VECTREX_CATALOG_URL = `${BASE}/vectrex-catalog.json.gz`;
-const VERSION_URL = `${BASE}/vectrex-catalog-version.json`;
-const CACHE_KEY = 'vectrex-game-catalog';
-const VERSION_KEY = 'vectrex-catalog-version';
-
-async function remoteVersion(): Promise<string> {
-  try {
-    const response = await fetch(`${VERSION_URL}?_=${Date.now()}`, { cache: 'no-store' });
-    if (!response.ok) return '';
-    return String(((await response.json()) as { version?: string }).version ?? '');
-  } catch { return ''; }
+  return LIBRARY_BASE + file.link;
 }
 
 /** The catalogue, from the IndexedDB cache when its version is current. */
-export async function fetchVectrexCatalog(): Promise<RawVectrexCatalog> {
-  const published = await remoteVersion();
-  const savedVersion = getSaved(VERSION_KEY, '');
-  let bytes = await dbLoad(CACHE_KEY);
-  const cached = !!bytes?.length;
-  if (!cached || (published && published !== savedVersion)) {
-    try {
-      const response = await fetch(published ? `${DEFAULT_VECTREX_CATALOG_URL}?v=${published}` : DEFAULT_VECTREX_CATALOG_URL, { cache: 'reload' });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      bytes = new Uint8Array(await response.arrayBuffer());
-      await dbSave(CACHE_KEY, bytes).catch(() => {});
-      if (published) setSaved(VERSION_KEY, published);
-    } catch (error) {
-      if (!cached) throw error;
-    }
-  }
-  if (!bytes?.length) throw new Error('No Vectrex catalog data');
-  const decoded = bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(bytes) : bytes;
-  return JSON.parse(new TextDecoder().decode(decoded)) as RawVectrexCatalog;
-}
+export const fetchVectrexCatalog = (): Promise<RawVectrexCatalog> => fetchPublishedCatalog('vectrex');

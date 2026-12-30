@@ -108,6 +108,11 @@ const _cartridgeName = createSignal('');
 export const cartridgeName = _cartridgeName[0];
 export const setCartridgeName = _cartridgeName[1];
 
+// Name of the machine's own default cartridge while it is in the slot.
+const _defaultCartridgeName = createSignal('');
+export const defaultCartridgeName = _defaultCartridgeName[0];
+export const setDefaultCartridgeName = _defaultCartridgeName[1];
+
 // Auxiliary/sideways ROM sockets (the BBC's sixteen banks), for the ROM pane.
 // Populated from machine.services.roms.sidewaysSlots + the stored overrides.
 const _sidewaysRomSlots = createSignal<readonly SidewaysRomSlot[]>([]);

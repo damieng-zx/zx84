@@ -72,6 +72,9 @@ function cellColour(vram: Uint8Array, regs: Uint8Array, mode: VdpMode, name: num
 export class MsxScreenText {
   /** True while the TEXT overlay is showing (gates the per-frame OCR work). */
   active = false;
+  /** What a machine adds to a character's ASCII code to make its code on the
+   *  screen: 0, except under the TI-99/4A's BASIC. */
+  codeOffset = 0;
   activate(): void { this.active = true; }
   deactivate(): void { this.active = false; }
 
@@ -86,7 +89,7 @@ export class MsxScreenText {
     for (let row = 0; row < ROWS; row++) {
       let line = '';
       for (let col = 0; col < g.cols; col++) {
-        line += msxChar(vram[(base + row * g.cols + col) & 0x3FFF]);
+        line += msxChar(vram[(base + row * g.cols + col) & 0x3FFF] - this.codeOffset);
       }
       lines.push(line.replace(/\s+$/, ''));
     }
@@ -112,7 +115,7 @@ export class MsxScreenText {
         const name = vram[(base + row * g.cols + col) & 0x3FFF];
         const { fg, bg } = cellColour(vram, regs, mode, name);
         paper[idx] = bg;
-        const ch = msxChar(name);
+        const ch = msxChar(name - this.codeOffset);
         text += ch;
         const matched = ch !== ' ';
         mask[idx] = matched;

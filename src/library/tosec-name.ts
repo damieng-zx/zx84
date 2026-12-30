@@ -152,3 +152,38 @@ export function parseTosecName(fileName: string): TosecName | null {
 export function hasDumpFlag(name: TosecName, code: TosecDumpCode): boolean {
   return name.flags.some(f => f.code === code);
 }
+
+/** Lower is better: the clean dump first, then verified, alternates, and the
+ *  rest, with bad dumps last. */
+export function dumpRank(n: TosecName): number {
+  if (hasDumpFlag(n, 'b')) return 100;
+  let rank = 0;
+  for (const f of n.flags) {
+    switch (f.code) {
+      case '!': rank -= 1; break;
+      case 'a': rank += 2 + (f.n ?? 1) * 0.01; break;
+      case 'o': rank += 5; break;
+      case 'f': rank += 6; break;
+      case 'h': rank += 10; break;
+      case 't': rank += 12; break;
+      default: rank += 8; break;
+    }
+  }
+  return rank;
+}
+
+/** TOSEC dump flags, spelt out for the dump picker. */
+const DUMP_FLAGS: Record<string, string> = {
+  a: 'alternate', b: 'bad dump', f: 'fixed', h: 'hack', o: 'overdump', p: 'pirate', t: 'trained', '!': 'verified',
+};
+
+/** Square brackets in words: "[h Fred Taft][a2]" → "hack (Fred Taft),
+ *  alternate". Those that are not dump flags ("[64k]") stay as written. */
+export function describeDumpFlags(label: string): string {
+  return [...label.matchAll(/\[([^\]]*)\]/g)].map(([, body]) => {
+    const flag = DUMP_FLAGS[body[0]];
+    if (!flag || !/^.\d*(\s|$)/.test(body)) return body;
+    const note = body.replace(/^.\d*\s*/, '');
+    return note ? `${flag} (${note})` : flag;
+  }).join(', ');
+}

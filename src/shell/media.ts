@@ -30,7 +30,7 @@ import {
 } from '@/state/tape-state.ts';
 import {
   currentModel, emulationPaused,
-  setTurboMode, setCartridgeName as setCartridgeNameSig,
+  setTurboMode, setCartridgeName as setCartridgeNameSig, setDefaultCartridgeName,
 } from '@/state/machine-state.ts';
 import {
   currentDiskName, currentDiskNameB, currentDiskNameC, currentDiskNameD,
@@ -43,6 +43,7 @@ import { setViewedPicture } from '@/state/display-state.ts';
 import { machine, romData, setStatus, romManager, selectedFirmware } from '@/shell/context.ts';
 import { autoBootLoad, switchModel, unpause } from '@/shell/lifecycle.ts';
 import { downloadFile } from '@/shell/download.ts';
+import { applyDisplaySettings } from '@/shell/settings.ts';
 import { reflectPeripheralMount, restorePeripheralDrives } from '@/shell/peripheral-drives.ts';
 
 // The Spectrum's add-on drives (+D, Beta Disk, microdrives) live in their own module.
@@ -96,6 +97,7 @@ export function ejectCartridge(): void {
   if (!m || !slot) return;
   slot.eject();   // power-cycles the machine (stop → eject → reset)
   setCartridgeNameSig('');
+  syncDefaultCartridge();
   setStatus('Cartridge ejected');
   if (m.descriptor.ui.bootCartridge) {
     // Drop the persisted cartridge. A machine with no on-board ROM falls back to
@@ -103,7 +105,10 @@ export function ejectCartridge(): void {
     // blank slot; one that has none (the C64) just restarts without a cartridge.
     clearCartridge(m.kind);
     if (entryForModel(m.model).bootCartridgeSource?.(m.model, m.descriptor.locale)) void applyBootCartridge();
-    else if (romData) m.start();
+    else {
+      if (romData) m.start();
+      if (m.services.roms.bootCartridge) void applyBootCartridge();
+    }
   } else if (romData) {
     m.start();
   }
@@ -274,7 +279,11 @@ async function reflectMount(
     u.setName(filename);
     showSide(m, u);
     const hint = m.descriptor.ui.builtinDriveHints?.[unit];
-    if (unit === 0 && options.autoBoot && result.bootOnOpen && m.armBootTrap) {
+    const boots = unit === 0 && options.autoBoot && result.bootOnOpen && m.armBootTrap !== undefined;
+    // A default cartridge still on its way is what the disk boots from.
+    const canBoot = boots && (!m.services.roms.bootCartridge || await applyBootCartridge());
+    if (machine !== m) return;
+    if (canBoot) {
       // Reset clears the last-file entry, so boot before persisting this disk.
       autoBootLoad('disk');
       message = `Booting ${filename}…`;
@@ -290,10 +299,12 @@ async function reflectMount(
   } else if (target === 'cas') {
     reflectInstantCassette(data, filename);
   } else if (target === 'cartridge') {
-    setCartridgeNameSig(filename);
+    const held = result.cartridge ?? { data, name: filename };
+    setCartridgeNameSig(held.name);
+    syncDefaultCartridge();
     // A real user cartridge supersedes any hidden default-firmware cartridge and
     // is persisted across reloads (machines that declare bootCartridge only).
-    if (m.descriptor.ui.bootCartridge) persistCartridge(m.kind, data, filename);
+    if (m.descriptor.ui.bootCartridge) persistCartridge(m.kind, held.data, held.name);
     if (romData) { void m.start(); unpause(); }
   } else if (target === 'snapshot') {
     if (result.mediaChanged) syncMediaFromMachine(m);
@@ -320,6 +331,7 @@ async function reflectMount(
 export function syncMediaFromMachine(m: Machine, persist = true): void {
   if (m.services.roms.cartridge) {
     setCartridgeNameSig(m.services.roms.cartridge.name);
+    syncDefaultCartridge();
     // A snapshot with an empty slot must not bring a stale cartridge back on reload.
     if (persist && m.descriptor.ui.bootCartridge && !m.services.roms.cartridge.name) clearCartridge(m.kind);
   }
@@ -754,11 +766,11 @@ export function removeBuiltinDrive(unit: number): void {
   const m = machine;
   const disks = m?.services.disks;
   if (!m || !disks?.removeDrive) return;
-  const label = disks.drives[unit]?.label ?? '';
+  const label = driveName(unit).replace(/^drive/, 'Drive');
   if (!disks.removeDrive(unit)) return;
   saveDriveModels(m);
   refreshBuiltinDrives(m);
-  setStatus(`Drive ${label} removed`);
+  setStatus(`${label} removed`);
 }
 
 /** Set one drive's model; its disk stays in it. */
@@ -776,6 +788,20 @@ export async function setBuiltinDriveModel(unit: number, model: string): Promise
   await rebuilt;
 }
 
+/** What a drive is called in a sentence: "drive A", "drive 8", "DSK1". The machine
+ *  names its own drives. */
+function driveName(unit: number): string {
+  const id = DISK_UNITS[unit]?.id ?? '';
+  const label = machine?.services.disks?.drives.find(d => d.id === id)?.label
+    ?? machine?.descriptor.ui.builtinDriveLabels?.[unit] ?? `${id.toUpperCase()}:`;
+  const name = label.replace(/^drive /i, '').replace(/:$/, '');
+  return /^(?:[A-Z]|:?\d+)$/.test(name) ? `drive ${name}` : name;
+}
+
+/** The same at the start of a message. A lettered drive's disk has its letter. */
+const diskIn = (unit: number): string =>
+  driveName(unit).replace(/^drive (?=[A-Z]$)/, 'Disk ').replace(/^drive/, 'Drive');
+
 export function ejectDisk(unit: number = 0): void {
   const disks = machine?.services.disks;
   const u = DISK_UNITS[unit];
@@ -786,7 +812,7 @@ export function ejectDisk(unit: number = 0): void {
   u.setName('');
   u.setSide?.(0);
   if (unit === 0) setDiskInfoHtml('');
-  setStatus(`Disk ${u.id.toUpperCase()}: ejected`);
+  setStatus(`${diskIn(unit)}: ejected`);
   // Ejecting a real disk from drive 0 may re-expose the hidden boot disk.
   if (unit === 0 && machine.descriptor.ui.bootDisk) {
     bootDiskPhantom = false;
@@ -894,13 +920,32 @@ export async function applyBootDisk(): Promise<void> {
  * the ROM pane shows the slot as unoccupied (a real cartridge is the only thing
  * with a name). A user cartridge later supersedes it (see reflectMount);
  * ejecting re-exposes it. Machine-agnostic — the image source comes from the
- * machine entry's `bootCartridgeSource` hook.
+ * machine entry's `bootCartridgeSource` hook, or from `RomService.bootCartridge`
+ * for a machine whose user can turn it off.
+ *
+ * True when the slot has a cartridge in it. Calls made while one is being fetched
+ * share it.
  */
-export async function applyBootCartridge(): Promise<void> {
+export function applyBootCartridge(): Promise<boolean> {
   const m = machine;
-  if (!m || !m.descriptor.ui.bootCartridge) return;
+  if (!m || !m.descriptor.ui.bootCartridge) return Promise.resolve(false);
+  if (bootCartridgeJob?.machine === m) return bootCartridgeJob.done;
+  const job = { machine: m, done: fitBootCartridge(m) };
+  bootCartridgeJob = job;
+  return job.done.finally(() => { if (bootCartridgeJob === job) bootCartridgeJob = null; });
+}
+
+let bootCartridgeJob: { readonly machine: Machine; readonly done: Promise<boolean> } | null = null;
+
+/** Show in the ROM pane whether the machine's default cartridge is in. */
+export function syncDefaultCartridge(): void {
+  setDefaultCartridgeName(machine?.services.roms.cartridge?.defaultName ?? '');
+}
+
+async function fitBootCartridge(m: Machine): Promise<boolean> {
   const slot = m.services.roms.cartridge;
-  if (!slot || slot.name !== '') return;   // no slot, or a real cartridge already in
+  if (!slot) return false;
+  if (slot.name !== '' || slot.defaultName) return true;   // a cartridge is already in
 
   // A user cartridge persisted from a previous session takes precedence.
   const saved = await restoreCartridge(m.kind);
@@ -909,17 +954,39 @@ export async function applyBootCartridge(): Promise<void> {
       slot.insert(saved.data, saved.name);
       setCartridgeNameSig(saved.name);
       setStatus(`Cartridge: ${saved.name}`);
-      return;
+      return true;
     } catch { /* corrupt persisted cart → fall through to the default firmware */ }
   }
 
   // Otherwise hidden-mount the machine's default firmware cartridge.
-  const source = entryForModel(m.model).bootCartridgeSource?.(m.model, m.descriptor.locale, selectedFirmware(m.model));
-  if (!source) return;
-  const data = await romManager.fetchBootCartridge(source);
-  if (data && machine === m && slot.name === '') {
-    slot.insert(data, '');   // empty name → shown as not mounted
+  const request = m.services.roms.bootCartridge;
+  const source = request?.source
+    ?? entryForModel(m.model).bootCartridgeSource?.(m.model, m.descriptor.locale, selectedFirmware(m.model));
+  if (!source) return false;
+  const data = request
+    ? await romManager.fetchBootCartridge(source, request.unpack, () => setStatus(`Fetching ${request.label}…`))
+    : await romManager.fetchBootCartridge(source);
+  if (machine !== m) return false;
+  if (slot.name !== '') return true;
+  // The user may have turned it off meanwhile.
+  if (request && !m.services.roms.bootCartridge) return false;
+  if (!data) {
+    if (request) setStatus(`${request.label} could not be downloaded`);
+    return false;
   }
+  slot.insert(data, '');   // empty name → the slot is still the user's to fill
+  syncDefaultCartridge();
+  return true;
+}
+
+/** Toggle the TI-99/4A's "Extended BASIC" hardware option and apply it at once:
+ *  the cartridge goes into an empty port, or comes out again. */
+export function setTi99ExtendedBasicEnabled(on: boolean): void {
+  if (settings.setFlagSetting('ti99-extended-basic', on)) applyDisplaySettings();
+  if (on) { void applyBootCartridge(); return; }
+  const slot = machine?.services.roms.cartridge;
+  if (slot?.defaultName) slot.eject();
+  syncDefaultCartridge();
 }
 
 /** Toggle the "Xtal DOS" hardware option and apply it immediately. */
@@ -949,7 +1016,7 @@ export function flipDisk(unit: number): void {
   const newSide = disks.flipSide(u.id);
   if (newSide === null) return;
   u.setSide?.(newSide);
-  setStatus(`Disk ${u.id.toUpperCase()}: flipped to Side ${newSide ? 'B' : 'A'}`);
+  setStatus(`${diskIn(unit)}: flipped to Side ${newSide ? 'B' : 'A'}`);
 }
 
 export function saveDisk(unit: number): void {
@@ -957,7 +1024,7 @@ export function saveDisk(unit: number): void {
   const u = DISK_UNITS[unit];
   if (!machine || !disks || !u) return;
   const saved = disks.save(u.id);
-  if (!saved) { setStatus(`No disk in drive ${u.id.toUpperCase()}:`); return; }
+  if (!saved) { setStatus(`No disk in ${driveName(unit)}`); return; }
   // Keep the pane's mounted name (the service falls back to a generic base).
   const name = u.name();
   const base = name.replace(/\.[^.]+$/, '');
@@ -982,7 +1049,7 @@ export function loadDiskToUnit(data: Uint8Array, filename: string, unit: number)
       if (unit === 0) persistLastFile(data, filename);
       persistDisk(unit, data, filename, machine.kind);
     }
-    setStatus(`Disk ${u.id.toUpperCase()}: loaded: ${filename}`);
+    setStatus(`${diskIn(unit)}: loaded: ${filename}`);
   } catch (e) {
     setStatus(`Disk error: ${(e as Error).message}`);
   } finally {

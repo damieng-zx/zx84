@@ -55,7 +55,8 @@ export const FLAG_REGS = 1;
 /**
  * Pack the CPU's registers into the four words a `pc` entry has room for.
  * 6502: A, X, Y, SP in the first word, P in the second. 6809: D (A high) and
- * X, then Y and U, then S with DP and CC above it. Z80: AF and BC, DE and HL,
+ * X, then Y and U, then S with DP and CC above it. TMS9900: WP and ST, then R0
+ * to R4 and R11 (its other registers are not captured). Z80: AF and BC, DE and HL,
  * IX and IY, then SP with I and IM above it (the shadow set is not captured).
  */
 export function packRegs(spec: Machine): [number, number, number, number] {
@@ -70,6 +71,14 @@ export function packRegs(spec: Machine): [number, number, number, number] {
       (g('Y') | (g('U') << 16)) | 0,
       (g('S') | (g('DP') << 16) | (g('CC') << 24)) | 0,
       0,
+    ];
+  }
+  if (dbg.cpuFamily === 'tms9900') {
+    return [
+      (g('WP') | (g('ST') << 16)) | 0,
+      (g('R0') | (g('R1') << 16)) | 0,
+      (g('R2') | (g('R3') << 16)) | 0,
+      (g('R4') | (g('R11') << 16)) | 0,
     ];
   }
   return [
@@ -89,6 +98,11 @@ function formatRegs(spec: Machine, e: BeamEntry): string {
     const d = e.regLo & 0xFFFF, x = (e.regLo >>> 16) & 0xFFFF, y = e.regHi & 0xFFFF, u = (e.regHi >>> 16) & 0xFFFF;
     const s = e.regX0 & 0xFFFF, dp = (e.regX0 >>> 16) & 0xFF, cc = (e.regX0 >>> 24) & 0xFF;
     return `[A=${h8(d >> 8)} B=${h8(d & 0xFF)} X=${h16(x)} Y=${h16(y)} U=${h16(u)} S=${h16(s)} DP=${h8(dp)} CC=${h8(cc)}]`;
+  }
+  if (spec.services.debug.cpuFamily === 'tms9900') {
+    const lo = (v: number): string => h16(v & 0xFFFF), hi = (v: number): string => h16((v >>> 16) & 0xFFFF);
+    return `[WP=${lo(e.regLo)} ST=${hi(e.regLo)} R0=${lo(e.regHi)} R1=${hi(e.regHi)} R2=${lo(e.regX0)} ` +
+      `R3=${hi(e.regX0)} R4=${lo(e.regX1)} R11=${hi(e.regX1)}]`;
   }
   const af = e.regLo & 0xFFFF, bc = (e.regLo >>> 16) & 0xFFFF, de = e.regHi & 0xFFFF, hl = (e.regHi >>> 16) & 0xFFFF;
   const ix = e.regX0 & 0xFFFF, iy = (e.regX0 >>> 16) & 0xFFFF;
@@ -149,6 +163,8 @@ export function beamHeader(spec: Machine, log: BeamLog, opts: { relDisplay: bool
       'their own cycle of the instruction; stack, vector and interrupt-entry accesses on its last.');
   } else if (spec.services.debug.cpuFamily === 'm6809') {
     lines.push('6809 accesses are stamped on their own bus cycle (the core counts each one as it makes it).');
+  } else if (spec.services.debug.cpuFamily === 'tms9900') {
+    lines.push('TMS9900 accesses are stamped on the clock they start on, before any wait states of their own.');
   } else {
     lines.push('Z80 accesses are stamped at about the start of their machine cycle (the core counts each one as it goes).');
   }

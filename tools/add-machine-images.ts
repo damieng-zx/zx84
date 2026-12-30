@@ -54,6 +54,7 @@ export const PAIRS: readonly ImagePair[] = [
   { sheet: 'commodore-pet', screen: 'The PET 8032 at its BASIC 4.0 banner, in 80 columns', keyboard: 'The PET 8032 business keyboard, with its number pad' },
   { sheet: 'trs-80', screen: 'The TRS-80 Model I asking MEMORY SIZE? at power-up', keyboard: 'The TRS-80 Model I keyboard' },
   { sheet: 'coco', screen: 'The Color Computer 2 at its Extended Color BASIC prompt', keyboard: 'The Color Computer 2 keyboard' },
+  { sheet: 'ti-99-4a', screen: 'The TI-99/4A at the title screen of its Libre99 firmware', keyboard: 'The TI-99/4A keyboard, with its strip of FCTN names' },
   { sheet: 'commodore-plus-4', screen: 'The Plus/4 at its BASIC 3.5 banner', keyboard: 'The Plus/4 keyboard, with its arrow-shaped cursor keys' },
   { sheet: 'oric-atmos', screen: 'The Oric Atmos at its Extended BASIC banner', keyboard: 'The Oric Atmos keyboard, with its red FUNCT key' },
 ];

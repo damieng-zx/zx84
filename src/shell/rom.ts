@@ -50,14 +50,23 @@ export async function fetchDefaultROM(model: MachineModel, key: string, locale?:
 
 /** Assemble the ROM installed on every boot path, including browser startup.
  *  Overrides are separate stored chips: never mutate the cached base image.
- *  Slot stride is model-specific (Spectrum 16K; MTX 8K). */
-export async function assembleSystemRom(data: Uint8Array, model: MachineModel, key: string): Promise<Uint8Array> {
+ *  Slot stride is model-specific (Spectrum 16K; MTX 8K).
+ *  `data` is null when there is no base image, as when it could not be
+ *  downloaded: a file in every slot is then a whole ROM, and fewer are none. */
+export async function assembleSystemRom(data: Uint8Array, model: MachineModel, key: string): Promise<Uint8Array>;
+export async function assembleSystemRom(data: Uint8Array | null, model: MachineModel, key: string): Promise<Uint8Array | null>;
+export async function assembleSystemRom(data: Uint8Array | null, model: MachineModel, key: string): Promise<Uint8Array | null> {
   const pageCount = romPageSlotCount(model);
   if (pageCount === 0) return data;
   const pages = await Promise.all(
     Array.from({ length: pageCount }, (_, page) => romManager.restoreROMPage(key, page as RomPage)),
   );
   if (!pages.some(p => p !== null)) return data;
+  if (!data) {
+    if (!pages.every(p => p !== null)) return null;
+    data = new Uint8Array(Math.max(...pages.map((p, page) =>
+      romSlotOffset(model, page) + Math.min(romSlotSize(model, page), p.data.length))));
+  }
   const result = new Uint8Array(data);
   pages.forEach((p, page) => {
     // The last slot can be shorter than the stride (the C64's 4K character
