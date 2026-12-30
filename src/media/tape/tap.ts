@@ -12,6 +12,9 @@
  */
 
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
+import { byteTStates, RunningSum, TAPE_REF_HZ, TapeTimeline } from './tape-time.ts';
+
+export { TAPE_REF_HZ };
 
 // ── TapeBlock discriminated union ─────────────────────────────────────────
 
@@ -102,13 +105,6 @@ const SYNC_2 = 735;
 const BIT_0 = 855;
 const BIT_1 = 1710;
 const PAUSE_DEFAULT_MS = 1000;
-
-/** TZX/CDT pulse timings are authored in T-states at a 3.5MHz reference clock,
- *  regardless of the target machine. A 4MHz machine (the Amstrad CPC) must scale
- *  every pulse length by cpuClock / 3.5MHz to recover the correct real duration.
- *  See `TapeDeck.pulseScale`. */
-export const TAPE_REF_HZ = 3_500_000;
-
 
 const enum TapePhase {
   IDLE,
@@ -241,6 +237,9 @@ export class TapeDeck {
   private directUsedBitsLast = 8;
   private directPauseMs = 0;
 
+  /** For `seconds`: where each block starts, and how far into the one playing. */
+  private readonly timeline = new TapeTimeline();
+  private readonly played = new RunningSum();
 
   // ── TAP parser ─────────────────────────────────────────────────────────
 
@@ -422,6 +421,65 @@ export class TapeDeck {
     this.position = 0;
     if (this.playing) {
       this.beginBlock(0);
+    }
+  }
+
+  /**
+   * Move the tape to the start of block `block`. A deck that is playing (its
+   * motor stopped or not) carries on from there the next time the tape moves,
+   * rather than with what was left of the block it was in.
+   */
+  seek(block: number): void {
+    this.position = Math.max(0, Math.min(block, this.blocks.length));
+    if (this.playing) {
+      this.phase = TapePhase.IDLE;
+      this.stopped = true;
+    }
+  }
+
+  /**
+   * Seconds of tape that have passed the head, from the start of the tape, at
+   * the speed it plays at. A block taken by a ROM trap counts in full, as the
+   * tape it stands for has gone by. Asked once a frame, not per instruction.
+   */
+  get seconds(): number {
+    const { timeline, blocks, playbackIdx: at } = this;
+    const block = blocks[at];
+    // Parked, or moved on by hand: the head is at the start of a block.
+    if (this.phase === TapePhase.IDLE || !block || (this.position !== at && this.position !== at + 1)) {
+      return timeline.startOf(blocks, this.position);
+    }
+    const start = timeline.startOf(blocks, at);
+    const end = timeline.startOf(blocks, at + 1);
+    if (this.phase === TapePhase.PAUSE) {
+      return Math.max(start, end - this.pauseRemaining / this.cpuClock);
+    }
+    return Math.min(end, start + this.blockTStates(block) / TAPE_REF_HZ + this.tInPulse / this.cpuClock);
+  }
+
+  /** Reference T-states of the current block played before the current pulse
+   *  or sample. */
+  private blockTStates(block: TapeBlock): number {
+    switch (block.kind) {
+      case 'data': {
+        if (this.phase === TapePhase.PILOT) return (block.pilotCount - this.pilotRemaining) * block.pilotPulse;
+        const pilot = block.pilotCount * block.pilotPulse;
+        if (this.phase === TapePhase.SYNC1) return pilot;
+        if (this.phase === TapePhase.SYNC2) return pilot + block.syncPulse1;
+        const lead = block.pilotCount > 0 ? pilot + block.syncPulse1 + block.syncPulse2 : 0;
+        const { bit0Pulse, bit1Pulse } = block;
+        const byte = this.rawData![this.byteIdx];
+        const bit = (byte >> this.bitIdx) & 1;
+        return lead
+          + this.played.upTo(this.rawData!, this.byteIdx, b => byteTStates(b, bit0Pulse, bit1Pulse))
+          + byteTStates(byte, bit0Pulse, bit1Pulse, 7 - this.bitIdx)
+          + this.pulseHalf * (bit ? bit1Pulse : bit0Pulse);
+      }
+      case 'tone': return (block.count - this.toneRemaining) * block.pulseLen;
+      case 'pulses':
+      case 'csw': return this.played.upTo(this.pulsesLengths, this.pulsesIdx);
+      case 'direct': return (this.directByteIdx * 8 + 7 - this.directBitIdx) * block.tStatesPerSample;
+      default: return 0;
     }
   }
 

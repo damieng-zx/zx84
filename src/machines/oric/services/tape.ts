@@ -48,6 +48,7 @@ export class OricTapeService implements TapeService {
   get position(): number { return this.m.tape.position; }
   get playing(): boolean { return this.m.tape.playing; }
   get paused(): boolean { return this.m.tape.paused; }
+  get seconds(): number { return this.m.tape.seconds; }
 
   /** What is on the mounted tape, for the mount message. */
   get files(): readonly OricTapFile[] { return this._files; }

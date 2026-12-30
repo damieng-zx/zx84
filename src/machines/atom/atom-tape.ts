@@ -49,6 +49,7 @@ export class AtomTape implements TapeService {
   get position(): number { return this.deck.position; }
   get playing(): boolean { return this.deck.playing && !this.deck.paused; }
   get paused(): boolean { return this.userPaused; }
+  get seconds(): number { return this.deck.seconds; }
   get finished(): boolean { return this.deck.finished; }
 
   /** Cassette input on PPI port C bit 5: the raw deck level while moving, and

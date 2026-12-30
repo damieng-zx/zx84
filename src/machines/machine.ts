@@ -986,6 +986,10 @@ export interface TapeService {
   readonly position: number;
   readonly playing: boolean;
   readonly paused: boolean;
+  /** Seconds of tape that have passed the head since the start of the tape, at
+   *  the speed it really plays at: what the tape counter is worked out from.
+   *  Moving the tape by any means (seeking, a ROM trap) moves this with it. */
+  readonly seconds: number;
   /** Parse + mount persisted tape bytes (positioned at start, paused, not
    *  playing) — the reload-restore path. False when the data isn't a tape
    *  this machine understands. Async: some formats (CSW) decompress. */

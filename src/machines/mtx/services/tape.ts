@@ -29,6 +29,7 @@ export class MtxTapeService implements TapeService {
   get position(): number { return this.machine.cassette.currentBlock(); }
   get playing(): boolean { return false; }
   get paused(): boolean { return true; }
+  get seconds(): number { return this.machine.cassette.seconds; }
 
   mount(data: Uint8Array, name: string): boolean {
     if (!parseMtxTapeHeader(data)) return false;
