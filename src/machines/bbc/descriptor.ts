@@ -28,16 +28,22 @@ const BBC_B_UI: MachineUiCapabilities = {
   beeper: false,
   psgControls: ['sn-stereo', 'filter'],
   soundChip: 'SN76489',
-  statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
+  statusLeds: ['kbd', 'mouse', 'load', 'dsk', 'chip', 'text'],
+  hiddenPanes: ACORN_UI.hiddenPanes.filter(pane => pane !== 'mouse-panel'),
+  mouseTypes: [{ id: 'amx', label: 'AMX' }],
   peripherals: BBC_ADD_ONS,
   // 'tape-tap' downloads whatever the OS has SAVEd to the cassette port (.uef).
   saveMenu: ['tape-tap', 'screenshot-png', 'ram-bin'],
 };
 
-/** The Model A leaves the analogue port unfitted, so it offers no joystick. */
+/** The Model A leaves the analogue and user ports unfitted, so it offers no joystick
+ *  and no mouse. */
 const BBC_A_UI: MachineUiCapabilities = {
   ...BBC_B_UI,
   joystick: false,
+  hiddenPanes: ACORN_UI.hiddenPanes,
+  mouseTypes: [],
+  statusLeds: ['kbd', 'load', 'dsk', 'chip', 'text'],
 };
 
 const BBC_PLUS_UI: MachineUiCapabilities = {
@@ -53,14 +59,16 @@ const BBC_MASTER_UI: MachineUiCapabilities = {
   peripherals: [],
 };
 
-/** The Compact has no cassette port, and one digital joystick. */
+/** The Compact has no cassette port, and one port for a digital joystick or a
+ *  mouse. */
 const BBC_COMPACT_UI: MachineUiCapabilities = {
   ...BBC_MASTER_UI,
   hiddenPanes: [...BBC_MASTER_UI.hiddenPanes, 'tape-panel'],
   tape: undefined,
   tapeExtensions: [],
-  statusLeds: ['kbd', 'dsk', 'chip', 'text'],
+  statusLeds: ['kbd', 'mouse', 'dsk', 'chip', 'text'],
   joystickPlayers: 1,
+  mouseTypes: [{ id: 'compact', label: 'Compact mouse' }],
   systemRomLabel: 'Master Compact ROM (OS, ADFS, BASIC and utilities)',
   saveMenu: ['screenshot-png', 'ram-bin'],
 };

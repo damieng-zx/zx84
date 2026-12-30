@@ -12,4 +12,9 @@ export class BbcFrameProbe extends AcornFrameProbe<BbcMachine> {
     out.beeper = 0;
     out.psg = this.machine.activity.psgWrites;
   }
+
+  override sample(out: FrameIndicators): void {
+    super.sample(out);
+    out.mouse = this.machine.mouse?.turned ?? 0;
+  }
 }

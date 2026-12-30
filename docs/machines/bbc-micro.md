@@ -118,6 +118,9 @@ Compact Service Manual* (October 1986), *Master Compact Configuration Status* (M
   the MOS writes into a blank one.
 - **Joystick.** One, digital, on User VIA PB0–PB4 (fire, left, down, up, right). The
   MOS turns it into the analogue readings of `ADVAL`.
+- **Mouse.** Acorn's, on the same port, from the **Mouse** pane: the X and Y wheels
+  step on CB1 and CB2 with their direction on PB3 and PB4, and the three buttons are PB0–PB2.
+  The Welcome disc has a driver for it; the MOS has none.
 - **Keyboard.** The Master's, but `@` is SHIFT+0 and its old key is CODE, which does
   nothing on its own.
 - **Discs.** The Drives pane refuses a DFS disc, as this machine has no DFS.
@@ -211,7 +214,8 @@ Econet hardware is fitted.
 | No disc interface | — | all | ✅ | No DFS ROM fitted and the Drives pane is hidden |
 | Joystick (digital) | input | `bbc-compact` | ✅ | One stick, four directions and fire (see Models) |
 | Joysticks (analogue port) | input | not the Compact | ✅ | Two sticks, one fire button each. Player 1 is ADC channels 0/1 (ADVAL(1)/(2)) and PB4, player 2 channels 2/3 and PB5. A stick reads highest at full left and full up (ADVAL 65520) and 0 at full right and full down. Keys and the on-screen pad give full deflection; a gamepad's analogue stick is proportional |
-| Mouse | input | — | ✗ | None offered (descriptor has no mouse types) |
+| AMX mouse | input | not the Model A or the Compact | ✅ | [`bbc-mouse.ts`](../../src/machines/bbc/peripherals/bbc-mouse.ts): quadrature lines on the user port. X steps on CB1 with its direction on PB0, Y on CB2 with PB2, and PB5–PB7 are the left, middle and right buttons, as the AMX support ROM reads them. That ROM is not supplied: load it into a free ROM socket. The host's movement is paid out a step at a time, each held up to 8 ms for the program to answer |
+| Compact mouse | input | `bbc-compact` | ✅ | The same on the joystick port, with the pins the Welcome disc's driver reads (see Models) |
 | Cartridge slot | — | — | ✗ | None offered |
 
 **Combination rules:** The disc interface is chosen with the **Disk system**
@@ -344,10 +348,10 @@ saved from the Drives pane.
 - **Printer and user ports.** The User VIA is fitted but nothing is attached to either port (inputs read high). A printer never acknowledges, so text sent to one with `*FX5,1` and `VDU 2` waits in the MOS's printer buffer, as on a real machine with no printer plugged in.
 - **RS423.** The serial ULA can select it, but nothing is attached: what the ACIA transmits is lost and nothing is received.
 - **Other models.** No Master ET or Master 512.
-- **Compact mouse and RS423.** Acorn's mouse for the joystick port and the serial port option are not there.
+- **Compact RS423.** The serial port option is not there.
 - **MOS 3.50 and cartridges.** The Master has MOS 3.20 unless another ROM is supplied. Cartridges' ROMs can be loaded into banks 0–3, but not hardware in a cartridge.
 - **ADFS discs on the B and B+.** A 1770 can read double density, but the Drives pane refuses a disc with no single-density track, on the B+ as on the B.
-- **Mice and cartridges.** None are offered for this machine.
+- **Cartridges.** No cartridge hardware.
 - **Snapshots from other emulators.** Only zx84's own `.bbcstate` is read and
   written (not BeebEm's `.uefstate` or b2's states). Keys held on the host are
   not part of a state, and a disc transfer in flight when a refresh copy is
@@ -384,7 +388,9 @@ saved from the Drives pane.
 | [`tests/bbc-plus.test.ts`](../../tests/bbc-plus.test.ts) — the B+ against the Service Manual: paged RAM, latch decoding, which code sees the shadow RAM, the shadow screen, ROM numbers, the 128K's banks, the disc window, the 1 MHz devices, snapshots; OS 2.00 start-up lines and MODE 128 under BASIC (skipped when the cached ROMs are absent) | Tests | 2026-12-29 |
 | [`tests/bbc-master.test.ts`](../../tests/bbc-master.test.ts) — the Master 128 against its manuals: ROMSEL and ACCCON, which code sees LYNNE, the devices' addresses and speeds, the clock through the System VIA, the configuration kept between sessions, the disc latch, the keypad, snapshots; MOS 3.20 start-up, `TIME$`, `*CONFIGURE` over a reset, the filing system picked for a disc, and a program saved to an ADFS disc and run (skipped when the cached ROM is absent) | Tests | 2026-12-30 |
 | [`tests/bbc-compact.test.ts`](../../tests/bbc-compact.test.ts) and [`tests/i2c-eeprom.test.ts`](../../tests/i2c-eeprom.test.ts) — the Master Compact against its manuals: its banks and what is left out, the EEPROM through the System VIA and between sessions, the joystick, the discs it takes, snapshots; MOS 5.10 start-up, `*HELP` as in a photograph of a machine, `*CONFIGURE` over a reset, `ADVAL`, a blank EEPROM set up by the MOS, and a program saved to an ADFS disc and run (skipped when the cached ROM is absent) | Tests | 2026-12-30 |
-| Master Compact software: Acorn's Welcome disc to its desktop, and 184 other ADFS discs started with SHIFT+BREAK, most of them magazines, utilities and public domain — all are read, and those with a menu or a program show it | Headless | 2026-12-30 |
+| [`tests/bbc-mouse.test.ts`](../../tests/bbc-mouse.test.ts) — both mice from the program's side of the User VIA: steps, directions, buttons, pace and light, and none on the Model A | Tests | 2026-12-30 |
+| AMX Mouse support ROM 2.1 on the Models B and B+ and the Master 128: `*MOUSE ON`, movement as cursor keys and the three buttons as RETURN, COPY and DELETE. AMX Art from tape on the Model B: an icon opened and a picture drawn with the mouse | Headless | 2026-12-30 |
+| Master Compact software: Acorn's Welcome disc to its desktop and through a menu with the mouse, and 184 other ADFS discs started with SHIFT+BREAK, most of them magazines, utilities and public domain — all are read, and those with a menu or a program show it | Headless | 2026-12-30 |
 | *Crypt Paint II* on the Compact — draws no picture or panels: its `!BOOT` points the OSCLI vector at 0xE802, which is MOS 3.20's own address (MOS 5.10's is 0xE92D), so its `*` commands are lost. It runs on the Master 128 | Headless | 2026-12-30 |
 | Master 128 software: Acorn's Welcome disc and BBC PD disc 141 (ADFS), the Master *Elite* to its docked screen, the Master *Dunjunz*, *Doctor Who and the Mines of Terror*, *Baron*, *White Magic* and *XOR* — all start | Headless | 2026-12-30 |
 | *Castle Quest* (a copy with Master code added) on the Model B with no sideways RAM — reaches its first screen | Headless | 2026-12-30 |

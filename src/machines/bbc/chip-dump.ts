@@ -122,8 +122,8 @@ function dumpSysVia(m: BbcMachine): string {
 function dumpUserVia(m: BbcMachine): string {
   return viaLines(m.userVia, {
     hex: hx, base: 0xFE60, clockHz: 1e6,
-    ports: ['printer port', m.compact ? 'joystick: fire, left, down, up, right (PB0-4, low while held)' : 'user port'],
-    pins: ['printer strobe', 'printer acknowledge', ...(m.compact ? ['joystick port', 'joystick port'] as const : ['user port', 'user port'] as const)],
+    ports: ['printer port', m.compact ? 'joystick: fire, left, down, up, right (PB0-4, low while held); mouse: left, middle, right button (PB0-2, low while held), X and Y direction (PB3-4)' : 'user port: AMX mouse X and Y direction (PB0, PB2), left, middle, right button (PB5-7, low while held)'],
+    pins: ['printer strobe', 'printer acknowledge', 'mouse X step', 'mouse Y step'],
   }).join('\n');
 }
 

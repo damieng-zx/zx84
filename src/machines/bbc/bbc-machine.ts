@@ -52,6 +52,7 @@ import { BbcVideo, bitmapMode, wrapSubtract } from './bbc-video.ts';
 import { BbcDfs1770 } from './peripherals/wd1770-dfs.ts';
 import { BbcAcornDfs } from './peripherals/acorn-8271-dfs.ts';
 import { compactConfiguration, EEPROM_WRITE_CYCLES } from './peripherals/compact-eeprom.ts';
+import { AMX_WIRING, BbcMouse, COMPACT_WIRING } from './peripherals/bbc-mouse.ts';
 import { MasterClock } from './peripherals/master-clock.ts';
 import { BbcMasterDisc } from './peripherals/master-disc.ts';
 import { Upd7002 } from './peripherals/upd7002.ts';
@@ -139,6 +140,10 @@ export class BbcMachine extends AcornMachineBase implements Machine {
   readonly adc = new Upd7002();
   /** The Compact's joystick, as User VIA port B sees it. */
   private stickPins = 0xFF;
+  /** The mouse: Acorn's on the Compact's joystick port, an AMX on the others' user
+   *  port; null on the Model A, which has neither. At rest it holds no line low, so
+   *  a program that does not use it cannot tell it is there. */
+  readonly mouse: BbcMouse | null;
   /** Joystick fire buttons, System VIA PB4 (joystick 1) and PB5 (joystick 2). */
   private readonly fire = [false, false];
   /** The 6850 ACIA behind the serial ULA, serving the cassette port (nothing is
@@ -205,6 +210,9 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     // of a Master's one ROM.
     this.discSocket = master ? this.memory.firstRom : this.memory.plus ? 11 : 13;
     this.hasUserPort = model !== 'bbc-a';
+    this.mouse = this.hasUserPort
+      ? new BbcMouse(this.userVia, this.compact ? COMPACT_WIRING : AMX_WIRING, () => this.updateUserPort())
+      : null;
     this.memory.mirror16k = bbcRamSize(model) === 0x4000;
     this.cpu.read = (addr) => {
       if (inHardware(addr)) this.holdForHardware(addr, false);
@@ -334,12 +342,19 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     const bit = COMPACT_STICK.indexOf(dir);
     if (player !== 0 || bit < 0) return;
     if (pressed) this.stickPins &= ~(1 << bit); else this.stickPins |= 1 << bit;
-    this.userVia.portBInput = this.stickPins;
+    this.updateUserPort();
+  }
+
+  /** Port B of the User VIA: the Compact's joystick port, or the others' user port. */
+  private updateUserPort(): void {
+    this.userVia.portBInput = this.stickPins & (this.mouse?.pins ?? 0xFF);
   }
 
   override releaseJoysticks(): void {
+    this.mouse?.release();
     if (!this.compact) { super.releaseJoysticks(); return; }
-    this.userVia.portBInput = this.stickPins = 0xFF;
+    this.stickPins = 0xFF;
+    this.updateUserPort();
   }
 
   /** A joystick's fire button: System VIA PB4 (joystick 1) or PB5 (joystick 2). */
@@ -387,7 +402,8 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.userVia.reset();
     // Nothing is attached to CA1 (the printer acknowledge): it is pulled high.
     this.userVia.setCA1(true);
-    this.userVia.portBInput = this.stickPins;
+    this.mouse?.reset();
+    this.updateUserPort();
     this.busExtra = 0;
     // Park the active-low handshake lines high so their active edge is a
     // genuine transition (VSYNC on CA1, ADC EOC on CB1).
@@ -526,6 +542,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.cassette.step(elapsed, now);
     this.updateSerialInputs();
     this.acia.tick(now);
+    if (this.mouse !== null && this.mouse.moving) this.mouse.tick(now);
     this.cpu.setIRQ(this.sysVia.irq || (this.hasUserPort && this.userVia.irq) || this.acia.irq
       || (this.memory.acccon & ACCCON_IRR) !== 0);
   }
@@ -572,6 +589,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     // A frame a stop left part-way carries on from the line it was in.
     if (!this.openFrame(BBC_TSTATES_PER_FRAME)) {
       this.activity.psgWrites = 0;
+      if (this.mouse !== null) this.mouse.turned = 0;
       this.syncClock();
       this.checkConfiguration();
       this.crtc.beginFrame();
@@ -976,7 +994,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
     this.crtc.loadState(r.section('CRTC'));
     this.sysVia.loadState(r.section('SVIA'));
     this.userVia.loadState(r.section('UVIA'));
-    if (this.compact) this.userVia.portBInput = this.stickPins;   // as the host holds it
+    if (this.mouse !== null) { this.mouse.reset(); this.updateUserPort(); }   // as the host holds them
     this.psg.loadState(r.section('PSG '));
     this.acia.loadState(r.section('ACIA'));
     {

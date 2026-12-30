@@ -1,4 +1,4 @@
-import type { HostKeyEvent, JoystickInput } from '@/machines/machine.ts';
+import type { HostKeyEvent, JoystickInput, MouseInput } from '@/machines/machine.ts';
 import { AcornInputService } from '@/machines/shared/acorn/input-service.ts';
 import type { BbcMachine } from '../bbc-machine.ts';
 
@@ -27,6 +27,15 @@ export class BbcInputService extends AcornInputService<BbcMachine> {
   };
 
   override get joystick(): JoystickInput { return this.machine.compact ? this.digitalPort : this.analoguePort; }
+
+  /** The mouse stays plugged in; letting go of it leaves its buttons up. */
+  private readonly mousePort: MouseInput = {
+    setMode: () => this.machine.mouse?.release(),
+    motion: (dx, dy) => this.machine.mouse?.move(dx, dy),
+    button: (index, pressed) => this.machine.mouse?.button(index, pressed),
+  };
+
+  get mice(): MouseInput | null { return this.machine.mouse ? this.mousePort : null; }
 
   private key(event: HostKeyEvent, down: boolean): boolean {
     const handled = this.machine.keyboard.handleEvent(event, down);

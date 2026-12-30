@@ -15,7 +15,7 @@
  *                  select latch, whose bit 7 pages in the 12K paged RAM, and
  *                  0xFE34 (A2 high) the shadow mode latch (bit 7)
  *   0xFE40-0xFE5F  System VIA
- *   0xFE60-0xFE7F  User VIA (not on the Model A; nothing attached)
+ *   0xFE60-0xFE7F  User VIA (not on the Model A)
  *   0xFE80-0xFE9F  floppy controller (8271 or WD1770, whichever is fitted)
  *   0xFEA0-0xFEBF  Econet
  *   0xFEC0-0xFEDF  uPD7002 ADC
@@ -296,8 +296,8 @@ export function wireBbcIo(m: BbcMachine): void {
   // and low when it ends, the falling edge the MOS's ADC interrupt waits for.
   m.adc.onEoc = (level) => m.sysVia.setCB1(level);
 
-  // Nothing is attached to the printer port (User VIA port A) or the user port
-  // (port B; the Compact's joystick is), so their pins read high.
+  // Nothing is attached to the printer port (User VIA port A), so its pins read
+  // high; the machine sets port B's from the mouse and the Compact's joystick.
   m.userVia.portAInput = 0xFF;
   m.userVia.portBInput = 0xFF;
 }
