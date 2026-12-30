@@ -10,10 +10,10 @@ import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
-import type { BbcModel } from './models.ts';
+import { isBbcPlus, type BbcModel } from './models.ts';
 import { ACORN_UI } from '@/machines/shared/acorn/ui-capabilities.ts';
 import { BbcMachine } from './bbc-machine.ts';
-import { BBC_ADD_ONS } from './add-ons.ts';
+import { BBC_ADD_ONS, BBC_PLUS_ADD_ONS } from './add-ons.ts';
 import {
   BBC_ACTIVE_WIDTH, BBC_BORDER_LEFT, BBC_LAYOUT_1X, BBC_SCREEN_WIDTH, type BbcLayout,
 } from './constants.ts';
@@ -40,6 +40,11 @@ const BBC_A_UI: MachineUiCapabilities = {
   joystick: false,
 };
 
+const BBC_PLUS_UI: MachineUiCapabilities = {
+  ...BBC_B_UI,
+  peripherals: BBC_PLUS_ADD_ONS,
+};
+
 export function bbcDescriptor(
   model: MachineModel,
   locale: MachineLocale = 'uk',
@@ -64,19 +69,20 @@ export function bbcDescriptor(
       borderLeft: BBC_BORDER_LEFT,
       borderTop: layout.borderTop,
     },
-    ui: model === 'bbc-a' ? BBC_A_UI : BBC_B_UI,
+    ui: model === 'bbc-a' ? BBC_A_UI : isBbcPlus(model) ? BBC_PLUS_UI : BBC_B_UI,
   };
 }
 
 export const bbcEntry = {
   kind: 'bbc',
-  models: ['bbc-b', 'bbc-a'] as const,
+  models: ['bbc-b', 'bbc-a', 'bbc-b-plus'] as const,
   descriptor: bbcDescriptor,
   create(model: MachineModel, display: IScreenRenderer | null) {
     return new BbcMachine(model as BbcModel, display);
   },
   // Concatenated in the order BbcMemory.loadRom expects: 16K OS then 16K BASIC.
-  romSources() {
-    return ['bbc/os12.rom', 'bbc/basic2.rom'];
+  // The B+ had the two in one 32K chip, with OS 2.00 and the same BASIC II.
+  romSources(model: MachineModel) {
+    return [isBbcPlus(model) ? 'bbc/os20.rom' : 'bbc/os12.rom', 'bbc/basic2.rom'];
   },
 } satisfies MachineEntry;

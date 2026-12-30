@@ -1,10 +1,14 @@
 /**
- * The 1 MHz bus: where in an instruction an access to &FC00-&FEFF falls, and
+ * The 1 MHz bus: where in an instruction an access to a slow device falls, and
  * how long the 2 MHz CPU is held for it.
  *
- * The Model B runs its 6502 at 2 MHz but every device in FRED, JIM and SHEILA
- * (&FC00-&FEFF: the VIAs, ACIA, CRTC, ULAs, ADC, disc controller, Econet and
- * Tube windows) is on the 1 MHz bus. The machine's clock logic stretches the
+ * The BBC runs its 6502 at 2 MHz, but some of the devices in &FC00-&FEFF work at
+ * 1 MHz: the extension bus (FRED and JIM, &FC00-&FDFF), the CRTC, ACIA and
+ * serial processor (&FE00-&FE1F), the two VIAs (&FE40-&FE7F) and the ADC
+ * (&FEC0-&FEDF). The video processor, the ROM select latch, the disc controller,
+ * Econet and the Tube run at the full 2 MHz (Acorn's Service Manual, October
+ * 1985: section 1, 3.1 for the Models A and B; section 2, 5.2 for the B+). For
+ * the slow ones the machine's clock logic stretches the
  * 2 MHz cycle that addresses them until it can be synchronised with the 1 MHz
  * clock (Advanced User Guide, "The 1 MHz bus"): an access that begins on a
  * cycle in phase with the 1 MHz clock takes one extra 2 MHz cycle, one that
@@ -18,9 +22,18 @@
 
 import { accessCycle, baseCycles, isReadModifyWrite } from '@/debug/m6502/bus-cycles.ts';
 
-/** Whether `addr` is on the 1 MHz bus. */
-export function onSlowBus(addr: number): boolean {
+/** Whether `addr` is in the hardware pages, slow or not. */
+export function inHardware(addr: number): boolean {
   return addr >= 0xFC00 && addr < 0xFF00;
+}
+
+/** Which of SHEILA's eight 32-byte blocks are 1 MHz devices: &FE00, &FE40,
+ *  &FE60 and &FEC0. */
+const SLOW_BLOCKS = 0b0100_1101;
+
+/** Whether an address in the hardware pages is on the 1 MHz bus. */
+export function onSlowBus(addr: number): boolean {
+  return addr < 0xFE00 || ((SLOW_BLOCKS >> ((addr >> 5) & 7)) & 1) !== 0;
 }
 
 /** Opcodes that read memory through an indexed address and so pay a cycle

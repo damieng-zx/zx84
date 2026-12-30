@@ -1,11 +1,11 @@
 # Acorn BBC Micro
 
 Acorn's 6502 home and school computer, commissioned for the BBC's Computer
-Literacy Project. zx84 emulates the Model B with 32 KB of RAM and the Model A
-with 16 KB, the MOS and BBC BASIC ROMs, sixteen sideways ROM sockets (any of
-which can be fitted with writeable sideways RAM), Modes 0–6 and Mode 7
+Literacy Project. zx84 emulates the Model B with 32 KB of RAM, the Model A
+with 16 KB, and the Model B+ with 64 KB (shadow screen and paged RAM) or 128 KB,
+the MOS and BBC BASIC ROMs, sideways ROM and RAM, Modes 0–6 and Mode 7
 teletext, the SN76489 sound chip, cassette, and either of the two period disc interfaces (Intel 8271 or
-WD1770 Acorn DFS). The CPU is held for every access to the 1 MHz bus, as on
+WD1770 Acorn DFS). The CPU is held for every access to a 1 MHz device, as on
 the real machine.
 
 <p align="center">
@@ -17,11 +17,11 @@ the real machine.
 | --- | --- |
 | **Manufacturer** | Acorn Computers |
 | **Released** | 1981 |
-| **CPU** | MOS 6502 — 2 MHz |
+| **CPU** | MOS 6502 — 2 MHz (6512A on the B+) |
 | **zx84 kind** | `bbc` — [`src/machines/bbc/`](../../src/machines/bbc/) |
-| **Model ids** | `bbc-b`, `bbc-a` — the MCP `model` target and the `?model=` value (case-insensitive: `?model=BBC-B` works) |
+| **Model ids** | `bbc-b`, `bbc-a`, `bbc-b-plus` — the MCP `model` target and the `?model=` value (case-insensitive: `?model=BBC-B` works) |
 | **Accuracy** | Instruction-stepped 6502 with a running cycle count, stretched by the 1 MHz bus (see below); 6845 CRTC advanced per scanline; the Display pane's Accuracy setting draws the picture as the beam goes (High, to the character), a scanline at a time (Mid) or once at the end of the frame (Low) |
-| **Status** | Boots the OS 1.20 and BASIC II ROMs to BBC BASIC on both models; keyboard, sound, tape (load and save), both disc interfaces, and sideways RAM are covered by tests |
+| **Status** | Boots OS 1.20 (Models A and B) or OS 2.00 (B+) and BASIC II to BBC BASIC on every model; keyboard, sound, tape (load and save), both disc interfaces, and sideways RAM are covered by tests |
 
 **Legend:** ✅ supported · ◐ partial (see notes) · ✗ not emulated · — not applicable to this model
 
@@ -33,6 +33,7 @@ the real machine.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Model A (`bbc-a`) | 1981 | 16 KB (0x0000–0x3FFF, mirrored at 0x4000–0x7FFF) | 16 KB OS + 16 KB BASIC, 16 sideways sockets | as the Model B | as the Model B | Cassette; a disc interface can be fitted as on the B | No User VIA or analogue port (below) |
 | Model B (`bbc-b`) | 1981 | 32 KB (0x0000–0x7FFF) | 16 KB OS + 16 KB BASIC, 16 sideways sockets | 6845 CRTC + Video ULA (Modes 0–6), SAA5050 teletext (Mode 7) | SN76489 (3 tone + noise) | Cassette (UEF, CSW); 5.25" DFS drives 0 and 1 via 8271 or WD1770 interface | 312 lines × 50 Hz = 40,000 CPU cycles per frame at 2 MHz |
+| Model B+ (`bbc-b-plus`) | 1985 | 128 KB (default) or 64 KB, from **Memory** in the Hardware pane: 32 KB at 0x0000–0x7FFF, 20 KB shadow screen, 12 KB paged RAM and, on the 128K, 64 KB of sideways RAM | 32 KB chip (OS 2.00 and BASIC II), five 32 KB sockets | as the Model B; shadow modes 128–135 | as the Model B | as the Model B | See below |
 
 **Model A.** The Model A has 16 KB of RAM at 0x0000–0x3FFF. The RAM array does
 not decode address line A14, so the same 16 KB also answers at 0x4000–0x7FFF
@@ -41,7 +42,37 @@ with HIMEM at &3C00 in Mode 7). The User VIA (user port and printer port) and
 the uPD7002 analogue port are not fitted: their windows float high (0xFF),
 writes are ignored, and there is no joystick pane.
 The cassette interface (ACIA and serial ULA) is fitted. It uses the same OS and
-BASIC ROMs. A Model B+ and the Master 128 are not offered (see Not emulated).
+BASIC ROMs. The Master 128 is not offered (see Not emulated).
+
+**Model B+.** The behaviour below is from section 2 of Acorn's *BBC
+Microcomputer Service Manual* (October 1985), which covers the 64K. One PAL (IC36) controls the second
+32 KB of RAM with two write-only latches. Acorn sold a B+ 64K and a B+ 128K; they are
+one board, and the 128K has another 64 KB of sideways RAM. zx84 has one B+ with a
+memory setting, whose change rebuilds the machine:
+
+- **Paged RAM.** Bit 7 of the ROM select latch puts 12 KB of RAM at
+  0x8000–0xAFFF. The top 4 KB of the ROM selected by bits 0–3 still shows at
+  0xB000–0xBFFF.
+- **Shadow mode.** Bit 7 of 0xFE34 moves the screen to the 20 KB of shadow RAM.
+  VDU driver code then sees the shadow RAM at 0x3000–0x7FFF, and all other code
+  sees the main RAM there. The PAL knows VDU driver code by the address the
+  opcode is fetched from: 0xC000–0xDFFF, or 0xA000–0xAFFF while the paged RAM is
+  in. `MODE 128` to `MODE 135` and `*SHADOW` use it, and leave HIMEM at &8000.
+- **Decoding.** 0xFE30–0xFE3F is one block split by A2, so the ROM select latch
+  also answers at 0xFE38–0xFE3B and the shadow latch at 0xFE3C–0xFE3F.
+- **ROM numbers.** BASIC is half of the OS chip and answers to 14 and 15. The
+  five user sockets are 2/3, 4/5, 6/7, 8/9 and 10/11. Each takes a 32 KB chip, or
+  a smaller one that is seen at both numbers. 0, 1, 12 and 13 have no socket: they
+  are empty with 64 KB and RAM with 128 KB. The DFS finds that RAM and changes the
+  start-up line to `Acorn OS 128K`; with no disc interface it stays at `64K`. Link S13 (BASIC at 0/1) is not offered.
+- **Disc interface.** On the board, with either controller; the 1770 is the
+  standard one. The whole of 0xFE80–0xFE9F is decoded and repeats every eight
+  addresses. The DFS is fitted at 11 (IC68).
+
+The paged RAM and the shadow RAM are the two parts of one 32 KB (`aux` in
+[`bbc-memory.ts`](../../src/machines/bbc/bbc-memory.ts)), laid out as in the
+machine's 64 KB of RAM chips. So a shadow screen that starts below 0x3000 shows
+the paged RAM; the manual does not say this, it follows from the chips' layout.
 
 ### Video modes
 
@@ -71,14 +102,15 @@ the shared ROM loader; any of them can be replaced from the ROM pane.
 
 | ROM | Fitted when | Socket | Source |
 | --- | --- | --- | --- |
-| MOS OS (`os12.rom`, 16 KB) | always | OS window 0xC000–0xFFFF | `bbc/os12.rom`, or user-supplied |
-| BBC BASIC II (`basic2.rom`, 16 KB) | always | Sideways socket 15 | `bbc/basic2.rom`, or user-supplied |
-| Acorn DNFS (`dnfs.rom`: DFS 1.20 + NFS 3.60) | Disk system = Acorn DFS (8271) | Sideways socket 13 | `bbc/dnfs.rom`, or user-supplied |
-| Acorn 1770 DFS 2.26 (`dfs-2.26.rom`) | Disk system = Acorn 1770 DFS (default) | Sideways socket 13 | `bbc/dfs-2.26.rom`, or user-supplied |
+| MOS OS 1.20 (`os12.rom`, 16 KB) | Models A and B | OS window 0xC000–0xFFFF | `bbc/os12.rom`, or user-supplied |
+| MOS OS 2.00 (`os20.rom`, 16 KB, SHA-1 `d9426dd7454ca199cdef9435daa332cdf405c965`) | Model B+ | OS window 0xC000–0xFFFF | `bbc/os20.rom`, or user-supplied |
+| BBC BASIC II (`basic2.rom`, 16 KB) | always | Sideways socket 15 (and 14 on the B+) | `bbc/basic2.rom`, or user-supplied |
+| Acorn DNFS (`dnfs.rom`: DFS 1.20 + NFS 3.60) | Disk system = Acorn DFS (8271) | Sideways socket 13 (11 on the B+) | `bbc/dnfs.rom`, or user-supplied |
+| Acorn 1770 DFS 2.26 (`dfs-2.26.rom`) | Disk system = Acorn 1770 DFS (default) | Sideways socket 13 (11 on the B+) | `bbc/dfs-2.26.rom`, or user-supplied |
 
 The OS and BASIC are replaced together as one 32 KB image (16 KB OS followed by
-16 KB BASIC). The other fourteen sideways sockets start empty and each accepts a
-user-supplied ROM image from the ROM pane. An 8 KB image is mirrored across both
+16 KB BASIC). The other sideways sockets (fourteen on the Models A and B; 2 to 11 on
+the B+) start empty and each accepts a user-supplied ROM image from the ROM pane. An 8 KB image is mirrored across both
 halves of the 16 KB socket. The DNFS ROM falls back to plain DFS because no
 Econet hardware is fitted.
 
@@ -89,20 +121,20 @@ Econet hardware is fitted.
 | Part | Models | Status | Notes |
 | --- | --- | --- | --- |
 | MOS 6502 CPU | all | ✅ | Core in [`src/cores/m6502.ts`](../../src/cores/m6502.ts): official opcodes plus the stable undocumented ones (SLO, RLA, SRE, RRA, SAX, LAX, DCP, ISC, ANC, ALR, ARR, AXS); IRQ level-sensitive, NMI edge-triggered; decimal mode including the NMOS Z-flag quirk |
-| Memory map | all | ✅ | RAM below 0x8000 (16 KB mirrored on the Model A); sideways ROM or RAM at 0x8000–0xBFFF selected by the ROMSEL latch, which is write-only, decoded across 0xFE30–0xFE3F and latches the low four bits; OS ROM above 0xC000; hardware window 0xFC00–0xFEFF. Writes to ROM are ignored |
-| 1 MHz bus | all | ✅ | Every access to 0xFC00–0xFEFF (FRED, JIM and SHEILA: VIAs, ACIA, CRTC, ULAs, ADC, disc controller, Econet and Tube windows, and the unclaimed parts of those pages) holds the 2 MHz CPU until the 1 MHz clock catches up ([`bus-timing.ts`](../../src/machines/bbc/bus-timing.ts)). An access that begins on a cycle in phase with the 1 MHz clock (an even CPU cycle) takes one extra cycle; one that begins half a 1 MHz cycle out (an odd cycle) waits for the edge and then takes two; either way it ends in phase. The cycle of the instruction the access falls on is worked out from the opcode (a load or store on its last cycle, a read-modify-write's read two before the end, an indexed read's page-crossing cycle before the read). A read-modify-write on the bus also writes the old value back first: a second held access and a second write to the device. The VIAs, disc controller, ADC, tape and sound all run on the stretched time. Chips are still brought up to date once per instruction, not at the cycle of the access, so a register read sees timers as they stood when the instruction ended |
-| Sideways RAM | all | ✅ | Any of the sixteen sockets can be fitted with 16 KB of writeable RAM, the way a RAM board in the ROM sockets works: writes to 0x8000–0xBFFF land in it while the ROM select latch names it. The Hardware pane offers banks 0–3, 4–7 and 8–11 (12–15 hold BASIC and the DFS); the choice is saved and rebuilds the machine. Contents survive BREAK, are blank after a rebuild, and are in the `.bbcstate`. A ROM image loaded into the socket from the ROM pane fills the RAM and is re-applied at every rebuild. No battery backup; not the Master's ANDY/HAZEL or the B+'s 12 KB |
+| Memory map | all | ✅ | RAM below 0x8000 (16 KB mirrored on the Model A; for the B+ see Models); sideways ROM or RAM at 0x8000–0xBFFF selected by the ROMSEL latch, which is write-only, decoded across 0xFE30–0xFE3F and latches the low four bits; OS ROM above 0xC000; hardware window 0xFC00–0xFEFF. Writes to ROM are ignored |
+| 1 MHz bus | all | ✅ | Every access to a slow device holds the 2 MHz CPU until the 1 MHz clock catches up ([`bus-timing.ts`](../../src/machines/bbc/bus-timing.ts)). The slow devices are the extension bus (FRED and JIM, 0xFC00–0xFDFF), the CRTC, ACIA and serial ULA (0xFE00–0xFE1F), the VIAs (0xFE40–0xFE7F) and the ADC (0xFEC0–0xFEDF). The video ULA, the ROM select latch, the disc controller, Econet and the Tube run at 2 MHz (Service Manual, section 1, 3.1 and section 2, 5.2). An access that begins on a cycle in phase with the 1 MHz clock (an even CPU cycle) takes one extra cycle; one that begins half a 1 MHz cycle out (an odd cycle) waits for the edge and then takes two; either way it ends in phase. The cycle of the instruction the access falls on is worked out from the opcode (a load or store on its last cycle, a read-modify-write's read two before the end, an indexed read's page-crossing cycle before the read). A read-modify-write on the bus also writes the old value back first: a second held access and a second write to the device. The VIAs, disc controller, ADC, tape and sound all run on the stretched time. Chips are still brought up to date once per instruction, not at the cycle of the access, so a register read sees timers as they stood when the instruction ended |
+| Sideways RAM | `bbc-a`, `bbc-b` | ✅ | On the B+ it is the **Memory** setting (above). On the Models A and B, any of the sixteen sockets can be fitted with 16 KB of writeable RAM, the way a RAM board in the ROM sockets works: writes to 0x8000–0xBFFF land in it while the ROM select latch names it. The Hardware pane offers banks 0–3, 4–7 and 8–11 (12–15 hold BASIC and the DFS); the choice is saved and rebuilds the machine. Contents survive BREAK, are blank after a rebuild, and are in the `.bbcstate`. A ROM image loaded into the socket from the ROM pane fills the RAM and is re-applied at every rebuild. No battery backup; not the Master's ANDY/HAZEL |
 | 6845 CRTC | all | ✅ | [`crtc-6845.ts`](../../src/cores/crtc-6845.ts); per-scanline stepping, interlace sync-and-video (needed for Mode 7's 312-line frame), VSYNC drives System VIA CA1 |
 | Video ULA | all | ✅ | Control register at 0xFE20 and palette at 0xFE21; the whole 0xFE20–0xFE2F block aliases to those two registers. Logical-to-physical palette, 8 physical colours |
 | SAA5050 teletext | all | ✅ | [`saa5050.ts`](../../src/cores/saa5050.ts); Mode 7 only; the English character set; every row starts afresh as white alpha on black. Alpha and graphics colours, the contiguous and separated mosaics and hold graphics, double height (the lower row of a pair shows the bottom halves of its own double-height characters, so programs print the line twice) and conceal are decoded to the rules of ETS 300 706 section 12.2; the flash and box codes are accepted but not drawn |
-| System VIA and User VIA (6522) | all | ✅ | [`m6522.ts`](../../src/cores/m6522.ts), ticked at 1 MHz. System VIA: 50 Hz VSYNC on CA1, Timer 1 as the 100 Hz clock, keyboard, sound bus, IC32 latch. User VIA (Model B only): the printer port (port A, CA1, CA2) and the user port (port B, CB1, CB2) have nothing attached and read high. Both timers count down continuously from power-up (RES does not gate them); loading T1C-H/T2C-H re-arms the interrupt, and a one-shot sets its flag once until reloaded |
+| System VIA and User VIA (6522) | all | ✅ | [`m6522.ts`](../../src/cores/m6522.ts), ticked at 1 MHz. System VIA: 50 Hz VSYNC on CA1, Timer 1 as the 100 Hz clock, keyboard, sound bus, IC32 latch. User VIA (not on the Model A): the printer port (port A, CA1, CA2) and the user port (port B, CB1, CB2) have nothing attached and read high. Both timers count down continuously from power-up (RES does not gate them); loading T1C-H/T2C-H re-arms the interrupt, and a one-shot sets its flag once until reloaded |
 | IC32 addressable latch | all | ◐ | Sound write strobe, keyboard auto-scan enable, screen-wrap C0/C1 (hardware scroll address wrap), CAPS LOCK and SHIFT LOCK lamps. Speech-processor outputs (latch bits 1–2) are ignored |
 | SN76489 sound | all | ✅ | [`sn76489.ts`](../../src/cores/sn76489.ts), 4 MHz clock, TI 15-bit noise variant; reached through the System VIA slow data bus. Optional stereo placement of the three tone channels |
 | Keyboard matrix | all | ✅ | Host keys mapped by produced character (so BBC shifted symbols type correctly) or by physical position; SHIFT is matrix cell (0,0) |
 | Keyboard option links | all | ◐ | Modelled as row-0 matrix bits that the MOS reads at power-on. None are fitted by default, giving the standard Model B start-up (Mode 7, SHIFT+BREAK boots the disc). There is no control for changing them |
 | 6850 ACIA + serial ULA | all | ✅ | [`mc6850.ts`](../../src/cores/mc6850.ts); serial ULA at 0xFE10 (baud rates, motor relay, and bit 6: cassette or RS423 for the ACIA; nothing is attached to RS423, so its receive line is idle) |
 | Cassette interface | all | ✅ | Pulse-level playback through an FSK demodulator into the ACIA, 1200 and 300 baud; motor relay moves the tape; what the OS writes to the ACIA is recorded |
-| Disc controller | all | ✅ | Intel 8271 or WD1770, or none (see Peripherals). Floppy window 0xFE80–0xFE87; interrupt output on the CPU NMI line |
+| Disc controller | all | ✅ | Intel 8271 or WD1770, or none (see Peripherals). Floppy window 0xFE80–0xFE87 (0xFE80–0xFE9F on the B+); interrupt output on the CPU NMI line |
 | Floppy drives | all | ✅ | Two DFS drives (0 and 1), 5.25" (drive sounds use the 5.25" profile), 40 or 80 tracks, one or two sides; write-protect per drive |
 | uPD7002 ADC (analogue port) | all | ✅ | [`upd7002.ts`](../../src/machines/bbc/peripherals/upd7002.ts) at 0xFEC0–0xFEDF (repeating every four bytes): channel/flag/precision write, status (/EOC, /BUSY, top two result bits), result high and low bytes. A conversion takes 4 ms (8-bit) or 10 ms (12-bit); end of conversion is a falling edge on System VIA CB1, the MOS's ADC interrupt |
 | Joystick fire buttons | all | ✅ | System VIA PB4 (joystick 1) and PB5 (joystick 2), low while pressed |
@@ -113,9 +145,9 @@ Econet hardware is fitted.
 
 | Peripheral | Type | Models | Status | Notes |
 | --- | --- | --- | --- | --- |
-| Acorn DFS, Intel 8271 | disk | `bbc-b` | ✅ | Original interface; single-density command/parameter/result chip ([`i8271.ts`](../../src/cores/i8271.ts)) mapped at 0xFE80–0xFE84. Functional model on decoded sectors: reads single-density (FM) tracks only; a read stops at a deleted-data mark with "deleted data found" (result bit 5) or at a bad data CRC with 0x0E; WRITE DELETED DATA lays a deleted mark down; a weak sector (from SCP or HFE v3) reads one of its recorded readings |
-| Acorn 1770 DFS, WD1770 | disk | `bbc-b` | ✅ | Later upgrade ([`wd179x.ts`](../../src/cores/wd179x.ts) base). Registers at 0xFE84–0xFE87 with a write-only drive-control latch at 0xFE80 (drive select, side, density, reset). Latch bit 3 selects single density; a track recorded in the other density reads as unformatted. Default |
-| No disc interface | — | `bbc-b` | ✅ | No DFS ROM fitted and the Drives pane is hidden |
+| Acorn DFS, Intel 8271 | disk | all | ✅ | Original interface; single-density command/parameter/result chip ([`i8271.ts`](../../src/cores/i8271.ts)) mapped at 0xFE80–0xFE84. Functional model on decoded sectors: reads single-density (FM) tracks only; a read stops at a deleted-data mark with "deleted data found" (result bit 5) or at a bad data CRC with 0x0E; WRITE DELETED DATA lays a deleted mark down; a weak sector (from SCP or HFE v3) reads one of its recorded readings |
+| Acorn 1770 DFS, WD1770 | disk | all | ✅ | Later upgrade, and standard on the B+ ([`wd179x.ts`](../../src/cores/wd179x.ts) base). Registers at 0xFE84–0xFE87 with a write-only drive-control latch at 0xFE80–0xFE83 (drive select, side, density, reset). Latch bit 3 selects single density; a track recorded in the other density reads as unformatted. Default |
+| No disc interface | — | all | ✅ | No DFS ROM fitted and the Drives pane is hidden |
 | Joysticks (analogue port) | input | all | ✅ | Two sticks, one fire button each. Player 1 is ADC channels 0/1 (ADVAL(1)/(2)) and PB4, player 2 channels 2/3 and PB5. A stick reads highest at full left and full up (ADVAL 65520) and 0 at full right and full down. Keys and the on-screen pad give full deflection; a gamepad's analogue stick is proportional |
 | Mouse | input | — | ✗ | None offered (descriptor has no mouse types) |
 | Cartridge slot | — | — | ✗ | None offered |
@@ -187,8 +219,11 @@ cycle. The same state without the media backs browser-refresh resume; the
 shell then remounts the persisted discs without a SHIFT+BREAK or a head move,
 and the tape from its start.
 
+A B+ state also carries the shadow and paged RAM, their two latches and, on the
+128K, the sideways RAM.
+
 **Save menu exports:** Snapshot `.bbcstate`, recorded tape (`.uef`, offered as `bbc-tape.uef`), PNG
-screenshot and RAM `.bin` (32 KB, `bbc-b-ram-32k.bin`; 16 KB on the Model A). Disks are
+screenshot and RAM `.bin` (32 KB, `bbc-b-ram-32k.bin`; 16 KB on the Model A; on the B+ 64 or 128 KB: main RAM, paged RAM at 0x8000, shadow RAM at 0xB000, then the sideways RAM). Disks are
 saved from the Drives pane.
 
 ---
@@ -217,14 +252,14 @@ saved from the Drives pane.
 
 | Tool | Status | Notes |
 | --- | --- | --- |
-| Debugger (breakpoints, stepping, disassembly) | ✅ | Shared 6502 debug service ([`src/debug/m6502/`](../../src/debug/m6502/)): A, X, Y, P, SP, PC, flags N V D I Z C; memory watchpoints (read, write or either; the frame stops after the accessing instruction); step into, step over (JSR), step out; 6502 disassembly. The memory pane shows RAM as two 16 KB banks. The banks, system-variables and font panes are hidden |
+| Debugger (breakpoints, stepping, disassembly) | ✅ | Shared 6502 debug service ([`src/debug/m6502/`](../../src/debug/m6502/)): A, X, Y, P, SP, PC, flags N V D I Z C; memory watchpoints (read, write or either; the frame stops after the accessing instruction); step into, step over (JSR), step out; 6502 disassembly. The memory pane shows RAM as two 16 KB banks (four on the B+). The banks, system-variables and font panes are hidden |
 | Trace | ✅ | Full (address, disassembly, registers, cycles and operand context, with interrupt entries marked and tight loops folded) and an I/O tally of the CPU's reads and writes in FC00-FEFF (FRED, JIM and SHEILA) — the shared 6502 trace engine; no ZXTrace, which is a Z80 layout; a trace stops capturing at 500,000 lines |
 | Screen OCR / TEXT overlay | ✅ | Mode 7 is read directly from the 40 × 25 teletext bytes (control codes blank, mosaics blank, bit 7 dropped, the SAA5050's own characters such as ← and ½ read as such); bitmap modes are matched against the MOS font from the OS ROM, including inverse video and multi-colour cells. Overlay blanks the matched cells in the framebuffer |
 | BASIC tools | ✅ | BBC BASIC II listing and variables panes read the tokenised program from RAM |
 | Software library | ✗ | `library: false` |
 | Boot disk helper | ✗ | `bootDisk: false`; disc boot is the automatic SHIFT+BREAK on mount |
-| Machine-specific panes | ✅ | On-screen BBC keyboard with the acrylic strip over the speaker slots and overlay card, function keys, working BREAK key and lamps; Hardware-pane Disk system selector; Display-pane colour map; Sound-pane stereo and filter controls |
-| MCP tools | ✅ | Generic: `run`, `step`, `step_frame`, `continue`, `registers`, `set_register`, `read_memory`, `write_memory`, `find`, `disassemble`, `breakpoint`, `delete_breakpoint`, `memory_watchpoint`, `delete_memory_watchpoint`, `symbols`, `symbols_load`, `key`, `type`, `ocr`, `screenshot`, `load` (`.ssd/.dsd/.img/.hfe/.scp` disks and `.uef/.csw` tapes), `eject` (tape or disk), `model`. `chip_state` dumps `crtc`, `ula` (control bits, the logical-to-physical palette, and the screen's mode, size and start address), `sysvia` (with the IC32 latch and fire buttons), `uservia`, `psg` (pitch and level per channel) and `adc`; the Model A has no `uservia` or `adc`. `port_in` and `port_out` report that the machine has no I/O port space (hardware is memory-mapped). `trace` and `stop_trace` work in full and portio modes. The Spectrum- and CPC-specific disk, FDC, Multiface and `frame_trace` tools do not apply, and `save` (SZX snapshot) is Spectrum-only |
+| Machine-specific panes | ✅ | On-screen BBC keyboard with the acrylic strip over the speaker slots and overlay card, function keys, working BREAK key and lamps; Hardware-pane Memory setting (B+); Hardware-pane Disk system selector; Display-pane colour map; Sound-pane stereo and filter controls |
+| MCP tools | ✅ | Generic: `run`, `step`, `step_frame`, `continue`, `registers`, `set_register`, `read_memory`, `write_memory`, `find`, `disassemble`, `breakpoint`, `delete_breakpoint`, `memory_watchpoint`, `delete_memory_watchpoint`, `symbols`, `symbols_load`, `key`, `type`, `ocr`, `screenshot`, `load` (`.ssd/.dsd/.img/.hfe/.scp` disks and `.uef/.csw` tapes), `eject` (tape or disk), `model`. `chip_state` dumps `crtc`, `ula` (control bits, the logical-to-physical palette, and the screen's mode, size and start address), `sysvia` (with the IC32 latch and fire buttons), `uservia`, `psg` (pitch and level per channel) and `adc`; the Model A has no `uservia` or `adc`, and the B+ adds `paging` (its two latches). `port_in` and `port_out` report that the machine has no I/O port space (hardware is memory-mapped). `trace` and `stop_trace` work in full and portio modes. The Spectrum- and CPC-specific disk, FDC, Multiface and `frame_trace` tools do not apply, and `save` (SZX snapshot) is Spectrum-only |
 | Drive count | ✅ | One or two drives, from **Drive count** in drive 0's options menu; saved, rebuilds the machine. With one drive the 8271 reports drive 1 neither ready nor at track 0 (as the DFS expects), and the 1770 ends a restore on it with a seek error |
 
 ---
@@ -243,7 +278,8 @@ saved from the Drives pane.
 - **Speech processor.** The IC32 latch outputs that would select it are ignored.
 - **Printer and user ports.** The User VIA is fitted but nothing is attached to either port (inputs read high). A printer never acknowledges, so text sent to one with `*FX5,1` and `VDU 2` waits in the MOS's printer buffer, as on a real machine with no printer plugged in.
 - **RS423.** The serial ULA can select it, but nothing is attached: what the ACIA transmits is lost and nothing is received.
-- **Other models.** The Model B+ 64K is not offered: its shadow RAM and ROM selection need the B+ OS ROM (OS 2.00), which is not on the ROM host (`bbc/`). No Master 128 / Compact. The Model A is registered (16 KB, mirrored).
+- **Other models.** No Master 128 / Compact.
+- **ADFS discs.** A 1770 can read double density, but the Drives pane refuses a disc with no single-density track, on the B+ as on the B.
 - **Mice and cartridges.** None are offered for this machine.
 - **Snapshots from other emulators.** Only zx84's own `.bbcstate` is read and
   written (not BeebEm's `.uefstate` or b2's states). Keys held on the host are
@@ -257,7 +293,8 @@ saved from the Drives pane.
 
 - **Unfitted Tube reads 0x00.** The MOS presence test reads the Tube ULA and requires bit 0 clear, so an absent Tube reads 0x00 rather than the 0xFF of other unclaimed addresses.
 - **1770 drive-control latch reads 0xFF.** It is a write-only register, and the DFS presence probe reads it and requires a bit set, so it must not echo what was written.
-- **ROM select is write-only and four bits wide.** The Model B latches the low nibble of any write in 0xFE30–0xFE3F; bit 7 and the other bits do nothing (the B+ and Master decode more).
+- **ROM select is write-only and four bits wide.** The Model B latches the low nibble of any write in 0xFE30–0xFE3F; bit 7 and the other bits do nothing (the B+ decodes more, see Models).
+- **B+ latches cannot be read.** A read of 0xFE30–0xFE3F gives 0xFF. OS 2.00 sets the shadow latch with `ROR &FE34` and clears it with `LSR &FE34`: both decide bit 7 without needing the value read.
 - **Model A RAM mirror.** Address line A14 is not decoded by the 16 KB of RAM, so 0x4000–0x7FFF is the same bytes as 0x0000–0x3FFF, which the video circuit sees as well.
 - **Sideways RAM keeps its contents across BREAK.** Only the ROM select latch is reset, as on the real board.
 - **Read-modify-write on the 1 MHz bus writes twice.** The NMOS 6502 writes the old value back before the new one; to a device that is two writes and two held cycles.
@@ -275,6 +312,8 @@ saved from the Drives pane.
 | Reference | Result | Last checked |
 | --- | --- | --- |
 | [`tests/snapshot/bbc-state.test.ts`](../../tests/snapshot/bbc-state.test.ts) — `.bbcstate`: synthetic firmware with a 1770 or 8271 multi-sector read, the tape, a free-running VIA timer, the SN76489, the ADC with sticks held and Mode 1 drawing all in flight; a fresh machine restored from the file matches the original's registers, cycle count, picture and whole state for 40 frames at High, Mid and Low accuracy; damaged files and another disc interface refused with the machine untouched; refresh resume with the disc remounted and no SHIFT+BREAK; a BASIC program on MOS 1.20 (skipped when the cached ROMs are absent) | Tests | — |
+| [`tests/bbc-plus.test.ts`](../../tests/bbc-plus.test.ts) — the B+ against the Service Manual: paged RAM, latch decoding, which code sees the shadow RAM, the shadow screen, ROM numbers, the 128K's banks, the disc window, the 1 MHz devices, snapshots; OS 2.00 start-up lines and MODE 128 under BASIC (skipped when the cached ROMs are absent) | Tests | 2026-12-29 |
+| *Doctor Who and the Mines of Terror* (B+ and Master version) — runs on the B+ with 64 KB and with 128 KB; the Model B gets its "Needs a machine with OS2.0 or higher" | Headless | 2026-12-29 |
 | [`tests/bbc.test.ts`](../../tests/bbc.test.ts) — registration with the `m6502` CPU family, memory map (RAM, sideways ROM, OS, write-ignoring ROM windows), two 16 KB RAM banks, boot smoke test, RAM dump export | Tests | — |
 | [`tests/bbc-hardware.test.ts`](../../tests/bbc-hardware.test.ts) — SAA5050 alpha and mosaics, sheila IO decode, ROMSEL, IC32 latch, keyboard matrix, option links and CA2, sound strobe, Mode 7 half-line blending, double-height rows, scale-dependent layout, bitmap mode pixel unpacking, ULA palette decode | Tests | — |
 | [`tests/bbc-dfs.test.ts`](../../tests/bbc-dfs.test.ts) — SSD/DSD parse and serialize round trip, 1770 and 8271 register access through the memory bus, drive and ROM socket exposure, NMI handshake per byte | Tests | — |

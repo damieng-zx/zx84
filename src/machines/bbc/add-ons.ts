@@ -28,3 +28,7 @@ export const BBC_ADD_ONS: readonly PeripheralInfo[] = [
       + 'bank from the ROM pane. The contents survive BREAK but not a rebuild.',
   })),
 ];
+
+/** The B+'s: its board has the disc interface, with either controller. Its RAM
+ *  is a size, not a part: see `ui/hardware-section.tsx`. */
+export const BBC_PLUS_ADD_ONS: readonly PeripheralInfo[] = BBC_ADD_ONS.filter(p => p.id === 'disk');

@@ -142,6 +142,18 @@ function dumpAdc(m: BbcMachine): string {
   ].join('\n');
 }
 
+// ── B+ paging ──────────────────────────────────────────────────────────────
+
+/** The B+'s PAL: what its two latches have in the map. */
+function dumpPaging(m: BbcMachine): string {
+  const { romsel, pagedRamOn, shadowOn } = m.memory;
+  return [
+    `&FE30 ROM ${romsel}${pagedRamOn ? ', paged RAM at &8000-&AFFF (the ROM shows at &B000-&BFFF)' : ', paged RAM out'}`,
+    `&FE34 shadow mode ${shadowOn ? 'on: the screen is in shadow RAM, and VDU driver code sees it at &3000-&7FFF' : 'off'}`,
+    `VDU driver code: &C000-&DFFF${pagedRamOn ? ' and &A000-&AFFF' : ''}`,
+  ].join('\n');
+}
+
 export function bbcChips(m: BbcMachine): ChipSection[] {
   const chips: ChipSection[] = [
     { name: 'crtc', description: 'The 6845 CRTC (&FE00): timing, display start, cursor and the beam', dump: () => dumpCrtc(m) },
@@ -158,6 +170,9 @@ export function bbcChips(m: BbcMachine): ChipSection[] {
   chips.push({ name: 'psg', description: 'The SN76489 sound chip (written through the System VIA): three tones and noise', dump: () => dumpPsg(m) });
   if (m.hasUserPort) {
     chips.push({ name: 'adc', description: 'The uPD7002 ADC (&FEC0): joystick channels and conversion', dump: () => dumpAdc(m) });
+  }
+  if (m.memory.plus) {
+    chips.push({ name: 'paging', description: 'The B+ memory PAL (&FE30, &FE34): ROM number, paged RAM and shadow mode', dump: () => dumpPaging(m) });
   }
   return chips;
 }

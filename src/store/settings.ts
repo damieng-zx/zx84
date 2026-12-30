@@ -218,6 +218,7 @@ export const SETTINGS = {
   'msx-floppy': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'bbc-disk-system': { def: '1770', pane: 'peripherals', kind: 'string' },
   'bbc-swr': { def: '0', pane: 'peripherals', kind: 'string' },
+  'bbc-plus-ram': { def: '128', pane: 'hardware', kind: 'string' },
   'electron-plus1': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'electron-plus3': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'electron-dfs': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -753,6 +754,8 @@ export const [bbcDiskSystem, setBbcDiskSystem] = setting('bbc-disk-system',
   savedText('bbc-disk-system') as 'none' | 'acorn' | '1770');
 /** Sideways-RAM sockets fitted, as a decimal bit mask (bit n = socket n). */
 export const [bbcSwr, setBbcSwr] = setting('bbc-swr', savedText('bbc-swr'));
+/** The Model B+'s RAM in KB: '64' or '128'. */
+export const [bbcPlusRam, setBbcPlusRam] = setting('bbc-plus-ram', savedText('bbc-plus-ram') as '64' | '128');
 
 export const [electronPlus1, setElectronPlus1] = setting('electron-plus1', savedFlag('electron-plus1'));
 export const [electronPlus3, setElectronPlus3] = setting('electron-plus3', savedFlag('electron-plus3'));

@@ -10,9 +10,12 @@
  *   0xFE08-0xFE0F  ACIA 6850 status/data (A0 selects; mirrored)
  *   0xFE10-0xFE1F  serial ULA
  *   0xFE20/0xFE21  Video ULA control / palette
- *   0xFE30-0xFE3F  ROM select latch (write-only; the low nibble is the bank)
+ *   0xFE30-0xFE3F  ROM select latch (write-only; the low nibble is the bank).
+ *                  On the B+ A2 splits the block: 0xFE30 (A2 low) is the ROM
+ *                  select latch, whose bit 7 pages in the 12K paged RAM, and
+ *                  0xFE34 (A2 high) the shadow mode latch (bit 7)
  *   0xFE40-0xFE5F  System VIA
- *   0xFE60-0xFE7F  User VIA (Model B only; nothing attached)
+ *   0xFE60-0xFE7F  User VIA (not on the Model A; nothing attached)
  *   0xFE80-0xFE9F  floppy controller (8271 or WD1770, whichever is fitted)
  *   0xFEA0-0xFEBF  Econet
  *   0xFEC0-0xFEDF  uPD7002 ADC
@@ -20,11 +23,18 @@
  * Everything else in 0xFC00-0xFEFF floats high (0xFF).
  *
  * The Model A does not fit the User VIA or the ADC: those windows float too.
- * Every access in this range is on the 1 MHz bus; the machine holds the CPU
- * for it (see bus-timing.ts) before it gets here.
+ * The machine holds the CPU for an access to a 1 MHz device (see bus-timing.ts)
+ * before it gets here.
  */
 
 import type { BbcMachine } from './bbc-machine.ts';
+
+/** The floppy window. The B+ decodes all of 0xFE80-0xFE9F for it, and of the
+ *  address only A0-A2, so its eight registers repeat (Service Manual 5.5.1). */
+function floppyRegister(m: BbcMachine, a: number): number {
+  if (a < 0xFE80 || a > (m.memory.plus ? 0xFE9F : 0xFE87)) return -1;
+  return 0xFE80 | (a & 7);
+}
 
 /** Decode the System VIA port B write into the IC32 74LS259 addressable latch.
  *  Bits 0-2 select the latch output, bit 3 is the data. */
@@ -97,10 +107,11 @@ export function readBbcIo(m: BbcMachine, addr: number): number {
   // Video ULA: A0 selects control (0) / palette (1); the whole 0xFE20-0xFE2F
   // block aliases to those two registers (Acorn DFS 1.20 probes 0xFE29).
   if ((a & 0xFFF0) === 0xFE20) return (a & 1) ? m.videoPaletteRegister : m.videoUlaControl;
-  if (a === 0xFE30) return m.memory.romsel;
+  if (a === 0xFE30 && !m.memory.plus) return m.memory.romsel;
   // The floppy window hosts either controller (8271: FE80-FE84; WD1770: FE80
   // + FE84-FE87); each claims its own registers and floats the rest high.
-  if (a >= 0xFE80 && a <= 0xFE87) return m.disc ? m.disc.read(a) : 0xFF;
+  const floppy = floppyRegister(m, a);
+  if (floppy >= 0) return m.disc ? m.disc.read(floppy) : 0xFF;
   // The Tube ULA is absent: the MOS's presence test ($DB3D) reads 0xFE E0 and
   // requires bit 0 clear, so a no-Tube bus reads 0x00 rather than 0xFF.
   if (a >= 0xFEE0) return 0x00;
@@ -150,12 +161,17 @@ export function writeBbcIo(m: BbcMachine, addr: number, val: number): void {
       if (m.hasUserPort) m.userVia.write(a & 0x0F, v);
       return;
     case 0xFE30:
+      if (m.memory.plus) {
+        if ((a & 4) !== 0) { m.memory.setShadow((v & 0x80) !== 0); return; }
+        m.memory.pagedRamOn = (v & 0x80) !== 0;
+      }
       m.memory.romsel = v & 0x0F;                  // the whole 16-byte block latches it
       return;
     default: break;
   }
   if ((a & 0xFFF0) === 0xFE10) { m.writeSerialUla(v); return; }
-  if (a >= 0xFE80 && a <= 0xFE87) { m.disc?.write(a, v); return; }
+  const floppy = floppyRegister(m, a);
+  if (floppy >= 0) { m.disc?.write(floppy, v); return; }
   if (a >= 0xFEC0 && a <= 0xFEDF) { if (m.hasUserPort) m.adc.write(a & 3, v, m.cpu.tStates); return; }
   // Econet/Tube: ignored
 }

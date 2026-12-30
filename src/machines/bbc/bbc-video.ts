@@ -146,7 +146,7 @@ export class BbcVideo {
   /** Fetch the character row at `maRow` and run it through the SAA5050. */
   private teletextCells(m: BbcMachine, maRow: number): void {
     for (let c = 0; c < TELETEXT_COLS; c++) {
-      this.rowBytes[c] = m.memory.ram[teletextAddr(maRow + c)];
+      this.rowBytes[c] = m.memory.screen[teletextAddr(maRow + c)];
     }
     this.saa.renderRow(this.rowBytes, TELETEXT_COLS, this.cells);
   }
@@ -241,7 +241,7 @@ export class BbcVideo {
       const ma = maRow + p;
       let addr = ((ma & 0x1FFF) << 3) | ra;
       if (ma & 0x1000) addr = (addr - sub) & 0x7FFF;
-      const byte = m.memory.ram[addr & 0x7FFF];
+      const byte = m.memory.screen[addr & 0x7FFF];
       // The ULA interleaves the pixel bits across the byte rather than
       // packing them contiguously: the top `bpp` bits of the byte are the
       // most-significant bits of the `n` pixels, then the next group, etc.
