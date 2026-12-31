@@ -17,7 +17,9 @@
  *   0x20–27  keyboard status/int-mask (0x20), ADC mask (0x21), drive select
  *            (0x23), ROM/RAM overlay toggle (0x24), fire mask (0x25)
  *   0x28–2F  Z80 CTC (channels 0–3)
- *   0x30–37  Z80 PIO (stubbed)
+ *   0x30–37  Z80 PIO (TC-01): port A data 0x30 and control 0x31 (the printer,
+ *            not modelled), port B data 0x32 and control 0x33 (the user I/O
+ *            socket); A2 ignored. Joystick and printer ports on the 256
  *   0x38–3F  ADC0844 (stubbed)
  *
  * The keyboard is scanned through the AY: writing AY register 14 selects the
@@ -27,6 +29,7 @@
 
 import type { EinsteinMachine } from '@/machines/einstein/einstein-machine.ts';
 import { V9938 } from '@/cores/v9938.ts';
+import { PIO_PORT_A, PIO_PORT_B } from '@/cores/z80-pio.ts';
 import {
   EINSTEIN_INT_KEY, EINSTEIN_INT_ADC, EINSTEIN_INT_FIRE, EINSTEIN_ADC_CONVERSION_T,
 } from '@/machines/einstein/constants.ts';
@@ -79,6 +82,7 @@ export function wireEinsteinPortIO(m: EinsteinMachine): void {
   const ctc = m.ctc;
   const kbd = m.keyboard;
   const memory = m.memory;
+  const pio = m.pio;
   const is256 = vdp instanceof V9938;
 
   cpu.portOut = (port: number, val: number): void => {
@@ -144,8 +148,14 @@ export function wireEinsteinPortIO(m: EinsteinMachine): void {
       case 0x28: // Z80 CTC
         ctc.write(reg, val);
         break;
-      case 0x30: // Einstein 256: port A = printer data low nibble + strobe;
+      case 0x30: // TC-01: Z80 PIO, A1 the port and A0 its control register.
+        //          Einstein 256: port A = printer data low nibble + strobe;
         //          0x31 = port A interrupt mask. Not modelled (no printer).
+        if (pio) {
+          const port = (reg & 2) !== 0 ? PIO_PORT_B : PIO_PORT_A;
+          if (reg & 1) pio.writeControl(port, val);
+          else pio.writeData(port, val);
+        }
         break;
       case 0x38: // ADC0844 (TC-01): the byte is the MUX address (b2 set:
         //          single-ended, b1-b0 the channel) and starts a
@@ -239,14 +249,16 @@ export function wireEinsteinPortIO(m: EinsteinMachine): void {
           if (reg === 2) return 0x60 | kbd.joystickByte(1, m.joystickDirBits(0));
           return 0xFF;
         }
-        return 0xFF;
+        // TC-01: the PIO's control registers cannot be read.
+        if (!pio || (reg & 1) !== 0) return 0xFF;
+        return pio.readData((reg & 2) !== 0 ? PIO_PORT_B : PIO_PORT_A);
       case 0x38:
         m.boardIntPending &= ~EINSTEIN_INT_ADC;     // reading clears INTR
         // Einstein 256: a digital stick read as an ADC (0x00 / 0x7F / 0xFF).
         if (is256) return m.pseudoAdcRead();
         // TC-01 ADC0844 (0x38–0x3F): the last conversion's result.
         return m.adcResult;
-      default:   // 8251 data, PIO, ADC, unmapped
+      default:   // unmapped
         return 0xFF;
     }
   }

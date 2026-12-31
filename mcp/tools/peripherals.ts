@@ -6,7 +6,7 @@ import { variantForModel, variantLabel } from '../../src/machines/spectrum/perip
 import { isPlusDCapable, isBetaDiskCapable, isUspeechCapable } from '../../src/models.ts';
 import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { state, initMachine } from '../state.ts';
-import { activeAtari, activeCbm64, activeCbmDriveHost, activeColecovision, activeCpc, activeElectron, activeMsx, activeMtx, activeSg1000, activeSpectrum, activeVectrex } from '../concrete.ts';
+import { activeAtari, activeCbm64, activeCbmDriveHost, activeColecovision, activeCpc, activeEinstein, activeElectron, activeMsx, activeMtx, activeSg1000, activeSpectrum, activeVectrex } from '../concrete.ts';
 import { text } from '../format.ts';
 import { SF7000_ROM } from '../../src/machines/sg1000/add-ons.ts';
 import { isSc3000 } from '../../src/machines/sg1000/models.ts';
@@ -265,6 +265,29 @@ export function register(server: McpServer): void {
       u.enabled = true;
       spec.reset();
       return text('Currah µSpeech enabled. Machine reset; its ROM pages in on the first interrupt (RAMTOP drops by 256 bytes for its speech buffer).');
+    },
+  );
+
+  server.registerTool(
+    'einsteinspeech',
+    {
+      description: 'Plug in, remove, or inspect the J&K speech synthesiser on the user I/O socket of a Tatung Einstein TC-01 (SP0256-AL2 on port B of the PIO, 0x32/0x33). Loads the allophone ROM; no reset is needed. Status shows whether it is speaking (PB6) and the last sound taken.',
+      inputSchema: { action: z.enum(['on', 'off', 'status']).describe('Action to perform') },
+    },
+    async ({ action }) => {
+      const unit = activeEinstein()?.speech;
+      if (!unit) return text('The speech synthesiser is a Tatung Einstein TC-01 peripheral.');
+      if (action === 'on' && !unit.chip.romLoaded) {
+        try {
+          unit.loadRom(await fetchSp0256Rom());
+        } catch (err) {
+          return text(`Failed to load the SP0256-AL2 ROM: ${err}`);
+        }
+      }
+      if (action !== 'status') activeEinstein()?.setSpeech(action === 'on');
+      return text(`Einstein speech synthesiser: ${unit.fitted ? 'ON' : 'OFF'}` + (unit.fitted
+        ? `  speaking=${!unit.chip.idle}  soundWaiting=${!unit.chip.ready}  soundsTaken=${unit.accepted}  last=${unit.lastSound < 0 ? '-' : unit.lastSound}`
+        : ''));
     },
   );
 

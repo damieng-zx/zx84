@@ -58,6 +58,21 @@ const EINSTEIN_UI: MachineUiCapabilities = {
   charset: 'spectrum',
 };
 
+/** Only the TC-01 has the user I/O socket the speech synthesiser plugs into. */
+const TC01_UI: MachineUiCapabilities = {
+  ...EINSTEIN_UI,
+  soundDevices: [
+    { id: 'psg', label: 'AY-3-8910', volumeSetting: 'beeper-volume' },
+    { id: 'speech', label: 'Speech', volumeSetting: 'einstein-speech-volume', enabledSetting: 'einstein-speech', maxVolume: 200 },
+  ],
+  peripherals: [
+    {
+      id: 'speech', label: 'Speech synthesiser', category: 'sound', setting: 'einstein-speech', fit: 'live', romFailId: 'einstein-speech',
+      title: 'The J&K speech synthesiser, an SP0256-AL2 in a box on the user I/O socket. Programs written for it speak through it.',
+    },
+  ],
+};
+
 /** Descriptor for the Einstein — shared by the registry entry and the machine
  *  instance's own `descriptor` getter. Screen geometry is per-model: the
  *  TC-01's TMS9929A drives a 256×192 active area, the 256's V9938 a 512×212
@@ -84,7 +99,7 @@ export function einsteinDescriptor(model: MachineModel, locale: MachineLocale = 
         activeWidth: 256, activeHeight: 192,
         borderLeft: EINSTEIN_BORDER_LEFT, borderTop: EINSTEIN_BORDER_TOP,
       },
-    ui: EINSTEIN_UI,
+    ui: is256 ? EINSTEIN_UI : TC01_UI,
   };
 }
 

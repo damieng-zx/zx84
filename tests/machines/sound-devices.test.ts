@@ -16,6 +16,7 @@ import { Spectrum } from '@/machines/spectrum/spectrum.ts';
 import { spectrumDescriptor } from '@/machines/spectrum/descriptor.ts';
 import { apple2Descriptor } from '@/machines/apple2/descriptor.ts';
 import { atariDescriptor } from '@/machines/atari/descriptor.ts';
+import { einsteinDescriptor } from '@/machines/einstein/descriptor.ts';
 import { msxDescriptor } from '@/machines/msx/descriptor.ts';
 import { MsxMachine } from '@/machines/msx/msx-machine.ts';
 import { Apple2Machine } from '@/machines/apple2/apple2-machine.ts';
@@ -130,6 +131,12 @@ describe('what each machine declares', () => {
     expect(present(apple2Descriptor('apple2e'))).toEqual(['beeper']);
     expect(present(apple2Descriptor('apple2e'), 'apple2-mockingboard')).toEqual(['beeper', 'psg']);
     expect(present(apple2Descriptor('apple2c'), 'apple2-mockingboard')).toEqual(['beeper']);
+  });
+
+  it('a TC-01 has only the AY until the speech synthesiser is fitted; a 256 cannot take one', () => {
+    expect(present(einsteinDescriptor('einstein-tc01'))).toEqual(['psg']);
+    expect(present(einsteinDescriptor('einstein-tc01'), 'einstein-speech')).toEqual(['psg', 'speech']);
+    expect(present(einsteinDescriptor('einstein-256'), 'einstein-speech')).toEqual([]);
   });
 
   it('machines whose only sound is one device declare no mix', () => {

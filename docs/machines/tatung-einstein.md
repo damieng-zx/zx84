@@ -28,7 +28,7 @@ BASIC or Xtal DOS loads from a floppy image in drive A:.
 
 | Model | Year | RAM | ROM | Video | Sound | Storage | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| TC-01 (`einstein-tc01`) | 1984 | 64 KB | 8 KB MOS | TMS9929A, 16 KB VRAM, 256×192 | AY-3-8910 | 2 × WD1770 floppy drives | PAL 50 Hz; output buffer 320×240 with border. 8251 USART and Z80 PIO are stubbed |
+| TC-01 (`einstein-tc01`) | 1984 | 64 KB | 8 KB MOS | TMS9929A, 16 KB VRAM, 256×192 | AY-3-8910 | 2 × WD1770 floppy drives | PAL 50 Hz; output buffer 320×240 with border. 8251 USART is stubbed |
 | Einstein 256 (`einstein-256`) | 1986 | 64 KB (+ 192 KB VRAM) | 16 KB MOS 2.1 | V9938, 192 KB VRAM, 512×212 | AY-3-8910 | 2 × WD1770 floppy drives | Output buffer 576×240 presented at half width (`pixelAspectX` 0.5); adds ALPHA LOCK latch and system-status port; no PIO or ADC0844 |
 
 ### ROM sets
@@ -66,7 +66,7 @@ same CDN and cached; see Peripherals.
 | Joystick ports | 256 | ✅ | 0x30 (port A, joystick 2) and 0x32 (port B, joystick 1): b0 up, b1 down, b2 left, b3 right, b4 fire, active low; b6–b5 printer status |
 | ALPHA LOCK latch, system status | 256 | ✅ | Port 0x22 toggles the latch on any access; port 0x26 reports ALPHA LOCK key, ROM paged in, and hardwired dipswitches (50 Hz, parallel printer, English, no mouse). The ALPHA LOCK key has a lamp on the on-screen keyboard |
 | Intel 8251 USART | all | ✗ | Stubbed: status reads return Tx-ready, no receive, writes ignored |
-| Z80 PIO | TC-01 | ✗ | Ports 0x30–0x37 decoded and ignored; reads return 0xFF |
+| Z80 PIO | TC-01 | ◐ | [`src/cores/z80-pio.ts`](../../src/cores/z80-pio.ts). Port A (data 0x30, control 0x31) is the printer's, with nothing on it; port B (data 0x32, control 0x33) is the user I/O socket (Hardware Manual, page 3.18). Mirrored at 0x34–0x37; the control registers read 0xFF. All four modes set which lines are driven. No handshake and no interrupts |
 
 ---
 
@@ -77,10 +77,50 @@ same CDN and cached; see Peripherals.
 | Floppy drives A: and B: | disk | all | ✅ | Two WD1770 drives (units 0 and 1). Per-drive write-protect, drive-B force-ready, flip side for flippy images, and drive sounds (profile chosen from the image capacity) |
 | Xtal DOS boot disk | disk | all | ✅ | Hardware-pane checkbox **Xtal DOS**, on by default. While drive A: is empty a hidden Xtal DOS system disk (fetched from the ROM CDN and cached) is mounted there, so the machine boots straight into Xtal DOS. A disk the user loads into drive A: replaces it; ejecting that disk brings it back; turning the option off removes it. If the disk cannot be fetched the option does nothing |
 | Joysticks | input | all | ✅ | Two sticks with one fire button each. Fire is status port 0x20 bit 0 (player 1) or bit 1 (player 2), active low, and raises the fire interrupt at the next 50 Hz scan. On the TC-01 the sticks feed the ADC0844 — a gamepad's analogue stick proportionally, keys and the on-screen pad at full deflection; on the 256 they drive the digital ports (half deflection counts as pushed) |
+| J&K speech synthesiser | sound | TC-01 | ✅ | Peripherals-pane checkbox **Speech synthesiser**, off by default. An SP0256-AL2 ([`src/cores/sp0256.ts`](../../src/cores/sp0256.ts), shared with the Spectrum's Currah µSpeech) in a box on the user I/O socket. Needs `sp0256-al2.rom` from the ROM host. Has its own volume in the Sound pane. The 256 has no such socket. See [The speech synthesiser](#the-speech-synthesiser) |
 | Mouse | input | all | ✗ | No mouse pane; the 256's status port reports no mouse |
 
 **Combination rules:** None. The Xtal DOS option only applies while drive A: holds
 no user disk.
+
+### The speech synthesiser
+
+J&K Software's box, sold in 1985 with a disk of BASIC programs, plugs into the user
+I/O socket. Programs send it numbers from 0 to 63, each a speech sound or a pause.
+
+| Line | Use |
+| --- | --- |
+| PB0–PB5 | The number of the sound (the chip's A1–A6) |
+| PB6 | 0 when the chip is silent, 1 while it speaks (its SBY, inverted) |
+| PB7 | The chip's /ALD: a falling edge sends the number |
+
+**Documented.** The [manual](https://www.tatungbytes.co.uk/downloads/speech-manual)
+names the chip, the socket, and the `OUT` and `WAIT` commands, and lists the numbers,
+which are the SP0256-AL2's. That the socket is PIO port B is in the Hardware Manual.
+The [SP0256-AL2 data sheet](https://people.ece.cornell.edu/land/courses/ece4760//Speech/SPO256-AL2.pdf)
+gives the strobe, SBY, the one number that can wait while another is spoken, and
+that the last sound goes on until a pause is sent.
+
+**Worked out from the programs.** No circuit of the box has been found, so the use
+of the three lines comes from the disk's programs:
+
+- They wait for PB6 to be 0. It has to mean silent and not just room for another
+  number (LRQ): DEMO sends both sounds of a letter's name after one wait, and START
+  its last sound and the pause that ends it, and with LRQ the second would be lost.
+- They send 128 after a number, which ends the strobe.
+- PB7 is pulled high in the box. START and the games send no 128 between numbers but
+  turn the port to input to look at PB6, and that has to end the strobe.
+
+**Assumed.** The chip runs at the data sheet's 3.12 MHz. The output filter and the
+level are those of the µSpeech. The box's own volume knob is the Sound pane's slider,
+and its on/off switch is the checkbox.
+
+Two things follow that may look like faults. The first number sent after a reset is
+lost if the program does not send 128 or a 0 first, because the PIO's output register
+starts at 0 and PB7 is already low. DEMO sends three or more sounds after one wait
+for the capitals Q, X and Z and the digits 0, 1, 3, 5, 6, 7 and 9, and at least one of each is lost.
+How a real box says those is not known: Z, 0, 1 and 9 have a delay before the third
+sound, about 100 ms, that is too short here for the first to have ended.
 
 ---
 
@@ -106,7 +146,8 @@ machine is touched, deflated when saved). It holds the Z80 with its hidden
 MEMPTR/Q latches and interrupt delays, the 64 KB of RAM and the ROM-overlay
 toggle, the whole VDP (TMS9929A VRAM and registers on the TC-01; the V9938's
 VRAM, palette, status and command engine on the 256), the AY-3-8910's
-registers and generators, the keyboard row-select and ALPHA LOCK latches, the
+registers and generators, the TC-01's PIO and the speech synthesiser down to the
+sample its chip has reached, the keyboard row-select and ALPHA LOCK latches, the
 CTC's four channels with their daisy-chain latches, the keyboard/ADC/fire
 interrupt requests and masks, the ADC0844's channel and latched result (the 256's
 pseudo-ADC selection), the 256's VDP interrupt mask, the 2 MHz CTC
@@ -116,7 +157,9 @@ file also carries both drives' disks exactly as the controller sees them
 (writes included), their names and write-protect tabs. The header records the
 MOS ROM's CRC (a different ROM is loaded anyway, with a warning) and the number
 of drives fitted; a state from another drive count is refused until the Drives
-pane matches. A state is taken between frames (a frame a debugger stop left
+pane matches. Loading a state plugs the speech synthesiser in or out to match it, and
+is refused if that needs a ROM that has not been fetched; a file from before it was
+emulated leaves it as it is. A state is taken between frames (a frame a debugger stop left
 open is run to its end first). A state for the other Einstein model switches
 to it first.
 
@@ -160,7 +203,7 @@ full 64 KB of underlying RAM, ignoring the ROM overlay).
 | On-screen keyboard | ✅ | A separate deck for each model (TC-01 deck; the 256's deck with L-shaped ENTER, function-key legend card and four-wedge cursor pad). |
 | Host keyboard | ✅ | Physical-position mapping, US layout (best-effort for punctuation). Alt is GRAPH, CapsLock is ALPHA LOCK, F1–F8 are F0–F7, Pause is BREAK, Backspace and Delete are INS DEL. Cursor keys are model-specific chords: TC-01 holds SHIFT for left and up; on the 256 left has its own cell and up is CONTROL+K |
 | Status LEDs | ✅ | Keyboard, sound chip (AY-3-8910), disk and TEXT |
-| MCP tools | ✅ | Generic tools only (run, step, registers, memory, breakpoints and watchpoints, ports, `key`, `type`, `load` with `drive`, `eject`, `screenshot`, `ocr`, `model`). `trace` works. `chip_state` dumps `vdp` (the TMS9929A, or on the 256 the V9938's mode, table addresses and line interrupt), `psg` (with the keyboard row it selects), `ctc` (with the 2 MHz CLK/TRG wiring and the channel 2 → 3 chain), `fdc`, `paging` (the MOS overlay) and `board` (interrupt sources and masks, status port 0x20, the ADC0844 or the 256's pseudo-ADC and ALPHA LOCK). No Einstein-specific tools. `frame_trace`, `save` (Spectrum snapshot), the uPD765A inspection tools (`disk_geometry`, `track_geometry`, `sector_read`, `weak`) and the Spectrum/CPC disk helpers do not apply; `fdc_log` stays empty because the WD1770 core does not write to the log |
+| MCP tools | ✅ | The generic tools (run, step, registers, memory, breakpoints and watchpoints, ports, `key`, `type`, `load` with `drive`, `eject`, `screenshot`, `ocr`, `model`). `trace` works. `chip_state` dumps `vdp` (the TMS9929A, or on the 256 the V9938's mode, table addresses and line interrupt), `psg` (with the keyboard row it selects), `ctc` (with the 2 MHz CLK/TRG wiring and the channel 2 → 3 chain), `pio` and `speech` (TC-01, the latter when fitted), `fdc`, `paging` (the MOS overlay) and `board` (interrupt sources and masks, status port 0x20, the ADC0844 or the 256's pseudo-ADC and ALPHA LOCK). `einsteinspeech` fits the speech synthesiser and shows whether it is speaking and the last sound it took. `frame_trace`, `save` (Spectrum snapshot), the uPD765A inspection tools (`disk_geometry`, `track_geometry`, `sector_read`, `weak`) and the Spectrum/CPC disk helpers do not apply; `fdc_log` stays empty because the WD1770 core does not write to the log |
 | Drive count | ✅ | One or two drives, from **Drive count** in drive A's options menu; saved, rebuilds the machine. Unconnected units give a seek error |
 
 ---
@@ -174,7 +217,8 @@ None known.
 - **Cassette.** No tape service, tape pane or tape port I/O; the deck is inert. The 256's system-status cassette bit is never set.
 - **Snapshots: other formats, keys and disks on refresh.** Only zx84's own `.einstate` is read or written. Which keys are held is not part of a state (a restore releases them all), and the refresh copy leaves the disks to the shell (see Media formats).
 - **Intel 8251 USART.** Stubbed (Tx-ready status, no receive).
-- **Z80 PIO (TC-01) and 256 printer port.** Writes are ignored; the TC-01 reads 0xFF. The 256's port 0x30 returns idle printer status.
+- **Printer.** Nothing is on the TC-01's PIO port A, and the 256's port 0x30 returns idle printer status.
+- **Z80 PIO handshake and interrupts.** The interrupt words are taken and kept, but no request is raised.
 - **ADC0844 differential modes.** The MUX address's mode bits are not decoded: every conversion is single-ended on the channel in b1–b0.
 - **Mouse.** No mouse type is offered.
 - **256 dipswitches.** Hardwired to 50 Hz, parallel printer, English.
@@ -206,6 +250,9 @@ None known.
 | `tests/einstein/einstein-start-typing.test.ts`, `tests/library/einstein-library.test.ts` | The typed start: it waits for the DOS prompt, types the whole command, gives up without one; what of the 8bitdb records gets into the library | — |
 | `tests/einstein/einstein-chips.test.ts` | `chip_state`: the sections per model; the TMS9929A's R1 and backdrop with the frame flag left set; the V9938's GRAPHIC 4 mode bits, display page and sprite attribute address; PSG pitch at 2 MHz and the selected keyboard row; a CTC timer rate (256 × 125 / 4 MHz) and the board wiring; the drive select latch on the WD1770; the ROM overlay; interrupt masks, status port 0x20 and a pending keyboard request not cleared | — |
 | `tests/machines/einstein/media-routing.test.ts`, `tests/machines/disk-pause.test.ts`, `tests/machines/frame-probe.test.ts` | `.dsk`/`.hfe` mount to drive A:/B:, `accepts()` list, refusal of other files, mount preserves run state, drive-sound feed and format latch | — |
+| `tests/cores/z80-pio.test.ts` | PIO control words, the lines each mode drives, mixed mode 3 reads, the output register kept through mode changes and cleared by a reset | — |
+| `tests/einstein/einstein-speech.test.ts` | The speech synthesiser: TC-01 only and off by default, its ROM request, the strobe edge, PB6, two sounds after one wait and a third lost, START's loop in order and in step (turbo too), the held last sound, volume, reset, snapshots with older files and refusal | — |
+| J&K demonstration disk (WELCOME, ABC, DEMO, START) and Sword Feud's speech routine, real MOS and chip ROM (headless) | The sounds reach the chip in the programs' order, each after the last ends; DEMO says the manual's `heL;O;:evrEbodE` with none lost (ALPHA LOCK off, or it is all capitals). Listening to it is still to do | 2026-12-31 |
 | Genuine MOS 1.21 boot (headless) | Renders the MOS sign-on screen; typed keys echo and are processed | 2026-07-14 |
 | Genuine Xtal DOS 1.11 system `.dsk` | Boots from drive A: through the WD1770 | 2026-07-14 |
 | MOS 1.2 and MOS 2.1 key-decode tables, every matrix cell and modifier swept headlessly against the real ROMs | Matrix and cursor chords match the ROMs | 2026-09-08 |

@@ -10,6 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import { Sp0256, decodeSp0256Coefficient, normaliseSp0256Rom } from '@/cores/sp0256.ts';
 
 // ── A minimal assembler for the bit-serial stream ──────────────────────────
@@ -60,10 +61,13 @@ function loadE(b: Bits, ampReg: number, period: number, rpt: number): Bits {
 }
 const prog = (): Bits => new Bits();
 
+/** The samples of the program, then a 0 for the one that found the chip halted: by
+ *  then it is holding the last sound, which has tests of its own. */
 function run(chip: Sp0256, maxSamples = 20000): number[] {
   const out: number[] = [];
   while (out.length < maxSamples) {
-    out.push(chip.nextSample());
+    const sample = chip.nextSample();
+    out.push(chip.idle ? 0 : sample);
     if (chip.idle) break;
   }
   return out;
@@ -277,5 +281,71 @@ describe('SP0256 — data block widths', () => {
       c.writeAld(0);
       expect(run(c).filter((s) => s !== 0).map((s) => Math.round(s / LSB))).toEqual([16]);
     }
+  });
+});
+
+// "Every utterance must be followed by a pause in order to make the chip stop
+// talking the last allophone" (SP0256-AL2 data sheet); it goes on repeating the end
+// of it. Amplitude register 0x44 is 4 << 2 = 16, and an impulse of period p comes
+// every p + 1 samples.
+describe('SP0256 — standby', () => {
+  const sound = (): Bits => loadE(prog(), 0x44, 3, 2).op(RTS);
+  const samples = (c: Sp0256, n: number): number[] => Array.from({ length: n }, () => Math.round(c.nextSample() / LSB));
+
+  it('goes on repeating the end of the last allophone, with SBY and LRQ saying it is done', () => {
+    const c = make(romWith(sound()));
+    c.writeAld(0);
+    while (!c.idle) c.nextSample();
+    const held = samples(c, 400);
+    const impulses = held.flatMap((s, i) => (s !== 0 ? [i] : []));
+    expect(held.filter((s) => s !== 0).every((s) => s === 16)).toBe(true);
+    expect(new Set(impulses.slice(1).map((at, i) => at - impulses[i]))).toEqual(new Set([4]));
+    expect(impulses).toHaveLength(100);
+    expect([c.idle, c.ready]).toEqual([true, true]);
+  });
+
+  it('is silent once a pause has ended the utterance', () => {
+    const c = make(romWith(loadE(prog(), 0x44, 3, 2).op(PAUSE, 1).op(RTS)));
+    c.writeAld(0);
+    while (!c.idle) c.nextSample();
+    expect(samples(c, 400).every((s) => s === 0)).toBe(true);
+  });
+
+  it('takes a new allophone at the next sample, part-way through a held period', () => {
+    const c = make(romWith(sound()));
+    c.writeAld(0);
+    while (!c.idle) c.nextSample();
+    samples(c, 2);
+    c.writeAld(1);
+    expect(c.idle).toBe(false);
+    expect(samples(c, 1)).toEqual([16]);      // its own opening impulse
+    expect(c.ready).toBe(true);
+  });
+
+  it('is silenced by a reset', () => {
+    const c = make(romWith(sound()));
+    c.writeAld(0);
+    while (!c.idle) c.nextSample();
+    c.reset();
+    expect(samples(c, 100).every((s) => s === 0)).toBe(true);
+  });
+});
+
+describe('SP0256 — snapshot', () => {
+  it('carries on from the same sample, with a second allophone waiting', () => {
+    const rom = romWith(loadE(loadE(prog(), 0x44, 7, 3), 0x64, 0, 2).op(RTS));
+    const a = make(rom);
+    a.writeAld(0);
+    for (let i = 0; i < 13; i++) a.nextSample();
+    a.writeAld(1);
+    const w = new StateWriter();
+    a.saveState(w);
+    const b = make(rom);
+    b.loadState(new StateReader(w.finish()));
+    expect(b.ready).toBe(false);
+    const next = (c: Sp0256): number[] => Array.from({ length: 600 }, () => c.nextSample());
+    const expected = next(a);
+    expect(expected.some((s) => s !== 0)).toBe(true);
+    expect(next(b)).toEqual(expected);
   });
 });

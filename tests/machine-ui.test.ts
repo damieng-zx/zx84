@@ -65,13 +65,13 @@ describe('machine-ui manifest', () => {
   it('Peripherals is a plain dynamic-import thunk, only where a machine has its own pieces', () => {
     // Not a lazy component: the Peripherals pane imports it and reads appliers,
     // controls and accessories out of the module.
-    for (const kind of ['spectrum', 'cpc', 'msx', 'mtx', 'zx8x', 'bbc']) {
+    for (const kind of ['spectrum', 'cpc', 'msx', 'mtx', 'zx8x', 'bbc', 'einstein']) {
       const load = machineUi(kind).Peripherals;
       expect(typeof load, kind).toBe('function');
       expect(isLazyLoader(load), kind).toBe(false);
     }
     // Their add-ons are all generic rows.
-    for (const kind of ['c64', 'apple2', 'electron', 'einstein', 'lynx']) {
+    for (const kind of ['c64', 'apple2', 'electron', 'lynx']) {
       expect(machineUi(kind).Peripherals, kind).toBeUndefined();
     }
   });
