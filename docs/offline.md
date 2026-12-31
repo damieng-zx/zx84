@@ -12,7 +12,9 @@ open until the download finishes.
 Unchecking a group clears it and shows its models. The arrow expands or
 collapses a group without changing the selection. The total includes ZX84
 and counts shared files once. Sizes estimate the space used by the files
-before browser storage overhead. Network transfers may be smaller.
+before browser storage overhead. Network transfers may be smaller. Choosing all machines downloads their
+JavaScript and stylesheets together in one compressed file. The app and
+firmware download separately.
 
 Reopen ZX84 in the same browser to use it offline. If your last machine
 wasn't saved, ZX84 starts with one you selected. Bring your own local media

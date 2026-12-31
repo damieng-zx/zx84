@@ -65,7 +65,18 @@ export function offlineManifest(): Plugin {
         for (const [id, { kind, files }] of Object.entries(catalogue.models)) {
           models[id] = [...[...families.get(kind)!].filter(path => !common.has(path)), ...files];
         }
-        const manifest = { version, assets: [...common], models, bytes, optional: catalogue.optional };
+        // Only the transport changes. The ordered file list and existing byte
+        // counts let the browser restore each original URL without decoding JS.
+        const paths = [...assigned].filter(path => !common.has(path) && /\.(js|css)$/.test(path)).sort();
+        const source = Buffer.concat(paths.map(path => {
+          const item = bundle[path.slice(1)];
+          return Buffer.from(item.type === 'chunk' ? item.code : item.source);
+        }));
+        const digest = createHash('sha256').update(source).digest();
+        const fileName = `offline-machines-${digest.toString('hex').slice(0, 16)}.txt`;
+        this.emitFile({ type: 'asset', fileName, source });
+        const pack = { url: '/' + fileName, integrity: 'sha256-' + digest.toString('base64'), files: paths };
+        const manifest = { version, assets: [...common], models, bytes, optional: catalogue.optional, pack };
         const id = hash.update(JSON.stringify(manifest)).digest('hex');
         this.emitFile({ type: 'asset', fileName: 'offline.json', source: JSON.stringify({ id, ...manifest }) });
       },

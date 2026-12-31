@@ -25,6 +25,27 @@ function measure(roots) {
   return { files: files.size, bytes, brotliBytes };
 }
 
+// Compare equivalent machine JS + CSS payloads and check that unpacking
+// restores each emitted file byte for byte, including multibyte characters.
+function measurePack() {
+  if (!existsSync('dist/offline.json')) return;
+  const { assets, models, bytes, pack } = JSON.parse(readFileSync('dist/offline.json', 'utf8'));
+  if (!pack) return;
+  const expected = new Set(Object.values(models).flat().filter(url =>
+    url.startsWith('/assets/') && /\.(js|css)$/.test(url) && !assets.includes(url)));
+  const data = readFileSync('dist' + pack.url);
+  let offset = 0, individual = 0;
+  for (const url of pack.files) {
+    if (!expected.delete(url)) throw new Error('Unexpected pack file ' + url);
+    const end = offset + bytes[url];
+    if (!data.subarray(offset, end).equals(readFileSync('dist' + url))) throw new Error('Pack mismatch ' + url);
+    offset = end;
+    individual += brotliSize('dist' + url);
+  }
+  if (offset !== data.length || expected.size) throw new Error('Pack does not cover the selected assets');
+  return { files: pack.files.length, individualBrotliBytes: individual, packBrotliBytes: brotliSize('dist' + pack.url) };
+}
+
 // The entry contains Spectrum. Count the static imports of each additional
 // machine once, excluding optional UI, firmware and non-JS assets.
 const machines = js.filter(id => manifest[id].isDynamicEntry && /^src\/machines\/[^/]+\/[^/]+\.ts$/.test(id));
@@ -42,4 +63,5 @@ console.log(JSON.stringify({
   otherMachines: { families: startup.length, files: summarize('files'), brotliBytes: summarize('brotliBytes') },
   allMachines: measure([...entry, ...machines]),
   allJavaScript: measure(js),
+  machinePack: measurePack(),
 }, null, 2));

@@ -125,3 +125,70 @@ it('preserves the previous selection when a newly selected machine cannot boot',
   await expect(saveOffline(release, ['two'], progress)).rejects.toThrow('required files');
   expect(await installedCopy()).toEqual(first);
 });
+
+const pack = {
+  url: '/offline-machines-test.txt',
+  integrity: 'sha256-ZdVNdyiul/xvXP3JgX83Vlh/5FYs2dSusiHylV91Edw=',
+  files: ['/assets/shared.css', '/assets/board.js'],
+};
+const packed: OfflineManifest = {
+  ...release, pack, assets: ['/', '/assets/base.js'],
+  models: { a: ['/assets/board.js', '/assets/shared.css', firmware[0]], b: ['/assets/shared.css'] },
+  bytes: { '/': 5, '/assets/base.js': 5, '/assets/shared.css': 3, '/assets/board.js': 4, [firmware[0]]: 5 },
+};
+
+it('downloads one pack for all models and restores UTF-8 bytes under their original URLs and types', async () => {
+  network.mockImplementation(url => url === pack.url ? Promise.resolve(new Response('a{}π()')) : serve(url));
+  const update = vi.fn();
+  const copy = await saveOffline(packed, ['b', 'a'], update);
+  expect(network.mock.calls.map(([url]) => url).sort()).toEqual(
+    ['/', '/assets/base.js', pack.url, firmware[0], '/offline.json'].sort());
+  expect(network).toHaveBeenCalledWith(pack.url, expect.objectContaining({ integrity: pack.integrity }));
+  const cache = storage.get(copy.name)!;
+  expect(cache.has(pack.url)).toBe(false);
+  const css = cache.get('/assets/shared.css')!;
+  const js = cache.get('/assets/board.js')!;
+  expect(css.headers.get('content-type')).toBe('text/css');
+  expect(await css.text()).toBe('a{}');
+  expect(js.headers.get('content-type')).toBe('text/javascript');
+  expect(await js.text()).toBe('π()');
+  expect(update).toHaveBeenLastCalledWith(5, 5);
+});
+
+it('fetches individual files for a partial selection even when the choices contain duplicates', async () => {
+  await saveOffline(packed, ['b', 'b'], progress);
+  expect(network.mock.calls.map(([url]) => url).sort()).toEqual(['/', '/assets/base.js', '/assets/shared.css', '/offline.json']);
+});
+
+it('does not refetch the pack when repairing missing firmware on the same build', async () => {
+  network.mockImplementation(async url => {
+    if (url === pack.url) return new Response('a{}π()');
+    if (url === firmware[0]) return new Response(null, { status: 404 });
+    return serve(url);
+  });
+  await saveOffline(packed, ['a', 'b'], progress);
+  network.mockClear().mockImplementation(serve);
+  await saveOffline(packed, ['a', 'b'], progress);
+  expect(network.mock.calls.map(([url]) => url)).toEqual([firmware[0], '/offline.json']);
+});
+
+it('rejects a truncated pack without replacing or leaking the previous offline copy', async () => {
+  const first = await saveOffline(packed, ['b'], progress);
+  const cachesBefore = [...storage.keys()];
+  network.mockImplementation(url => url === pack.url ? Promise.resolve(new Response('a{}π(')) : serve(url));
+  await expect(saveOffline(packed, ['a', 'b'], progress)).rejects.toThrow('Incomplete offline pack');
+  expect(await installedCopy()).toEqual(first);
+  expect([...storage.keys()]).toEqual(cachesBefore);
+});
+
+it('leaves the active copy alone if cancelled while reading the pack', async () => {
+  const first = await saveOffline(packed, ['b'], progress);
+  const controller = new AbortController();
+  network.mockImplementation(async url => {
+    if (url !== pack.url) return serve(url);
+    controller.abort();
+    return new Response('a{}π()');
+  });
+  await expect(saveOffline(packed, ['a', 'b'], progress, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(await installedCopy()).toEqual(first);
+});

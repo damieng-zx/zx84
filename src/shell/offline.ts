@@ -12,6 +12,7 @@ export interface OfflineManifest {
   models: Record<string, string[]>;
   bytes: Record<string, number>;
   optional?: Record<string, string>;
+  pack?: { url: string; integrity: string; files: string[] };
 }
 
 export interface OfflineCopy {
@@ -56,15 +57,44 @@ export async function availableCopy(): Promise<OfflineManifest> {
   return manifest;
 }
 
-async function download(url: string, cancel?: AbortSignal): Promise<Response> {
+async function download(url: string, cancel?: AbortSignal, integrity?: string): Promise<Response> {
   const timeout = AbortSignal.timeout(30000);
   const signal = cancel ? AbortSignal.any([cancel, timeout]) : timeout;
-  const response = await fetch(url, { cache: 'no-store', signal });
+  const response = await fetch(url, { cache: 'no-store', signal, integrity });
   if (!response.ok || response.status === 206) throw new Error(`HTTP ${response.status}`);
   // An SPA fallback can return a successful HTML page for a missing chunk or ROM.
   if (url !== '/' && response.headers.get('content-type')?.includes('text/html'))
     throw new Error('Unexpected HTML');
   return response;
+}
+
+// Share one request across workers. Start it only on a cache miss so a
+// same-release repair of missing firmware needn't fetch any code.
+function createDownloader(manifest: OfflineManifest, models: string[], signal?: AbortSignal) {
+  const pack = manifest.pack;
+  if (!pack || new Set(models).size !== Object.keys(manifest.models).length)
+    return (url: string) => download(url, signal);
+
+  const offsets = new Map<string, number>();
+  let size = 0;
+  for (const file of pack.files) {
+    offsets.set(file, size);
+    size += manifest.bytes[file];
+  }
+  const fetchPack = async () => {
+    const response = await download(pack.url, signal, pack.integrity);
+    const blob = await response.blob();
+    if (blob.size !== size) throw new Error('Incomplete offline pack.');
+    return blob;
+  };
+  let pending: Promise<Blob> | undefined;
+  return async (url: string) => {
+    const start = offsets.get(url);
+    if (start === undefined) return download(url, signal);
+    const blob = await (pending ??= fetchPack());
+    const type = url.endsWith('.css') ? 'text/css' : 'text/javascript';
+    return new Response(blob.slice(start, start + manifest.bytes[url], type));
+  };
 }
 
 async function prune(keep: string[]) {
@@ -91,6 +121,7 @@ export async function saveOffline(
     const stage = await caches.open(name);
     try {
       const urls = [...new Set([...manifest.assets, ...modelFiles(manifest, models)])];
+      const fetchFile = createDownloader(manifest, models, signal);
       let next = 0, completed = 0;
       let failure: Error | undefined;
       progress(0, urls.length);
@@ -104,7 +135,7 @@ export async function saveOffline(
               ? await caches.match(url, { cacheName: current.name }) : undefined;
             let response: Response;
             try {
-              response = cached ?? await download(url, signal);
+              response = cached ?? await fetchFile(url);
             } catch (error) {
               if (url.startsWith('/')) throw error;
               // An external firmware host may be unavailable. Reuse a known

@@ -9,6 +9,9 @@ import viteCompression from 'vite-plugin-compression';
 
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8'));
 
+// The all-machines pack is UTF-8 text so it can use HTTP compression too.
+const compressible = /\.(js|mjs|json|css|html|txt)$/i;
+
 /// <reference types="vitest/config" />
 
 export default defineConfig(({ mode }) => ({
@@ -19,8 +22,8 @@ export default defineConfig(({ mode }) => ({
     solidPlugin(),
     ...(mode === 'production' ? [
       offlineManifest(),
-      viteCompression({ algorithm: 'gzip', threshold: 1024 }),
-      viteCompression({ algorithm: 'brotliCompress', threshold: 1024, ext: '.br' }),
+      viteCompression({ filter: compressible, algorithm: 'gzip', threshold: 1024 }),
+      viteCompression({ filter: compressible, algorithm: 'brotliCompress', threshold: 1024, ext: '.br' }),
     ] : []),
   ],
   resolve: {

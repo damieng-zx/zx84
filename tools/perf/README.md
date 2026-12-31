@@ -131,3 +131,24 @@ family so a selective offline copy can follow its imports.
 The complete download grows because independently compressed chunks share
 less compression history. The uncompressed JS for all features grows from
 3,708,738 to 3,742,778 bytes. Recheck both totals when changing the grouping.
+
+### All-machines download
+
+With offline support from dev `654fe43d`, selecting every model uses the
+machine pack. The same measurement command verifies the pack against the
+emitted files and reports both transfer sizes in `machinePack`.
+
+| Machine JavaScript and CSS | Requests | Brotli |
+|---|---:|---:|
+| Individual files | 239 | 848.9 KiB |
+| Pack | 1 | 630.1 KiB |
+
+This saves 25.8% on these assets. The figures exclude the shared application,
+the manifest and firmware. Transfer sizes depend on the server's content
+encoding. The offline picker still shows the uncompressed installed sizes.
+
+The build concatenates files in manifest order. The browser verifies the
+download with Subresource Integrity and uses the original byte counts to
+slice the decoded response. Each file retains its URL and MIME type. The
+cache stores no second copy of the pack. Partial selections fetch individual
+files. A same-version repair skips the pack when all its files are cached.
