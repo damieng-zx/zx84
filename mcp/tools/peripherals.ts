@@ -620,10 +620,10 @@ export function register(server: McpServer): void {
   server.registerTool(
     'colecoports',
     {
-      description: 'Choose or inspect what is plugged into the ColecoVision: the memory expansion (auto, none, ram24k, or sgm for the Super Game Module) and the controllers. With turn_x and turn_y, turns the roller, ball or wheel by that many steps, right and down positive.',
+      description: 'Choose or inspect what is plugged into the ColecoVision: the memory expansion (auto, none, ram24k, or sgm for the Super Game Module) and the controllers (auto goes by the cartridge). With turn_x and turn_y, turns the roller, ball or wheel by that many steps, right and down positive.',
       inputSchema: {
         expansion: z.enum(['auto', 'none', 'ram24k', 'sgm']).optional().describe('Memory expansion to fit; a change restarts the console'),
-        controllers: z.enum(['none', 'hand', 'super-action', 'roller', 'wheel']).optional().describe('Controllers to plug in'),
+        controllers: z.enum(['auto', 'none', 'hand', 'super-action', 'roller', 'wheel']).optional().describe('Controllers to plug in'),
         turn_x: z.number().int().optional().describe('Steps to turn right (negative: left)'),
         turn_y: z.number().int().optional().describe('Steps to roll down (negative: up)'),
       },
@@ -633,7 +633,7 @@ export function register(server: McpServer): void {
       if (!cv) return text('This is for the ColecoVision.');
       const was = cv.memory.expansion;
       if (expansion) cv.setExpansion(expansion);
-      if (controllers) cv.controllers.setKind(controllers);
+      if (controllers) cv.setControllers(controllers);
       if (turn_x || turn_y) cv.controllers.turn(turn_x ?? 0, turn_y ?? 0);
       const now = cv.memory.expansion;
       return text(`Expansion: ${now}${now === was ? '' : ' (machine reset)'}  controllers: ${cv.controllers.kind}`);

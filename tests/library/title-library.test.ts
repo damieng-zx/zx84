@@ -1,11 +1,12 @@
 /**
- * Turning 8bitdb records into the Einstein library. The rules under test: only
- * verified disks get in, what starts a disk goes with it, and another copy of
+ * Turning 8bitdb records into a library of one image to a file, as the
+ * Einstein's and the ColecoVision's are. The rules under test: only
+ * verified files of the right format get in, what starts a disk goes with it, and another copy of
  * an image becomes a fallback.
  */
 import { describe, expect, it } from 'vitest';
 import type { CatalogueTitle } from '@/library/catalogue.ts';
-import { buildEinsteinLibrary } from '@/library/einstein-library.ts';
+import { buildTitleLibrary } from '@/library/title-library.ts';
 
 const SOURCES = { games: { name: 'Games', url: 'https://example.org/Games.rar/' } };
 const A = 'https://example.org/Games.rar/Games%2FCOM%2FELITE.zip';
@@ -17,9 +18,9 @@ const record = (files: Partial<CatalogueTitle['files'][number]>[], extra: Partia
   files: files.map(file => ({ format: 'einstein-disk', url: A, filename: 'ELITE.DSK', models: ['einstein-tc01'], verified: true, ...file })),
 });
 
-describe('buildEinsteinLibrary', () => {
+describe('buildTitleLibrary', () => {
   it('says what to type and what to know, with the image\'s own size and checksum', () => {
-    const { titles } = buildEinsteinLibrary(
+    const { titles } = buildTitleLibrary('einstein-disk',
       [record([{ label: 'Side 1', start: 'XBAS ELITE', notes: 'Keys: S and X.' }])], SOURCES, new Map([[A, IMAGE]]));
     expect(titles[0].files).toEqual([{
       name: 'ELITE.DSK', label: 'Side 1', models: ['einstein-tc01'], start: 'XBAS ELITE', note: 'Keys: S and X.',
@@ -28,16 +29,16 @@ describe('buildEinsteinLibrary', () => {
   });
 
   it('leaves out a disk that was not seen running or cannot be had, and a title with no disk', () => {
-    const { titles, skipped } = buildEinsteinLibrary(
+    const { titles, skipped } = buildTitleLibrary('einstein-disk',
       [record([{ verified: false }, { models: [] }, { format: 'mtx-disk' }, { url: 'https://example.org/gone' }]), record([])],
       SOURCES, new Map([[A, IMAGE]]));
     expect(titles).toEqual([]);
-    expect(skipped.map(s => s.reason)).toEqual(['not verified', 'no models', 'mtx-disk is not an Einstein disk', 'could not be downloaded']);
+    expect(skipped.map(s => s.reason)).toEqual(['not verified', 'no models', 'mtx-disk is not einstein-disk', 'could not be downloaded']);
   });
 
   it('adds another copy of the image after the catalogue\'s own link', () => {
     const other = 'https://elsewhere.org/elite.zip';
-    const { titles } = buildEinsteinLibrary([record([{}])], SOURCES, new Map([[A, IMAGE]]), new Map([['cbf43926', [other, A]]]));
+    const { titles } = buildTitleLibrary('einstein-disk', [record([{}])], SOURCES, new Map([[A, IMAGE]]), new Map([['cbf43926', [other, A]]]));
     expect(titles[0].files[0].links).toEqual(['games:Games%2FCOM%2FELITE.zip', other]);
   });
 });

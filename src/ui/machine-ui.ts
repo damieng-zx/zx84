@@ -230,6 +230,8 @@ const CONTRIBUTIONS = {
   colecovision: {
     Keyboard: lazy(() =>
       import('@/machines/colecovision/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/colecovision/ui/LibraryBrowser.tsx').then(m => ({ default: m.ColecovisionLibraryBrowser }))),
   },
   vectrex: {
     LibraryBrowser: lazy(() =>

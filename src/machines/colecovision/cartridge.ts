@@ -4,6 +4,7 @@
  * with anything else it asks for a cartridge.
  */
 
+import type { ControllerKind } from '@/machines/colecovision/colecovision-input.ts';
 import type { Expansion } from '@/machines/colecovision/colecovision-memory.ts';
 
 export type CartridgeHeader = 'title' | 'direct';
@@ -69,3 +70,30 @@ const AUTO_EXPANSION: ReadonlyMap<number, Expansion> = new Map([
 /** The expansion that suits a cartridge. The Super Game Module does nothing
  *  until a program switches it on, so it is the answer for all but a few. */
 export function autoExpansion(crc: number): Expansion { return AUTO_EXPANSION.get(crc >>> 0) ?? 'sgm'; }
+
+/** Cartridges, by CRC-32, made for something other than the hand controllers.
+ *  A game that also plays with those, and asks which is in, is not here. */
+const AUTO_CONTROLLERS: ReadonlyMap<number, ControllerKind> = new Map([
+  [0x6ca80b63, 'wheel'], // Turbo
+  [0x56c358a6, 'wheel'], // Destructor
+  [0x4025ac94, 'wheel'], // The Dukes of Hazzard
+  [0x53d2651c, 'roller'], // Slither
+  [0x5cdb00d3, 'roller'], // Slither (overdump)
+  [0x5f20bf49, 'roller'], // Victory
+  [0x8fd90a28, 'roller'], // Breakout Paddle (2001)
+  [0xc52ffa82, 'roller'], // Double Breakout Beta 1 (2001-03-17)
+  [0x1229e811, 'roller'], // Double Breakout Beta 2 (2001-03-23)
+  [0x9c551386, 'super-action'], // Front Line
+  [0xe16e0917, 'super-action'], // Front Line (alternate)
+  [0x08990b8f, 'super-action'], // Front Line (overdump)
+  [0x046f4b70, 'super-action'], // Rocky Super Action Boxing
+  [0x43f03c6f, 'super-action'], // Super Action Baseball
+  [0x97217677, 'super-action'], // Super Action Baseball (underdump)
+  [0xe1b8eb25, 'super-action'], // Super Action Baseball (underdump)
+  [0x62619dc0, 'super-action'], // Super Action Football
+  [0xb00efd22, 'super-action'], // Super Action Football (alternate)
+  [0xacac69dd, 'super-action'], // Super Action Soccer
+]);
+
+/** The controllers a cartridge is made for. */
+export function autoControllers(crc: number): ControllerKind { return AUTO_CONTROLLERS.get(crc >>> 0) ?? 'hand'; }

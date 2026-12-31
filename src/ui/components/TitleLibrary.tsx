@@ -3,27 +3,14 @@ import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 import { LibraryProviderNotice } from '@/ui/components/LibraryProviderNotice.tsx';
 import { parseLibraryQuery } from '@/library/catalog.ts';
-import { downloadLibraryFile, fetchLibrary, type LibraryDocument, type LibraryFile } from '@/library/library-source.ts';
-import { matchesTitle, modelForFile, type SearchableTitle } from '@/library/title-match.ts';
+import { downloadLibraryFile, fetchLibrary } from '@/library/library-source.ts';
+import { matchesTitle, modelForFile } from '@/library/title-match.ts';
+import type { LibraryTitle, TitleFile, TitleLibraryDocument } from '@/library/title-library.ts';
 import { switchModel } from '@/shell/lifecycle.ts';
 import { currentModel } from '@/state/machine-state.ts';
 import type { MachineModel } from '@/models.ts';
 
-/** A tape or a disk of a title. */
-interface TitleFile extends LibraryFile {
-  /** The image's own file name. */
-  name: string;
-  label?: string;
-  models: string[];
-  note?: string;
-}
-
-interface Title<F> extends SearchableTitle {
-  tags?: string[];
-  files: F[];
-}
-
-interface TitleLibraryOptions<F> {
+interface TitleLibraryOptions<F extends TitleFile> {
   /** The document's name on R2: "memotech". */
   readonly library: string;
   /** What to call the machine: "Memotech". */
@@ -43,7 +30,7 @@ interface TitleLibraryOptions<F> {
 export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOptions<F>) {
   const modelNames = Object.keys(options.models);
 
-  function Detail(props: { title: Title<F>; loading: F | null; onPlay: (file: F) => void }) {
+  function Detail(props: { title: LibraryTitle<F>; loading: F | null; onPlay: (file: F) => void }) {
     const credits = () => [...new Set([props.title.publisher, props.title.developer])].filter(Boolean).join(' / ') || 'Unknown publisher';
     const models = () => modelNames.filter(model => props.title.files.some(file => file.models.includes(model)));
     const notes = () => [...new Set(props.title.files.map(file => file.note))].filter(Boolean);
@@ -78,10 +65,10 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
 
   // Outside the component: playing a title may switch model, which rebuilds the
   // pane, and the search and the playing title should survive that.
-  const [library, setLibrary] = createSignal<(LibraryDocument & { titles: Title<F>[] }) | null>(null);
+  const [library, setLibrary] = createSignal<TitleLibraryDocument<F> | null>(null);
   const [query, setQuery] = createSignal('');
   const [error, setError] = createSignal('');
-  const [selected, setSelected] = createSignal<Title<F> | null>(null);
+  const [selected, setSelected] = createSignal<LibraryTitle<F> | null>(null);
   const [loading, setLoading] = createSignal<F | null>(null);
   const [mounted, setMounted] = createSignal('');
   const [genres, setGenres] = createSignal<ReadonlySet<string>>(new Set<string>());
@@ -90,7 +77,7 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
     onMount(async () => {
       if (library()) return;
       setError('');
-      try { setLibrary(await fetchLibrary<LibraryDocument & { titles: Title<F>[] }>(options.library)); }
+      try { setLibrary(await fetchLibrary<TitleLibraryDocument<F>>(options.library)); }
       catch { setError(`Could not load the ${options.machine} software library.`); }
     });
 
@@ -111,7 +98,7 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
       setGenres(next);
     }
 
-    async function play(title: Title<F>, file: F | undefined = title.files[0]): Promise<void> {
+    async function play(title: LibraryTitle<F>, file: F | undefined = title.files[0]): Promise<void> {
       const sources = library()?.sources;
       if (loading() || !file || !sources) return;
       setLoading(() => file);
@@ -127,8 +114,8 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
       } finally { setLoading(null); }
     }
 
-    const isMounted = (title: Title<F>) => title.files.some(file => file.crc32 === mounted());
-    const isLoading = (title: Title<F>) => title.files.some(file => file === loading());
+    const isMounted = (title: LibraryTitle<F>) => title.files.some(file => file.crc32 === mounted());
+    const isLoading = (title: LibraryTitle<F>) => title.files.some(file => file === loading());
 
     return (
       <div class="library-browser">
