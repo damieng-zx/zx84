@@ -53,6 +53,8 @@ server's `model` target. New sheets start from [`TEMPLATE.md`](TEMPLATE.md).
 | [Color Computer](coco.md) | 1983–1986 | 2 `coco2`, 2B `coco2b`, 3 `coco3` | 6809 |
 | **Texas Instruments** | | | |
 | [TI-99/4A](ti-99-4a.md) | 1981 | `ti99-4a` | TMS9900 |
+| **Thomson** | | | |
+| [MO5 and TO7/70](thomson.md) | 1984 | MO5 `mo5`, TO7/70 `to770` | 6809 |
 | **Timex** | | | |
 | [Timex 2068](timex-sinclair-2068.md) | 1983–1984 | Timex Sinclair 2068 (NTSC) and Timex Computer 2068 (PAL) `ts2068` | Z80 |
 | [Timex Computer 2048](timex-computer-2048.md) | 1984 | `tc2048` | Z80 |

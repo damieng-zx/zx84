@@ -112,6 +112,14 @@ export interface WD179xOptions {
   readonly addressCrc?: boolean;
   /** A clocked front end can miss the first DRQ before the write gate opens. */
   readonly deferWriteMark?: boolean;
+  /**
+   * Bytes a turn of the disk holds in double density; single density holds half.
+   * WRITE TRACK then ends when it has had them all, as at the real index hole,
+   * and not with the last sector: a host that goes on feeding the closing gap
+   * would wait for ever for a request. CRC marks (F7) count as the two bytes they
+   * become. Unset: the command ends with sector `formatSectorsPerTrack`.
+   */
+  readonly trackBytes?: number;
 }
 
 // ── Status register bits ────────────────────────────────────────────────────
@@ -219,6 +227,7 @@ export class WD179x implements FloppyController {
   private readonly unreadDataPolls: number;
   private readonly addressCrc: boolean;
   private readonly deferWriteMark: boolean;
+  private readonly trackBytes: number;
   private pendingWrite: DskSector | null = null;
   /** An FD1771 (see WD179xOptions.variant). */
   readonly is1771: boolean;
@@ -247,6 +256,7 @@ export class WD179x implements FloppyController {
     this.unreadDataPolls = options.unreadDataPolls ?? 0;
     this.addressCrc = options.addressCrc ?? false;
     this.deferWriteMark = options.deferWriteMark ?? false;
+    this.trackBytes = options.trackBytes ?? 0;
   }
 
   // ── Registers ─────────────────────────────────────────────────────────
@@ -1003,6 +1013,8 @@ export class WD179x implements FloppyController {
     if (sec.st2 & ST2_DATA_CRC) { sec.st1 &= ~ST1_CRC; sec.st2 &= ~ST2_DATA_CRC; }
     if (noDataMark(sec)) { sec.st1 &= ~ST1_NO_MARK; sec.st2 &= ~ST2_NO_DATA_MARK; }
     setSectorDam(sec, this.writeMark);
+    // The data field and its CRC are written afresh.
+    if (sec.st1 & sec.st2 & 0x20) { sec.st1 &= ~0x20; sec.st2 &= ~0x20; }
     sec.copies = undefined;
     this.dirty[this.currentDrive] = true;
   }
@@ -1182,13 +1194,15 @@ export class WD179x implements FloppyController {
     this.fmtId = [];
     this.fmtSectors = [];
     this.fmtPending = null;
-    this.fmtBytesLeft = 8192; // budget so a malformed stream still terminates
+    // The turn of the disk, or a budget so a malformed stream still terminates.
+    this.fmtBytesLeft = this.trackBytes ? this.trackBytes >> (this.singleDensity ? 1 : 0) : 8192;
     this.statusReg = this.base() | ST_BUSY | ST_DRQ;
     this.awaitFirstByte();
     if (this.interruptDriven) this.scheduleByte('next');
   }
 
   private formatByte(b: number): void {
+    if (this.trackBytes && b === 0xF7 && this.fmtState === 'idle') this.fmtBytesLeft--;
     if (--this.fmtBytesLeft <= 0) { this.finishFormat(); return; }
     switch (this.fmtState) {
       case 'idle':
@@ -1221,7 +1235,7 @@ export class WD179x implements FloppyController {
           this.fmtPending = null;
           this.fmtState = 'idle';
           // Finalise once a full track's worth of sectors has arrived.
-          if (this.fmtSectors.length >= this.formatSectorsPerTrack) this.finishFormat();
+          if (!this.trackBytes && this.fmtSectors.length >= this.formatSectorsPerTrack) this.finishFormat();
         }
         break;
     }

@@ -12,6 +12,9 @@ export interface PiaWiring {
   hex: HexFormat;
   /** The address of port A's data register; the others follow at base+1..3. */
   base: number;
+  /** The address of port B's data register, on a board that crosses the register
+   *  selects (data A, data B, control A, control B). */
+  portB?: number;
   /** What ports A and B are wired to. */
   ports: readonly [a: string, b: string];
   /** What is on CA1, CA2, CB1 and CB2. */
@@ -43,6 +46,6 @@ export function piaLines(p: M6820, w: PiaWiring): string[] {
   const l = w.lines ?? ['CA1', 'CA2', 'CB1', 'CB2'];
   return [
     ...portLines('A', w.base, p.ora, p.ddra, p.portValue(0), p.cra, w.ports[0], l[0], l[1], p.irqA, w.hex),
-    ...portLines('B', w.base + 2, p.orb, p.ddrb, p.portValue(1), p.crb, w.ports[1], l[2], l[3], p.irqB, w.hex),
+    ...portLines('B', w.portB ?? w.base + 2, p.orb, p.ddrb, p.portValue(1), p.crb, w.ports[1], l[2], l[3], p.irqB, w.hex),
   ];
 }

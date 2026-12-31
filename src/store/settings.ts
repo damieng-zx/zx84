@@ -61,6 +61,10 @@ export const SETTINGS = {
   'ti99-speech': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'ti99-disk': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'ti99-extended-basic': { def: 'on', pane: 'hardware', kind: 'bool' },
+  'thomson-basic-cartridge': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'thomson-game-extension': { def: 'on', pane: 'peripherals', kind: 'bool' },
+  'thomson-ram-64k': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'thomson-disk': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'scanline-accuracy': { def: 'high', pane: 'display', kind: 'string' },
   // Show each frame blended with the one before (GigaScreen, interlace, flicker).
   'frame-blend': { def: 'off', pane: 'display', kind: 'bool' },
@@ -444,6 +448,10 @@ export const [dragonArtifact, setDragonArtifact] = setting('dragon-artifact', sa
 export const [dragonFdc, setDragonFdc] = setting('dragon-fdc', savedFlag('dragon-fdc'));
 export const [cocoFdc, setCocoFdc] = setting('coco-fdc', savedFlag('coco-fdc'));
 export const [coco3Monitor, setCoco3Monitor] = setting('coco3-monitor', savedText('coco3-monitor'));
+export const [thomsonBasicCartridge, setThomsonBasicCartridge] = setting('thomson-basic-cartridge', savedFlag('thomson-basic-cartridge'));
+export const [thomsonGameExtension, setThomsonGameExtension] = setting('thomson-game-extension', savedFlag('thomson-game-extension'));
+export const [thomsonRam64k, setThomsonRam64k] = setting('thomson-ram-64k', savedFlag('thomson-ram-64k'));
+export const [thomsonDisk, setThomsonDisk] = setting('thomson-disk', savedFlag('thomson-disk'));
 export const [coco3Ram512k, setCoco3Ram512k] = setting('coco3-512k', savedFlag('coco3-512k'));
 export const [ti99Ram32k, setTi99Ram32k] = setting('ti99-32k', savedFlag('ti99-32k'));
 export const [ti99Speech, setTi99Speech] = setting('ti99-speech', savedFlag('ti99-speech'));

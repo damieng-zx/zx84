@@ -85,6 +85,7 @@ export const SHOTS: readonly Shot[] = [
   { sheet: 'osborne-1', model: 'osborne1', label: 'Osborne 1' },
   { sheet: 'coco', model: 'coco2', label: 'Tandy Color Computer 2' },
   { sheet: 'ti-99-4a', model: 'ti99-4a', label: 'TI-99/4A' },
+  { sheet: 'thomson', model: 'mo5', label: 'Thomson MO5' },
   { sheet: 'commodore-plus-4', model: 'plus4', label: 'Commodore Plus/4' },
   { sheet: 'oric-atmos', model: 'atmos', label: 'Oric Atmos' },
   { sheet: 'philips-videopac', model: 'g7000', label: 'Philips Videopac G7000', cartridge: videopacSelectGame() },
