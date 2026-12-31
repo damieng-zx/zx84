@@ -37,9 +37,9 @@ import type {
 import { colecovisionDescriptor } from '@/machines/colecovision/descriptor.ts';
 import { createColecovisionServices, type ColecovisionServices } from '@/machines/colecovision/services/index.ts';
 import type { ColecovisionModel } from '@/models.ts';
-import { autoExpansion } from '@/machines/colecovision/cartridge.ts';
+import { autoControllers, autoExpansion } from '@/machines/colecovision/cartridge.ts';
 import { ColecovisionMemory, EXPANSIONS, type Expansion } from '@/machines/colecovision/colecovision-memory.ts';
-import { ColecovisionControllers, CONTROLLER_KINDS } from '@/machines/colecovision/colecovision-input.ts';
+import { ColecovisionControllers, CONTROLLER_KINDS, type ControllerKind } from '@/machines/colecovision/colecovision-input.ts';
 import { CONTROLLERS_SETTING, EXPANSION_SETTING } from '@/machines/colecovision/add-ons.ts';
 import {
   installColecovisionMemoryHooks, wireColecovisionPortIO,
@@ -55,6 +55,8 @@ import {
 
 /** An expansion, or the one the cartridge needs. */
 export type ExpansionChoice = Expansion | 'auto';
+/** What the user plugged in; `auto` goes by the cartridge. */
+export type ControllerChoice = ControllerKind | 'auto';
 
 const EXPANSION_NAMES: Readonly<Record<Expansion, string>> = {
   none: 'No memory expansion', ram24k: '24K RAM', sgm: 'Super Game Module',
@@ -109,6 +111,7 @@ export class ColecovisionMachine extends Z80MachineBase implements Machine {
 
   /** The expansion asked for; `memory.expansion` is the one fitted. */
   private expansionChoice: ExpansionChoice = 'auto';
+  private controllerChoice: ControllerChoice = 'auto';
 
   constructor(model: ColecovisionModel, display?: IScreenRenderer | null) {
     super();
@@ -165,8 +168,7 @@ export class ColecovisionMachine extends Z80MachineBase implements Machine {
     this.psg.antialias = view.get<Sn76489AntialiasMode>('ay-antialias', 'bandlimited');
     this.ay.antialias = this.psg.antialias;
     this.setExpansion(view.get<ExpansionChoice>(EXPANSION_SETTING, 'auto'));
-    const kind = view.get<string>(CONTROLLERS_SETTING, 'hand');
-    this.controllers.setKind(CONTROLLER_KINDS.find(k => k === kind) ?? 'hand');
+    this.setControllers(view.get<ControllerChoice>(CONTROLLERS_SETTING, 'auto'));
   }
 
   /** Choose what is on the expansion connector. It goes in with the power off,
@@ -190,6 +192,17 @@ export class ColecovisionMachine extends Z80MachineBase implements Machine {
     return autoExpansion(crc32(this.memory.cartridgeBytes()));
   }
 
+  /** Choose what is plugged into the controller ports. */
+  setControllers(choice: ControllerChoice): void {
+    this.controllerChoice = CONTROLLER_KINDS.find(kind => kind === choice) ?? 'auto';
+    this.fitControllers();
+  }
+
+  private fitControllers(): void {
+    this.controllers.setKind(this.controllerChoice === 'auto'
+      ? autoControllers(crc32(this.memory.cartridgeBytes())) : this.controllerChoice);
+  }
+
   private fitExpansion(): void { this.memory.setExpansion(this.wantedExpansion()); }
 
   // ── Machine: lifecycle ───────────────────────────────────────────────
@@ -204,6 +217,7 @@ export class ColecovisionMachine extends Z80MachineBase implements Machine {
   insertCartridge(data: Uint8Array, name = ''): void {
     this.memory.insertCartridge(data);
     this.fitExpansion();
+    this.fitControllers();
     this.cartridgeName = name;
   }
 
@@ -211,6 +225,7 @@ export class ColecovisionMachine extends Z80MachineBase implements Machine {
   ejectCartridge(): void {
     this.memory.removeCartridge();
     this.fitExpansion();
+    this.fitControllers();
     this.cartridgeName = '';
   }
 
@@ -408,6 +423,7 @@ export class ColecovisionMachine extends Z80MachineBase implements Machine {
       const s = r.section('MEM ');
       this.memory.loadState(s);
       this.cartridgeName = s.str();
+      this.fitControllers();
       // Keep the Peripherals pane, and the next session, in step.
       const { expansion } = this.memory;
       if (this.wantedExpansion() !== expansion) {

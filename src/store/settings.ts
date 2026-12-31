@@ -278,7 +278,7 @@ export const SETTINGS = {
   'oric-microdisc': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'enterprise-exdos': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'colecovision-expansion': { def: 'auto', pane: 'peripherals', kind: 'string' },
-  'colecovision-controllers': { def: 'hand', pane: 'peripherals', kind: 'string' },
+  'colecovision-controllers': { def: 'auto', pane: 'peripherals', kind: 'string' },
   'zx8x-16k-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'zx81-udg-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'zx81-udg128-ram': { def: 'off', pane: 'peripherals', kind: 'bool' },

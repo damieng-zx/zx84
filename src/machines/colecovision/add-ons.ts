@@ -6,7 +6,7 @@ import type { PeripheralInfo } from '@/machines/machine.ts';
 
 /** The setting for what is on the expansion connector: an `ExpansionChoice`. */
 export const EXPANSION_SETTING = 'colecovision-expansion';
-/** The setting for what is in the controller ports: a `ControllerKind`. */
+/** The setting for what is in the controller ports: a `ControllerChoice`. */
 export const CONTROLLERS_SETTING = 'colecovision-controllers';
 
 export const COLECOVISION_ADD_ONS: readonly PeripheralInfo[] = [
@@ -24,6 +24,7 @@ export const COLECOVISION_ADD_ONS: readonly PeripheralInfo[] = [
     id: 'controllers', label: 'Controllers', category: 'input', setting: CONTROLLERS_SETTING, fit: 'live',
     title: 'What is plugged into the two controller ports. The captured mouse turns the roller, ball or wheel.',
     choices: [
+      { value: 'auto', label: 'Auto', title: 'What the cartridge was made for: the hand controllers for most' },
       { value: 'none', label: 'None', title: 'Nothing in either port' },
       { value: 'hand', label: 'Hand controllers', title: 'The two controllers that came with the console' },
       { value: 'super-action', label: 'Super Action', title: 'Super Action Controllers: purple and blue buttons, and a speed roller turned by the mouse or the comma and full stop keys' },

@@ -46,7 +46,7 @@ const CV_UI: MachineUiCapabilities = {
   zipPolicy: 'media',
   persistMedia: false,
   bootDisk: false,
-  library: false,
+  library: true,
   memoryRegions: [{ value: 'bios', label: 'BIOS ROM' }],
   charset: 'spectrum',
 };

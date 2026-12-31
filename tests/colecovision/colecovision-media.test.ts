@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { ColecovisionMachine } from '@/machines/colecovision/colecovision-machine.ts';
-import { autoExpansion, cartridgeHeader } from '@/machines/colecovision/cartridge.ts';
+import { autoControllers, autoExpansion, cartridgeHeader } from '@/machines/colecovision/cartridge.ts';
 import type { MachineHost, SettingsView } from '@/machines/machine.ts';
 
 /** A BIOS that starts the cartridge: LD SP,7400; JP 8004. */
@@ -126,6 +126,23 @@ describe('Colecovision memory expansion', () => {
     }
     expect(autoExpansion(0xEF25AF90)).toBe('none');
     expect(autoExpansion(0)).toBe('sgm');
+  });
+
+  // The boxes of these say which controller they are for; the CRC-32s are TOSEC's.
+  it('knows the games made for the wheel, the ball and the Super Action Controllers', () => {
+    expect([0x6CA80B63, 0x56C358A6, 0x4025AC94].map(autoControllers)).toEqual(['wheel', 'wheel', 'wheel']);
+    expect([0x53D2651C, 0x5F20BF49].map(autoControllers)).toEqual(['roller', 'roller']);
+    expect([0x9C551386, 0x046F4B70, 0x43F03C6F, 0x62619DC0, 0xACAC69DD].map(autoControllers)).toEqual(Array(5).fill('super-action'));
+    expect(autoControllers(0x002B22D4), "Bump 'n' Jump asks which").toBe('hand');
+  });
+
+  it('keeps the controllers the user chose when a cartridge goes in, and goes by the cartridge on Auto', async () => {
+    const m = machine();
+    m.setControllers('roller');
+    await m.services.media.mount(countingCart(), 'count.col');
+    expect(m.controllers.kind).toBe('roller');
+    m.setControllers('auto');
+    expect(m.controllers.kind).toBe('hand');
   });
 
   it('exports all 24K', () => {

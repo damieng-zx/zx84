@@ -62,7 +62,7 @@ Games can tell the two apart by the byte at 0x0069, the field rate: 60 or 50.
 | 24K RAM | memory | all | ✅ | 0x2000–0x7FFF becomes one run of RAM in place of the console's 1 KB, as a cartridge finds it on an Adam. It is there from power-on, with no port to switch it in |
 | Super Game Module | RAM / sound | all | ◐ | 32 KB of RAM, 24 KB of it switched in at 0x2000 by bit 0 of port 0x53 and 8 KB in place of the BIOS by clearing bit 1 of port 0x7F; an AY-3-8910 at ports 0x50–0x52. Whether port 0x7F works before port 0x53 has been switched on is not settled; here it does. How loud its sound is against the console's own is an estimate |
 
-The Peripherals pane chooses the **memory expansion** and the **controllers**. The expansion is on **Auto** to begin with: the Super Game Module, which does nothing until a program switches it on, or for the few programs known not to get on with it, the 24K RAM or nothing. Changing the expansion restarts the console with its cartridge in.
+The Peripherals pane chooses the **memory expansion** and the **controllers**. The expansion is on **Auto** to begin with: the Super Game Module, which does nothing until a program switches it on, or for the few programs known not to get on with it, the 24K RAM or nothing. Changing the expansion restarts the console with its cartridge in. The controllers are on Auto too: the wheel, the ball or the Super Action Controllers for the games made for them, and the hand controllers for the rest.
 
 Every roller, ball and wheel sends its movement as steps, each an interrupt (INT, not the VDP's NMI) with the direction in bit 5 of the port that moved.
 
@@ -100,7 +100,7 @@ The BIOS starts only a cartridge that begins `AA 55` (after the title screen) or
 | Debugger | ✅ | Shared Z80 debugger: breakpoints, stepping, disassembly, registers, memory and port watchpoints, beam position and interrupt log |
 | Trace | ✅ | Full and port I/O — the shared Z80 trace engine |
 | Screen OCR / TEXT overlay | ◐ | Reads screens drawn with the BIOS's own lettering; a game with its own is not recognised |
-| Software library | ✗ | |
+| Software library | ✅ | 263 titles from the TOSEC collection on archive.org, each seen running on both models |
 | MCP tools | ✅ | The generic tools. `chip_state` dumps `vdp`, `psg`, `controllers` (the half selected and what each port reads), `ram`, `cart` when a cartridge is fitted and `ay` with the Super Game Module; `colecoports` chooses the memory expansion and controllers, and turns the roller, ball or wheel |
 
 ---
