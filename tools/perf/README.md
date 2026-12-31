@@ -338,3 +338,35 @@ The fast path requires fixed zero volume on every channel, with separate
 channel capture off. The generators keep clocking. The first clock can
 still cause a transition to silence, and the output filters keep running
 on every sample. Muting the master volume alone does not stop emulation.
+
+## Frame bridge
+
+[frame.mjs](frame.mjs) uses the same optional Playwright Core setup as
+[render.mjs](render.mjs). Build the parent first and use the same harness
+on both builds. The reference images are local to the run.
+
+```powershell
+pnpm exec vite build
+node tools/perf/frame.mjs --capture tools/out/frame-ref --save tools/out/before.json
+# After rebuilding the candidate
+node tools/perf/frame.mjs --compare tools/out/frame-ref --save tools/out/after.json
+```
+
+A generated 128K ROM displays 768 glyphs with varying ink. The moving case
+changes bitmap bytes underneath TEXT. The harness compares decoded RGBA pixels
+for normal playback, Memory Layout, the static overlay and the screen after
+switching TEXT off. It times the moving case separately because wall-clock
+captures can land on different frames.
+
+Results are medians of three two-second samples per scene after warm-up at
+about 60 Hz. Times are milliseconds of browser main-thread work per second
+for the whole app. Script time is included in task time. Compare runs on
+the same hardware and browser. Scheduling and graphics costs can vary.
+
+| Memory Layout open | Added DOM nodes/s | Script ms/s | Task ms/s |
+| --- | ---: | ---: | ---: |
+| dev (337e64a2) | 1745.68 | 52.13 | 130.30 |
+| Retain equal snapshots | 0 | 46.03 | 66.30 |
+
+All four reference captures matched (922,554 pixels). The map was stable for
+the entire sample. Actual paging changes still publish a new snapshot.
