@@ -259,3 +259,33 @@ the moving Spectrum scene held about 50 updates/s. Draw calls fell from
 100.36 to 50.23 per second. Paused and unchanged screens still issued zero
 draws, and paused noise continued at about 120 draws/s. The isolated timing
 reductions above do not predict a speedup for the entire emulator.
+
+## Audio
+
+[Audio benchmark](audio.ts) · [Raw samples](audio-results.json)
+
+```sh
+pnpm exec tsx tools/perf/audio.ts --capture tools/out/stereo.f32 --save tools/out/before.json
+pnpm exec tsx tools/perf/audio.ts --compare tools/out/stereo.f32 --save tools/out/after.json
+```
+
+Create `tools/out` first and use fresh output names. Run the same benchmark
+on each revision. The synthetic 48K and 128K ROMs toggle the beeper. The
+128K capture adds AY tone and noise, silence and a restart. The benchmark
+compares all 69,049 stereo sample pairs as Float32 bytes, including filter
+tails, before collecting timings. It uses the real shared ring with a
+simulated consumer draining it after each frame.
+
+Each case warms up for three batches, then runs nine interleaved batches.
+The tables show median microseconds per frame at 48 kHz. The mixer case
+feeds 14,000 five-cycle instructions into a 3.5 MHz mixer. The AY cases
+render 960 stereo samples with bandlimited output. The full Spectrum cases
+run the beeper loop with silent AY registers. Timings depend on host load.
+
+### Enter the mixer only for complete samples
+
+| Case | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| Mixer | 100.053 | 52.723 | 47.3% |
+| Spectrum 48K | 384.785 | 358.960 | 6.7% |
+| Spectrum 128K | 511.136 | 488.234 | 4.5% |
