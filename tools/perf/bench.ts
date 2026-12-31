@@ -1,5 +1,4 @@
 /** Headless, ROM-free benchmarks. See README.md for the measurement protocol. */
-import { cpus } from 'node:os';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { installTrapHook } from '../../mcp/traps.ts';
@@ -16,17 +15,15 @@ const warmups = 3;
 const samples = 9;
 interface Result { frames: number; usPerFrame: number[] }
 interface Report {
-  node: string; cpu: string; platform: string; warmups: number;
+  node: string; warmups: number;
   results: Record<string, Result>;
 }
 const report: Report = {
-  node: process.version, cpu: cpus()[0].model.trim(), platform: process.platform + '/' + process.arch,
-  warmups, results: {},
+  node: process.version, warmups, results: {},
 };
 const reference: Report | undefined = values.compare
   ? JSON.parse(readFileSync(values.compare, 'utf8')) : undefined;
-if (reference && (reference.node !== report.node || reference.cpu !== report.cpu ||
-    reference.platform !== report.platform)) console.warn('Different host or Node version. Rerun the baseline locally.');
+if (reference && reference.node !== report.node) console.warn('Different Node version. Rerun the baseline locally.');
 
 function median(times: number[]): number {
   return [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)];

@@ -1,0 +1,166 @@
+{
+  "base": "6f5cf193",
+  "chromium": "159.0.8154.6",
+  "playwrightCore": "1.65.1",
+  "sampleSeconds": 2.5,
+  "results": {
+    "webgl-static": {
+      "refreshHz": {
+        "before": [59.9, 60.33, 60.36],
+        "after": [59.9, 59.89, 59.85]
+      },
+      "uploadsPerSec": {
+        "before": [49.92, 50.41, 50.03],
+        "after": [0, 0, 0]
+      },
+      "uploadMiBPerSec": {
+        "before": [13.89, 14.03, 13.93],
+        "after": [0, 0, 0]
+      },
+      "drawsPerSec": {
+        "before": [99.84, 100.82, 100.07],
+        "after": [0, 0, 0]
+      },
+      "scriptMsPerSec": {
+        "before": [26.44, 27.71, 24.67],
+        "after": [23.48, 23.06, 21.73]
+      },
+      "taskMsPerSec": {
+        "before": [538.09, 635.84, 621.48],
+        "after": [32.1, 33.27, 30.87]
+      }
+    },
+    "webgl-paused": {
+      "refreshHz": {
+        "before": [59.77, 61.17, 60.08],
+        "after": [60.26, 60.23, 59.86]
+      },
+      "uploadsPerSec": {
+        "before": [59.77, 61.17, 60.08],
+        "after": [0, 0, 0]
+      },
+      "uploadMiBPerSec": {
+        "before": [16.64, 17.02, 16.72],
+        "after": [0, 0, 0]
+      },
+      "drawsPerSec": {
+        "before": [119.55, 122.34, 120.15],
+        "after": [0, 0, 0]
+      },
+      "scriptMsPerSec": {
+        "before": [4.84, 7.7, 6.6],
+        "after": [1.09, 1.19, 1.2]
+      },
+      "taskMsPerSec": {
+        "before": [617.77, 836.21, 754.74],
+        "after": [7.12, 7.59, 7.76]
+      }
+    },
+    "webgl-moving": {
+      "refreshHz": {
+        "before": [59.7, 58.92, 59.89],
+        "after": [60.08, 59.94, 60.18]
+      },
+      "uploadsPerSec": {
+        "before": [49.81, 49.23, 49.58],
+        "after": [50.13, 50.01, 49.82]
+      },
+      "uploadMiBPerSec": {
+        "before": [13.86, 13.7, 13.8],
+        "after": [13.95, 13.92, 13.87]
+      },
+      "drawsPerSec": {
+        "before": [99.63, 98.46, 99.15],
+        "after": [100.26, 100.02, 99.64]
+      },
+      "scriptMsPerSec": {
+        "before": [33.17, 42.4, 28.66],
+        "after": [31.14, 31.96, 33.9]
+      },
+      "taskMsPerSec": {
+        "before": [620.23, 767.57, 547.78],
+        "after": [531.29, 561.46, 553.35]
+      }
+    },
+    "webgl-paused-noise": {
+      "refreshHz": {
+        "before": [59.89, 59.22, 60],
+        "after": [59.91, 59.98, 59.98]
+      },
+      "uploadsPerSec": {
+        "before": [59.89, 59.22, 60],
+        "after": [0, 0, 0]
+      },
+      "uploadMiBPerSec": {
+        "before": [16.67, 16.48, 16.7],
+        "after": [0, 0, 0]
+      },
+      "drawsPerSec": {
+        "before": [119.78, 118.44, 120],
+        "after": [119.82, 119.97, 119.96]
+      },
+      "scriptMsPerSec": {
+        "before": [5.48, 9.79, 5.84],
+        "after": [7.21, 6.12, 7.19]
+      },
+      "taskMsPerSec": {
+        "before": [678.91, 831.85, 627.93],
+        "after": [638.26, 637.76, 634.13]
+      }
+    },
+    "canvas-static": {
+      "refreshHz": {
+        "before": [60.28, 60.05, 60.28],
+        "after": [59.84, 59.76, 60.21]
+      },
+      "blitsPerSec": {
+        "before": [50.3, 50.11, 50.3],
+        "after": [0, 0, 0]
+      },
+      "scriptMsPerSec": {
+        "before": [25.83, 35.09, 25.44],
+        "after": [24.28, 23.91, 23.35]
+      },
+      "taskMsPerSec": {
+        "before": [45.56, 67.06, 45.18],
+        "after": [37.34, 39.16, 37.48]
+      }
+    },
+    "canvas-paused": {
+      "refreshHz": {
+        "before": [60.26, 57.74, 59.9],
+        "after": [59.85, 60.12, 60.27]
+      },
+      "blitsPerSec": {
+        "before": [60.26, 57.74, 59.9],
+        "after": [0, 0, 0]
+      },
+      "scriptMsPerSec": {
+        "before": [4.44, 8.26, 4.61],
+        "after": [0.85, 1.14, 1.1]
+      },
+      "taskMsPerSec": {
+        "before": [25.39, 39.03, 25.52],
+        "after": [11.84, 13.07, 12.38]
+      }
+    },
+    "canvas-moving": {
+      "refreshHz": {
+        "before": [59.87, 59.67, 59.91],
+        "after": [60.22, 59.86, 59.88]
+      },
+      "blitsPerSec": {
+        "before": [49.9, 49.79, 49.92],
+        "after": [50.25, 49.88, 49.9]
+      },
+      "scriptMsPerSec": {
+        "before": [29.91, 42.01, 31.64],
+        "after": [29.68, 29.86, 29.9]
+      },
+      "taskMsPerSec": {
+        "before": [48.91, 75.1, 51.25],
+        "after": [48.45, 50.93, 49.78]
+      }
+    }
+  }
+}

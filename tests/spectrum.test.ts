@@ -823,6 +823,27 @@ describe('Spectrum.frameLoop (audio + rAF mocked)', () => {
     }
   });
 
+  it('leaves a paused display alone until its picture changes or an effect needs a redraw', () => {
+    const s = makeMachine('zx48k');
+    bootHeadless(s);
+    s.stop();
+    let updates = 0;
+    const display = { needsRefresh: false, updateTexture: () => { updates++; } };
+    s.display = display as unknown as NonNullable<Spectrum['display']>;
+    const refresh = () => (s as any).frameLoop();
+    refresh();
+    refresh();
+    expect(updates).toBe(1);
+    s.setFrameBlend(true);
+    refresh();
+    refresh();
+    expect(updates).toBe(2);
+    display.needsRefresh = true;
+    refresh();
+    refresh();
+    expect(updates).toBe(4);
+  });
+
   it('paused (running=false) still updates the display when present', () => {
     const s = makeMachine('zx48k');
     let updates = 0;

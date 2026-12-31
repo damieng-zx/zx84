@@ -16,7 +16,7 @@
  *             electron-plus3.rom (ADFS 1.00), electron-dfs.rom (ACP 1770 DFS)
  *   Enterprise exos21.rom, basic21.rom, exdos13.rom (or EP_ROM_DIR)
  * Suites whose ROMs are missing are skipped. The Electron ADFS test also needs
- * a 640K ADFS L disc at ZX84_ADL (default: BeebEm's L3FS-ISW.adl).
+ * a 640K ADFS L disc at ZX84_ADL or mcp/.cache/L3FS-ISW.adl.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -151,7 +151,7 @@ describe.skipIf(!has(CACHE, BBC_ROMS))('BBC Micro boots a DFS disc from HFE and 
 // ── Acorn Electron Plus 3 ─────────────────────────────────────────────────────
 
 const ELK_ROMS = ['electron-os.rom', 'electron-basic.rom', 'electron-plus1.rom', 'electron-plus3.rom', 'electron-dfs.rom'];
-const ADL = process.env.ZX84_ADL ?? 'E:/retro/Acorn/BBC/Emulators/BeebEm/UserData/DiscIms/L3FS-ISW.adl';
+const ADL = process.env.ZX84_ADL ?? resolve(CACHE, 'L3FS-ISW.adl');
 
 function electron(dfs: boolean): ElectronMachine {
   const os = new Uint8Array(0x8000);

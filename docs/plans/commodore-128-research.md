@@ -71,10 +71,9 @@ scripts or re-checked every cited line**, so treat the line numbers as pointers,
 as strong but not independently confirmed. Where a result rests on a researcher's own experiment it is said so.
 Nothing in the emulator was changed.
 
-The detailed reports, with the full evidence and discrepancy tables, are kept in the session scratchpad:
-`c:\temp\claude\555b136385b1e674\29c51561-d2fd-4a22-9ea3-96499cfadc9a\scratchpad\research\` (`01-2mhz.md`,
+The six working reports were `01-2mhz.md`,
 `02-z80.md`, `03-vdc.md`, `04-cartridges.md`, `05-mmu-variants.md`, `06-input-cia-drives-reu.md`, plus
-`02-z80-timing-table.csv`, the real per-instruction Z80 timings). Copy them into the repo if you want them kept.
+`02-z80-timing-table.csv` for per-instruction Z80 timings. These files are outside the repository.
 
 ## 2. What the research changed
 

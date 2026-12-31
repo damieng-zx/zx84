@@ -22,6 +22,7 @@
  * mask or the scanlines afterwards.
  */
 
+import { FrameCache } from './frame-cache.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { Recolor } from '@/display/recolor.ts';
 import { clampLook, isTubeMask, MASK_LCD, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
@@ -106,6 +107,8 @@ interface Target {
 export class WebGLRenderer implements IScreenRenderer {
   canvas: HTMLCanvasElement;
   scale = 2;
+  private frame!: FrameCache;
+  private dirty = true;
 
   private readonly gl: WebGL2RenderingContext;
   private width: number;
@@ -143,6 +146,23 @@ export class WebGLRenderer implements IScreenRenderer {
   private readonly passScalers = new Map<number, PassScaler | null>();
 
   private frameCount = 0;
+
+  /** Dithering uses a new pattern each frame. Keep this decision shared
+   * with the final pass so an apparently static look cannot freeze it. */
+  private get dither(): boolean {
+    const l = this.look;
+    if (l.mask !== MASK_LCD) return l.glow > 0 || l.curvature > 0 || l.roll > 0;
+    if (l.plasma) return l.glow > 0 || l.uneven > 0 || l.banding > 0;
+    return l.viewAngle > 0 || l.blackLevel > 0 || l.edgeLight !== 0 || l.uneven > 0 || l.banding > 0;
+  }
+
+  get needsRefresh(): boolean {
+    const l = this.look;
+    // Non-RGB signals can shift phase from frame to frame.
+    return this.dirty || l.signal !== 'rgb' || l.noise > 0 || this.dither
+      || (l.mask === MASK_LCD ? !l.plasma && l.lag > 0 : l.persistence > 0);
+  }
+
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number, pixelAspectX = 1) {
@@ -254,6 +274,7 @@ export class WebGLRenderer implements IScreenRenderer {
   // ── Geometry ────────────────────────────────────────────────────────────
 
   private applyScale(): void {
+    this.dirty = true;
     const dpr = window.devicePixelRatio || 1;
     // "scale" is an integer device-pixel multiple: each emulator line is
     // exactly `scale` physical pixels tall (and each square pixel as wide), so
@@ -297,6 +318,7 @@ export class WebGLRenderer implements IScreenRenderer {
   resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
+    this.frame = new FrameCache(new Uint8Array(width * height * 4));
     this.sizeTarget(this.source, width, height, false);
     // A buffer-size change resets the viewport to the whole buffer; callers that
     // want a crop re-apply it via setViewport afterwards.
@@ -305,12 +327,14 @@ export class WebGLRenderer implements IScreenRenderer {
 
   setLook(look: ScreenLook): void {
     this.look = clampLook(look);
+    this.dirty = true;
   }
 
   private recolor: Recolor | null = null;
 
   setRecolor(recolor: Recolor | null): void {
     this.recolor = recolor;
+    this.dirty = true;
   }
 
   // ── Drawing ─────────────────────────────────────────────────────────────
@@ -328,10 +352,13 @@ export class WebGLRenderer implements IScreenRenderer {
 
   updateTexture(pixels: Uint8Array, recolored = false): void {
     if (this.recolor && !recolored) pixels = this.recolor.apply(pixels);
-    const gl = this.gl;
-    gl.bindTexture(gl.TEXTURE_2D, this.source.tex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     this.frameCount = (this.frameCount + 1) & 0xFFFFF;
+    if (this.frame.update(pixels)) {
+      const gl = this.gl;
+      gl.bindTexture(gl.TEXTURE_2D, this.source.tex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    } else if (!this.needsRefresh) return;
+    this.dirty = false;
 
     const upscaled = this.drawUpscale(pixels);
     const rows = this.drawSignal(upscaled);
@@ -574,7 +601,7 @@ export class WebGLRenderer implements IScreenRenderer {
     p.float('u_rollAt', (performance.now() / ROLL_MS) % 1);
     p.float('u_curvature', l.curvature);
     p.int('u_tubeShape', l.tubeShape);
-    p.int('u_dither', l.glow > 0 || l.curvature > 0 || l.roll > 0 ? 1 : 0);
+    p.int('u_dither', this.dither ? 1 : 0);
     p.float('u_frame', this.frameCount);
     p.float('u_attrGrid', l.attrGrid);
     this.fill();
@@ -617,7 +644,7 @@ export class WebGLRenderer implements IScreenRenderer {
       gl.uniform3f(p.at('u_ink'), ink[0], ink[1], ink[2]);
     }
     p.float('u_banding', l.banding);
-    p.int('u_dither', l.viewAngle > 0 || l.blackLevel > 0 || l.edgeLight !== 0 || l.uneven > 0 || l.banding > 0 ? 1 : 0);
+    p.int('u_dither', this.dither ? 1 : 0);
     p.float('u_frame', this.frameCount);
     p.float('u_attrGrid', l.attrGrid);
     this.fill();
@@ -644,7 +671,7 @@ export class WebGLRenderer implements IScreenRenderer {
     p.float('u_drive', l.drive);
     p.float('u_uneven', l.uneven);
     p.float('u_banding', l.banding);
-    p.int('u_dither', l.glow > 0 || l.uneven > 0 || l.banding > 0 ? 1 : 0);
+    p.int('u_dither', this.dither ? 1 : 0);
     p.float('u_frame', this.frameCount);
     p.float('u_attrGrid', l.attrGrid);
     this.fill();

@@ -65,8 +65,8 @@ C64's drive and SID model are. Add `c128dcr` only if ROM revisions force it.
 | Cartridge | `c64/cartridge.ts` (.crt boards) | 64 mode yes; 128 mode needs function-ROM handling |
 | OCR, screen text | `src/ocr/c64.ts` | 40-column yes; 80-column is a new, simpler engine over VDC RAM |
 | BASIC parser | `src/basic/c64-basic-parser.ts` (V2) | Extend for 7.0 |
-| ROMs | VICE's C128 folder under `N:/collections/retro/Commodore/64/Emulators/WinVICE-3.1-x64/C128`: `basiclo` 16K, `basichi` 16K, `kernal` 16K, `basic64` 8K, `kernal64` 8K, `chargen` 8K | Staged locally only. Upload to R2 `zx84/roms/c128/` needs your OK, as before |
-| Software | `N:/collections/retro/Commodore/128` (TOSEC D64, D81, LNX, PRG, applications, demos) | Test material |
+| ROMs | WinVICE 3.1's `C128` folder: `basiclo` 16K, `basichi` 16K, `kernal` 16K, `basic64` 8K, `kernal64` 8K, `chargen` 8K | Staged locally only. Upload to R2 `zx84/roms/c128/` needs your OK, as before |
+| Software | TOSEC Commodore 128 collection (D64, D81, LNX, PRG, applications, demos) | Test material |
 
 **Dependency (met).** The VIC-20 merge moved the drives, serial bus, keyboard and
 tape/drive services into `src/machines/shared/cbm/`, the layer the 128 builds on. The

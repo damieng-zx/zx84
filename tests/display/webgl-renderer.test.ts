@@ -138,7 +138,7 @@ function makeMockGL(opts: MockGLOptions = {}) {
         t.width = args[3]; t.height = args[4]; t.internalFormat = args[2];
       }
     },
-    texSubImage2D(...args: any[]) { record('texSubImage2D', args); },
+    texSubImage2D(...args: any[]) { record('texSubImage2D', ...args); },
 
     // ── framebuffer ──
     createFramebuffer() { const f = new MockFramebuffer(); framebuffers.push(f); return f; },
@@ -197,6 +197,7 @@ function installEnv(dpr: number): { restore: () => void } {
 
 // ── Module under test ────────────────────────────────────────────────────
 
+import { packColors, Recolor } from '@/display/recolor.ts';
 import { WebGLRenderer } from '@/display/webgl-renderer.ts';
 import { MASK_APERTURE, MASK_LCD, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
 import { DITHER_DISPLAY, DITHER_MACHINE, DITHER_NONE, panelColors, SUBPIXELS_BGR, SUBPIXELS_RGB } from '@/display/lcd.ts';
@@ -233,6 +234,75 @@ const passName = (d: Draw): string =>
 const names = (ds: Draw[]) => ds.map(passName);
 const tubeOf = (ds: Draw[]) => ds.find(d => passName(d) === 'tube')!;
 const signalOf = (ds: Draw[]) => ds.find(d => passName(d) === 'signal')!;
+
+describe('WebGLRenderer frame reuse', () => {
+  it('uploads the first black frame and catches a one-pixel change in a reused buffer', () => {
+    const { r, mock, frame } = makeRenderer(3, 2);
+    const uploads = () => mock.log.filter(e => e.call === 'texSubImage2D').length;
+    expect(names(frame())).toEqual(['signal', 'tube']);
+    expect(frame()).toEqual([]);
+    expect(uploads()).toBe(1);
+    const pixels = new Uint8Array(32).subarray(4, 28);
+    r.updateTexture(pixels);
+    expect(uploads()).toBe(1);
+    pixels[22] = 255;
+    r.updateTexture(pixels);
+    expect(uploads()).toBe(2);
+    expect(names(mock.drawCalls)).toEqual(['signal', 'tube']);
+    pixels[22] = 0;
+    r.updateTexture(pixels);
+    expect(uploads()).toBe(3);
+  });
+
+  it('uploads changed palette colours on pause even when the source stays the same', () => {
+    const { r, mock } = makeRenderer(1, 1);
+    const white = new Uint8Array([255, 255, 255, 255]);
+    r.updateTexture(white);
+    r.setRecolor(new Recolor(packColors([0xff0000])));
+    expect(r.needsRefresh).toBe(true);
+    r.updateTexture(white);
+    r.updateTexture(white);
+    r.setRecolor(null);
+    r.updateTexture(white);
+    const uploads = mock.log.filter(e => e.call === 'texSubImage2D');
+    expect(uploads.map(e => Array.from(e.args[8]))).toEqual([
+      [255, 255, 255, 255], [255, 0, 0, 255], [255, 255, 255, 255],
+    ]);
+  });
+
+  it('repaints a paused picture after a crop or scale and uploads again after a reshape', () => {
+    const { r, mock, frame } = makeRenderer(4, 2);
+    frame();
+    expect(r.needsRefresh).toBe(false);
+    r.setViewport(1, 0, 2, 2);
+    expect(r.needsRefresh).toBe(true);
+    expect(names(frame())).toEqual(['signal', 'tube']);
+    r.setScale(3);
+    expect(names(frame())).toEqual(['signal', 'tube']);
+    expect(mock.log.filter(e => e.call === 'texSubImage2D')).toHaveLength(1);
+    r.resize(2, 4);
+    expect(names(frame(2, 4))).toEqual(['signal', 'tube']);
+    expect(mock.log.filter(e => e.call === 'texSubImage2D')).toHaveLength(2);
+  });
+
+  const animations: Partial<ScreenLook>[] = [
+    { noise: 0.3 }, { signal: 'composite' }, { signal: 'rf' }, { persistence: 0.5 },
+    { roll: 0.1 }, { glow: 0.1 }, { curvature: 0.1 }, { mask: MASK_LCD, lag: 0.5 },
+    { mask: MASK_LCD, uneven: 0.5 }, { mask: MASK_LCD, plasma: true, banding: 0.2 },
+  ];
+  it.each(animations)('animates %j without re-uploading, then settles after switching off', effect => {
+    const { r, mock, frame, look } = makeRenderer(8, 8);
+    look(effect);
+    const first = value(signalOf(frame()), 'u_frame');
+    expect(r.needsRefresh).toBe(true);
+    expect(value(signalOf(frame()), 'u_frame')).toBe(first + 1);
+    look({});
+    expect(names(frame())).toEqual(['signal', 'tube']);
+    expect(r.needsRefresh).toBe(false);
+    expect(frame()).toEqual([]);
+    expect(mock.log.filter(e => e.call === 'texSubImage2D')).toHaveLength(1);
+  });
+});
 
 describe('WebGLRenderer construction', () => {
   it('asks for WebGL2 only, so a failure leaves the canvas free for the 2D fallback', () => {
@@ -649,9 +719,11 @@ describe('WebGLRenderer flat panel', () => {
   it('light that varies over a panel is dithered, and even light is left exact', () => {
     const { frame, look } = makeRenderer();
     look({ mask: MASK_LCD });
-    expect([value(panelOf(frame()), 'u_uneven'), value(panelOf(frame()), 'u_dither')]).toEqual([0, 0]);
+    const even = panelOf(frame());
+    expect([value(even, 'u_uneven'), value(even, 'u_dither')]).toEqual([0, 0]);
     look({ mask: MASK_LCD, uneven: 0.5 });
-    expect([value(panelOf(frame()), 'u_uneven'), value(panelOf(frame()), 'u_dither')]).toEqual([0.5, 1]);
+    const uneven = panelOf(frame());
+    expect([value(uneven, 'u_uneven'), value(uneven, 'u_dither')]).toEqual([0.5, 1]);
   });
 
   it('the attribute grid lies over a panel and over any tube', () => {
@@ -702,9 +774,11 @@ describe('WebGLRenderer shades', () => {
     r.setViewport(16, 24, 320, 240);
     r.setScale(3);
     look({ mask: MASK_LCD, shades: 4, dither: DITHER_MACHINE });
-    expect(NAMES.map(n => value(signalOf(frame()), n))).toEqual([4, 1, 0, [320, 240], 240]);
+    const lcd = signalOf(frame());
+    expect(NAMES.map(n => value(lcd, n))).toEqual([4, 1, 0, [320, 240], 240]);
     look({ mask: MASK_LCD, plasma: true, shades: 2 });
-    expect(NAMES.map(n => value(signalOf(frame()), n))).toEqual([2, 0, 1, [320, 240], 240]);
+    const plasma = signalOf(frame());
+    expect(NAMES.map(n => value(plasma, n))).toEqual([2, 0, 1, [320, 240], 240]);
   });
 
   it('are picked once: by the signal, or by the panel if the display does the dithering', () => {

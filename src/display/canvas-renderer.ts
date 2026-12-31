@@ -6,6 +6,7 @@
  */
 
 import { backingWidth, resampleRows } from './horizontal-filter.ts';
+import { FrameCache } from './frame-cache.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { Recolor } from '@/display/recolor.ts';
 import type { ScreenLook } from '@/display/look.ts';
@@ -14,6 +15,8 @@ import type { PhosphorTint } from '@/display/phosphor.ts';
 export class CanvasRenderer implements IScreenRenderer {
   canvas: HTMLCanvasElement;
   scale = 2;
+  private frame!: FrameCache;
+  private dirty = true;
 
   private width: number;
   private height: number;
@@ -53,11 +56,21 @@ export class CanvasRenderer implements IScreenRenderer {
     this.offCtx = offCtx;
 
     this.imageData = this.offCtx.createImageData(width, height);
+    this.resetFrame();
 
     this.applyScale();
   }
 
+  get needsRefresh(): boolean { return this.dirty; }
+
+  private resetFrame(): void {
+    // A monochrome tint writes different pixels into the image, so only
+    // the plain colour path can use it as the previous frame.
+    this.frame = new FrameCache(this.phosphor ? new Uint8Array(this.imageData.data.length) : this.imageData.data);
+  }
+
   private applyScale(): void {
+    this.dirty = true;
     const dpr = window.devicePixelRatio || 1;
     // "scale" is an integer device-pixel multiple: each emulator pixel maps to
     // exactly `scale` physical pixels, so the image is always pixel-perfect and
@@ -94,6 +107,8 @@ export class CanvasRenderer implements IScreenRenderer {
       throw new Error(`CanvasRenderer.updateTexture: expected ${expected} bytes (${this.width}×${this.height} RGBA), got ${pixels.length}`);
     }
     if (this.recolor && !recolored) pixels = this.recolor.apply(pixels);
+    if (!this.frame.update(pixels) && !this.dirty) return;
+    this.dirty = false;
     const tint = this.phosphor;
     if (tint) {
       // Luminance only (Rec. 601, the weights the WebGL pass uses), in the phosphor colour.
@@ -106,8 +121,6 @@ export class CanvasRenderer implements IScreenRenderer {
         out[i + 2] = y * tb / 256;
         out[i + 3] = 255;
       }
-    } else {
-      this.imageData.data.set(pixels);
     }
     if (this.filtered) {
       resampleRows(this.imageData.data, this.width, this.viewX, this.viewY, this.viewW, this.viewH,
@@ -134,6 +147,7 @@ export class CanvasRenderer implements IScreenRenderer {
     this.offscreen.width = width;
     this.offscreen.height = height;
     this.imageData = this.offCtx.createImageData(width, height);
+    this.resetFrame();
     this.applyScale();
   }
 
@@ -162,12 +176,16 @@ export class CanvasRenderer implements IScreenRenderer {
 
   /** Only the phosphor: the tube and signal effects need the GPU. */
   setLook(look: ScreenLook): void {
+    const wasTinted = !!this.phosphor;
     this.phosphor = look.phosphor;
+    if (wasTinted !== !!this.phosphor) this.resetFrame();
+    this.dirty = true;
   }
 
   private recolor: Recolor | null = null;
 
   setRecolor(recolor: Recolor | null): void {
     this.recolor = recolor;
+    this.dirty = true;
   }
 }

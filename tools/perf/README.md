@@ -18,7 +18,8 @@ mean less time per frame. Avoid timing thresholds in CI.
 
 Each case runs three warm-up batches and nine measured batches, interleaved.
 The summary shows median microseconds per frame. JSON retains all nine samples
-and the host details. The clock is monotonic and excludes setup and teardown.
+and the Node version. Reports omit hardware and operating system details.
+The clock is monotonic and excludes setup and teardown.
 
 - **zx48k** runs two synthetic Z80 instruction loops, one register-heavy and
   one accessing uncontended RAM. **ts2068** runs the register loop with EXROM
@@ -35,7 +36,7 @@ and the host details. The clock is monotonic and excludes setup and teardown.
 ## Initial reference
 
 [baseline.json](baseline.json) was recorded on dev revision `69ee66f5` with
-the benchmark added. Results are specific to the recorded host and synthetic
+the benchmark added. Results are specific to the test environment and synthetic
 workloads. They do not predict browser frame rate or game performance.
 
 | Case | Median µs/frame |
@@ -53,9 +54,8 @@ workloads. They do not predict browser frame rate or game performance.
 ## Individual changes
 
 Each comparison runs the indicated parent and candidate consecutively on
-the same logical CPU (Windows processor affinity mask 1024). The numbers
-below are median µs/frame. Compare within rows, since machine load and
-clock speed differ between runs.
+the same logical CPU. The numbers below are median µs/frame. Compare
+within rows, since machine load and clock speed differ between runs.
 
 | Change | Parent | Case | Before | After | Time saved |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -152,3 +152,68 @@ download with Subresource Integrity and uses the original byte counts to
 slice the decoded response. Each file retains its URL and MIME type. The
 cache stores no second copy of the pack. Partial selections fetch individual
 files. A same-version repair skips the pack when all its files are cached.
+
+## Browser rendering
+
+[render.mjs](render.mjs) serves a production build locally. It uses Playwright
+Core and its Chromium browser as optional test tools. To keep them outside
+the project, point `PLAYWRIGHT_CORE` at an existing installation or use a
+temporary directory in PowerShell.
+
+```powershell
+$bench = New-Item -ItemType Directory -Force -Path "$env:TEMP/zx84-render-tools"
+pnpm --dir $bench.FullName add playwright-core@1.65.1
+pnpm --dir $bench.FullName exec playwright-core install chromium
+$env:PLAYWRIGHT_CORE = Join-Path $bench.FullName 'node_modules/playwright-core'
+```
+
+Build the parent revision first. Keep its output and run both measurements
+from the worktree containing the benchmark. Use a fresh filename for each run.
+
+```powershell
+# Before changing the renderer
+pnpm exec vite build --outDir tools/out/before
+
+# With the change in place
+pnpm exec vite build
+node tools/perf/render.mjs --dist tools/out/before --save tools/out/before.json
+node tools/perf/render.mjs --dist dist --save tools/out/after.json
+```
+
+Each scene boots a Spectrum 48K using an intercepted synthetic ROM. The
+static loop keeps executing instructions with an unchanged picture. The
+moving loop increments bitmap bytes with contrasting ink and paper. Pause
+uses the app's pause button. Each sample lasts 2.5 seconds after warm-up.
+
+The benchmark counts WebGL texture uploads, source bytes, draw calls and
+Canvas 2D image writes. Chromium's TaskDuration covers time spent running
+main-thread tasks, including script. These headless timings depend on the
+host and graphics backend. They cannot measure GPU utilization, power or
+whole-system CPU savings. Compare presentation counts first.
+
+### Frame reuse
+
+[Raw samples](render-results.json) come from three runs per build against
+`6f5cf193` with headless Chromium at about 60 Hz. The middle
+pair ran in reverse order. Each column reports the median of three samples.
+
+| Scene | Uploads/s | Draws/s | Canvas writes/s | Task ms/s |
+| --- | ---: | ---: | ---: | ---: |
+| WebGL static | 50.0 → 0 | 100.1 → 0 | – | 621.5 → 32.1 |
+| WebGL paused | 60.1 → 0 | 120.2 → 0 | – | 754.7 → 7.6 |
+| WebGL moving | 49.6 → 50.0 | 99.2 → 100.0 | – | 620.2 → 553.4 |
+| WebGL paused with noise | 59.9 → 0 | 119.8 → 120.0 | – | 678.9 → 637.8 |
+| Canvas static | – | – | 50.3 → 0 | 45.6 → 37.5 |
+| Canvas paused | – | – | 59.9 → 0 | 25.5 → 12.4 |
+| Canvas moving | – | – | 49.9 → 49.9 | 51.3 → 49.8 |
+
+Static and paused WebGL saved 13.93 and 16.72 MiB/s of uploads respectively.
+WebGL stores one extra RGBA frame (285 KiB for this scene). Canvas reuses
+its ImageData except when applying a phosphor tint. Running machines still
+produce frames. The renderer compares the pixels and stops at the first
+difference. Ordinary paused screens skip the comparison too.
+
+Animated effects still draw. With paused noise the upload savings came
+with a small increase in script time, from 5.84 to 7.19 ms/s. Both moving
+cases maintained about 50 updates/s. Timing samples overlap for motion,
+so these measurements do not establish a gameplay speedup.

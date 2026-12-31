@@ -1,7 +1,5 @@
 {
   "node": "v24.22.1",
-  "cpu": "AMD Ryzen 9 9900X3D 12-Core Processor",
-  "platform": "win32/x64",
   "warmups": 3,
   "results": {
     "zx48k-registers": {
