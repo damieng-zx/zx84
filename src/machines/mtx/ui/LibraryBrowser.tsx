@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
+import { LibraryProviderNotice } from '@/ui/components/LibraryProviderNotice.tsx';
 import { parseLibraryQuery } from '@/library/catalog.ts';
 import { downloadLibraryFile, fetchLibrary } from '@/library/library-source.ts';
 import {
@@ -115,6 +116,7 @@ export function MtxLibraryBrowser() {
       </div>
       <Show when={error()}><div class="library-status library-error">{error()}</div></Show>
       <Show when={library()} fallback={<Show when={!error()}><div class="library-status">Loading the library…</div></Show>}>
+        <Show when={!query() && genres().size === 0}><LibraryProviderNotice provider={library()?.provider} /></Show>
         <div class="library-status">{filtered().length === titles().length ? `${titles().length} titles` : `${filtered().length} of ${titles().length} titles`}</div>
         <div class="library-list">
           <For each={filtered()} fallback={<div class="library-status">No matches.</div>}>

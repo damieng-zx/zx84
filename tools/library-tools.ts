@@ -4,7 +4,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import type { CatalogueTitle } from '../src/library/catalogue.ts';
-import { downloadLibraryFile, type LibraryFile, type LibrarySources } from '../src/library/library-source.ts';
+import {
+  downloadLibraryFile, linksElsewhere, type LibraryDocument, type LibraryFile, type LibraryProvider, type LibrarySources,
+} from '../src/library/library-source.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -39,7 +41,20 @@ export async function eachOf<T>(items: readonly T[], work: (item: T) => Promise<
   }));
 }
 
-export function writeLibrary(name: string, library: { sources: LibrarySources; titles: readonly unknown[] }): void {
+/** The Internet Archive as a library's provider; `page` shows the files there. */
+export const internetArchive = (page: string): LibraryProvider => ({
+  name: 'the Internet Archive',
+  url: `https://archive.org/${page}`,
+  removal: 'https://help.archive.org/help/how-do-i-request-to-remove-something-from-archive-org/',
+});
+
+/** Write the document, unless one of its `files` is not with its provider: the
+ *  pane says that they all are. */
+export function writeLibrary(
+  name: string, library: LibraryDocument & { provider: LibraryProvider; titles: readonly unknown[] }, files: readonly LibraryFile[],
+): void {
+  const elsewhere = linksElsewhere(files, library.sources, library.provider);
+  if (elsewhere.length) throw new Error(`Not hosted by ${library.provider.name}: ${elsewhere.join(', ')}`);
   const out = resolve(ROOT, 'tools', 'out');
   mkdirSync(out, { recursive: true });
   writeFileSync(resolve(out, `${name}.json`), JSON.stringify(library));

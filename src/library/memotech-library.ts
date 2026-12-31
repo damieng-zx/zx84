@@ -10,7 +10,7 @@
 
 import { nameMatches } from './name-match.ts';
 import { shortenLink, type CatalogueTitle, type SkippedFile } from './catalogue.ts';
-import { crc32Hex, type LibraryFile, type LibrarySources } from './library-source.ts';
+import { crc32Hex, type LibraryDocument, type LibraryFile, type LibrarySources } from './library-source.ts';
 import type { LibraryQuery } from './catalog.ts';
 
 // ── The document ───────────────────────────────────────────────────────────
@@ -35,8 +35,7 @@ export interface MemotechTitle {
   files: MemotechFile[];
 }
 
-export interface MemotechLibrary {
-  sources: LibrarySources;
+export interface MemotechLibrary extends LibraryDocument {
   titles: MemotechTitle[];
 }
 
