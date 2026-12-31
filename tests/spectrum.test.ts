@@ -854,6 +854,30 @@ describe('Spectrum.frameLoop (audio + rAF mocked)', () => {
     expect(updates).toBe(1);
   });
 
+  it.each([
+    { text: true, animated: false, expected: ['masked'] },
+    { text: false, animated: false, expected: ['normal'] },
+    { text: true, animated: true, expected: ['normal', 'masked'] },
+  ])('presents TEXT=$text with animated=$animated', ({ text, animated, expected }) => {
+    const s = makeMachine('zx48k');
+    bootHeadless(s);
+    loadProgram(s, 0x18, 0xFE);
+    const masked = new Uint8Array(s.ula.pixels.length);
+    const submitted: string[] = [];
+    const display = {
+      submissionId: 0,
+      needsRefresh: animated,
+      updateTexture(pixels: Uint8Array) {
+        submitted.push(pixels === masked ? 'masked' : 'normal');
+        this.submissionId++;
+      },
+    };
+    s.display = display as any;
+    s.onFrame = () => { if (text) display.updateTexture(masked); };
+    (s as any).frameLoop();
+    expect(submitted).toEqual(expected);
+  });
+
   it('fires onFrame and updates the display after each frameLoop tick', () => {
     const s = makeMachine('zx48k');
     bootHeadless(s);

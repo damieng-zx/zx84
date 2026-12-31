@@ -573,7 +573,7 @@ export function onFrame(): void {
       }
 
       // TEXT overlay: OCR the screen, push text/HTML to the overlay; the driver
-      // blanks the matched cells and re-uploads the display itself.
+      // blanks matched cells and submits the final picture itself.
       const transcribe = probe.transcribe;
       if (transcribeMode() !== 'off' && transcribe) {
         if (!transcribe.active) transcribe.activate(buildExtraFonts());

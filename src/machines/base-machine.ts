@@ -818,13 +818,20 @@ export abstract class BaseMachine {
         this.runPacedFrames(now);
       }
 
-      // Push the rendered frame to the display.
-      if (this.needsDisplay) {
-        if (this.display) this.uploadPicture(this.display);
-        this.needsDisplay = false;
+      const display = this.needsDisplay ? this.display : null;
+      this.needsDisplay = false;
+      const before = display?.submissionId;
+      if (display && before !== undefined && display.needsRefresh === false) {
+        // TEXT can blank glyphs and submit the final picture in onFrame.
+        // Fall back to the normal (possibly blended) picture if it didn't,
+        // e.g. no matches, no overlay or a throttled turbo callback.
+        this.onFrame?.();
+        if (display.submissionId === before) this.uploadPicture(display);
+      } else {
+        // Keep both inputs for temporal effects such as persistence and noise.
+        if (display) this.uploadPicture(display);
+        this.onFrame?.();
       }
-
-      if (this.onFrame) this.onFrame();
     } else if (this.display && (this.needsDisplay || this.display.needsRefresh !== false)) {
       // Paused: a step, a settings change or an animated screen can still need a draw.
       this.uploadPicture(this.display);
