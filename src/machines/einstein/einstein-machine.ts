@@ -52,6 +52,7 @@ import { EinsteinMemory } from '@/machines/einstein/einstein-memory.ts';
 import { EinsteinKeyboard } from '@/machines/einstein/einstein-keyboard.ts';
 import { installEinsteinMemoryHooks, wireEinsteinPortIO } from '@/machines/einstein/einstein-io.ts';
 import { createEinsteinConfig, type EinsteinConfig } from '@/machines/einstein/config.ts';
+import { StartTyping } from '@/machines/einstein/start-typing.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import { readDskImage, writeDskImage } from '@/media/floppy/disk-state.ts';
@@ -97,6 +98,21 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   readonly mixer: AudioMixer;
   readonly audio: Audio;
   display: IScreenRenderer | null;
+
+  /** Starts a disk that waits at the DOS prompt. */
+  readonly startTyping = new StartTyping({
+    // ALPHA LOCK is on after a reset, so the plain keys type capitals.
+    key: (char, down) => {
+      if (char === '\n') this.keyboard.handleKeyEvent('Enter', down);
+      else this.keyboard.pressChar(char.toLowerCase(), down);
+    },
+    screen: () => this.ocrScreenForMcp(),
+  });
+
+  /** After a reset, which boots the disk in drive 0: type what starts it. */
+  armBootTrap(kind: string, typed = ''): void {
+    if (kind === 'disk' && typed) this.startTyping.start(typed);
+  }
 
   /** Einstein 256: port 0x80 bit 0 lets the V9938's interrupt through; 0 masks
    *  it (Einstein 256 manual, appendix K), as the MOS does when it starts. */
@@ -288,6 +304,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
+    this.startTyping.cancel();
     this.cpu.powerOn();
     this.cpu.im = 2;              // the Einstein runs in interrupt mode 2
     this.ay.reset();
@@ -493,6 +510,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     this.scanBoardInterrupts();
     this.fdc.tickFrame();   // motor spin-down / display-latch decay
     this.needsDisplay = true;
+    this.startTyping.tick();
   }
 
   // ── Joysticks ─────────────────────────────────────────────────────────

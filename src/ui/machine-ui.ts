@@ -98,6 +98,8 @@ const CONTRIBUTIONS = {
       import('@/machines/einstein/ui/hardware-section.tsx').then(m => ({ default: m.EinsteinHardwareSection }))),
     Keyboard: lazy(() =>
       import('@/machines/einstein/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/einstein/ui/LibraryBrowser.tsx').then(m => ({ default: m.EinsteinLibraryBrowser }))),
   },
   dragon: {
     Peripherals: () => import('@/machines/dragon/ui/add-ons.ts').then(m => m.dragonAddOnUi),

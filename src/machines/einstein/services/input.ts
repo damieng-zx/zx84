@@ -10,6 +10,7 @@ export class EinsteinInputService implements InputService {
   constructor(private readonly e: EinsteinMachine) {}
 
   keyDown(e: HostKeyEvent): boolean {
+    this.e.startTyping.cancel();   // the person at the keyboard takes over
     return this.e.keyboard.handleKeyEvent(e.code, true);
   }
 

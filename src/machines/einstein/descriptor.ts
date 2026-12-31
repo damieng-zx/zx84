@@ -53,7 +53,7 @@ const EINSTEIN_UI: MachineUiCapabilities = {
   zipPolicy: 'media',
   persistMedia: false,
   bootDisk: true,
-  library: false,
+  library: true,
   memoryRegions: [{ value: 'rom0', label: 'ROM 0' }],
   charset: 'spectrum',
 };

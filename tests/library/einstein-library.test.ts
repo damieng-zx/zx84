@@ -1,0 +1,43 @@
+/**
+ * Turning 8bitdb records into the Einstein library. The rules under test: only
+ * verified disks get in, what starts a disk goes with it, and another copy of
+ * an image becomes a fallback.
+ */
+import { describe, expect, it } from 'vitest';
+import type { CatalogueTitle } from '@/library/catalogue.ts';
+import { buildEinsteinLibrary } from '@/library/einstein-library.ts';
+
+const SOURCES = { games: { name: 'Games', url: 'https://example.org/Games.rar/' } };
+const A = 'https://example.org/Games.rar/Games%2FCOM%2FELITE.zip';
+/** "123456789", whose CRC-32 is the algorithm's published check value. */
+const IMAGE = new TextEncoder().encode('123456789');
+
+const record = (files: Partial<CatalogueTitle['files'][number]>[], extra: Partial<CatalogueTitle> = {}): CatalogueTitle => ({
+  id: 'einstein-elite', title: 'Elite', genre: 'Simulation', ...extra,
+  files: files.map(file => ({ format: 'einstein-disk', url: A, filename: 'ELITE.DSK', models: ['einstein-tc01'], verified: true, ...file })),
+});
+
+describe('buildEinsteinLibrary', () => {
+  it('says what to type and what to know, with the image\'s own size and checksum', () => {
+    const { titles } = buildEinsteinLibrary(
+      [record([{ label: 'Side 1', start: 'XBAS ELITE', notes: 'Keys: S and X.' }])], SOURCES, new Map([[A, IMAGE]]));
+    expect(titles[0].files).toEqual([{
+      name: 'ELITE.DSK', label: 'Side 1', models: ['einstein-tc01'], start: 'XBAS ELITE', note: 'Keys: S and X.',
+      size: 9, crc32: 'cbf43926', links: ['games:Games%2FCOM%2FELITE.zip'],
+    }]);
+  });
+
+  it('leaves out a disk that was not seen running or cannot be had, and a title with no disk', () => {
+    const { titles, skipped } = buildEinsteinLibrary(
+      [record([{ verified: false }, { models: [] }, { format: 'mtx-disk' }, { url: 'https://example.org/gone' }]), record([])],
+      SOURCES, new Map([[A, IMAGE]]));
+    expect(titles).toEqual([]);
+    expect(skipped.map(s => s.reason)).toEqual(['not verified', 'no models', 'mtx-disk is not an Einstein disk', 'could not be downloaded']);
+  });
+
+  it('adds another copy of the image after the catalogue\'s own link', () => {
+    const other = 'https://elsewhere.org/elite.zip';
+    const { titles } = buildEinsteinLibrary([record([{}])], SOURCES, new Map([[A, IMAGE]]), new Map([['cbf43926', [other, A]]]));
+    expect(titles[0].files[0].links).toEqual(['games:Games%2FCOM%2FELITE.zip', other]);
+  });
+});
