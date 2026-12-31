@@ -7,6 +7,7 @@
  * the letters Y and N are wired to the same two cells.
  */
 
+import './keyboard.css';
 import { createSignal, For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

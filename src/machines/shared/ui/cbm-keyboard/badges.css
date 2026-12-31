@@ -1,0 +1,45 @@
+.cbm-badge { display: block; width: 100%; height: 100%; }
+.cbm-badge text { font-family: Helvetica, Arial, sans-serif; }
+.cbm-badge__vic { font: italic 900 11.5px Helvetica, Arial, sans-serif; fill: #17130f; }
+.cbm-badge__twenty { font: 700 11.5px Helvetica, Arial, sans-serif; fill: none; stroke: #17130f; stroke-width: 0.7; }
+.cbm-badge__small { font: italic 700 4.4px Helvetica, Arial, sans-serif; fill: #17130f; }
+.cbm-badge__plus4 { font: 700 13px Helvetica, Arial, sans-serif; fill: #d6d5d2; }
+.cbm-badge__pc { font: 400 6.6px Helvetica, Arial, sans-serif; fill: #fbfaf8; }
+
+.cbm-power {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 0 calc(var(--bu) * 1.5) 0 calc(var(--bu) * 5.5);
+  border-radius: calc(var(--bu) * 9);
+  box-shadow: 0 0 0 calc(var(--bu) * 0.6) rgba(0,0,0,0.22);
+  background: var(--cbm-plate, #978f82);
+  color: var(--cbm-plate-ink, #f1efea);
+  font: 700 calc(var(--bu) * 6.5)/1 Helvetica, Arial, sans-serif;
+  letter-spacing: 0.04em;
+}
+.cbm-power > i {
+  width: calc(var(--bu) * 15);
+  height: calc(var(--bu) * 15);
+  border-radius: 50%;
+  /* A red dome standing in a black bush. */
+  background: radial-gradient(circle at 42% 34%, #ffb0a2 0 6%, #d8301f 22%, #8c130a 48%, #1b1a1a 52% 100%);
+  box-shadow: 0 calc(var(--bu) * 0.8) calc(var(--bu) * 1.2) rgba(0,0,0,0.4);
+}
+.cbm-power-window {
+  display: grid;
+  gap: calc(var(--bu) * 3);
+  align-content: start;
+  color: color-mix(in srgb, var(--c128-case-bottom, #c4bfb4), black 24%);
+  font: 700 calc(var(--bu) * 6.6)/1 Helvetica, Arial, sans-serif;
+  letter-spacing: 0.06em;
+}
+.cbm-power-window > i {
+  width: calc(var(--bu) * 31);
+  height: calc(var(--bu) * 6);
+  margin-left: calc(var(--bu) * 2);
+  background: linear-gradient(90deg, #4c4a56, #7c2a2c 40% 60%, #4c4a56);
+  box-shadow: inset 0 calc(var(--bu) * 1) calc(var(--bu) * 1.4) rgba(0,0,0,0.5);
+}

@@ -5,9 +5,9 @@
  * is fixed.
  */
 
+import { sampleConsole } from '@/machines/shared/console-probe.ts';
 import type { FrameIndicators, FrameProbe, TranscribeDriver } from '@/machines/machine.ts';
 import type { OcrGridName } from '@/ocr/ocr.ts';
-import { DRIVE_PROFILE } from '@/media/floppy/floppy-sound.ts';
 import type { ColecovisionMachine } from '@/machines/colecovision/colecovision-machine.ts';
 
 /** TEXT-overlay driver: OCRs the VDP screen, blanks the matched cells, and
@@ -37,31 +37,7 @@ export class ColecovisionFrameProbe implements FrameProbe {
 
   sample(out: FrameIndicators): void {
     const a = this.m.activity;
-
-    out.keyboard = 0;
+    sampleConsole(out, a.psgWrites, this.m.traceActive);
     out.joystick = a.joyReads;
-    out.mouse = 0;
-    out.tapeIn = 0;
-    out.tapeLoad = 0;
-    out.beeper = 0;
-    out.psg = a.psgWrites;
-    out.videoFx = 0;
-    out.disk = 0;
-    out.tapeTurbo = false;
-
-    out.tapeLoaded = false;
-    out.tapePlaying = false;
-    out.tapePaused = true;
-    out.tapeFinished = false;
-    out.tapePosition = 0;
-    out.casBlock = -1;
-    out.fastRomLoading = false;
-    out.tracingActive = this.m.traceActive;
-
-    out.driveLed[0] = out.driveLed[1] = out.driveLed[2] = out.driveLed[3] = -1;
-    out.mdvCount = 0;
-    out.mdvMotorMask = 0;
-    out.floppySlot = -1;
-    out.floppyProfile = DRIVE_PROFILE.keep;
   }
 }

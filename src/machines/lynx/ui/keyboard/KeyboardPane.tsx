@@ -4,6 +4,7 @@
  * all of it, so nothing here varies by model.
  */
 
+import './keyboard.css';
 import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

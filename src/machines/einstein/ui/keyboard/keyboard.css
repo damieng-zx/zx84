@@ -1,0 +1,246 @@
+/* Tatung Einstein TC-01: neutral grey case, deeply stepped rows, light grey
+   caps with dark grey modifiers, and the single red ENTER. */
+.tc01-keyboard {
+  --tc-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #212121;
+  font-family: Arial, Helvetica, sans-serif;
+}
+/* The scene keeps its fixed key coordinates; the case — colour, edges and
+   moulding — is painted by a full-bleed backdrop so it fills the pane rather
+   than a centred strip. Nothing may declare `container-type` between here and
+   .keyboard-scene-frame, or 50cqw stops meaning the pane's width. */
+.tc01-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #878787;
+  border-radius: calc(var(--tc-u) * 5);
+  background:
+    linear-gradient(160deg, rgba(255,255,255,0.22), transparent 26%),
+    linear-gradient(180deg, #c9c9c9 0%, #b7b7b7 62%, #c5c5c5 100%);
+  box-shadow:
+    inset 0 calc(var(--tc-u) * 2) calc(var(--tc-u) * 4) rgba(255,255,255,0.45),
+    inset 0 calc(var(--tc-u) * -4) calc(var(--tc-u) * 8) rgba(55,55,55,0.18),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+
+.tc01-key {
+  --cap: #d0cfcb;
+  --side: #a9a8a3;
+  color: #232323;
+  font-family: var(--font-keycap);
+}
+.tc01-key--dark {
+  --cap: #5f5f5f;
+  --side: var(--cap);
+  color: #eeeeee;
+}
+.tc01-key--red {
+  --cap: #cb2e24;
+  --side: var(--cap);
+  color: #fffdfd;
+}
+
+
+.tc01-key__main,
+.tc01-key__shift {
+  position: absolute;
+  pointer-events: none;
+}
+/* Unshifted glyph: centred on a plain cap, sitting low on a two-legend one. */
+.tc01-key__main {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  font-size: calc(var(--tc-u) * 16);
+  font-weight: 500;
+}
+.tc01-key--shifted .tc01-key__main {
+  justify-content: flex-end;
+  padding-bottom: calc(var(--tc-u) * 1);
+  font-size: calc(var(--tc-u) * 13);
+}
+/* Shifted glyph, printed directly above the main one. */
+.tc01-key__shift {
+  top: calc(var(--tc-u) * 2);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: calc(var(--tc-u) * 12);
+  line-height: 1;
+  font-weight: 500;
+}
+/* Word legends (ESC, CTL, ALPHA LOCK, SHIFT, BREAK, INS DEL, GRAPH, ENTER). */
+.tc01-key--word .tc01-key__main {
+  font-size: calc(var(--tc-u) * 7.5);
+  font-weight: 400;
+  letter-spacing: calc(var(--tc-u) * 0.1);
+  -webkit-text-stroke: calc(var(--tc-u) * 0.1) currentColor;
+}
+.tc01-key--function .tc01-key__main {
+  font-size: calc(var(--tc-u) * 9);
+}
+/* Twin-arrow cursor caps: one hollow arrow per shift state, stacked clear of
+   each other (the vertical pair would otherwise merge into one glyph). */
+.tc01-key--cursor .tc01-key__main,
+.tc01-key--cursor .tc01-key__shift {
+  line-height: 1;
+  font-size: calc(var(--tc-u) * 12);
+  font-weight: 400;
+}
+.tc01-key--cursor .tc01-key__main {
+  padding-bottom: calc(var(--tc-u) * 5);
+}
+.tc01-key--cursor .tc01-key__shift {
+  top: calc(var(--tc-u) * 5);
+}
+.tc01-key--space .tc01-key__main {
+  display: none;
+}
+
+/* Tatung Einstein 256: charcoal case, light grey caps with dark grey
+   modifiers, the L-shaped red ENTER, the printed function-legend card and the
+   detached four-wedge cursor pad. */
+.e256-keyboard {
+  --e2-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #e9e9e9;
+  font-family: Arial, Helvetica, sans-serif;
+  --case-lip-lit: rgba(255,255,255,0.14);
+  --case-lip-shade: rgba(0,0,0,0.6);
+}
+/* The scene keeps its fixed key coordinates; the case — colour, edges and
+   moulding — is painted by a full-bleed backdrop so it fills the pane rather
+   than a centred strip. Nothing may declare `container-type` between here and
+   .keyboard-scene-frame, or 50cqw stops meaning the pane's width. */
+.e256-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  background: linear-gradient(180deg, #4a4b48 0%, #3a3b38 62%, #414240 100%);
+}
+
+/* The BASIC command card, slipped under a clear holder above the F keys. */
+.e256-legend-card {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid #8f9294;
+  border-radius: calc(var(--e2-u) * 1.5);
+  background: linear-gradient(180deg, #eceae4, #d5d3cd);
+  color: #2a2a2a;
+  font-size: calc(var(--e2-u) * 6.5);
+  white-space: nowrap;
+  line-height: 1.35;
+}
+.e256-legend-cell {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid #b3b1ab;
+}
+.e256-legend-cell:first-child { border-left: 0; }
+
+/* ALPHA LOCK's lamp, moulded into its own cap so it depresses with it. */
+.e256-key__lamp {
+  position: absolute;
+  top: calc(var(--e2-u) * 4);
+  left: calc(var(--e2-u) * 6);
+  width: calc(var(--e2-u) * 7);
+  height: calc(var(--e2-u) * 7);
+  border-radius: 50%;
+  background: #4a2a26;
+  box-shadow: inset 0 1px rgba(255,255,255,0.2);
+  pointer-events: none;
+}
+.e256-key__lamp.lit {
+  background: #e04a35;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,0.45),
+    0 0 calc(var(--e2-u) * 4) rgba(224,74,53,0.75);
+}
+
+.e256-key {
+  --cap: #dad4bf;
+  color: #232019;
+}
+.e256-key--dark {
+  --cap: #4b4c49;
+  color: #efefec;
+}
+.e256-key--red {
+  --cap: #d03e2f;
+  color: #fffdfd;
+}
+
+.e256-key__main,
+.e256-key__shift {
+  position: absolute;
+  pointer-events: none;
+}
+/* Unshifted glyph: centred on a plain cap, sitting low on a two-legend one. */
+.e256-key__main {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  font-size: calc(var(--e2-u) * 16);
+  font-weight: 500;
+}
+.e256-key--shifted .e256-key__main {
+  justify-content: flex-end;
+  padding-bottom: calc(var(--e2-u) * 1);
+  font-size: calc(var(--e2-u) * 12);
+}
+.e256-key__shift {
+  top: calc(var(--e2-u) * 1.5);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: calc(var(--e2-u) * 11.5);
+  line-height: 1;
+  font-weight: 500;
+}
+/* Word legends (ESC, CTRL, ALPHA LOCK, SHIFT, BREAK, INS DEL, GRAPH, ENTER). */
+.e256-key--word .e256-key__main {
+  font-size: calc(var(--e2-u) * 7.5);
+  font-weight: 700;
+  letter-spacing: calc(var(--e2-u) * 0.1);
+}
+.e256-key--function .e256-key__main {
+  font-size: calc(var(--e2-u) * 9);
+  font-weight: 400;
+}
+/* ALPHA LOCK prints below its lamp, not across it. */
+.e256-key--alpha-lock .e256-key__main {
+  justify-content: flex-end;
+  padding-bottom: calc(var(--e2-u) * 3);
+}
+/* ENTER prints over its wide lower arm, not the L as a whole. */
+.e256-key--enter .e256-key__main {
+  inset: 52.63% 0 0 0;
+}
+
+/* Cursor pad: four wedges cut from one square, each with a red arrow pushed
+   out towards its own edge. */
+.e256-key--cursor {
+  color: #c1544a;
+}
+.e256-key--cursor .e256-key__main {
+  font-size: calc(var(--e2-u) * 15);
+  font-weight: 700;
+}
+.e256-key--cursor-up .e256-key__main { justify-content: flex-start; padding-top: calc(var(--e2-u) * 8); }
+.e256-key--cursor-down .e256-key__main { justify-content: flex-end; padding-bottom: calc(var(--e2-u) * 8); }
+.e256-key--cursor-left .e256-key__main { align-items: flex-start; padding-left: calc(var(--e2-u) * 8); }
+.e256-key--cursor-right .e256-key__main { align-items: flex-end; padding-right: calc(var(--e2-u) * 8); }
+
+.e256-key--space .e256-key__main { display: none; }

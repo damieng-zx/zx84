@@ -4,6 +4,7 @@
  * changes between them.
  */
 
+import './keyboard.css';
 import { For, Show } from 'solid-js';
 import { layoutStrokes, StrokeText, type Alphabet } from '@/machines/shared/ui/stroke-lettering.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';

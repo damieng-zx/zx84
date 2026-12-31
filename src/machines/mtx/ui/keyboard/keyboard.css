@@ -1,0 +1,123 @@
+/* Memotech MTX: near-black case, dark grey caps with white legends, the badge
+   strip along the top and the keypad and function block in recessed wells. */
+/* The badge's step shadow runs past the scene to the pane's edges, so the
+   frame does the clipping rather than the scene. */
+.mtx-keyboard-frame { overflow: hidden; }
+.mtx-keyboard {
+  --mtx-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #f0f0ee;
+  font-family: Arial, Helvetica, sans-serif;
+  --case-lip-lit: rgba(255,255,255,0.14);
+  --case-lip-shade: rgba(0,0,0,0.6);
+  --case-well: #141413;
+}
+/* The scene keeps its fixed key coordinates; the case — colour, edges and
+   moulding — is painted by a full-bleed backdrop so it fills the pane rather
+   than a centred strip. Nothing may declare `container-type` between here and
+   .keyboard-scene-frame, or 50cqw stops meaning the pane's width. */
+.mtx-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  background: linear-gradient(180deg, #343433 0%, #262625 60%, #2e2e2d 100%);
+}
+
+/* MEMOTECH ———— MTX512, on a strip between two grooves across the case. */
+.mtx-badge { color: #ececea; }
+.mtx-badge > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mtx-badge::before {
+  content: '';
+  position: absolute;
+  inset: 0 -100%;
+  border-block: calc(var(--mtx-u) * 1.4) solid #0f0f0e;
+  background: rgba(255,255,255,0.025);
+  box-shadow: 0 calc(var(--mtx-u) * 0.8) 0 rgba(255,255,255,0.09);
+}
+.mtx-badge > svg { position: relative; }
+
+.mtx-key {
+  --cap: #393a3a;
+  --side: #222323;
+  color: #f2f2f0;
+  font-family: var(--font-keycap-wide);
+}
+
+.mtx-key__main,
+.mtx-key__shift {
+  position: absolute;
+  pointer-events: none;
+}
+/* Unshifted glyph: centred alone, sitting low under a shifted one. */
+.mtx-key__main {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  font-size: calc(var(--mtx-u) * 13.5);
+  -webkit-text-stroke: calc(var(--mtx-u) * 0.3) currentColor;
+}
+.mtx-key--shifted .mtx-key__main,
+.mtx-key--0 .mtx-key__main,
+.mtx-key--underscore .mtx-key__main {
+  justify-content: flex-end;
+  padding-bottom: calc(var(--mtx-u) * 1);
+  font-size: calc(var(--mtx-u) * 11);
+  line-height: 1;
+}
+.mtx-key__shift {
+  top: calc(var(--mtx-u) * 1);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: calc(var(--mtx-u) * 10);
+  line-height: 1;
+  -webkit-text-stroke: calc(var(--mtx-u) * 0.3) currentColor;
+}
+/* Word legends (ESC, CTRL, ALPHA LOCK, LINE FEED, RET, SHIFT, BS, F1-F8). */
+.mtx-key:is(.mtx-key--word, .mtx-key--keypad) .mtx-key__main,
+.mtx-key--pad-ent .mtx-key__shift {
+  font-family: var(--font-keycap);
+  -webkit-text-stroke-width: calc(var(--mtx-u) * 0.2);
+}
+.mtx-key--word .mtx-key__main {
+  font-size: calc(var(--mtx-u) * 7);
+  letter-spacing: calc(var(--mtx-u) * 0.3);
+}
+.mtx-key--function .mtx-key__main {
+  font-size: calc(var(--mtx-u) * 9);
+  letter-spacing: 0;
+}
+/* Keypad caps print the digit above the function word or arrow. */
+.mtx-key--keypad .mtx-key__main {
+  font-size: calc(var(--mtx-u) * 6.5);
+  letter-spacing: calc(var(--mtx-u) * 0.2);
+}
+.mtx-key--keypad .mtx-key__shift {
+  left: calc(var(--mtx-u) * 3);
+  right: auto;
+  text-align: left;
+}
+.mtx-key--pad-5 .mtx-key__main,
+.mtx-key--pad-1 .mtx-key__main,
+.mtx-key--pad-3 .mtx-key__main,
+.mtx-key--pad-dot .mtx-key__main {
+  padding-right: calc(var(--mtx-u) * 3);
+  align-items: flex-end;
+  font-size: calc(var(--mtx-u) * 11);
+}
+/* ENT/CLS prints two words of a size, not a digit over a word. */
+.mtx-key--pad-ent .mtx-key__shift {
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: calc(var(--mtx-u) * 6.5);
+  letter-spacing: calc(var(--mtx-u) * 0.2);
+}
+.mtx-key--space .mtx-key__main,
+.mtx-key--space-left .mtx-key__main,
+.mtx-key--space-right .mtx-key__main {
+  display: none;
+}

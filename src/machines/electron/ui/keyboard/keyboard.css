@@ -1,0 +1,80 @@
+/* ── Acorn Electron keyboard ────────────────────────────────────────────── */
+
+.elk-keyboard {
+  --elk-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #3b2a1d;
+  font-family: Helvetica, Arial, sans-serif;
+  --case-lip-lit: rgba(255,250,235,0.75);
+  --case-lip-shade: rgba(74,58,36,0.55);
+  --case-well: #3a3024;
+}
+/* The cream case is a full-bleed backdrop behind the fixed key coordinates (see
+   the note on .bbc-keyboard::before). */
+.elk-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #a99a7c;
+  border-radius: calc(var(--elk-u) * 5);
+  background: linear-gradient(180deg, #e6dbc3 0%, #d8cbaf 100%);
+  box-shadow: inset 0 calc(var(--elk-u) * 2) calc(var(--elk-u) * 4) rgba(255,255,255,0.4), 0 2px 5px rgba(0,0,0,0.5);
+}
+/* The black panel behind the keys, ruled in small squares. */
+.elk-panel {
+  display: flex;
+  align-items: center;
+  background:
+    linear-gradient(90deg, rgba(214,208,190,0.2) calc(var(--elk-u) * 0.5), transparent 0) 0 0 / calc(var(--elk-u) * 9) calc(var(--elk-u) * 9),
+    linear-gradient(180deg, rgba(214,208,190,0.2) calc(var(--elk-u) * 0.5), transparent 0) 0 0 / calc(var(--elk-u) * 9) calc(var(--elk-u) * 9),
+    #24211c;
+  box-shadow: 0 calc(var(--elk-u) * 0.8) 0 rgba(255,250,235,0.6);
+}
+.elk-panel__name {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--elk-u) * 2.8);
+  margin-left: calc(var(--elk-u) * 14);
+  color: #f2efe6;
+  font: 400 calc(var(--elk-u) * 19)/1 Rockwell, 'Rockwell Nova', 'Roboto Slab', 'Courier Prime', Georgia, serif;
+}
+.elk-panel__name > svg { height: calc(var(--elk-u) * 26); margin-top: calc(var(--elk-u) * -8.3); transform: translateY(calc(var(--elk-u) * 8.3)); fill: #3f9c1f; }
+.elk-key {
+  --cap: #e0d3b8;
+  color: #3b2a1d;
+  font-family: var(--font-keycap-wide);
+}
+.elk-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.elk-key__main { font-size: calc(var(--elk-u) * 16); }
+.elk-key--shifted .elk-key__main { font-size: calc(var(--elk-u) * 12); }
+.elk-key__shift { font-family: var(--font-keycap); font-size: calc(var(--elk-u) * 11.5); white-space: pre; word-spacing: 0.15em; }
+.elk-key--word .elk-key__shift { font-size: calc(var(--elk-u) * 9); }
+.elk-key--word .elk-key__main { font-size: calc(var(--elk-u) * 5.6); -webkit-text-stroke: calc(var(--elk-u) * 0.15) currentColor; white-space: nowrap; line-height: 1.1; }
+/* The FUNC word on the cap's front, below its top face. */
+.elk-key__front {
+  position: absolute;
+  top: calc(100% + var(--elk-u) * 2.6);
+  left: calc(var(--elk-u) * -4);
+  right: calc(var(--elk-u) * -4);
+  text-align: center;
+  color: #6b4a30;
+  font: 400 calc(var(--elk-u) * 7.6)/1 var(--font-keycap-narrow);
+  white-space: nowrap;
+}
+.elk-lamp { display: grid; place-items: center; }
+.elk-lamp > i {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #4a1510;
+  box-shadow: inset 0 0 calc(var(--elk-u) * 1.5) rgba(0,0,0,0.7), 0 calc(var(--elk-u) * 0.6) 0 rgba(255,250,235,0.6);
+}
+.elk-lamp > i.elk-lamp--on { background: #ff3b24; box-shadow: 0 0 calc(var(--elk-u) * 5) rgba(255,70,40,0.85); }

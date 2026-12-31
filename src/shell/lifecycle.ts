@@ -168,8 +168,8 @@ export async function createMachine(): Promise<boolean> {
   setScreenGeometry(null);
   built.onScreenChange = () => setScreenGeometry(built.descriptor.screen);
   applyDisplaySettings();
+  resetLedActivity();   // clear old indicators before the first speed sample
   resetSpeedTracking();
-  resetLedActivity();   // drop any LED hold state carried over from a prior machine
 
   const view = buildSettingsView();
 

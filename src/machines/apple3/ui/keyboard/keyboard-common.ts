@@ -5,14 +5,13 @@
  * can type a chord; ALPHA LOCK latches as the real key does.
  */
 
-import { createSignal, onCleanup, onMount } from 'solid-js';
+import { useKeyLights } from '@/ui/keyboard/key-lights.ts';
 import { activeApple3 } from '../active.ts';
 import type { Apple3KeyDef } from './layout.ts';
 
 const ONE_SHOT = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'AltLeft', 'AltRight']);
 
 export function useApple3Keyboard(keys: () => readonly Apple3KeyDef[]) {
-  const [lit, setLit] = createSignal<ReadonlySet<string>>(new Set());
   const latched = new Set<string>();
   const keyboard = () => activeApple3()?.keyboard;
 
@@ -37,28 +36,10 @@ export function useApple3Keyboard(keys: () => readonly Apple3KeyDef[]) {
     releaseLatched();
   };
 
-  const isLit = (key: Apple3KeyDef): boolean => {
-    const kb = keyboard();
-    if (!kb) return false;
+  const isDown = useKeyLights(keys, keyboard, (key, kb) => {
     if (key.code === 'CapsLock') return kb.alphaLock;
     return kb.isHeld(key.code) || (key.host?.some((code) => kb.isHeld(code)) ?? false);
-  };
+  }, releaseLatched);
 
-  // Follow the machine's own keyboard, so keys pressed on the host light too.
-  onMount(() => {
-    let raf = 0;
-    const tick = () => {
-      const next = new Set(keys().filter(isLit).map((key) => key.code));
-      const current = lit();
-      if (next.size !== current.size || [...next].some((code) => !current.has(code))) setLit(next);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    onCleanup(() => {
-      cancelAnimationFrame(raf);
-      releaseLatched();
-    });
-  });
-
-  return { isDown: (key: Apple3KeyDef) => lit().has(key.code), onDown, onUp };
+  return { isDown, onDown, onUp };
 }

@@ -3,6 +3,7 @@
  * the //e's grey caps, and the //c's light caps with its top strip of switches.
  */
 
+import '@/machines/shared/ui/apple-keyboard.css';
 import { For, Index, Match, Show, Switch } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

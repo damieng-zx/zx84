@@ -9,6 +9,7 @@
  * the model number in red at the far end.
  */
 
+import './keyboard.css';
 import { For, Show } from 'solid-js';
 import { AmstradName } from '@/machines/shared/ui/amstrad-lettering.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';

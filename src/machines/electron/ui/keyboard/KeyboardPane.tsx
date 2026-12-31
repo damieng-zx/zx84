@@ -4,6 +4,7 @@
  * front. BREAK resets the machine like the real key.
  */
 
+import './keyboard.css';
 import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

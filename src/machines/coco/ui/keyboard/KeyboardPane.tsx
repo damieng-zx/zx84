@@ -9,6 +9,7 @@
  * high. Physical keystrokes light the caps too.
  */
 
+import './keyboard.css';
 import { For, Show } from 'solid-js';
 import { TANDY_PLATE_SIZE, TandyPlate, type TandyPlateModel } from '@/machines/shared/ui/tandy-plate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';

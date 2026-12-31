@@ -59,7 +59,6 @@ export class Z80Trace extends TraceEngine {
   private zxtlPrevLen = 0;
   private readonly tapPorts: boolean;
   private readonly labelFor: (port: number) => string;
-  private readonly scratch = new Uint8Array(0x10000);
 
   constructor(protected readonly host: Z80TraceHost, options: Z80TraceOptions = {}) {
     super(options.maxLines);

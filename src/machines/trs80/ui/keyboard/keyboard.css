@@ -1,0 +1,58 @@
+/* -- TRS-80 keyboard -------------------------------------------------------
+   Model I and Model III: black caps with white legends on a dark plate set in
+   a silver case, the ENTER caps cream with black legends, and the Model III's
+   RESET orange. Reference photographs: Deskthority wiki (Model I, Alps
+   keyboard) and Homecomputermuseum (Model III). */
+.trs80-keyboard {
+  --trs80-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #f4f4f0;
+  font-family: Helvetica, Arial, sans-serif;
+  --case-well: #232323;
+}
+.trs80-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #6f6f6b;
+  border-radius: calc(var(--trs80-u) * 6);
+  background:
+    linear-gradient(170deg, rgba(255,255,255,0.35), transparent 40%),
+    linear-gradient(180deg, #c9c9c4 0%, #a3a39e 100%);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+}
+.trs80-key {
+  --cap: #2a2a2a;
+  color: #f4f4f0;
+}
+.trs80-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--trs80-u) * 1);
+  pointer-events: none;
+  line-height: 1;
+}
+.trs80-key__main { font-size: calc(var(--trs80-u) * 12); font-weight: 600; }
+.trs80-key__shift { font-size: calc(var(--trs80-u) * 9); }
+.trs80-key--shifted .trs80-key__main { font-size: calc(var(--trs80-u) * 10); }
+.trs80-key--arrow .trs80-key__main { font-size: calc(var(--trs80-u) * 15); }
+.trs80-key--word .trs80-key__main,
+.trs80-key--reset .trs80-key__main {
+  font-size: calc(var(--trs80-u) * 7);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.trs80-key--enter {
+  --cap: #e6ddc2;
+  color: #1a1a1a;
+}
+.trs80-key--enter .trs80-key__main { font-size: calc(var(--trs80-u) * 8); font-weight: 700; }
+.trs80-key--reset {
+  --cap: #e2601a;
+  color: #ffffff;
+}
+.trs80-key--reset .trs80-key__main { font-size: calc(var(--trs80-u) * 4.4); letter-spacing: 0; }

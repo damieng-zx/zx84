@@ -1,0 +1,291 @@
+/* The ZX80's name and label are printed; the ZX81's are raised in the case, the
+   small one with red paint on its face. */
+.zx80-print svg, .zx81-moulding svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.zx81-moulding { --bu: var(--keyboard-scene-px); }
+.zx81-moulding--red svg {
+  fill: #d8331c;
+  filter:
+    drop-shadow(0 calc(var(--bu) * -0.4) 0 rgba(255, 170, 140, 0.35))
+    drop-shadow(calc(var(--bu) * 0.4) calc(var(--bu) * 1) calc(var(--bu) * 0.3) rgba(0, 0, 0, 0.95));
+}
+/* Where the case drops to the ZX81's or TS1000's keyboard, right across the pane. */
+.zxk-step::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  background: linear-gradient(180deg, #35373a, #232527 70%, #101112);
+  pointer-events: none;
+}
+.zx81-sheet {
+  border: calc(var(--keyboard-scene-px) * 0.7) solid #050606;
+  border-radius: calc(var(--keyboard-scene-px) * 5);
+  box-shadow: 0 calc(var(--keyboard-scene-px) * 0.7) 0 rgba(255, 255, 255, 0.12);
+}
+
+/* ── ZX81 / ZX80 keyboard ──────────────────────────────────────────────────
+   Faithful to the real membrane: a staggered 4×10 grid of flat keycaps on a
+   textured black case. Each key prints the keyword ABOVE (left-aligned) and the
+   FUNCTION word BELOW on the case, and on the cap the red shifted function (top),
+   the black/white main glyph (bottom-left, sharing a baseline with the block
+   swatch bottom-right) and the red SHIFT token (upper-right). Two faces: ZX81
+   (silver caps, black glyphs, red legends) and ZX80 (deep-blue caps, white
+   glyphs, yellow legends). Sizing reuses the display-scaled design-pixel units. */
+.zxk-bezel {
+  position: relative;
+  --u1: var(--keyboard-scene-px);
+  padding: 0;
+}
+/* The scene keeps its fixed key coordinates; the case — colour, edges and
+   moulding — is painted by a full-bleed backdrop so it fills the pane rather
+   than a centred strip. Nothing may declare `container-type` between here and
+   .keyboard-scene-frame, or 50cqw stops meaning the pane's width. */
+.zxk-bezel::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border-radius: calc(var(--u1) * 6);
+  background: var(--case);
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+/* Case legends: keyword above, FUNCTION below — both white/yellow, left-aligned. */
+.zxk-above, .zxk-below {
+  height: calc(var(--u1) * 8);
+  display: flex; align-items: flex-end; justify-content: flex-start;
+  padding-inline: calc(var(--u1) * 2);
+  text-align: left;
+  font-size: calc(var(--u1) * 7); font-weight: 700; line-height: 1;
+  letter-spacing: -0.2px;
+  white-space: nowrap; overflow: visible;
+}
+.zxk-below { align-items: flex-start; }
+/* Legends above a key are centred; the FUNCTION word below stays left-aligned. */
+.zxk-above { justify-content: center; text-align: center; padding-bottom: 1px; }
+
+/* A key on the membrane is only print: a flat patch that does not move or catch
+   the light, and turns blue while it is held. */
+.zxk-key {
+  position: relative;
+  height: calc(var(--u1) * 40);
+  --pad: #d8dada;
+  border-radius: calc(var(--u1) * 4);
+  background: var(--pad);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  font-family: var(--font-ui);
+  transition: background 0.06s ease;
+}
+
+/* Red shifted-function word at the top of the cap (number keys, BREAK, FUNCTION). */
+.zxk-capfn {
+  position: absolute; top: calc(var(--u1) * 3); left: 0; right: 0;
+  text-align: center;
+  font-size: calc(var(--u1) * 7); font-weight: 700; line-height: 1;
+  letter-spacing: -0.3px; white-space: nowrap; overflow: hidden;
+}
+/* Cursor keys 5–8: a big, fat, horizontally-stretched red outline arrow. */
+.zxk-capfn--arrow {
+  top: calc(var(--u1) * 1); overflow: visible;
+  font-size: calc(var(--u1) * 15); font-weight: 400; line-height: 1;
+  transform: scaleX(1.7);
+}
+/* Main glyph — bottom-left of the cap. */
+.zxk-main {
+  position: absolute; left: calc(var(--u1) * 5); bottom: calc(var(--u1) * 4);
+  font-size: calc(var(--u1) * 18); font-weight: 700; line-height: 1;
+}
+/* Word labels (SPACE / NEW⏎LINE) centre and shrink; SHIFT prints larger. */
+.zxk-key--label .zxk-main {
+  left: 0; right: 0; text-align: center;
+  font-size: calc(var(--u1) * 6.5); letter-spacing: -0.2px;
+  white-space: pre-line; line-height: 1.1;
+}
+.zxk-key--mod .zxk-main {
+  font-size: calc(var(--u1) * 9);
+  top: 50%; bottom: auto; transform: translateY(-50%); /* SHIFT centred vertically */
+}
+/* Red SHIFT token — upper-right of the cap. Keyword tokens (STOP, LPRINT…) stay
+   small; single symbols (", <=, $, £…) print noticeably larger. */
+.zxk-shift {
+  position: absolute; top: calc(var(--u1) * 3); right: calc(var(--u1) * 3.5);
+  max-width: 74%; text-align: right;
+  font-size: calc(var(--u1) * 7); font-weight: 700; line-height: 1;
+  letter-spacing: -0.3px; white-space: nowrap; overflow: hidden;
+}
+.zxk-shift--sym { font-size: calc(var(--u1) * 13); top: calc(var(--u1) * 2); }
+/* Block-graphics swatch — an SVG, bottom-right, sharing the glyph's baseline.
+   Unfilled parts stay transparent (cap shows through); grey (2) is a checker. */
+.zxk-block {
+  position: absolute; right: calc(var(--u1) * 4); bottom: calc(var(--u1) * 4);
+  width: calc(var(--u1) * 12); height: calc(var(--u1) * 12);
+  background: transparent; border: 1px solid;
+}
+
+/* ── ZX81 face: textured black case, flat silver caps, black glyphs, red legends */
+.zxk--zx81 {
+  --case: radial-gradient(ellipse at 50% -20%, #2a2b2d 0%, #161718 55%, #0b0c0d 100%);
+}
+.zxk--zx81 .zxk-above, .zxk--zx81 .zxk-below { color: #eaeaea; }
+/* Shorter caps bring the red shifted-function label down toward the glyph. */
+.zxk--zx81 .zxk-key { height: calc(var(--u1) * 30); }
+.zxk--zx81 .zxk-key:hover { --pad: #e8eaea; }
+.zxk--zx81 .zxk-key.pressed { --pad: #9dbfe4; }
+.zxk--zx81 .zxk-main { color: #17181a; }
+.zxk--zx81 .zxk-capfn, .zxk--zx81 .zxk-shift { color: #d62828; }
+/* The red word or arrow is ranged right, over the graphic and clear of the digit. */
+.zxk--zx81 .zxk-key:not(.zxk-key--label) .zxk-capfn { right: calc(var(--u1) * 4); text-align: right; }
+.zxk--zx81 .zxk-capfn--arrow {
+  top: calc(var(--u1) * 2);
+  font-size: calc(var(--u1) * 13);
+  transform: scaleX(1.5);
+  transform-origin: right center;
+}
+.zxk--zx81 .zxk-key--mod .zxk-main { color: #d62828; } /* SHIFT prints red */
+.zxk--zx81 .zxk-block { border-color: #000; }
+.zxk--zx81 .zxk-block rect { fill: #1b1b1b; }
+
+/* ── ZX80 face: a black sheet in a white case, flat deep-blue caps, white
+   glyphs and keywords, amber shift legends ── */
+.zxk--zx80 { --case: linear-gradient(180deg, #f4f3f0 0%, #dedcd7 100%); }
+.zxk--zx80::before { box-shadow: inset 0 2px 3px rgba(255,255,255,0.8), 0 2px 6px rgba(0,0,0,0.45); }
+.zx80-sheet { background: linear-gradient(165deg, #191d24, #0c0d10 45%); box-shadow: 0 1px 0 rgba(255,255,255,0.7); }
+/* The ZX80 prints in a lighter, non-bold face. */
+.zxk--zx80 .zxk-above, .zxk--zx80 .zxk-below,
+.zxk--zx80 .zxk-main, .zxk--zx80 .zxk-shift { font-weight: 400; }
+/* Keywords print white, and what SHIFT gives prints amber. */
+.zxk--zx80 .zxk-above { color: #ffffff; }
+.zxk--zx80 .zxk-above--shifted { color: #e2a230; }
+.zxk--zx80 .zxk-above .zxk-arrow {
+  width: calc(var(--u1) * 9);
+  height: calc(var(--u1) * 9);
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+}
+.zxk--zx80 .zxk-above--break { color: #3a63b8; } /* BREAK prints dark blue */
+.zxk--zx80 .zxk-key { --pad: #1f3f86; }
+.zxk--zx80 .zxk-key:hover { --pad: #274c9e; }
+.zxk--zx80 .zxk-key.pressed { --pad: #5b95e0; }
+.zxk--zx80 .zxk-main { color: #ffffff; }
+/* Only the numeric caps centre their glyph; letters stay bottom-left. */
+.zxk--zx80 .zxk-key--num .zxk-main {
+  left: 0; right: 0; text-align: center;
+  top: 50%; bottom: auto; transform: translateY(-50%);
+}
+.zxk--zx80 .zxk-shift { color: #e2a230; }
+.zxk--zx80 .zxk-key--mod .zxk-main { color: #e08c46; }
+/* ZX80 graphics: yellow outline + fill; unfilled parts show the blue cap.
+   Sit them high on the cap, level with the other shifted symbols. */
+.zxk--zx80 .zxk-block {
+  border-color: #f2c53d;
+  top: calc(var(--u1) * 3); bottom: auto; right: calc(var(--u1) * 3.5);
+}
+.zxk--zx80 .zxk-block rect { fill: #f2c53d; }
+
+/* ── Timex Sinclair 1500 face ───────────────────────────────────────────────
+   Traced from the machine: a silver case, mid-grey caps with the glyph in white at the top, the shifted symbol and a
+   small black legend (EDIT, STOP, THEN…) at the bottom-left beside a light block
+   swatch, and the keyword above / function word below the key printed in black on
+   the case. SHIFT and SPACE are wide; ENTER and FUNCTION share one key. */
+.zxk--ts1500 {
+  --case: linear-gradient(180deg, #d0d3d7 0%, #bcbfc4 40%, #adb0b6 100%);
+}
+.zxk--ts1500::before {
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+/* Case legends: black keyword above, dark-grey function word below, both centred. */
+.zxk--ts1500 .zxk-above, .zxk--ts1500 .zxk-below {
+  justify-content: center; text-align: center;
+  font-weight: 600; letter-spacing: 0;
+}
+.zxk--ts1500 .zxk-above { color: #101114; }
+.zxk--ts1500 .zxk-below { color: #34363b; }
+
+/* The case is ruled into a slightly raised panel round each key. */
+.zxk-cell {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.12));
+  box-shadow:
+    inset calc(var(--u1) * 0.7) calc(var(--u1) * 0.7) 0 rgba(255, 255, 255, 0.45),
+    0 0 0 calc(var(--u1) * 0.45) rgba(58, 61, 70, 0.62);
+}
+
+/* Caps: mid-grey moving keys, unlike the membrane's. */
+.zxk--ts1500 .zxk-key {
+  --pad: #7f838a;
+  border-radius: calc(var(--u1) * 3);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--pad), white 20%), var(--pad) 45%, color-mix(in srgb, var(--pad), black 7%));
+  transition: background 0.06s ease, transform 0.05s ease;
+  box-shadow:
+    inset calc(var(--u1) * 0.8) calc(var(--u1) * 1) calc(var(--u1) * 0.5) rgba(255,255,255,0.4),
+    inset calc(var(--u1) * -1.6) calc(var(--u1) * -2.2) calc(var(--u1) * 1) rgba(0,0,0,0.32),
+    0 calc(var(--u1) * 1.4) calc(var(--u1) * 1.8) rgba(0,0,0,0.6);
+}
+.zxk--ts1500 .zxk-key:hover {
+  --pad: #8d9198;
+}
+.zxk--ts1500 .zxk-key.pressed {
+  --pad: #6f98c9;
+  transform: translateY(1px);
+  box-shadow: inset 0 calc(var(--u1) * 1) calc(var(--u1) * 3) rgba(0,0,0,0.45);
+}
+
+/* The glyph: large and white, top of the cap, a little left of centre. */
+.zxk--ts1500 .zxk-main {
+  top: calc(var(--u1) * 2.5); bottom: auto; left: 0; width: 84%;
+  text-align: center;
+  font-size: calc(var(--u1) * 15); font-weight: 700; line-height: 1;
+  color: #f6f7f8; text-shadow: 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.zxk--ts1500 .zxk-key--num .zxk-main { font-feature-settings: 'zero' 1; }
+
+/* The shifted symbol or word, and EDIT / AND / THEN…: small and black at the
+   bottom-left, beside the swatch. A key with no swatch centres it under the glyph. */
+.zxk--ts1500 .zxk-capfn, .zxk--ts1500 .zxk-shift {
+  top: auto; bottom: calc(var(--u1) * 3.5); left: calc(var(--u1) * 3.5); right: auto;
+  width: auto; max-width: 62%; text-align: left;
+  font-size: calc(var(--u1) * 5.5); font-weight: 700; letter-spacing: 0;
+  color: #101114; overflow: visible;
+}
+.zxk--ts1500 .zxk-shift--sym { font-size: calc(var(--u1) * 8); top: auto; }
+.zxk--ts1500 .zxk-key--plain .zxk-capfn, .zxk--ts1500 .zxk-key--plain .zxk-shift {
+  left: 0; width: 84%; max-width: none; text-align: center;
+}
+/* Cursor arrows: a small solid arrow at the bottom-left. */
+.zxk--ts1500 .zxk-arrow {
+  position: absolute; left: calc(var(--u1) * 4); bottom: calc(var(--u1) * 3.5);
+  width: calc(var(--u1) * 7); height: calc(var(--u1) * 8); fill: #101114;
+}
+/* The block swatch: a light square, its quadrants dark. */
+.zxk--ts1500 .zxk-block {
+  right: calc(var(--u1) * 3.5); bottom: calc(var(--u1) * 3.5);
+  width: calc(var(--u1) * 9); height: calc(var(--u1) * 9);
+  background: #e6e8ea; border-color: #26272b;
+}
+.zxk--ts1500 .zxk-block rect { fill: #26272b; }
+
+/* Word keys. SHIFT: black, centred. SPACE: the word in white over the pound sign.
+   ENTER over FUNCTION: two small white lines. */
+.zxk--ts1500 .zxk-key--label .zxk-main {
+  left: 0; width: 100%; font-size: calc(var(--u1) * 6.5); font-weight: 700;
+  color: #f6f7f8; line-height: 1.2;
+}
+.zxk--ts1500 .zxk-key--mod .zxk-main {
+  top: 50%; bottom: auto; transform: translateY(-50%);
+  font-size: calc(var(--u1) * 8); color: #101114; text-shadow: none;
+}
+.zxk--ts1500 .zxk-key--label:not(.zxk-key--mod) .zxk-main {
+  top: calc(var(--u1) * 5); font-size: calc(var(--u1) * 7);
+}
+.zxk--ts1500 .zxk-key--label:not(.zxk-key--mod):not(:has(.zxk-shift)) .zxk-main {
+  top: 50%; transform: translateY(-50%); font-size: calc(var(--u1) * 6);
+}
+/* The full-stop key prints "." and "," side by side. */
+.zxk--ts1500 .zxk-key--dot .zxk-main {
+  top: 50%; transform: translateY(-50%); left: 22%; width: auto;
+  font-size: calc(var(--u1) * 12);
+}
+.zxk--ts1500 .zxk-key--dot .zxk-shift {
+  top: 50%; bottom: auto; transform: translateY(-50%);
+  left: auto; right: 22%; width: auto;
+  font-size: calc(var(--u1) * 12); color: #f6f7f8;
+}

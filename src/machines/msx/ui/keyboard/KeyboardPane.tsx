@@ -4,6 +4,7 @@
  * branding, vents and cartridge slot.
  */
 
+import './keyboard.css';
 import { createMemo, For, Show } from 'solid-js';
 import { currentModel } from '@/state/machine-state.ts';
 import { isMsxModel, type MsxModel } from '@/models.ts';

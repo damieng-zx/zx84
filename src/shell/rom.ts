@@ -114,10 +114,11 @@ export async function applySidewaysRomOverrides(
   const svc = target.services.roms;
   if (!svc.installSidewaysRom || !svc.sidewaysSlots?.length) return;
   const key = effectiveROMKey(currentModelValue(), currentLocaleValue());
-  for (const slot of svc.sidewaysSlots) {
-    const entry = await romManager.restoreSidewaysRom(key, slot.index);
+  const slots = svc.sidewaysSlots;
+  const entries = await Promise.all(slots.map(slot => romManager.restoreSidewaysRom(key, slot.index)));
+  for (const [i, entry] of entries.entries()) {
     if (!isCurrent()) return;
-    if (entry) svc.installSidewaysRom(slot.index, entry.data);
+    if (entry) svc.installSidewaysRom(slots[i].index, entry.data);
   }
 }
 
@@ -274,13 +275,12 @@ export async function ensure128kROM(): Promise<boolean> {
 // The peripheral-specific knowledge (URL, cache key, chip wiring, messages)
 // stays in the machine folder — this loop is machine-agnostic.
 
+type AuxRomResult = { data: Uint8Array } | { error: unknown } | null;
 
-/** Fetch (IndexedDB-cached, CDN on miss) and wire in one peripheral ROM.
- *  Returns true on success. */
-export async function loadAuxRom(r: AuxRomRequest, isCurrent: () => boolean = () => true): Promise<boolean> {
+async function readAuxRom(r: AuxRomRequest, isCurrent: () => boolean): Promise<AuxRomResult> {
   let data = await dbLoad(r.cacheKey);
   if (data && r.expectedBytes !== undefined && data.length !== r.expectedBytes) data = null;
-  if (!isCurrent()) return false;
+  if (!isCurrent()) return null;
   if (!data) {
     try {
       setStatus(r.fetchingMsg);
@@ -291,31 +291,46 @@ export async function loadAuxRom(r: AuxRomRequest, isCurrent: () => boolean = ()
         throw new Error(`Expected ${r.expectedBytes} ROM bytes, received ${data.length}`);
       }
       await dbSave(r.cacheKey, data);
-    } catch (err) {
-      if (!isCurrent()) return false;
-      console.warn(`Failed to fetch ${r.failId} ROM:`, err);
-      setStatus(r.failMsg);
-      setAuxRomFailure(r.failId, r.failMsg);
-      return false;
+    } catch (error) {
+      return { error };
     }
   }
-  if (!isCurrent()) return false;
-  r.apply(data);
-  setStatus(r.loadedMsg(data.length));
+  return { data };
+}
+
+function applyAuxRom(r: AuxRomRequest, result: AuxRomResult): boolean {
+  if (!result) return false;
+  if ('error' in result) {
+    console.warn(`Failed to fetch ${r.failId} ROM:`, result.error);
+    setStatus(r.failMsg);
+    setAuxRomFailure(r.failId, r.failMsg);
+    return false;
+  }
+  r.apply(result.data);
+  setStatus(r.loadedMsg(result.data.length));
   setAuxRomFailure(r.failId, '');
   return true;
 }
 
-/**
- * Fulfil a machine's peripheral-ROM requests. Requests flagged `awaitLoad` are
- * completed in order before returning (their ROM must be present before the
- * machine is reset); the rest are fired and forgotten (Multiface is paged only
- * on its button press).
- */
+/** Fetch (IndexedDB-cached, CDN on miss) and wire in one peripheral ROM. */
+export async function loadAuxRom(r: AuxRomRequest, isCurrent: () => boolean = () => true): Promise<boolean> {
+  const result = await readAuxRom(r, isCurrent);
+  return isCurrent() && applyAuxRom(r, result);
+}
+
+/** Read independent images concurrently. Wire reset-critical chips in declaration
+ *  order, even on mixed cache hits and misses. Background ROMs (Multiface)
+ *  never hold up reset. */
 export async function fulfillAuxRoms(requests: AuxRomRequest[], isCurrent: () => boolean = () => true): Promise<void> {
+  if (!requests.length || !isCurrent()) return;
+  const required: AuxRomRequest[] = [];
   for (const r of requests) {
-    if (!isCurrent()) return;
-    if (r.awaitLoad) await loadAuxRom(r, isCurrent);
+    if (r.awaitLoad) required.push(r);
     else loadAuxRom(r, isCurrent).catch(err => console.warn('Aux ROM load failed:', err));
+  }
+  const results = await Promise.all(required.map(r => readAuxRom(r, isCurrent)));
+  for (const [i, result] of results.entries()) {
+    if (!isCurrent()) return;
+    applyAuxRom(required[i], result);
   }
 }

@@ -1,0 +1,255 @@
+/* Amstrad CPC 464: a fixed 74-key scene with high-profile caps, coloured
+   controls, double-height ENTER, cursor diamond and function/numeric pad. */
+.cpc464-keyboard {
+  --cpc-u: var(--keyboard-scene-px);
+  /* The row of slots along the top of the case. */
+  --cpc-ribs:
+    repeating-linear-gradient(
+      90deg,
+      rgba(8,10,12,0.7) 0 calc(var(--cpc-u) * 4),
+      rgba(85,91,94,0.42) calc(var(--cpc-u) * 4) calc(var(--cpc-u) * 6)
+    ) top / 100% calc(var(--cpc-u) * 5) no-repeat;
+  --cpc-case-border: #111419;
+  --cpc-case:
+    var(--cpc-ribs),
+    linear-gradient(180deg, rgba(255,255,255,0.055), transparent 18%),
+    radial-gradient(ellipse at 48% -20%, #414850 0%, #2d333a 52%, #20252b 100%);
+  font-family: var(--font-ui);
+  --case-lip-lit: rgba(255,255,255,0.14);
+  --case-lip-shade: rgba(0,0,0,0.6);
+  --case-well: #101317;
+}
+/* The scene keeps its fixed key coordinates, but the moulding is painted by a
+   full-bleed backdrop so the case fills the pane rather than a centred strip. */
+.cpc464-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid var(--cpc-case-border);
+  border-radius: calc(var(--cpc-u) * 5);
+  background: var(--cpc-case);
+  box-shadow:
+    inset 0 calc(var(--cpc-u) * 2) calc(var(--cpc-u) * 5) rgba(255,255,255,0.05),
+    inset 0 calc(var(--cpc-u) * -8) calc(var(--cpc-u) * 18) rgba(0,0,0,0.38),
+    0 2px 5px rgba(0,0,0,0.45);
+}
+
+.cpc464-badge-panel {
+  border: 1px solid #171b1f;
+  border-radius: calc(var(--cpc-u) * 3);
+  background: linear-gradient(180deg, #464e55 0%, #383f45 100%);
+}
+.cpc-lamp { filter: drop-shadow(0 0 calc(var(--cpc-u) * 2) rgba(239,75,88,0.75)); }
+
+.cpc464-key {
+  --cap: #30353c;
+  color: #f1f3f2;
+}
+.cpc464-key--green {
+  --cap: #4fb556;
+}
+.cpc464-key--red {
+  --cap: #da4138;
+}
+.cpc464-key--blue {
+  --cap: #5f76d6;
+}
+
+/* The 464's own letters are bold and sit high on the cap; the later light caps'
+   are lighter and centred. */
+.cpc464-key:not(.cpc664-key, .cpc6128-key) :is(.cpc464-key__main, .cpc464-key__shift) { font-weight: 700; }
+.cpc464-key__main {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--cpc-u) * 14.5);
+  font-weight: 500;
+  line-height: 0.92;
+  text-shadow: 0 1px rgba(0,0,0,0.65);
+  pointer-events: none;
+}
+/* A cap printed with a shifted symbol stacks the pair at matching size and
+   weight, so the legend sits low and the symbol takes the space above it. */
+.cpc464-key:has(.cpc464-key__shift) .cpc464-key__main {
+  justify-content: flex-end;
+  padding-bottom: calc(var(--cpc-u) * 1.5);
+  font-size: calc(var(--cpc-u) * 11.5);
+}
+/* The shifted symbol is printed centred over the unshifted one, as on the cap. */
+.cpc464-key__shift {
+  position: absolute;
+  top: calc(var(--cpc-u) * 1);
+  left: 0;
+  right: 0;
+  z-index: 1;
+  text-align: center;
+  font-size: calc(var(--cpc-u) * 11);
+  font-weight: 500;
+  line-height: 1;
+  color: #f4f5f3;
+  text-shadow: 0 1px rgba(0,0,0,0.65);
+  pointer-events: none;
+}
+.cpc464-key--word .cpc464-key__main,
+.cpc464-key--numpad.cpc464-key--word .cpc464-key__main {
+  justify-content: center;
+  padding: calc(var(--cpc-u) * 2);
+  font-size: calc(var(--cpc-u) * 8);
+  line-height: 1.05;
+  text-align: center;
+}
+.cpc464-key--tall .cpc464-key__main {
+  justify-content: center;
+  padding: 0;
+}
+.cpc464-key--cursor .cpc464-key__main {
+  justify-content: center;
+  padding: 0;
+  font-size: calc(var(--cpc-u) * 18);
+  font-weight: 500;
+}
+.cpc464-key--cursor.cpc464-key--green .cpc464-key__main {
+  font-size: calc(var(--cpc-u) * 7);
+}
+
+/* CPC 664: the same electrical keyboard in the short-lived cream/blue face.
+   Four separately moulded arrow wedges surround a raised COPY cap. */
+.cpc664-keyboard {
+  --cpc-case-border: #23282c;
+  --cpc-case:
+    var(--cpc-ribs),
+    linear-gradient(180deg, rgba(255,255,255,0.06), transparent 20%),
+    radial-gradient(ellipse at 48% -18%, #596066 0%, #3e454a 50%, #2a3035 100%);
+}
+.cpc664-key {
+  --cap: #e6e5dd;
+  --side: #cfcdc4;
+  color: #20272d;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.cpc664-key--blue {
+  --cap: #9cc8ee;
+  --side: #7fb2de;
+}
+.cpc664-key__chevron { width: calc(var(--cpc-u) * 15); height: calc(var(--cpc-u) * 15); }
+.cpc664-key .cpc464-key__main,
+.cpc664-key .cpc464-key__shift {
+  color: #17191b;
+  font-weight: 400;
+  -webkit-text-stroke: calc(var(--cpc-u) * 0.2) currentColor;
+  text-shadow: none;
+}
+
+.cpc664-key.cpc464-key--numpad .cpc464-key__main {
+  justify-content: center;
+  padding-bottom: 0;
+  font-size: calc(var(--cpc-u) * 13);
+}
+.cpc664-key.cpc664-key--fdot .cpc464-key__main {
+  font-size: calc(var(--cpc-u) * 17);
+}
+.cpc664-key.cpc664-key--numpad-enter .cpc464-key__main {
+  font-size: calc(var(--cpc-u) * 8);
+}
+
+.cpc664-key--copy { z-index: 3; }
+
+/* CPC 6128: compact five-row calculator keyboard with a flush right-hand
+   function/cursor block and uniformly warm-grey caps. */
+.cpc6128-keyboard {
+  --cpc-case-border: #171b1f;
+  --cpc-case:
+    var(--cpc-ribs),
+    linear-gradient(180deg, rgba(255,255,255,0.05), transparent 19%),
+    radial-gradient(ellipse at 47% -20%, #53595e 0%, #3a4045 54%, #272d31 100%);
+}
+/* A moulding step casting the badge area's shadow onto the keys below. The
+   scene box is only an anchor: the step spans the pane like the case backdrop. */
+.cpc6128-header-edge::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  border-top: 1px solid rgba(255,255,255,0.06);
+  background: linear-gradient(180deg, rgba(0,0,0,0.5), transparent);
+}
+.cpc6128-key {
+  --cap: #e2e1d7;
+  color: #262b2e;
+}
+.cpc6128-key .cpc464-key__main,
+.cpc6128-key .cpc464-key__shift {
+  color: #000;
+  text-shadow: none;
+}
+.cpc6128-key .cpc464-key__main {
+  justify-content: center;
+  padding: 0;
+  font-size: calc(var(--cpc-u) * 15);
+}
+.cpc6128-key.cpc464-key--word .cpc464-key__main {
+  justify-content: center;
+  padding: calc(var(--cpc-u) * 2);
+  font-size: calc(var(--cpc-u) * 8);
+}
+.cpc6128-key--return .cpc464-key__main {
+  inset: 47.37% calc(var(--cpc-u) * 4) 0 17.9%;
+}
+.cpc6128-key.cpc464-key--cursor .cpc464-key__main {
+  font-size: calc(var(--cpc-u) * 17);
+  font-weight: 600;
+}
+.cpc6128-key--copy.cpc464-key--cursor .cpc464-key__main {
+  font-size: calc(var(--cpc-u) * 6.5);
+}
+
+/* 464 Plus and 6128 Plus: the 6128's keys in cream and grey, in a cream case whose lid has
+   the names moulded in it. */
+.cpc-plus-keyboard {
+  --cpc-case-border: #8d8878;
+  --cpc-case: linear-gradient(180deg, #d3cdbe 0%, #d6d1c3 40%, #c9c3b3 100%);
+}
+.cpc-plus-keyboard .cpc6128-key { --cap: #dcd7c7; --side: #c0bbab; }
+.cpc-plus-keyboard :is(
+  .cpc6128-key--esc,
+  .cpc6128-key--tab,
+  .cpc6128-key--caps-lock,
+  .cpc6128-key--shift-left,
+  .cpc6128-key--shift-right,
+  .cpc6128-key--ctrl,
+  .cpc6128-key--copy,
+  .cpc6128-key--clr,
+  .cpc6128-key--del,
+  .cpc6128-key--return,
+  .cpc6128-key--numpad-enter,
+  .cpc6128-key--cursor-up,
+  .cpc6128-key--cursor-down,
+  .cpc6128-key--cursor-left,
+  .cpc6128-key--cursor-right
+) { --cap: #b9b8b3; --side: #979690; }
+.cpc-plus-keyboard .cpc6128-key :is(.cpc464-key__main, .cpc464-key__shift) { color: #2b2c2d; font-weight: 400; }
+.cpc-plus-keyboard .cpc464-key--word .cpc464-key__main { font-weight: 600; }
+.cpc-plus-ribs::before,
+.cpc-plus-lid::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+}
+.cpc-plus-ribs::before {
+  background: repeating-linear-gradient(112deg,
+    #c9c3b3 0 calc(var(--cpc-u) * 7), #f0ecdf calc(var(--cpc-u) * 7) calc(var(--cpc-u) * 7.8),
+    #8e8877 calc(var(--cpc-u) * 7.8) calc(var(--cpc-u) * 11));
+}
+/* The lid curves down at its foot, where it throws a shadow on the ledge. */
+.cpc-plus-lid::before {
+  background: linear-gradient(180deg, #dad5c7 0%, #d0cabb 10%, #d0cabb 82%, #e4dfd2 90%, #b4ae9d 100%);
+  box-shadow: 0 calc(var(--cpc-u) * 1.5) calc(var(--cpc-u) * 2.5) rgba(60,52,34,0.45);
+}
+.cpc-plus-lid svg { position: relative; }
+.cpc-plus-lamp { fill: #63e22a; filter: drop-shadow(0 0 1.5px rgba(110,240,50,0.8)); }
+.cpc-plus-nicks {
+  transform: skewX(-25deg);
+  background: repeating-linear-gradient(90deg, #9c9684 0 calc(var(--cpc-u) * 1), #c3bdad calc(var(--cpc-u) * 1) calc(var(--cpc-u) * 5), #eeeade calc(var(--cpc-u) * 5) calc(var(--cpc-u) * 6), transparent calc(var(--cpc-u) * 6) calc(var(--cpc-u) * 12));
+}

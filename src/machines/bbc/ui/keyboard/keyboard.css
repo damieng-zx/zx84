@@ -1,0 +1,236 @@
+/* ── BBC Micro Model B keyboard ─────────────────────────────────────────── */
+
+.bbc-keyboard {
+  --bbc-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #f2f2f0;
+  font-family: Arial, Helvetica, sans-serif;
+  --case-lip-lit: rgba(255,255,255,0.14);
+  --case-lip-shade: rgba(0,0,0,0.6);
+  --case-well: #0c0c0b;
+}
+/* The keys sit in the machine's black recess; the backdrop is full-bleed so it
+   fills the pane rather than a centred strip. Nothing may declare
+   `container-type` between here and .keyboard-scene-frame, or 50cqw stops
+   meaning the pane's width. */
+.bbc-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  background: linear-gradient(180deg, #1c1b19 0%, #141412 100%);
+}
+/* The acrylic strip above the keys: 52 units of flat top and 8 of sloped front
+   edge. The plastic (the ::before), the light on it (the ::after) and the card
+   run on to the edges of the pane; the speaker and the name stay where they are
+   over the keys. */
+.bbc-strip {
+  --strip-end: calc(50% - 50cqw);
+  isolation: isolate;
+}
+.bbc-strip::before,
+.bbc-strip::after {
+  content: '';
+  position: absolute;
+  inset: 0 var(--strip-end);
+}
+.bbc-strip::before {
+  background:
+    linear-gradient(180deg, #4a4843 0%, #2d2c2a 30%, #1d1d1d 100%) top / 100% calc(var(--bbc-u) * 52) no-repeat,
+    linear-gradient(180deg, #92949c 0%, #63656d 25%, #3b3c42 100%) bottom / 100% calc(var(--bbc-u) * 8) no-repeat;
+}
+.bbc-strip::after {
+  background:
+    linear-gradient(rgba(255,255,255,0.3) 0 0) top / 100% calc(var(--bbc-u) * 0.8) no-repeat,
+    linear-gradient(rgba(255,255,255,0.38) 0 0) 0 calc(var(--bbc-u) * 51.6) / 100% calc(var(--bbc-u) * 0.9) no-repeat,
+    linear-gradient(rgba(255,255,255,0.13) 0 0) left / calc(var(--bbc-u) * 4) 100% no-repeat,
+    linear-gradient(rgba(255,255,255,0.13) 0 0) right / calc(var(--bbc-u) * 4) 100% no-repeat,
+    linear-gradient(100deg, transparent 0%, rgba(255,255,255,0.07) 45%, transparent 60%);
+}
+/* The function key overlay's place, between the speaker and the far end. */
+.bbc-strip__card {
+  position: absolute;
+  top: 0;
+  left: calc(var(--bbc-u) * 104);
+  right: calc(var(--strip-end) + var(--bbc-u) * 13);
+  height: calc(var(--bbc-u) * 52);
+  background: linear-gradient(180deg, #20232c 0%, #11131a 100%);
+  box-shadow: 0 0 0 calc(var(--bbc-u) * 0.4) rgba(0,0,0,0.45);
+}
+.bbc-strip svg { position: absolute; top: 0; height: 100%; }
+.bbc-strip__speaker { left: 0; width: calc(var(--bbc-u) * 104); }
+.bbc-strip__name { right: 0; width: calc(var(--bbc-u) * 182); }
+/* Caps sit edge to edge. */
+.bbc-key {
+  --cap: #282826;
+  --side: #171716;
+  color: #f4f4f2;
+  font-family: var(--font-keycap-wide);
+}
+/* The red function keys f0-f9. */
+.bbc-key--function {
+  --cap: #cd4422;
+  --side: #b93c1d;
+  color: #fff;
+}
+/* COPY and the cursor keys are a very dark olive. */
+.bbc-key--cursor {
+  --cap: #33351f;
+  --side: #1f210f;
+}
+
+.bbc-key__main,
+.bbc-key__shift { position: absolute; pointer-events: none; }
+.bbc-key__main {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.02;
+  font-size: calc(var(--bbc-u) * 12.5);
+}
+/* A cap with one legend (the letters, 0, @, the arrows) prints it larger. The 0
+   is slashed. */
+.bbc-key--single .bbc-key__main { font-size: calc(var(--bbc-u) * 15.5); font-feature-settings: 'zero'; }
+.bbc-key--cursor.bbc-key--single .bbc-key__main { -webkit-text-stroke: calc(var(--bbc-u) * 0.3) currentColor; }
+.bbc-key--shifted .bbc-key__main {
+  justify-content: flex-end;
+  padding-bottom: calc(var(--bbc-u) * 2);
+  font-size: calc(var(--bbc-u) * 12);
+  font-feature-settings: 'zero';
+}
+.bbc-key__shift {
+  top: calc(var(--bbc-u) * 2);
+  left: 0;
+  right: 0;
+  text-align: center;
+  line-height: 1.05;
+  font-size: calc(var(--bbc-u) * 11.5);
+}
+.bbc-key--word .bbc-key__main {
+  font-family: var(--font-keycap);
+  font-size: calc(var(--bbc-u) * 6.2);
+  letter-spacing: calc(var(--bbc-u) * 0.1);
+}
+.bbc-key--word .bbc-key__shift { font-size: calc(var(--bbc-u) * 9); }
+/* A slanted f and a small figure: a slashed 0, and a plain bar for the 1,
+   unlike the number row's. */
+.bbc-fn {
+  display: flex;
+  align-items: baseline;
+  font-family: var(--font-keycap-wide);
+  font-size: calc(var(--bbc-u) * 7.3);
+  letter-spacing: 0;
+  line-height: 1;
+  font-feature-settings: 'zero', 'ss01';
+  -webkit-text-stroke: calc(var(--bbc-u) * 0.25) currentColor;
+}
+.bbc-fn svg { width: calc(var(--bbc-u) * 6.3); height: calc(var(--bbc-u) * 9); overflow: visible; }
+.bbc-fn path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Cassette motor, CAPS LOCK and SHIFT LOCK lamps beside the space bar. */
+.bbc-leds {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  color: #c9c6bd;
+  font-size: calc(var(--bbc-u) * 5.5);
+  font-weight: 700;
+  letter-spacing: calc(var(--bbc-u) * 0.3);
+}
+.bbc-led {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--bbc-u) * 1);
+  line-height: 1.1;
+}
+.bbc-led i {
+  width: calc(var(--bbc-u) * 6.5);
+  height: calc(var(--bbc-u) * 6.5);
+  margin-top: calc(var(--bbc-u) * 1.5);
+  border-radius: 50%;
+  background: #4a1510;
+  box-shadow: inset 0 0 calc(var(--bbc-u) * 1) rgba(0,0,0,0.6);
+}
+.bbc-led i.bbc-led--on {
+  background: #ff3b24;
+  box-shadow: 0 0 calc(var(--bbc-u) * 5) rgba(255,70,40,0.85);
+}
+
+/* The Master 128: a black panel in a cream case. */
+.bbc-keyboard--master { --case-well: #0d0c0a; }
+.bbc-keyboard--master::before { background: linear-gradient(180deg, #2b2925 0%, #211f1b 100%); }
+.bbc-master-case { isolation: isolate; }
+.bbc-master-case::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  background: linear-gradient(180deg, #d6cbb1 0%, #cbbfa3 100%);
+  box-shadow: inset 0 calc(var(--bbc-u) * -0.8) 0 #8d8269;
+}
+.bbc-master-case--lip::before {
+  background: linear-gradient(180deg, #e6dcc4 0%, #cbbfa3 60%, #a79b80 100%);
+  box-shadow: 0 calc(var(--bbc-u) * -0.8) 0 #100f0d;
+}
+.bbc-master-case svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* The clear cover, with the dark card for the function keys under it. */
+.bbc-master-cover {
+  position: absolute;
+  top: calc(var(--bbc-u) * 2);
+  bottom: calc(var(--bbc-u) * 1);
+  left: calc(50% - 50cqw);
+  width: calc(var(--bbc-u) * 536 - (50% - 50cqw));
+  background:
+    linear-gradient(rgba(255,255,255,0.35) 0 0) top / 100% calc(var(--bbc-u) * 0.8) no-repeat,
+    linear-gradient(#e9e2d0 0 0) bottom / 100% calc(var(--bbc-u) * 2) no-repeat,
+    linear-gradient(#a59c88 0 0) right / calc(var(--bbc-u) * 2.5) 100% no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.05) 22%, transparent 23%) no-repeat,
+    linear-gradient(100deg, transparent 40%, rgba(255,255,255,0.06) 60%, transparent 75%) no-repeat,
+    #23262e;
+  box-shadow: 0 0 0 calc(var(--bbc-u) * 0.5) rgba(0,0,0,0.35);
+}
+.bbc-master-print { color: #cdb97b; }
+.bbc-master-print svg { display: block; width: 100%; height: 100%; fill: currentColor; overflow: visible; }
+/* Its lamps are above their names. */
+.bbc-leds--master {
+  align-items: flex-start;
+  color: #cdb97b;
+  font: 700 calc(var(--bbc-u) * 5.4) 'Goudy Old Style', 'Iowan Old Style', Garamond, Georgia, serif;
+  letter-spacing: 0;
+}
+.bbc-leds--master .bbc-led { gap: 0; line-height: 1; width: calc(var(--bbc-u) * 32); }
+.bbc-leds--master .bbc-led i {
+  order: -1;
+  width: calc(var(--bbc-u) * 9);
+  height: calc(var(--bbc-u) * 9);
+  margin: 0 0 calc(var(--bbc-u) * 2.5);
+}
+
+/* The Master Compact: a browner panel, brown cursor keys, and ribs in the case. */
+.bbc-keyboard--compact::before { background: linear-gradient(180deg, #2f2724 0%, #241d1b 100%); }
+.bbc-keyboard--compact .bbc-key--cursor { --cap: #51453a; --side: #342b23; }
+.bbc-compact-ribs { isolation: isolate; }
+.bbc-compact-ribs::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  background:
+    linear-gradient(180deg, transparent 92%, rgba(255,250,232,0.35) 100%),
+    repeating-linear-gradient(90deg,
+      #7f7458 0, #7f7458 calc(var(--bbc-u) * 0.9),
+      #a99d7e calc(var(--bbc-u) * 1.4), #ddd2b4 calc(var(--bbc-u) * 4.5),
+      #d3c7a8 calc(var(--bbc-u) * 9), #b9ad8d calc(var(--bbc-u) * 12));
+}
+.bbc-compact-lock {
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #b9b4a8, #6f6a60 70%);
+  box-shadow: 0 0 0 calc(var(--bbc-u) * 0.6) #14100e;
+}
+.bbc-code { width: calc(var(--bbc-u) * 7.7); height: calc(var(--bbc-u) * 18); overflow: visible; }
+.bbc-code path { fill: none; stroke: currentColor; stroke-width: 1.5; }

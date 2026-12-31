@@ -1,0 +1,225 @@
+/* The HX-10's grey panel sits between black strips. */
+.hx10-strip { --band: linear-gradient(180deg, #2e2e30, #232325); }
+
+/* Toshiba HX-10P: dark charcoal case, inset silver keyboard deck, coloured
+   MSX control keys and the detached blue cursor cross. */
+.hx10-keyboard {
+  --hx-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #242728;
+  font-family: Arial, Helvetica, sans-serif;
+}
+/* The scene keeps its fixed key coordinates; the case — colour, edges and
+   moulding — is painted by a full-bleed backdrop so it fills the pane rather
+   than a centred strip. Nothing may declare `container-type` between here and
+   .keyboard-scene-frame, or 50cqw stops meaning the pane's width. */
+.hx10-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #747777;
+  border-radius: calc(var(--hx-u) * 5);
+  background:
+    linear-gradient(155deg, rgba(255,255,255,0.18), transparent 28%),
+    linear-gradient(180deg, #c4c5c0 0%, #aeb0ad 58%, #c9c9c4 100%);
+  box-shadow:
+    inset 0 calc(var(--hx-u) * 2) calc(var(--hx-u) * 4) rgba(255,255,255,0.55),
+    inset 0 calc(var(--hx-u) * -4) calc(var(--hx-u) * 8) rgba(46,49,50,0.2),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+
+/* Power and caps lamps on the deck, beside F1 and CAPS. */
+.hx10-lamp {
+  border: 1px solid #606262;
+  border-radius: 50%;
+}
+.hx10-lamp--power {
+  background: #6e141b;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,0.4),
+    0 0 calc(var(--hx-u) * 3) rgba(105,15,24,0.5);
+}
+.hx10-lamp--caps {
+  background: #337c60;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,0.42),
+    0 0 calc(var(--hx-u) * 3) rgba(38,107,78,0.45);
+}
+
+.hx10-key {
+  --cap: #ecebe4;
+  --side: #bdbdb8;
+  color: #303538;
+}
+.hx10-key--dark {
+  --cap: #42484a;
+  --side: var(--cap);
+  color: #f2f1ea;
+}
+.hx10-key--red {
+  --cap: #cd4238;
+  --side: var(--cap);
+  color: #fff8ef;
+}
+.hx10-key--green {
+  --cap: #3f8c57;
+  --side: var(--cap);
+  color: #fffdf3;
+}
+.hx10-key--blue {
+  --cap: #3f66b8;
+  --side: var(--cap);
+  color: #fff;
+}
+
+.hx10-key__main,
+.hx10-key__shift,
+.hx10-key__aux {
+  position: absolute;
+  pointer-events: none;
+}
+.hx10-key__main {
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--hx-u) * 15);
+  font-weight: 500;
+}
+.hx10-key--shifted .hx10-key__main {
+  align-items: flex-end;
+  padding-bottom: calc(var(--hx-u) * 2);
+  font-size: calc(var(--hx-u) * 11.5);
+  line-height: 1;
+}
+.hx10-key__shift {
+  top: calc(var(--hx-u) * 2);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: calc(var(--hx-u) * 10.5);
+  line-height: 1;
+  font-weight: 500;
+}
+.hx10-key--word .hx10-key__main {
+  font-size: calc(var(--hx-u) * 7.6);
+  font-weight: 700;
+}
+.hx10-key--dual-function .hx10-key__main {
+  inset: auto auto calc(var(--hx-u) * 3) calc(var(--hx-u) * 13);
+  line-height: 1;
+  font-size: calc(var(--hx-u) * 11);
+}
+.hx10-key__aux {
+  top: calc(var(--hx-u) * 3);
+  right: calc(var(--hx-u) * 13);
+  line-height: 1;
+  font-size: calc(var(--hx-u) * 11);
+  font-weight: 700;
+}
+.hx10-key--edit .hx10-key__main {
+  font-size: calc(var(--hx-u) * 7);
+}
+.hx10-key--cursor .hx10-key__main {
+  font-size: calc(var(--hx-u) * 24);
+  font-weight: 700;
+}
+.hx10-key--return .hx10-key__main {
+  inset: 0 0 auto 0;
+  height: calc(var(--hx-u) * 36);
+  font-size: calc(var(--hx-u) * 9);
+}
+.hx10-key--space .hx10-key__main {
+  display: none;
+}
+
+/* Philips NMS 8245: charcoal case, grey typing caps between near-black ones,
+   and flat function keys with a groove along them. */
+.nms-keyboard {
+  --nms-u: var(--keyboard-scene-px);
+  --case-lip-lit: rgba(255,255,255,0.16);
+  --case-lip-shade: rgba(0,0,0,0.6);
+  --case-well: #101211;
+  position: relative;
+  color: #e4e6e4;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.nms-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #1c1e1e;
+  background: linear-gradient(180deg, #505354, #454848 45%, #3b3d3d);
+}
+.nms-print { color: #d9dcda; }
+.nms-lamps {
+  display: flex;
+  justify-content: space-between;
+  font-size: calc(var(--nms-u) * 5.4);
+  line-height: 1;
+  white-space: nowrap;
+}
+.nms-lamps > span { display: flex; flex-direction: column; align-items: center; gap: calc(var(--nms-u) * 3); }
+.nms-lamp {
+  width: calc(var(--nms-u) * 15);
+  height: calc(var(--nms-u) * 7);
+  border: calc(var(--nms-u) * 1.4) solid #1b1d1d;
+  border-radius: calc(var(--nms-u) * 1.4);
+  background: var(--lens);
+}
+.nms-lamp--green { --lens: #17402c; --light: #35d982; }
+.nms-lamp--orange { --lens: #5c3118; --light: #ff8a3c; }
+.nms-lamp--lit { background: var(--light); box-shadow: 0 0 calc(var(--nms-u) * 4) var(--light); }
+.nms-pad-centre { background: linear-gradient(135deg, #4a4d4d, #3f4242); }
+.nms-key {
+  --cap: #7f8484;
+  --side: #6c7171;
+  color: #f4f6f4;
+}
+.nms-key--dark { --cap: #343b39; --side: #2a302f; }
+.nms-key--function, .nms-key--edit { --cap: #83888a; --side: #74797b; }
+.nms-key--cursor { --cap: #313836; --side: #2a302e; }
+.nms-key__main, .nms-key__shift {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.nms-key__main { font-size: calc(var(--nms-u) * 12.5); }
+.nms-key--shifted .nms-key__main { top: 40%; font-size: calc(var(--nms-u) * 9.5); }
+.nms-key--shifted .nms-key__shift { bottom: 38%; font-size: calc(var(--nms-u) * 9.5); }
+.nms-key--word .nms-key__main { font-size: calc(var(--nms-u) * 8.6); }
+.nms-key--graph .nms-key__main, .nms-key--code .nms-key__main, .nms-key--esc .nms-key__main { font-size: calc(var(--nms-u) * 8); }
+.nms-key--function .nms-key__main, .nms-key--edit .nms-key__main {
+  bottom: 38%;
+  font-size: calc(var(--nms-u) * 7.2);
+}
+.nms-key--home .nms-key__main { letter-spacing: -0.03em; }
+/* One groove runs along all five function caps; the others have one each. */
+.nms-key__groove {
+  position: absolute;
+  left: calc(var(--nms-u) * 1.5);
+  right: calc(var(--nms-u) * 1.5);
+  bottom: calc(var(--nms-u) * 2.4);
+  height: calc(var(--nms-u) * 4.6);
+  border-radius: calc(var(--nms-u) * 2.3);
+  background: linear-gradient(180deg, rgba(0,0,0,0.34), rgba(0,0,0,0.12) 45%, rgba(255,255,255,0.2));
+  pointer-events: none;
+}
+.nms-key--function:not(.nms-key--stop) .nms-key__groove { left: 0; right: 0; border-radius: 0; }
+.nms-key--f1 .nms-key__groove { left: calc(var(--nms-u) * 2.5) !important; border-radius: calc(var(--nms-u) * 2.3) 0 0 calc(var(--nms-u) * 2.3) !important; }
+.nms-key--f5 .nms-key__groove { right: calc(var(--nms-u) * 2.5) !important; border-radius: 0 calc(var(--nms-u) * 2.3) calc(var(--nms-u) * 2.3) 0 !important; }
+.nms-key__drawn {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: currentColor;
+  font-family: Helvetica, Arial, sans-serif;
+  pointer-events: none;
+}

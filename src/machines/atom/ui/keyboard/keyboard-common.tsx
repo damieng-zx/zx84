@@ -7,13 +7,13 @@
  * directly, and the cell is held long enough for the OS's keyboard scan.
  */
 
-import { createSignal, onCleanup, onMount } from 'solid-js';
+import { createSignal } from 'solid-js';
+import { useKeyLights } from '@/ui/keyboard/key-lights.ts';
 import { activeAtom } from '../active.ts';
 import type { DeckDriver } from '@/ui/keyboard/AcornDeck.tsx';
 import type { DeckKeyDef } from '@/ui/keyboard/deck-layout.ts';
 
 export function useAtomKeyboard(keys: () => readonly DeckKeyDef[]): DeckDriver {
-  const [lit, setLit] = createSignal<ReadonlySet<string>>(new Set());
   const [breakLit, setBreakLit] = createSignal(false);
   const machine = () => activeAtom();
 
@@ -79,9 +79,17 @@ export function useAtomKeyboard(keys: () => readonly DeckKeyDef[]): DeckDriver {
     }
   };
 
-  const litNow = (key: DeckKeyDef): boolean => {
+  const keyboard = () => {
     const kb = machine()?.keyboard;
-    if (!kb) return false;
+    if (kb) {
+      // Synchronise the latches after BREAK or a host modifier change.
+      shiftLatched = kb.shiftHeld;
+      ctrlLatched = kb.ctrlHeld;
+      reptLatched = kb.reptHeld;
+    }
+    return kb;
+  };
+  const isDown = useKeyLights(keys, keyboard, (key, kb) => {
     switch (key.action) {
       case 'shift': return kb.shiftHeld;
       case 'ctrl': return kb.ctrlHeld;
@@ -89,41 +97,10 @@ export function useAtomKeyboard(keys: () => readonly DeckKeyDef[]): DeckDriver {
       case 'break': return breakLit();
       default: return kb.isPressed(key.row, key.col);
     }
-  };
-
-  // Per-frame poll mirrors host keystrokes onto the caps as well as pointer
-  // presses.
-  onMount(() => {
-    let raf = 0;
-    const tick = () => {
-      const kb = machine()?.keyboard;
-      if (kb) {
-        // Keep the local latches in step with a reset/BREAK or a host Shift.
-        shiftLatched = kb.shiftHeld;
-        ctrlLatched = kb.ctrlHeld;
-        reptLatched = kb.reptHeld;
-      }
-      const current = lit();
-      const next = new Set<string>();
-      for (const key of keys()) if (litNow(key)) next.add(key.id);
-      let changed = next.size !== current.size;
-      if (!changed) {
-        for (const id of next) if (!current.has(id)) { changed = true; break; }
-      }
-      if (changed) setLit(next);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    onCleanup(() => {
-      cancelAnimationFrame(raf);
-      releaseLatch();
-      releaseCells();
-    });
+  }, () => {
+    releaseLatch();
+    releaseCells();
   });
 
-  return {
-    isDown: (key) => lit().has(key.id),
-    onDown,
-    onUp,
-  };
+  return { isDown, onDown, onUp };
 }

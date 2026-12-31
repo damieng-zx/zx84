@@ -9,6 +9,7 @@
  * settings, so they stay as they were for the next cartridge.
  */
 
+import './keyboard.css';
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

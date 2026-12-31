@@ -1,6 +1,7 @@
 /** Skeuomorphic Apple III keyboards: the original's dark brown caps with light
  *  ones among them, and the Plus's taupe ones. */
 
+import '@/machines/shared/ui/apple-keyboard.css';
 import { For, Index, Match, Show, Switch } from 'solid-js';
 import { APPLE, Apple3Badge } from '@/machines/shared/ui/AppleBadge.tsx';
 import { currentModel } from '@/state/machine-state.ts';

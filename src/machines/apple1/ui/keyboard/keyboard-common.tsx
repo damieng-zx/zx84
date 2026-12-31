@@ -6,7 +6,7 @@
  * RESET and CLEAR SCREEN act on the machine directly, as they do on the board.
  */
 
-import { createSignal, onCleanup, onMount } from 'solid-js';
+import { useKeyLights } from '@/ui/keyboard/key-lights.ts';
 import { activeApple1 } from '@/machines/apple1/ui/active.ts';
 import type { Apple1KeyDef } from './layout.ts';
 
@@ -17,7 +17,6 @@ export interface Apple1KeyboardController {
 }
 
 export function useApple1Keyboard(keys: () => readonly Apple1KeyDef[]): Apple1KeyboardController {
-  const [lit, setLit] = createSignal<ReadonlySet<string>>(new Set());
   const machine = () => activeApple1();
 
   const releaseModifiers = () => {
@@ -57,35 +56,10 @@ export function useApple1Keyboard(keys: () => readonly Apple1KeyDef[]): Apple1Ke
     if (key.action === 'char') releaseModifiers();
   };
 
-  const litNow = (key: Apple1KeyDef): boolean => {
-    const kb = machine()?.keyboard;
-    if (!kb) return false;
+  const keyboard = () => machine()?.keyboard;
+  const isDown = useKeyLights(keys, keyboard, (key, kb) => {
     return kb.isHeld(key.face) || (key.host?.some((code) => kb.isHeld(code)) ?? false);
-  };
+  }, releaseModifiers);
 
-  // Per-frame poll: mirror the live keyboard so host keystrokes light the caps
-  // too, not just pointer presses.
-  onMount(() => {
-    let raf = 0;
-    const tick = () => {
-      const current = lit();
-      const next = new Set<string>();
-      for (const key of keys()) if (litNow(key)) next.add(key.id);
-      let changed = next.size !== current.size;
-      if (!changed) for (const id of next) if (!current.has(id)) { changed = true; break; }
-      if (changed) setLit(next);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    onCleanup(() => {
-      cancelAnimationFrame(raf);
-      releaseModifiers();
-    });
-  });
-
-  return {
-    isDown: (key) => lit().has(key.id),
-    onDown,
-    onUp,
-  };
+  return { isDown, onDown, onUp };
 }

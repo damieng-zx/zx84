@@ -1,0 +1,97 @@
+/* ── Camputers Lynx keyboard ───────────────────────────────────────────────
+ *
+ * A warm grey case with a charcoal deck that staircases: every row is centred
+ * on the same 16u deck but the rows are different widths, so each one steps a
+ * quarter unit out from the one above it. Caps are pale grey; letters and
+ * shifted symbols print white, while the word caps and the four cursor arrows
+ * print in the Lynx's orange-red. The space bar sits alone in the case front.
+ */
+.lynx-keyboard {
+  --lx-u: var(--keyboard-scene-px);
+  --lx-red: #e2503a;
+  position: relative;
+  color: #f4f4f1;
+  font-family: Arial, Helvetica, sans-serif;
+  --case-well: #2c2d2f;
+}
+/* The scene keeps its fixed key coordinates; the case — colour, edges and
+   moulding — is painted by a full-bleed backdrop so it fills the pane rather
+   than a centred strip. Nothing may declare `container-type` between here and
+   .keyboard-scene-frame, or 50cqw stops meaning the pane's width. */
+.lynx-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.22), transparent 18%),
+    linear-gradient(180deg, #adaea7 0%, #9d9e97 55%, #8b8c86 100%);
+}
+
+/* The CAMPUTERS LYNX plate: a dark slate rectangle, a hairline rule between
+   the two words, and the five colour tiles scattered down its right end. */
+.lynx-badge {
+  border-radius: calc(var(--lx-u) * 1);
+  background: linear-gradient(160deg, #5c6166 0%, #3f4348 45%, #4b5055 100%);
+  box-shadow: 0 calc(var(--lx-u) * 1) calc(var(--lx-u) * 2) rgba(0,0,0,0.45);
+}
+.lynx-badge > svg { display: block; width: 100%; height: 100%; }
+
+.lynx-key {
+  --cap: #a5a29f;
+  --side: #5b5b57;
+  color: #ffffff;
+  font-family: var(--font-keycap-wide);
+  text-shadow: 0 1px 1px rgba(0,0,0,0.45);
+}
+/* Word caps and cursor caps print in the Lynx's orange-red. */
+.lynx-key--word,
+.lynx-key--cursor { color: var(--lx-red); }
+
+.lynx-key__main,
+.lynx-key__shift {
+  position: absolute;
+  pointer-events: none;
+}
+/* Unshifted glyph: centred alone, sitting low under a shifted one. */
+.lynx-key__main {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  font-size: calc(var(--lx-u) * 16);
+  font-weight: 400;
+}
+.lynx-key--shifted .lynx-key__main {
+  justify-content: flex-end;
+  padding-bottom: calc(var(--lx-u) * 2);
+  font-size: calc(var(--lx-u) * 11.5);
+  line-height: 1;
+}
+/* Shifted glyph, printed directly above the main one. */
+.lynx-key__shift {
+  top: calc(var(--lx-u) * 2);
+  left: 0;
+  right: 0;
+  text-align: center;
+  line-height: 1;
+  font-size: calc(var(--lx-u) * 10.5);
+  font-weight: 400;
+}
+/* Word legends (ESC, BREAK, CONTROL, DELETE, SHIFT, SHIFT LOCK, RETURN). */
+.lynx-key--word .lynx-key__main {
+  font-size: calc(var(--lx-u) * 6.6);
+  letter-spacing: calc(var(--lx-u) * 0.1);
+}
+.lynx-key--delete .lynx-key__main {
+  font-family: var(--font-keycap);
+  font-size: calc(var(--lx-u) * 6);
+}
+/* The cursor arrows are printed solid and a size up on their own. */
+.lynx-key--cursor .lynx-key__main {
+  font-size: calc(var(--lx-u) * 16);
+  font-weight: 700;
+}
+/* The space bar has no legend at all. */
+.lynx-key--space .lynx-key__main { display: none; }

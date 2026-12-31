@@ -43,7 +43,6 @@ const NO_LABEL = (): string => '';
 
 export class Tms9900Trace extends TraceEngine {
   private tallies: { read: IoTally; write: IoTally; cruIn: IoTally; cruOut: IoTally } | null = null;
-  private readonly scratch = new Uint8Array(0x10000);
 
   constructor(private readonly host: Tms9900TraceHost, private readonly options: Tms9900TraceOptions) {
     super(options.maxLines);
@@ -84,14 +83,15 @@ export class Tms9900Trace extends TraceEngine {
     let hash = Math.imul(cpu.wp, 31) + cpu.st | 0;
     for (let r = 0; r < 16; r++) hash = Math.imul(hash, 31) + this.peekWord(cpu.wp + r * 2) | 0;
     if (this.fold(pc, hash)) return;
+    const buf = this.scratch;
     for (let i = 0; i < 6; i++) {
       const a = (pc + i) & 0xFFFF;
-      this.scratch[a] = this.host.memory.peekByte(a);
+      buf[a] = this.host.memory.peekByte(a);
     }
-    const text = stripMarkers(disasmOne(this.scratch, pc).text);
+    const text = stripMarkers(disasmOne(buf, pc).text);
     const names = [...new Set(text.match(/\bR(?:1[0-5]|\d)\b/g) ?? [])];
     const regs = names.map(n => `${n}=${hex16(this.peekWord(cpu.wp + Number(n.slice(1)) * 2))}`).join(' ');
-    const op = (this.scratch[pc] << 8) | this.scratch[(pc + 1) & 0xFFFF];
+    const op = (buf[pc] << 8) | buf[(pc + 1) & 0xFFFF];
     const jump = op > 0x10FF && op < 0x1D00 ? (jumpTaken((op >> 8) & 15, cpu.st) ? 'taken' : '--') : '';
     this.push(this.line(pc, text, regs, jump));
   }
