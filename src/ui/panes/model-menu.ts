@@ -474,10 +474,8 @@ export const MODEL_MENU: MenuItem[] = [
 ];
 
 /** Every model the menu can reach, in menu order, through any depth of submenus. */
-export function menuModels(): string[] {
-  const models = (items: readonly MenuItem[]): string[] =>
-    items.flatMap(item => (item.children ? models(item.children) : [item.value]));
-  return MODEL_MENU.flatMap(group => models(group.children ?? []));
+export function menuModels(items: readonly MenuItem[] = MODEL_MENU): string[] {
+  return items.flatMap(item => item.children ? menuModels(item.children) : [item.value]);
 }
 
 /** The submenu `value` is the value of, searched at any depth. */
@@ -488,4 +486,26 @@ export function findMenuGroup(value: string, items: readonly MenuItem[] = MODEL_
     if (found) return found;
   }
   return undefined;
+}
+
+/** Preserve submenu order, hiding empty makers and nested groups offline. */
+export function offlineMenu(models: ReadonlySet<string>, items: MenuItem[] = MODEL_MENU): MenuItem[] {
+  return items.flatMap(item => {
+    if (!item.children) return models.has(item.value) ? [item] : [];
+    const children = offlineMenu(models, item.children);
+    return children.length ? [{ ...item, children }] : [];
+  });
+}
+
+/** Each submenu gets a separate offline row. Only its direct models count
+ * towards the checkbox and size, so a child never belongs to two rows. */
+export function offlineGroups(items: readonly MenuItem[] = MODEL_MENU): { label: string; models: MachineModel[] }[] {
+  return items.flatMap(group => {
+    if (!group.children) return [];
+    const models = group.children.filter(item => !item.children && item.value in MODEL_LABELS)
+      .map(item => item.value as MachineModel);
+    const label = group.value === 'sinclair-clones' ? 'Sinclair Clones' : group.label;
+    const nested = offlineGroups(group.children);
+    return models.length ? [{ label, models }, ...nested] : nested;
+  });
 }

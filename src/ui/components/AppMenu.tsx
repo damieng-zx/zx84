@@ -3,7 +3,7 @@
  * settings (or all of them), and reset local storage.
  */
 
-import { createSignal, createEffect, onCleanup, Show, For } from 'solid-js';
+import { createSignal, createEffect, lazy, onCleanup, Show, For } from 'solid-js';
 import { HiOutlineEllipsisVertical } from 'solid-icons/hi';
 import {
   isPaneUserHidden, togglePaneVisibility, paneOrder, PANE_LABELS,
@@ -14,7 +14,10 @@ import { pauseOnFocusLost, setPauseOnFocusLost, persistSetting } from '@/store/s
 import { factoryReset } from '@/store/persistence.ts';
 import { openCredits, REPO_URL } from '@/ui/panes/CreditsOverlay.tsx';
 
+const OfflineDialog = lazy(() => import('./OfflineDialog.tsx'));
+
 export function AppMenu() {
+  const [offline, setOffline] = createSignal(false);
   const [open, setOpen] = createSignal(false);
   const [pos, setPos] = createSignal({ top: 0, left: 0 });
   let menuRef!: HTMLDivElement;
@@ -44,7 +47,9 @@ export function AppMenu() {
     // stale/unknown key. Reload afterwards so the app rebuilds from defaults and
     // re-fetches ROMs from the CDN. Confirm first — it also drops saved disks,
     // tapes and snapshots.
-    if (!confirm('Reset everything and reload?\n\nThis clears all settings, cached ROMs, and saved disks/tapes/snapshots for this site.')) return;
+    if (!confirm('Reset everything and reload?\n\nThis clears all settings, the offline download, cached ROMs, and saved disks/tapes/snapshots for this site.')) return;
+    const { removeOffline } = await import('@/shell/offline.ts');
+    await removeOffline();
     await factoryReset();
     location.reload();
   }
@@ -84,6 +89,7 @@ export function AppMenu() {
         onClick={(e) => { e.stopPropagation(); toggle(); }}>
         <HiOutlineEllipsisVertical />
       </button>
+      <Show when={offline()}><OfflineDialog close={() => setOffline(false)} /></Show>
       <Show when={open()}>
         <div
           ref={menuRef}
@@ -114,6 +120,9 @@ export function AppMenu() {
             );
           }}</For>
           <div class="ddmenu-separator" />
+          <div class="ddmenu-item" onClick={() => { close(); setOffline(true); }}>
+            <span class="ddmenu-check" />Use offline…
+          </div>
           <div class="ddmenu-item" onClick={resetAll}><span class="ddmenu-check" />Reset all settings</div>
           <div class="ddmenu-separator" />
           <div class="ddmenu-item" onClick={openRepo}><span class="ddmenu-check" />zx84 on GitHub</div>

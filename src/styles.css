@@ -24,7 +24,8 @@ body {
 
 #app {
   display: flex;
-  justify-content: center;
+  /* Keep the app menu reachable when the columns exceed the viewport. */
+  justify-content: safe center;
   min-height: 100vh;
   padding: 20px;
   /* 15px column gap (was 20): the 5px each side goes to the sidebars below. */

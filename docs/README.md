@@ -2,6 +2,7 @@
 
 ## Using zx84
 
+- [Use offline](offline.md) to save selected machines and their firmware in your browser.
 - [Machine index](machines/README.md): every machine, its model ids, and a sheet for each family.
 - [Developer tools](developer-tools.md): the debugger, memory, BASIC, tracing and text tools in the app.
 - [MCP server](../mcp/README.md): driving a headless machine from scripts and AI assistants.

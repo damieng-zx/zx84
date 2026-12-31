@@ -1,0 +1,64 @@
+.offline-dialog {
+  margin: auto;
+  width: min(394px, 94vw);
+  max-height: 92dvh;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.offline-dialog::backdrop { background: rgb(0 0 0 / 50%); }
+.offline-dialog .dialog-content { padding: 4px 13px 13px; }
+.offline-dialog .dialog-actions { gap: 6px; flex-wrap: wrap; }
+.offline-list {
+  --toggle-width: 23px;
+  --row-height: 26px;
+  --check-width: 13px;
+  height: min(378px, 60dvh);
+  scroll-padding-block: calc(var(--row-height) + 1px);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+.offline-heading { display: flex; align-items: center; }
+.offline-dialog .offline-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-height: var(--row-height);
+  scroll-margin-block: 4px;
+  padding-right: 6px;
+  font-size: 0.84rem;
+  cursor: pointer;
+  color: inherit;
+}
+.offline-group { border-bottom: 1px solid #eee; }
+.offline-dialog .offline-expand {
+  padding: 0;
+  border: 0;
+  background: none;
+  width: var(--toggle-width);
+  height: var(--row-height);
+  flex-shrink: 0;
+  color: #555;
+}
+.offline-all, .offline-total {
+  position: sticky;
+  z-index: 1;
+  padding-left: var(--toggle-width);
+  background: #f2f3fa;
+  font-weight: bold;
+}
+.offline-all { top: 0; border-bottom: 1px solid #ddd; }
+.offline-dialog .offline-total { bottom: 0; border-top: 1px solid #ddd; cursor: default; }
+.offline-total::before { content: ''; flex: 0 0 var(--check-width); }
+.offline-row input { width: var(--check-width); accent-color: #3434b8; cursor: pointer; }
+.offline-size { margin-left: auto; color: #53535c; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.offline-model { padding-left: 45px; background: #fafafa; }
+.offline-heading:hover, .offline-model:hover { background: #eef; }
+.offline-progress { display: flex; align-items: center; gap: 10px; }
+.offline-progress progress { flex: 1; min-width: 0; }

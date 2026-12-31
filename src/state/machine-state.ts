@@ -123,6 +123,7 @@ export const setSidewaysRomSlots = _sidewaysRomSlots[1];
 const _currentModel = createSignal<MachineModel>(consumeUrlModel() ?? loadSavedModel() ?? 'zx128k');
 export const currentModel = _currentModel[0];
 export const setCurrentModel = _currentModel[1];
+export const [offlineModels, setOfflineModels] = createSignal<ReadonlySet<string> | null>(null);
 
 // Screen geometry a machine published after changing its frame buffer at
 // runtime (e.g. the BBC Micro's 1x/hi-res layouts). Null = use the descriptor's.

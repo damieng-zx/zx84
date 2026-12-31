@@ -9,7 +9,7 @@ import {
 import { selectedFirmware } from '@/shell/context.ts';
 import { applyDisplaySettings } from '@/shell/settings.ts';
 import {
-  currentModel, emulationPaused, romStatusText, speedStep, clockSpeedText,
+  currentModel, offlineModels, emulationPaused, romStatusText, speedStep, clockSpeedText,
   currentLocale, setCurrentLocale,
 } from '@/state/machine-state.ts';
 import type { MachineModel } from '@/models.ts';
@@ -18,7 +18,7 @@ import { resetSettingsGroup } from '@/store/settings.ts';
 import { machineUi } from '@/ui/machine-ui.ts';
 import { machineKind } from '@/state/machine-caps.ts';
 import {
-  MODEL_LABELS, MODEL_MENU, modelLocaleSuffix,
+  MODEL_LABELS, MODEL_MENU, modelLocaleSuffix, offlineMenu,
 } from '@/ui/panes/model-menu.ts';
 
 function selectModel(value: string) {
@@ -32,6 +32,11 @@ function selectModel(value: string) {
     setCurrentLocale(locale);
     switchModel(model);
   }
+}
+
+function machineMenu() {
+  const models = offlineModels();
+  return models ? offlineMenu(models) : MODEL_MENU;
 }
 
 function buttonLabel() {
@@ -68,7 +73,7 @@ export function HardwarePane() {
         <DropDownMenuButton
           label={buttonLabel()}
           title="Select machine"
-          items={MODEL_MENU}
+          items={machineMenu()}
           onSelect={selectModel}
         />
         <button
