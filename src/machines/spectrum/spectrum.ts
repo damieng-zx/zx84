@@ -1796,17 +1796,16 @@ export class Spectrum extends Z80MachineBase implements Machine {
   ): OcrResult {
     const screen = this.textScreen;
     const hires = this.ula.isHiRes;
-    const screenBankIdx = (this.memory.port7FFD & 0x08) ? 7 : 5;
-    const resolved: SpectrumOcrGrid = grid === 'auto'
-      ? this.screenText.detectAndCacheGrid(screen, `bank ${screenBankIdx}`, hires ? HIRES_GRID_KEYS : undefined)
-      : this.ocrGridFor(grid);
-    return this.screenText.ocrStyled(
-      screen, this.memory.snapshot(), this.allMemBanks(),
-      this.romFont, this.ula.palette, this.ula.flashState,
-      resolved, extraFonts,
-      // Hi-res has no attribute file: every cell is the hi-res ink (bright).
-      hires ? this.ula.hiResInk + 8 : undefined,
-    );
+    // Synchronous OCR only reads CHARS from the CPU view. The overlay copies
+    // the font bytes it needs, so there is no need to snapshot all 64K.
+    const ink = hires ? this.ula.hiResInk + 8 : undefined;
+    const inputs = [screen, this.memory.flat, this.allMemBanks(), this.romFont,
+      this.ula.palette, this.ula.flashState] as const;
+    if (grid === 'auto') {
+      const bank = (this.memory.port7FFD & 0x08) ? 7 : 5;
+      return this.screenText.ocrOverlay(...inputs, `bank ${bank}`, extraFonts, ink);
+    }
+    return this.screenText.ocrStyled(...inputs, this.ocrGridFor(grid), extraFonts, ink);
   }
 
   /** All RAM banks + ROM pages — handed to OCR's heuristic font scan so it

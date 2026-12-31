@@ -271,6 +271,14 @@ describe('WebGLRenderer frame reuse', () => {
     ]);
   });
 
+  it('counts a cached TEXT submission even when no pixels changed', () => {
+    const { r, frame } = makeRenderer(4, 2);
+    frame();
+    const submitted = r.submissionId;
+    expect(names(frame())).toEqual([]);
+    expect(r.submissionId).not.toBe(submitted);
+  });
+
   it('repaints a paused picture after a crop or scale and uploads again after a reshape', () => {
     const { r, mock, frame } = makeRenderer(4, 2);
     frame();

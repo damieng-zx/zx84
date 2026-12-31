@@ -68,7 +68,7 @@ class SpectrumTranscribeDriver implements TranscribeDriver {
   run(): { text: string; html: string; grid: OcrGridName } {
     const s = this.s;
     const result = s.ocrScreenStyled(this.extraFonts as FontSource[] | undefined, 'auto');
-    // Blank matched character cells in the framebuffer and re-upload, so the
+    // Blank matched character cells in the framebuffer and submit it, so the
     // crisp overlay glyphs replace the bitmap underneath.
     if (result.mask.length > 0) {
       // Hi-res cells are counted in hi-res pixels, two to a logical one; the ULA

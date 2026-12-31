@@ -338,3 +338,80 @@ The fast path requires fixed zero volume on every channel, with separate
 channel capture off. The generators keep clocking. The first clock can
 still cause a transition to silence, and the output filters keep running
 on every sample. Muting the master volume alone does not stop emulation.
+
+## Frame bridge
+
+[frame.mjs](frame.mjs) uses the same optional Playwright Core setup as
+[render.mjs](render.mjs). Build the parent first and use the same harness
+on both builds. The reference images are local to the run.
+
+```powershell
+pnpm exec vite build
+node tools/perf/frame.mjs --capture tools/out/frame-ref --save tools/out/before.json
+# After rebuilding the candidate
+node tools/perf/frame.mjs --compare tools/out/frame-ref --save tools/out/after.json
+```
+
+A generated 128K ROM displays 768 glyphs with varying ink. The moving case
+changes bitmap bytes underneath TEXT. The harness compares decoded RGBA pixels
+for normal playback, Memory Layout, the static overlay and the screen after
+switching TEXT off. It times the moving case separately because wall-clock
+captures can land on different frames.
+
+Results are medians of three two-second samples per scene after warm-up at
+about 60 Hz. Times are milliseconds of browser main-thread work per second
+for the whole app. Script time is included in task time. Compare runs on
+the same hardware and browser. Scheduling and graphics costs can vary.
+
+| Memory Layout open | Added DOM nodes/s | Script ms/s | Task ms/s |
+| --- | ---: | ---: | ---: |
+| dev (337e64a2) | 1745.68 | 52.13 | 130.30 |
+| Retain equal snapshots | 0 | 46.03 | 66.30 |
+
+All four reference captures matched (922,554 pixels). The map was stable for
+the entire sample. Actual paging changes still publish a new snapshot.
+
+| Spectrum TEXT | Static script ms/s | Static task ms/s | Moving script ms/s | Moving task ms/s |
+| --- | ---: | ---: | ---: | ---: |
+| After Memory Layout | 66.41 | 178.31 | 77.76 | 189.85 |
+| Cache OCR results | 51.75 | 159.22 | 69.00 | 179.17 |
+
+Caching recognition cut static script time by 22%. Both scenes still drew
+about 100 times a second. The four captures matched the original baseline.
+
+### Single-pass TEXT presentation
+
+The display tracks submissions, including cache hits. If the overlay submitted
+a masked frame, the frame loop can skip the intermediate image. Renderers
+that need a refresh (including temporal effects) retain both submissions.
+The measurements here use WebGL with the default display settings.
+
+| Scene | Task ms/s before | After OCR | After single pass | Uploads/s before | Uploads/s final |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Normal | 55.82 | 57.77 | 59.08 | 0 | 0 |
+| Memory Layout | 130.30 | 57.68 | 58.08 | 0 | 0 |
+| Static TEXT | 175.24 | 159.22 | 64.33 | 99.72 | 0 |
+| Moving TEXT | 194.08 | 179.17 | 153.50 | 99.61 | 49.83 |
+
+The first column uses the original dev build. WebGL draws tracked uploads
+one for one. Static TEXT script time finished at 45.68 ms/s and moving TEXT
+at 66.58 ms/s. Normal playback varied across builds (55.82–63.18 ms/s)
+and showed no measured improvement.
+
+[frame-pixels.mjs](frame-pixels.mjs) checks the moving case at fixed emulated
+times, including FLASH, TEXT toggles and frame blending on and off. It copies
+the final submitted RGBA bytes and the OCR output for each frame. Use the
+same harness with both source revisions. For example, from the candidate
+worktree with dependencies installed, run these PowerShell commands.
+
+```powershell
+New-Item -ItemType Directory -Force tools/out
+git archive --format=zip --output=tools/out/frame-base.zip 337e64a2 src tsconfig.json package.json
+Expand-Archive -LiteralPath tools/out/frame-base.zip -DestinationPath tools/out/frame-base
+pnpm exec tsx --tsconfig tools/out/frame-base/tsconfig.json tools/perf/frame-pixels.mjs --capture tools/out/ref-pixels
+pnpm exec tsx --tsconfig tsconfig.json tools/perf/frame-pixels.mjs --compare tools/out/ref-pixels
+```
+
+Both runs matched across 96 frames (9,732,096 pixels) and all overlay data.
+Submissions fell from 88 to 48 for each 48-frame sequence. All four browser
+captures also matched the original dev build.

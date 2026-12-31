@@ -42,8 +42,28 @@ const _basicVars = createSignal<BasicVariable[]>([]);
 export const basicVars = _basicVars[0];
 export const setBasicVars = _basicVars[1];
 
-// Memory layout (structured snapshot the BanksPane renders generically)
-const _memoryMap = createSignal<MemoryMapSnapshot | null>(null);
+function sameLabels(a?: readonly string[], b?: readonly string[]): boolean {
+  return a === b || (!!a && !!b && a.length === b.length && a.every((s, i) => s === b[i]));
+}
+
+// Inspectors return fresh rows. Retain the last snapshot while the layout is
+// unchanged so Solid's keyed lists keep their DOM nodes across frames.
+export function sameMemoryMap(a: MemoryMapSnapshot | null, b: MemoryMapSnapshot | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || !sameLabels(a.columns, b.columns)
+    || a.slots.length !== b.slots.length || a.registers.length !== b.registers.length) return false;
+  for (let i = 0; i < a.slots.length; i++) {
+    const x = a.slots[i], y = b.slots[i];
+    if (x.range !== y.range || x.read !== y.read || x.write !== y.write || !sameLabels(x.flags, y.flags)) return false;
+  }
+  for (let i = 0; i < a.registers.length; i++) {
+    const x = a.registers[i], y = b.registers[i];
+    if (x.name !== y.name || x.value !== y.value) return false;
+  }
+  return true;
+}
+
+const _memoryMap = createSignal<MemoryMapSnapshot | null>(null, { equals: sameMemoryMap });
 export const memoryMap = _memoryMap[0];
 export const setMemoryMap = _memoryMap[1];
 

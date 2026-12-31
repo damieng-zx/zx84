@@ -1644,7 +1644,7 @@ export interface MachineInspection {
 }
 
 /** OCR text-overlay driver. `run()` performs the OCR, blanks the matched cells
- *  in the machine's framebuffer, re-uploads the display, and returns the
+ *  in the machine's framebuffer, submits the masked picture, and returns the
  *  overlay strings. Only called while transcribe mode is on — may allocate. */
 export interface TranscribeDriver {
   readonly active: boolean;

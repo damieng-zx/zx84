@@ -196,7 +196,9 @@ describe('CanvasRenderer frame reuse', () => {
     expect(main.draws).toHaveLength(1);
     pixels[23] = 255;
     r.updateTexture(pixels);
+    const submitted = r.submissionId;
     r.updateTexture(pixels.slice());
+    expect(r.submissionId).not.toBe(submitted);
     expect(main.draws).toHaveLength(2);
     r.setScale(3);
     expect(r.needsRefresh).toBe(true);

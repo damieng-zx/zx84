@@ -62,6 +62,8 @@ export class CanvasRenderer implements IScreenRenderer {
   }
 
   get needsRefresh(): boolean { return this.dirty; }
+  private frameCount = 0;
+  get submissionId(): number { return this.frameCount; }
 
   private resetFrame(): void {
     // A monochrome tint writes different pixels into the image, so only
@@ -107,6 +109,7 @@ export class CanvasRenderer implements IScreenRenderer {
       throw new Error(`CanvasRenderer.updateTexture: expected ${expected} bytes (${this.width}×${this.height} RGBA), got ${pixels.length}`);
     }
     if (this.recolor && !recolored) pixels = this.recolor.apply(pixels);
+    this.frameCount++;
     if (!this.frame.update(pixels) && !this.dirty) return;
     this.dirty = false;
     const tint = this.phosphor;

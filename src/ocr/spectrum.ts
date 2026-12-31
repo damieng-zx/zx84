@@ -80,6 +80,17 @@ function hashGlyph(g: Uint8Array, len: number): number {
   return h >>> 0;
 }
 
+function charsFont(cpuMem: Uint8Array): Uint8Array | undefined {
+  const start = (cpuMem[0x5C36] | (cpuMem[0x5C37] << 8)) + 256;
+  if (start + 768 <= cpuMem.length) return cpuMem.subarray(start, start + 768);
+}
+
+function equal(a: Uint8Array | Uint32Array, b: Uint8Array | Uint32Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 /** Compare two 768-byte fonts. */
 function fontsEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length < 768 || b.length < 768) return false;
@@ -488,8 +499,19 @@ export class ScreenText {
    *  on activate() / grid change / explicit invalidate. */
   private cachedRamFont: Map<number, FontSource | null> = new Map();
 
-  /** Cached grid choice. Re-validated cheaply each call against the current
-   *  screen; full 3-grid detection only runs when validation fails. */
+  // Only the overlay retains results. Explicit grid and plain OCR calls stay independent.
+  private overlay?: {
+    screen: Uint8Array;
+    chars?: Uint8Array;
+    rom: Uint8Array;
+    extra: FontSource[];
+    palette: Uint32Array;
+    flash: boolean;
+    ink?: number;
+    result: OcrResult;
+  };
+
+  /** Last detected grid, used to invalidate the heuristic font scan. */
   private cachedGrid: SpectrumOcrGrid | null = null;
 
   activate(): void {
@@ -498,6 +520,7 @@ export class ScreenText {
     this.lastLogKey = '';
     this.cachedRamFont.clear();
     this.cachedGrid = null;
+    this.overlay = undefined;
     resetGridLog();
     log('activated');
   }
@@ -508,11 +531,13 @@ export class ScreenText {
     this.lastLogKey = '';
     this.cachedRamFont.clear();
     this.cachedGrid = null;
+    this.overlay = undefined;
     log('deactivated');
   }
 
   /** Drop the cached scanned font for the given grid (or all grids). */
   invalidateFontCache(cellWidth?: number): void {
+    this.overlay = undefined;
     if (cellWidth === undefined) this.cachedRamFont.clear();
     else this.cachedRamFont.delete(cellWidth);
   }
@@ -527,6 +552,7 @@ export class ScreenText {
   ): SpectrumOcrGrid {
     const grid = detectGrid(screenBank, bankLabel, keys);
     if (grid !== this.cachedGrid) {
+      this.overlay = undefined;
       this.cachedRamFont.clear();
       this.cachedGrid = grid;
     }
@@ -555,10 +581,9 @@ export class ScreenText {
     if (config.cellWidth === 8) {
       // 1. CHARS sysvar
       if (cpuMem) {
-        const charsAddr = cpuMem[0x5C36] | (cpuMem[0x5C37] << 8);
-        const charsFontStart = charsAddr + 256;
-        if (charsFontStart + 768 <= 65536) {
-          const charsData = cpuMem.slice(charsFontStart, charsFontStart + 768);
+        const charsData = charsFont(cpuMem);
+        if (charsData) {
+          const charsFontStart = charsData.byteOffset - cpuMem.byteOffset;
           let spaceBlank = true;
           for (let i = 0; i < 8; i++) if (charsData[i]) { spaceBlank = false; break; }
           if (spaceBlank && validateFontAgainstScreen(screenBank, charsData, config, 10)) {
@@ -669,6 +694,39 @@ export class ScreenText {
 
     this.logHits(fonts, hits);
     return text;
+  }
+
+  /** Automatic grid selection for TEXT. Compare the actual visible bytes, including
+   *  attributes, and both directly addressed fonts. The heuristic scan already
+   *  holds a private copy until grid change or explicit font invalidation. */
+  ocrOverlay(
+    screen: Uint8Array, cpuMem: Uint8Array, banks: readonly Uint8Array[], rom: Uint8Array,
+    palette: Uint32Array, flash: boolean, bankLabel: string, extra: FontSource[] = [], ink?: number,
+  ): OcrResult {
+    const hires = ink !== undefined;
+    const visible = screen.subarray(0, hires ? 64 * 192 : 6912);
+    const chars = charsFont(cpuMem);
+    const prev = this.overlay;
+    const sameExtra = prev && prev.extra.length === extra.length && prev.extra.every((font, i) =>
+      font.bitOffset === extra[i].bitOffset && equal(font.data, extra[i].data));
+    if (sameExtra && prev.ink === ink && prev.flash === flash
+      && equal(prev.screen, visible) && equal(prev.palette, palette) && equal(prev.rom, rom)
+      && (chars && prev.chars ? equal(prev.chars, chars) : prev.chars === chars)) {
+      return prev.result;
+    }
+
+    const grid = this.detectAndCacheGrid(screen, bankLabel, hires ? HIRES_GRID_KEYS : undefined);
+    const result = this.ocrStyled(screen, cpuMem, banks, rom, palette, flash, grid, extra, ink);
+    if (this.active) {
+      // Reuse the large buffers on moving screens. Never retain a live view of RAM.
+      const saved = prev?.screen.length === visible.length ? prev.screen : new Uint8Array(visible.length);
+      saved.set(visible);
+      this.overlay = {
+        screen: saved, chars: chars?.slice(), rom: rom.slice(), palette: palette.slice(), flash, ink,
+        extra: sameExtra ? prev.extra : extra.map(font => ({ ...font, data: font.data.slice() })), result,
+      };
+    }
+    return result;
   }
 
   /**

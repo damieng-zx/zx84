@@ -10,6 +10,9 @@ export interface IScreenRenderer {
   scale: number;
   /** A paused machine need only present again for changed settings or animation. */
   readonly needsRefresh?: boolean;
+  /** Changes on every updateTexture call, including a cache hit. When supplied,
+   *  the frame loop can tell whether TEXT already submitted the final picture. */
+  readonly submissionId?: number;
   /** Show a frame. `recolored` says it has been through the `setRecolor`
    *  palette already (a frame blend, which must be mixed after it). */
   updateTexture(pixels: Uint8Array, recolored?: boolean): void;

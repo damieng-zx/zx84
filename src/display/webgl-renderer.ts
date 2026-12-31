@@ -160,6 +160,7 @@ export class WebGLRenderer implements IScreenRenderer {
   private readonly passScalers = new Map<number, PassScaler | null>();
 
   private frameCount = 0;
+  get submissionId(): number { return this.frameCount; }
 
   /** Dithering uses a new pattern each frame. Keep this decision shared
    * with the final pass so an apparently static look cannot freeze it. */
