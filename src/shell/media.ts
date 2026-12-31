@@ -199,6 +199,10 @@ export interface LoadOptions {
   /** Take the user's cartridge out for a disk that can only boot without it. For
    *  the library, where picking a disk is asking to run it. */
   swapCartridge?: boolean;
+  /** Start the disk whatever the machine makes of it, with the default cartridge
+   *  and no other, and type this once that is up. For a library that knows what
+   *  the disk needs. */
+  typed?: string;
   /** The file was already re-dispatched once after its drive was set to the
    *  model it needs (MountResult.needsDriveModel); not to be tried again. */
   driveFitted?: boolean;
@@ -282,15 +286,17 @@ async function reflectMount(
     u.setName(filename);
     showSide(m, u);
     const hint = m.descriptor.ui.builtinDriveHints?.[unit];
-    const swaps = options.swapCartridge === true && result.bootsWithDefaultCartridge === true;
-    const boots = unit === 0 && options.autoBoot && (result.bootOnOpen || swaps) && m.armBootTrap !== undefined;
+    const told = options.typed !== undefined;
+    const swaps = options.swapCartridge === true
+      && (told ? m.services.roms.cartridge?.name !== '' : result.bootsWithDefaultCartridge === true);
+    const boots = unit === 0 && options.autoBoot && (result.bootOnOpen || swaps || told) && m.armBootTrap !== undefined;
     if (boots && swaps) ejectCartridge();
     // A default cartridge still on its way is what the disk boots from.
     const canBoot = boots && (!m.services.roms.bootCartridge || await applyBootCartridge());
     if (machine !== m) return;
     if (canBoot) {
       // Reset clears the last-file entry, so boot before persisting this disk.
-      autoBootLoad('disk');
+      autoBootLoad('disk', options.typed);
       message = `Booting ${filename}…`;
     } else if (hint) {
       message = hint;
@@ -967,16 +973,15 @@ async function fitBootCartridge(m: Machine): Promise<boolean> {
 
   // Otherwise hidden-mount the machine's default firmware cartridge.
   const request = m.services.roms.bootCartridge;
-  const source = request?.source
-    ?? entryForModel(m.model).bootCartridgeSource?.(m.model, m.descriptor.locale, selectedFirmware(m.model));
-  if (!source) return false;
+  const source = entryForModel(m.model).bootCartridgeSource?.(m.model, m.descriptor.locale, selectedFirmware(m.model));
+  if (!request && !source) return false;
   const data = request
-    ? await romManager.fetchBootCartridge(source, request.unpack, () => setStatus(`Fetching ${request.label}…`))
-    : await romManager.fetchBootCartridge(source);
+    ? await romManager.fetchBootCartridge(request.sources, request.unpack, () => setStatus(`Fetching ${request.label}…`))
+    : await romManager.fetchBootCartridge([source!]);
   if (machine !== m) return false;
   if (slot.name !== '') return true;
-  // The user may have turned it off meanwhile.
-  if (request && !m.services.roms.bootCartridge) return false;
+  // The user may have picked another meanwhile, or none.
+  if (request && m.services.roms.bootCartridge?.label !== request.label) return fitBootCartridge(m);
   if (!data) {
     if (request) setStatus(`${request.label} could not be downloaded`);
     return false;
@@ -986,14 +991,16 @@ async function fitBootCartridge(m: Machine): Promise<boolean> {
   return true;
 }
 
-/** Toggle the TI-99/4A's "Extended BASIC" hardware option and apply it at once:
- *  the cartridge goes into an empty port, or comes out again. */
-export function setTi99ExtendedBasicEnabled(on: boolean): void {
-  if (settings.setFlagSetting('ti99-extended-basic', on)) applyDisplaySettings();
-  if (on) { void applyBootCartridge(); return; }
-  const slot = machine?.services.roms.cartridge;
-  if (slot?.defaultName) slot.eject();
+/** Pick the cartridge the TI-99/4A has in its port while the user has none in it
+ *  ('none' for an empty one), and change them over at once. */
+export function setTi99Cartridge(id: string): void {
+  settings.setTextSetting('ti99-cartridge', id);
+  applyDisplaySettings();
+  const roms = machine?.kind === 'ti99' ? machine.services.roms : null;
+  const inside = roms?.cartridge?.defaultName;
+  if (inside && inside !== roms?.bootCartridge?.label) roms!.cartridge!.eject();
   syncDefaultCartridge();
+  void applyBootCartridge();
 }
 
 /** Toggle the "Xtal DOS" hardware option and apply it immediately. */

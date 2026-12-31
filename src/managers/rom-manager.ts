@@ -251,23 +251,24 @@ export class ROMManager {
     }
   }
 
-  /** In-memory cache of hidden default boot cartridges, keyed by source. */
+  /** In-memory cache of hidden default boot cartridges, keyed by first source. */
   private bootCartridges = new Map<string, Uint8Array>();
 
   /**
-   * Fetch a machine's hidden default boot cartridge from `source` (a ROM-host
-   * name or fully-qualified URL, resolved via resolveRomSource), trying the
-   * in-memory then IndexedDB cache first. Machine-agnostic: the source string
-   * is supplied by the machine entry's `bootCartridgeSource` hook, so no
+   * Fetch a machine's hidden default boot cartridge from `sources` (ROM-host
+   * names or fully-qualified URLs, resolved via resolveRomSource, one for each
+   * part it comes in), trying the in-memory then IndexedDB cache first.
+   * Machine-agnostic: the machine or its entry supplies the sources, so no
    * per-machine specifics leak into this layer. Returns null if unobtainable.
-   * What is kept is what `unpack` makes of the file, so a page sent in its place
+   * What is kept is what `unpack` makes of the parts, so a page sent in place of one
    * is not. `onFetch` is called when it has to come from the network.
    */
   async fetchBootCartridge(
-    source: string,
-    unpack?: (data: Uint8Array) => Promise<Uint8Array>,
+    sources: readonly string[],
+    unpack?: (parts: readonly Uint8Array[]) => Promise<Uint8Array>,
     onFetch?: () => void,
   ): Promise<Uint8Array | null> {
+    const [source] = sources;
     const mem = this.bootCartridges.get(source);
     if (mem) return mem;
     const key = `boot-cart-${source.split('/').pop()}`;
@@ -277,10 +278,12 @@ export class ROMManager {
     } catch { /* fall through to network */ }
     try {
       onFetch?.();
-      const resp = await fetch(resolveRomSource(source));
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const raw = new Uint8Array(await resp.arrayBuffer());
-      const data = unpack ? await unpack(raw) : raw;
+      const parts = await Promise.all(sources.map(async (part) => {
+        const resp = await fetch(resolveRomSource(part));
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        return new Uint8Array(await resp.arrayBuffer());
+      }));
+      const data = unpack ? await unpack(parts) : parts[0];
       this.bootCartridges.set(source, data);
       try { await dbSave(key, data); } catch { /* non-fatal */ }
       return data;

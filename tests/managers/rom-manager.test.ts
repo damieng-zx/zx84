@@ -761,3 +761,22 @@ describe('ROMManager zipped ROM sources', () => {
     expect(Array.from(got!.data)).toEqual([0xAA, 0xBB]);
   });
 });
+
+describe('a default cartridge that comes in parts', () => {
+  const A = 'https://example.org/a.zip', B = 'https://example.org/b.zip';
+  const join = async (parts: readonly Uint8Array[]) => new Uint8Array(parts.flatMap(p => [...p]));
+
+  it('is put together in order, whichever arrives first, and kept', async () => {
+    const { calls } = installFetch({ [A]: { body: new Uint8Array([1]), delayMs: 5 }, [B]: { body: new Uint8Array([2]) } });
+    expect(await new ROMManager().fetchBootCartridge([A, B], join)).toEqual(new Uint8Array([1, 2]));
+    // A manager of the next session finds it.
+    expect(await new ROMManager().fetchBootCartridge([A, B], join)).toEqual(new Uint8Array([1, 2]));
+    expect(calls).toEqual([A, B]);
+  });
+
+  it('is not kept with a part missing', async () => {
+    installFetch({ [A]: { body: new Uint8Array([1]) }, [B]: { status: 404 } });
+    expect(await new ROMManager().fetchBootCartridge([A, B], join)).toBeNull();
+    expect(idb.size).toBe(0);
+  });
+});

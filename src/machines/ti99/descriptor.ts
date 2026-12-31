@@ -40,7 +40,7 @@ const TI99_UI: MachineUiCapabilities = {
   mouseTypes: [],
   cartridge: true,
   // Keeps the cartridge over a reload. Extended BASIC is the default one
-  // (`RomService.bootCartridge`), which the user can turn off.
+  // (`RomService.bootCartridge`); the user can pick another, or none.
   bootCartridge: true,
   peripherals: [
     {

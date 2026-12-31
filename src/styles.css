@@ -2522,6 +2522,49 @@ input[type="range"]::-moz-range-thumb {
   font-size: 0.65rem;
 }
 
+/* A title's pictures side by side, seen one at a time. Two classes beat .pane button. */
+.library-shot.library-slides,
+.library-shot.library-slides:hover {
+  display: block;
+  padding: 0;
+  border-radius: 0;
+  background: #000;
+  overflow: hidden;
+  aspect-ratio: auto;
+  height: 194px;   /* a 256×192 screen and this frame's own border */
+}
+/* Pixel for pixel and centred, so that what does not fit is the screen's border. */
+.library-slides .library-shot-canvas { object-fit: none; }
+.library-shot.library-slides:disabled { cursor: default; opacity: 1; }
+.library-slides-strip {
+  display: flex;
+  height: 100%;
+  transition: transform 0.4s ease-in-out;
+}
+.library-slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+}
+.library-slides-dots {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: flex;
+  gap: 4px;
+}
+.library-slides-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #777;
+  box-shadow: 0 0 0 1px #000;
+}
+.library-slides-dots span.current { background: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .library-slides-strip { transition: none; }
+}
+
 .library-detail-pub {
   display: flex;
   align-items: baseline;

@@ -1,7 +1,7 @@
 /**
- * A default cartridge the user can turn off (`RomService.bootCartridge`, the
- * TI-99/4A's Extended BASIC): when the shell fetches it and fits it, and that a disk
- * loaded to run waits for it.
+ * A default cartridge the user picks (`RomService.bootCartridge`, the TI-99/4A's
+ * Extended BASIC and others): when the shell fetches it and fits it, and that a
+ * disk loaded to run waits for it.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,10 @@ const kept = vi.hoisted(() => ({ cartridge: null as { data: Uint8Array; name: st
 
 vi.mock('@/shell/lifecycle.ts', () => ({
   unpause: () => {}, switchModel: async () => {},
-  autoBootLoad: (how: string) => { calls.push(`boot ${how}`); },
+  autoBootLoad: (how: string, typed?: string) => { calls.push(`boot ${how}${typed ? ` typing ${typed}` : ''}`); },
+}));
+vi.mock('@/shell/settings.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shell/settings.ts')>()), applyDisplaySettings: () => {},
 }));
 vi.mock('@/store/persistence.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/store/persistence.ts')>()),
@@ -19,31 +22,32 @@ vi.mock('@/store/persistence.ts', async (importOriginal) => ({
   restoreCartridge: async () => kept.cartridge, clearCartridge: () => { kept.cartridge = null; },
 }));
 
-import { romManager, setMachine, setRomData } from '@/shell/context.ts';
-import { applyBootCartridge, ejectCartridge, loadFile } from '@/shell/media.ts';
+import { machine, romManager, setMachine, setRomData } from '@/shell/context.ts';
+import { applyBootCartridge, ejectCartridge, loadFile, setTi99Cartridge } from '@/shell/media.ts';
 import { cartridgeName, defaultCartridgeName, setCartridgeName, setCurrentModel, statusText } from '@/state/machine-state.ts';
 import { ti99Descriptor } from '@/machines/ti99/descriptor.ts';
 import type { Machine } from '@/machines/machine.ts';
 
-const REQUEST = { label: 'Extended BASIC', source: 'x', unpack: async (d: Uint8Array) => d };
+const request = (label: string) => ({ label, sources: [label], unpack: async (d: readonly Uint8Array[]) => d[0] });
 let wanted = true;
+let label = 'Extended BASIC';
 let arrive: (data: Uint8Array | null) => void;
 const DATA = new Uint8Array([7]);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** A machine whose disk boots at once, or only without the cartridge named. */
 function fit(name = ''): void {
-  let inside = name, isDefault = false;
+  let inside = name, isDefault = '';
   const cartridge = {
     get name() { return inside; },
-    get defaultName() { return isDefault ? 'Extended BASIC' : ''; },
-    insert: (_d: Uint8Array, as: string) => { inside = as; isDefault = as === ''; calls.push(`insert "${as}"`); },
-    eject: () => { inside = ''; isDefault = false; calls.push('eject'); },
+    get defaultName() { return isDefault; },
+    insert: (_d: Uint8Array, as: string) => { inside = as; isDefault = as === '' ? label : ''; calls.push(`insert "${as}"`); },
+    eject: () => { inside = ''; isDefault = ''; calls.push('eject'); },
   };
   setMachine({
     kind: 'ti99', model: 'ti99-4a', descriptor: ti99Descriptor('ti99-4a'), start: () => {}, armBootTrap: () => {},
     services: {
-      roms: { cartridge, get bootCartridge() { return wanted ? REQUEST : null; } },
+      roms: { cartridge, get bootCartridge() { return wanted ? request(label) : null; } },
       disks: { drives: [], image: () => null },
       media: { accepts: () => [], mount: async () => ({ ok: true, target: 'a', message: 'loaded', ...(name ? { bootsWithDefaultCartridge: true } : { bootOnOpen: true }) }) },
     },
@@ -55,6 +59,7 @@ beforeEach(() => {
   calls.length = 0;
   kept.cartridge = null;
   wanted = true;
+  label = 'Extended BASIC';
   setCurrentModel('ti99-4a');
   setRomData(new Uint8Array([1]));
   vi.spyOn(romManager, 'fetchBootCartridge').mockReset().mockImplementation(() => new Promise((resolve) => { arrive = resolve; }));
@@ -79,6 +84,31 @@ describe('the default cartridge', () => {
     arrive(DATA);
     expect([await done, await applyBootCartridge(), calls]).toEqual([false, false, []]);
     expect(romManager.fetchBootCartridge).toHaveBeenCalledTimes(1);
+  });
+
+  it('is the one picked last, also while another is on its way', async () => {
+    const done = applyBootCartridge();
+    await settle();
+    label = 'PLATO';
+    setTi99Cartridge('plato');
+    arrive(DATA);
+    await settle();
+    expect(calls).toEqual([]);
+    arrive(DATA);
+    expect([await done, calls, defaultCartridgeName()]).toEqual([true, ['insert ""'], 'PLATO']);
+  });
+
+  it('changes over at once when another is picked, and stays when it is the same', async () => {
+    const pick = async (id: string) => { setTi99Cartridge(id); await settle(); arrive(DATA); await settle(); };
+    await pick('extended-basic');
+    await pick('extended-basic');
+    expect(calls).toEqual(['insert ""']);
+    label = 'PLATO';
+    await pick('plato');
+    expect([calls, defaultCartridgeName()]).toEqual([['insert ""', 'eject', 'insert ""'], 'PLATO']);
+    wanted = false;
+    await pick('none');
+    expect([calls.slice(3), defaultCartridgeName()]).toEqual([['eject'], '']);
   });
 
   it('gives way to the user\'s own, kept from before', async () => {
@@ -131,6 +161,16 @@ describe('a disk loaded to run', () => {
     await done;
     expect([calls, kept.cartridge, cartridgeName(), defaultCartridgeName()])
       .toEqual([['eject', 'insert ""', 'boot disk'], null, '', 'Extended BASIC']);
+  });
+  it('from the library, is started with what it is to be told, though it would not start by itself', async () => {
+    fit('Parsec');
+    const { media } = machine!.services;
+    media.mount = async () => ({ ok: true, target: 'a', message: 'loaded' });
+    const done = loadFile(DATA, 'game.dsk', undefined, { autoBoot: true, swapCartridge: true, typed: '5DSK1.A' });
+    await settle();
+    arrive(DATA);
+    await done;
+    expect(calls).toEqual(['eject', 'insert ""', 'boot disk typing 5DSK1.A']);
   });
   it('from anywhere else, leaves the user\'s cartridge in', async () => {
     fit('Parsec');

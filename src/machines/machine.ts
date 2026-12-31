@@ -279,9 +279,10 @@ export interface Machine {
   /** Arm the software library's one-click auto-boot trap: fire the loader once
    *  the freshly-reset ROM reaches its menu/editor key-wait loop. The machine
    *  owns the trap address(es) for its own ROM family — or, for 'disk', its own
-   *  equivalent of holding the boot key down. Machines without a ROM-loader
-   *  auto-boot omit this (the shell keys off its presence). */
-  armBootTrap?(kind: 'menu' | 'rom48k' | 'disk' | 'trdos' | 'plusd'): void;
+   *  equivalent of holding the boot key down. `typed` is what to type once it
+   *  is up, for a disk that needs telling what to run. Machines without a
+   *  ROM-loader auto-boot omit this (the shell keys off its presence). */
+  armBootTrap?(kind: 'menu' | 'rom48k' | 'disk' | 'trdos' | 'plusd', typed?: string): void;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1210,11 +1211,11 @@ export interface SidewaysRomSlot {
 export interface BootCartridgeRequest {
   /** What it is called, for status messages. */
   readonly label: string;
-  /** ROM-host name or URL. */
-  readonly source: string;
-  /** Turn what was fetched into the bytes `CartridgeSlot.insert` takes. Throws
-   *  when it is not the cartridge, so that nothing else is ever kept. */
-  unpack(data: Uint8Array): Promise<Uint8Array>;
+  /** ROM-host names or URLs, one for each part it comes in. */
+  readonly sources: readonly string[];
+  /** Turn the parts fetched into the bytes `CartridgeSlot.insert` takes. Throws
+   *  when they are not the cartridge, so that nothing else is ever kept. */
+  unpack(parts: readonly Uint8Array[]): Promise<Uint8Array>;
 }
 
 export interface CartridgeSlot {

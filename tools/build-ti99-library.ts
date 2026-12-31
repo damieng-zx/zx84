@@ -11,10 +11,15 @@
  * The titles are in TOSEC's set on archive.org, a zip that holds a zip for each
  * chip or disk. It is read once here for the sizes and checksums, and the
  * browser asks archive.org for the inner zips one at a time.
+ *
+ * Which titles have pictures comes from `title-shots/ti99.json`, the record
+ * `title-shots.ts` keeps, and so does how each disk is started: its cartridge and
+ * what to type. Put new pictures in R2 before the list that names them.
  */
+import record from './title-shots/ti99.json' with { type: 'json' };
 import { unzip } from '../src/media/zip.ts';
-import type { LibrarySources } from '../src/library/library-source.ts';
-import { buildTi99Library, TI99_IMAGE_EXTENSIONS, type DownloadedFile } from '../src/library/ti99-library.ts';
+import type { LibraryShot, LibrarySources } from '../src/library/library-source.ts';
+import { buildTi99Library, diskStart, TI99_IMAGE_EXTENSIONS, type DownloadedFile } from '../src/library/ti99-library.ts';
 import { checkLinks, download, readCatalogue, writeLibrary } from './library-tools.ts';
 
 const NAME = 'Texas_Instruments_TI-99_4a_TOSEC_2012_04_23';
@@ -27,6 +32,13 @@ const SOURCES: LibrarySources = {
   disk: { name: 'TOSEC TI-99/4A disks (2012-04-23) on archive.org', url: folder('Various') },
 };
 
+const RECORDS = Object.entries(record as Record<string, Partial<Record<LibraryShot, { steps: string; file: number }>>>);
+const SHOTS = new Map(RECORDS.map(([id, shots]) => [id, (['loading', 'running'] as const).filter(shot => shots[shot])]));
+const STARTS = new Map(RECORDS.flatMap(([id, { loading, running }]) => {
+  const shot = running ?? loading;
+  return shot ? [[id, diskStart(shot.steps, shot.file)] as const] : [];
+}));
+
 async function main(): Promise<void> {
   const records = readCatalogue('ti99');
   const downloads = new Map<string, readonly DownloadedFile[]>();
@@ -34,11 +46,11 @@ async function main(): Promise<void> {
     downloads.set(`${SET}/${encodeURIComponent(entry.name)}`, await unzip(entry.data, TI99_IMAGE_EXTENSIONS));
   }
 
-  const { titles, skipped } = buildTi99Library(records, SOURCES, downloads);
+  const { titles, skipped } = buildTi99Library(records, SOURCES, downloads, SHOTS, STARTS);
   writeLibrary('ti99', { sources: SOURCES, titles });
   const files = titles.flatMap(title => title.files);
   const count = (media: string): number => files.filter(file => file.media === media).length;
-  console.log(`TI-99/4A: ${records.length} titles in the catalogue → ${titles.length} with a file: ${count('cartridge')} cartridges and ${count('disk')} disks, ${files.filter(file => file.tested).length} of them seen running`);
+  console.log(`TI-99/4A: ${records.length} titles in the catalogue → ${titles.length} with a file: ${count('cartridge')} cartridges and ${count('disk')} disks, ${files.filter(file => file.tested).length} of them seen running, ${titles.filter(title => title.shots).length} titles with pictures`);
   for (const s of skipped) console.log(`  left out ${s.id}: ${s.reason}`);
   if (skipped.length) process.exitCode = 1;
 
