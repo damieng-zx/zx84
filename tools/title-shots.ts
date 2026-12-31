@@ -110,7 +110,7 @@ async function insertCartridge(m: Ti99Machine, file: Ti99File): Promise<void> {
 
 /** A console with this in it, and for a disk the cartridge named, or Extended BASIC. */
 async function machineWith(file: Ti99File, cartridge: string, disk: string): Promise<Ti99Machine> {
-  const m = ti99Entry.create('ti99-4a', null, 'us') as Ti99Machine;
+  const m = (await ti99Entry.load())('ti99-4a', null, 'us') as Ti99Machine;
   const firmware = new Uint8Array(0x8000);
   firmware.set(read(resolve(ROMS, 'libre99-console-rom.bin')));
   firmware.set(read(resolve(ROMS, 'libre99-console-grom.bin')), 0x2000);
