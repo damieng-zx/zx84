@@ -823,9 +823,10 @@ export abstract class BaseMachine {
       }
 
       if (this.onFrame) this.onFrame();
-    } else if (this.display) {
-      // Paused: keep uploading so the display stays alive.
+    } else if (this.display && (this.needsDisplay || this.display.needsRefresh !== false)) {
+      // Paused: a step, a settings change or an animated screen can still need a draw.
       this.uploadPicture(this.display);
+      this.needsDisplay = false;
     }
 
     this.rafId = requestAnimationFrame(this.frameLoop);

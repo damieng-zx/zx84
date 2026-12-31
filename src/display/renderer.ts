@@ -8,6 +8,8 @@ import type { Recolor } from '@/display/recolor.ts';
 export interface IScreenRenderer {
   canvas: HTMLCanvasElement;
   scale: number;
+  /** A paused machine need only present again for changed settings or animation. */
+  readonly needsRefresh?: boolean;
   /** Show a frame. `recolored` says it has been through the `setRecolor`
    *  palette already (a frame blend, which must be mixed after it). */
   updateTexture(pixels: Uint8Array, recolored?: boolean): void;

@@ -186,6 +186,44 @@ describe('CanvasRenderer updateTexture', () => {
   });
 });
 
+describe('CanvasRenderer frame reuse', () => {
+  it('skips identical pictures, including unaligned slices, but detects the last pixel changing', () => {
+    const main = new StubCtx2D();
+    const r = new CanvasRenderer(new StubCanvas(main) as unknown as HTMLCanvasElement, 3, 2);
+    const pixels = new Uint8Array(25).subarray(1);
+    r.updateTexture(new Uint8Array(24));
+    r.updateTexture(pixels);
+    expect(main.draws).toHaveLength(1);
+    pixels[23] = 255;
+    r.updateTexture(pixels);
+    r.updateTexture(pixels.slice());
+    expect(main.draws).toHaveLength(2);
+    r.setScale(3);
+    expect(r.needsRefresh).toBe(true);
+    r.updateTexture(pixels);
+    expect(main.draws).toHaveLength(3);
+    expect(r.needsRefresh).toBe(false);
+  });
+
+  it('restores the original colours when a paused screen loses its tint', () => {
+    const off = new StubCtx2D();
+    dom.restore();
+    dom = installDom(1, () => new StubCanvas(off));
+    const r = new CanvasRenderer(new StubCanvas() as unknown as HTMLCanvasElement, 1, 1);
+    const white = new Uint8Array([255, 255, 255, 255]);
+    r.updateTexture(white);
+    r.setLook({ ...RAW_LOOK, phosphor: [0, 1, 0] });
+    expect(r.needsRefresh).toBe(true);
+    r.updateTexture(white);
+    r.updateTexture(white);
+    expect(off.puts).toHaveLength(2);
+    expect(Array.from(off.puts[1].data.data)).toEqual([0, 255, 0, 255]);
+    r.setLook(RAW_LOOK);
+    r.updateTexture(white);
+    expect(Array.from(off.puts[2].data.data)).toEqual([255, 255, 255, 255]);
+  });
+});
+
 describe('CanvasRenderer phosphor', () => {
   function drawn(tint: readonly [number, number, number] | null, px: number[]): number[] {
     const off = new StubCtx2D();
