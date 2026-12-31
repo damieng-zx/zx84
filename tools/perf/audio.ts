@@ -1,12 +1,16 @@
 /** ROM-free audio timings and an exact stereo comparison. See README.md. */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { AY3891x } from '@/cores/ay-3-8910.ts';
+import { Sn76489 } from '@/cores/sn76489.ts';
 import { Spectrum } from '@/machines/spectrum/spectrum.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { Audio } from '@/audio.ts';
 
 const { values } = parseArgs({ options: {
+  reference: { type: 'string' },
   save: { type: 'string' }, capture: { type: 'string' }, compare: { type: 'string' },
 } });
 
@@ -102,15 +106,63 @@ bench('mixer', 350, () => {
 });
 
 let checksum = 0;
+// Interleave matching reference and candidate jobs to control for host load.
+const ref = values.reference;
+const oldAy: typeof AY3891x | undefined = ref
+  ? (await import(pathToFileURL(resolve(ref, 'ay-3-8910.ts')).href)).AY3891x : undefined;
+const oldSn: typeof Sn76489 | undefined = ref
+  ? (await import(pathToFileURL(resolve(ref, 'sn76489.ts')).href)).Sn76489 : undefined;
 for (const volume of [0, 14]) {
-  const ay = new AY3891x(1773400, 48000);
-  ay.antialias = 'bandlimited';
-  ay.writeRegister(0, 37);
-  ay.writeRegister(6, 13);
-  ay.writeRegister(8, volume);
-  bench(volume ? 'ay-tone' : 'ay-silent', 160, () => {
-    for (let i = 0; i < 960; i++) checksum += ay.generateSampleStereo().left;
-  });
+  const label = volume ? 'tone' : 'silent';
+  for (const Chip of [oldAy, AY3891x]) {
+    if (!Chip) continue;
+    const ay = new Chip(1773400, 48000);
+    ay.antialias = 'bandlimited';
+    ay.writeRegister(0, 37);
+    ay.writeRegister(6, 13);
+    ay.writeRegister(8, volume);
+    bench((Chip === oldAy ? 'ref-' : '') + 'ay-' + label, 160, () => {
+      for (let i = 0; i < 960; i++) checksum += ay.generateSampleStereo().left;
+    });
+  }
+  for (const Chip of [oldSn, Sn76489]) {
+    if (!Chip) continue;
+    const sn = new Chip(4000000, 48000);
+    sn.antialias = 'bandlimited';
+    sn.write(0x85);
+    sn.write(0x02);
+    sn.write(volume ? 0x91 : 0x9f);
+    bench((Chip === oldSn ? 'ref-' : '') + 'sn-' + label, 160, () => {
+      for (let i = 0; i < 960; i++) checksum += sn.generateSampleStereo().left;
+    });
+  }
+}
+
+// Also compare each PSG around volume changes, including the first clock
+// after unmuting. 8 kHz chip clocks exercise output samples with no tick.
+for (const rate of [44100, 48000, 96000]) {
+  for (const mode of ['MONO', 'ABC'] as const) {
+    const ay = new AY3891x(rate === 96000 ? 64000 : 1773400, rate, mode);
+    const sn = new Sn76489(rate === 96000 ? 128000 : 4000000, rate);
+    sn.setStereoMode(mode);
+    sn.antialias = ay.antialias = 'bandlimited';
+    ay.writeRegister(0, 37);
+    ay.writeRegister(6, 9);
+    ay.writeRegister(11, 7);
+    ay.writeRegister(13, 10);
+    for (const byte of [0x85, 0x02, 0xc7, 0x01, 0xe7]) sn.write(byte);
+    for (let i = 0; i < 2048; i++) {
+      if (i === 13 || i === 237 || i === 1489) {
+        const quiet = i === 237;
+        ay.writeRegister(8, quiet ? 0 : 16);
+        ay.writeRegister(10, quiet ? 0 : 13);
+        sn.write(quiet ? 0x9f : 0x92);
+        sn.write(quiet ? 0xff : 0xf4);
+      }
+      const a = ay.generateSampleStereo(), b = sn.generateSampleStereo();
+      captured.push(a.left, a.right, b.left, b.right);
+    }
+  }
 }
 
 const bytes = Buffer.from(Float32Array.from(captured).buffer);
@@ -118,7 +170,7 @@ if (values.compare && !bytes.equals(readFileSync(values.compare))) throw Error('
 if (values.capture) writeFileSync(values.capture, bytes, { flag: 'wx' });
 console.log(bytes.length / 8, 'stereo samples', values.compare ? 'matched' : 'captured');
 for (let batch = -3; batch < 9; batch++) {
-  for (const { frames, run, times } of jobs) {
+  for (const { frames, run, times } of batch % 2 ? [...jobs].reverse() : jobs) {
     const start = performance.now();
     for (let f = 0; f < frames; f++) run();
     if (batch >= 0) times.push(+((performance.now() - start) * 1000 / frames).toFixed(3));

@@ -308,3 +308,33 @@ may run concurrently, so the benchmark measures producer cost only.
 The first reference run was unusually slow across every case, including
 the two independent AY controls. The comparison uses a fresh baseline
 taken before changing the writer. Both AY controls then agreed within 1%.
+
+### Silent sound chips
+
+The final harness extends the machine capture with 24,576 more stereo
+sample pairs from the AY and SN76489. It covers mono and stereo placement,
+44.1, 48 and 96 kHz, a slow test clock, volume changes, envelope, noise and
+filter tails. All 93,625 pairs matched byte for byte.
+
+To time the old and new chip implementations in one process, copy the trusted
+parent revision's `src/cores/ay-3-8910.ts` and `src/cores/sn76489.ts` into
+`tools/out/psg-ref` before editing. These two files use the project's shared
+helpers, which were unchanged. Use the same harness for the capture and
+comparison, adding `--reference tools/out/psg-ref` to the comparison command.
+
+Load varied between processes, so the chip timings alternate the order of
+parent and candidate batches. Each cell below is the median of 27 batches
+across three runs. The tone cases enable one channel. The SN76489 tone
+results varied across runs, so treat that smaller difference cautiously.
+
+| Bandlimited output | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| AY silent | 130.766 | 42.520 | 67.5% |
+| SN76489 silent | 109.854 | 39.438 | 64.1% |
+| AY tone | 135.989 | 114.783 | 15.6% |
+| SN76489 tone | 116.781 | 110.750 | 5.2% |
+
+The fast path requires fixed zero volume on every channel, with separate
+channel capture off. The generators keep clocking. The first clock can
+still cause a transition to silence, and the output filters keep running
+on every sample. Muting the master volume alone does not stop emulation.

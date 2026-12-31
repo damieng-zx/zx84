@@ -503,6 +503,33 @@ describe('AY-3-8910 — stereo panning modes', () => {
 });
 
 describe('AY-3-8910 — sample generation', () => {
+  it.each(['mono', 'stereo'])('keeps tone, noise and envelope phase during silent %s output', path => {
+    const ay = new AY3891x(1920000, 48000); // five divider ticks per sample
+    ay.antialias = 'bandlimited';
+    ay.writeRegister(0, 7);
+    ay.writeRegister(6, 5);
+    ay.writeRegister(11, 4);
+    ay.writeRegister(13, 12); // rising saw
+    for (let i = 0; i < 11; i++) {
+      if (path === 'mono') ay.generateSample();
+      else ay.generateSampleStereo();
+    }
+    // 55 ticks: seven tone toggles, 27 noise clocks and 13 envelope steps.
+    expect([ay.toneOutput[0], ay.toneCounter[0]]).toEqual([1, 6]);
+    expect([ay.noisePrescale, ay.noiseCounter]).toEqual([1, 2]);
+    expect([ay.envVolume, ay.envCounter]).toEqual([13, 3]);
+  });
+
+  it('keeps a selected envelope active when the low volume bits are zero', () => {
+    const ay = makeAy();
+    ay.antialias = 'bandlimited';
+    ay.writeRegister(7, 0x3f); // open both gates
+    ay.writeRegister(11, 255);
+    ay.writeRegister(13, 0);   // start at full volume
+    ay.writeRegister(8, 16);
+    expect(ay.generateSampleStereo().left).toBe(0.5);
+  });
+
   it('generateSample consumes the expected number of chip cycles per sample', () => {
     const ay = makeAy();
     // disable everything to keep clock cheap; we just measure cycleFrac flow

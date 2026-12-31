@@ -175,6 +175,7 @@ export class Sn76489 {
   /** Signed output of tone channel `channel` (±its volume). */
   private toneLevel(channel: number): number {
     const level = SN76489_VOLUME_TABLE[this.attenuation[channel]];
+    if (level === 0) return 0;
     // 'mute' anti-alias: a tone at or above Nyquist for the current sample
     // rate (see muteThresholdPeriod) is ultrasonic and inaudible on real
     // hardware. Force the tone gate high so the channel contributes a
@@ -255,6 +256,13 @@ export class Sn76489 {
     return this.toneIsConstant(channel) ? 0 : this.clockHz / (32 * this.effectiveTonePeriod(channel));
   }
 
+  // At maximum attenuation the dividers and noise register keep running,
+  // but only the first tick can change the input to the output filter.
+  private get silent(): boolean {
+    const a = this.attenuation;
+    return a[0] === 15 && a[1] === 15 && a[2] === 15 && a[3] === 15 && !this.channels.on;
+  }
+
   /** Advance the chip by one host audio sample and return mono output. */
   generateSample(): number {
     // The SN76489AN divides its input clock by 16 before the programmable
@@ -266,6 +274,12 @@ export class Sn76489 {
     this.cycleFraction -= ticks;
 
     if (this.antialias === 'bandlimited') {
+      if (ticks > 0 && this.silent) {
+        this.advanceTicks(ticks);
+        const age = (ticks - 1 + this.cycleFraction) / ticksPerSample;
+        this.out.stepMonoTo(0, age);
+        return this.out.finishMono();
+      }
       for (let left = ticks - 1; left >= 0; left--) {
         this.advanceTicks(1);
         const age = (left + this.cycleFraction) / ticksPerSample;
@@ -316,6 +330,12 @@ export class Sn76489 {
 
     const mix = this._rawStereo;
     if (this.antialias === 'bandlimited') {
+      if (ticks > 0 && this.silent) {
+        this.advanceTicks(ticks);
+        const age = (ticks - 1 + this.cycleFraction) / ticksPerSample;
+        this.out.stepStereoTo(0, 0, age);
+        return this.out.finishStereo();
+      }
       for (let left = ticks - 1; left >= 0; left--) {
         this.advanceTicks(1);
         this.rawStereo(mix);
