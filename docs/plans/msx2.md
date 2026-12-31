@@ -60,8 +60,6 @@ F7. All of them can stay unconnected: the harness returned FF and booted.
 
 ### ROMs
 
-From `N:/collections/retro/MSX/roms`:
-
 | File | Size | SHA-1 | Hosted as (`roms/msx/`) |
 | --- | --- | --- | --- |
 | `MSX2.rom` | 32K | 6103b39f… | `nms-8245_basic-bios2.rom` |

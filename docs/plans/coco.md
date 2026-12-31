@@ -428,8 +428,7 @@ the expected values from it, not from the code.
 - Registered in `registry.ts`, `src/models.ts`, `src/ui/machine-ui.ts`, and the
   model menu, next to the TRS-80 under Tandy.
 - ROMs on R2 under `roms/coco/`: `bas12.rom`, `bas13.rom`, `extbas11.rom`,
-  `disk11.rom`. The user's copies are in `N:/collections/retro/Tandy/ROMs/coco2`
-  and `coco2b`.
+  `disk11.rom`.
 - Visible: `EXTENDED COLOR BASIC 1.1` / `COPYRIGHT (C) 1982 BY TANDY` / `OK` on the
   green screen. Typing works and OCR reads the screen.
 - Tests:
@@ -665,9 +664,8 @@ Left over from phase 4:
   `.wav` load at the signal's speed (turbo helps).
 
 The sweep (after the commit, 2026-12-19, uncommitted): `tools/coco-sweep.ts`
-over `N:/collections/retro/Tandy/Software` (TOSEC paks, cassettes, disks and
-disk magazines). The results are in the sheet's "Software sweep" section. It
-found two bugs:
+over TOSEC’s Tandy paks, cassettes, disks and disk magazines. The results
+are in the sheet's "Software sweep" section. It found two bugs:
 
 - **`.cas` blocks off byte alignment.** BLKIN finds `$3C` at any bit offset,
   and real tapes slip: Zaxxon is a bit out, and Pengon and Donkey Monkey drift,
@@ -733,7 +731,7 @@ clocks), the CoCo-compatible modes 512 (128 clocks) at two pixels each.
 1. ~~**The 6809 route.**~~ Settled: the Vectrex merged into `dev` with the core.
 2. **Scope of the first PR.** Phases 0–2 (a playable cassette CoCo 2) as one PR,
    then disks, then CoCo 3? Or CoCo 2 complete (phases 0–4) before any PR?
-3. ~~**Software.**~~ Settled: `N:/collections/retro/Tandy/Software` (TOSEC) has
+3. ~~**Software.**~~ Settled: the TOSEC Tandy collection has
    paks, cassettes, disks and disk magazines; swept on 2026-12-19.
 4. **MC6847T1 glyphs.** The T1's lowercase is not emulated: `vdgT1` is recorded
    but not read, so the 2B's text looks like the 2's. It needs a character ROM

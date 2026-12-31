@@ -18,7 +18,8 @@ mean less time per frame. Avoid timing thresholds in CI.
 
 Each case runs three warm-up batches and nine measured batches, interleaved.
 The summary shows median microseconds per frame. JSON retains all nine samples
-and the host details. The clock is monotonic and excludes setup and teardown.
+and the Node version. Reports omit hardware and operating system details.
+The clock is monotonic and excludes setup and teardown.
 
 - **zx48k** runs two synthetic Z80 instruction loops, one register-heavy and
   one accessing uncontended RAM. **ts2068** runs the register loop with EXROM
@@ -35,7 +36,7 @@ and the host details. The clock is monotonic and excludes setup and teardown.
 ## Initial reference
 
 [baseline.json](baseline.json) was recorded on dev revision `69ee66f5` with
-the benchmark added. Results are specific to the recorded host and synthetic
+the benchmark added. Results are specific to the test environment and synthetic
 workloads. They do not predict browser frame rate or game performance.
 
 | Case | Median µs/frame |
@@ -53,9 +54,8 @@ workloads. They do not predict browser frame rate or game performance.
 ## Individual changes
 
 Each comparison runs the indicated parent and candidate consecutively on
-the same logical CPU (Windows processor affinity mask 1024). The numbers
-below are median µs/frame. Compare within rows, since machine load and
-clock speed differ between runs.
+the same logical CPU. The numbers below are median µs/frame. Compare
+within rows, since machine load and clock speed differ between runs.
 
 | Change | Parent | Case | Before | After | Time saved |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -194,7 +194,7 @@ whole-system CPU savings. Compare presentation counts first.
 ### Frame reuse
 
 [Raw samples](render-results.json) come from three runs per build against
-`6f5cf193` on Windows with headless Chromium at about 60 Hz. The middle
+`6f5cf193` with headless Chromium at about 60 Hz. The middle
 pair ran in reverse order. Each column reports the median of three samples.
 
 | Scene | Uploads/s | Draws/s | Canvas writes/s | Task ms/s |

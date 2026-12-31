@@ -117,9 +117,8 @@ The feature people mean by "ULA 256". Everything else builds on it.
    - Read-back of an entry and of the mode byte.
    - A palette write in the middle of a display line splits that line's colour
      at the beam (the beam-path renderer, the same way the Nirvana tests do).
-7. **Verify** in the browser with *Uwol Quest for Money [ULAplus Support]* (in
-   `E:\retro\sinclair\spectrum\Games\[TZX]`) and BasinC's
-   `UlaPlusPaletteTest*.bas` (`E:\retro\sinclair\spectrum\Emulators\BasinC\examples\BasinC\Tests`).
+7. **Verify** in the browser with *Uwol Quest for Money [ULAplus Support]* and
+   BasinC’s `UlaPlusPaletteTest*.bas` examples.
 
 ### Phase 2: persistence and file formats — done
 

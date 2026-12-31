@@ -10,8 +10,8 @@
  * block the firmware went on to pulse-read the NEXT block into the same buffer
  * — on the 464 this surfaced as "Read error a" part-way through 1942.
  *
- * Needs the non-redistributable firmware ROMs (mcp/.cache/) and the local tape
- * library; skipped when either is absent.
+ * The tape test needs the firmware ROMs and 1942 (E).cdt in mcp/.cache/.
+ * Set ZX84_CPC_1942 to use a tape image stored elsewhere.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -23,7 +23,7 @@ import { parseTZX } from '@/media/tape/tzx.ts';
 import type { CpcModel } from '@/machines/cpc/models.ts';
 
 const CACHE = resolve(__dirname, '../../mcp/.cache');
-const TAPE = 'E:/retro/amstrad/cpc/tapes/1942 (E).cdt';
+const TAPE = process.env.ZX84_CPC_1942 ?? resolve(CACHE, '1942 (E).cdt');
 const FIRMWARE: Record<string, [string, string]> = {
   cpc464: ['os464.rom', 'basic1-0.rom'],
   cpc6128: ['os6128.rom', 'basic1-1.rom'],

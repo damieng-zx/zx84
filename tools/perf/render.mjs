@@ -105,7 +105,7 @@ try {
     }
   }
   console.table(results);
-  const report = { chromium: browser.version(), platform: process.platform, results };
+  const report = { chromium: browser.version(), results };
   if (values.save) writeFileSync(values.save, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
 } finally {
   await browser.close();

@@ -118,12 +118,11 @@ describe.skipIf(!haveRoms)('Acorn Electron with the real OS and BASIC', () => {
 // ── Plus 1 / Plus 3 with the real expansion ROMs ───────────────────────────
 // `electron-plus1.rom` (Expansion 1.00, 8K) and `electron-plus3.rom` (ADFS 1.00,
 // 16K) also live in mcp/.cache. The disc is any 640K ADFS L image: point
-// ZX84_ADL at one (the suite skips the disc test without it).
+// ZX84_ADL at one or put L3FS-ISW.adl in mcp/.cache/.
 
 const haveExpansions = haveRoms && ['electron-plus1.rom', 'electron-plus3.rom']
   .every(r => existsSync(resolve(CACHE, r)));
-const ADL = process.env.ZX84_ADL
-  ?? 'E:/retro/Acorn/BBC/Emulators/BeebEm/UserData/DiscIms/L3FS-ISW.adl';
+const ADL = process.env.ZX84_ADL ?? resolve(CACHE, 'L3FS-ISW.adl');
 const haveAdl = haveExpansions && existsSync(ADL);
 
 /** `len` bytes of an ADFS L image from logical sector `first` on. */

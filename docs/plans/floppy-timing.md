@@ -10,7 +10,7 @@ Decided: realistic timing is **off by default** and opt-in.
 ## Purpose: a benchmark you can trust for real-world disk times
 
 The main reason for this is to measure and improve real-world disk access in
-OpenCP/M +3 (`F:/src/zx/opencpm-plus3`). Its performance comparison
+OpenCP/M +3. Its performance comparison
 (`docs/comparison.md` in that repository) measures
 floppy reads and saves in Z80 T-states under zx84. With today's instant
 controller, those numbers count only the CPU time spent in BDOS and BIOS. The

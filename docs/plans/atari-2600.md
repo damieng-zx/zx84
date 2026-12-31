@@ -297,8 +297,7 @@ which is why the manual choice stays. SECAM's 8 colours can come later.
 
 ### 6.1 What people actually have
 
-I surveyed the unpacked images in `N:/collections/retro/Atari/2600`: 592
-different `.bin` files.
+I surveyed 592 distinct unpacked Atari 2600 `.bin` images.
 
 | Size | Images | Boards |
 | --- | --- | --- |

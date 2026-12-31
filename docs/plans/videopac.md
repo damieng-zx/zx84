@@ -228,7 +228,7 @@ Files have no header, so size and checksum decide.
 
 ## 7. Files
 
-### What is in `N:\collections\retro\Philips`
+### Philips Videopac+ images
 
 36 zips, all from TOSEC's Videopac+ set. I checked every image against the known dumps:
 
@@ -240,9 +240,9 @@ That is enough to build and test the G7400.
 
 ### The G7000 BIOS, found
 
-It was inside `VideopacEmulator.tap.zip`, a Videopac emulator for the Spectrum, in
-`N:\collections\retro\Sinclair\Spectrum\misc`. Its author had changed the first three
-bytes to `00 84 00`. Put back to `84 00 00`, all 1,024 bytes match `8016a315`. The same
+It was inside `VideopacEmulator.tap.zip`, a Videopac emulator for the Spectrum.
+Its author had changed the first three bytes to `00 84 00`. Put back to
+`84 00 00`, all 1,024 bytes match `8016a315`. The same
 tape holds 14 G7000 games. Its character shapes do not match the chip's checksum, so
 they were not used.
 

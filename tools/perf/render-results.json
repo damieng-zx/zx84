@@ -1,7 +1,5 @@
 {
   "base": "6f5cf193",
-  "platform": "win32",
-  "cpu": "AMD Ryzen 9 9900X3D 12-Core Processor",
   "chromium": "159.0.8154.6",
   "playwrightCore": "1.65.1",
   "sampleSeconds": 2.5,

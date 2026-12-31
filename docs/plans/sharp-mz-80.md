@@ -191,7 +191,7 @@ BASIC first.
 
 ## 3. Phases
 
-Work goes on `feature/mz80`, in a sibling worktree `F:/src/zx/zx84-mz80` cut from
+Work goes on `feature/mz80`, in a sibling worktree cut from
 `dev`. Each phase ends with `tsc --noEmit`, `vitest run` and `depcheck` green,
 and a boot check through the MCP. Tests that need a real ROM skip when it is
 absent, as the Commodore ones do.

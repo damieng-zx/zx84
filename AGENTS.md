@@ -238,7 +238,7 @@ pnpm run deploy:catalog
   through PowerShell on Windows. There is a usable Git bash, but you must give
   its full path — the bare word `bash` resolves to WSL's
   `C:\WINDOWS\system32\bash.exe`, which cannot see the repo or Windows paths:
-  `& 'C:\Program Files\Git\bin\bash.exe' -c 'cd /f/src/zx/zx84 && git status'`.
+  `& 'C:\Program Files\Git\bin\bash.exe' -c 'git status'`.
   Use it whenever a command needs real bash quoting. Do not assume a step
   "using bash" actually ran in bash: if it went through PowerShell, its quoting
   rules were PowerShell's.
