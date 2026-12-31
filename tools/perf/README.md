@@ -370,3 +370,11 @@ the same hardware and browser. Scheduling and graphics costs can vary.
 
 All four reference captures matched (922,554 pixels). The map was stable for
 the entire sample. Actual paging changes still publish a new snapshot.
+
+| Spectrum TEXT | Static script ms/s | Static task ms/s | Moving script ms/s | Moving task ms/s |
+| --- | ---: | ---: | ---: | ---: |
+| After Memory Layout | 66.41 | 178.31 | 77.76 | 189.85 |
+| Cache OCR results | 51.75 | 159.22 | 69.00 | 179.17 |
+
+Caching recognition cut static script time by 22%. Both scenes still drew
+about 100 times a second. The four captures matched the original baseline.

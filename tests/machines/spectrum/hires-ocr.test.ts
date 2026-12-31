@@ -198,3 +198,88 @@ describe('the TEXT overlay on a hi-res screen', () => {
     expect(cell(11).every(p => p === paper)).toBe(true);
   });
 });
+
+// The same pixels can represent different text as the font or display changes.
+describe('live TEXT overlay', () => {
+  it('recognizes a changed CHARS font without a screen write', () => {
+    const s = hiresMachine();
+    const font = makeFont(8);
+    installFont(s, font);
+    drawText8(s, font, 'ABCDEFGHIJKL', 0, 0);
+    const driver = s.services.probe.transcribe!;
+    driver.activate();
+    expect(driver.run().text.slice(0, 12)).toBe('ABCDEFGHIJKL');
+    const a = (65 - 32) * 8;
+    const b = a + 8;
+    const changed = font.slice();
+    changed.set(font.subarray(b, b + 8), a);
+    changed.set(font.subarray(a, a + 8), b);
+    installFont(s, changed);
+    expect(driver.run().text.slice(0, 12)).toBe('BACDEFGHIJKL');
+    installFont(s, font, 0x9800);
+    expect(driver.run().text.slice(0, 12)).toBe('ABCDEFGHIJKL');
+  });
+
+  it('uses the new hi-res ink and switches back to the standard grid', () => {
+    const s = hiresMachine();
+    const font = makeFont(8);
+    installFont(s, font);
+    drawText8(s, font, 'ABCDEFGHIJKL', 0, 0);
+    const driver = s.services.probe.transcribe!;
+    driver.activate();
+    expect(driver.run().html).toContain('color:#ffffff');
+    s.cpu.portOutHandler!(0x00FF, 0x16); // bright red
+    expect(driver.run().html).toContain('color:#ff0000');
+    s.cpu.portOutHandler!(0x00FF, 0);
+    expect(driver.run().grid.endsWith('h')).toBe(false);
+  });
+
+  it('reuses recognition while still blanking each fresh framebuffer', () => {
+    const s = hiresMachine();
+    const font = makeFont(8);
+    installFont(s, font);
+    drawText8(s, font, 'ABCDEFGHIJKL', 0, 0);
+    const driver = s.services.probe.transcribe!;
+    driver.activate();
+    const first = driver.run();
+    s.ula.renderFrame(s.memory.screenBank, 0x4000);
+    expect(driver.run()).toBe(first);
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) expect(pixel(s, x, y)).toBe(pal[8]);
+    }
+    drawText8(s, font, 'M', 0, 0);
+    expect(driver.run().text[0]).toBe('M');
+  });
+
+  it('tracks the displayed bank, attribute bytes, FLASH and palette edits', () => {
+    const s = new Spectrum('zx128k', null);
+    s.loadROM(new Uint8Array(32768));
+    s.reset();
+    const font = makeFont(8);
+    installFont(s, font);
+    function writeRow(text: string) {
+      [...text].forEach((ch, i) => {
+        for (let p = 0; p < 8; p++) s.memory.screenBank[rowOff(p) + i] = font[(ch.charCodeAt(0) - 32) * 8 + p];
+      });
+    }
+    const driver = s.services.probe.transcribe!;
+    driver.activate();
+    writeRow('ABCDEFGHIJKL');
+    s.memory.screenBank[6144] = 0x47;
+    expect(driver.run().html).toContain('color:#ffffff');
+    s.memory.screenBank[6144] = 0xca; // bright, flashing red ink on blue
+    expect(driver.run().html).toContain('color:#ff0000');
+    s.ula.flashState = true;
+    expect(driver.run().html).toContain('color:#0000ff');
+    const original = s.ula.palette[9];
+    try {
+      s.ula.palette[9] = 0xff123456;
+      expect(driver.run().html).toContain('color:#563412');
+    } finally {
+      s.ula.palette[9] = original;
+    }
+    s.memory.bankSwitch(8);
+    writeRow('MNOPQRSTUVWX');
+    expect(driver.run().text.slice(0, 12)).toBe('MNOPQRSTUVWX');
+  });
+});
