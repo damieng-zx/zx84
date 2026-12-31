@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { offlineManifest } from './tools/offline/plugin.ts';
 import solidPlugin from 'vite-plugin-solid';
 import { resolve } from 'path';
 import { readFileSync } from 'fs';
@@ -17,6 +18,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     solidPlugin(),
     ...(mode === 'production' ? [
+      offlineManifest(),
       viteCompression({ algorithm: 'gzip', threshold: 1024 }),
       viteCompression({ algorithm: 'brotliCompress', threshold: 1024, ext: '.br' }),
     ] : []),

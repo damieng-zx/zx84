@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { entryForModel, registry } from '@/machines/registry.ts';
 import {
-  MODEL_LABELS, MODEL_LOCALES, MODEL_MENU, menuLabel, menuModels, modelLocaleSuffix,
+  MODEL_LABELS, MODEL_LOCALES, MODEL_MENU, menuLabel, menuModels, modelLocaleSuffix, offlineGroups, offlineMenu,
 } from '@/ui/panes/model-menu.ts';
 import type { MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 
@@ -162,4 +162,22 @@ describe('model menu', () => {
     expect(MODEL_LABELS.atom).toBe('Acorn Atom');
     expect(MODEL_LABELS.c64).toBe('Commodore 64');
   });
+});
+
+it('keeps only downloaded models and their ancestor menus when offline', () => {
+  const menu = offlineMenu(new Set(['tc2048', 'apple1', 'scorpion256']));
+  expect(menu.map(group => group.label)).toEqual(['Apple', 'Sinclair']);
+  expect(menu[1].children?.map(group => group.label)).toEqual(['Timex', 'Clones']);
+  expect(menuModels(menu)).toEqual(['apple1', 'tc2048', 'scorpion256']);
+});
+
+it('gives Timex and Sinclair clones separate offline rows without duplicating models', () => {
+  const rows = offlineGroups();
+  const start = rows.findIndex(row => row.label === 'Sinclair');
+  expect(rows.slice(start, start + 3)).toEqual([
+    { label: 'Sinclair', models: ['zx80', 'zx81', 'zx16k', 'zx48k', 'zx128k', 'zx128kplus2', 'zx128kplus2a', 'zx128kplus3'] },
+    { label: 'Timex', models: ['ts1000', 'ts1500', 'tc2048', 'ts2068'] },
+    { label: 'Sinclair Clones', models: ['pentagon128', 'pentagon512', 'pentagon1024', 'scorpion256'] },
+  ]);
+  expect(rows.flatMap(row => row.models).sort()).toEqual(registry.flatMap(entry => entry.models).sort());
 });

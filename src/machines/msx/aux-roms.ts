@@ -33,7 +33,7 @@ export function msxFirmwareAuxRom(m: MsxMachine): AuxRomRequest {
     fetchingMsg: `Fetching ${fw.label} ROM…`,
     loadedMsg: (n) => `${fw.label} ROM loaded (${n} bytes)`,
     failMsg: `${fw.label} ROM unavailable — continuing without it`, failId: 'msxfirmware',
-    apply: (d) => m.loadFirmware(d), awaitLoad: true,
+    apply: (d) => m.loadFirmware(d), awaitLoad: true, optional: true,
   };
 }
 

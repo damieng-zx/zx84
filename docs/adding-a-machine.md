@@ -239,6 +239,12 @@ shared `rom-manager` fetches, caches (IndexedDB), concatenates, and persists the
 generically; peripheral ROMs go through `AuxRomRequest` from your `prepare()`/
 `bootRoms()` hooks.
 
+The offline picker uses these same hooks. If an add-on needs a setting to
+request its firmware, include that configuration in
+[the offline catalogue](../tools/offline/firmware.ts). After changing hosted
+files, run `pnpm exec tsx tools/offline/measure.ts` and check in the updated
+byte counts. The production build reads those sizes without network access.
+
 ### 9. The machine sheet and its pictures
 
 Every machine has a sheet under `docs/machines/` — start from `TEMPLATE.md` — and

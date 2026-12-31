@@ -40,7 +40,7 @@ All ROMs are fetched from the ROM host on demand.
 | --- | --- | --- | --- |
 | `hx-10` | UK | One 32 KB image: BIOS + MSX BASIC (`hx-10_basic-bios1.rom`) | hosted |
 | `hb-55` | Japan | One 32 KB image: BIOS + MSX BASIC (`hb-55_basic-bios1.rom`, SHA-1 302afb5d…) | hosted |
-| `hb-55` Data Bank | Japan | Optional 8 KB Personal Data Bank (`hb-55_firmware.rom`, MAME `hb55note.rom`) | not hosted yet; the machine runs without it |
+| `hb-55` Data Bank | Japan | Optional 8 KB Personal Data Bank (`hb-55_firmware.rom`, MAME `hb55note.rom`) | hosted (SHA-1 b9179db9…) |
 | `hb-55p` | UK | One 32 KB image: BIOS + MSX BASIC (`hb-55p_basic-bios1.rom`, SHA-1 8963fc04…) | hosted |
 | `hb-55p` Data Bank | UK | Optional 16 KB Personal Data Bank (`hb-55p_firmware.rom`, SHA-1 b262aedc…) | hosted |
 | `nms-8245` | International | One 32 KB image: BIOS + MSX BASIC (`nms-8245_basic-bios2.rom`, SHA-1 6103b39f…) | hosted |
