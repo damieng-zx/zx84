@@ -1,3 +1,8 @@
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+
+/offline.json
+  Cache-Control: no-cache
+/offline-worker.js
+  Cache-Control: no-cache

@@ -261,3 +261,12 @@ export type MachineModel =
   | Ti99Model
   | Sg1000Model
   | ThomsonModel;
+
+/**
+ * Returns the ROM model key to use when loading ROMs for a given machine model.
+ * The +3 always uses the +2A's ROM set (v4.1) — the only difference between
+ * the two is the FDC; upload a v4.0 image via the ROM pane if one is needed.
+ */
+export function effectiveROMModel(model: MachineModel): MachineModel {
+  return model === 'zx128kplus3' ? 'zx128kplus2a' : model;
+}
