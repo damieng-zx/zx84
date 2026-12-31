@@ -21,6 +21,7 @@ it('includes regional and alternate ROMs, mutually exclusive add-ons and boot me
     '/roms/c64/dos1581-318045-02.rom', '/roms/einstein/xtaldos.dsk',
     '/library/memotech/disks/Dave07Sys.hfe',
   ]));
+  expect(models['ti99-4a'].files.some(url => url.includes('Extended%20Basic%20v110'))).toBe(true);
   expect(urls.some(url => url.endsWith('/dragon64.zip'))).toBe(true);
   expect(urls.some(url => url.includes('#'))).toBe(false);
   expect(new Set(urls).size).toBe(urls.length);

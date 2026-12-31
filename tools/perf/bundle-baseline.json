@@ -1,0 +1,27 @@
+{
+  "spectrum": {
+    "files": 1,
+    "bytes": 3134677,
+    "brotliBytes": 780653
+  },
+  "apple1": {
+    "files": 1,
+    "bytes": 3134677,
+    "brotliBytes": 780653
+  },
+  "otherMachines": {
+    "families": 0,
+    "files": null,
+    "brotliBytes": null
+  },
+  "allMachines": {
+    "files": 1,
+    "bytes": 3134677,
+    "brotliBytes": 780653
+  },
+  "allJavaScript": {
+    "files": 107,
+    "bytes": 3708738,
+    "brotliBytes": 992303
+  }
+}

@@ -13,6 +13,8 @@ import type { Ti99Machine } from '@/machines/ti99/ti99-machine.ts';
 import { blankTiDisk, serializeTiDisk } from '@/media/floppy/ti-disk.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 
+const createTi99 = await ti99Entry.load();
+
 const DISK_ROM = 'mcp/.cache/ti99/libre99-disk-dsr.bin';
 /** The card's CRU bits, from >1100. */
 const CRU = 0x880;
@@ -21,7 +23,7 @@ const STATUS = 0x5FF0, DATA = 0x5FF6, COMMAND = 0x5FF8, TRACK_OUT = 0x5FFA, SECT
 const NOT_READY = 0x80, PROTECTED = 0x40, NOT_FOUND = 0x10, LOST = 0x04, BUSY = 0x01;
 
 function console99(rom: Uint8Array = Uint8Array.from([0xAA, 0x01, 0x12, 0x34])): Ti99Machine {
-  const m = ti99Entry.create('ti99-4a', null, 'us') as Ti99Machine;
+  const m = createTi99('ti99-4a', null, 'us') as Ti99Machine;
   const image = new Uint8Array(0x8000);
   image.set([0x83, 0xE0, 0x01, 0x00]);
   image.set([0x10, 0xFF], 0x100); // JMP $
@@ -215,7 +217,7 @@ describe('the drives', () => {
 
   it('a disk mounted with no controller asks for one, and goes in with it', async () => {
     const asked: unknown[] = [];
-    const m = ti99Entry.create('ti99-4a', null, 'us') as Ti99Machine;
+    const m = createTi99('ti99-4a', null, 'us') as Ti99Machine;
     m.host = {
       setFlagSetting: (key: string, value: boolean) => { asked.push([key, value]); },
       requestModel: async (model: string) => { asked.push(model); return true; },

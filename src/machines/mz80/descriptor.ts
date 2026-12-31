@@ -3,11 +3,9 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { isMz80Model, type Mz80Model } from './models.ts';
-import { Mz80Machine } from './mz80-machine.ts';
 import { mz80Variant } from './variants.ts';
 import {
   MZ80_ACTIVE_HEIGHT, MZ80_ACTIVE_WIDTH, MZ80_BORDER_LEFT, MZ80_BORDER_TOP, MZ80_CHARGEN_SIZE,
@@ -77,8 +75,9 @@ export const mz80Entry = {
   kind: 'mz80',
   models: ['mz80k'] as const,
   descriptor: mz80Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new Mz80Machine(model as Mz80Model, display);
+  async load() {
+    const { Mz80Machine } = await import('./mz80-machine.ts');
+    return (model, display) => new Mz80Machine(model as Mz80Model, display);
   },
   /** The monitor ROM, then the character generator appended after it. */
   romSources(model: MachineModel) {

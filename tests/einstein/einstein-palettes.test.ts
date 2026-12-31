@@ -1,5 +1,6 @@
 /** The Color map setting on the Einstein TC-01. */
 
+import { factoryFor } from '../machine-factories.ts';
 import { describe, expect, it } from 'vitest';
 import { registry } from '@/machines/registry.ts';
 
@@ -16,7 +17,7 @@ describe('Einstein TC-01 colours', () => {
     ['damieng', 0xFF73A7F0, 0xFFFFFFFF],
     ['magazine', 0xFF719ACC, 0xFFD9D3CE],
   ])('are at the chip\'s own colour numbers in %s', (map, lightRed, white) => {
-    const m = entry.create('einstein-tc01', null);
+    const m = factoryFor(entry)('einstein-tc01', null);
     m.applySettings(withMap(map));
     const colours = m.hardwareColors as number[];
     expect([colours[9], colours[15]]).toEqual([lightRed, white]);

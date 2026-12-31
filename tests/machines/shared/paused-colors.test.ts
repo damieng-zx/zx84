@@ -3,6 +3,7 @@
  * there, without a frame being run or the picture being drawn from memory again.
  */
 
+import { factoryFor } from '../../machine-factories.ts';
 import { describe, expect, it } from 'vitest';
 import { Mc6847 } from '@/cores/mc6847.ts';
 import type { Mc6883 } from '@/cores/mc6883.ts';
@@ -65,7 +66,7 @@ describe('a colour map picked while paused', () => {
   // a program unlocks it. Black, all there is before a ROM is loaded, is 000201
   // from the Gate Array and 000000 in Basic.
   it.each(['cpc6128', 'cpc6128plus'] as MachineModel[])('shows on the %s', (model) => {
-    const m = registry.find(e => e.models.includes(model))!.create(model, null);
+    const m = factoryFor(registry.find(e => e.models.includes(model))!)(model, null);
     m.applySettings(only('cpc-color-map', 'gate-array'));
     m.refreshColors();
     words(m.pixels).fill(0xFF010200);

@@ -4,6 +4,7 @@
  * them, or a palette made for it lands on the wrong colours.
  */
 
+import { factoryFor } from './machine-factories.ts';
 import { describe, expect, it } from 'vitest';
 import { registry } from '@/machines/registry.ts';
 import { packColors, Recolor } from '@/display/recolor.ts';
@@ -23,7 +24,7 @@ const COUNT: Record<string, number> = {
 };
 
 describe.each(models)('%s', (model, entry) => {
-  const machine = entry.create(model, null);
+  const machine = factoryFor(entry)(model, null);
   const list = machine.hardwareColors;
 
   it('lists as many colours as its software can number', () => {
@@ -43,7 +44,7 @@ describe.each(models)('%s', (model, entry) => {
 
 describe('the order of the colours', () => {
   const colorsOf = (model: MachineModel) => {
-    const list = registry.find(e => e.models.includes(model))!.create(model, null).hardwareColors!;
+    const list = factoryFor(registry.find(e => e.models.includes(model))!)(model, null).hardwareColors!;
     return Array.from(list, c => (typeof c === 'number' ? [c] : c).map(v => v >>> 0));
   };
   /** Which of red, green and blue are more than half lit. */

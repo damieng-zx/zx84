@@ -3,12 +3,10 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities, StatusLedId } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import type { CpcModel } from './models.ts';
 import { cpcHasDisk, cpcHasTape, cpcIsPlusClass } from './models.ts';
-import { CpcMachine } from './cpc-machine.ts';
 import { gunstickType } from '@/machines/shared/gunstick.ts';
 import { cpcAddOns } from './add-ons.ts';
 import { CPC_SCREEN_WIDTH, CPC_SCREEN_HEIGHT, CPC_BORDER_LEFT, CPC_BORDER_TOP } from './constants.ts';
@@ -161,8 +159,9 @@ export const cpcEntry = {
   kind: 'cpc',
   models: ['cpc464', 'cpc664', 'cpc6128', 'cpc464plus', 'cpc6128plus', 'gx4000'] as const,
   descriptor: cpcDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new CpcMachine(model as CpcModel, display);
+  async load() {
+    const { CpcMachine } = await import('./cpc-machine.ts');
+    return (model, display) => new CpcMachine(model as CpcModel, display);
   },
   romSources(model: MachineModel, locale?: MachineLocale) {
     const cm = model as CpcModel;

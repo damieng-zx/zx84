@@ -13,6 +13,8 @@ import { Ti99Keyboard } from '@/machines/ti99/ti99-keyboard.ts';
 import type { Ti99Machine } from '@/machines/ti99/ti99-machine.ts';
 import type { TiBoard, TiCartridge } from '@/media/cartridge/ti-cartridge.ts';
 
+const createTi99 = await ti99Entry.load();
+
 const K = 1024;
 /** ROM whose every byte is the number of its bank. */
 const banked = (banks: number, size: number): Uint8Array => Uint8Array.from({ length: banks * size }, (_, i) => Math.floor(i / size));
@@ -103,7 +105,7 @@ function boot(program: number[]): Ti99Machine {
   const put = (addr: number, words: number[]): void => words.forEach((w, i) => { image[addr + i * 2] = w >> 8; image[addr + i * 2 + 1] = w; });
   put(0, [0x83E0, START]);
   put(START, [...program, 0x10FF]);
-  const m = ti99Entry.create('ti99-4a', null, 'uk') as Ti99Machine;
+  const m = createTi99('ti99-4a', null, 'uk') as Ti99Machine;
   m.loadROM(image);
   m.reset();
   return m;

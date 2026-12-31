@@ -1,4 +1,3 @@
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
@@ -6,7 +5,6 @@ import { MSX_COLOR_MAP_CHOICE } from '@/machines/shared/msx-color-map.ts';
 import type { MachineModel } from '@/models.ts';
 import type { MtxModel } from './models.ts';
 import { isMtxModel } from './models.ts';
-import { MtxMachine } from './mtx-machine.ts';
 import { MTX_ADD_ONS } from './add-ons.ts';
 import {
   MTX_BORDER_LEFT, MTX_BORDER_TOP, MTX_SCREEN_HEIGHT, MTX_SCREEN_WIDTH,
@@ -82,8 +80,9 @@ export const mtxEntry = {
   kind: 'mtx',
   models: ['mtx500', 'mtx512', 'rs128'] as const,
   descriptor: mtxDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new MtxMachine(model as MtxModel, display);
+  async load() {
+    const { MtxMachine } = await import('./mtx-machine.ts');
+    return (model, display) => new MtxMachine(model as MtxModel, display);
   },
   // The first three physical 8K ROMs are the MTX motherboard firmware. The
   // Type 07 bootstrap and Disk BASIC ROMs occupy pages 4 and 5.

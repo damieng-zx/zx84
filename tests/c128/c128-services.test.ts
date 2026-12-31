@@ -7,6 +7,7 @@
  * Expectations are what the hardware does and what BASIC prints.
  */
 
+import { factoryFor } from '../machine-factories.ts';
 import { describe, it, expect } from 'vitest';
 import { registry, entryForModel } from '@/machines/registry.ts';
 import { C128Machine } from '@/machines/c128/c128-machine.ts';
@@ -39,7 +40,7 @@ describe('C128 registry entry and descriptor', () => {
     const d40 = entry.descriptor('c128');
     expect(d40.cpuFamily).toBe('m6502');
     expect(d40.screen.width).toBe(C128_SCREEN_WIDTH);
-    const m = entry.create('c128', null) as C128Machine;
+    const m = factoryFor(entry)('c128', null) as C128Machine;
     expect(m.descriptor.screen.width).toBe(d40.screen.width);
     m.setDisplayMode('80');
     expect([m.descriptor.screen.width, m.descriptor.screen.height]).toEqual([VDC_FRAME_WIDTH, VDC_FRAME_HEIGHT]);
@@ -48,8 +49,8 @@ describe('C128 registry entry and descriptor', () => {
 
   it('is NTSC with the US locale and PAL otherwise', () => {
     const entry = entryForModel('c128');
-    const pal = entry.create('c128', null) as C128Machine;
-    const ntsc = entry.create('c128', null, 'us') as C128Machine;
+    const pal = factoryFor(entry)('c128', null) as C128Machine;
+    const ntsc = factoryFor(entry)('c128', null, 'us') as C128Machine;
     expect(pal.timing.ntsc).toBe(false);
     expect(ntsc.timing.ntsc).toBe(true);
     expect(ntsc.timing.linesPerFrame).toBeLessThan(pal.timing.linesPerFrame);

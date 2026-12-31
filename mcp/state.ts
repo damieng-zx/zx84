@@ -93,7 +93,8 @@ export async function initMachine(m: MachineModel, options: InitMachineOptions =
     if (cartSource) state.romData = await fetchBootCartridge(cartSource);
   }
   state.locale = options.locale;
-  const machine = entryForModel(m).create(m, null, options.locale);
+  const create = await entryForModel(m).load();
+  const machine = create(m, null, options.locale);
   machine.attachHost(createMcpHost());
   const ramNote = await applyHeadlessKnobs(machine, options);
   machine.services.roms.installSystemRom(state.romData);

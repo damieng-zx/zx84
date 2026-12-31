@@ -9,12 +9,13 @@
  * never start, so the 128 is handed over here, as the BIOS would.
  */
 
+import { factoryFor } from './machine-factories.ts';
 import type { Machine, MachineEntry } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import type { C128Machine } from '@/machines/c128/c128-machine.ts';
 
 export function bareBoot(entry: MachineEntry, model: MachineModel): Machine {
-  const m = entry.create(model, null);
+  const m = factoryFor(entry)(model, null);
   m.reset();
   if (m.kind === 'c128') (m as C128Machine).memory.mmu.write(5, 0x01);
   return m;

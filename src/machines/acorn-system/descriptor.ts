@@ -5,14 +5,12 @@
  * state) because the MCP server, Node tests and the headless harness import it.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { ACORN_TAPE_EXTENSIONS } from '@/machines/shared/acorn-tape-service.ts';
 import { acornSystemModelInfo, type AcornSystemModel } from './models.ts';
-import { AcornSystemMachine } from './machine.ts';
 import { acornSystemVdu } from './constants.ts';
 const SYSTEM_UI: MachineUiCapabilities = {
   hiddenPanes: [
@@ -100,8 +98,9 @@ export const acornSystemEntry = {
   kind: 'acorn-system',
   models: ['acorn-system2', 'acorn-system3', 'acorn-system4', 'acorn-system5'] as const,
   descriptor: acornSystemDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new AcornSystemMachine(model as AcornSystemModel, display);
+  async load() {
+    const { AcornSystemMachine } = await import('./machine.ts');
+    return (model, display) => new AcornSystemMachine(model as AcornSystemModel, display);
   },
   // The COS (2K) or the DOS/kernel (4K) is the system ROM. The other cards'
   // firmware (BASIC, the 80x25 character generator) is fetched by the machine's

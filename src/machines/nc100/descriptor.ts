@@ -5,13 +5,11 @@
  * state).
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { ncLanguage, type Nc100Model } from './models.ts';
-import { Nc100Machine } from './nc100-machine.ts';
 import { ncBoard } from './board.ts';
 import { ENGLISH_NC150_SOURCES } from './english-nc150.ts';
 import { CARD_EXTENSIONS, NC100_LCD_WIDTH, NC100_ROM_SIZE, NC200_ROM_SIZE } from './constants.ts';
@@ -95,8 +93,9 @@ export const nc100Entry = {
   kind: 'nc100',
   models: ['nc100', 'nc150', 'nc200'] as const,
   descriptor: nc100Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
-    return new Nc100Machine(model as Nc100Model, display, ncLanguage(model as Nc100Model, locale));
+  async load() {
+    const { Nc100Machine } = await import('./nc100-machine.ts');
+    return (model, display, locale?: MachineLocale) => new Nc100Machine(model as Nc100Model, display, ncLanguage(model as Nc100Model, locale));
   },
   /** The firmware is one image: 256K, or 512K for the NC150 and NC200. The English
    *  NC150's is made from two. */

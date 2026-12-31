@@ -1,3 +1,4 @@
+import { factoryFor } from '../machine-factories.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -269,7 +270,7 @@ describe.skipIf(!existsSync(path))('MGT 3.0 cold boot', () => {
 
   for (const [ramKb, screenPage] of [[256, 14], [512, 30]] as const) {
     it(ramKb + 'K sizes RAM, scans the matrix and evaluates PRINT in BASIC', () => {
-      const m = entryForModel('sam-coupe').create('sam-coupe', null);
+      const m = factoryFor(entryForModel('sam-coupe'))('sam-coupe', null);
       m.applySettings({ get: <T>(key: string, fallback: T) => key === 'sam-ram' ? ramKb + 'k' as T : fallback });
       m.services.roms.installSystemRom(new Uint8Array(readFileSync(path)));
       m.reset();

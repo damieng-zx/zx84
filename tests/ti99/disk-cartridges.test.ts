@@ -16,6 +16,8 @@ import { tiMenu, type TiCartridge } from '@/media/cartridge/ti-cartridge.ts';
 import { blankTiDisk, tiDiskFiles } from '@/media/floppy/ti-disk.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 
+const createTi99 = await ti99Entry.load();
+
 /** A cartridge GROM whose menu has these names, as TI lays one out. */
 function grom(...names: string[]): Uint8Array {
   const out = new Uint8Array(0x2000);
@@ -43,7 +45,7 @@ function disk(files: readonly (readonly [name: string, sector: number])[]): Uint
 }
 
 function console99(cart: TiCartridge | null, name = '', wanted = 'extended-basic'): Ti99Machine {
-  const m = ti99Entry.create('ti99-4a', null, 'us') as Ti99Machine;
+  const m = createTi99('ti99-4a', null, 'us') as Ti99Machine;
   const image = new Uint8Array(0x8000);
   image.set([0x83, 0xE0, 0x01, 0x00]);
   image.set([0x10, 0xFF], 0x100); // JMP $

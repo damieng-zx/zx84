@@ -12,6 +12,8 @@ import { parseD64 } from '@/media/floppy/c64-disk.ts';
 import { d64WithFiles, PRINT_B_PRG } from './d64-helper.ts';
 import { romImage } from '../snapshot/native-state-helpers.ts';
 
+const createC64 = await c64Entry.load();
+
 const basic = romImage('basic-901226-01.rom');
 const kernal = romImage('kernal-901227-03.rom');
 const chargen = romImage('chargen-901225-01.rom');
@@ -38,8 +40,8 @@ describe('C64 NTSC timing', () => {
   });
 
   it('is built from the us locale, as the Atari\'s is', () => {
-    const ntsc = c64Entry.create('c64', null, 'us') as C64Machine;
-    const pal = c64Entry.create('c64', null, 'uk') as C64Machine;
+    const ntsc = createC64('c64', null, 'us') as C64Machine;
+    const pal = createC64('c64', null, 'uk') as C64Machine;
     expect(ntsc.timing.ntsc).toBe(true);
     expect(pal.timing.ntsc).toBe(false);
     expect(ntsc.cpuClockHz).toBe(1_022_727);

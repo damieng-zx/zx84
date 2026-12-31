@@ -1724,13 +1724,14 @@ export interface FirmwareChoice {
   readonly options: readonly { readonly value: string; readonly label: string }[];
 }
 
+export type MachineFactory = (model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) => Machine;
+
 export interface MachineEntry {
   readonly kind: MachineKind;
   readonly models: readonly MachineModel[];
   descriptor(model: MachineModel, locale?: MachineLocale): MachineDescriptor;
-  /** Build the machine. `locale` matters only to machines whose hardware
-   *  differs by region (the Atari's NTSC/PAL timing); others ignore it. */
-  create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale): Machine;
+  /** Load hardware independently of the synchronous model and ROM metadata. */
+  load(): MachineFactory | Promise<MachineFactory>;
   /** Default system-ROM image sources, fetched and concatenated in order by the
    *  shared rom-manager machinery. `firmware` is one of `firmware(model)`'s
    *  values; without it, the default set. */

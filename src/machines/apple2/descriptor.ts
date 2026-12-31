@@ -5,13 +5,11 @@
  * state).
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities, SoundDeviceInfo,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { apple2ModelInfo, type Apple2Model } from './models.ts';
-import { Apple2Machine } from './apple2-machine.ts';
 import { APPLE2_MOUSE_PADDLES } from './services/input.ts';
 import { apple2AddOns } from './add-ons.ts';
 import {
@@ -108,8 +106,9 @@ export const apple2Entry = {
   kind: 'apple2',
   models: ['apple2', 'apple2-plus', 'apple2e', 'apple2e-enhanced', 'apple2c'] as const,
   descriptor: apple2Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new Apple2Machine(model as Apple2Model, display);
+  async load() {
+    const { Apple2Machine } = await import('./apple2-machine.ts');
+    return (model, display) => new Apple2Machine(model as Apple2Model, display);
   },
   romSources(model: MachineModel) {
     return [apple2ModelInfo(model).romSource];

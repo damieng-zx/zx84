@@ -3,12 +3,10 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import type { ColecovisionModel } from './models.ts';
 import { COLECOVISION_ADD_ONS } from './add-ons.ts';
-import { ColecovisionMachine } from './colecovision-machine.ts';
 import {
   CV_SCREEN_WIDTH, CV_SCREEN_HEIGHT, CV_BORDER_LEFT, CV_BORDER_TOP,
 } from './constants.ts';
@@ -74,8 +72,9 @@ export const colecovisionEntry = {
   kind: 'colecovision',
   models: ['colecovision', 'colecovision-pal'] as const,
   descriptor: colecovisionDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new ColecovisionMachine(model as ColecovisionModel, display);
+  async load() {
+    const { ColecovisionMachine } = await import('./colecovision-machine.ts');
+    return (model, display) => new ColecovisionMachine(model as ColecovisionModel, display);
   },
   /** Both BIOSes start `LD SP,nnnn`, have a JP at the NMI vector, and give
    *  their field rate at 0x0069. */

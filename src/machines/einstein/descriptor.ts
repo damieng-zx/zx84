@@ -3,11 +3,9 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { isEinsteinModel, type EinsteinModel } from './models.ts';
-import { EinsteinMachine } from './einstein-machine.ts';
 import {
   EINSTEIN_SCREEN_WIDTH, EINSTEIN_SCREEN_HEIGHT, EINSTEIN_BORDER_LEFT, EINSTEIN_BORDER_TOP,
   EINSTEIN_256_SCREEN_WIDTH, EINSTEIN_256_SCREEN_HEIGHT,
@@ -94,8 +92,9 @@ export const einsteinEntry = {
   kind: 'einstein',
   models: ['einstein-tc01', 'einstein-256'] as const,
   descriptor: einsteinDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new EinsteinMachine(model as EinsteinModel, display);
+  async load() {
+    const { EinsteinMachine } = await import('./einstein-machine.ts');
+    return (model, display) => new EinsteinMachine(model as EinsteinModel, display);
   },
   romSources(model: MachineModel, _locale?: MachineLocale) {
     return model === 'einstein-256'

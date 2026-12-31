@@ -5,13 +5,11 @@
  * reactive state).
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { C128_ROM_SOURCES, C128_ROM_TOTAL } from './models.ts';
-import { C128Machine } from './c128-machine.ts';
 import { C128_JOY_PORT1, C128_JOY_PORT2, C128_MOUSE_PORT1, C128_MOUSE_PORT2 } from './services/input.ts';
 import {
   C128_ACTIVE_HEIGHT, C128_ACTIVE_WIDTH, C128_BORDER_LEFT, C128_SCREEN_WIDTH, c128Timing,
@@ -114,8 +112,9 @@ export const c128Entry = {
   kind: 'c128',
   models: ['c128'] as const,
   descriptor: c128Descriptor,
-  create(_model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
-    return new C128Machine(display, c128IsNtsc(locale));
+  async load() {
+    const { C128Machine } = await import('./c128-machine.ts');
+    return (_model, display, locale?: MachineLocale) => new C128Machine(display, c128IsNtsc(locale));
   },
   romSources() {
     return [...C128_ROM_SOURCES];

@@ -11,13 +11,11 @@
  * services that honour them.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { isOricModel, oricModelInfo, oricRomLabel, type OricModel } from './models.ts';
-import { OricMachine } from './oric-machine.ts';
 import { ORIC_ADD_ONS } from './add-ons.ts';
 import {
   ORIC_ACTIVE_HEIGHT, ORIC_ACTIVE_WIDTH, ORIC_BORDER_LEFT, ORIC_BORDER_TOP,
@@ -121,8 +119,9 @@ export const oricEntry = {
   kind: 'oric',
   models: ['atmos', 'oric1'] as const,
   descriptor: oricDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new OricMachine(isOricModel(model) ? model : 'atmos', display);
+  async load() {
+    const { OricMachine } = await import('./oric-machine.ts');
+    return (model, display) => new OricMachine(isOricModel(model) ? model : 'atmos', display);
   },
   romSources(model: MachineModel) {
     const m: OricModel = isOricModel(model) ? model : 'atmos';

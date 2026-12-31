@@ -16,12 +16,10 @@
  * controllers, with no keyboard, drives, recorder or BASIC. It is NTSC only.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
-import { AtariMachine } from './atari-machine.ts';
 import { ATARI_DRIVE_MODELS, ATARI_MAX_DRIVES, DEFAULT_DRIVE_MODELS } from './drive-models.ts';
 import {
   ATARI_ACTIVE_HEIGHT, ATARI_ACTIVE_WIDTH, ATARI_BORDER_LEFT, ATARI_BORDER_TOP,
@@ -224,8 +222,9 @@ export const atariEntry = {
   kind: 'atari',
   models: ATARI_MODELS,
   descriptor: atariDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
-    return new AtariMachine(model as AtariModel, display, atariRegionFor(model as AtariModel, locale));
+  async load() {
+    const { AtariMachine } = await import('./atari-machine.ts');
+    return (model, display, locale?: MachineLocale) => new AtariMachine(model as AtariModel, display, atariRegionFor(model as AtariModel, locale));
   },
   firmware(model: MachineModel) {
     return atariFirmwareChoice(model as AtariModel);

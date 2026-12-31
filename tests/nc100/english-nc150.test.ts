@@ -15,6 +15,8 @@ import { nc150KeyRowsDrawn } from '@/machines/nc100/ui/keyboard/layout.ts';
 import type { HostKeyEvent, MachineHost } from '@/machines/machine.ts';
 import { haveRoms, joined, romFile, start } from './english-nc150-harness.ts';
 
+const createNc100 = await nc100Entry.load();
+
 const PAGE = 0x4000, ROM = 0x80000;
 const triples = (list: readonly number[]) =>
   Array.from({ length: list.length / 3 }, (_, i) => list.slice(i * 3, i * 3 + 3) as [number, number, number]);
@@ -224,7 +226,7 @@ describe.skipIf(!haveRoms)('English NC150 keyboard', () => {
 });
 
 describe('English NC150 in zx84', () => {
-  const made = () => nc100Entry.create('nc150', null);
+  const made = () => createNc100('nc150', null);
 
   it('is made from the two ROMs as Amstrad made them', () => {
     expect(nc100Entry.romSources('nc150')).toEqual(['amstrad/nc150-it.rom', 'amstrad/nc200.rom']);

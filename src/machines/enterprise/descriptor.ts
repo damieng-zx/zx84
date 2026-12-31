@@ -1,10 +1,8 @@
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import type { EnterpriseModel } from './models.ts';
-import { EnterpriseMachine } from './enterprise-machine.ts';
 import { ENTERPRISE_ADD_ONS } from './add-ons.ts';
 import {
   EP_ACTIVE_HEIGHT, EP_ACTIVE_LEFT, EP_ACTIVE_TOP, EP_ACTIVE_WIDTH,
@@ -80,8 +78,9 @@ export const enterpriseEntry = {
   kind: 'enterprise',
   models: ['ep64', 'ep128'] as const,
   descriptor: enterpriseDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new EnterpriseMachine(model as EnterpriseModel, display);
+  async load() {
+    const { EnterpriseMachine } = await import('./enterprise-machine.ts');
+    return (model, display) => new EnterpriseMachine(model as EnterpriseModel, display);
   },
   /** EXOS (the internal ROM) then the BASIC cartridge, end to end: the 64
    *  shipped with EXOS 2.0, the 128 with 2.1; both with IS-BASIC 2.1. */

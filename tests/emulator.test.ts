@@ -468,6 +468,8 @@ vi.mock('@/media/floppy/dsk.ts', () => ({
 
 // ── Imports ──────────────────────────────────────────────────────────────
 
+import { entryForModel } from '@/machines/registry.ts';
+import type { MachineFactory } from '@/machines/machine.ts';
 import * as emulator from '@/emulator.ts';
 import { romData, setRomData } from '@/shell/context.ts';
 import { assembleSystemRom } from '@/shell/rom.ts';
@@ -740,6 +742,60 @@ describe('switchModel — built-in discs across a family', () => {
 
 describe('switchModel — stale ROM loads', () => {
   beforeEach(() => { emulator.setCanvas(fakeCanvas); });
+
+  it('starts the ROM read before the board arrives and ignores a superseded import', async () => {
+    const entry = entryForModel('cpc6128');
+    const create = vi.fn<MachineFactory>();
+    let finish!: (factory: MachineFactory) => void;
+    const load = vi.spyOn(entry, 'load').mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    try {
+      const pending = emulator.switchModel('cpc6128');
+      expect(load).toHaveBeenCalledOnce();
+      expect(getRomManager().restoreROM).toHaveBeenCalled();
+      await emulator.switchModel('zx48k');
+      const active = emulator.machine;
+      finish(create);
+      await pending;
+      expect(create).not.toHaveBeenCalled();
+      expect(emulator.machine).toBe(active);
+    } finally {
+      load.mockRestore();
+    }
+  });
+
+  it('keeps the previous board, selection and ROM when the new module is unavailable', async () => {
+    await emulator.switchModel('zx48k');
+    const previous = emulator.machine;
+    const rom = romData;
+    const load = vi.spyOn(entryForModel('cpc6128'), 'load').mockRejectedValueOnce(new Error('offline'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await emulator.switchModel('cpc6128');
+      expect(currentModel()).toBe('zx48k');
+      expect(emulator.machine).toBe(previous);
+      expect(romData).toBe(rom);
+      expect(previous!.destroy).not.toHaveBeenCalled();
+    } finally {
+      load.mockRestore();
+      log.mockRestore();
+    }
+  });
+
+  it('does not construct a directly requested board after teardown', async () => {
+    setCurrentModel('cpc6128');
+    const create = vi.fn<MachineFactory>();
+    let finish!: (factory: MachineFactory) => void;
+    const load = vi.spyOn(entryForModel('cpc6128'), 'load').mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    try {
+      const build = emulator.createMachine();
+      emulator.destroy();
+      finish(create);
+      expect(await build).toBe(false);
+      expect(create).not.toHaveBeenCalled();
+    } finally {
+      load.mockRestore();
+    }
+  });
 
   it('abandons a destroyed build waiting for a peripheral ROM', async () => {
     let resolveAux!: (data: Uint8Array) => void;

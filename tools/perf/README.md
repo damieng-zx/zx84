@@ -98,3 +98,36 @@ paired time change was −79.5% hidden (faster in all 21 pairs) and +4.2%
 visible. Median visible callback time rose from 1.472 to 1.569 µs.
 The default hidden layout avoids both BASIC snapshots and per-frame
 memory layout construction. Visible panes still pay for visibility checks.
+
+## Production JavaScript
+
+Run `pnpm exec vite build --manifest` and then `node tools/perf/bundle.mjs`
+from the repository root. The script walks static imports from the entry and
+each machine loader, counting shared chunks once per selection. It reads the
+emitted Brotli files and counts smaller files without a compressed copy at
+their full size. These are payload estimates. They exclude HTTP overhead, time
+to parse and execute, ROMs, CSS and fonts. Optional UI chunks count only in
+the last row.
+
+The [baseline](bundle-baseline.json) is from dev `654fe43d`. The middle column
+uses the same lazy factories with the manual chunk rule disabled. All sizes
+are compressed KiB. The non-Spectrum median covers 37 families and includes
+the app entry. A warm switch can reuse previously fetched modules.
+
+| JavaScript | Baseline | Lazy | Lazy with grouping |
+| --- | ---: | ---: | ---: |
+| Spectrum | 762.4 | 322.9 | 322.5 |
+| Apple I | 762.4 | 346.1 | 346.0 |
+| Median non-Spectrum startup | 762.4 | 349.0 | 350.3 |
+| All boards and shared code | 762.4 | 950.6 | 944.1 |
+| All JS including optional UI | 969.0 | 1,158.3 | 1,151.7 |
+
+Grouping small shared services reduces non-Spectrum startup from 12 files to
+8 at the median and from 25 to 19 at the maximum. Spectrum remains one file.
+A global minimum chunk size can fold unrelated boards into the entry or
+obscure ownership of lazy modules. Keep a separate dynamic entry for each
+family so a selective offline copy can follow its imports.
+
+The complete download grows because independently compressed chunks share
+less compression history. The uncompressed JS for all features grows from
+3,708,738 to 3,742,778 bytes. Recheck both totals when changing the grouping.

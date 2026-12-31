@@ -1,15 +1,15 @@
 import type { MachineEntry } from '@/machines/machine.ts';
 import { mo5Descriptor, to770Descriptor } from './meta.ts';
-import { Mo5Machine } from './mo5-machine.ts';
 import { isMo5Rom, MO5_ROM_SIZE } from './mo5-memory.ts';
-import { To770Machine } from './to770-machine.ts';
 import { isTo770Rom, TO770_ROM_SIZE } from './to770-memory.ts';
 
 export const thomsonEntry = {
   kind: 'thomson',
   models: ['mo5', 'to770'] as const,
   descriptor: (model) => model === 'to770' ? to770Descriptor : mo5Descriptor,
-  create: (model, display) => model === 'to770' ? new To770Machine(display) : new Mo5Machine(display),
+  async load() {
+    return (await import('./factory.ts')).create;
+  },
   romSources: (model) => [model === 'to770' ? 'thomson/to770.rom' : 'thomson/mo5.rom'],
   bootCartridgeSource: (model) => model === 'to770' ? 'thomson/to7-basic.rom' : undefined,
   /** Other machines have ROMs of these sizes too, so away from a Thomson only the

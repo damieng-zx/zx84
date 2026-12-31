@@ -5,13 +5,11 @@
  * reactive state).
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { C64_ROM_SOURCES, type C64Model } from './models.ts';
-import { C64Machine } from './c64-machine.ts';
 import { C64_JOY_PORT1, C64_JOY_PORT2, C64_MOUSE_PORT1, C64_MOUSE_PORT2 } from './services/input.ts';
 import { C64_ADD_ONS } from './add-ons.ts';
 import { VIC_COLOR_MAP_CHOICE } from '@/machines/shared/cbm/vic-ii-board.ts';
@@ -86,8 +84,9 @@ export const c64Entry = {
   kind: 'c64',
   models: ['c64'] as const,
   descriptor: c64Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
-    return new C64Machine(model as C64Model, display, c64IsNtsc(locale));
+  async load() {
+    const { C64Machine } = await import('./c64-machine.ts');
+    return (model, display, locale?: MachineLocale) => new C64Machine(model as C64Model, display, c64IsNtsc(locale));
   },
   romSources() {
     return [...C64_ROM_SOURCES];

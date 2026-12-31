@@ -1,3 +1,4 @@
+import { factoryFor } from '../machine-factories.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { MtxMachine } from '@/machines/mtx/mtx-machine.ts';
@@ -14,7 +15,7 @@ describe('MTX machine registration', () => {
     expect(entryForModel('rs128').models).toEqual(['mtx500', 'mtx512', 'rs128']);
     for (const model of ['mtx500', 'mtx512', 'rs128'] as const) {
       const entry = entryForModel(model);
-      const m = entry.create(model, null);
+      const m = factoryFor(entry)(model, null);
       expect(entry.kind).toBe('mtx');
       expect(m.kind).toBe('mtx');
       expect(m.model).toBe(model);

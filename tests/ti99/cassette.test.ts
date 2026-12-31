@@ -10,6 +10,8 @@ import { ti99Entry } from '@/machines/ti99/descriptor.ts';
 import type { Ti99Machine } from '@/machines/ti99/ti99-machine.ts';
 import { encodeWav16 } from '@/media/tape/wav-writer.ts';
 
+const createTi99 = await ti99Entry.load();
+
 const MOTOR = 22;
 const OUT = 25;
 const IN = 27;
@@ -18,7 +20,7 @@ const LONG = 2176;
 const SECOND = 3_000_000;
 
 function console99(): Ti99Machine {
-  const m = ti99Entry.create('ti99-4a', null) as Ti99Machine;
+  const m = createTi99('ti99-4a', null) as Ti99Machine;
   const image = new Uint8Array(0x8000);
   image.set([0x83, 0xE0, 0x01, 0x00]);
   image.set([0x10, 0xFF], 0x100);

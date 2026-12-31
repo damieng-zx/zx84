@@ -5,14 +5,12 @@
  * reactive state).
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineUiCapabilities } from '@/machines/machine.ts';
 import { CBM_UI } from '@/machines/shared/cbm/ui-capabilities.ts';
 import type { MachineModel } from '@/models.ts';
 import { petAddOns } from './add-ons.ts';
 import { petScreen } from './constants.ts';
 import { PET_BOARDS, PET_MODELS, isPetModel, petRomSize, petRomSources, type PetModel } from './models.ts';
-import { PetMachine } from './pet-machine.ts';
 
 function petUi(model: PetModel): MachineUiCapabilities {
   // The first BASIC has no disk commands, and its IEEE-488 code has faults that
@@ -62,7 +60,10 @@ export const petEntry = {
   kind: 'pet',
   models: PET_MODELS,
   descriptor: petDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) { return new PetMachine(model as PetModel, display); },
+  async load() {
+    const { PetMachine } = await import('./pet-machine.ts');
+    return (model, display) => new PetMachine(model as PetModel, display);
+  },
   romSources(model: MachineModel) { return [...petRomSources(model as PetModel)]; },
   /** A whole set of ROMs has the same size as other machines' and other PETs',
    *  so it stays with the PET that is there. */
