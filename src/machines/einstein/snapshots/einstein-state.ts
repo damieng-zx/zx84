@@ -6,7 +6,8 @@
  * 'ZXEI') around the machine's own sections, written by
  * `EinsteinMachine.saveState`:
  *
- *   CONF  u8 drives fitted (1 or 2) — a mismatch is refused
+ *   CONF  u8 drives fitted (1 or 2) — a mismatch is refused; bool speech
+ *         synthesiser fitted (absent from older files)
  *   CPU   the Z80 (`Z80.saveState`)
  *   MACH  f64 frame start, f64 frame end, f64 frame number (the beam grid);
  *         u8 2 MHz CLK/TRG phase; bool V9938 interrupt enable (port 0x80);
@@ -21,8 +22,11 @@
  *         bool write-protect, the disk image (`writeDskImage`)
  *   FDC   the WD1770 (`WD179x.saveState`), which holds the drive-select,
  *         side and motor latches of port 0x23
+ *   PIO   TC-01: the Z80 PIO (`Z80Pio.saveState`; absent from older files,
+ *         which had none)
+ *   SPCH  the speech synthesiser, if fitted: its strobe line and SP0256
  *
- * The HEAD carries one ROM CRC (the MOS). The 8251, PIO and printer are not
+ * The HEAD carries one ROM CRC (the MOS). The 8251 and printer are not
  * modelled, so there is nothing of theirs to keep.
  */
 

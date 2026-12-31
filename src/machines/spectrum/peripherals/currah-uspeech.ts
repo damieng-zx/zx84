@@ -32,7 +32,8 @@
  */
 
 import type { ChannelTap } from '@/cores/channel-tap.ts';
-import { Sp0256, SP0256_CLOCKS_PER_SAMPLE, SP0256_NOMINAL_CLOCK } from '@/cores/sp0256.ts';
+import { SP0256_NOMINAL_CLOCK, type Sp0256 } from '@/cores/sp0256.ts';
+import { Sp0256Voice } from '@/machines/shared/sp0256-voice.ts';
 import type { SpectrumMemory } from '@/machines/spectrum/memory.ts';
 
 /** The address that toggles the unit, whatever kind of access it is. */
@@ -40,10 +41,6 @@ export const USPEECH_TOGGLE_ADDR = 0x0038;
 
 /** SP0256 clock with the pitch register set high, relative to low. */
 const HIGH_PITCH_RATIO = 1.07;
-/** The SP0256's output filter: it rolls off above the 5 kHz Nyquist of a 10 kHz stream. */
-const OUTPUT_CUTOFF_HZ = 3800;
-/** The chip's output is quiet next to the beeper; bring it to a comparable level. */
-const OUTPUT_GAIN = 2.6;
 
 export class CurrahUSpeech {
   private _enabled = false;
@@ -56,7 +53,8 @@ export class CurrahUSpeech {
 
   /** The 2 KB µSpeech ROM. */
   readonly rom = new Uint8Array(2048);
-  readonly chip = new Sp0256();
+  private readonly voice = new Sp0256Voice(3_500_000);
+  readonly chip: Sp0256 = this.voice.chip;
 
   /** Bumped on every allophone accepted — drives the activity LED / MCP status. */
   accepted = 0;
@@ -67,19 +65,8 @@ export class CurrahUSpeech {
 
   private readonly overlay = new Uint8Array(16384);
 
-  // Resampling: the chip streams at clock/312, the speaker at the audio rate.
-  private cpuClock = 3_500_000;
-  private audioRate = 44100;
-  private tStatesPerChipSample = 0;
-  private phase = 0;
-  private prev = 0;
-  private cur = 0;
-  private lp = 0;
-  private lpAlpha = 0;
   /** LRQ as last reflected in the overlay's interface page. */
   private shownBusy = false;
-
-  constructor() { this.configure(this.cpuClock, this.audioRate); }
 
   /** The unit is on the edge connector. */
   get enabled(): boolean { return this._enabled; }
@@ -89,23 +76,11 @@ export class CurrahUSpeech {
     this.onFitted?.(on);
   }
 
-  /** Set the CPU clock and the audio sample rate the output is resampled to. */
-  configure(cpuClock: number, audioRate: number): void {
-    this.cpuClock = cpuClock;
-    this.audioRate = audioRate;
-    this.lpAlpha = 1 - Math.exp(-2 * Math.PI * OUTPUT_CUTOFF_HZ / audioRate);
-    this.updateChipTiming();
-  }
+  /** Follow the CPU clock and the audio rate. */
+  ensureRates(cpuClock: number, audioRate: number): void { this.voice.setRates(cpuClock, audioRate); }
 
-  /** Re-derive the resampling constants if the CPU clock or audio rate changed
-   *  (the audio context only reports its real rate once it has started). */
-  ensureRates(cpuClock: number, audioRate: number): void {
-    if (cpuClock !== this.cpuClock || audioRate !== this.audioRate) this.configure(cpuClock, audioRate);
-  }
-
-  private updateChipTiming(): void {
-    const clock = SP0256_NOMINAL_CLOCK * (this.highPitch ? HIGH_PITCH_RATIO : 1);
-    this.tStatesPerChipSample = this.cpuClock * SP0256_CLOCKS_PER_SAMPLE / clock;
+  private updateChipClock(): void {
+    this.voice.setChipClock(SP0256_NOMINAL_CLOCK * (this.highPitch ? HIGH_PITCH_RATIO : 1));
   }
 
   loadROM(data: Uint8Array): void {
@@ -122,11 +97,9 @@ export class CurrahUSpeech {
   reset(memory?: SpectrumMemory): void {
     if (this.pagedIn && memory) this.pageOut(memory);
     this.pagedIn = false;
-    this.chip.reset();
+    this.voice.reset();
     this.highPitch = false;
-    this.updateChipTiming();
-    this.phase = 0;
-    this.prev = this.cur = this.lp = 0;
+    this.updateChipClock();
     this.shownBusy = false;
     this.accepted = 0;
     this.lastCommand = -1;
@@ -197,7 +170,7 @@ export class CurrahUSpeech {
       const high = (addr & 1) !== 0;
       if (high !== this.highPitch) {
         this.highPitch = high;
-        this.updateChipTiming();
+        this.updateChipClock();
       }
     }
   }
@@ -215,26 +188,11 @@ export class CurrahUSpeech {
 
   /** Advance the chip by `tStates` of CPU time. */
   advance(tStates: number, memory: SpectrumMemory): void {
-    this.phase += tStates;
-    if (this.phase < this.tStatesPerChipSample) return;
-    do {
-      this.phase -= this.tStatesPerChipSample;
-      this.prev = this.cur;
-      this.cur = this.chip.nextSample();
-    } while (this.phase >= this.tStatesPerChipSample);
-    this.sync(memory);
+    if (this.voice.advance(tStates)) this.sync(memory);
   }
 
-  readonly channels: ChannelTap = {
-    names: ['SPEECH'], aside: true, on: false,
-    read: (out, at) => { out[at] = this.lp * OUTPUT_GAIN; },
-  };
+  get channels(): ChannelTap { return this.voice.channels; }
 
-  /** Next output sample at the audio rate: interpolated, then low-passed. */
-  generateSampleMono(): number {
-    const frac = this.phase / this.tStatesPerChipSample;
-    const v = this.prev + (this.cur - this.prev) * frac;
-    this.lp += this.lpAlpha * (v - this.lp);
-    return this.lp * OUTPUT_GAIN;
-  }
+  /** Next output sample at the audio rate. */
+  generateSampleMono(): number { return this.voice.generateSampleMono(); }
 }

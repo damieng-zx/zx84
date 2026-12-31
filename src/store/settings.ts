@@ -130,6 +130,7 @@ export const SETTINGS = {
   'ay-antialias': { def: 'bandlimited', pane: 'sound', kind: 'string' },
   'specdrum-volume': { def: '100', pane: 'sound', kind: 'number' },
   'uspeech-volume': { def: '100', pane: 'sound', kind: 'number' },
+  'einstein-speech-volume': { def: '100', pane: 'sound', kind: 'number' },
   'saa1099-volume': { def: '100', pane: 'sound', kind: 'number' },
   'scc-volume': { def: '100', pane: 'sound', kind: 'number' },
   'dac-volume': { def: '100', pane: 'sound', kind: 'number' },
@@ -225,6 +226,7 @@ export const SETTINGS = {
   'interface1': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'betadisk': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'uspeech': { def: 'off', pane: 'peripherals', kind: 'bool' },
+  'einstein-speech': { def: 'off', pane: 'peripherals', kind: 'bool' },
   'einstein-xtaldos': { def: 'on', pane: 'hardware', kind: 'bool' },
   'trs80-ldos': { def: 'off', pane: 'hardware', kind: 'bool' },
   'mz80-basic': { def: 'off', pane: 'hardware', kind: 'bool' },
@@ -492,6 +494,7 @@ export const [snStereo, setSnStereo] = setting('sn-stereo', savedText('sn-stereo
 export const [ayAntialias, setAyAntialias] = setting('ay-antialias', savedText('ay-antialias'));
 export const [specdrumVolume, setSpecdrumVolume] = setting('specdrum-volume', savedNumber('specdrum-volume'));
 export const [uspeechVolume, setUspeechVolume] = setting('uspeech-volume', savedNumber('uspeech-volume'));
+export const [einsteinSpeechVolume, setEinsteinSpeechVolume] = setting('einstein-speech-volume', savedNumber('einstein-speech-volume'));
 export const [saa1099Volume, setSaa1099Volume] = setting('saa1099-volume', savedNumber('saa1099-volume'));
 export const [sccVolume, setSccVolume] = setting('scc-volume', savedNumber('scc-volume'));
 export const [dacVolume, setDacVolume] = setting('dac-volume', savedNumber('dac-volume'));
@@ -504,6 +507,7 @@ export const DEVICE_VOLUMES: Readonly<Record<string, readonly [() => number, (v:
   'psg-volume': [psgVolume, setPsgVolume],
   'specdrum-volume': [specdrumVolume, setSpecdrumVolume],
   'uspeech-volume': [uspeechVolume, setUspeechVolume],
+  'einstein-speech-volume': [einsteinSpeechVolume, setEinsteinSpeechVolume],
   'saa1099-volume': [saa1099Volume, setSaa1099Volume],
   'scc-volume': [sccVolume, setSccVolume],
   'dac-volume': [dacVolume, setDacVolume],
@@ -876,6 +880,7 @@ export const [plusDEnabled, setPlusDEnabled] = setting('plusd', savedFlag('plusd
 export const [betaDiskEnabled, setBetaDiskEnabled] = setting('betadisk', savedFlag('betadisk'));
 export const [interface1Enabled, setInterface1Enabled] = setting('interface1', savedFlag('interface1'));
 export const [uspeechEnabled, setUspeechEnabled] = setting('uspeech', savedFlag('uspeech'));
+export const [einsteinSpeech, setEinsteinSpeech] = setting('einstein-speech', savedFlag('einstein-speech'));
 
 // ── Behaviour settings ──────────────────────────────────────────────────
 

@@ -179,7 +179,7 @@ describe('every model’s add-on list', () => {
   });
 
   it('offers no add-ons on a model with nothing to plug in', () => {
-    for (const model of ['atom', 'einstein-tc01', 'pcw8256']) {
+    for (const model of ['atom', 'einstein-256', 'pcw8256']) {
       const list = lists.find(([m]) => m === model)?.[1];
       expect(list, model).toBeDefined();
       expect(list, model).toEqual([]);

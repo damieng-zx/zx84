@@ -11,7 +11,10 @@
  *     (ALD) register; that selects a two-byte JMP vector at the start of the ROM,
  *     and the stream it leads to is executed until a RTS with an empty stack halts
  *     the sequencer again. LRQ ("load request") tells the host whether the ALD
- *     register is free.
+ *     register is free, and SBY ("standby") that the chip has halted.
+ *   • halting does not silence it: the filter goes on repeating the end of the last
+ *     allophone, and "every utterance must be followed by a pause in order to make
+ *     the chip stop talking" (SP0256-AL2 data sheet).
  *   • each speech instruction loads amplitude, pitch period and up to six pairs of
  *     filter coefficients (B and F, 8-bit sign/magnitude codes looked up through a
  *     quantisation table), then holds them for a repeat count of pitch periods.
@@ -30,6 +33,8 @@
  * the sequencer fetches and decodes between samples, which is indistinguishable at
  * the output and about 300x cheaper.
  */
+
+import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
 /** Chip clocks per output sample (nominally 3.12 MHz / 312 = 10 kHz). */
 export const SP0256_CLOCKS_PER_SAMPLE = 312;
@@ -329,7 +334,8 @@ export class Sp0256 {
   /** LRQ: the ALD register is empty and a command will be accepted. */
   get ready(): boolean { return this.loadReady; }
 
-  /** The sequencer is idle (halted with nothing queued). */
+  /** SBY: the sequencer has halted with nothing queued. The last allophone can still
+   *  be sounding. */
   get idle(): boolean { return this.halted && this.ald < 0; }
 
   /**
@@ -341,6 +347,27 @@ export class Sp0256 {
     this.loadReady = false;
     this.ald = command & 0xFF;
     return true;
+  }
+
+  // ── Snapshot ────────────────────────────────────────────────────────────
+
+  /** Everything but the ROM. */
+  saveState(w: StateSink): void {
+    w.u32(this.pc); w.u32(this.stack); w.u8(this.page); w.u8(this.mode);
+    w.bool(this.halted); w.bool(this.loadReady); w.i32(this.ald);
+    w.raw(this.r);
+    w.i32(this.ampl); w.i32(this.period); w.i32(this.count); w.i32(this.repeat);
+    w.bool(this.interp); w.u16(this.noise);
+    for (const a of [this.bCoef, this.fCoef, this.z1, this.z2]) for (const v of a) w.i32(v);
+  }
+
+  loadState(r: StateSource): void {
+    this.pc = r.u32(); this.stack = r.u32(); this.page = r.u8() & 0x0F; this.mode = r.u8();
+    this.halted = r.bool(); this.loadReady = r.bool(); this.ald = r.i32();
+    r.rawInto(this.r);
+    this.ampl = r.i32(); this.period = r.i32(); this.count = r.i32(); this.repeat = r.i32();
+    this.interp = r.bool(); this.noise = r.u16();
+    for (const a of [this.bCoef, this.fCoef, this.z1, this.z2]) for (let i = 0; i < a.length; i++) a[i] = r.i32();
   }
 
   // ── Bit-serial ROM reader ───────────────────────────────────────────────
@@ -380,6 +407,7 @@ export class Sp0256 {
           } else if (this.stack === 0) {
             this.halted = true;
             this.pc = 0;
+            this.count = 0;        // standby opens with an impulse
           } else {
             this.pc = this.stack;
             this.stack = 0;
@@ -464,14 +492,13 @@ export class Sp0256 {
 
   /**
    * Produce the next output sample (one per 312 chip clocks), scaled to -1..+1.
-   * Silent while the chip is idle.
+   * In standby the last allophone goes on as it ended, which after a pause (or a
+   * reset) is silence.
    */
   nextSample(): number {
     for (;;) {
-      if (this.repeat <= 0) {
-        this.runSequencer();
-        if (this.repeat <= 0) return 0;     // halted, nothing queued
-      }
+      if (this.repeat <= 0) this.runSequencer();
+      const standby = this.repeat <= 0;     // halted, nothing queued
 
       // Excitation: a one-sample impulse each pitch period, or noise when period = 0.
       let x: number;
@@ -495,14 +522,16 @@ export class Sp0256 {
         x = bit ? this.ampl : -this.ampl;
       }
       if (boundary) {
-        this.repeat--;
         this.z1.fill(0);
         this.z2.fill(0);
-        if (this.interp) this.interpolate();
+        if (!standby) {
+          this.repeat--;
+          if (this.interp) this.interpolate();
+        }
       }
       // The instruction's last period ends before it produces a sample: go and
       // fetch the next one (which opens with its own impulse).
-      if (this.repeat <= 0) continue;
+      if (!standby && this.repeat <= 0) continue;
 
       // Six cascaded 2-pole sections: y = x + B*z2 + 2F*z1 (all 16-bit wrapping).
       let s = (x << 16) >> 16;

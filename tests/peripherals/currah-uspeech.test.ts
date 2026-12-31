@@ -166,7 +166,7 @@ describe('currah µSpeech — SP0256 interface at 0x1000', () => {
 describe('currah µSpeech — output', () => {
   it('is silent while idle', () => {
     const { u, mem } = setup();
-    u.configure(3_500_000, 44100);
+    u.ensureRates(3_500_000, 44100);
     for (let i = 0; i < 100; i++) { u.advance(80, mem); expect(u.generateSampleMono()).toBe(0); }
   });
 });

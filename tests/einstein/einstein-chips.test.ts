@@ -46,10 +46,22 @@ const vdpReg = (m: EinsteinMachine, reg: number, val: number): void => { m.cpu.p
 const psg = (m: EinsteinMachine, reg: number, val: number): void => { m.cpu.portOut(0x02, reg); m.cpu.portOut(0x03, val); };
 
 describe('Einstein chip_state', () => {
-  it('lists the VDP, PSG, CTC, FDC, the ROM overlay and the board latches on both models', () => {
-    for (const model of ['einstein-tc01', 'einstein-256'] as const) {
-      expect(machine(model).services.debug.chips?.().map(c => c.name)).toEqual(['vdp', 'psg', 'ctc', 'fdc', 'paging', 'board']);
-    }
+  it('lists the VDP, PSG, CTC, FDC, the ROM overlay and the board latches, and the TC-01\'s PIO', () => {
+    expect(machine().services.debug.chips?.().map(c => c.name)).toEqual(['vdp', 'psg', 'ctc', 'pio', 'fdc', 'paging', 'board']);
+    expect(machine('einstein-256').services.debug.chips?.().map(c => c.name)).toEqual(['vdp', 'psg', 'ctc', 'fdc', 'paging', 'board']);
+  });
+
+  it('decodes the PIO, and the speech synthesiser only when it is fitted', () => {
+    const m = machine();
+    m.speech!.loadRom(new Uint8Array(2048));
+    m.setSpeech(true);
+    m.cpu.portOut(0x33, 0xCF); m.cpu.portOut(0x33, 0x7F);   // port B: bit control, b7 the only output
+    const [a, b] = chip(m, 'pio').split('\n');
+    expect(a).toContain('mode 1 input');
+    expect(b).toContain('mode 3 bit control, inputs 0x7F');
+    expect(chip(m, 'speech')).toContain('sounds taken 1, the last 63');   // open lines read high
+    m.setSpeech(false);
+    expect(() => chip(m, 'speech')).toThrow();
   });
 
   it('decodes the TC-01\'s TMS9929A and leaves its frame flag set', () => {

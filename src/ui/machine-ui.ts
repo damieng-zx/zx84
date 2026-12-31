@@ -96,6 +96,7 @@ const CONTRIBUTIONS = {
   einstein: {
     HardwareSection: lazy(() =>
       import('@/machines/einstein/ui/hardware-section.tsx').then(m => ({ default: m.EinsteinHardwareSection }))),
+    Peripherals: () => import('@/machines/einstein/ui/add-ons.ts').then(m => m.einsteinAddOnUi),
     Keyboard: lazy(() =>
       import('@/machines/einstein/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
     LibraryBrowser: lazy(() =>

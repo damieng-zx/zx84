@@ -1,7 +1,8 @@
 /**
  * The Einstein's chips for the debugger's `chip_state`: the video chip (the
  * TC-01's TMS9929A, the 256's V9938), the AY-3-8910 and the keyboard it scans,
- * the Z80 CTC as the board wires it, the WD1770, and the board's own latches
+ * the Z80 CTC as the board wires it, the TC-01's PIO and what is plugged into it,
+ * the WD1770, and the board's own latches
  * (the ROM overlay, the keyboard/ADC/fire interrupt sources, the status port,
  * the ADC).
  *
@@ -21,6 +22,7 @@ import { tmsLines } from '@/debug/chips/tms9918a.ts';
 import { v9938Lines } from '@/debug/chips/v9938.ts';
 import { wd179xLines } from '@/debug/chips/wd179x.ts';
 import { ctcLines } from '@/debug/chips/z80-ctc.ts';
+import { pioLines } from '@/debug/chips/z80-pio.ts';
 import { Tms9918a } from '@/cores/tms9918a.ts';
 import type { V9938 } from '@/cores/v9938.ts';
 import {
@@ -28,6 +30,7 @@ import {
   EINSTEIN_INT_FIRE, EINSTEIN_INT_KEY, EINSTEIN_KEY_INT_VECTOR, EINSTEIN_256_VDP_INT_VECTOR,
 } from './constants.ts';
 import type { EinsteinMachine } from './einstein-machine.ts';
+import type { EinsteinSpeechUnit } from './speech-unit.ts';
 
 /** The PSG's I/O ports carry the keyboard scan: port A selects rows, port B
  *  reads their columns. */
@@ -96,6 +99,14 @@ function dumpBoard(m: EinsteinMachine): string {
   return lines.join('\n');
 }
 
+function dumpSpeech(speech: EinsteinSpeechUnit): string {
+  const { chip, accepted, lastSound } = speech;
+  return [
+    `PB6 ${chip.idle ? '0: standby' : '1: speaking'}; ${chip.ready ? 'room for a sound' : 'a sound is waiting'}`,
+    `sounds taken ${accepted}${lastSound < 0 ? '' : `, the last ${lastSound}`}`,
+  ].join('\n');
+}
+
 export function einsteinChips(m: EinsteinMachine): ChipSection[] {
   const vdp = m.vdp;
   const chips: ChipSection[] = [
@@ -114,6 +125,21 @@ export function einsteinChips(m: EinsteinMachine): ChipSection[] {
       }).join('\n'),
     },
   ];
+  const { pio, speech } = m;
+  if (pio) {
+    chips.push({
+      name: 'pio',
+      description: 'The Z80 PIO (0x30-0x33): the printer port and the user I/O socket',
+      dump: () => pioLines(pio, hx, ['the printer', 'the user I/O socket']).join('\n'),
+    });
+  }
+  if (speech?.fitted) {
+    chips.push({
+      name: 'speech',
+      description: 'The speech synthesiser on the user I/O socket (0x32): its SP0256-AL2',
+      dump: () => dumpSpeech(speech),
+    });
+  }
   if (m.config.hasFDC) {
     chips.push({
       name: 'fdc',

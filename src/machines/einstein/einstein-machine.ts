@@ -28,6 +28,7 @@ import { Tms9918a, EINSTEIN_PALETTES } from '@/cores/tms9918a.ts';
 import { V9938, V9938_CYCLES_PER_LINE, V9938_HEIGHT } from '@/cores/v9938.ts';
 import { V9938Raster } from '@/cores/v9938-raster.ts';
 import { Z80Ctc } from '@/cores/z80-ctc.ts';
+import { PIO_PORT_B, Z80Pio } from '@/cores/z80-pio.ts';
 import { TapeDeck } from '@/media/tape/tap.ts';
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { Audio } from '@/audio.ts';
@@ -36,7 +37,10 @@ import { disasmOne, type DisasmLine } from '@/debug/z80/disasm.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
-import type { Machine, MachineHost, MachineKind, MachineDescriptor, BorderMode, SettingsView } from '@/machines/machine.ts';
+import {
+  soundDeviceGains,
+  type AuxRomRequest, type Machine, type MachineHost, type MachineKind, type MachineDescriptor, type BorderMode, type SettingsView,
+} from '@/machines/machine.ts';
 import { applyAySettings } from '@/machines/shared/ay-settings.ts';
 import { resolveDriveCount } from '@/machines/shared/drive-count.ts';
 import { einsteinDescriptor } from '@/machines/einstein/descriptor.ts';
@@ -51,6 +55,7 @@ import { EinsteinV9938ScreenText } from '@/ocr/einstein256.ts';
 import { EinsteinMemory } from '@/machines/einstein/einstein-memory.ts';
 import { EinsteinKeyboard } from '@/machines/einstein/einstein-keyboard.ts';
 import { installEinsteinMemoryHooks, wireEinsteinPortIO } from '@/machines/einstein/einstein-io.ts';
+import { EinsteinSpeechUnit, einsteinSpeechRom } from '@/machines/einstein/speech-unit.ts';
 import { createEinsteinConfig, type EinsteinConfig } from '@/machines/einstein/config.ts';
 import { StartTyping } from '@/machines/einstein/start-typing.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
@@ -93,6 +98,10 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   readonly ctc: Z80Ctc;
   /** Leftover CPU T-state (0/1) toward the next 2MHz CLK/TRG0-2 edge. */
   private ctcTrgPhase = 0;
+  /** The TC-01's PIO: port A is the printer's, port B the user I/O socket. */
+  readonly pio: Z80Pio | null;
+  /** The speech synthesiser that plugs into the user I/O socket (TC-01). */
+  readonly speech: EinsteinSpeechUnit | null;
   readonly keyboard: EinsteinKeyboard;
   readonly tape: TapeDeck;
   readonly mixer: AudioMixer;
@@ -195,12 +204,20 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     // board sources below it (MAME einstein.cpp's daisy devices) have no
     // under-service latch of their own, so they only watch the CTC's IEO.
     this.cpu.onReti = () => this.ctc.reti();
+    this.pio = null;
+    this.speech = null;
+    if (model === 'einstein-tc01') {
+      const pio = this.pio = new Z80Pio();
+      const speech = this.speech = new EinsteinSpeechUnit();
+      pio.inputs[PIO_PORT_B] = () => speech.read();
+      pio.onLines = (port, levels, driven) => { if (port === PIO_PORT_B) speech.drive(levels, driven); };
+    }
     this.keyboard = new EinsteinKeyboard(model);
     // CDT/TZX pulse timings are 3.5MHz-referenced; scale to the 4MHz Z80.
     this.tape = new TapeDeck(EINSTEIN_CPU_CLOCK);
     this.audio = new Audio();
     this.mixer = new AudioMixer(EINSTEIN_CPU_CLOCK);
-    this.mixer.beeperGain = 0;   // AY only, no beeper
+    this.mixer.beeperGain = 0;   // no beeper
     this.mixer.ayGain = 1;
     this.display = display ?? null;
 
@@ -250,19 +267,33 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   }
 
   /** Apply the Einstein-specific settings: the TMS9929A colour map (TC-01
-   *  only — the 256's palette is V9938 register-controlled) and the master
-   *  volume (AY-only, no beeper). */
+   *  only — the 256's palette is V9938 register-controlled), the volumes, and
+   *  whether the speech synthesiser is plugged in. */
   applySettings(view: SettingsView): void {
     if (this.vdp instanceof Tms9918a) {
       this.vdp.palette = EINSTEIN_PALETTES[view.get('einstein-color-map', 'accurate') as keyof typeof EINSTEIN_PALETTES];
     }
     this.audio.setVolume(view.get('volume', 70) / 100);
     applyAySettings(this.ay, view);
+    const gains = soundDeviceGains(this.descriptor.ui.soundDevices, view);
+    this.mixer.ayGain = gains.psg ?? 1;
+    this.mixer.monoGain = gains.speech ?? 1;
+    this.setSpeech(view.get('einstein-speech', false));
     this.bootDiskEnabled = view.get('einstein-xtaldos', true);
   }
 
-  /** Built-in WD1772 drive settings — once per build (no peripheral ROMs). */
-  prepare(view: SettingsView): [] {
+  /** Plug the speech synthesiser in or pull it out. */
+  setSpeech(on: boolean): void {
+    const { speech } = this;
+    if (!speech || on === speech.enabled) return;
+    speech.enabled = on;
+    speech.reset();
+  }
+
+  /** Built-in WD1772 drive settings, once per build, and the ROM of the speech
+   *  synthesiser if it is plugged in. */
+  prepare(view: SettingsView): AuxRomRequest[] {
+    this.setSpeech(view.get('einstein-speech', false));
     this.bootDiskEnabled = view.get('einstein-xtaldos', true);
     this.driveCount = resolveDriveCount(view, 'einstein', EINSTEIN_MAX_DRIVES);
     for (let u = 0; u < this.fdc.connected.length; u++) this.fdc.connected[u] = u < this.driveCount;
@@ -271,7 +302,8 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       this.fdc.writeProtect[1] = view.get('write-protect-b', false);
       this.fdc.forceReady[1] = view.get('drive-b-force-ready', false);
     }
-    return [];
+    const { speech } = this;
+    return speech?.enabled && !speech.chip.romLoaded ? [einsteinSpeechRom(speech)] : [];
   }
 
   // ── Machine: lifecycle ───────────────────────────────────────────────
@@ -313,6 +345,8 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     this.raster?.reset();
     this.ctc.reset();
     this.ctcTrgPhase = 0;
+    this.pio?.reset();
+    this.speech?.reset();
     this.memory.reset();
     this.keyboard.reset();
     this.audio.reset();
@@ -364,6 +398,8 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     const vdp = this.vdp;
     const raster = this.raster;
     const is256 = vdp instanceof V9938;
+    const speech = this.speech?.fitted ? this.speech : null;
+    speech?.setAudioRate(this.audio.sampleRate);
     // Active lines rendered per frame: the V9938's R9 LN bit picks 192/212.
     const activeLines = is256 ? vdp.visibleHeight : 192;
 
@@ -414,6 +450,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
         const dt = this.cpu.tStates - lastCtcT;
         if (dt > 0) {
           this.ctc.addCycles(dt);
+          speech?.advance(dt);
           lastCtcT = this.cpu.tStates;
           // 2MHz CLK/TRG0-2: one active edge per two CPU T-states.
           const trg = this.ctcTrgPhase + dt;
@@ -471,7 +508,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
           const elapsed = this.cpu.tStates - lastAudioT;
           if (elapsed > 0) {
             this.mixer.accumulate(0, elapsed);
-            this.mixer.generateSamples(this.audio, this.ay, true);
+            this.mixer.generateSamples(this.audio, this.ay, true, speech);
             lastAudioT = this.cpu.tStates;
           }
         }
@@ -593,11 +630,13 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
    * snapshots/einstein-state.ts): the drive count first, so a restore can
    * refuse a mismatch before it changes anything, then the CPU, the frame grid
    * and board latches, RAM, VDP, PSG, keyboard latches, CTC, the mounted disks
-   * (only `withMedia`) and the WD1770.
+   * (only `withMedia`), the WD1770, and on the TC-01 the PIO and the speech
+   * synthesiser.
    */
   saveState(w: StateWriter, withMedia: boolean): void {
     this.completeFrame();
-    w.section('CONF', () => w.u8(this.driveCount));
+    const speech = this.speech?.fitted ? this.speech : null;
+    w.section('CONF', () => { w.u8(this.driveCount); w.bool(speech !== null); });
     w.section('CPU ', () => this.cpu.saveState(w));
     w.section('MACH', () => {
       w.f64(this.frameStartT); w.f64(this.frameEndT); w.f64(this.frameNumber);
@@ -630,15 +669,30 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       }
     });
     w.section('FDC ', () => this.fdc.saveState(w));
+    if (this.pio) { const { pio } = this; w.section('PIO ', () => pio.saveState(w)); }
+    if (speech) w.section('SPCH', () => speech.saveState(w));
   }
 
   /** Restore a state written by {@link saveState}. The frame loop must be
-   *  stopped. Throws before changing anything if the drive count differs. */
+   *  stopped. Throws before changing anything if the drive count differs, or it
+   *  needs the speech synthesiser and that has no ROM. */
   loadState(r: StateReader): void {
-    const drives = r.section('CONF').u8();
+    const conf = r.section('CONF');
+    const drives = conf.u8();
     if (drives !== this.driveCount) {
       const n = (k: number) => (k === 1 ? 'one drive' : `${k} drives`);
       throw new Error(`This snapshot was saved with ${n(drives)} fitted and this Einstein has ${n(this.driveCount)}; change it in the Drives pane and load it again`);
+    }
+    // A state from before the synthesiser could be fitted says nothing of it.
+    if (conf.remaining > 0 && this.speech) {
+      const fitted = conf.bool();
+      if (fitted && !this.speech.chip.romLoaded) {
+        throw new Error('This snapshot was saved with the speech synthesiser: fit it in the Peripherals pane and load it again');
+      }
+      if (fitted !== this.speech.enabled) {
+        this.setSpeech(fitted);
+        this.host?.setFlagSetting?.('einstein-speech', fitted);
+      }
     }
     this.cpu.loadState(r.section('CPU '));
     {
@@ -676,6 +730,14 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       }
     }
     this.fdc.loadState(r.section('FDC '));
+    if (this.pio) {
+      if (r.peekSection('PIO ')) this.pio.loadState(r.section('PIO '));
+      else this.pio.reset();
+    }
+    if (this.speech) {
+      this.speech.reset();
+      if (r.peekSection('SPCH')) this.speech.loadState(r.section('SPCH'));
+    }
 
     // What the state does not hold: the host's keys (released above), the
     // audio pipeline, and nothing is part-way through a frame.
