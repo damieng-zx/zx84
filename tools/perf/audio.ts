@@ -84,11 +84,20 @@ const mixer = new AudioMixer(3500000);
 mixer.init(48000);
 const audio = new Audio();
 const drain = await connect(audio);
+// Optional calls also let this harness measure the pre-batching writer.
+bench('writer', 1200, () => {
+  audio.beginFrame?.();
+  for (let i = 0; i < 960; i++) audio.pushSample(i / 1024, -i / 1024);
+  audio.endFrame?.();
+  drain();
+});
 bench('mixer', 350, () => {
+  audio.beginFrame?.();
   for (let i = 0; i < 14000; i++) {
     mixer.accumulateLevel((i >> 7) & 1, 5);
     mixer.generateSamples(audio, null, false);
   }
+  audio.endFrame?.();
   drain();
 });
 

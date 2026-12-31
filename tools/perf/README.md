@@ -289,3 +289,22 @@ run the beeper loop with silent AY registers. Timings depend on host load.
 | Mixer | 100.053 | 52.723 | 47.3% |
 | Spectrum 48K | 384.785 | 358.960 | 6.7% |
 | Spectrum 128K | 511.136 | 488.234 | 4.5% |
+
+### Publish groups of stereo samples
+
+The writer case pushes 960 sample pairs per frame. The mixer case now
+also brackets its output with the same frame calls as a running machine.
+The producer publishes every 32 slots and flushes any tail at frame end.
+At most 31 sample pairs await publication during a frame. A real consumer
+may run concurrently, so the benchmark measures producer cost only.
+
+| Case | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| Writer | 13.192 | 2.050 | 84.5% |
+| Mixer | 52.850 | 40.647 | 23.1% |
+| Spectrum 48K | 357.461 | 340.003 | 4.9% |
+| Spectrum 128K | 497.185 | 458.435 | 7.8% |
+
+The first reference run was unusually slow across every case, including
+the two independent AY controls. The comparison uses a fresh baseline
+taken before changing the writer. Both AY controls then agreed within 1%.

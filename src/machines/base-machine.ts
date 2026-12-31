@@ -495,9 +495,11 @@ export abstract class BaseMachine {
    *  place that runs a frame goes through here. */
   protected stepFrame(): void {
     this.inFrame = true;
+    this.audio.beginFrame();
     try {
       this.runFrame();
     } finally {
+      this.audio.endFrame();
       this.inFrame = false;
     }
     if (this.frameCountReset) this.frameCountReset = false;
