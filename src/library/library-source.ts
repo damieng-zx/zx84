@@ -2,7 +2,8 @@
  * Software libraries that name their own download locations.
  *
  * A library is one JSON document on R2, beside the ROMs: `library/<name>.json`.
- * It holds the titles, and a `sources` table of the sites that host their files.
+ * It holds the titles, a `sources` table of the places their files are in, and
+ * the `provider` that hosts them all.
  * Each file lists where it can be had as `<source>:<path>` links, best first,
  * and the browser fetches it from there: zx84 hosts the document, not the files.
  *
@@ -33,6 +34,24 @@ export interface LibrarySource {
 
 export type LibrarySources = Record<string, LibrarySource>;
 
+/** Who hosts every file of a library, for the notice that zx84 does not
+ *  (`LibraryProviderNotice`). */
+export interface LibraryProvider {
+  /** As it reads in a sentence: "the Internet Archive". */
+  name: string;
+  /** A page of theirs with these files. */
+  url: string;
+  /** Their page on having a file removed. */
+  removal: string;
+}
+
+/** What every library document has besides its titles. */
+export interface LibraryDocument {
+  sources: LibrarySources;
+  /** Missing from a copy kept since before there was one. */
+  provider?: LibraryProvider;
+}
+
 /** One downloadable image. */
 export interface LibraryFile {
   /** Where to get it, best first: `<source>:<path>`, or a full https URL. The
@@ -54,6 +73,16 @@ export function linkUrl(link: string, sources: LibrarySources): string | null {
   const colon = link.indexOf(':');
   const source: LibrarySource | undefined = sources[link.slice(0, Math.max(colon, 0))];
   return source ? source.url + link.slice(colon + 1) : null;
+}
+
+/** The links that do not go to the site `provider` is on, which would make the
+ *  notice untrue. */
+export function linksElsewhere(files: readonly LibraryFile[], sources: LibrarySources, provider: LibraryProvider): string[] {
+  const { host } = new URL(provider.url);
+  return files.flatMap(file => file.links).filter(link => {
+    const url = linkUrl(link, sources);
+    return !url || new URL(url).host !== host;
+  });
 }
 
 /** The image in a download: the download itself, or the zip entry with the

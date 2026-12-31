@@ -2409,6 +2409,18 @@ input[type="range"]::-moz-range-thumb {
 
 .library-error { color: #c22; }
 
+/* Who hosts a library's files, above its list until something is searched for. */
+.library-provider {
+  margin: 0 3px;
+  padding: 6px 8px;
+  background: #eef;
+  color: #446;
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+.library-provider p { margin: 4px 0 0; }
+.library-provider a { color: #22c; }
+
 .library-list {
   max-height: 320px;
   overflow-y: auto;

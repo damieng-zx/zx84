@@ -11,7 +11,7 @@ import { nameMatches } from './name-match.ts';
 import { shortenLink, type CatalogueFile, type CatalogueTitle, type SkippedFile } from './catalogue.ts';
 import type { LibraryQuery } from './catalog.ts';
 import { parseTiDisk, tiDiskFiles } from '@/media/floppy/ti-disk.ts';
-import { crc32Hex, type LibraryFile, type LibraryShot, type LibrarySources } from './library-source.ts';
+import { crc32Hex, type LibraryDocument, type LibraryFile, type LibraryShot, type LibrarySources } from './library-source.ts';
 
 // ── The document ───────────────────────────────────────────────────────────
 
@@ -56,8 +56,7 @@ export interface Ti99Title {
   files: Ti99File[];
 }
 
-export interface Ti99Library {
-  sources: LibrarySources;
+export interface Ti99Library extends LibraryDocument {
   titles: Ti99Title[];
 }
 

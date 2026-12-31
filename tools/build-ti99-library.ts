@@ -20,7 +20,7 @@ import record from './title-shots/ti99.json' with { type: 'json' };
 import { unzip } from '../src/media/zip.ts';
 import type { LibraryShot, LibrarySources } from '../src/library/library-source.ts';
 import { buildTi99Library, diskStart, TI99_IMAGE_EXTENSIONS, type DownloadedFile } from '../src/library/ti99-library.ts';
-import { checkLinks, download, readCatalogue, writeLibrary } from './library-tools.ts';
+import { checkLinks, download, internetArchive, readCatalogue, writeLibrary } from './library-tools.ts';
 
 const NAME = 'Texas_Instruments_TI-99_4a_TOSEC_2012_04_23';
 const SET = `https://archive.org/download/${NAME}/${NAME}.zip`;
@@ -47,14 +47,15 @@ async function main(): Promise<void> {
   }
 
   const { titles, skipped } = buildTi99Library(records, SOURCES, downloads, SHOTS, STARTS);
-  writeLibrary('ti99', { sources: SOURCES, titles });
   const files = titles.flatMap(title => title.files);
+  const images = files.flatMap(file => file.dumps);
+  writeLibrary('ti99', { provider: internetArchive(`details/${NAME}`), sources: SOURCES, titles }, images);
   const count = (media: string): number => files.filter(file => file.media === media).length;
   console.log(`TI-99/4A: ${records.length} titles in the catalogue → ${titles.length} with a file: ${count('cartridge')} cartridges and ${count('disk')} disks, ${files.filter(file => file.tested).length} of them seen running, ${titles.filter(title => title.shots).length} titles with pictures`);
   for (const s of skipped) console.log(`  left out ${s.id}: ${s.reason}`);
   if (skipped.length) process.exitCode = 1;
 
-  await checkLinks(files.flatMap(file => file.dumps), SOURCES, TI99_IMAGE_EXTENSIONS);
+  await checkLinks(images, SOURCES, TI99_IMAGE_EXTENSIONS);
 }
 
 void main();

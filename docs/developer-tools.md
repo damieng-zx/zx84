@@ -360,7 +360,7 @@ off.
 | `pnpm run mcp` | Start the MCP server (`pnpm run mcp --model zx128k` to pick a machine) |
 | `pnpm run mascot` | Regenerate the favicon and mascot images from `tools/build-mascot.ts` |
 | `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the Sinclair software-library catalogs from ZXDB |
-| `pnpm run library:vectrex`, `library:memotech`, `library:ti99` | Rebuild the libraries that download from archive.org (the last two read the 8bitdb repository beside this one) |
+| `pnpm run library:vectrex`, `library:memotech`, `library:einstein`, `library:ti99` | Rebuild the libraries that download from archive.org (the last three read the 8bitdb repository beside this one) |
 
 Run `pnpm exec tsc --noEmit`, `pnpm test` and `pnpm run depcheck` before sending a
 change; all three must pass.

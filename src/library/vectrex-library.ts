@@ -13,7 +13,7 @@
 
 import { nameMatches } from './name-match.ts';
 import { describeDumpFlags, dumpRank, hasDumpFlag, parseTosecName, type TosecName } from './tosec-name.ts';
-import { crc32Hex, type LibraryFile, type LibrarySources } from './library-source.ts';
+import { crc32Hex, type LibraryDocument, type LibraryFile } from './library-source.ts';
 
 // ── The document ───────────────────────────────────────────────────────────
 
@@ -48,8 +48,7 @@ export interface VectrexTitle {
   files: VectrexFile[];
 }
 
-export interface VectrexLibrary {
-  sources: LibrarySources;
+export interface VectrexLibrary extends LibraryDocument {
   titles: VectrexTitle[];
 }
 

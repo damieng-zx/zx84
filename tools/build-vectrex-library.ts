@@ -11,18 +11,15 @@
  * CORS headers, so the library links straight to the per-image zips. The set is
  * read from the same address, so every link names a file that is really there.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { unzip } from '../src/media/zip.ts';
 import { downloadLibraryFile, type LibrarySources } from '../src/library/library-source.ts';
 import {
   buildVectrexTitles, VECTREX_IMAGE_EXTENSIONS, type VectrexLibrary, type VectrexSourceFile,
 } from '../src/library/vectrex-library.ts';
+import { internetArchive, writeLibrary } from './library-tools.ts';
 
-const OUT = resolve(dirname(fileURLToPath(import.meta.url)), 'out', 'vectrex.json');
-
-const SET_URL = 'https://archive.org/download/GCE_Vectrex_TOSEC_2012_04_23/GCE_Vectrex_TOSEC_2012_04_23.zip';
+const NAME = 'GCE_Vectrex_TOSEC_2012_04_23';
+const SET_URL = `https://archive.org/download/${NAME}/${NAME}.zip`;
 
 const SOURCES: LibrarySources = {
   tosec: { name: 'TOSEC GCE Vectrex set (2012-04-23) on archive.org', url: `${SET_URL}/` },
@@ -63,9 +60,8 @@ async function main(): Promise<void> {
   }
 
   const { titles, skipped } = buildVectrexTitles(sources);
-  const library: VectrexLibrary = { sources: SOURCES, titles };
-  mkdirSync(dirname(OUT), { recursive: true });
-  writeFileSync(OUT, `${JSON.stringify(library, null, 1)}\n`);
+  const library = { provider: internetArchive(`details/${NAME}`), sources: SOURCES, titles };
+  writeLibrary('vectrex', library, titles.flatMap(title => title.files));
 
   const files = titles.reduce((n, title) => n + title.files.length, 0);
   const reasons = new Map<string, number>();

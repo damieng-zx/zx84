@@ -12,7 +12,7 @@ vi.mock('@/store/persistence.ts', () => ({
   dbSave: vi.fn(async (key: string, data: Uint8Array) => { store.set(key, data); }),
 }));
 
-import { crc32Hex, downloadLibraryFile, fetchLibrary, linkUrl, type LibraryFile, type LibrarySources } from '@/library/library-source.ts';
+import { crc32Hex, downloadLibraryFile, fetchLibrary, linksElsewhere, linkUrl, type LibraryFile, type LibrarySources } from '@/library/library-source.ts';
 
 const SOURCES: LibrarySources = {
   one: { name: 'Site one', url: 'https://one.example/files/' },
@@ -120,5 +120,22 @@ describe('fetchLibrary', () => {
   it('fails when there is nothing to fall back on', async () => {
     serve({});
     await expect(fetchLibrary('vectrex')).rejects.toThrow('HTTP 404');
+  });
+});
+
+describe('saying who hosts a library', () => {
+  const provider = { name: 'Site one', url: 'https://one.example/about', removal: 'https://help.one.example/' };
+
+  it('finds nothing amiss when every link goes to the provider', () => {
+    expect(linksElsewhere([file('one:a.zip', 'https://one.example/b.zip')], SOURCES, provider)).toEqual([]);
+  });
+
+  it.each([
+    ['another source, though the first link is right', ['one:a.zip', 'two:a.zip'], ['two:a.zip']],
+    ['a full address elsewhere', ['https://zx84files.bitsparse.com/a.zip'], ['https://zx84files.bitsparse.com/a.zip']],
+    ['a site whose name only ends alike', ['https://not-one.example/a.zip'], ['https://not-one.example/a.zip']],
+    ['a source nobody named', ['three:a.zip'], ['three:a.zip']],
+  ])('reports %s', (_, links, elsewhere) => {
+    expect(linksElsewhere([file(...links)], SOURCES, provider)).toEqual(elsewhere);
   });
 });

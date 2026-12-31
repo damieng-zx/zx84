@@ -18,6 +18,8 @@ export interface CatalogueFile extends CataloguePart {
   /** What tells this file from the title's others. */
   label?: string;
   models?: string[];
+  /** What to type at the system's prompt to start it. */
+  start?: string;
   /** It was seen running on those models. */
   verified?: boolean;
   notes?: string;

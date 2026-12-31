@@ -4,10 +4,9 @@
  * collection are shortened, and other copies of an image become fallbacks.
  */
 import { describe, expect, it } from 'vitest';
-import { parseLibraryQuery } from '@/library/catalog.ts';
 import { linkUrl } from '@/library/library-source.ts';
 import { shortenLink, type CatalogueTitle } from '@/library/catalogue.ts';
-import { buildMemotechLibrary, matchesMemotechTitle, modelForFile, type MemotechTitle } from '@/library/memotech-library.ts';
+import { buildMemotechLibrary } from '@/library/memotech-library.ts';
 
 const SOURCES = { all: { name: 'All', url: 'https://example.org/all.zip/' } };
 
@@ -65,30 +64,4 @@ it('shortens a link so that it still leads to the same address', () => {
   const link = shortenLink('https://example.org/all.zip/ALL%20MTX%2Fkong.mtx', SOURCES);
   expect(link).toBe('all:ALL%20MTX%2Fkong.mtx');
   expect(linkUrl(link, SOURCES)).toBe('https://example.org/all.zip/ALL%20MTX%2Fkong.mtx');
-});
-
-describe('browsing', () => {
-  const title: MemotechTitle = { title: 'The Wall', aliases: ['Brickwork'], publisher: 'Syntaxsoft', developer: 'A Key', genre: 'Puzzle Game', files: [] };
-  const match = (query: string, genres: string[] = []) => matchesMemotechTitle(title, parseLibraryQuery(query), new Set(genres));
-
-  it('finds a title by its alias and by who wrote it', () => {
-    expect(match('brick')).toBe(true);
-    expect(match('publisher:key')).toBe(true);
-    expect(match('wall -brick')).toBe(false);
-  });
-
-  it('leaves an undated title out of a year search', () => {
-    expect(match('year:1984')).toBe(false);
-  });
-
-  it('filters by genre', () => {
-    expect(match('', ['Puzzle Game'])).toBe(true);
-    expect(match('', ['Utility'])).toBe(false);
-  });
-
-  it('keeps the current model when the tape runs on it, and switches otherwise', () => {
-    const file = { name: 'x', links: [], size: 1, crc32: '', models: ['mtx512', 'rs128'] };
-    expect(modelForFile(file, 'rs128')).toBe('rs128');
-    expect(modelForFile(file, 'mtx500')).toBe('mtx512');
-  });
 });

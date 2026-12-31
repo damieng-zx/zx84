@@ -86,9 +86,9 @@ export function wireEinsteinPortIO(m: EinsteinMachine): void {
     val &= 0xFF;
     if (m.portWatchpoints.size > 0) m.recordPortWatch(port, val, 'out');
     // Einstein 256: the VDP interrupt mask lives outside the on-board decode
-    // (0x80, high byte ignored). Bit0 set = masked off.
+    // (0x80, high byte ignored). Bit 0 clear = masked; bit 1 is the printer strobe.
     if (is256 && (port & 0xFF) === 0x80) {
-      m.vdpIntEnabled = (val & 0x01) === 0;
+      m.vdpIntEnabled = (val & 0x01) !== 0;
       return;
     }
     // The on-board devices decode at 0x00–0x3F (A6=A7=0). A6/A7 are NOT aliased:
