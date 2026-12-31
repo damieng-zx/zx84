@@ -80,12 +80,13 @@ describe('Einstein 256 V9938 port decode', () => {
     expect(vdp.regs[0]).toBe(0x02);
   });
 
-  it('masks the VDP interrupt via port 0x80', () => {
-    expect(m.vdpIntEnabled).toBe(true);
-    m.cpu.portOut(0x80, 0x01);
+  it('masks the VDP interrupt until port 0x80 bit 0 is set', () => {
+    // Einstein 256 manual, appendix K: "Bit 0: 0 = VDP mask on", bit 1 the strobe.
     expect(m.vdpIntEnabled).toBe(false);
-    m.cpu.portOut(0x80, 0x00);
+    m.cpu.portOut(0x80, 0x01);
     expect(m.vdpIntEnabled).toBe(true);
+    m.cpu.portOut(0x80, 0x02);
+    expect(m.vdpIntEnabled).toBe(false);
   });
 });
 

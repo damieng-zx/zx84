@@ -98,9 +98,9 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   readonly audio: Audio;
   display: IScreenRenderer | null;
 
-  /** Einstein 256: the V9938's daisy-chain interrupt can be masked off via
-   *  port 0x80 (bit0 set = disabled). Enabled at reset. */
-  vdpIntEnabled = true;
+  /** Einstein 256: port 0x80 bit 0 lets the V9938's interrupt through; 0 masks
+   *  it (Einstein 256 manual, appendix K), as the MOS does when it starts. */
+  vdpIntEnabled = false;
 
   /** Keyboard / ADC / fire interrupt requests (EINSTEIN_INT_* bits). The
    *  keyboard request is held until port 0x20 is read, the ADC's until
@@ -300,7 +300,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     this.keyboard.reset();
     this.audio.reset();
     this.mixer.reset();
-    this.vdpIntEnabled = true;
+    this.vdpIntEnabled = false;
     this.boardIntPending = 0;
     this.boardIntMask = 0;
     this.adcDoneAt = -1;
@@ -584,7 +584,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     w.section('MACH', () => {
       w.f64(this.frameStartT); w.f64(this.frameEndT); w.f64(this.frameNumber);
       w.u8(this.ctcTrgPhase);
-      w.bool(this.vdpIntEnabled);
+      w.bool(!this.vdpIntEnabled); // port 0x80 bit 0 clear
       w.u8(this.boardIntPending); w.u8(this.boardIntMask);
       w.f64(this.adcDoneAt);
       // The TC-01's ADC0844: the channel a conversion is on, the result latched
@@ -627,7 +627,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       const s = r.section('MACH');
       this.frameStartT = s.f64(); this.frameEndT = s.f64(); this.frameNumber = s.f64();
       this.ctcTrgPhase = s.u8() & 1;
-      this.vdpIntEnabled = s.bool();
+      this.vdpIntEnabled = !s.bool();
       this.boardIntPending = s.u8(); this.boardIntMask = s.u8();
       this.adcDoneAt = s.f64();
       this.adcChannel = s.u8() & 3; this.adcResult = s.u8(); this.pseudoAdc = s.u8();

@@ -48,6 +48,8 @@ function program(size: number, vdpPort: number, setup: number[]): Uint8Array {
 }
 
 const IM1 = [0xED, 0x56];
+/** LD A,1; OUT (80h),A: the 256 masks the VDP until bit 0 is set (its manual, appendix K). */
+const UNMASK_256 = [0x3E, 0x01, 0xD3, 0x80];
 const IM2 = [0x3E, 0x01, 0xED, 0x47, 0xED, 0x5E]; // LD A,1; LD I,A; IM 2
 
 function msx(model: 'hx-10' | 'hb-55'): MsxMachine {
@@ -82,7 +84,7 @@ function einstein(model: 'einstein-tc01' | 'einstein-256', r9 = 0): EinsteinMach
   const is256 = model === 'einstein-256';
   m.loadROM(program(is256 ? 0x4000 : 0x2000, 0x09, [
     ...vdpReg(0x09, 1, 0x60),
-    ...(is256 ? vdpReg(0x09, 9, r9) : []),
+    ...(is256 ? [...vdpReg(0x09, 9, r9), ...UNMASK_256] : []),
     ...IM2,
   ]));
   m.reset();
