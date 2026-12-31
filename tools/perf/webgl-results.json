@@ -1,0 +1,235 @@
+{
+  "base": "b6f798c5",
+  "chromium": "159.0.8154.6",
+  "framesPerBatch": 8,
+  "results": {
+    "rgb-1": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 291840,
+      "ms": [0.238, 0.35, 0.188, 0.175, 0.2, 0.2, 0.213],
+      "baselineMs": [3.425, 3.063, 3.762, 3.125, 4.763, 4.775, 3.063]
+    },
+    "rgb-2": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 1167360,
+      "ms": [0.45, 0.475, 0.475, 0.55, 0.5, 0.513, 0.5],
+      "baselineMs": [9.588, 9.838, 9.725, 11.387, 9.438, 10.825, 12.625]
+    },
+    "rgb-4": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 4669440,
+      "ms": [1.6, 1.75, 1.55, 1.788, 1.637, 1.75, 1.863],
+      "baselineMs": [31.012, 33.475, 26.3, 31.925, 28.1, 33.037, 31.713]
+    },
+    "crop-1": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 243900
+    },
+    "crop-2": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 975600
+    },
+    "crop-3": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 2195100
+    },
+    "crop-4": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 3902400
+    },
+    "half-width": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 583680
+    },
+    "fractional": {
+      "draws": 2,
+      "baselineDraws": 2,
+      "bytesCompared": 1313280
+    },
+    "oversampled": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 1167360
+    },
+    "fractional-rows": {
+      "draws": 2,
+      "baselineDraws": 2,
+      "bytesCompared": 656640
+    },
+    "composite": {
+      "draws": 2,
+      "baselineDraws": 2,
+      "bytesCompared": 1167360
+    },
+    "phosphor": {
+      "draws": 2,
+      "baselineDraws": 2,
+      "bytesCompared": 1167360
+    },
+    "controls": {
+      "draws": 2,
+      "baselineDraws": 2,
+      "bytesCompared": 1167360
+    },
+    "scanlines": {
+      "draws": 2,
+      "baselineDraws": 2,
+      "bytesCompared": 1167360
+    },
+    "lcd": {
+      "draws": 2,
+      "baselineDraws": 2,
+      "bytesCompared": 1167360
+    },
+    "upscaler": {
+      "draws": 3,
+      "baselineDraws": 3,
+      "bytesCompared": 1167360
+    },
+    "back-to-rgb": {
+      "draws": 1,
+      "baselineDraws": 2,
+      "bytesCompared": 1167360
+    }
+  },
+  "app": {
+    "before": {
+      "webgl-static": {
+        "refreshHz": 59.91,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 20.59,
+        "taskMsPerSec": 29.18
+      },
+      "webgl-paused": {
+        "refreshHz": 60.29,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 1.08,
+        "taskMsPerSec": 7.3
+      },
+      "webgl-moving": {
+        "refreshHz": 60.14,
+        "uploadsPerSec": 50.18,
+        "uploadMiBPerSec": 13.97,
+        "drawsPerSec": 100.36,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 31.84,
+        "taskMsPerSec": 652.92
+      },
+      "webgl-paused-noise": {
+        "refreshHz": 59.99,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 119.97,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 7.48,
+        "taskMsPerSec": 635.16
+      },
+      "canvas-static": {
+        "refreshHz": 60.23,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 24.28,
+        "taskMsPerSec": 40.88
+      },
+      "canvas-paused": {
+        "refreshHz": 60.2,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 1.19,
+        "taskMsPerSec": 15.02
+      },
+      "canvas-moving": {
+        "refreshHz": 60.19,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 50.22,
+        "scriptMsPerSec": 31.43,
+        "taskMsPerSec": 54.55
+      }
+    },
+    "after": {
+      "webgl-static": {
+        "refreshHz": 60.25,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 21.92,
+        "taskMsPerSec": 31.16
+      },
+      "webgl-paused": {
+        "refreshHz": 59.9,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 1.1,
+        "taskMsPerSec": 7.46
+      },
+      "webgl-moving": {
+        "refreshHz": 60.19,
+        "uploadsPerSec": 50.23,
+        "uploadMiBPerSec": 13.98,
+        "drawsPerSec": 50.23,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 33.1,
+        "taskMsPerSec": 119.19
+      },
+      "webgl-paused-noise": {
+        "refreshHz": 59.97,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 119.95,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 7.88,
+        "taskMsPerSec": 712.94
+      },
+      "canvas-static": {
+        "refreshHz": 59.67,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 23.43,
+        "taskMsPerSec": 40.03
+      },
+      "canvas-paused": {
+        "refreshHz": 60.16,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 0,
+        "scriptMsPerSec": 1.42,
+        "taskMsPerSec": 15.28
+      },
+      "canvas-moving": {
+        "refreshHz": 60.12,
+        "uploadsPerSec": 0,
+        "uploadMiBPerSec": 0,
+        "drawsPerSec": 0,
+        "blitsPerSec": 49.77,
+        "scriptMsPerSec": 30.67,
+        "taskMsPerSec": 53.58
+      }
+    }
+  }
+}

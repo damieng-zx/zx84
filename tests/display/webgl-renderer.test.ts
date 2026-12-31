@@ -224,7 +224,8 @@ type Draw = ReturnType<ReturnType<typeof makeRenderer>['frame']>[number];
 const value = (d: Draw, name: string) => d.program!.uniforms.get(name)?.lastValue;
 /** Passes are told apart by a uniform only they set. */
 const passName = (d: Draw): string =>
-  value(d, 'u_outWidth') !== undefined ? 'signal'
+  value(d, 'u_repeat') !== undefined ? 'direct'
+    : value(d, 'u_outWidth') !== undefined ? 'signal'
     : value(d, 'u_decay') !== undefined ? 'persist'
       : value(d, 'u_sigma') !== undefined ? 'blur'
         : value(d, 'u_lag') !== undefined ? 'response'
@@ -239,7 +240,7 @@ describe('WebGLRenderer frame reuse', () => {
   it('uploads the first black frame and catches a one-pixel change in a reused buffer', () => {
     const { r, mock, frame } = makeRenderer(3, 2);
     const uploads = () => mock.log.filter(e => e.call === 'texSubImage2D').length;
-    expect(names(frame())).toEqual(['signal', 'tube']);
+    expect(names(frame())).toEqual(['direct']);
     expect(frame()).toEqual([]);
     expect(uploads()).toBe(1);
     const pixels = new Uint8Array(32).subarray(4, 28);
@@ -248,7 +249,7 @@ describe('WebGLRenderer frame reuse', () => {
     pixels[22] = 255;
     r.updateTexture(pixels);
     expect(uploads()).toBe(2);
-    expect(names(mock.drawCalls)).toEqual(['signal', 'tube']);
+    expect(names(mock.drawCalls)).toEqual(['direct']);
     pixels[22] = 0;
     r.updateTexture(pixels);
     expect(uploads()).toBe(3);
@@ -276,12 +277,12 @@ describe('WebGLRenderer frame reuse', () => {
     expect(r.needsRefresh).toBe(false);
     r.setViewport(1, 0, 2, 2);
     expect(r.needsRefresh).toBe(true);
-    expect(names(frame())).toEqual(['signal', 'tube']);
+    expect(names(frame())).toEqual(['direct']);
     r.setScale(3);
-    expect(names(frame())).toEqual(['signal', 'tube']);
+    expect(names(frame())).toEqual(['direct']);
     expect(mock.log.filter(e => e.call === 'texSubImage2D')).toHaveLength(1);
     r.resize(2, 4);
-    expect(names(frame(2, 4))).toEqual(['signal', 'tube']);
+    expect(names(frame(2, 4))).toEqual(['direct']);
     expect(mock.log.filter(e => e.call === 'texSubImage2D')).toHaveLength(2);
   });
 
@@ -297,7 +298,7 @@ describe('WebGLRenderer frame reuse', () => {
     expect(r.needsRefresh).toBe(true);
     expect(value(signalOf(frame()), 'u_frame')).toBe(first + 1);
     look({});
-    expect(names(frame())).toEqual(['signal', 'tube']);
+    expect(names(frame())).toEqual(['direct']);
     expect(r.needsRefresh).toBe(false);
     expect(frame()).toEqual([]);
     expect(mock.log.filter(e => e.call === 'texSubImage2D')).toHaveLength(1);
@@ -367,11 +368,12 @@ describe('WebGLRenderer size', () => {
     r.setViewport(16, 16, 320, 256);
     r.resize(256, 192);
     expect([canvas.width, canvas.height]).toEqual([512, 384]);
-    expect(value(signalOf(frame(256, 192)), 'u_view')).toEqual([0, 0, 256, 192]);
+    expect(value(frame(256, 192)[0], 'u_view')).toEqual([0, 0, 256, 192]);
   });
 
   it('counts scanlines, not buffer rows, when the buffer has two rows to a line', () => {
-    const { r, frame } = makeRenderer(640, 512);
+    const { r, frame, look } = makeRenderer(640, 512);
+    look({ scanlines: 0.5 });
     r.setOversample(2);
     const draws = frame();
     expect(value(tubeOf(draws), 'u_lines')).toBe(256);
@@ -381,12 +383,49 @@ describe('WebGLRenderer size', () => {
 });
 
 describe('WebGLRenderer passes', () => {
-  it('a raw look needs only the signal and the tube', () => {
-    const { frame } = makeRenderer();
+  it.each([1, 2, 4])('draws raw RGB straight to the canvas at %ix', scale => {
+    const { r, frame } = makeRenderer(304, 240);
+    r.setScale(scale);
     const draws = frame();
-    expect(names(draws)).toEqual(['signal', 'tube']);
-    expect(draws[0].framebuffer).not.toBeNull();
-    expect(draws[1].framebuffer).toBeNull();
+    expect(names(draws)).toEqual(['direct']);
+    expect(draws[0].framebuffer).toBeNull();
+    expect(value(draws[0], 'u_repeat')).toEqual([scale, scale]);
+    expect(draws[0].viewport).toEqual([0, 0, 304 * scale, 240 * scale]);
+  });
+
+  it('checks both axes again when the aspect, scale or oversampling changes', () => {
+    const { r, frame } = makeRenderer(768, 272);
+    r.setPixelAspectX(0.5);
+    expect(value(frame()[0], 'u_repeat')).toEqual([1, 2]);
+    r.setScale(3);
+    expect(names(frame())).toEqual(['signal', 'tube']);
+    r.setPixelAspectX(1);
+    expect(value(frame()[0], 'u_repeat')).toEqual([3, 3]);
+    r.setOversample(2);
+    expect(names(frame())).toEqual(['signal', 'tube']);
+    r.setScale(4);
+    expect(value(frame()[0], 'u_repeat')).toEqual([2, 2]);
+  });
+
+  it('ignores the inactive monitor controls and colour metadata supplied by the shell', () => {
+    const { frame, look } = makeRenderer();
+    look({ maskStrength: 0.6, wires: 0.12, ntsc: true, colorBlock: [8, 8] });
+    expect(names(frame())).toEqual(['direct']);
+  });
+
+  const effects: Partial<ScreenLook>[] = [
+    { brightness: 0.01 }, { contrast: 0.8 }, { saturation: 0 }, { gamma: 1.2 },
+    { phosphor: [0, 1, 0] }, { invert: true }, { attrGrid: 0.2 }, { drive: 0.9 },
+    { whitePoint: 7000 }, { blackLevel: 0.1 }, { softness: 0.1 }, { scanlines: 0.5 },
+    { convergence: 0.1 }, { signal: 'svideo' }, { mask: MASK_APERTURE, maskStrength: 0.5 },
+  ];
+  it.each(effects)('restores the signal and tube for %j on a held frame', effect => {
+    const { frame, look } = makeRenderer(8, 8);
+    expect(names(frame())).toEqual(['direct']);
+    look(effect);
+    expect(names(frame())).toEqual(['signal', 'tube']);
+    look({});
+    expect(names(frame())).toEqual(['direct']);
   });
 
   it('runs every pass in the order a set does', () => {
@@ -396,7 +435,8 @@ describe('WebGLRenderer passes', () => {
   });
 
   it('the signal is one row per source row and as wide as the output', () => {
-    const { frame } = makeRenderer(352, 288);
+    const { frame, look } = makeRenderer(352, 288);
+    look({ softness: 0.2 });
     expect(signalOf(frame()).viewport).toEqual([0, 0, 704, 288]);
   });
 
@@ -429,6 +469,8 @@ describe('WebGLRenderer passes', () => {
   it('samples only the cropped part of the source', () => {
     const { r, frame } = makeRenderer(352, 288);
     r.setViewport(16, 24, 320, 240);
+    expect(value(frame()[0], 'u_view')).toEqual([16, 24, 320, 240]);
+    r.setPixelAspectX(0.75);
     expect(value(signalOf(frame()), 'u_view')).toEqual([16, 24, 320, 240]);
   });
 });
@@ -584,7 +626,7 @@ describe('WebGLRenderer look', () => {
     look({ noise: 0.7, phosphor: [1, 0.69, 0] });
     let s = signalOf(frame());
     expect([value(s, 'u_noise'), value(s, 'u_mono'), value(s, 'u_phosphor')]).toEqual([0.7, 1, [1, 0.69, 0]]);
-    look({});
+    look({ scanlines: 0.5 });
     s = signalOf(frame());
     expect([value(s, 'u_noise'), value(s, 'u_mono')]).toEqual([0, 0]);
   });

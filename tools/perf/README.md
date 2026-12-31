@@ -217,3 +217,45 @@ Animated effects still draw. With paused noise the upload savings came
 with a small increase in script time, from 5.84 to 7.19 ms/s. Both moving
 cases maintained about 50 updates/s. Timing samples overlap for motion,
 so these measurements do not establish a gameplay speedup.
+
+### Single-pass RGB
+
+Use the same Playwright setup as above. From the candidate worktree, supply
+the reference checkout's source directory to build the original renderer.
+Use a trusted local bundle for `--compare` since it runs in the test page.
+
+```powershell
+New-Item -ItemType Directory -Force -Path tools/out
+node tools/perf/webgl.mjs --src ../reference/src --baseline tools/out/reference.js
+node tools/perf/webgl.mjs --compare tools/out/reference.js --save tools/out/webgl.json
+```
+
+[webgl.mjs](webgl.mjs) builds the renderer with Vite and runs both versions
+on separate canvases in one headless Chromium page. Each frame changes a
+pixel in a 304 × 240 RGBA buffer. A one-pixel readback at the end of each
+eight-frame batch waits for completion. The test discards two warm-up
+batches and alternates the order of the renderers across seven measured
+batches. Full pixel comparisons run outside the timed batches.
+
+[Recorded results](webgl-results.json) compare `b6f798c5` to single-pass RGB.
+Times are median milliseconds per changed frame, including the upload and
+the amortized readback. These isolate WebGL work from CPU emulation and
+frame pacing. Hardware and graphics drivers can give very different timings.
+
+| Scale | Two passes | One pass | Reduction |
+| --- | ---: | ---: | ---: |
+| 1× | 3.425 | 0.200 | 94.2% |
+| 2× | 9.838 | 0.500 | 94.9% |
+| 4× | 31.713 | 1.750 | 94.5% |
+
+All 25,338,120 output bytes matched across 18 cases. The test checks the
+full canvas, odd-sized crops, non-square pixels, oversampling, fractional
+scales, composite video, phosphor tint, picture controls, scanlines, LCD,
+upscaling and returning to RGB. It also checks each unfiltered integer
+output against source RGB with opaque alpha, independently of the reference.
+
+In one separate production app run per build with [render.mjs](render.mjs),
+the moving Spectrum scene held about 50 updates/s. Draw calls fell from
+100.36 to 50.23 per second. Paused and unchanged screens still issued zero
+draws, and paused noise continued at about 120 draws/s. The isolated timing
+reductions above do not predict a speedup for the entire emulator.
