@@ -49,9 +49,12 @@ export interface DeckTapeServiceOptions {
   deck: TapeDeck;
   /** Parse a TAP image (the deck's own reader, or the machine's own format). */
   parseTap: (data: Uint8Array) => TapeBlock[];
+  /** Turn a recording into what the machine reads, where that is not its sound. */
+  parseWav?: (data: Uint8Array) => TapeBlock[];
   /** The machine's save codec: recorder pulses → a tape file, or null when
    *  nothing recognisable was written. */
-  save: (pulses: ArrayLike<number>) => { data: Uint8Array; filename: string } | null;  /** The recorder pulses to hand `save`. */
+  save: (pulses: ArrayLike<number>) => { data: Uint8Array; filename: string } | null;
+  /** The recorder pulses to hand `save`. */
   recordedPulses: () => ArrayLike<number>;
   /** Tag a freshly parsed tape before it mounts — the machines whose files carry
    *  a name/type pair the pane should list as the load line (the Ace). */
@@ -139,7 +142,7 @@ export class DeckTapeService implements TapeService {
       const ext = name.toLowerCase().split('.').pop() ?? '';
       blocks = ext === 'tzx' || ext === 'cdt' ? parseTZX(data)
         : ext === 'csw' ? await parseCSW(data)
-        : ext === 'wav' ? wavToPulseBlocks(data)
+        : ext === 'wav' ? (this.o.parseWav ?? wavToPulseBlocks)(data)
         : this.o.parseTap(data);
     } catch {
       return false;

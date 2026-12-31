@@ -120,6 +120,8 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
   nc150: 'NC150 Notepad',
   nc200: 'NC200 Notebook',
   'ti99-4a': 'TI-99/4A',
+  mo5: 'Thomson MO5',
+  to770: 'Thomson TO7/70',
 };
 
 /**
@@ -129,7 +131,7 @@ export const MODEL_LABELS: Record<MachineModel, string> = {
  */
 const MAKERS = [
   'Acorn', 'Apple', 'Atari', 'Camputers', 'Commodore', 'Memotech', 'Oric',
-  'Sharp', 'Sony', 'Timex', 'Toshiba',
+  'Sharp', 'Sony', 'Thomson', 'Timex', 'Toshiba',
 ] as const;
 
 /** The menu's label for a model: `MODEL_LABELS` with the maker's own name
@@ -430,6 +432,14 @@ export const MODEL_MENU: MenuItem[] = [
     label: 'Texas Instruments',
     children: [
       modelEntry('ti99-4a'),
+    ],
+  },
+  {
+    value: 'thomson',
+    label: 'Thomson',
+    children: [
+      modelEntry('mo5'),
+      modelEntry('to770'),
     ],
   },
   {

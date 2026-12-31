@@ -28,6 +28,7 @@ Each machine has its own sheet covering its models, built-in hardware, periphera
 | Sinclair clones | [Pentagon 128, 512, 1024, Scorpion ZS-256](docs/machines/sinclair-clones.md) |
 | Tandy | [TRS-80](docs/machines/trs-80.md) Model I, Model III · [Color Computer](docs/machines/coco.md) 2, 2B, 3 |
 | Texas Instruments | [TI-99/4A](docs/machines/ti-99-4a.md) |
+| Thomson | [MO5, TO7/70](docs/machines/thomson.md) |
 | Timex | [Timex Sinclair 1000, 1500](docs/machines/zx80-zx81.md) · [Timex Computer 2048](docs/machines/timex-computer-2048.md) · [Timex 2068](docs/machines/timex-sinclair-2068.md) |
 | Other British | [Camputers Lynx](docs/machines/camputers-lynx.md) 48K, 96K, 128K · [Dragon 32, 64](docs/machines/dragon.md) · [Enterprise 64, 128](docs/machines/enterprise.md) · [Jupiter Ace](docs/machines/jupiter-ace.md) · [Memotech MTX500, MTX512, RS128](docs/machines/memotech-mtx.md) · [Oric-1, Oric Atmos](docs/machines/oric-atmos.md) · [SAM Coupé](docs/machines/sam-coupe.md) · [Tatung Einstein TC-01, 256](docs/machines/tatung-einstein.md) |
 
@@ -182,6 +183,12 @@ zx84 stands on decades of work by people who documented, emulated and preserved 
 ### Tatung Einstein
 
 - The authors of MAME's Einstein driver, which showed how the machine behaves.
+
+### Thomson
+
+- **Antoine Miné**, whose Thomson drivers in MESS and MAME describe how the MO5 and TO7/70 are wired.
+- **Michel Oury**, whose technical manuals for the MO5 and the TO7/70 give their timing and circuits.
+- The members of the **Logiciels Moto** forum, for their notes and measurements on real machines.
 
 ### TI-99/4A
 

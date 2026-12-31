@@ -29,7 +29,7 @@ import type { MachineModel } from '@/models.ts';
 import type { OcrGridName, FontSource } from '@/ocr/ocr.ts';
 import type { BasicListingLine, BasicVariable } from '@/basic/types.ts';
 
-export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100' | 'pet' | 'atari2600' | 'apple3' | 'videopac' | 'osborne' | 'mz80' | 'colecovision' | 'ti99' | 'sg1000';
+export type MachineKind = 'spectrum' | 'cpc' | 'einstein' | 'msx' | 'zx8x' | 'mtx' | 'lynx' | 'jupiter-ace' | 'sam-coupe' | 'pcw' | 'bbc' | 'electron' | 'acorn-system' | 'apple2' | 'apple1' | 'enterprise' | 'atari' | 'c64' | 'vic20' | 'c128' | 'atom' | 'oric' | 'plus4' | 'trs80' | 'vectrex' | 'coco' | 'dragon' | 'nc100' | 'pet' | 'atari2600' | 'apple3' | 'videopac' | 'osborne' | 'mz80' | 'colecovision' | 'ti99' | 'sg1000' | 'thomson';
 
 /** Keyboard/ROM locale for international machine variants.
  *  'uk' = default (English, no locale-specific ROM/keyboard). */
@@ -985,6 +985,10 @@ export interface MediaService {
    * mount one file.
    */
   mountArchive?(files: readonly ArchiveFile[], archiveName: string): Promise<MountResult | null>;
+  /** Whether a file is this machine's own system ROM, by its contents, so that
+   *  the shell can load it into a machine that has none yet. For machines whose
+   *  ROM the user supplies. */
+  isSystemRom?(data: Uint8Array, filename: string): boolean;
 }
 
 /** One file out of an archive handed to `MediaService.mountArchive`. */

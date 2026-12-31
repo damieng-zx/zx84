@@ -1,0 +1,127 @@
+.thomson-keyboard {
+  --u: var(--keyboard-scene-px);
+  position: relative;
+  font-family: var(--font-keycap);
+}
+.thomson-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border-radius: calc(4 * var(--u));
+}
+.thomson-key__legend { position: absolute; inset: 0; pointer-events: none; line-height: 1; white-space: nowrap; }
+.thomson-key__legend > span { position: absolute; }
+.thomson-key__sign { display: block; width: calc(15 * var(--u)); height: calc(12 * var(--u)); margin: auto; fill: none; stroke: currentColor; stroke-width: 1.9; }
+
+/* MO5: a black case, grey-brown keys. */
+.mo5-keyboard::before {
+  background: linear-gradient(#383532, #2a2826);
+  box-shadow: inset 0 1px #55504b, inset 0 -2px #151413;
+}
+.mo5-name { color: #cfd86a; }
+.mo5-maker { color: #f1f1ee; }
+.mo5-accent {
+  border: calc(0.9 * var(--u)) solid #a9a7a3;
+  border-bottom: 0;
+  color: #c9c7c3;
+  font-size: calc(10 * var(--u));
+  line-height: calc(10 * var(--u));
+  text-align: center;
+  box-sizing: border-box;
+}
+.mo5-key {
+  --key: #857a70;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--key), white 9%), var(--key) 55%);
+  border-radius: calc(2.4 * var(--u));
+  box-shadow:
+    inset 0 calc(-1.6 * var(--u)) color-mix(in srgb, var(--key), black 26%),
+    inset 0 calc(0.6 * var(--u)) color-mix(in srgb, var(--key), white 26%),
+    0 0 0 calc(1.2 * var(--u)) #151312,
+    calc(1 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u)) #0009;
+  color: #f8f8f6;
+}
+.mo5-key:hover { filter: brightness(1.12); }
+.mo5-key.pressed {
+  --key: #7894b0;
+  transform: translateY(calc(1 * var(--u)));
+}
+.mo5-key .thomson-key__main { left: 12%; top: 8%; font-size: calc(17 * var(--u)); }
+.mo5-key .thomson-key__shift { right: 8%; top: 9%; font-size: calc(11.5 * var(--u)); color: #e3ec55; }
+.mo5-key .thomson-key__basic {
+  left: 12%;
+  bottom: 12%;
+  color: #241f1c;
+  font-family: var(--font-keycap-narrow);
+  font-size: calc(7.6 * var(--u));
+}
+.mo5-key .thomson-key__basic--long { left: 9%; transform: scaleX(0.86); transform-origin: left; }
+.mo5-key:is(.thomson-key--word, .thomson-key--arrow) .thomson-key__main { left: 0; right: 0; text-align: center; font-size: calc(9.8 * var(--u)); top: 14%; }
+.mo5-key.thomson-key--arrow .thomson-key__main { font-size: calc(15 * var(--u)); top: 4%; }
+.mo5-key.thomson-key--arrow .thomson-key__sign { margin-top: calc(2.5 * var(--u)); }
+.mo5-key.thomson-key--digit .thomson-key__sign { margin: calc(1.5 * var(--u)) 0 0 calc(-2 * var(--u)); }
+.mo5-key:is(.thomson-key--word, .thomson-key--arrow) .thomson-key__basic { left: 0; right: 0; text-align: center; }
+.mo5-key:is(.thomson-key--enter, .thomson-key--basic) .thomson-key__main {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(11 * var(--u));
+}
+/* These two have a coloured panel let into the cap. */
+.mo5-key:is(.thomson-key--shift, .thomson-key--basic):not(.pressed)::before {
+  content: '';
+  position: absolute;
+  inset: calc(1.4 * var(--u)) calc(1.4 * var(--u)) calc(2.6 * var(--u));
+  border-radius: calc(1.6 * var(--u));
+  background: #171615;
+}
+.mo5-key.thomson-key--shift:not(.pressed)::before { background: #e6ec62; }
+
+/* TO7/70: a pale case, off-white caps in a brown tray. */
+.to770-keyboard::before {
+  background: linear-gradient(#e3e5dc, #d2d4ca);
+  box-shadow: inset 0 1px #fff, inset 0 -2px #a5a79d;
+}
+.to770-name { color: #5b4a43; }
+.to770-maker { color: #a9acd0; }
+.to770-tray {
+  background: #b4a59b;
+  box-shadow: 0 0 0 calc(1 * var(--u)) #5d4f47, 0 calc(2 * var(--u)) 0 #fff9;
+}
+.to770-well { background: #3f322b; }
+.to770-wing { background: linear-gradient(90deg, #b9aba3, #a7988f 24%, #a7988f 76%, #bbada5); border-radius: calc(1.5 * var(--u)); }
+.to770-sound {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: #a08f84;
+  font: calc(10 * var(--u)) / 1 var(--font-keycap);
+  text-shadow: 0 calc(0.6 * var(--u)) #d0c3ba;
+}
+.to770-sound i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); border-radius: 50%; background: #3a2f2a; }
+.to770-key {
+  --cap: #e9e5da;
+  color: #473a34;
+}
+.to770-key--grey { --cap: #b9aaa1; }
+.to770-key.thomson-key--enter { --cap: #f5d51c; }
+.to770-key .thomson-key__main { left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: calc(14 * var(--u)); }
+.to770-key .thomson-key__shift { color: #2fae72; }
+.to770-key:is(.thomson-key--digit, .thomson-key--corner) .thomson-key__main { right: auto; left: calc(3.5 * var(--u)); top: calc(1.5 * var(--u)); transform: none; }
+.to770-key.thomson-key--digit .thomson-key__shift { right: calc(3 * var(--u)); top: calc(2 * var(--u)); font-size: calc(11 * var(--u)); }
+.to770-key.thomson-key--corner .thomson-key__main { left: calc(1.5 * var(--u)); font-size: calc(10 * var(--u)); }
+.to770-key.thomson-key--pair .thomson-key__main { top: 72%; font-size: calc(12.5 * var(--u)); }
+.to770-key.thomson-key--pair .thomson-key__shift { left: 0; right: 0; top: 0; text-align: center; font-size: calc(12 * var(--u)); }
+.to770-key.thomson-key--pair .thomson-key__sign { width: calc(11 * var(--u)); height: calc(9 * var(--u)); }
+.to770-key.thomson-key--arrow .thomson-key__main { font-size: calc(17 * var(--u)); }
+.to770-key.thomson-key--word .thomson-key__main { top: 28%; font-size: calc(10.5 * var(--u)); }
+.to770-key.thomson-key--enter .thomson-key__main { font-size: calc(12 * var(--u)); }
+.to770-key.thomson-key--shift .thomson-key__main { color: #2fae72; font: calc(13 * var(--u)) / 1 Arial, Helvetica, sans-serif; }
+.to770-key__accent {
+  position: absolute;
+  right: calc(3 * var(--u));
+  bottom: calc(1 * var(--u));
+  color: #5a59c8;
+  font-size: calc(10.5 * var(--u));
+  line-height: 1;
+}

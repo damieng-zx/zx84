@@ -26,7 +26,7 @@ vi.mock('@/store/persistence.ts', async (importOriginal) => ({
   clearCartridge: (kind: string) => { calls.push(`clear ${kind}`); },
 }));
 
-import { romManager, setMachine, setRomData } from '@/shell/context.ts';
+import { machine, romManager, setMachine, setRomData } from '@/shell/context.ts';
 import { loadFile } from '@/shell/media.ts';
 import { cartridgeName, setCartridgeName, setCurrentModel, statusText } from '@/state/machine-state.ts';
 import { atariDescriptor } from '@/machines/atari/descriptor.ts';
@@ -104,6 +104,17 @@ describe('loading a file into a machine whose ROM was not downloaded', () => {
     await loadFile(new Uint8Array(1), 'game.atr');
     expect(calls).toEqual(['switch atari800']);
     expect(statusText()).toBe('Failed to download the ROM this machine needs to run game.atr');
+  });
+
+  it('takes the ROM itself, when the machine says the file is that', async () => {
+    retry.run = () => {};
+    const { media } = machine!.services;
+    media.isSystemRom = (data, name) => data.length === 4 && name === 'os.rom';
+    await loadFile(new Uint8Array(4), 'os.rom');
+    expect(calls[0]).toBe('mount');
+    calls.length = 0;
+    await loadFile(new Uint8Array(3), 'os.rom');
+    expect(calls).toEqual(['switch atari800']);
   });
 
   it('loads straight away on a machine with no ROM of its own (an empty image)', async () => {

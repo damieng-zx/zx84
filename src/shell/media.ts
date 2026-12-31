@@ -207,8 +207,8 @@ export interface LoadOptions {
 export async function loadFile(data: Uint8Array, filename: string, unit?: number, options: LoadOptions = {}): Promise<void> {
   // Without its ROM (the download failed) a machine would take the file and
   // then sit there, so fetch that first. A machine that has no ROM of its own
-  // holds an empty image rather than none.
-  if (!romData) {
+  // holds an empty image rather than none. The file may be that very ROM.
+  if (!romData && !machine?.services.media.isSystemRom?.(data, filename)) {
     await switchModel(currentModel());
     if (!romData) { setStatus(`Failed to download the ROM this machine needs to run ${filename}`); return; }
   }

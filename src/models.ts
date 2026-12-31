@@ -46,6 +46,7 @@ export type { Mz80Model } from '@/machines/mz80/models.ts';
 export type { ColecovisionModel } from '@/machines/colecovision/models.ts';
 export type { Ti99Model } from '@/machines/ti99/models.ts';
 export type { Sg1000Model } from '@/machines/sg1000/models.ts';
+export type { ThomsonModel } from '@/machines/thomson/models.ts';
 
 // ── Per-family classification helpers (re-exported from each machine folder) ─
 export {
@@ -218,6 +219,7 @@ import type { Mz80Model } from '@/machines/mz80/models.ts';
 import type { ColecovisionModel } from '@/machines/colecovision/models.ts';
 import type { Ti99Model } from '@/machines/ti99/models.ts';
 import type { Sg1000Model } from '@/machines/sg1000/models.ts';
+import type { ThomsonModel } from '@/machines/thomson/models.ts';
 
 /** Any machine ZX84 can emulate. */
 export type MachineModel =
@@ -257,4 +259,5 @@ export type MachineModel =
   | Mz80Model
   | ColecovisionModel
   | Ti99Model
-  | Sg1000Model;
+  | Sg1000Model
+  | ThomsonModel;

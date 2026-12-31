@@ -66,6 +66,7 @@ import { mz80Entry } from '@/machines/mz80/descriptor.ts';
 import { colecovisionEntry } from '@/machines/colecovision/descriptor.ts';
 import { ti99Entry } from '@/machines/ti99/descriptor.ts';
 import { sg1000Entry } from '@/machines/sg1000/descriptor.ts';
+import { thomsonEntry } from '@/machines/thomson/descriptor.ts';
 
 /**
  * The catalog in literal form. `as const satisfies` keeps each entry's own type
@@ -73,10 +74,11 @@ import { sg1000Entry } from '@/machines/sg1000/descriptor.ts';
  * below) while still rejecting an entry that does not honour `MachineEntry`.
  */
 const entries = [
-  // Check exact Dragon ROM checksums before the size-based ROM detectors.
+  // Check exact Dragon and Thomson ROM checksums before the size-based ROM detectors.
   dragonEntry,
   // Known by its contents, where others take any 32K image.
   ti99Entry,
+  thomsonEntry,
   spectrumEntry,
   cpcEntry,
   einsteinEntry,

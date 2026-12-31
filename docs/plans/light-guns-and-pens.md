@@ -20,7 +20,7 @@ add. Nothing here is built except where it says so.
 | Amstrad CPC, MSX | Gunstick, player 1's only |
 | Atari 400/800/XL/XE | XG-1 gun, CX-75 pen |
 | Vectrex | Light pen |
-| Thomson MO5, TO7/70 | Light pen, on `feature/thomson`; needs joining to the drop-down in Peripherals |
+| Thomson MO5, TO7/70 | Light pen |
 
 ## Suggested order
 

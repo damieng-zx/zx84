@@ -122,6 +122,11 @@ const CONTRIBUTIONS = {
     HardwareSection: lazy(() =>
       import('@/machines/mz80/ui/hardware-section.tsx').then(m => ({ default: m.Mz80HardwareSection }))),
   },
+  thomson: {
+    Peripherals: () => import('@/machines/thomson/ui/add-ons.ts').then(m => m.thomsonAddOnUi),
+    Keyboard: lazy(() =>
+      import('@/machines/thomson/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+  },
   trs80: {
     HardwareSection: lazy(() =>
       import('@/machines/trs80/ui/hardware-section.tsx').then(m => ({ default: m.Trs80HardwareSection }))),

@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { entryForModel } from '@/machines/registry.ts';
+import { entryForModel, registry } from '@/machines/registry.ts';
 import type { MachineModel } from '@/models.ts';
 import type { StatusLedId } from '@/machines/machine.ts';
 
@@ -18,6 +18,14 @@ function leds(model: MachineModel): readonly StatusLedId[] {
 }
 
 describe('status-bar LED declarations', () => {
+  // The TEXT light is also the only button that turns the screen reader on.
+  it.each(registry.flatMap(entry => entry.models))('%s has the TEXT button exactly when it can read its screen', (model) => {
+    const machine = entryForModel(model).create(model, null);
+    const reads = machine.services.probe.transcribe !== undefined;
+    machine.destroy();
+    expect(leds(model).includes('text')).toBe(reads);
+  });
+
   it('ZX80/ZX81 show the cassette and the ZON X-81 chip, but no disk, mouse, joystick or beeper', () => {
     for (const model of ['zx80', 'zx81'] as const) {
       const l = leds(model);
