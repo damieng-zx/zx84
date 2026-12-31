@@ -5,13 +5,11 @@
  * state).
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities, SoundDeviceInfo,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { atomModelInfo, type AtomModel } from './models.ts';
-import { AtomMachine } from './atom-machine.ts';
 import { ATOM_TAPE_EXTENSIONS } from './atom-tape.ts';
 import {
   ATOM_ACTIVE_HEIGHT, ATOM_ACTIVE_WIDTH, ATOM_BORDER_LEFT, ATOM_BORDER_TOP,
@@ -88,8 +86,9 @@ export const atomEntry = {
   kind: 'atom',
   models: ['atom'] as const,
   descriptor: atomDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new AtomMachine(model as AtomModel, display);
+  async load() {
+    const { AtomMachine } = await import('./atom-machine.ts');
+    return (model, display) => new AtomMachine(model as AtomModel, display);
   },
   romSources(model: MachineModel) {
     return atomModelInfo(model).romSources;

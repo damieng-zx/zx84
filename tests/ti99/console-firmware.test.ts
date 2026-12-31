@@ -8,6 +8,8 @@ import type { Ti99Machine } from '@/machines/ti99/ti99-machine.ts';
 import { patchConsoleGrom, patchConsoleRom } from '@/machines/ti99/console-firmware.ts';
 import { MATHS_ADDRESS, radix100 } from '@/machines/ti99/console-maths.ts';
 
+const createTi99 = await ti99Entry.load();
+
 const ROM = 'mcp/.cache/ti99/libre99-console-rom.bin';
 const GROM = 'mcp/.cache/ti99/libre99-console-grom.bin';
 const have = existsSync(ROM) && existsSync(GROM);
@@ -36,7 +38,7 @@ describe.skipIf(!have)('Libre99’s console GROMs', () => {
 
   /** A console with a cartridge of GPL code, run as a power-up program. */
   function run(gpl: number[], rom: number[] = []): Ti99Machine {
-    const m = ti99Entry.create('ti99-4a', null, 'us') as Ti99Machine;
+    const m = createTi99('ti99-4a', null, 'us') as Ti99Machine;
     const image = new Uint8Array(0x8000);
     image.set(readFileSync(ROM));
     image.set(readFileSync(GROM), 0x2000);

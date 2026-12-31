@@ -1,9 +1,10 @@
 /** The Color map setting on the VIC-20. */
 
+import { factoryFor } from '../machine-factories.ts';
 import { describe, expect, it } from 'vitest';
 import { registry } from '@/machines/registry.ts';
 
-const create = () => registry.find(e => e.kind === 'vic20')!.create('vic20', null);
+const create = () => factoryFor(registry.find(e => e.kind === 'vic20')!)('vic20', null);
 const withMap = (map: string) => ({
   get: <T>(key: string, fallback: T): T => (key === 'vic20-color-map' ? map as T : fallback),
 });

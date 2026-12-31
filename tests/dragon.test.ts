@@ -12,6 +12,8 @@ import { DragonMachine } from '@/machines/dragon/dragon-machine.ts';
 import { restoreDragonLeaders } from '@/media/tape/dragon-cas.ts';
 import { cocoScreenCells } from '@/ocr/coco.ts';
 
+const createDragon = await dragonEntry.load();
+
 let m: DragonMachine;
 beforeEach(() => { m = new DragonMachine(); });
 afterEach(() => m.destroy());
@@ -170,7 +172,7 @@ describe.skipIf(!rom)('Dragon Data 16K BASIC 1.0', () => {
 
   it('boots the NTSC ROM configuration and takes one IRQ per 60 Hz field', () => {
     m.destroy();
-    m = dragonEntry.create('dragon32', null, 'us');
+    m = createDragon('dragon32', null, 'us');
     m.loadROM(readFileSync(rom!));
     m.reset();
     frames(160);

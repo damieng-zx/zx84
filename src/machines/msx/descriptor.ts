@@ -3,7 +3,6 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import { V9938_WIDTH } from '@/cores/v9938.ts';
 import { gunstickType } from '@/machines/shared/gunstick.ts';
@@ -11,7 +10,6 @@ import { MSX_COLOR_MAP_CHOICE } from '@/machines/shared/msx-color-map.ts';
 import type { MachineModel } from '@/models.ts';
 import { isMsxModel, type MsxModel } from './models.ts';
 import { createMsxConfig } from './config.ts';
-import { MsxMachine } from './msx-machine.ts';
 import { MSX_ADD_ONS } from './add-ons.ts';
 import {
   MSX_SCREEN_WIDTH, MSX_SCREEN_HEIGHT, MSX_BORDER_LEFT, MSX_BORDER_TOP,
@@ -122,8 +120,9 @@ export const msxEntry = {
   kind: 'msx',
   models: ['hx-10', 'hb-55', 'hb-55p', 'nms-8245'] as const,
   descriptor: msxDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new MsxMachine(model as MsxModel, display);
+  async load() {
+    const { MsxMachine } = await import('./msx-machine.ts');
+    return (model, display) => new MsxMachine(model as MsxModel, display);
   },
   romSources(model?: MachineModel, _locale?: MachineLocale) {
     return [createMsxConfig(model !== undefined && isMsxModel(model) ? model : 'hx-10').biosSource];

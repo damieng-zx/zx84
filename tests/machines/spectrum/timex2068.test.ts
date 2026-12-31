@@ -37,6 +37,8 @@ import { SpectrumSnapshotService } from '@/machines/spectrum/services/snapshots.
 import type { MachineHost } from '@/machines/machine.ts';
 import { MODEL_LABELS, MODEL_LOCALES, menuModels, modelLocaleSuffix } from '@/ui/panes/model-menu.ts';
 
+const createSpectrum = await spectrumEntry.load();
+
 const CHUNK = 0x2000;
 
 /** A HOME ROM whose every byte says where it is, and an EXROM that is different. */
@@ -111,11 +113,11 @@ describe('Timex 2068 — models and timing', () => {
   });
 
   it('is built in the TV standard its locale names, by the registry entry the shell uses', () => {
-    const ntsc = spectrumEntry.create('ts2068', null, 'us') as Spectrum;
-    const pal = spectrumEntry.create('ts2068', null, 'uk') as Spectrum;
+    const ntsc = createSpectrum('ts2068', null, 'us') as Spectrum;
+    const pal = createSpectrum('ts2068', null, 'uk') as Spectrum;
     expect(ntsc.tStatesPerFrame).toBe(58_688);
     expect(pal.tStatesPerFrame).toBe(69_888);
-    expect(spectrumEntry.create('ts2068', null).descriptor.locale).toBe('uk');
+    expect(createSpectrum('ts2068', null).descriptor.locale).toBe('uk');
     expect(ntsc.descriptor.locale).toBe('us');
   });
 

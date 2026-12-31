@@ -15,6 +15,8 @@ import { ti99Entry } from '@/machines/ti99/descriptor.ts';
 import type { Ti99Machine } from '@/machines/ti99/ti99-machine.ts';
 import type { MachineHost } from '@/machines/machine.ts';
 
+const createTi99 = await ti99Entry.load();
+
 const WP = 0x83E0;
 const INT_WP = 0x83C0;
 const START = 0x0100;
@@ -37,7 +39,7 @@ function boot(program: number[], handler: number[] = RTWP, ntsc = false): Ti99Ma
   put(START, program);
   put(HANDLER, handler);
   image.set([0x11, 0x22, 0x33], 0x2000);
-  const m = ti99Entry.create('ti99-4a', null, ntsc ? 'us' : 'uk');
+  const m = createTi99('ti99-4a', null, ntsc ? 'us' : 'uk');
   m.loadROM(image);
   m.reset();
   return m;
@@ -245,7 +247,7 @@ describe.skipIf(!files.every(f => existsSync(f)))('booted with Libre99', () => {
     image.set(readFileSync(files[0]), 0);
     image.set(readFileSync(files[1]), 0x2000);
     expect(ti99Entry.detectModelForRom(image, 'zx48k')).toBe('ti99-4a');
-    const m = ti99Entry.create('ti99-4a', null, 'us');
+    const m = createTi99('ti99-4a', null, 'us');
     m.loadROM(image);
     m.reset();
     m.runUntil(150);

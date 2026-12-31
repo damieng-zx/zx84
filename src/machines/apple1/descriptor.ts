@@ -5,13 +5,11 @@
  * state).
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { apple1ModelInfo, type Apple1Model } from './models.ts';
-import { Apple1Machine } from './apple1-machine.ts';
 import { APPLE1_ADD_ONS } from './add-ons.ts';
 import {
   APPLE1_ACTIVE_HEIGHT, APPLE1_ACTIVE_WIDTH, APPLE1_BORDER_LEFT, APPLE1_BORDER_TOP,
@@ -79,8 +77,9 @@ export const apple1Entry = {
   kind: 'apple1',
   models: ['apple1'] as const,
   descriptor: apple1Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new Apple1Machine(model as Apple1Model, display);
+  async load() {
+    const { Apple1Machine } = await import('./apple1-machine.ts');
+    return (model, display) => new Apple1Machine(model as Apple1Model, display);
   },
   romSources(model: MachineModel) {
     return [apple1ModelInfo(model).romSource];

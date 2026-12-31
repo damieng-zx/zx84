@@ -1,8 +1,6 @@
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { isZx80, isZx81Class, isZx8xModel, type Zx8xModel } from './models.ts';
-import { Zx8xMachine } from './zx8x-machine.ts';
 import { zx8xAddOns } from './add-ons.ts';
 import {
   ZX8X_ACTIVE_HEIGHT, ZX8X_ACTIVE_WIDTH, ZX8X_BORDER_LEFT, ZX8X_BORDER_TOP,
@@ -70,8 +68,9 @@ export const zx8xEntry = {
   kind: 'zx8x',
   models: ['zx80', 'zx81', 'ts1000', 'ts1500'] as const,
   descriptor: zx8xDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new Zx8xMachine(model as Zx8xModel, display);
+  async load() {
+    const { Zx8xMachine } = await import('./zx8x-machine.ts');
+    return (model, display) => new Zx8xMachine(model as Zx8xModel, display);
   },
   romSources(model: MachineModel, _locale?: MachineLocale) {
     // The Timex Sinclair 1000/1500 ROM is the ZX81's: same firmware, US picture strap.

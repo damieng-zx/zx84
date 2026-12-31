@@ -33,6 +33,8 @@ const alternatives: Partial<Record<MachineKind, Record<string, unknown>[]>> = {
   zx8x: [{ 'zx81-quicksilva-hrg': true }],
 };
 
+const boards = await Promise.all(registry.map(async entry => ({ entry, create: await entry.load() })));
+
 export function firmwareManifest() {
   const optional: Record<string, string> = {};
   const models: Record<string, { kind: MachineKind; files: string[] }> = {};
@@ -49,7 +51,7 @@ export function firmwareManifest() {
     const url = add(r.source);
     if (url && r.optional) optional[url] = r.failMsg;
   }
-  for (const entry of registry) for (const model of entry.models) {
+  for (const { entry, create } of boards) for (const model of entry.models) {
     urls.clear();
     const sets = entry.firmware?.(model)?.options.map(o => o.value) ?? [undefined];
     for (const locale of Object.keys(locales) as MachineLocale[]) for (const set of sets) {
@@ -66,13 +68,13 @@ export function firmwareManifest() {
           return fitted.has(key) ? true as T : fallback;
         },
       };
-      const machine = entry.create(model, null);
+      const machine = create(model, null);
       try {
         machine.applySettings(view);
         machine.prepare?.(view).forEach(auxiliary);
         machine.bootRoms?.(view).forEach(auxiliary);
         add(machine.services.disks?.bootDisk?.source);
-        add(machine.services.roms.bootCartridge?.source);
+        machine.services.roms.bootCartridge?.sources.forEach(add);
       } finally {
         machine.destroy();
       }

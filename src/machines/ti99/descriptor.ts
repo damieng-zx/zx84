@@ -2,7 +2,6 @@
  * TI-99/4A descriptor: metadata and the machine factory. Headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
@@ -16,7 +15,6 @@ import {
 import { TI99_DRIVES } from './disk-card.ts';
 import { TI99_DRIVE_LABELS } from './services/disks.ts';
 import { isTi99Model, TI99_ROMS, type Ti99Model } from './models.ts';
-import { Ti99Machine } from './ti99-machine.ts';
 
 const TI99_UI: MachineUiCapabilities = {
   hiddenPanes: [
@@ -117,8 +115,9 @@ export const ti99Entry = {
   kind: 'ti99',
   models: ['ti99-4a'] as const,
   descriptor: ti99Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
-    return new Ti99Machine(model as Ti99Model, display, locale === 'us');
+  async load() {
+    const { Ti99Machine } = await import('./ti99-machine.ts');
+    return (model, display, locale?: MachineLocale) => new Ti99Machine(model as Ti99Model, display, locale === 'us');
   },
   romSources() { return TI99_ROMS.map((rom) => rom.source); },
   detectModelForRom(data: Uint8Array, current: MachineModel): MachineModel | null {

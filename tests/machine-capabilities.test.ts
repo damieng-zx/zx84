@@ -13,6 +13,7 @@
  * is meant to close.
  */
 
+import { factoryFor } from './machine-factories.ts';
 import { describe, expect, it } from 'vitest';
 import { registry } from '@/machines/registry.ts';
 import { STATUS_LED_IDS } from '@/machines/machine.ts';
@@ -27,7 +28,7 @@ const ALL = registry.flatMap(entry => entry.models.map(model => ({ entry, model 
 
 /** Build a machine headlessly — no renderer, no ROM. */
 function build(entry: (typeof registry)[number], model: (typeof ALL)[number]['model']) {
-  return entry.create(model, null);
+  return factoryFor(entry)(model, null);
 }
 
 /** The value that means "this choice setting's add-on is not fitted". */

@@ -8,6 +8,7 @@
  * they must still answer.
  */
 
+import { factoryFor } from './machine-factories.ts';
 import { describe, it, expect } from 'vitest';
 import { registry } from '@/machines/registry.ts';
 import type { TapeBlock } from '@/media/tape/tap.ts';
@@ -23,7 +24,7 @@ const WITHOUT_BLOCKS = ['apple1', 'apple2', 'atari', 'mtx', 'oric', 'ti99'];
 
 const machines = registry.flatMap(entry => {
   const model = entry.models[0];
-  const m = entry.create(model, null);
+  const m = factoryFor(entry)(model, null);
   const tape = m.services.tape;
   return tape ? [{ kind: entry.kind as string, tape }] : [];
 });

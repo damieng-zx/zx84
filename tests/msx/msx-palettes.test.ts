@@ -1,5 +1,6 @@
 /** The Color map setting on the MSX and the MTX, which share it. */
 
+import { factoryFor } from '../machine-factories.ts';
 import { describe, expect, it } from 'vitest';
 import { registry } from '@/machines/registry.ts';
 import { MSX_COLOR_MAP_CHOICE } from '@/machines/shared/msx-color-map.ts';
@@ -17,7 +18,7 @@ describe.each(['hx-10', 'mtx512'] as MachineModel[])('%s colours', (model) => {
     ['pal', 0xFF7E8AFE, 0xFFFFFFFF], ['ntsc', 0xFF7986FF, 0xFFFFFFFF],
     ['damieng', 0xFF73A7F0, 0xFFFFFFFF], ['magazine', 0xFF719ACC, 0xFFD9D3CE],
   ])('are at the chip\'s own colour numbers in %s', (map, lightRed, white) => {
-    const m = entry(model).create(model, null);
+    const m = factoryFor(entry(model))(model, null);
     m.applySettings(withMap(map));
     const colours = m.hardwareColors as number[];
     expect([colours[9], colours[15]]).toEqual([lightRed, white]);

@@ -3,14 +3,12 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { blankSf7 } from '@/media/floppy/sf7-disk.ts';
 import { SC3000_ADD_ONS, SF7000_SETTING } from './add-ons.ts';
 import type { Sg1000Model } from './models.ts';
 import { isSc3000 } from './models.ts';
-import { Sg1000Machine } from './sg1000-machine.ts';
 import { SG_SCREEN_WIDTH, SG_SCREEN_HEIGHT, SG_BORDER_LEFT, SG_BORDER_TOP } from './constants.ts';
 
 const NO_PANES = ['microdrive-panel', 'sysvar-panel', 'font-panel', 'banks-panel',
@@ -90,8 +88,9 @@ export const sg1000Entry = {
   kind: 'sg1000',
   models: ['sg1000', 'sc3000', 'sc3000-pal'] as const,
   descriptor: sg1000Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new Sg1000Machine(model as Sg1000Model, display);
+  async load() {
+    const { Sg1000Machine } = await import('./sg1000-machine.ts');
+    return (model, display) => new Sg1000Machine(model as Sg1000Model, display);
   },
   // Nothing on the board: all code comes from the cartridge.
   romSources() { return []; },

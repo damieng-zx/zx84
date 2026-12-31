@@ -4,7 +4,7 @@
  * trace wrappers, the boot-loader auto-trap, refresh-state save/restore, and init.
  */
 
-import type { Machine, MachineHost } from '@/machines/machine.ts';
+import type { Machine, MachineFactory, MachineHost } from '@/machines/machine.ts';
 import { entryForModel } from '@/machines/registry.ts';
 import type { MachineModel } from '@/models.ts';
 import { FloppySound } from '@/media/floppy/floppy-sound.ts';
@@ -135,11 +135,21 @@ function buildMachineHost(kind: Machine['kind']): MachineHost {
 
 let machineBuildGeneration = 0;
 
-export async function createMachine(): Promise<boolean> {
+export async function createMachine(factory?: MachineFactory): Promise<boolean> {
   if (!canvasEl) return false;
   const generation = ++machineBuildGeneration;
   const selection = modelSwitchGeneration;
   const systemRom = romData;
+  const model = currentModel();
+  const locale = currentLocale();
+  const entry = entryForModel(model);
+  const stillSelected = () => generation === machineBuildGeneration && selection === modelSwitchGeneration
+    && model === currentModel() && locale === currentLocale();
+  // ROM file loads and rebuilds can come directly here. Never tear down the
+  // running machine or allocate its replacement renderer across an import.
+  const pending = factory ?? entry.load();
+  const create = typeof pending === 'function' ? pending : await pending;
+  if (!stillSelected() || !canvasEl) return false;
 
   // Stash the outgoing machine's tape under its own platform kind so tapes for
   // different systems stay independent (see stashOutgoingTape).
@@ -151,15 +161,11 @@ export async function createMachine(): Promise<boolean> {
     machine.destroy();
   }
 
-  const model = currentModel();
-  const locale = currentLocale();
-  const entry = entryForModel(model);
   const { width: w, height: h } = entry.descriptor(model, locale).screen;
   const display = canvasEl ? createDisplay(canvasEl, w, h) : null;
-  const built = entry.create(model, display, locale);
+  const built = create(model, display, locale);
   setMachine(built);
-  const isCurrent = () => machine === built && generation === machineBuildGeneration
-    && selection === modelSwitchGeneration && model === currentModel() && locale === currentLocale();
+  const isCurrent = () => machine === built && stillSelected();
   applySpeedMultiplier(built, SPEED_MULTIPLIERS[speedStep()] ?? 1);
   built.attachHost?.(buildMachineHost(built.kind));
   resetBootDiskPhantom();   // fresh FDC on the new machine
@@ -476,21 +482,44 @@ export async function switchModel(model: MachineModel): Promise<void> {
   await selectModel(model);
 }
 
+// Start the module request alongside ROM I/O. A failed import (for example,
+// an uncached machine offline) must leave the previous board and ROM intact.
+async function loadModel(model: MachineModel, stale: () => boolean) {
+  const romModel = effectiveROMModel(model);
+  const locale = currentLocale();
+  const firmware = selectedFirmware(model);
+  const key = effectiveROMKey(model, locale, firmware);
+  async function loadRom() {
+    const entry = await restoreROM(key) ?? await fetchDefaultROM(romModel, key, locale, firmware);
+    if (stale()) return null;
+    return assembleSystemRom(entry?.data ?? null, romModel, key);
+  }
+  const [create, data] = await Promise.all([
+    Promise.resolve(entryForModel(model).load()).catch(error => {
+      if (!stale()) {
+        if (machine) {
+          setCurrentModel(machine.model);
+          saveModel(machine.model);
+        }
+        setStatus(`Could not load ${model}. Check your connection and try again.`);
+        console.error('Machine load failed', error);
+      }
+      return null;
+    }),
+    loadRom(),
+  ]);
+  return !create || stale() ? null : { create, data, key };
+}
+
 async function selectModel(model: MachineModel): Promise<boolean> {
   const generation = ++modelSwitchGeneration;
   setCurrentModel(model);
   saveModel(model);
   // A newer selection may complete while this ROM is loading.
   const stale = () => generation !== modelSwitchGeneration || currentModel() !== model;
-  const romModel = effectiveROMModel(model);
-  const locale = currentLocale();
-  const firmware = selectedFirmware(model);
-  const key = effectiveROMKey(model, locale, firmware);
-  let entry = await restoreROM(key);
-  if (!entry) entry = await fetchDefaultROM(romModel, key, locale, firmware);
-  if (stale()) return false;
-  const data = await assembleSystemRom(entry?.data ?? null, romModel, key);
-  if (stale()) return false;
+  const loaded = await loadModel(model, stale);
+  if (!loaded || stale()) return false;
+  const { create, data, key } = loaded;
   setRomData(data);
   setRomStatus(data ? '' : romMissing(key));
   if (stale()) return false;
@@ -508,7 +537,7 @@ async function selectModel(model: MachineModel): Promise<boolean> {
     ? [disksSvc.image?.('beta:0') ?? null, disksSvc.image?.('beta:1') ?? null]
     : null;
 
-  await createMachine();
+  await createMachine(create);
 
   if (stale()) return false;
 
@@ -555,21 +584,14 @@ export async function init(): Promise<void> {
   await migrateBbcRomSockets();
   if (generation !== modelSwitchGeneration) return;
   const model = currentModel();
-  const locale = currentLocale();
-
-  const romModel = effectiveROMModel(model);
-  const firmware = selectedFirmware(model);
-  const key = effectiveROMKey(model, locale, firmware);
-  let entry = await restoreROM(key);
-  if (!entry) entry = await fetchDefaultROM(romModel, key, locale, firmware);
-
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return;
-  const data = await assembleSystemRom(entry?.data ?? null, romModel, key);
-  if (generation !== modelSwitchGeneration || currentModel() !== model) return;
+  const stale = () => generation !== modelSwitchGeneration || currentModel() !== model;
+  const loaded = await loadModel(model, stale);
+  if (!loaded || stale()) return;
+  const { create, data, key } = loaded;
   if (data) {
     setRomData(data);
     setRomStatus('');
-    const resumed = await createMachine();
+    const resumed = await createMachine(create);
     if (generation !== modelSwitchGeneration || currentModel() !== model) return;
 
     // Some refresh formats must mount the media before restoring the CPU.

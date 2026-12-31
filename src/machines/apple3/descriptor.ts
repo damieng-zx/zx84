@@ -1,10 +1,8 @@
 /** Apple III family descriptor: metadata and the factory. Headless-safe. */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { APPLE3_MAX_DRIVES } from './apple3-disk.ts';
-import { Apple3Machine } from './apple3-machine.ts';
 import { APPLE3_ROM_SOURCE, type Apple3Model } from './models.ts';
 import {
   APPLE3_ACTIVE_HEIGHT, APPLE3_ACTIVE_WIDTH, APPLE3_BORDER_LEFT, APPLE3_BORDER_TOP,
@@ -81,8 +79,9 @@ export const apple3Entry = {
   kind: 'apple3',
   models: ['apple3', 'apple3-plus'] as const,
   descriptor: apple3Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new Apple3Machine(model as Apple3Model, display);
+  async load() {
+    const { Apple3Machine } = await import('./apple3-machine.ts');
+    return (model, display) => new Apple3Machine(model as Apple3Model, display);
   },
   romSources() { return [APPLE3_ROM_SOURCE]; },
 } satisfies MachineEntry;

@@ -78,7 +78,12 @@ imported only by `registry.ts` and **must stay headless-safe** (no solid-js, no
 reactive state — the MCP/Node/test builds import it). Provide:
 
 - `kind`, `models`, `descriptor(model)` (screen geometry + `cpuFamily` +
-  `MachineUiCapabilities`), `create(model, display)`, `romSources(model)`.
+  `MachineUiCapabilities`), `load()`, `romSources(model)`.
+- Keep metadata synchronous. In `async load()`, dynamically import the board
+  and return a factory taking `(model, display, locale)`. See
+  `src/machines/apple1/descriptor.ts`. For multiple boards, import one family
+  factory as in `src/machines/coco/descriptor.ts`. Only Spectrum imports its
+  board eagerly. The shell loads other boards in parallel with their ROMs.
 - Optional `detectModelForRom(data, current)` if a raw system-ROM drop should
   boot your family (ROM-size → model classification lives here, not the shell).
 

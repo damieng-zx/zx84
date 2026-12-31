@@ -6,12 +6,9 @@
  * state).
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineEntry } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
-import { cocoModelInfo, type CocoModel } from './models.ts';
-import { CocoMachine } from './coco-machine.ts';
-import { Coco3Machine } from './coco3-machine.ts';
+import { cocoModelInfo } from './models.ts';
 import { cocoDescriptor } from './meta.ts';
 import { COCO_ROM_CHIP_SIZE } from './constants.ts';
 import { COCO3_ROM_SIZE } from './coco3-memory.ts';
@@ -28,9 +25,8 @@ export const cocoEntry = {
   kind: 'coco',
   models: ['coco2', 'coco2b', 'coco3'] as const,
   descriptor: cocoDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    if (model === 'coco3') return new Coco3Machine(display);
-    return new CocoMachine(model as CocoModel, display);
+  async load() {
+    return (await import('./factory.ts')).create;
   },
   romSources(model: MachineModel) {
     return [...cocoModelInfo(model).romSources];

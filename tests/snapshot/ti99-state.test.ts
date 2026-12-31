@@ -6,6 +6,8 @@ import { ti99Entry } from '@/machines/ti99/descriptor.ts';
 import type { Ti99Machine } from '@/machines/ti99/ti99-machine.ts';
 import { encodeWav16 } from '@/media/tape/wav-writer.ts';
 
+const createTi99 = await ti99Entry.load();
+
 /** Counts in the pad, the 32K and video RAM; sounds a tone; runs the interval
  *  timer; goes from one cartridge bank to the other. */
 const PROGRAM = [
@@ -22,7 +24,7 @@ function console99(locale: 'uk' | 'us' = 'uk'): Ti99Machine {
   const put = (addr: number, words: number[]): void => words.forEach((w, i) => { image[addr + i * 2] = w >> 8; image[addr + i * 2 + 1] = w; });
   put(0, [0x83E0, 0x0100]);
   put(0x0100, PROGRAM);
-  const m = ti99Entry.create('ti99-4a', null, locale) as Ti99Machine;
+  const m = createTi99('ti99-4a', null, locale) as Ti99Machine;
   m.loadROM(image);
   m.reset();
   return m;

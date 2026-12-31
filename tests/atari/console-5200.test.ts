@@ -20,6 +20,8 @@ import { KEYPAD_5200, type Keypad5200Key } from '@/machines/atari/controllers-52
 import { registry } from '@/machines/registry.ts';
 import type { HostKeyEvent } from '@/machines/machine.ts';
 
+const createAtari = await atariEntry.load();
+
 const CONSOL = 0xC01F;
 const POTGO = 0xE80B;
 const ALLPOT = 0xE808;
@@ -64,7 +66,7 @@ function frames(m: AtariMachine, n: number): void { for (let i = 0; i < n; i++) 
 describe('Atari 5200 registration', () => {
   it('is an NTSC machine in every locale', () => {
     for (const locale of ['uk', 'us'] as const) {
-      const m = atariEntry.create('atari5200', null, locale);
+      const m = createAtari('atari5200', null, locale);
       machines.push(m);
       expect(m.region, locale).toBe('ntsc');
     }

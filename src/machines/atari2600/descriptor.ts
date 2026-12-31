@@ -3,10 +3,8 @@
  * registry, so it stays free of the UI.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
-import { Atari2600Machine } from './atari2600-machine.ts';
 import { PICTURE_WIDTH, TV_TIMING, type TvTiming } from './constants.ts';
 import type { Atari2600Model } from './models.ts';
 
@@ -74,8 +72,9 @@ export const atari2600Entry = {
   kind: 'atari2600',
   models: ['atari2600'] as const,
   descriptor: (model: MachineModel) => atari2600Descriptor(model),
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new Atari2600Machine(model as Atari2600Model, display);
+  async load() {
+    const { Atari2600Machine } = await import('./atari2600-machine.ts');
+    return (model, display) => new Atari2600Machine(model as Atari2600Model, display);
   },
   romSources() { return []; },
 } satisfies MachineEntry;

@@ -5,14 +5,12 @@
  * state) because the MCP server, Node tests and the headless harness import it.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { isBbcCompact, isBbcMaster, isBbcPlus, type BbcModel } from './models.ts';
 import { ACORN_UI } from '@/machines/shared/acorn/ui-capabilities.ts';
-import { BbcMachine } from './bbc-machine.ts';
 import { BBC_A_ADD_ONS, BBC_ADD_ONS, BBC_MASTER_ADD_ONS, BBC_PLUS_ADD_ONS } from './add-ons.ts';
 import {
   BBC_ACTIVE_WIDTH, BBC_BORDER_LEFT, BBC_LAYOUT_1X, BBC_SCREEN_WIDTH, type BbcLayout,
@@ -114,8 +112,9 @@ export const bbcEntry = {
   kind: 'bbc',
   models: ['bbc-b', 'bbc-a', 'bbc-b-plus', 'bbc-master', 'bbc-compact'] as const,
   descriptor: bbcDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new BbcMachine(model as BbcModel, display);
+  async load() {
+    const { BbcMachine } = await import('./bbc-machine.ts');
+    return (model, display) => new BbcMachine(model as BbcModel, display);
   },
   // Concatenated in the order BbcMemory.loadRom expects: 16K OS then 16K BASIC.
   // The B+ had the two in one 32K chip, with OS 2.00 and the same BASIC II.

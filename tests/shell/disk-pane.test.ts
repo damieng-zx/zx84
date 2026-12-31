@@ -3,6 +3,7 @@
  * snapshot, a blank disk, a flip and a model switch.
  */
 
+import { factoryFor } from '../machine-factories.ts';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const stored = vi.hoisted(() => ({
@@ -50,7 +51,7 @@ const jv1 = (fill: number): Uint8Array => new Uint8Array(40 * 10 * 256).fill(fil
 const cas = Uint8Array.from([...new Array(256).fill(0), 0xA5, 0xD3, 0xD3, 0xD3, 0x41, 0, 0, 0]);
 
 function build(model: MachineModel, settings: Record<string, unknown> = {}): Machine {
-  const m = entryForModel(model).create(model, null);
+  const m = factoryFor(entryForModel(model))(model, null);
   m.applySettings(viewOf(settings));
   m.prepare?.(viewOf(settings));
   return m;

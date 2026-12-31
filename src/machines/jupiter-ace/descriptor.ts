@@ -3,11 +3,9 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import type { JupiterAceModel } from './models.ts';
-import { JupiterAceMachine } from './ace-machine.ts';
 import { ACE_ADD_ONS } from './add-ons.ts';
 import {
   ACE_SCREEN_WIDTH, ACE_SCREEN_HEIGHT, ACE_BORDER_LEFT, ACE_BORDER_TOP,
@@ -82,8 +80,9 @@ export const aceEntry = {
   kind: 'jupiter-ace',
   models: ['jupiter-ace'] as const,
   descriptor: aceDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new JupiterAceMachine(model as JupiterAceModel, display);
+  async load() {
+    const { JupiterAceMachine } = await import('./ace-machine.ts');
+    return (model, display) => new JupiterAceMachine(model as JupiterAceModel, display);
   },
   romSources(_model?: MachineModel, _locale?: MachineLocale) {
     return [ACE_ROM];

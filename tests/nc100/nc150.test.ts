@@ -16,6 +16,8 @@ import { NC100_SCENE, NC150_PANEL, placeNc100Keys, placeNc150Keys } from '@/mach
 import type { HostKeyEvent, MachineHost } from '@/machines/machine.ts';
 import { expectDamagedRefused, expectExactResume } from '../machines/native-state-harness.ts';
 
+const createNc100 = await nc100Entry.load();
+
 const ROM_SIZE = 512 * 1024;
 const RAM_SIZE = 128 * 1024;
 type Language = 'fr' | 'it';
@@ -61,7 +63,7 @@ describe('NC150 board', () => {
 
 describe('NC150 languages', () => {
   it('is English unless French or Italian is asked for', () => {
-    const made = (locale?: 'uk' | 'es' | 'fr' | 'it') => (nc100Entry.create('nc150', null, locale)).descriptor.locale;
+    const made = (locale?: 'uk' | 'es' | 'fr' | 'it') => (createNc100('nc150', null, locale)).descriptor.locale;
     expect([made(), made('uk'), made('es'), made('fr'), made('it')]).toEqual(['uk', 'uk', 'uk', 'fr', 'it']);
     expect(nc100Descriptor('nc150', 'fr').locale).toBe('fr');
     expect(nc100Descriptor('nc100', 'uk').locale).toBe('uk');

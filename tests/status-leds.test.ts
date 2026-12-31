@@ -8,6 +8,7 @@
  * Spectrum has no AY, and so on.
  */
 
+import { factoryFor } from './machine-factories.ts';
 import { describe, it, expect } from 'vitest';
 import { entryForModel, registry } from '@/machines/registry.ts';
 import type { MachineModel } from '@/models.ts';
@@ -20,7 +21,7 @@ function leds(model: MachineModel): readonly StatusLedId[] {
 describe('status-bar LED declarations', () => {
   // The TEXT light is also the only button that turns the screen reader on.
   it.each(registry.flatMap(entry => entry.models))('%s has the TEXT button exactly when it can read its screen', (model) => {
-    const machine = entryForModel(model).create(model, null);
+    const machine = factoryFor(entryForModel(model))(model, null);
     const reads = machine.services.probe.transcribe !== undefined;
     machine.destroy();
     expect(leds(model).includes('text')).toBe(reads);

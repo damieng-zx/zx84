@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dragonEntry } from '@/machines/dragon/descriptor.ts';
 import type { DragonMachine } from '@/machines/dragon/dragon-machine.ts';
 
+const createDragon = await dragonEntry.load();
+
 // MC6847 native field with VCLK from the SAM, without PAL clock pauses.
 // https://www.6809.org.uk/dragon/hardware.shtml
 describe.each(['dragon32', 'dragon64'] as const)('%s TV standard', model => {
   let m: DragonMachine;
   beforeEach(() => {
-    m = dragonEntry.create(model, null, 'us');
+    m = createDragon(model, null, 'us');
     // BRA * in RAM. No ROM needed to observe the PIA pins.
     m.memory.ram.set([0x20, 0xFE], 0x2000);
     m.cpu.pc = 0x2000;
@@ -61,7 +63,7 @@ describe.each(['dragon32', 'dragon64'] as const)('%s TV standard', model => {
   });
 
   it('preserves NTSC snapshots and refuses a different TV standard before restoring RAM', async () => {
-    const pal = dragonEntry.create(model, null);
+    const pal = createDragon(model, null);
     try {
       expect(pal.tStatesPerFrame).toBe(17784);
       const file = m.services.snapshots.saveSync();

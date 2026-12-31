@@ -9,6 +9,9 @@ import viteCompression from 'vite-plugin-compression';
 
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8'));
 
+// The all-machines pack is UTF-8 text so it can use HTTP compression too.
+const compressible = /\.(js|mjs|json|css|html|txt)$/i;
+
 /// <reference types="vitest/config" />
 
 export default defineConfig(({ mode }) => ({
@@ -19,8 +22,8 @@ export default defineConfig(({ mode }) => ({
     solidPlugin(),
     ...(mode === 'production' ? [
       offlineManifest(),
-      viteCompression({ algorithm: 'gzip', threshold: 1024 }),
-      viteCompression({ algorithm: 'brotliCompress', threshold: 1024, ext: '.br' }),
+      viteCompression({ filter: compressible, algorithm: 'gzip', threshold: 1024 }),
+      viteCompression({ filter: compressible, algorithm: 'brotliCompress', threshold: 1024, ext: '.br' }),
     ] : []),
   ],
   resolve: {
@@ -59,8 +62,16 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: 'es2020',
     rollupOptions: {
-      plugins: [
-      ],
+      output: {
+        // Keep frequently shared board helpers together. Pulling in their
+        // dependencies here would also split the eager Spectrum entry.
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (/\/src\/machines\/shared\/(native-state|state-io|single-rom-service|analog-stick|console-probe|wd-disk-probe|motor-cassette)\.ts$/.test(id)
+            || /\/src\/debug\/(memory-mapped-trace|chips\/format)\.ts$/.test(id)
+            || /\/src\/media\/tape\/(tape-block-state|wav-writer)\.ts$/.test(id)) return 'machine-services';
+        },
+      },
     },
     assetsInlineLimit: 4096,
     sourcemap: false,

@@ -1,11 +1,9 @@
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import type { LynxModel } from './models.ts';
 import { isLynxModel, lynxHasDisk } from './models.ts';
-import { LynxMachine } from './lynx-machine.ts';
 import { LYNX_ADD_ONS } from './add-ons.ts';
 import {
   LYNX_ACTIVE_HEIGHT, LYNX_BORDER_TOP, LYNX_GEOMETRY_128, LYNX_GEOMETRY_48, LYNX_MAX_DRIVES,
@@ -99,8 +97,9 @@ export const lynxEntry = {
   kind: 'lynx',
   models: ['lynx48', 'lynx96', 'lynx128'] as const,
   descriptor: lynxDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new LynxMachine(model as LynxModel, display);
+  async load() {
+    const { LynxMachine } = await import('./lynx-machine.ts');
+    return (model, display) => new LynxMachine(model as LynxModel, display);
   },
   /**
    * The 8K system images in load order, then — on the machines with a disk

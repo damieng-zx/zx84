@@ -6,14 +6,12 @@
  * reactive state).
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { CBM_1551_DRIVES } from '@/machines/shared/cbm/drive/drive-unit.ts';
 import { plus4IsNtsc, plus4RomSize, plus4RomSources, type Plus4Model } from './models.ts';
-import { Plus4Machine } from './plus4-machine.ts';
 import { PLUS4_JOY_PORT1, PLUS4_JOY_PORT2 } from './services/input.ts';
 import { plus4PixelAspect, plus4Screen, plus4Timing } from './constants.ts';
 import { PLUS4_ADD_ONS } from './add-ons.ts';
@@ -74,8 +72,9 @@ export const plus4Entry = {
   kind: 'plus4',
   models: ['plus4', 'c16'] as const,
   descriptor: plus4Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
-    return new Plus4Machine(model as Plus4Model, display, plus4IsNtsc(locale));
+  async load() {
+    const { Plus4Machine } = await import('./plus4-machine.ts');
+    return (model, display, locale?: MachineLocale) => new Plus4Machine(model as Plus4Model, display, plus4IsNtsc(locale));
   },
   romSources(model: MachineModel, locale?: MachineLocale) {
     return [...plus4RomSources(model as Plus4Model, plus4IsNtsc(locale))];

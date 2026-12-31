@@ -1,11 +1,12 @@
 /** The Color map setting on the two machines with a VIC-II. */
 
+import { factoryFor } from '../machine-factories.ts';
 import { describe, expect, it } from 'vitest';
 import { registry } from '@/machines/registry.ts';
 import type { MachineModel } from '@/models.ts';
 import { SETTINGS } from '@/store/settings.ts';
 
-const create = (model: MachineModel) => registry.find(e => e.models.includes(model))!.create(model, null);
+const create = (model: MachineModel) => factoryFor(registry.find(e => e.models.includes(model))!)(model, null);
 const withMap = (map: string) => ({
   get: <T>(key: string, fallback: T): T => (key === 'c64-color-map' ? map as T : fallback),
 });

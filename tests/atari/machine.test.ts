@@ -16,6 +16,8 @@ import {
 } from '@/machines/atari/models.ts';
 import type { MachineEntry, SettingsView } from '@/machines/machine.ts';
 
+const createAtari = await atariEntry.load();
+
 function makeOs(): Uint8Array {
   const rom = new Uint8Array(ATARI_OS_SIZE);
   // $E000: LDA #$1E ; STA COLBK ($D01A) ; JMP $E000
@@ -102,8 +104,8 @@ describe('atari model geometry and timing', () => {
     expect(atariRegionForLocale('us')).toBe('ntsc');
     expect(atariRegionForLocale('uk')).toBe('pal');
     expect(atariRegionForLocale(undefined)).toBe('pal');
-    const ntsc = atariEntry.create('atari800', null, 'us');
-    const pal = atariEntry.create('atari800', null, 'uk');
+    const ntsc = createAtari('atari800', null, 'us');
+    const pal = createAtari('atari800', null, 'uk');
     try {
       expect(ntsc.tStatesPerFrame).toBe(262 * 114);
       expect(pal.tStatesPerFrame).toBe(312 * 114);

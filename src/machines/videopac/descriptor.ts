@@ -4,7 +4,6 @@
  * Imported only by `registry.ts` and the machine; stays headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
@@ -13,7 +12,6 @@ import { crc32 } from '@/utils/crc32.ts';
 import { VIDEOPAC_JOY_LEFT, VIDEOPAC_JOY_RIGHT } from './services/input.ts';
 import { videopacModelInfo, type VideopacModel } from './models.ts';
 import { videopacScreen } from './constants.ts';
-import { VideopacMachine } from './videopac-machine.ts';
 
 /** The BIOS inside each model's 8048. The G7000 and the Odyssey² have the same. */
 const BIOS_CRC: ReadonlyMap<number, VideopacModel> = new Map([[0x8016A315, 'g7000'], [0xE20A9F41, 'g7400']]);
@@ -95,8 +93,9 @@ export const videopacEntry = {
   kind: 'videopac',
   models: ['g7000', 'odyssey2', 'g7400'] as const,
   descriptor: videopacDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new VideopacMachine(model as VideopacModel, display);
+  async load() {
+    const { VideopacMachine } = await import('./videopac-machine.ts');
+    return (model, display) => new VideopacMachine(model as VideopacModel, display);
   },
   romSources(model: MachineModel) { return [model === 'g7400' ? 'videopac/g7400-bios.rom' : 'videopac/g7000-bios.rom']; },
   detectModelForRom(data: Uint8Array): MachineModel | null {

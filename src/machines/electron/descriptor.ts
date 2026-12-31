@@ -5,14 +5,12 @@
  * state) because the MCP server, Node tests and the headless harness import it.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { ACORN_UI } from '@/machines/shared/acorn/ui-capabilities.ts';
 import type { ElectronModel } from './models.ts';
-import { ElectronMachine } from './electron-machine.ts';
 import { ELECTRON_ADD_ONS } from './add-ons.ts';
 import {
   ELECTRON_ACTIVE_HEIGHT, ELECTRON_ACTIVE_WIDTH, ELECTRON_BORDER_LEFT, ELECTRON_BORDER_TOP,
@@ -65,8 +63,9 @@ export const electronEntry = {
   kind: 'electron',
   models: ['electron'] as const,
   descriptor: electronDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new ElectronMachine(model as ElectronModel, display);
+  async load() {
+    const { ElectronMachine } = await import('./electron-machine.ts');
+    return (model, display) => new ElectronMachine(model as ElectronModel, display);
   },
   // Concatenated in the order ElectronMemory.loadRom expects: 16K BASIC, then
   // the 16K OS — the layout of the Electron's single 32K mask ROM.

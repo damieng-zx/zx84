@@ -6,13 +6,11 @@
  * import it.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type {
   MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities,
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { pcwDriveCount, type PcwModel } from './models.ts';
-import { PcwMachine } from './pcw-machine.ts';
 import {
   PCW_BORDER_LEFT, PCW_BORDER_TOP, PCW_DISPLAY_HEIGHT, PCW_DISPLAY_WIDTH,
   PCW_SCREEN_HEIGHT, PCW_SCREEN_WIDTH,
@@ -96,8 +94,9 @@ export const pcwEntry = {
   kind: 'pcw',
   models: ['pcw8256', 'pcw8512', 'pcw9512', 'pcw9256'] as const,
   descriptor: pcwDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new PcwMachine(model as PcwModel, display);
+  async load() {
+    const { PcwMachine } = await import('./pcw-machine.ts');
+    return (model, display) => new PcwMachine(model as PcwModel, display);
   },
   /** No system ROM exists to fetch. The boot code lives on the disc. */
   romSources() {

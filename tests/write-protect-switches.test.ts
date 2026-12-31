@@ -4,6 +4,7 @@
  * disk that has just been saved has no unsaved changes.
  */
 
+import { factoryFor } from './machine-factories.ts';
 import { describe, it, expect } from 'vitest';
 import { entryForModel } from '@/machines/registry.ts';
 import { Trs80Machine } from '@/machines/trs80/trs80-machine.ts';
@@ -22,7 +23,7 @@ const viewOf = (settings: Record<string, unknown>): SettingsView => ({
 
 /** The settings push and hardware fit the shell does on every machine build. */
 function build(model: MachineModel, settings: Record<string, unknown>): Machine {
-  const m = entryForModel(model).create(model, null);
+  const m = factoryFor(entryForModel(model))(model, null);
   m.applySettings(viewOf(settings));
   m.prepare?.(viewOf(settings));
   return m;
@@ -69,7 +70,7 @@ describe.each<[MachineModel, Record<string, unknown>]>([
 ])('%s write protect', (model, fitted) => {
   /** The controller is only there once its 8K ROM is in; a blank one will do. */
   const withDrives = (settings: Record<string, unknown>): Machine => {
-    const m = entryForModel(model).create(model, null);
+    const m = factoryFor(entryForModel(model))(model, null);
     for (const rom of m.prepare?.(viewOf(settings)) ?? []) rom.apply(new Uint8Array(8192));
     return m;
   };

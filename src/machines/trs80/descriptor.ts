@@ -3,11 +3,9 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { isTrs80Model, type Trs80Model } from './models.ts';
-import { Trs80Machine } from './trs80-machine.ts';
 import { trs80Variant } from './variants.ts';
 import {
   TRS80_ACTIVE_HEIGHT, TRS80_BORDER_LEFT, TRS80_BORDER_TOP, TRS80_SCREEN_HEIGHT,
@@ -85,8 +83,9 @@ export const trs80Entry = {
   kind: 'trs80',
   models: ['trs80m1', 'trs80m3'] as const,
   descriptor: trs80Descriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new Trs80Machine(model as Trs80Model, display);
+  async load() {
+    const { Trs80Machine } = await import('./trs80-machine.ts');
+    return (model, display) => new Trs80Machine(model as Trs80Model, display);
   },
   /** The system ROM, then the character generator appended after it. */
   romSources(model: MachineModel) {

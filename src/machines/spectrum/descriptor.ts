@@ -3,7 +3,6 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities, MemoryRegionInfo } from '@/machines/machine.ts';
 import type { SoundDeviceInfo, StatusLedId } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
@@ -220,8 +219,9 @@ export const spectrumEntry = {
   kind: 'spectrum',
   models: ['zx16k', 'zx48k', 'tc2048', 'ts2068', 'zx128k', 'zx128kplus2', 'zx128kplus2a', 'zx128kplus3', 'pentagon128', 'pentagon512', 'pentagon1024', 'scorpion256'] as const,
   descriptor: spectrumDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null, locale?: MachineLocale) {
-    return new Spectrum(model as SpectrumModel, display, locale);
+  // The default machine ships in the entry chunk.
+  load() {
+    return (model, display, locale?: MachineLocale) => new Spectrum(model as SpectrumModel, display, locale);
   },
   romSources(model: MachineModel, locale?: MachineLocale) {
     const sm = model as SpectrumModel;

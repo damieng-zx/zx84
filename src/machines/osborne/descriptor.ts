@@ -3,12 +3,10 @@
  * Imported only by `machines/registry.ts`; must stay headless-safe.
  */
 
-import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { MachineDescriptor, MachineEntry, MachineLocale, MachineUiCapabilities } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { OSBORNE_ADD_ONS } from './add-ons.ts';
 import { isOsborneModel, type OsborneModel } from './models.ts';
-import { OsborneMachine } from './osborne-machine.ts';
 import {
   OSB_ACTIVE_HEIGHT, OSB_ACTIVE_WIDTH, OSB_BORDER_LEFT, OSB_BORDER_TOP, OSB_CHARGEN_SIZE, OSB_DRIVES,
   OSB_PIXEL_ASPECT_X, OSB_ROM_SIZE, OSB_SCREEN_HEIGHT, OSB_SCREEN_WIDTH,
@@ -79,8 +77,9 @@ export const osborneEntry = {
   kind: 'osborne',
   models: ['osborne1'] as const,
   descriptor: osborneDescriptor,
-  create(model: MachineModel, display: IScreenRenderer | null) {
-    return new OsborneMachine(model as OsborneModel, display);
+  async load() {
+    const { OsborneMachine } = await import('./osborne-machine.ts');
+    return (model, display) => new OsborneMachine(model as OsborneModel, display);
   },
   /** Monitor ROM 1.44, then the character generator. */
   romSources() { return ['osborne/osborne1-144.rom', 'osborne/osborne1-char.rom']; },
