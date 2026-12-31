@@ -24,6 +24,7 @@
     "deploy:catalog": "pnpm run deploy:catalog:spectrum && pnpm run deploy:catalog:zx8x && pnpm run deploy:library:vectrex && pnpm run deploy:library:memotech && pnpm run deploy:library:ti99",
     "deploy": "pnpm run build && wrangler deploy",
     "mascot": "tsx tools/build-mascot.ts",
+    "perf": "tsx tools/perf/bench.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"

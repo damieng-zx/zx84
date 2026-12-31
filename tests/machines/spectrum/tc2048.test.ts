@@ -403,6 +403,20 @@ describe('Timex Computer 2048 — hi-res screens (modes 4 to 7)', () => {
     expect(row(s, 8, 8)).toEqual([p, p, p, p, p, p, p, i]);
   });
 
+  // Mode 6 alternates bytes from HOME chunks 2 and 3 even if the CPU
+  // sees an empty dock (0xFF) in one or both of those address ranges.
+  it.each([4, 8, 12])('fetches both HOME bitmaps during a raster frame with F4=%i', mask => {
+    const s = tc2048();
+    s.cpu.write8(0x4000, 0x80);
+    s.cpu.write8(0x6000, 0x40);
+    out(s, 0x00FF, 6);
+    out(s, 0x00F4, mask);
+    s.tick();
+    expect([0, 1, 8, 9].map(x => pixel(s, x, 0))).toEqual([
+      pal(s)[8], pal(s)[15], pal(s)[15], pal(s)[8],
+    ]);
+  });
+
   it('mode 7 draws the screen 1 bitmap byte twice', () => {
     const s = tc2048();
     s.memory.writeByte(0x6000, 0xC3);

@@ -77,9 +77,19 @@ export class TimexMmu {
   /** The HOME bytes of every engaged chunk. */
   private readonly shadow = new Uint8Array(CHUNK_SIZE * CHUNK_COUNT);
 
+  // Each SCLD screen occupies half of the same 16K window. Keep the offsets
+  // identical in both views so a cell can mix HOME bytes from either source
+  // without assembling the whole window when only one half is swapped out.
+  private readonly liveScreen: Uint8Array;
+  private readonly shadowScreen = this.shadow.subarray(0x4000, 0x8000);
+
+  get screen0(): Uint8Array { return this.engaged[2] ? this.shadowScreen : this.liveScreen; }
+  get screen1(): Uint8Array { return this.engaged[3] ? this.shadowScreen : this.liveScreen; }
+
   /** @param hasExrom False on a TC2048, which has the mapper but neither the EXROM
    *  nor a dock. */
   constructor(private readonly flat: Uint8Array, readonly hasExrom = true) {
+    this.liveScreen = flat.subarray(0x4000, 0x8000);
     if (!hasExrom) this.exromImage.fill(0xFF);
     this.refreshWritable();
   }

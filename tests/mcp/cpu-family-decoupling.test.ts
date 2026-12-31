@@ -87,6 +87,43 @@ describe('shared formatters delegate to the CPU family', () => {
   });
 });
 
+describe('idle instruction hook', () => {
+  it('leaves the machine fast path available with no traps', () => {
+    expect(makeSpec().spec.onTrap).toBeNull();
+  });
+
+  it('keeps the remaining PC trap armed until its last condition is removed', () => {
+    const { spec } = makeSpec();
+    trap({ address: 0x1234 });
+    trap({ address: 0x5678, action: 'break' });
+    traps.delete(0x1234);
+    expect(spec.onTrap!(0x5678)).toBe(true);
+    traps.set(0x5678, []);
+    expect(spec.onTrap).toBeNull();
+  });
+
+  it('keeps reset detection live when the PC table is cleared', () => {
+    const { spec } = makeSpec();
+    setResetTrap(true);
+    trap({});
+    traps.clear();
+    expect(spec.onTrap!(0x1234)).toBe(false);
+    expect(spec.onTrap!(0)).toBe(true);
+    setResetTrap(false);
+    expect(spec.onTrap).toBeNull();
+  });
+
+  it('moves active traps to the replacement machine and disarms on clear', () => {
+    const old = makeSpec().spec;
+    trap({ action: 'break' });
+    const next = makeSpec().spec;
+    expect(old.onTrap).toBeNull();
+    expect(next.onTrap!(0x8000)).toBe(true);
+    traps.clear();
+    expect(next.onTrap).toBeNull();
+  });
+});
+
 describe('traps run on the debug service alone', () => {
   it('logs a hit with the family register summary', () => {
     const { spec } = makeSpec();

@@ -471,9 +471,9 @@ export class ULA {
    * Render a single 8-pixel character cell on a display scanline.
    * y: display line 0..191, col: character column 0..31.
    */
-  renderDisplayCell(y: number, col: number, memory: Uint8Array, vramOffset = 0): void {
+  renderDisplayCell(y: number, col: number, memory: Uint8Array, vramOffset = 0, screen1 = memory): void {
     if (this.timexEnabled) {
-      this.drawTimexCell(y, col, memory, vramOffset);
+      this.drawTimexCell(y, col, memory, vramOffset, screen1);
       return;
     }
     const screenY = y + this.borderTop;
@@ -519,17 +519,18 @@ export class ULA {
    * has in the Z80 map (0x4000). Screen 1 is the same layout 0x2000 higher. In
    * the hi-res modes the cell is two bytes, 16 pixels, in the hi-res colours.
    */
-  private drawTimexCell(y: number, col: number, memory: Uint8Array, vramOffset: number): void {
+  private drawTimexCell(y: number, col: number, memory: Uint8Array, vramOffset: number, screen1 = memory): void {
     const mode = this.timexMode;
     const bitmap = vramBitmapAddr(y) - vramOffset + col;     // this cell's byte in screen 0
     const second = (mode & 1) !== 0 ? 0x2000 : 0;            // bit 0 picks screen 1
     const attr = vramAttrAddr(y, col) - vramOffset;           // its 8x8 attribute in screen 0
+    const selected = second ? screen1 : memory;
 
     if ((mode & 4) === 0) {
-      const data = memory[bitmap + second];
+      const data = selected[bitmap + second];
       // Bit 1: the attribute is a byte per bitmap byte, laid out like the bitmap in screen 1.
       const [inkRGBA, paperRGBA] = this.decodeAttr(
-        (mode & 2) !== 0 ? memory[bitmap + 0x2000] : memory[attr + second],
+        (mode & 2) !== 0 ? screen1[bitmap + 0x2000] : selected[attr + second],
       );
       const scale = this.xScale;
       let idx = (y + this.borderTop) * this.screenWidth + (this.borderLeft + (col << 3)) * scale;
@@ -543,12 +544,12 @@ export class ULA {
 
     this.hiResUsed = true;
     if (this.xScale === 1) this.setXScale(2, true);
-    const left = memory[bitmap + second];
+    const left = selected[bitmap + second];
     let right: number;
     switch (mode) {
       case 4: right = memory[attr]; break;                     // screen 0's attribute byte
-      case 5: right = memory[attr + 0x2000]; break;            // screen 1's attribute byte
-      case 6: right = memory[bitmap + 0x2000]; break;          // screen 1's bitmap byte
+      case 5: right = screen1[attr + 0x2000]; break;            // screen 1's attribute byte
+      case 6: right = screen1[bitmap + 0x2000]; break;          // screen 1's bitmap byte
       default: right = left; break;                            // 7: the same byte twice
     }
     const inkRGBA = this.borderRGBA(this.hiResInk + 8);

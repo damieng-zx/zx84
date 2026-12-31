@@ -44,6 +44,10 @@ export class SpectrumMemory implements IMachineMemory {
   /** The Z80's flat 64KB view. Source of truth for all CPU memory access.
    *  Hot-path callers (io-ports.ts) capture this once and index directly. */
   readonly flat = new Uint8Array(0x10000);
+  // Paging replaces bytes, never the flat buffer. Cache views by slot, not
+  // by bank number, so a screen switch still takes effect mid-scanline.
+  private readonly slotViews = Array.from({ length: 4 }, (_, s) =>
+    this.flat.subarray(s * BANK_SIZE, (s + 1) * BANK_SIZE));
 
   /** 16KB cold storage (8 banks; 32 on the Pentagon 512, 64 on the 1024) for unmapped RAM banks. When a bank is currently
    *  mapped (`_slotBank[s] === n`), the live data lives in flat — this array
@@ -190,7 +194,7 @@ export class SpectrumMemory implements IMachineMemory {
 
   /** Return a live view into a 16KB slot (always reflects current state). */
   getSlot(slot: number): Uint8Array {
-    return this.flat.subarray(slot << 14, (slot + 1) << 14);
+    return this.slotViews[slot];
   }
 
   /**
@@ -295,7 +299,7 @@ export class SpectrumMemory implements IMachineMemory {
   private _flushSlot(slot: number): void {
     const bank = this._slotBank[slot];
     if (bank < 0) return;
-    this._ramBanks[bank].set(this.flat.subarray(slot << 14, (slot + 1) << 14));
+    this._ramBanks[bank].set(this.slotViews[slot]);
   }
 
   /** Copy `src` into the flat at `slot`, recording the bank index (-1 for ROM/overlay). */
@@ -348,7 +352,7 @@ export class SpectrumMemory implements IMachineMemory {
     let src: Uint8Array = this._ramBanks[newBank];
     for (let s = 0; s < 4; s++) {
       if (s !== slot && this._slotBank[s] === newBank) {
-        src = this.flat.subarray(s << 14, (s + 1) << 14);
+        src = this.slotViews[s];
         break;
       }
     }
@@ -762,7 +766,7 @@ export class SpectrumMemory implements IMachineMemory {
     for (let s = 0; s < 4; s++) {
       if (this._slotBank[s] === n) {
         if (this.timexMmu !== null && (this.timexMmu.engagedMask >> (s * 2) & 3) !== 0) return this._homeBank(n, s);
-        return this.flat.subarray(s << 14, (s + 1) << 14);
+        return this.slotViews[s];
       }
     }
     return this._ramBanks[n];
@@ -774,7 +778,7 @@ export class SpectrumMemory implements IMachineMemory {
   private _homeBank(n: number, slot: number): Uint8Array {
     const mmu = this.timexMmu!;
     const bank = this._ramBanks[n];
-    bank.set(this.flat.subarray(slot << 14, (slot + 1) << 14));
+    bank.set(this.slotViews[slot]);
     for (let half = 0; half < 2; half++) {
       const chunk = slot * 2 + half;
       if (mmu.isEngaged(chunk)) bank.set(mmu.shadowChunk(chunk), half * CHUNK_SIZE);
