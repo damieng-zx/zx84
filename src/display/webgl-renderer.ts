@@ -16,16 +16,16 @@
  *      or panel            the rows as a grid of flat pixels, lit from behind.
  *      or plasma           the rows as a grid of neon lamps, with the glow of 4.
  *
- * Steps 1, 3 and 4 run only when the look asks for them, and with every effect
- * off the pixels come through unchanged. The canvas is always at the size it is
- * shown at, whatever the shape of the machine's pixels, so nothing rescales the
+ * Plain RGB at integer scale goes straight from the source to the canvas.
+ * Otherwise steps 1, 3 and 4 run only when the look asks for them.
+ * The canvas always matches its displayed size so nothing rescales the
  * mask or the scanlines afterwards.
  */
 
 import { FrameCache } from './frame-cache.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
 import type { Recolor } from '@/display/recolor.ts';
-import { clampLook, isTubeMask, MASK_LCD, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
+import { clampLook, isTubeMask, MASK_LCD, MASK_NONE, RAW_LOOK, type ScreenLook } from '@/display/look.ts';
 import { DITHER_DISPLAY, DITHER_NONE, ditherShift, PIXEL_GAP, pixelPattern, PLASMA_GAP, SUBPIXELS_BGR } from '@/display/lcd.ts';
 import { buildMaskTile, fittedTriad, PAIRED_TRIAD_PX, pairedStrength } from '@/display/mask-tile.ts';
 import { whitePointGain } from '@/display/white-point.ts';
@@ -36,6 +36,7 @@ import { MmpxScaleFx } from '@/display/chain-scaler.ts';
 import type { PassScaler } from '@/display/pass-scaler.ts';
 import { pixelFold, type PixelFold } from '@/display/pixel-fold.ts';
 import { FRAG_XBR_LV2, FRAG_XBR_LV3 } from '@/display/shaders/xbr.ts';
+import { FRAG_DIRECT } from '@/display/shaders/direct.ts';
 import { FULLSCREEN_VERT } from '@/display/shaders/common.ts';
 import {
   FRAG_SIGNAL, NTSC_CARRIER, PAL_CARRIER, SIGNAL_CODES,
@@ -44,6 +45,17 @@ import { FRAG_BLUR, FRAG_PERSIST } from '@/display/shaders/afterglow.ts';
 import { FRAG_PANEL, FRAG_RESPONSE } from '@/display/shaders/panel.ts';
 import { FRAG_PLASMA } from '@/display/shaders/plasma.ts';
 import { FRAG_TUBE } from '@/display/shaders/tube.ts';
+
+/** Only the controls that affect RGB with no mask matter. The shell also
+ * sets inactive controls (e.g. wire strength) and machine-specific metadata. */
+function plainRgb(l: ScreenLook): boolean {
+  return l.scalingMode === 0 && l.signal === 'rgb' && l.mask === MASK_NONE
+    && l.brightness === 0 && l.contrast === 1 && l.saturation === 1 && l.gamma === 1
+    && !l.phosphor && !l.panel && !l.plasma && !l.invert && l.attrGrid === 0
+    && l.noise === 0 && l.softness === 0 && l.scanlines === 0
+    && l.whitePoint === RAW_LOOK.whitePoint && l.drive === 1 && l.blackLevel === 0
+    && l.glow === 0 && l.persistence === 0 && l.convergence === 0 && l.roll === 0 && l.curvature === 0;
+}
 
 /** The aerial's reflection at its strongest, as a share of the picture. */
 const GHOST_MAX = 0.35;
@@ -122,6 +134,7 @@ export class WebGLRenderer implements IScreenRenderer {
   private pixelAspectX: number;
   private oversample = 1;
   private look: ScreenLook = RAW_LOOK;
+  private direct = true;
 
   private readonly source: Target;
   private readonly upscaled: Target;
@@ -134,6 +147,7 @@ export class WebGLRenderer implements IScreenRenderer {
   private maskKey = '';
 
   private readonly quad: WebGLBuffer;
+  private readonly directProg: Program;
   private readonly signalProg: Program;
   private readonly persistProg: Program;
   private readonly blurProg: Program;
@@ -175,6 +189,7 @@ export class WebGLRenderer implements IScreenRenderer {
     if (!gl) throw new Error('WebGL2 not supported');
     this.gl = gl;
 
+    this.directProg = new Program(gl, FULLSCREEN_VERT, FRAG_DIRECT);
     this.signalProg = new Program(gl, FULLSCREEN_VERT, FRAG_SIGNAL);
     this.persistProg = new Program(gl, FULLSCREEN_VERT, FRAG_PERSIST);
     this.blurProg = new Program(gl, FULLSCREEN_VERT, FRAG_BLUR);
@@ -327,6 +342,7 @@ export class WebGLRenderer implements IScreenRenderer {
 
   setLook(look: ScreenLook): void {
     this.look = clampLook(look);
+    this.direct = plainRgb(this.look);
     this.dirty = true;
   }
 
@@ -359,6 +375,19 @@ export class WebGLRenderer implements IScreenRenderer {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     } else if (!this.needsRefresh) return;
     this.dirty = false;
+
+    // Use the actual backing dimensions after aspect correction and
+    // oversampling. A fractional footprint still needs linear-light filtering.
+    if (this.direct && this.canvas.width % this.viewW === 0 && this.canvas.height % this.viewH === 0) {
+      const p = this.directProg;
+      this.begin(p, null);
+      this.bind(0, this.source);
+      p.int('u_src', 0);
+      this.gl.uniform4i(p.at('u_view'), this.viewX, this.viewY, this.viewW, this.viewH);
+      p.ivec2('u_repeat', this.canvas.width / this.viewW, this.canvas.height / this.viewH);
+      this.fill();
+      return;
+    }
 
     const upscaled = this.drawUpscale(pixels);
     const rows = this.drawSignal(upscaled);
@@ -689,7 +718,7 @@ export class WebGLRenderer implements IScreenRenderer {
     this.disposed = true;
     const gl = this.gl;
     for (const p of [
-      this.signalProg, this.persistProg, this.blurProg, this.tubeProg, this.responseProg, this.panelProg, this.plasmaProg,
+      this.directProg, this.signalProg, this.persistProg, this.blurProg, this.tubeProg, this.responseProg, this.panelProg, this.plasmaProg,
       ...this.upscaleProgs.values(),
     ]) {
       p?.dispose();
