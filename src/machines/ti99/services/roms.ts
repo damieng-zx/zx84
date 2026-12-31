@@ -3,7 +3,7 @@ import type { BootCartridgeRequest, CartridgeSlot, RomService, RomSlotInfo, Side
 import { unpackTiCartridge } from '../cartridge.ts';
 import { TI99_FIRMWARE_SIZE } from '../constants.ts';
 import { TI99_DISK_ROM_SIZE } from '../disk-rom.ts';
-import { EXTENDED_BASIC, EXTENDED_BASIC_REQUEST } from '../extended-basic.ts';
+import { diskCartridge, diskCartridgeRequest, identifyDiskCartridge } from '../disk-cartridges.ts';
 import { TI99_ROMS } from '../models.ts';
 import type { Ti99Machine } from '../ti99-machine.ts';
 
@@ -13,8 +13,8 @@ class Ti99CartridgeSlot implements CartridgeSlot {
 
   get name(): string { return this.machine.memory.cartridge.name; }
   get defaultName(): string {
-    const { fitted, name } = this.machine.memory.cartridge;
-    return fitted && name === '' ? EXTENDED_BASIC : '';
+    const { fitted, name, grom } = this.machine.memory.cartridge;
+    return fitted && name === '' ? identifyDiskCartridge(grom)?.cartridge.label ?? '' : '';
   }
 
   /** Takes what the shell kept (`packTiCartridge`), or a single raw dump. */
@@ -35,7 +35,8 @@ export class Ti99RomService implements RomService {
   constructor(private readonly machine: Ti99Machine) { this.cartridge = new Ti99CartridgeSlot(machine); }
 
   get bootCartridge(): BootCartridgeRequest | null {
-    return this.machine.extendedBasicWanted ? EXTENDED_BASIC_REQUEST : null;
+    const cartridge = diskCartridge(this.machine.defaultCartridge);
+    return cartridge && diskCartridgeRequest(cartridge);
   }
 
   get systemSlots(): readonly RomSlotInfo[] {

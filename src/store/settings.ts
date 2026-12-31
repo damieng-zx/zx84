@@ -60,7 +60,7 @@ export const SETTINGS = {
   'ti99-32k': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'ti99-speech': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'ti99-disk': { def: 'off', pane: 'peripherals', kind: 'bool' },
-  'ti99-extended-basic': { def: 'on', pane: 'hardware', kind: 'bool' },
+  'ti99-cartridge': { def: 'extended-basic', pane: 'hardware', kind: 'string' },
   'thomson-basic-cartridge': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'thomson-game-extension': { def: 'on', pane: 'peripherals', kind: 'bool' },
   'thomson-ram-64k': { def: 'off', pane: 'peripherals', kind: 'bool' },
@@ -456,8 +456,9 @@ export const [coco3Ram512k, setCoco3Ram512k] = setting('coco3-512k', savedFlag('
 export const [ti99Ram32k, setTi99Ram32k] = setting('ti99-32k', savedFlag('ti99-32k'));
 export const [ti99Speech, setTi99Speech] = setting('ti99-speech', savedFlag('ti99-speech'));
 export const [ti99Disk, setTi99Disk] = setting('ti99-disk', savedFlag('ti99-disk'));
-/** TI-99/4A: Extended BASIC is in the cartridge port while the user has nothing in it. */
-export const [ti99ExtendedBasic, setTi99ExtendedBasic] = setting('ti99-extended-basic', savedFlag('ti99-extended-basic'));
+/** TI-99/4A: what is in the cartridge port while the user has nothing in it
+ *  (machines/ti99/disk-cartridges.ts), or 'none'. */
+export const [ti99Cartridge, setTi99Cartridge] = setting('ti99-cartridge', savedText('ti99-cartridge'));
 export const [scanlineAccuracy, setScanlineAccuracy] = setting('scanline-accuracy', savedText('scanline-accuracy') as 'high' | 'mid' | 'low');
 /** Blend each frame with the one before (see machines/shared/frame-blend.ts). */
 export const [frameBlend, setFrameBlend] = setting('frame-blend', savedFlag('frame-blend'));

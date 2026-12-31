@@ -8,7 +8,8 @@ import {
 import { tiDiskFiles } from '@/media/floppy/ti-disk.ts';
 import { unzip } from '@/media/zip.ts';
 import { packTiCartridge } from '../cartridge.ts';
-import { extendedBasicKey, LOAD_PROGRAM } from '../extended-basic.ts';
+import { LOAD_PROGRAM } from '../disk-autostart.ts';
+import { diskCartridge, identifyDiskCartridge, type DiskCartridgeId } from '../disk-cartridges.ts';
 import type { Ti99Machine } from '../ti99-machine.ts';
 import { readTi99Disk, TI99_DRIVE_LABELS, type Ti99DiskService } from './disks.ts';
 import type { Ti99TapeService } from './tape.ts';
@@ -98,15 +99,21 @@ export class Ti99MediaService implements MediaService {
       return { ok: false, message: `Disk error: ${(e as Error).message}` };
     }
     const message = `Disk in ${TI99_DRIVE_LABELS['abc'.indexOf(id)]}: ${filename}`;
-    // Extended BASIC runs LOAD from DSK1. When it is still being fetched, the
-    // shell waits for it.
+    // Extended BASIC runs LOAD from DSK1, and PLATO finds its lessons there. The
+    // others have to be told what to load. When the cartridge is still being
+    // fetched, the shell waits for it.
     const { cartridge } = m.memory;
-    const basic = cartridge.fitted ? extendedBasicKey(cartridge.grom) !== '' : m.extendedBasicWanted;
-    if (id !== 'a' || !(basic || m.extendedBasicWanted)) return { ok: true, target: id, message };
-    const starts = tiDiskFiles(disk).includes(LOAD_PROGRAM);
-    // Another cartridge is in, which this disk may or may not be for.
-    if (!basic) return { ok: true, target: id, bootsWithDefaultCartridge: starts, message };
-    return { ok: true, target: id, bootOnOpen: starts, message: starts ? message : `${message}. It has no LOAD program to start by itself` };
+    const wanted = diskCartridge(m.defaultCartridge)?.id;
+    const inside = cartridge.fitted ? identifyDiskCartridge(cartridge.grom)?.cartridge.id : wanted;
+    if (id !== 'a') return { ok: true, target: id, message };
+    const hasLoad = tiDiskFiles(disk).includes(LOAD_PROGRAM);
+    const starts = (cart: DiskCartridgeId | undefined): boolean => cart === 'plato' || (cart === 'extended-basic' && hasLoad);
+    return {
+      ok: true, target: id, bootOnOpen: starts(inside),
+      // A cartridge of the user's is in, which this disk may or may not be for.
+      bootsWithDefaultCartridge: inside !== wanted && starts(wanted),
+      message: inside === 'extended-basic' && !hasLoad ? `${message}. It has no LOAD program to start by itself` : message,
+    };
   }
 
   async mountArchive(files: readonly ArchiveFile[], archiveName: string): Promise<MountResult | null> {

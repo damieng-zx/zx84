@@ -1,13 +1,16 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
+import { LibraryShots } from '@/ui/components/LibraryShots.tsx';
 import { parseLibraryQuery } from '@/library/catalog.ts';
 import { downloadLibraryFile, fetchLibrary } from '@/library/library-source.ts';
 import {
   matchesTi99Title, TI99_IMAGE_EXTENSIONS,
   type Ti99File, type Ti99Library, type Ti99Media, type Ti99Origin, type Ti99Title,
 } from '@/library/ti99-library.ts';
-import { loadFile } from '@/shell/media.ts';
+import { diskCartridge, EXTENDED_BASIC_ID } from '@/machines/ti99/disk-cartridges.ts';
+import { loadFile, setTi99Cartridge } from '@/shell/media.ts';
+import { ti99Cartridge } from '@/store/settings.ts';
 
 const MEDIA: readonly { value: Ti99Media; label: string }[] = [
   { value: 'cartridge', label: 'Cartridges' }, { value: 'disk', label: 'Disks' },
@@ -17,6 +20,15 @@ const ORIGINS: readonly { value: Ti99Origin; label: string }[] = [
 ];
 
 const fileLabel = (file: Ti99File) => file.label ?? 'Clean dump';
+
+/** Which cartridge goes in with a title's disks, and whether they start. */
+function diskNote(title: Ti99Title): string {
+  const disks = title.files.filter(file => file.media === 'disk');
+  const id = disks.find(file => file.cartridge)?.cartridge;
+  const cartridge = diskCartridge(id ?? EXTENDED_BASIC_ID)?.label ?? id;
+  const starts = id || disks.some(file => file.start) ? 'and starts it' : 'and starts it if it has a LOAD program';
+  return `Puts the disk in drive 1 and the ${cartridge} cartridge in the port, in place of any other, ${starts}.`;
+}
 
 function Detail(props: { title: Ti99Title; loading: Ti99File | null; onPlay: (file: Ti99File) => void }) {
   const byline = () => [props.title.publisher ?? 'Unknown publisher', props.title.year].filter(Boolean).join(', ');
@@ -28,9 +40,10 @@ function Detail(props: { title: Ti99Title; loading: Ti99File | null; onPlay: (fi
         <span class="library-detail-pubname">{byline()}</span>
         <span class="library-detail-genre">{[hasDisk() ? 'Disk' : 'Cartridge', props.title.genre].join(' · ')}</span>
       </div>
+      <LibraryShots library="ti99" id={props.title.id} title={props.title.title} shots={props.title.shots ?? []} />
       <For each={notes()}>{note => <div class="library-detail-note">{note}</div>}</For>
       <Show when={hasDisk()}>
-        <div class="library-detail-note">Goes in drive 1. A disk with a LOAD program starts by itself in Extended BASIC, which takes the place of any other cartridge. For one without, pick the cartridge it needs from the console's menu.</div>
+        <div class="library-detail-note">{diskNote(props.title)}</div>
       </Show>
       <Show when={props.title.files.length > 1 || props.title.files[0].label?.startsWith('Needs')}>
         <div class="library-dumps">
@@ -101,8 +114,12 @@ export function Ti99LibraryBrowser() {
     setError('');
     try {
       const images = await Promise.all(file.dumps.map(dump => downloadLibraryFile(dump, sources, TI99_IMAGE_EXTENSIONS)));
+      const cartridge = file.cartridge ?? EXTENDED_BASIC_ID;
+      if (file.media === 'disk' && ti99Cartridge() !== cartridge) setTi99Cartridge(cartridge);
       // The chips of one cartridge: each joins the one before it.
-      for (const [i, image] of images.entries()) await loadFile(image, file.dumps[i].name, undefined, { autoBoot: true, swapCartridge: true });
+      for (const [i, image] of images.entries()) {
+        await loadFile(image, file.dumps[i].name, undefined, { autoBoot: true, swapCartridge: true, typed: file.start });
+      }
       setMounted(file);
     } catch {
       setError(`Could not download "${title.title}" from archive.org.`);

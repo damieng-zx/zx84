@@ -15,6 +15,13 @@ import { crc32 } from '@/utils/crc32.ts';
 
 const BASE = 'https://zx84files.bitsparse.com/library';
 
+/** The pictures of a title: its loading or intro screen, and the program running. */
+export type LibraryShot = 'loading' | 'running';
+
+/** Where a title's picture is, by its 8bitdb id. zx84 takes and hosts these. */
+export const libraryShotUrl = (library: string, shot: LibraryShot, id: string): string =>
+  `${BASE}/${library}/screenshots/${shot}/${id}.webp`;
+
 /** A site that hosts files. */
 export interface LibrarySource {
   /** What it is, for people. */

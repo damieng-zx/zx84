@@ -45,7 +45,8 @@ import { Ti99DiskCard, TI99_DRIVES } from './disk-card.ts';
 import { ti99DiskRom } from './disk-rom.ts';
 import type { Ti99Model } from './models.ts';
 import { createTi99Services, type Ti99Services } from './services/index.ts';
-import { DiskAutostart, extendedBasicKey } from './extended-basic.ts';
+import { DiskAutostart } from './disk-autostart.ts';
+import { identifyDiskCartridge } from './disk-cartridges.ts';
 import { CARTRIDGE_GROM } from './grom.ts';
 import { ti99CruLabel, ti99IoLabel, wireTi99Bus } from './ti99-bus.ts';
 import { Ti99Cassette } from './ti99-cassette.ts';
@@ -190,16 +191,18 @@ export class Ti99Machine extends Tms9900MachineBase implements Machine {
     this.withPowerOff(() => { this.speech.fitted = fitted; });
   }
 
-  /** Extended BASIC goes in the cartridge port while the user has nothing there. */
-  extendedBasicWanted = true;
+  /** What goes in the cartridge port while the user has nothing there: one of
+   *  `disk-cartridges.ts` by its id, or 'none'. */
+  defaultCartridge = 'extended-basic';
   readonly autostart = new DiskAutostart(this.keyboard);
 
-  /** After a reset: carry on through the title screen and the menu to Extended
-   *  BASIC, which runs the disk's LOAD program. */
-  armBootTrap(kind: string): void {
+  /** After a reset: carry on through the title screen and the menu to the
+   *  cartridge the disk is for, and type to it what it is to run. Extended BASIC
+   *  runs the disk's LOAD program by itself. */
+  armBootTrap(kind: string, typed = ''): void {
     const { cartridge } = this.memory;
-    const key = cartridge.fitted ? extendedBasicKey(cartridge.grom) : '';
-    if (kind === 'disk' && key !== '') this.autostart.start(key);
+    const inside = cartridge.fitted ? identifyDiskCartridge(cartridge.grom) : null;
+    if (kind === 'disk' && inside) this.autostart.start(inside.key, typed);
   }
 
   /** The screen is not all one character, or there is sound or speech. */
@@ -231,6 +234,9 @@ export class Ti99Machine extends Tms9900MachineBase implements Machine {
     this.host?.setFlagSetting?.('ti99-32k', this.memory.expansionFitted);
     this.host?.setFlagSetting?.('ti99-speech', this.speech.fitted);
     this.host?.setFlagSetting?.('ti99-disk', this.disk.fitted);
+    const { fitted, name, grom } = this.memory.cartridge;
+    const inside = fitted && name === '' ? identifyDiskCartridge(grom) : null;
+    if (inside) this.host?.setTextSetting?.('ti99-cartridge', inside.cartridge.id);
     this.reportingHardware = false;
   }
 
@@ -296,7 +302,7 @@ export class Ti99Machine extends Tms9900MachineBase implements Machine {
       this.setSpeech(view.get('ti99-speech', true));
       this.setDisk(view.get('ti99-disk', false));
     }
-    this.extendedBasicWanted = view.get('ti99-extended-basic', true);
+    this.defaultCartridge = view.get('ti99-cartridge', 'extended-basic');
     this.cassette.turboEnabled = this.disk.turboEnabled = view.get('tape-turbo-load', true);
   }
 
