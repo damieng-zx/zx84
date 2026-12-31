@@ -5,7 +5,7 @@
  * `ui/` says how to reach its running machine (`active`).
  */
 
-import { createSignal, onCleanup, onMount } from 'solid-js';
+import { useKeyLights } from '@/ui/keyboard/key-lights.ts';
 import type { CbmKeyboard } from '@/machines/shared/cbm/keyboard.ts';
 import { CbmOnScreenKeys } from './pad.ts';
 import type { CbmKeyDef } from './layout.ts';
@@ -24,7 +24,6 @@ export type ActiveCbmKeyboard = () => { readonly keyboard: CbmKeyboard } | null;
 export function useCbmPad<K extends { readonly id: string }>(
   active: ActiveCbmKeyboard, keys: () => readonly K[], isLit: (key: K, pad: CbmOnScreenKeys) => boolean,
 ): { pad(): CbmOnScreenKeys | null; lit(key: K): boolean } {
-  const [lit, setLit] = createSignal<ReadonlySet<string>>(new Set());
   let pad: CbmOnScreenKeys | null = null;
   let padFor: unknown = null;
 
@@ -39,26 +38,8 @@ export function useCbmPad<K extends { readonly id: string }>(
     return pad;
   };
 
-  onMount(() => {
-    let raf = 0;
-    const tick = () => {
-      const p = current();
-      const next = new Set<string>();
-      if (p) for (const key of keys()) if (isLit(key, p)) next.add(key.id);
-      const was = lit();
-      let changed = next.size !== was.size;
-      if (!changed) for (const id of next) if (!was.has(id)) { changed = true; break; }
-      if (changed) setLit(next);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    onCleanup(() => {
-      cancelAnimationFrame(raf);
-      pad?.releaseAll();
-    });
-  });
-
-  return { pad: current, lit: (key) => lit().has(key.id) };
+  const lit = useKeyLights(keys, current, isLit, () => pad?.releaseAll());
+  return { pad: current, lit };
 }
 
 export function useCbmKeyboard(

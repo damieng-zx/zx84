@@ -39,7 +39,6 @@ export class Mcs48Trace extends TraceEngine {
   private readTally: IoTally | null = null;
   private writeTally: IoTally | null = null;
   private readonly labelFor: (addr: number) => string;
-  private readonly scratch = new Uint8Array(0x10000);
 
   constructor(private readonly host: Mcs48TraceHost, options: Mcs48TraceOptions = {}) {
     super(options.maxLines);
@@ -75,10 +74,11 @@ export class Mcs48Trace extends TraceEngine {
     hash = Math.imul(hash, 31) + cpu.psw + (cpu.f1 ? 256 : 0) | 0;
     for (let i = 0; i < 8; i++) hash = Math.imul(hash, 31) + cpu.ram[cpu.regBase + i] | 0;
     if (this.fold(pc, hash)) return;
+    const buf = this.scratch;
     const next = (pc + 1) & 0xFFFF;
-    this.scratch[pc] = memory.peekByte?.(pc) ?? memory.readByte(pc);
-    this.scratch[next] = memory.peekByte?.(next) ?? memory.readByte(next);
-    this.push(this.line(pc, stripMarkers(disasmOne(this.scratch, pc).text), this.context(this.scratch[pc])));
+    buf[pc] = memory.peekByte?.(pc) ?? memory.readByte(pc);
+    buf[next] = memory.peekByte?.(next) ?? memory.readByte(next);
+    this.push(this.line(pc, stripMarkers(disasmOne(buf, pc).text), this.context(buf[pc])));
   }
 
   private line(pc: number, text: string, ctx: string): string {

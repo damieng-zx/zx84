@@ -10,6 +10,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { createFrameIndicators } from '@/machines/machine.ts';
+import { VideopacMachine } from '@/machines/videopac/videopac-machine.ts';
 import { Spectrum } from '@/machines/spectrum/spectrum.ts';
 import { MtxMachine } from '@/machines/mtx/mtx-machine.ts';
 import { CpcMachine } from '@/machines/cpc/cpc-machine.ts';
@@ -41,6 +42,34 @@ describe('FrameIndicators struct', () => {
     expect(ind.driveTrack.length).toBe(4);
     expect(ind.driveSector.length).toBe(4);
     expect(ind.driveDirty.length).toBe(4);
+  });
+});
+
+describe('Console indicators', () => {
+  it('discards drive and replay state left by the previous machine', () => {
+    const out = createFrameIndicators();
+    out.driveLed.fill(2);
+    out.floppyMotor = true;
+    out.floppySlot = 1;
+    out.replayTotal = 42;
+    const m = new VideopacMachine('g7000', null);
+    m.services.probe.sample(out);
+    expect([...out.driveLed]).toEqual([-1, -1, -1, -1]);
+    expect(out.floppySlot).toBe(-1);
+    expect(out.floppyMotor).toBe(false);
+    expect(out.replayTotal).toBe(0);
+    m.destroy();
+  });
+
+  it('retains Videopac input activity across both samples of a UI frame', () => {
+    const m = new VideopacMachine('g7000', null);
+    m.keyboard.port2(0, 0);
+    m.keyboard.bus(0, 0);
+    const out = createFrameIndicators();
+    m.services.probe.sample(out);
+    m.services.probe.sample(out);
+    expect([out.keyboard, out.joystick]).toEqual([1, 1]);
+    m.destroy();
   });
 });
 

@@ -293,7 +293,10 @@ export class VideopacMachine extends Mcs48MachineBase implements Machine {
     const perCycle = timing.halfDotsPerCycle;
     // The first cycle that starts at or after half-dot `at`.
     const cycleAt = (at: number): number => Math.ceil(at / perCycle);
-    if (!this.midFrame) vdc.runTo(cpu.tStates * perCycle);
+    if (!this.midFrame) {
+      this.keyboard.keyReads = this.keyboard.stickReads = 0;
+      vdc.runTo(cpu.tStates * perCycle);
+    }
     const start = cycleAt(vdc.frameStart);
     this.openFrame(cycleAt(vdc.frameStart + timing.frame) - start, start);
     const endT = this.frameEndT;

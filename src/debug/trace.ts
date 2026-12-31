@@ -100,6 +100,10 @@ export abstract class TraceEngine implements MachineTracer {
   protected loopCount = 0;
   /** Where the instruction being executed starts (set by `before`). */
   protected insnPc = -1;
+  // Only disassembly needs an address-sized buffer. Idle and I/O-only
+  // sessions allocate none. Each tracer keeps its own after first use.
+  private disasmBuffer?: Uint8Array;
+  protected get scratch(): Uint8Array { return this.disasmBuffer ??= new Uint8Array(0x10000); }
   private untap: (() => void) | null = null;
 
   constructor(maxLines = TRACE_MAX_LINES) {

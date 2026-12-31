@@ -8,7 +8,7 @@
  * toggles and stays down, as the real latching key does.
  */
 
-import { createSignal, onCleanup, onMount } from 'solid-js';
+import { useKeyLights } from '@/ui/keyboard/key-lights.ts';
 import { activeApple2 } from '@/machines/apple2/ui/active.ts';
 import { apple2eKeyByte, apple2FaceByte } from '@/machines/apple2/apple2-keyboard.ts';
 import type { Apple2KeyboardVariant, Apple2KeyDef } from './layout.ts';
@@ -28,7 +28,6 @@ export function useApple2Keyboard(
   variant: () => Apple2KeyboardVariant,
   keys: () => readonly Apple2KeyDef[],
 ): Apple2KeyboardController {
-  const [lit, setLit] = createSignal<ReadonlySet<string>>(new Set());
   const latched = new Set<string>();
   let repeatTimer: ReturnType<typeof setInterval> | undefined;
   const machine = () => activeApple2();
@@ -85,41 +84,18 @@ export function useApple2Keyboard(
     releaseLatched();
   };
 
-  const litNow = (key: Apple2KeyDef): boolean => {
-    const kb = machine()?.keyboard;
-    if (!kb) return false;
+  const keyboard = () => machine()?.keyboard;
+  const isDown = useKeyLights(keys, keyboard, (key, kb) => {
     switch (key.action) {
       case 'caps-lock': return kb.capsLocked;
       case 'repeat': return repeatTimer !== undefined;
       default:
         return kb.isHeld(key.face) || (key.host?.some((code) => kb.isHeld(code)) ?? false);
     }
-  };
-
-  // Per-frame poll: mirror the live keyboard so host keystrokes light the caps
-  // too, not just pointer presses.
-  onMount(() => {
-    let raf = 0;
-    const tick = () => {
-      const current = lit();
-      const next = new Set<string>();
-      for (const key of keys()) if (litNow(key)) next.add(key.id);
-      let changed = next.size !== current.size;
-      if (!changed) for (const id of next) if (!current.has(id)) { changed = true; break; }
-      if (changed) setLit(next);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    onCleanup(() => {
-      cancelAnimationFrame(raf);
-      stopRepeat();
-      releaseLatched();
-    });
+  }, () => {
+    stopRepeat();
+    releaseLatched();
   });
 
-  return {
-    isDown: (key) => lit().has(key.id),
-    onDown,
-    onUp,
-  };
+  return { isDown, onDown, onUp };
 }

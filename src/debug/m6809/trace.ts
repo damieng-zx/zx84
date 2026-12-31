@@ -21,39 +21,12 @@
  */
 
 import { CC_C, CC_F, CC_N, CC_V, CC_Z, M6809State, type MC6809 } from '@/cores/mc6809.ts';
-import type { MachineTraceMode } from '@/machines/machine.ts';
 import { disasmOne, opcodeInfo, stripMarkers, type M6809Mode } from '@/debug/m6809/disasm.ts';
-import { TraceEngine, formatIoSummary, tallyAccess, type IoTally } from '@/debug/trace.ts';
+import { MemoryMappedTrace, type MemoryTraceHost } from '@/debug/memory-mapped-trace.ts';
 import { hex8, hex16 } from '@/utils/hex.ts';
 
-/** What a 6809 machine hands its trace engine: its CPU and its address space.
- *  Both are read at each use, so a machine may replace either. */
-export interface M6809TraceHost {
-  readonly cpu: MC6809;
-  readonly memory: { readByte(addr: number): number; peekByte?(addr: number): number };
-}
-
-/** An inclusive address range of memory-mapped hardware. */
-export type IoWindow = readonly [lo: number, hi: number];
-
-export interface M6809TraceOptions {
-  /** The machine's memory-mapped I/O: the portio tally counts accesses here. */
-  io: readonly IoWindow[];
-  /** Where a read through `readByte` has side effects, for a machine with no
-   *  side-effect-free `peekByte`: the trace never reads there (default: `io`). */
-  noRead?: readonly IoWindow[];
-  /** A short name for an I/O address in the portio summary ('' for none). */
-  ioLabel?: (addr: number) => string;
-  /** Line cap (default `TRACE_MAX_LINES`). */
-  maxLines?: number;
-}
-
-const M6809_MODES: readonly MachineTraceMode[] = ['full', 'portio'];
-
-function inWindows(windows: readonly IoWindow[], addr: number): boolean {
-  for (const [lo, hi] of windows) if (addr >= lo && addr <= hi) return true;
-  return false;
-}
+export type { IoWindow, MemoryTraceOptions as M6809TraceOptions } from '@/debug/memory-mapped-trace.ts';
+export type M6809TraceHost = MemoryTraceHost<MC6809>;
 
 /** Mnemonics whose memory operand is 16 bits wide. */
 const WIDE = new Set([
@@ -71,39 +44,7 @@ const STORES: Readonly<Record<string, (c: MC6809) => number>> = {
  *  memory there: the trace shows where they go (`→addr`). */
 const ADDRESS_ONLY = new Set(['JMP', 'JSR', 'LEAX', 'LEAY', 'LEAS', 'LEAU']);
 
-export class M6809Trace extends TraceEngine {
-  private readTally: IoTally | null = null;
-  private writeTally: IoTally | null = null;
-  private readonly io: readonly IoWindow[];
-  private readonly noRead: readonly IoWindow[];
-  private readonly labelFor: (addr: number) => string;
-  private readonly scratch = new Uint8Array(0x10000);
-
-  constructor(private readonly host: M6809TraceHost, options: M6809TraceOptions) {
-    super(options.maxLines);
-    this.io = options.io;
-    this.noRead = options.noRead ?? options.io;
-    this.labelFor = options.ioLabel ?? (() => '');
-  }
-
-  supports(mode: string): mode is MachineTraceMode {
-    return (M6809_MODES as readonly string[]).includes(mode);
-  }
-
-  /** `addr` lies in the machine's I/O window. */
-  inIo(addr: number): boolean {
-    return inWindows(this.io, addr);
-  }
-
-  /** A byte of the address space read without side effects, or -1 where only
-   *  a side-effecting read is available. */
-  private peek(addr: number): number {
-    addr &= 0xFFFF;
-    const m = this.host.memory;
-    if (m.peekByte) return m.peekByte(addr) & 0xFF;
-    return inWindows(this.noRead, addr) ? -1 : m.readByte(addr) & 0xFF;
-  }
-
+export class M6809Trace extends MemoryMappedTrace<MC6809> {
   /** A big-endian word, or -1 if either byte cannot be read. */
   private peek16(addr: number): number {
     const hi = this.peek(addr);
@@ -111,21 +52,7 @@ export class M6809Trace extends TraceEngine {
     return hi < 0 || lo < 0 ? -1 : (hi << 8) | lo;
   }
 
-  protected begin(mode: MachineTraceMode): void {
-    if (mode === 'portio') {
-      this.readTally = new Map();
-      this.writeTally = new Map();
-      this.installTap();
-    }
-  }
-
-  before(): void {
-    const pc = this.host.cpu.pc;
-    this.insnPc = pc;
-    if (this.mode === 'full') this.captureFull(pc);
-  }
-
-  private captureFull(pc: number): void {
+  protected captureFull(pc: number): void {
     const cpu = this.host.cpu;
     if (cpu.interruptPending()) {
       this.flushLoop();
@@ -222,37 +149,6 @@ export class M6809Trace extends TraceEngine {
     const v = wide ? this.peek16(ea) : this.peek(ea);
     if (v < 0) return `(${hex16(ea)})`;
     return `(${hex16(ea)})=${wide ? hex16(v) : hex8(v)}`;
-  }
-
-  protected ioSummary(): string {
-    const out = formatIoSummary('=== I/O Access Summary ===',
-      [['READ', this.readTally], ['WRITE', this.writeTally]], this.labelFor);
-    this.readTally = null;
-    this.writeTally = null;
-    return out;
-  }
-
-  /** Wrap the CPU's bus callbacks for the length of a portio trace: each
-   *  access inside the I/O window is counted, then forwarded unchanged. */
-  private installTap(): void {
-    const cpu = this.host.cpu;
-    const read = cpu.read;
-    const write = cpu.write;
-    const tapRead = (addr: number): number => {
-      const v = read(addr);
-      if (this.inIo(addr & 0xFFFF)) tallyAccess(this.readTally!, addr & 0xFFFF, this.insnPc, v & 0xFF);
-      return v;
-    };
-    const tapWrite = (addr: number, val: number): void => {
-      if (this.inIo(addr & 0xFFFF)) tallyAccess(this.writeTally!, addr & 0xFFFF, this.insnPc, val & 0xFF);
-      write(addr, val);
-    };
-    cpu.read = tapRead;
-    cpu.write = tapWrite;
-    this.setTap(() => {
-      if (cpu.read === tapRead) cpu.read = read;
-      if (cpu.write === tapWrite) cpu.write = write;
-    });
   }
 }
 

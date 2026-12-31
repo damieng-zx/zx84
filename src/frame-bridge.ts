@@ -44,8 +44,8 @@ import { hex16 } from '@/utils/hex.ts';
 import { microdriveMotors, setMicrodriveMotors, microdriveCurrentSectors, setMicrodriveCurrentSectors } from '@/state/microdrive-state.ts';
 import type { DriveStatus, DriveLed } from '@/state/disk-state.ts';
 
-// The ONE shared indicators struct — machines overwrite it in place (§6).
-const ind = createFrameIndicators();
+// One struct per machine. Probes only overwrite the channels they provide.
+let ind = createFrameIndicators();
 const IDLE_MDV_SECTORS = [-1, -1, -1, -1, -1, -1, -1, -1];
 
 // Tracks the fast-load message last shown so we announce only on a transition
@@ -168,6 +168,7 @@ function ledLatched(key: string, active: boolean, now: number): boolean {
 
 /** Clear all LED hold state (machine reset / model switch / tests). */
 export function resetLedActivity(): void {
+  ind = createFrameIndicators();
   for (const k in _ledLastActive) delete _ledLastActive[k];
   resetDriveCache();
   lastLoadAnnounce = '';

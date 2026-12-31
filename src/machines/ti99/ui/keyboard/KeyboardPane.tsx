@@ -5,7 +5,8 @@
  */
 
 import './keyboard.css';
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { For, Show } from 'solid-js';
+import { useKeyLights } from '@/ui/keyboard/key-lights.ts';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey, type SceneBox } from '@/ui/components/KeyboardScene.tsx';
 import { openingsFor } from '@/ui/components/cap-shape.ts';
@@ -47,7 +48,6 @@ const isLit = (kb: Ti99Keyboard, key: Ti99Key): boolean =>
   (key.cell ? kb.isDown(key.cell[0], key.cell[1]) : kb.alphaLock);
 
 function useTi99Keyboard() {
-  const [lit, setLit] = createSignal<ReadonlySet<string>>(new Set());
   const keyboard = () => activeTi99()?.keyboard ?? null;
   /** Modifiers clicked down, by their row in column 0. */
   const latched = new Set<number>();
@@ -80,26 +80,14 @@ function useTi99Keyboard() {
     unlatch(kb);
   };
 
-  onMount(() => {
-    let raf = 0;
-    const tick = () => {
-      const kb = keyboard();
-      const before = lit();
-      const now = kb ? TI99_KEYS.filter((key) => isLit(kb, key)) : [];
-      if (now.length !== before.size || now.some((key) => !before.has(key.id))) setLit(new Set(now.map((key) => key.id)));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    onCleanup(() => {
-      cancelAnimationFrame(raf);
-      const kb = keyboard();
-      if (!kb) return;
-      for (const { cell } of held.values()) if (cell) kb.setCell(cell[0], cell[1], false);
-      unlatch(kb);
-    });
+  const isDown = useKeyLights(() => TI99_KEYS, keyboard, (key, kb) => isLit(kb, key), () => {
+    const kb = keyboard();
+    if (!kb) return;
+    for (const { cell } of held.values()) if (cell) kb.setCell(cell[0], cell[1], false);
+    unlatch(kb);
   });
 
-  return { isDown: (key: Ti99Key) => lit().has(key.id), onDown, onUp };
+  return { isDown, onDown, onUp };
 }
 
 function Front(props: { legend: string }) {
