@@ -14,6 +14,8 @@
  * Manager is built on, fell short too: reading did not say how many sectors there
  * had been, and making a file did not give it any. They are replaced as well. So is
  * part of `DSK.VOLUME.FILE`, where it kept only ten characters of the two names.
+ * The number of the drive is now read from the request, as the console's copy of the
+ * device's name is not there when Editor/Assembler or a program calls by itself.
  * Everything else in the ROM is used as it comes, and so is any other ROM, TI's
  * included.
  *
@@ -49,8 +51,9 @@ const SECTOR_DRIVER: readonly number[] = [
   0x16F9,                  // 41E4        JNE  RDLP
   0x0203, 0x9C00,          // 41E6        LI   R3,>9C00  not ready, not found, CRC, lost data
   0x101B,                  // 41EA        JMP  RWDONE
-  // 41EC        DATA 0,0,0,0
-  0x0000, 0x0000, 0x0000, 0x0000,
+  0xC020, 0x8356,          // 41EC LAST   MOV  @AFTER,R0  for DRIVE_NUMBER below: the end of the device's name
+  0x0600,                  // 41F0        DEC  R0
+  0x1080,                  // 41F2        JMP  VSETR
   0xC1CB,                  // 41F4 WRSEC  MOV  R11,R7
   0x06A0, 0x422A,          // 41F6        BL   @SETUP
   0x1615,                  // 41FA        JNE  RWEXIT
@@ -100,6 +103,25 @@ const SECTOR_DRIVER: readonly number[] = [
   0xC041,                  // 427C        MOV  R1,R1
   0x1D02,                  // 427E SEEKOK SBO  2  wait states from here
   0x0455,                  // 4280        B    *R5
+];
+
+/** The drive of `DSK1`, from the last character of the name, and 0 for `DSK`. The ROM
+ *  took it from >834D, where only the console's own search for a device puts it.
+ *    LENGTH >8354 of the device's name, then PAB   AFTER >8356 where the rest starts */
+const DRIVE_NUMBER: readonly number[] = [
+  0xD160, 0x8355,          // 4318        MOVB @LENGTH+1,R5
+  0x0985,                  // 431C        SRL  R5,8
+  0x06A0, 0x41EC,          // 431E        BL   @LAST
+  0x0285, 0x0003,          // 4322        CI   R5,3
+  0x1305,                  // 4326        JEQ  NODIG  R4 is 0
+  0xD120, 0x8800,          // 4328        MOVB @VDPRD,R4
+  0x0984,                  // 432C        SRL  R4,8
+  0x0224, 0xFFD0,          // 432E        AI   R4,->30
+  0xC804, 0x8352,          // 4332 NODIG  MOV  R4,@T1
+  0x6005,                  // 4336        S    R5,R0
+  0x0220, 0xFFF7,          // 4338        AI   R0,-9
+  0xC800, 0x8354,          // 433C        MOV  R0,@PAB
+  0x1000,                  // 4340        NOP
 ];
 
 /** For `DSK.VOLUME.FILE`: find the drive with the volume, then go back to where the
@@ -453,6 +475,7 @@ export function patchDiskRom(image: Uint8Array): Uint8Array {
   lay(0x4044, [0x5E92]);
   lay(0x405C, [0x5D62]);
   lay(0x41BC, SECTOR_DRIVER);
+  lay(0x4318, DRIVE_NUMBER);
   lay(0x4446, FIND_VOLUME);
   lay(0x5CA2, SUBPROGRAMS);
   return rom;

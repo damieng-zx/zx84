@@ -35,7 +35,7 @@ describe.skipIf(!have)('Libre99’s console GROMs', () => {
   function patched(): Ti99Machine['memory']['grom'] { return run([0x05, 0x60, 0x20]).memory.grom; }
 
   /** A console with a cartridge of GPL code, run as a power-up program. */
-  function run(gpl: number[]): Ti99Machine {
+  function run(gpl: number[], rom: number[] = []): Ti99Machine {
     const m = ti99Entry.create('ti99-4a', null, 'us') as Ti99Machine;
     const image = new Uint8Array(0x8000);
     image.set(readFileSync(ROM));
@@ -46,7 +46,7 @@ describe.skipIf(!have)('Libre99’s console GROMs', () => {
     grom.set([0xAA, 1, 0, 0, 0x60, 0x10]);
     grom.set([0, 0, 0x60, 0x20, 0], 0x10);
     grom.set(gpl, 0x20);
-    m.insertCartridge({ board: 'standard', rom: new Uint8Array(0), grom, ram: null, note: '' }, 'test');
+    m.insertCartridge({ board: 'standard', rom: Uint8Array.from(rom), grom, ram: null, note: '' }, 'test');
     m.reset();
     for (let i = 0; i < 40; i++) m.tick();
     return m;
@@ -81,6 +81,109 @@ describe.skipIf(!have)('Libre99’s console GROMs', () => {
     expect([...m.memory.pad.subarray(0x4A, 0x52)]).toEqual([...want, ...new Array(8 - want.length).fill(0)]);
   });
 
+  it('keep the video chip on 16K when a program writes register 1 without that bit', () => {
+    const m = run([
+      0x39, 0x00, 0x01, 0x01, 0x60, 0x2F,   // MOVE 1 byte from GROM >602F to register 1
+      0x39, 0x00, 0x01, 0x07, 0x60, 0x30,   // and one from >6030 to register 7, which is left alone
+      0x05, 0x60, 0x2C,                     // B    itself
+      0x62, 0x17,
+    ]);
+    expect([m.vdp.regs[1], m.vdp.regs[7]]).toEqual([0xE2, 0x17]);
+    expect(m.memory.pad[0xD4]).toBe(0xE2);  // the copy the keyboard scan puts back
+  });
+
+  it.each([
+    ['GROM', 0x30, new Uint8Array(0)],                        // >6030: B itself
+    ['ROM', 0x00, Uint8Array.from([0x10, 0xFF])],             // >6000: JMP $
+  ])('clear the menu before they start a program in %s', (_kind, start, rom) => {
+    const m = run([0x05, 0x60, 0x20]);
+    const list = new Uint8Array(0x1800);
+    const name = [...new TextEncoder().encode('MENU TEST')];
+    list.set([0xAA, 1, 0, 0, 0, 0, 0x60, 0x10], 0);
+    list.set([0, 0, 0x60, start, name.length, ...name], 0x10);
+    list.set([0x05, 0x60, 0x30], 0x30);
+    if (rom.length > 0) {
+      // A cartridge ROM has a header of its own, and its code at >6020.
+      const image = new Uint8Array(0x2000);
+      image.set(list.subarray(0, 0x20));
+      image.set([0x60, 0x20], 0x12);
+      image.set(rom, 0x20);
+      m.insertCartridge({ board: 'standard', rom: image, grom: new Uint8Array(0), ram: null, note: '' }, 'test');
+    } else m.insertCartridge({ board: 'standard', rom, grom: list, ram: null, note: '' }, 'test');
+    m.reset();
+    const names = () => String.fromCharCode(...m.vdp.vram.subarray(0, 0x300));
+    m.services.input.charDown!(' ');
+    for (let i = 0; i < 60 && !names().includes('MENU TEST'); i++) m.tick();
+    m.services.input.charUp!(' ');
+    for (let i = 0; i < 60; i++) m.tick();
+    expect(names()).toContain('MENU TEST');
+    m.services.input.charDown!('2');
+    for (let i = 0; i < 10; i++) m.tick();
+    m.services.input.charUp!('2');                          // the menu waits for this
+    for (let i = 0; i < 60; i++) m.tick();
+    expect(names()).toBe(' '.repeat(0x300));
+  });
+
+  it.each([
+    ['>00CE', 0xCE, 1],
+    ['>006A', 0x6A, 0],
+  ])('machine code that goes back to GPL at %s answers a BS', (_name, entry, taken) => {
+    // The code is at >8300, by the table of XML >F0, and starts with the other answer.
+    const m = run([
+      0xBF, 0x00, 0x83, 0x02,                               // DST  @>8300,>8302
+      0xBF, 0x02, 0x04, 0x60,                               // DST  @>8302,>0460    B @entry
+      0xBF, 0x04, 0x00, entry,                              // DST  @>8304,entry
+      0xBE, 0x10, 0x55,                                     // ST   @>8310,>55
+      0xD6, 0x10, taken ? 0x54 : 0x55,                      // CEQ  @>8310,...
+      0x0F, 0xF0,                                           // XML  >F0
+      0x60, 0x3A,                                           // BS   >603A
+      0xBE, 0x10, 0x00, 0x05, 0x60, 0x37,                   // ST   @>8310,0; B itself, >6037
+      0xBE, 0x10, 0x01, 0x05, 0x60, 0x3D,                   // >603A ST @>8310,1; B itself
+    ]);
+    expect(m.memory.pad[0x10]).toBe(taken);
+  });
+
+  it('pick the routine for a GPL instruction with carry and overflow clear', () => {
+    // The status byte at >837C takes them in, so what the last instruction left must
+    // not show: carry was the opcode's lowest bit once, and Video Chess went wrong.
+    const { cpu, memory } = run([0x05, 0x60, 0x20]);
+    const rom = readFileSync(ROM);
+    for (let op = 0xA0; op <= 0xFF; op++) {
+      cpu.wp = 0x83E0;
+      memory.pad[0xF2] = op;                                // R9, the instruction
+      cpu.st = 0x1800;                                      // carry and overflow, interrupts off
+      cpu.pc = 0x00C0;
+      for (let i = 0; i < 12 && cpu.pc >= 0xC0 && cpu.pc < 0x100; i++) cpu.step();
+      // The table at >0C9E has a routine for each four opcodes.
+      expect([op, cpu.pc, cpu.st & 0x1800]).toEqual([op, rom.readUInt16BE(0x0C9E + (op - 0xA0 >> 2) * 2), 0]);
+    }
+  });
+
+  it('let machine code call GPL and come back', () => {
+    // The steps of the GPLLNK that programs carry with them, in a cartridge ROM.
+    const rom = [
+      0xC1, 0x20, 0x00, 0x50, 0x06, 0x94,       // >6000 MOV  @>0050,R4; BL *R4     save the GROM address
+      0xC9, 0x20, 0x60, 0x26, 0x83, 0x02,       //       MOV  @>6026,@>8302(R4)     come back by way of >6050
+      0x05, 0xE0, 0x83, 0x73,                   //       INCT @>8373
+      0x02, 0x06, 0x60, 0x40,                   //       LI   R6,>6040              the GPL to call
+      0x04, 0x60, 0x00, 0x60,                   //       B    @>0060
+      0xC1, 0x20, 0x16, 0x6C, 0x06, 0x94,       // >6018 MOV  @>166C,R4; BL *R4     put it back
+      0x04, 0x60, 0x00, 0x70, 0, 0, 0, 0,       //       B    @>0070
+      0x60, 0x50,
+    ];
+    const gpl = new Array<number>(0x40).fill(0);
+    const at = (address: number, bytes: number[]) => { gpl.splice(address - 0x6020, bytes.length, ...bytes); };
+    at(0x6020, [
+      0xBF, 0x00, 0x60, 0x00, 0xBF, 0x02, 0x60, 0x18, // DST @>8300,>6000; DST @>8302,>6018
+      0xBE, 0x10, 0x01, 0x0F, 0xF0,             // ST   @>8310,1; XML >F0
+      0xBE, 0x12, 0x03, 0x05, 0x60, 0x30,       // ST   @>8312,3; >6030 B itself
+    ]);
+    at(0x6040, [0xBE, 0x11, 0x02, 0x00]);       // ST   @>8311,2; RTN
+    at(0x6050, [0x0F, 0xF1]);                   // XML  >F1
+    const m = run(gpl, rom);
+    expect([...m.memory.pad.subarray(0x10, 0x13)]).toEqual([1, 2, 3]);
+  });
+
   it('leave the data stack below the interpreter’s workspace', () => {
     // What a cartridge finds; the power-up program itself is one CALL further in.
     const m = run([0x05, 0x60, 0x20]);
@@ -92,6 +195,17 @@ describe.skipIf(!have)('Libre99’s console GROMs', () => {
     const { contents } = run([0x05, 0x60, 0x20]).memory.grom;
     const word = (a: number) => contents[a] << 8 | contents[a + 1];
     expect([0x8300 + word(0x46), 0x8300 + word(0x48)]).toEqual([0x9000, 0x9400]);
+  });
+
+  it('say at >004C where the title’s capitals are, eight bytes to a shape', () => {
+    // The loader on Modules Disk 06 copies the 64 shapes from there itself.
+    const { contents } = run([0x05, 0x60, 0x20]).memory.grom;
+    const at = contents[0x4C] << 8 | contents[0x4D];
+    const shape = (char: string) => [...contents.slice(at + (char.charCodeAt(0) - 32) * 8, at + (char.charCodeAt(0) - 31) * 8)];
+    expect(shape(' ')).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    // The large ones of the console's own title, which CALL >0016 loads.
+    expect(shape('A')).toEqual([...contents.slice(0x1000 + 33 * 8, 0x1000 + 34 * 8)]);
+    expect(shape('_')).toEqual([...contents.slice(0x1000 + 63 * 8, 0x1000 + 64 * 8)]);
   });
 
   it('still load the three character sets', () => {

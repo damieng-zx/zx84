@@ -2,8 +2,26 @@
  * Corrections to Libre99's console ROM and GROMs, laid over them as they are
  * loaded. Any other firmware, TI's included, is left as it is.
  *
- * In the ROM, the cassette routines:
+ * In the ROM, the start-up and the cassette routines:
  *
+ *   >002A  is what R14 of the GPL interpreter's workspace starts as. Its bit >0008
+ *          says the video chip has 16K, and the interpreter then keeps that
+ *          setting in register 1 whatever a program writes there. Libre99 tests
+ *          the bit but never sets it, so any of TI's own games that writes >62
+ *          switched the chip to 4K, which moves everything in video memory.
+ *   >0050  and >166C point to the routines that put the GROM address on GPL's
+ *          subroutine stack and take it off, and >0060 carries on in GPL at the
+ *          address in R6. Libre99 has neither pointer and looks in R1. Machine
+ *          code in Extended BASIC has no GPLLNK of the cartridge's to call the
+ *          console's GPL with, and the one programmers passed round needs all
+ *          three. Disks that start with CALL LINK("LOAD") ended in a syntax error.
+ *   >00CE  is where machine code goes back to GPL to say yes, as >006A is to say no.
+ *          Libre99 has only the second, and code of its own at the first.
+ *          Editor/Assembler ends there when it has found the program to run, and
+ *          started the console again in its place. The code that was there picks
+ *          the routine for a GPL instruction, and moves to the empty words after.
+ *          It has to stay as it is: GPL's status byte takes in the carry and
+ *          overflow it leaves, and Video Chess goes wrong if they are not clear.
  *   >0BB0  writes each block twice. Its jump back lands one instruction early and
  *          does over the setting that says which of the two it is, so the first
  *          block goes on the tape for ever.
@@ -17,6 +35,9 @@
  *
  *   >0008  is the list of devices, which was empty: the recorder, `CS1`, is in
  *          `console-tape.ts`.
+ *   >0010  finds a device. The DSRLNK that programmers passed round enters TI's
+ *          routine two bytes in, at >03DE. It reads the second byte here to know
+ *          that, but a program saved after it has run goes straight there.
  *   >0012  is where a subprogram called from BASIC goes when it has finished, by
  *          GPL's CALL. Libre99 just returns from the CALL. It has to drop that
  *          return address and go back to BASIC with the one below, and the GROM
@@ -26,11 +47,16 @@
  *          as it was, which makes Extended BASIC's RND always 0.
  *   >0046  has to hold the speech synthesizer's two ports, counted from >8300.
  *          Extended BASIC and Speech Editor look there.
+ *   >004C  has to say where the large capitals of the console's title are. Menus
+ *          for GROM games on disk copy them from there, and were a mess of dots.
  *   >0147  sets GPL's two stack pointers for the power-up programs, and what they
  *          leave is what a cartridge starts with. The data stack's should come to
  *          >9E. Libre99's comes to >FE, so the first thing a cartridge puts on it
  *          lands in the workspace of the GPL interpreter: Disk Manager 2 lost the
  *          address of the video chip.
+ *   >0379  starts the program picked from the menu, and leaves the menu on the
+ *          screen. Some games draw their title on a screen they take to be empty:
+ *          Protector II had "PRESS 1 FOR TI PYTHON" behind its own.
  *   >125B  is the table of numbers in `console-maths.ts`. Libre99 has its routines
  *          there that find a device and load the characters, so those are moved.
  */
@@ -45,9 +71,45 @@ const LIBRE99_GROM_CRC = 0x9d41cf0a;
 type Patches = ReadonlyArray<readonly [address: number, bytes: readonly number[]]>;
 
 const ROM_PATCHES: Patches = [
+  [0x002A, [0x01, 0x08]],              // LI   R14,>0108, not >0100
+  [0x0050, [0x16, 0x70]],              // DATA >1670
+  [0x005E, [0xC1, 0x80]],              // MOV  R0,R6, not R1
+  [0x0060, [
+    0xDB, 0x46, 0x04, 0x02,            //      MOVB R6,@>0402(R13)
+    0xDB, 0x60, 0x83, 0xED, 0x04, 0x02, //     MOVB @>83ED,@>0402(R13)
+  ]],
+  [0x00C2, [
+    0x10, 0x0A,                        //      JMP  >00D8
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0xF8, 0x20, 0x00, 0xCF, 0x83, 0x7C, // >00CE SOCB @>00CF,@>837C    set the condition bit, >20
+    0x04, 0x60, 0x00, 0x70,            //      B    @>0070      the next GPL instruction
+    0x09, 0x81,                        // >00D8 SRL  R1,8        as it was at >00C2
+    0x02, 0x21, 0xFF, 0x60,            //      AI   R1,>FF60
+    0x02, 0x41, 0x00, 0xFC,            //      ANDI R1,>00FC
+    0x09, 0x11,                        //      SRL  R1,1
+    0x02, 0x21, 0x00, 0x20,            //      AI   R1,>0020    leaves carry and overflow clear
+    0xC0, 0x61, 0x0C, 0x7E,            //      MOV  @>0C7E(R1),R1
+    0x04, 0x51,                        //      B    *R1
+  ]],
   [0x0BB0, [0x16, 0xE7]],              // JNE  >0B80, not >0B7E
   [0x0BBC, [0x04, 0x60, 0x16, 0x3C]],  // B    @>163C, which is free, not @>1A46
   [0x163C, [0x04, 0x88, 0x04, 0x60, 0x1A, 0x46]],  // X    R8, the change of level; B    @>1A46
+  [0x166C, [0x16, 0x8C]],              // DATA >168C
+  [0x1670, [
+    0x05, 0xE0, 0x83, 0x73,            //      INCT @>8373      the subroutine stack
+    0xD1, 0x20, 0x83, 0x73,            //      MOVB @>8373,R4
+    0x09, 0x84,                        //      SRL  R4,8
+    0xD9, 0x2D, 0x00, 0x02, 0x83, 0x00, //     MOVB @>0002(R13),@>8300(R4)
+    0xD9, 0x2D, 0x00, 0x02, 0x83, 0x01, //     MOVB @>0002(R13),@>8301(R4)
+    0x06, 0x24, 0x83, 0x00,            //      DEC  @>8300(R4)  a GROM answers one too many
+    0x04, 0x5B,                        //      RT
+    0xD1, 0x20, 0x83, 0x73,            // >168C MOVB @>8373,R4
+    0x09, 0x84,                        //      SRL  R4,8
+    0x06, 0x60, 0x83, 0x73,            //      DECT @>8373
+    0xDB, 0x64, 0x83, 0x00, 0x04, 0x02, //     MOVB @>8300(R4),@>0402(R13)
+    0xDB, 0x64, 0x83, 0x01, 0x04, 0x02, //     MOVB @>8301(R4),@>0402(R13)
+    0x04, 0x5B,                        //      RT
+  ]],
   [0x192E, [0x10, 0x00]],              // JMP  >1930, not >19B4
 ];
 
@@ -110,14 +172,32 @@ const INT: readonly number[] = [
 
 const GROM_PATCHES: Patches = [
   [0x0008, [TAPE_ENTRY >> 8, TAPE_ENTRY & 0xFF]],
-  [0x0010, [0x54, 0x10]],              // BR   >1410, was >1205
+  [0x0010, [0x43, 0xDC]],              // BR   >03DC, was >1205
   [0x0012, [0x54, 0x9A]],              // BR   >149A
   [0x0016, [0x54, 0x7A]],              // BR   >147A, was >126F
   [0x0018, [0x54, 0x82]],              // BR   >1482, was >1277
   [0x0022, [0x54, 0x9E]],              // BR   >149E
   [0x0046, [0x0D, 0x00, 0x11, 0x00]],  // >9000 to read, >9400 to write
-  [0x004A, [0x05, 0x14, 0x8E]],        // B    >148E, was >1283
+  [0x004A, [0x54, 0x8E]],              // BR   >148E, was >1283
+  [0x004C, [0x04, 0xB4]],              // where the title's capitals are: menus of GROM games on disk copy them
   [0x0147, [0xBF, 0x72, 0xA0, 0x80]],  // DST  @>8372,>A080: the first program takes 2 off
+  [0x0379, [0x05, 0x15, 0x10]],        // B    >1510, was CZ @>8352; BS >0382
+  [0x1510, [
+    0x07, 0x20,                        //      ALL  >20                the menu goes
+    0x8E, 0x52, 0x63, 0x82,            //      CZ   @>8352; BS >0382   a program in GROM
+    0x05, 0x03, 0x7D,                  //      B    >037D              or in ROM
+  ]],
+  [0x03D9, [
+    0x05, 0x15, 0x19,                  //      B    >1519   what was here is there
+    0x88, 0x6D,                        // >03DC FETCH @>836D        as at >1410
+    0x05, 0x14, 0x12,                  // >03DE B    >1412
+  ]],
+  [0x1519, [
+    0xA0, 0x53, 0x50,                  //      ADD  @>8353,@>8350
+    0xBD, 0x48, 0x4E,                  //      DST  @>8348,@>834E
+    0xBC, 0xB0, 0x48, 0x53,            //      ST   V*>8348,@>8353
+    0x05, 0x03, 0xE3,                  //      B    >03E3
+  ]],
   [TAPE_ADDRESS, TAPE],
   [MATHS_ADDRESS, mathsTable()],
   [0x149A, [0xA6, 0x73, 0x02, 0x13]],  // SUB  2 from the subroutine stack pointer, >8373; RTGR

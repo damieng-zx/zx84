@@ -401,13 +401,13 @@ describe.skipIf(!have)('the driver laid over Libre99’s ROM', () => {
   // The device's own entry, with a PAB in video memory as TI's manual lays one out.
   const DEVICE = 0x430A, PAB = 0x0800, LOAD = 5, NAME_AT = 10;
   /** Load a program into the buffer; returns the error in the PAB, from 0 to 7. */
-  function load(m: Ti99Machine, name: string): number {
+  function load(m: Ti99Machine, name: string, nameInPad = true): number {
     const device = name.split('.')[0];
     const rest = PAB + NAME_AT + device.length;
     m.vdp.vram.set([LOAD, 0, BUFFER >> 8, BUFFER & 0xFF, 0, 0, 1, 0, 0, name.length], PAB);
     m.vdp.vram.set(new TextEncoder().encode(name), PAB + NAME_AT);
     // What the console leaves: the device's name and length, and where the rest starts.
-    m.memory.pad.set(new TextEncoder().encode(device.padEnd(8)), 0x4A);
+    m.memory.pad.set(nameInPad ? new TextEncoder().encode(device.padEnd(8)) : new Uint8Array(8), 0x4A);
     m.memory.pad.set([0, device.length, rest >> 8, rest & 0xFF], 0x54);
     m.vdp.vram.fill(0, BUFFER, BUFFER + 256);
     call(m, DEVICE);
@@ -430,6 +430,18 @@ describe.skipIf(!have)('the driver laid over Libre99’s ROM', () => {
     expect(read('DSK.WORK.PROGRAM/10')[0]).not.toBe(0);
     expect(read('DSK.WORKDISK.PROGRAM/10')).toEqual([7, 0]);
     expect(read('DSK.WORK')[0]).not.toBe(0);
+  });
+
+  it('a program that finds the device by itself need not leave its name at >834A', () => {
+    // TI's manual asks only for the length at >8354 and the address after the name at >8356.
+    const m = disk99();
+    m.services.disks!.insert('a', readTi99Disk(blankTiDisk(1, 'ONE')) as DskImage, 'a.dsk');
+    expect(make(m, 'PROGRAM', 1, 0x5A)).toBe(0);
+    m.services.disks!.insert('b', m.services.disks!.image('a') as DskImage, 'b.dsk');
+    m.services.disks!.insert('a', readTi99Disk(blankTiDisk(1, 'TWO')) as DskImage, 'a.dsk');
+    expect(load(m, 'DSK2.PROGRAM', false)).toBe(0);
+    expect(m.vdp.vram[BUFFER]).toBe(0x5A);
+    expect(load(m, 'DSK1.PROGRAM', false)).not.toBe(0);
   });
 
   it('a file that is not there is not read', () => {
