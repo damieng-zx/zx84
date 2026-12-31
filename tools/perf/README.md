@@ -259,3 +259,82 @@ the moving Spectrum scene held about 50 updates/s. Draw calls fell from
 100.36 to 50.23 per second. Paused and unchanged screens still issued zero
 draws, and paused noise continued at about 120 draws/s. The isolated timing
 reductions above do not predict a speedup for the entire emulator.
+
+## Audio
+
+[Audio benchmark](audio.ts) · [Raw samples](audio-results.json)
+
+```sh
+pnpm exec tsx tools/perf/audio.ts --capture tools/out/stereo.f32 --save tools/out/before.json
+pnpm exec tsx tools/perf/audio.ts --compare tools/out/stereo.f32 --save tools/out/after.json
+```
+
+Create `tools/out` first and use fresh output names. Run the same benchmark
+on each revision. The synthetic 48K and 128K ROMs toggle the beeper. The
+128K capture adds AY tone and noise, silence and a restart. The benchmark
+compares all 69,049 stereo sample pairs as Float32 bytes, including filter
+tails, before collecting timings. It uses the real shared ring with a
+simulated consumer draining it after each frame.
+
+Each case warms up for three batches, then runs nine interleaved batches.
+The tables show median microseconds per frame at 48 kHz. The mixer case
+feeds 14,000 five-cycle instructions into a 3.5 MHz mixer. The AY cases
+render 960 stereo samples with bandlimited output. The full Spectrum cases
+run the beeper loop with silent AY registers. Timings depend on host load.
+
+### Enter the mixer only for complete samples
+
+| Case | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| Mixer | 100.053 | 52.723 | 47.3% |
+| Spectrum 48K | 384.785 | 358.960 | 6.7% |
+| Spectrum 128K | 511.136 | 488.234 | 4.5% |
+
+### Publish groups of stereo samples
+
+The writer case pushes 960 sample pairs per frame. The mixer case now
+also brackets its output with the same frame calls as a running machine.
+The producer publishes every 32 slots and flushes any tail at frame end.
+At most 31 sample pairs await publication during a frame. A real consumer
+may run concurrently, so the benchmark measures producer cost only.
+
+| Case | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| Writer | 13.192 | 2.050 | 84.5% |
+| Mixer | 52.850 | 40.647 | 23.1% |
+| Spectrum 48K | 357.461 | 340.003 | 4.9% |
+| Spectrum 128K | 497.185 | 458.435 | 7.8% |
+
+The first reference run was unusually slow across every case, including
+the two independent AY controls. The comparison uses a fresh baseline
+taken before changing the writer. Both AY controls then agreed within 1%.
+
+### Silent sound chips
+
+The final harness extends the machine capture with 24,576 more stereo
+sample pairs from the AY and SN76489. It covers mono and stereo placement,
+44.1, 48 and 96 kHz, a slow test clock, volume changes, envelope, noise and
+filter tails. All 93,625 pairs matched byte for byte.
+
+To time the old and new chip implementations in one process, copy the trusted
+parent revision's `src/cores/ay-3-8910.ts` and `src/cores/sn76489.ts` into
+`tools/out/psg-ref` before editing. These two files use the project's shared
+helpers, which were unchanged. Use the same harness for the capture and
+comparison, adding `--reference tools/out/psg-ref` to the comparison command.
+
+Load varied between processes, so the chip timings alternate the order of
+parent and candidate batches. Each cell below is the median of 27 batches
+across three runs. The tone cases enable one channel. The SN76489 tone
+results varied across runs, so treat that smaller difference cautiously.
+
+| Bandlimited output | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| AY silent | 130.766 | 42.520 | 67.5% |
+| SN76489 silent | 109.854 | 39.438 | 64.1% |
+| AY tone | 135.989 | 114.783 | 15.6% |
+| SN76489 tone | 116.781 | 110.750 | 5.2% |
+
+The fast path requires fixed zero volume on every channel, with separate
+channel capture off. The generators keep clocking. The first clock can
+still cause a transition to silence, and the output filters keep running
+on every sample. Muting the master volume alone does not stop emulation.

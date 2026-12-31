@@ -16,6 +16,8 @@ import { Equalizer, EQ_NEUTRAL, isNeutral, type EqualizerSettings } from '@/equa
 
 const RING_SIZE = 8192;
 const RING_MASK = RING_SIZE - 1;
+// Publish at least four times per 128-sample worklet quantum.
+const PUBLISH_INTERVAL = 32;
 /** Channels of the worklet's second output, which carries the machine's sound
  *  channels one by one for a display. */
 const MAX_CHANNELS = 16;
@@ -38,16 +40,6 @@ function makeRing(shared: boolean): AudioRing {
     r: new Float32Array(buffer, RING_SIZE * 4, RING_SIZE),
     pos: new Int32Array(buffer, RING_SIZE * 8, 2),
   };
-}
-
-function ringWrite(ring: AudioRing, l: number, r: number): boolean {
-  const wp = Atomics.load(ring.pos, 0);
-  const next = (wp + 1) & RING_MASK;
-  if (next === Atomics.load(ring.pos, 1)) return false; // full
-  ring.l[wp] = l;
-  ring.r[wp] = r;
-  Atomics.store(ring.pos, 0, next);
-  return true;
 }
 
 function ringBuffered(ring: AudioRing): number {
@@ -114,6 +106,8 @@ export class Audio {
   private workletNode: AudioWorkletNode | null = null;
   private processor: ScriptProcessorNode | null = null;
   private ring: AudioRing | null = null;
+  private frameWrite = -1;
+  private readLimit = 0;
 
   /** The separate channels' samples, end to end, at the ring's positions. */
   private channelRing: Float32Array<SharedArrayBuffer> | null = null;
@@ -240,14 +234,40 @@ export class Audio {
     this.workletNode.port.postMessage({ buf: this.channelRing.buffer, count: this.channelCount });
   }
 
-  pushSample(left: number, right: number, channels?: Float32Array): void {
+  /** Only this thread writes. During a frame we can keep the producer cursor
+   * locally and publish complete groups, including the separate channel data. */
+  beginFrame(): void {
     if (!this.ring) return;
+    this.frameWrite = Atomics.load(this.ring.pos, 0);
+    this.readLimit = Atomics.load(this.ring.pos, 1);
+  }
+
+  /** Publish a short final group before pacing checks, even on a debug stop. */
+  endFrame(): void {
+    if (this.frameWrite < 0 || !this.ring) return;
+    Atomics.store(this.ring.pos, 0, this.frameWrite);
+    this.frameWrite = -1;
+  }
+
+  pushSample(left: number, right: number, channels?: Float32Array): void {
+    const ring = this.ring;
+    if (!ring) return;
+    const batched = this.frameWrite >= 0;
+    const at = batched ? this.frameWrite : Atomics.load(ring.pos, 0);
+    const next = (at + 1) & RING_MASK;
+    // A stale read position only underestimates free space. Refresh it
+    // before dropping a sample, and always reserve one slot.
+    if (!batched || next === this.readLimit) {
+      this.readLimit = Atomics.load(ring.pos, 1);
+      if (next === this.readLimit) return;
+    }
     if (channels && this.channelRing) {
-      // Ahead of ringWrite, which hands the position to the audio thread.
-      const at = Atomics.load(this.ring.pos, 0);
       for (let c = 0; c < this.channelCount; c++) this.channelRing[c * RING_SIZE + at] = channels[c];
     }
-    ringWrite(this.ring, left, right);
+    ring.l[at] = left;
+    ring.r[at] = right;
+    if (batched) this.frameWrite = next;
+    if (!batched || (next & (PUBLISH_INTERVAL - 1)) === 0) Atomics.store(ring.pos, 0, next);
   }
 
   bufferedSamples(): number {
@@ -284,6 +304,7 @@ export class Audio {
 
   reset(): void {
     if (this.ring) ringReset(this.ring);
+    this.frameWrite = -1;
   }
 
   destroy(): void {
@@ -311,6 +332,7 @@ export class Audio {
     }
     this.ring = null;
     this.channelRing = null;
+    this.frameWrite = -1;
     this.running = false;
   }
 }

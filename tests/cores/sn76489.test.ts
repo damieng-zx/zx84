@@ -143,6 +143,21 @@ describe('SN76489 tone counter', () => {
     return -1;
   }
 
+  it.each(['MONO', 'ABC'] as const)('keeps the divider running at maximum attenuation in %s', mode => {
+    const psg = new Sn76489(CLOCK, RATE / 4); // four ticks per sample
+    psg.setStereoMode(mode);
+    psg.antialias = 'bandlimited';
+    psg.write(0x8a); // reload after ten ticks
+    psg.write(0x00);
+    // The initial 1024 ticks toggle the tone high. Eight more silent ticks
+    // leave two on the divider when channel 0 becomes audible again.
+    for (let i = 0; i < 258; i++) psg.generateSampleStereo();
+    psg.write(0x90);
+    expect(psg.rawSample()).toBe(0.25);
+    psg.generateSampleStereo();
+    expect(psg.rawSample()).toBe(-0.25);
+  });
+
   it('keeps counting when the period is rewritten mid-count', () => {
     const psg = make('ti-15bit');
     psg.write(0x8A); psg.write(0x00);         // period 10

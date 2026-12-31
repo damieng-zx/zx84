@@ -461,8 +461,31 @@ export class AY3891x {
     for (let ch = 0; ch < 3; ch++) this.channels.step(ch, this.getChannelOutput(ch), age);
   }
 
+  // Fixed zero amplitudes guarantee silence regardless of the generators.
+  // Envelope selection (bit 4) and separate channel taps need the normal path.
+  private get silent(): boolean {
+    return (this.amplitude[0] | this.amplitude[1] | this.amplitude[2]) === 0 && !this.channels.on;
+  }
+
+  /** Return the age of the first clock, or a negative age if none elapsed.
+   * Only that clock can change the filter input. Keep every divider running. */
+  private clockSilent(): number {
+    this.cycleFrac += this.cyclesPerSample;
+    const first = (this.cycleFrac - 1) / this.cyclesPerSample;
+    while (this.cycleFrac >= 1) {
+      this.cycleFrac--;
+      this.clock();
+    }
+    return first;
+  }
+
   generateSample(): number {
     if (this.antialias === 'bandlimited') {
+      if (this.silent) {
+        const age = this.clockSilent();
+        if (age >= 0) this.out.stepMonoTo(0, age);
+        return this.out.finishMono();
+      }
       this.cycleFrac += this.cyclesPerSample;
       for (let ticks = Math.floor(this.cycleFrac); ticks > 0; ticks--) {
         this.cycleFrac--;
@@ -504,6 +527,11 @@ export class AY3891x {
 
   generateSampleStereo(): { left: number; right: number } {
     if (this.antialias === 'bandlimited') {
+      if (this.silent) {
+        const age = this.clockSilent();
+        if (age >= 0) this.out.stepStereoTo(0, 0, age);
+        return this.out.finishStereo();
+      }
       this.cycleFrac += this.cyclesPerSample;
       for (let ticks = Math.floor(this.cycleFrac); ticks > 0; ticks--) {
         this.cycleFrac--;

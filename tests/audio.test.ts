@@ -266,6 +266,20 @@ describe('Audio.openChannels — separate channels beside the mix', () => {
     return { a, node, deliver, play };
   }
 
+  it('publishes stereo and channel samples together, including the short tail', async () => {
+    const { a, deliver, play } = await withProcessor();
+    a.openChannels(1);
+    deliver();
+    a.beginFrame();
+    for (let i = 1; i <= 130; i++) a.pushSample(i, -i, new Float32Array([i + 0.5]));
+    const [mix, channels] = play();
+    expect([mix[0][127], mix[1][127], channels[0][127]]).toEqual([128, -128, 128.5]);
+    a.endFrame();
+    const [tail, extra] = play();
+    expect(Array.from(tail[0].subarray(0, 3))).toEqual([129, 130, 0]);
+    expect(Array.from(extra[0].subarray(0, 3))).toEqual([129.5, 130.5, 0]);
+  });
+
   it('plays each channel in step with the mix, across the ring\'s end', async () => {
     const { a, deliver, play } = await withProcessor();
     a.openChannels(3);
@@ -455,6 +469,49 @@ describe('driver audio back-pressure', () => {
 // ─────────────────────────────────────────────────────────────────────────
 // pushSample / bufferedSamples — worklet path
 // ─────────────────────────────────────────────────────────────────────────
+
+describe('Audio frame writes', () => {
+  it.each([false, true])('publishes partial frames on a debugger stop (fallback %s)', async fallback => {
+    workletNodeShouldThrow = fallback;
+    const a = await freshAudio();
+    await a.init();
+    a.beginFrame();
+    a.pushSample(0.5, -0.5);
+    expect(a.bufferedSamples()).toBe(0);
+    a.endFrame();
+    expect(a.bufferedSamples()).toBe(1);
+    expect([ring(a).l[0], ring(a).r[0]]).toEqual([0.5, -0.5]);
+  });
+
+  it('preserves unread samples when full and uses space freed during a frame', async () => {
+    const a = await freshAudio();
+    await a.init();
+    const { l, pos } = ring(a);
+    a.beginFrame();
+    for (let i = 1; i < RING_SIZE; i++) a.pushSample(i, 0);
+    a.pushSample(9000, 0); // no room
+    expect(l[RING_SIZE - 1]).toBe(0);
+    Atomics.store(pos, 1, 2); // consumer freed two slots
+    a.pushSample(9001, 0);
+    a.pushSample(9002, 0);
+    a.pushSample(9003, 0); // full again
+    a.endFrame();
+    expect(a.bufferedSamples()).toBe(RING_SIZE - 1);
+    expect([l[RING_SIZE - 1], l[0], l[2]]).toEqual([9001, 9002, 3]);
+  });
+
+  it('does not republish a pending group after a reset', async () => {
+    const a = await freshAudio();
+    await a.init();
+    a.beginFrame();
+    a.pushSample(1, 1);
+    a.reset();
+    a.endFrame();
+    expect(a.bufferedSamples()).toBe(0);
+    a.pushSample(0.25, 0.25);
+    expect(ring(a).l[0]).toBe(0.25);
+  });
+});
 
 describe('Audio.pushSample + bufferedSamples — worklet path', () => {
   it('initial state: buffer is empty', async () => {

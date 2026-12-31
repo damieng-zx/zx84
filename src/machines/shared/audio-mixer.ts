@@ -251,9 +251,20 @@ export class AudioMixer {
     audio: Audio | null, psg: StereoAudioSource | null, psgEnabled: boolean,
     aux: MonoAudioSource | null = null, board: StereoAudioSource | null = null,
   ): void {
+    // Called at instruction rate. Keep the common incomplete window small
+    // enough to inline and enter the mixer only at sample rate.
+    if (this.beeperTStatesAccum >= this.tStatesPerSample) {
+      this.mixPending(audio, psg, psgEnabled, aux, board);
+    }
+  }
+
+  private mixPending(
+    audio: Audio | null, psg: StereoAudioSource | null, psgEnabled: boolean,
+    aux: MonoAudioSource | null, board: StereoAudioSource | null,
+  ): void {
     const tps = this.tStatesPerSample;
     const lanes = this.lanes;
-    while (this.beeperTStatesAccum >= tps) {
+    do {
       this.heardChip = (psgEnabled && psg?.channels) || null;
       this.heardExtra = aux?.channels ?? null;
       this.heardBoard = board?.channels ?? null;
@@ -350,7 +361,7 @@ export class AudioMixer {
       } else {
         audio?.pushSample(left, right);
       }
-    }
+    } while (this.beeperTStatesAccum >= tps);
   }
 
   /** For boards that integrate their own sample window and feed complete
