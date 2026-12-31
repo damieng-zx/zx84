@@ -7,6 +7,7 @@
  * hinge that carries its power button.
  */
 
+import './keyboard.css';
 import { For, Match, Show, Switch } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

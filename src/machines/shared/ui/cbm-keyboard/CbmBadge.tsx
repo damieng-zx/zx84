@@ -4,6 +4,7 @@
  * photographs of the machines, in keyboard design units.
  */
 
+import './badges.css';
 import { For, Match, Switch } from 'solid-js';
 import { layoutStrokes, StrokeText, type Alphabet } from '../stroke-lettering.tsx';
 

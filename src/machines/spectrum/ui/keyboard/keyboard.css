@@ -1,0 +1,737 @@
+/* ── 48K rubber keyboard ──────────────────────────────────────────────── */
+/* A faithful mock-up of the ZX Spectrum 48K keyboard face. Layout mirrors the
+   real machine: four legends per key (white main + white keyword on-key, red
+   symbol-shift token on-key, green extended keyword above, red ext+ss keyword
+   below) on a dark rubber mat, with the rainbow flash tucked bottom-right. */
+
+/* The +2 and +3: a red squared wordmark, a red slanted 128K, and an upright,
+   widely spaced name whose plus is small beside the large figure. */
+
+.plus-memory {
+  color: #d2372c;
+  font: italic 700 calc(var(--bu) * 25)/1 Helvetica, Arial, sans-serif;
+  /* Down onto the line the larger +2 and +3 set. */
+  position: relative;
+  top: calc(var(--bu) * 2);
+}
+.plus-model {
+  display: flex;
+  align-items: baseline;
+  color: #e9e9e6;
+  font: 700 calc(var(--bu) * 25)/1 Helvetica, Arial, sans-serif;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+}
+.plus-groove {
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow: 0 calc(var(--bu, 1px) * 0.8) 0 rgba(255, 255, 255, 0.14);
+}
+.plus-lamp { background: #4a1512; border: 1px solid rgba(0, 0, 0, 0.6); }
+.plus-model > svg {
+  height: calc(var(--bu) * 11);
+  margin: 0 calc(var(--bu) * 2) calc(var(--bu) * 2.5) calc(var(--bu) * 3);
+  fill: currentColor;
+}
+.plus-model > b { font-size: calc(var(--bu) * 31); letter-spacing: 0; }
+/* The 128: the wordmark and the thin lettering all in one red, and four stripes. */
+.toastrack-badge { color: #d63a2c; font-family: Helvetica, Arial, sans-serif; }
+.toastrack-badge > span { font-size: calc(var(--bu) * 11.5); }
+.toastrack-badge > b { font-size: calc(var(--bu) * 19); font-weight: 400; letter-spacing: -0.02em; }
+.toastrack-badge--end { justify-content: space-between; align-items: flex-end; }
+.toastrack-badge > i {
+  width: calc(var(--bu) * 32);
+  height: calc(var(--bu) * 22);
+  margin: 0 calc(var(--bu) * 5) 0 0;
+  transform: skewX(-25deg);
+  background: linear-gradient(90deg, #d8322a 0 25%, #f2cb30 25% 50%, #3fae49 50% 75%, #35a9d6 75%);
+}
+/* The 48K: the wordmark is raised in the case, so only its edges catch the light. */
+.rubber-badge { color: #f4f4f2; }
+.rubber-badge > b { font: 700 calc(var(--bu) * 13.5)/1 Helvetica, Arial, sans-serif; letter-spacing: -0.01em; }
+
+/* The top of the case ends in a lip, and the keyboard panel sits below it. The
+   first layer is the gap in the lip's shadow, the second the panel itself. */
+.rubber-panel::before,
+.rubber-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw) var(--case-bleed-y);
+}
+.rubber-panel::before {
+  border-radius: 0 0 calc(var(--u1) * 5) calc(var(--u1) * 5);
+  border-top: calc(var(--u1) * 0.8) solid #55595e;
+  background: linear-gradient(180deg, #020203, #08090a calc(var(--u1) * 9), #0b0c0d);
+}
+.rubber-panel::after {
+  margin: calc(var(--u1) * 9) calc(var(--u1) * 3) calc(var(--u1) * 3);
+  border-radius: calc(var(--u1) * 6) calc(var(--u1) * 6) calc(var(--u1) * 4) calc(var(--u1) * 4);
+  background: linear-gradient(180deg, #25282b, #1a1c1f 45%, #131417);
+  box-shadow:
+    inset 0 calc(var(--u1) * 0.9) 0 #64696e,
+    inset 0 calc(var(--u1) * 1.9) 0 #0e0f11;
+}
+.kbd-rainbow svg { display: block; width: 100%; height: 100%; }
+
+.kbd-bezel {
+  position: relative;
+  /* --u1 is a "design pixel": the value 1px had at the reference 42px key, so
+     every legend metric below keeps its original number and scales with the
+     face as one block. It has to be the scale the *scene* is drawn at, not the
+     display-scale setting: the scene fits itself to the pane, so a face driven
+     by the setting alone keeps full-size legends on shrunken keys — and, in a
+     floating pane, small legends on enlarged ones. 1u is 42 design units, so
+     at the reference 3x this is the 42px it always was. */
+  --ku: calc(var(--keyboard-scene-px) * 42);
+  --u1: var(--keyboard-scene-px);
+  padding: 0;
+}
+/* The scene keeps its fixed key coordinates; the case — here the mottled
+   near-black rubber mat and its edges — is painted by a full-bleed backdrop so
+   it fills the pane rather than a centred strip. Nothing may declare
+   `container-type` between here and .keyboard-scene-frame, or 50cqw stops
+   meaning the pane's width. */
+.kbd-bezel::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border-radius: calc(var(--u1) * 5);
+  border: 1px solid #050608;
+  background:
+    radial-gradient(ellipse at 50% -10%, #34373c 0%, #202327 45%, #141619 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.05),
+    inset 0 0 22px rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* ── Above-key legends ─────────────────────────────────────────────────── */
+.kbd-above {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  line-height: 1.05;
+  text-align: left;
+  padding-left: calc(var(--u1) * 2); /* sit just inside the key's left edge */
+  overflow: visible; /* let wide command names show in full rather than clip */
+}
+.kbd-above--letter,
+.kbd-above--special {
+  min-height: calc(var(--u1) * 11);
+  padding-bottom: calc(var(--u1) * 1);
+}
+.kbd-above--num {
+  min-height: calc(var(--u1) * 24);
+  padding-bottom: calc(var(--u1) * 1);
+  gap: calc(var(--u1) * 1);
+}
+
+.kbd-color {
+  font-size: calc(var(--u1) * 7);
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.kbd-color--black {
+  color: #000;
+  background: #fff;
+  border-radius: 0;
+  padding: 0 calc(var(--u1) * 3);
+}
+.kbd-cmd {
+  font-size: calc(var(--u1) * 7.5);
+  font-weight: 700;
+  color: #f3f3f3;
+  letter-spacing: 0.2px;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.kbd-green {
+  font-size: calc(var(--u1) * 7.5);
+  font-weight: 700;
+  color: #36d152;
+  letter-spacing: 0.2px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ── Below-key legend (red extended + symbol shift) ────────────────────── */
+.kbd-below {
+  height: calc(var(--u1) * 12);
+  margin-top: 0;
+  text-align: left;
+  padding-left: calc(var(--u1) * 2); /* just inside the key's left edge, like the above-key legends */
+  font-size: calc(var(--u1) * 7.5);
+  font-weight: 700;
+  color: #e5572f;
+  letter-spacing: 0.2px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+/* ── The keys ──────────────────────────────────────────────────────────── */
+.kbd-key {
+  --rubber: #415f6b;
+  border-radius: calc(var(--u1) * 3.6);
+  color: #f4f4f4;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  font-family: var(--font-ui);
+  /* Matt rubber with a flat top, one even colour. Only the edge has any shape: it
+     rolls off into shade at the right and the foot. Each key comes up through
+     its own hole in the panel, which shows as a dark ring. */
+  background: var(--rubber);
+  box-shadow:
+    inset calc(var(--u1) * 0.5) calc(var(--u1) * 0.5) calc(var(--u1) * 0.5) rgba(255,255,255,0.16),
+    inset calc(var(--u1) * -1.5) calc(var(--u1) * -2) calc(var(--u1) * 1.6) rgba(0,0,0,0.5),
+    0 0 0 calc(var(--u1) * 1.4) #050607;
+  transition: background 0.08s ease, box-shadow 0.05s ease, transform 0.05s ease;
+}
+.kbd-key:hover { --rubber: #4b6c79; }
+.kbd-key:active,
+.kbd-key.pressed {
+  --rubber: color-mix(in srgb, #415f6b, #6fb4ff 45%);
+  box-shadow:
+    inset 0 calc(var(--u1) * 2) calc(var(--u1) * 4) rgba(0,0,0,0.55),
+    0 0 0 calc(var(--u1) * 1.4) #050607;
+}
+.kbd-key.pressed .k-redtok,
+.kbd-key.pressed .k-numsym,
+.kbd-key--red.pressed .k-special { color: #ffb8a0; }
+
+/* Main glyph — top-left of the key */
+.k-num,
+.k-letter {
+  position: absolute;
+  top: calc(var(--u1) * 3);
+  left: calc(var(--u1) * 6);
+  font-size: calc(var(--u1) * 13);
+  font-weight: 700;
+  line-height: 1;
+  color: #fbfbfb;
+}
+
+/* Block-graphics swatch — top-right on number keys */
+.k-block {
+  position: absolute;
+  top: calc(var(--u1) * 3);
+  right: calc(var(--u1) * 6);
+  width: calc(var(--u1) * 9);
+  height: calc(var(--u1) * 9);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  /* Inverted vs the plus/128K swatch: light quadrants on a transparent box (the
+     unfilled part shows the key through), as printed on the 48K's rubber keys. */
+  background: transparent;
+  border: 1px solid #cfcfcf;
+}
+.k-block i { background: transparent; }
+.k-block i.on { background: #e9e9e9; }
+/* Key 8 inverts to a solid filled box on the 48K (vs the empty box elsewhere). */
+.k-block.block-empty { background: #e9e9e9; }
+
+/* Red symbol-shift symbol on number keys — lower-left, beneath the digit */
+/* Red symbol-shift symbol on number keys — directly below the block-graphic
+   char (same right-hand column), so 9/0 with no block still place it there. */
+.k-numsym {
+  position: absolute;
+  top: calc(var(--u1) * 13);
+  right: calc(var(--u1) * 6);
+  width: calc(var(--u1) * 9);
+  text-align: center;
+  font-size: calc(var(--u1) * 9);
+  font-weight: 700;
+  line-height: 1;
+  color: #e5572f;
+}
+
+/* Red symbol-shift token on letter keys — right-aligned to the key edge (clear of
+   the main glyph), vertically centred against that glyph via its 13px band. */
+.k-redtok {
+  position: absolute;
+  top: calc(var(--u1) * 3);
+  left: 0;
+  right: 0;
+  text-align: right;
+  padding-right: calc(var(--u1) * 6);
+  font-size: calc(var(--u1) * 9);
+  font-weight: 700;
+  line-height: calc(var(--u1) * 13);
+  color: #e5572f;
+}
+/* When the red token is a word (STOP, AND, THEN…) rather than a symbol, match
+   the white keyword's size (like LIST). Nudge a few px right of the symbol edge. */
+.k-redtok--word { font-size: calc(var(--u1) * 8); padding-right: calc(var(--u1) * 3); }
+/* Bare punctuation tokens (* , .) read better larger. */
+.k-redtok--big { font-size: calc(var(--u1) * 13); }
+
+/* White K-mode keyword on letter keys — bottom, right-aligned to the key edge */
+.k-word {
+  position: absolute;
+  bottom: calc(var(--u1) * 2);
+  left: 0;
+  right: 0;
+  text-align: right;
+  padding-right: calc(var(--u1) * 6);
+  font-size: calc(var(--u1) * 8);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.2px;
+  color: #f4f4f4;
+  white-space: nowrap;
+}
+
+/* Special keys (CAPS SHIFT / ENTER / SYMBOL SHIFT / BREAK SPACE) */
+.k-special {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  font-size: calc(var(--u1) * 8.5);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: #f4f4f4;
+}
+.kbd-key--red .k-special { color: #e5572f; font-size: calc(var(--u1) * 8); } /* match the red word size (THEN) */
+.k-special--biglast span:first-child {
+  font-size: calc(var(--u1) * 7.5);
+  font-weight: 600;
+  opacity: 0.95;
+}
+.k-special--biglast span:last-child {
+  font-size: calc(var(--u1) * 12);
+}
+
+/* ── Timex Computer 2048 face ────────────────────────────────────────────────
+   Traced from the machine: a black case ruled into a cell for each key, light
+   grey hard caps with the glyph at the top left, the keyword beside it and the
+   symbol-shift legend reversed out of a black strip at the foot; a black SYMBL
+   SHIFT; every case legend in white except the colour names. */
+.tck-bezel {
+  position: relative;
+  --u1: var(--keyboard-scene-px);
+  padding: 0;
+}
+/* Full-bleed case backdrop (see .kbd-bezel::before): nothing may declare
+   `container-type` between here and .keyboard-scene-frame. */
+.tck-bezel::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border-radius: calc(var(--u1) * 4);
+  border: 1px solid #000;
+  background: linear-gradient(180deg, #232326 0%, #151517 55%, #0e0e10 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 18px rgba(0, 0, 0, 0.6),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}
+/* The plate: ruled in white between the keys, every line running on to the edge
+   of the case, with the colour names in the strip along the top. */
+.tck-plate svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tck-plate__deck { fill: #0d0d0f; }
+.tck-plate__band { fill: none; }
+.tck-plate__rules, .tck-plate__ticks { fill: none; stroke: rgba(240, 240, 236, 0.78); stroke-width: 0.8; }
+.tck-plate__edge { fill: none; stroke: rgba(240, 240, 236, 0.3); stroke-width: 0.6; }
+/* PAL, and three bars over PERSONAL COLOR COMPUTER. */
+.tck-swatch {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u1) * 4);
+  color: #f3f3f0;
+  font-family: Helvetica, Arial, sans-serif;
+  line-height: 1;
+}
+.tck-swatch > b { font-size: calc(var(--u1) * 14); font-weight: 700; }
+.tck-swatch > span { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u1) * 3); }
+.tck-swatch i { height: calc(var(--u1) * 4); background: #d2342f; }
+.tck-swatch i:nth-of-type(2) { background: #2f9a4a; }
+.tck-swatch i:nth-of-type(3) { background: #3b8fd4; }
+.tck-swatch small { grid-column: 1 / -1; font-size: calc(var(--u1) * 6); font-weight: 600; white-space: nowrap; }
+.tck-above, .tck-below {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font-ui);
+  color: #f3f3f0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+}
+.tck-above { justify-content: space-between; padding: 0 0 calc(var(--u1) * 1.5); }
+.tck-below { justify-content: center; }
+.tck-colour, .tck-word {
+  font-size: calc(var(--u1) * 7.4);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1;
+}
+.tck-colour { font-size: calc(var(--u1) * 7.4); line-height: calc(var(--u1) * 9.4); color: #f3f3f0; }
+.tck-arrow { width: calc(var(--u1) * 12); height: calc(var(--u1) * 6); fill: #f3f3f0; }
+.tck-arrow--vertical { width: calc(var(--u1) * 6); height: calc(var(--u1) * 12); margin-block: calc(var(--u1) * -1.5); }
+
+/* Caps */
+.tck-key {
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  font-family: var(--font-ui);
+  color: #17171a;
+  border: 1px solid #060607;
+  border-radius: calc(var(--u1) * 2.2);
+  transition: background 0.08s ease, box-shadow 0.05s ease, transform 0.05s ease;
+  --cap: #dadad5;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--cap), white 30%), var(--cap) 50%, color-mix(in srgb, var(--cap), white 12%));
+  box-shadow:
+    inset calc(var(--u1) * 0.8) calc(var(--u1) * 1) calc(var(--u1) * 0.5) rgba(255,255,255,0.85),
+    inset calc(var(--u1) * -1.6) calc(var(--u1) * -2.2) calc(var(--u1) * 1) rgba(0,0,0,0.32),
+    0 calc(var(--u1) * 1.4) calc(var(--u1) * 1.8) rgba(0,0,0,0.6);
+}
+.tck-key:hover {
+  --cap: #e6e6e2;
+}
+.tck-key.pressed {
+  --cap: #92b9e2;
+  box-shadow: inset 0 calc(var(--u1) * 1.2) calc(var(--u1) * 2.4) rgba(0,0,0,0.45);
+  transform: translateY(calc(var(--u1) * 0.8));
+}
+.tck-key--dark {
+  --cap: #29292c;
+  color: #f3f3f0;
+  border-color: #8d8d89;
+}
+.tck-key--dark:hover {
+  --cap: #36363a;
+}
+.tck-key--dark.pressed {
+  --cap: #46688f;
+}
+
+.tck-main {
+  position: absolute;
+  top: calc(var(--u1) * 1);
+  left: calc(var(--u1) * 4);
+  font-size: calc(var(--u1) * 11.5);
+  font-weight: 700;
+  line-height: 1;
+}
+.tck-keyword {
+  position: absolute;
+  top: calc(var(--u1) * 6);
+  left: calc(var(--u1) * 14);
+  right: calc(var(--u1) * 0.5);
+  font-size: calc(var(--u1) * 6);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: 0.1px;
+}
+.tck-strip {
+  position: absolute;
+  left: calc(var(--u1) * 2);
+  right: calc(var(--u1) * 2);
+  bottom: calc(var(--u1) * 2);
+  height: calc(var(--u1) * 7.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0c0c0e;
+  color: #f3f3f0;
+  font-size: calc(var(--u1) * 6);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+/* The block-graphics swatch printed beside the digit, in black on the cap. */
+.tck-block {
+  position: absolute;
+  top: calc(var(--u1) * 5);
+  left: calc(var(--u1) * 15);
+  width: calc(var(--u1) * 6);
+  height: calc(var(--u1) * 6);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  border: 1px solid #2a2a2d;
+}
+.tck-block i { background: transparent; }
+.tck-block i.on { background: #1c1c1f; }
+.tck-block.block-empty { background: #1c1c1f; }
+
+.tck-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--u1) * 6.6);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.2px;
+}
+.tck-key--space { border-radius: calc(var(--u1) * 2.5); }
+
+/* Timex 2068: the same keys on a silver case printed in black, the colour names
+   on a black band across the top of the number row, and darker grey caps. */
+.tck-bezel--2068::before {
+  border-color: #6e6e6c;
+  background: linear-gradient(180deg, #d9d9d6 0%, #c9c9c6 55%, #bcbcb9 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.6),
+    inset 0 0 18px rgba(0, 0, 0, 0.12),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.tck-bezel--2068 .tck-plate__deck { fill: #cfcfcc; }
+.tck-bezel--2068 .tck-plate__band { fill: #121214; }
+.tck-bezel--2068 .tck-plate__rules { stroke: rgba(28, 28, 30, 0.75); stroke-width: 0.6; }
+.tck-bezel--2068 .tck-plate__ticks { stroke: rgba(240, 240, 236, 0.85); }
+.tck-bezel--2068 .tck-plate__edge { stroke: rgba(28, 28, 30, 0.75); }
+.tck-bezel--2068 .tck-swatch { padding-left: calc(var(--u1) * 13); color: #1a1a1c; }
+.tck-bezel--2068 .tck-swatch i { background: #b03a3c; }
+.tck-bezel--2068 .tck-swatch i:nth-of-type(2) { background: #1f7a3e; }
+.tck-bezel--2068 .tck-swatch i:nth-of-type(3) { background: #1f4aa0; }
+.tck-bezel--2068 .tck-above,
+.tck-bezel--2068 .tck-below { color: #1a1a1c; }
+.tck-bezel--2068 .tck-arrow { fill: #1a1a1c; }
+.tck-bezel--2068 .tck-colour { color: #f3f3f0; }
+.tck-bezel--2068 .tck-key:not(.tck-key--dark) {
+  --cap: #a4a4a1;
+  border-color: #3c3c3e;
+}
+.tck-bezel--2068 .tck-key:not(.tck-key--dark):hover {
+  --cap: #b0b0ad;
+}
+.tck-bezel--2068 .tck-key:not(.tck-key--dark).pressed {
+  --cap: #7ba3cf;
+}
+
+/* ── Spectrum + / 128K hard keyboard ──────────────────────────────────── */
+/* A flush, uniform-height hard-key layout. Every legend is printed inside the
+   keycap (no bezel trim, logo or rainbow). ENTER is the L-shaped Sinclair
+   return key, drawn as a single SVG "boot" outline spanning rows 2–3. */
+
+.kbd-plus {
+  display: block;
+  /* --pu1 is a "design pixel": the value 1px had at the reference (3× / 46px
+     caps), driven by the display scale so the whole hard keyboard shrinks
+     proportionally at 2×/1×. Every metric below keeps its original number as a
+     calc(var(--pu1) * N) so the layout is identical at 3× and scales as one. */
+  --pu1: var(--keyboard-scene-px);
+  --case: linear-gradient(180deg, #26282c 0%, #1b1d20 100%);
+  --case-border: #050608;
+  position: relative;
+  padding: 0;
+  --case-lip-lit: rgba(255,255,255,0.16);
+  --case-lip-shade: rgba(0,0,0,0.6);
+  --case-well: #0c0d0f;
+}
+/* The scene keeps its fixed key coordinates, but the case — its colour, edges
+   and moulding — is painted by a full-bleed backdrop, so it fills the pane
+   rather than a centred strip. Nothing may declare `container-type` between
+   here and .keyboard-scene-frame or 50cqw stops meaning the pane's width. */
+.kbd-plus::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid var(--case-border);
+  border-radius: calc(var(--pu1) * 4);
+  background: var(--case);
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.45);
+}
+
+/* Toastrack (+ / 128K): measured scene geometry keeps 1u keys square and
+   command keys on the real quarter-unit pitch. */
+/* Keys — all the same height; legends are absolutely placed inside the cap. */
+.pk-key {
+  color: #f4f4f4;
+  font-family: var(--font-ui);
+}
+.kbd-plus--grey2 .pk-key { --cap: #747a81; }
+.kbd-plus--amstrad .pk-key { --cap: #25282c; }
+/* ENTER label, placed over the foot (the lower 46px band, full foot width). */
+.pk-enter-label {
+  position: absolute;
+  right: calc(var(--pu1) * 1);
+  top: calc(var(--pu1) * 48);
+  width: calc(var(--pu1) * 82);
+  height: calc(var(--pu1) * 46);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: calc(var(--pu1) * 6);
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #e8e8e8;
+  pointer-events: none;
+}
+.kbd-plus--grey2 .pk-enter-label {
+  width: calc(var(--pu1) * 83.75);
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 0 0 calc(var(--pu1) * 4) calc(var(--pu1) * 6);
+  font-style: italic;
+  font-size: calc(var(--pu1) * 8);
+  color: #f3f3f3;
+}
+
+/* In-cap legend slots */
+.pk-main {
+  position: absolute; bottom: calc(var(--pu1) * 1); left: 0; right: 0;
+  text-align: center;
+  font-size: calc(var(--pu1) * 14); font-weight: 700; line-height: 1; color: #fbfbfb;
+}
+.pk-block-inline {
+  position: absolute;
+  top: calc(var(--pu1) * 16.5);
+  left: calc(50% - var(--pu1) * 13);
+  width: calc(var(--pu1) * 9.5); height: calc(var(--pu1) * 9.5);
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+  background: #f1f1ee; border: calc(var(--pu1) * 0.8) solid #f1f1ee;
+}
+.pk-block-inline i { background: transparent; }
+.pk-block-inline i.on { background: #17191c; }
+/* Key 8 (CHR$ 128): an empty outlined box on the plus/128K — just the border, no
+   fill. (The 48K inverts this to a filled box; see .k-block.block-empty above.) */
+.pk-block-inline.block-empty { background: transparent; }
+.pk-glyph {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--pu1) * 14); font-weight: 700; color: #fbfbfb;
+}
+/* Spectrum+ / 128K caps: a flat square-cornered plate with a round dish in it
+   (DishedCap.tsx draws them). Legends are placed by the line they are on. */
+.pk-dish-defs { position: absolute; width: 0; height: 0; }
+.kbd-plus {
+  --dish-lit: #41474e;
+  --dish: #23272b;
+  --dish-shade: #14171a;
+}
+.pk-key--dished {
+  z-index: 2;
+  font-family: Helvetica, Arial, sans-serif;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: filter 0.06s ease, transform 0.05s ease;
+}
+.pk-key--dished:hover { filter: brightness(1.18); }
+.pk-dish { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pk-dish__plate { fill: #2a2f33; stroke: #42484d; stroke-width: 0.9; }
+.pk-dish__side { fill: #08090b; }
+.pk-key--dished.pressed { transform: translateY(calc(var(--pu1) * 1.5)); }
+.pk-key--dished.pressed .pk-dish__plate { fill: #24384f; stroke: #33506f; }
+.pk-key--dished.pressed .pk-dish__bowl { fill: #4a80b8; }
+.pk-arrow {
+  position: absolute;
+  top: calc(var(--pu1) * 18.5);
+  left: calc(50% - var(--pu1) * 9);
+  width: calc(var(--pu1) * 18); height: calc(var(--pu1) * 18);
+  fill: none; stroke: #f4f4f1; stroke-width: 1.1; stroke-linejoin: miter;
+}
+.pk-leg {
+  position: absolute; left: 0; right: 0;
+  text-align: center;
+  font-size: calc(var(--pu1) * 6.4); font-weight: 700; line-height: 1; color: #f4f4f1;
+  white-space: nowrap;
+}
+.pk-leg--1 { top: calc(var(--pu1) * 1.4); }
+.pk-leg--2 { top: calc(var(--pu1) * 7.2); }
+.pk-leg--3 { top: calc(var(--pu1) * 14.6); }
+.pk-leg--4 { top: calc(var(--pu1) * 20.4); }
+/* A lone symbol sits to the right, under the end of the word. */
+.pk-leg--symbol { transform: translateX(calc(var(--pu1) * 8)); font-size: calc(var(--pu1) * 7.4); }
+.pk-leg--token {
+  top: calc(var(--pu1) * 15.6);
+  left: calc(50% + var(--pu1) * 1.5); right: auto;
+  width: calc(var(--pu1) * 12);
+  font-size: calc(var(--pu1) * 11); font-weight: 400;
+}
+.pk-leg--main { top: calc(var(--pu1) * 27.6); font-size: calc(var(--pu1) * 12.4); }
+.pk-label {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: calc(var(--pu1) * 6); font-weight: 700; line-height: 1.2; letter-spacing: 0.2px;
+  text-align: center; color: #e8e8e8;
+}
+.pk-key--red .pk-label { color: #e5572f; }
+/* The toastrack prints every legend white, including SYMBOL SHIFT (the +2 sparse
+   face below keeps it red). */
+.kbd-plus:not(.kbd-plus--grey2) .pk-key--red .pk-label { color: #e8e8e8; }
+
+/* The words and glyphs of a dished cap are centred in its dish. */
+.pk-key--dished .pk-label,
+.pk-key--dished .pk-glyph { top: calc(var(--pu1) * 8.5); bottom: calc(var(--pu1) * 1.5); color: #f4f4f1; }
+.pk-key--dished .pk-label { font-size: calc(var(--pu1) * 6.4); line-height: 0.95; }
+.pk-key--dished .pk-glyph { font-size: calc(var(--pu1) * 16); }
+/* A quote mark hangs from the top of its line; bring it to the middle. */
+.pk-key--dished .pk-glyph--quote { transform: translateY(calc(var(--pu1) * 4)); }
+.pk-key--dished .pk-enter-label { padding-top: calc(var(--pu1) * 7); font-family: inherit; font-size: calc(var(--pu1) * 6.4); color: #f4f4f1; }
+
+/* Grey +2 (1986 Amstrad): the toastrack layout with a lighter case and almost
+   bare keycaps — only the sparse legends render (see KeyboardPlus / plus2-legends). */
+.kbd-plus--grey2 {
+  /* Case colours are variables so the Amstrad +2A/+3 face can darken them while
+     reusing all the sparse styles below. */
+  --case-top: #797d81; --case-bottom: #5f6367; --case-border: #2e3033;
+  --case: linear-gradient(180deg, var(--case-top) 0%, var(--case-bottom) 100%);
+  --case-lip-lit: rgba(255,255,255,0.3);
+  --case-well: #1d1f22;
+}
+/* Amstrad +2A / +3: the same sparse keyboard on a near-black case. */
+.kbd-plus--amstrad {
+  --case-top: #232427; --case-bottom: #0c0d0f; --case-border: #050506;
+  --case-lip-lit: rgba(255,255,255,0.16);
+  --case-well: #060708;
+}
+
+/* Sparse geometry is measured on a 49px quarter-unit pitch: alphanumerics are
+   1u and command keys retain their real unequal widths. */
+/* The +2 prints everything in a single white oblique face — no colour coding —
+   and every legend sits bottom-left of the cap. */
+.kbd-plus--grey2 .pk-main,
+.kbd-plus--grey2 .pk-label,
+.kbd-plus--grey2 .pk-glyph { font-style: italic; color: #f3f3f3; }
+.kbd-plus--grey2 .pk-label {
+  inset: auto auto calc(var(--pu1) * 4) calc(var(--pu1) * 6);
+  align-items: flex-start; justify-content: flex-end;
+  font-size: calc(var(--pu1) * 8); text-align: left;
+}
+.kbd-plus--grey2 .pk-key--num .pk-main,
+.kbd-plus--grey2 .pk-key--letter .pk-main {
+  top: auto; bottom: calc(var(--pu1) * 3); left: calc(var(--pu1) * 6); right: auto;
+  transform: none; text-align: left; font-size: calc(var(--pu1) * 16);
+}
+/* Dedicated symbol keys (; " , .) — glyph bottom-left too. */
+.kbd-plus--grey2 .pk-key--sym .pk-glyph {
+  inset: auto auto calc(var(--pu1) * 3) calc(var(--pu1) * 6); align-items: flex-end; justify-content: flex-start;
+}
+
+/* Symbol-shift token (+ any RUN/CODE/LOAD keyword): same oblique face, top-left,
+   above the main legend. */
+.kbd-plus--grey2 .pk2-top {
+  position: absolute; top: calc(var(--pu1) * 4); bottom: auto; left: calc(var(--pu1) * 5); right: auto;
+  display: flex; align-items: baseline; justify-content: flex-start; gap: calc(var(--pu1) * 2);
+  line-height: 1; pointer-events: none;
+}
+.kbd-plus--grey2 .pk2-sym { font-size: calc(var(--pu1) * 9.5); font-style: italic; font-weight: 700; color: #f1f1f1; }
+/* keywords (RUN/CODE/LOAD) a touch smaller so "− LOAD" fits a 1u cap */
+.kbd-plus--grey2 .pk2-word { font-size: calc(var(--pu1) * 8); font-style: italic; font-weight: 700; color: #f1f1f1; }
+
+/* Chevron cursor keys, drawn from a rotated square so they stay crisp. */
+.kbd-plus--grey2 .pk2-chev {
+  display: inline-block; width: calc(var(--pu1) * 6); height: calc(var(--pu1) * 6);
+  border-right: 1.5px solid #f1f1f1; border-bottom: 1.5px solid #f1f1f1;
+}
+.kbd-plus--grey2 .pk2-chev--left  { transform: translateX(calc(var(--pu1) * 1)) rotate(135deg); }
+.kbd-plus--grey2 .pk2-chev--right { transform: translateX(calc(var(--pu1) * -1)) rotate(-45deg); }
+.kbd-plus--grey2 .pk2-chev--up    { transform: translateY(calc(var(--pu1) * 1)) rotate(-135deg); }
+.kbd-plus--grey2 .pk2-chev--down  { transform: translateY(calc(var(--pu1) * -1)) rotate(45deg); }

@@ -8,6 +8,7 @@
  * matrix: it holds the board's RESET line (an NMI the ROM restarts on).
  */
 
+import './keyboard.css';
 import { For, Show, createSignal } from 'solid-js';
 import { TANDY_PLATE_SIZE, TandyPlate } from '@/machines/shared/ui/tandy-plate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';

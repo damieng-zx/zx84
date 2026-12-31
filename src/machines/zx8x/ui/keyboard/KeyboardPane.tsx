@@ -14,6 +14,7 @@
  * live `Zx8xKeyboard` matrix and highlight from it — see `useKeyboard()`.
  */
 
+import './keyboard.css';
 import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { currentModel } from '@/state/machine-state.ts';

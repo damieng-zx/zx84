@@ -11,6 +11,7 @@
  * TC2048 in KeyboardTc2048.
  */
 
+import './keyboard.css';
 import { For, Match, Show, Switch } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

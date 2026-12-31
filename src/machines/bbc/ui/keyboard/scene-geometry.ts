@@ -35,7 +35,7 @@ export const BBC_SCENE = {
 
 /** The acrylic strip above the keys: its flat top, then its sloped front edge.
  *  The speaker's part and the name's are
- *  measured in from the two sides of the keyboard (as `.bbc-strip` in styles.css). */
+ *  measured in from the two sides of the keyboard (as `.bbc-strip` in keyboard.css). */
 export const BBC_STRIP = { height: 60, face: 52, speaker: 104, name: 182 } as const;
 
 export interface PlacedBbcKey {

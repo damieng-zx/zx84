@@ -1,0 +1,710 @@
+/* The XL's silver label, just above the dark panel. */
+.atarixl-nameplate {
+  --bu: var(--keyboard-scene-px);
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--bu) * 4.5);
+  border-radius: calc(var(--bu) * 1);
+  color: #25272a;
+  background:
+    linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.6) 45%, transparent 60%),
+    linear-gradient(180deg, #d3d8d9, #b9bfc1);
+  box-shadow:
+    0 0 0 calc(var(--bu) * 0.6) rgba(90,84,70,0.65),
+    0 calc(var(--bu) * 1.4) 0 rgba(255,255,255,0.6);
+}
+.atarixl-nameplate > svg { height: calc(var(--bu) * 11); }
+
+/* Atari 400: beige case around a flat membrane sheet. The keys are printed on
+   dark grey, brown with a pale outline; the ones with two legends are printed
+   in two halves, the upper one orange. Nothing travels, so a press colours the
+   key instead of moving it. The amber console keys sit on the case. */
+.atari400-keyboard {
+  --a4-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #2e2117;
+  font-family: Helvetica, Arial, sans-serif;
+}
+/* The scene keeps its fixed key coordinates; the case — colour, edges and
+   moulding — is painted by a full-bleed backdrop so it fills the pane rather
+   than a centred strip. Nothing may declare `container-type` between here and
+   .keyboard-scene-frame, or 50cqw stops meaning the pane's width. */
+.atari400-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #8c7f68;
+  border-radius: calc(var(--a4-u) * 6);
+  background:
+    linear-gradient(160deg, rgba(255,255,255,0.22), transparent 30%),
+    linear-gradient(180deg, #e2d8c2 0%, #d2c6ac 60%, #c6b99e 100%);
+  box-shadow:
+    inset 0 calc(var(--a4-u) * 2) calc(var(--a4-u) * 4) rgba(255,255,255,0.5),
+    inset 0 calc(var(--a4-u) * -4) calc(var(--a4-u) * 8) rgba(60,44,28,0.18),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+
+/* The membrane sheet, set into a shallow well in the case. */
+.atari400-deck {
+  border-radius: calc(var(--a4-u) * 4);
+  background: linear-gradient(180deg, #414445, #35383a);
+  box-shadow:
+    inset 0 calc(var(--a4-u) * 2) calc(var(--a4-u) * 3) rgba(0,0,0,0.45),
+    0 1px 0 rgba(255,255,255,0.55);
+}
+.atari400-deck--console {
+  background: linear-gradient(180deg, #cdc1a8, #d6cbb3);
+  box-shadow:
+    inset 0 calc(var(--a4-u) * 1.5) calc(var(--a4-u) * 2) rgba(60,44,28,0.35),
+    0 1px 0 rgba(255,255,255,0.55);
+}
+
+.atari400-lamp {
+  border: 1px solid #4a1c14;
+  border-radius: 50%;
+  background: #d43b22;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,0.45),
+    0 0 calc(var(--a4-u) * 4) rgba(230,70,40,0.6);
+}
+.atari400-key {
+  z-index: 2;
+  --a4-face: #6b5a42;
+  --a4-upper: #e0893a;
+  overflow: hidden;
+  border: calc(var(--a4-u) * 1.4) solid #dedace;
+  border-radius: calc(var(--a4-u) * 6);
+  background: var(--a4-face);
+  color: #f5f2e8;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: background 0.06s ease;
+}
+.atari400-key:hover { filter: brightness(1.1); }
+/* ESC, RETURN and the like are only outlined on the sheet. */
+.atari400-key--function,
+.atari400-key--break { --a4-face: #45484a; }
+.atari400-key--orange { --a4-face: #dc8234; }
+.atari400-key--yellow { --a4-face: #f2ab3e; color: #5c3a12; }
+.atari400-key--console {
+  --a4-face: linear-gradient(180deg, #f8bd4c, #efa62c);
+  border: 0;
+  border-radius: calc(var(--a4-u) * 1.5);
+  color: #5a3a12;
+  box-shadow:
+    inset 0 calc(var(--a4-u) * 1) 0 rgba(255,255,255,0.45),
+    0 calc(var(--a4-u) * 1) calc(var(--a4-u) * 2) rgba(60,44,28,0.6);
+}
+.atari400-key.pressed {
+  --a4-face: #6d97c4;
+  --a4-upper: #8fb1d3;
+}
+
+.atari400-key__main,
+.atari400-key__upper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+  white-space: nowrap;
+  font-size: calc(var(--a4-u) * 15);
+  font-weight: 700;
+}
+.atari400-key--shifted .atari400-key__main {
+  top: 50%;
+  font-size: calc(var(--a4-u) * 12);
+}
+.atari400-key__upper {
+  bottom: 50%;
+  gap: calc(var(--a4-u) * 4);
+  background: var(--a4-upper);
+  color: #4a2a10;
+  font-size: calc(var(--a4-u) * 11);
+}
+/* The CONTROL function (cursor arrows, CLR), reversed in a dark box. */
+.atari400-key__aux {
+  padding: calc(var(--a4-u) * 1) calc(var(--a4-u) * 2);
+  border-radius: calc(var(--a4-u) * 2);
+  background: #4a2a10;
+  color: #f0a35c;
+  font-size: calc(var(--a4-u) * 9);
+}
+.atari400-key--word .atari400-key__main { font-size: calc(var(--a4-u) * 7.5); letter-spacing: 0.02em; }
+.atari400-key--word .atari400-key__upper,
+.atari400-key--less .atari400-key__upper,
+.atari400-key--greater .atari400-key__upper { font-size: calc(var(--a4-u) * 7); }
+.atari400-key--tab .atari400-key__upper { gap: calc(var(--a4-u) * 8); }
+.atari400-key--tab .atari400-key__aux { font-size: calc(var(--a4-u) * 6.5); }
+/* The console keys are 1U, so SYSTEM RESET takes two lines. */
+.atari400-key--console .atari400-key__main {
+  padding: 0 calc(var(--a4-u) * 1);
+  font-size: calc(var(--a4-u) * 7);
+  line-height: 1.1;
+  text-align: center;
+  white-space: normal;
+}
+.atari400-key__logo {
+  width: calc(var(--a4-u) * 20);
+  height: calc(var(--a4-u) * 20);
+  fill: currentColor;
+}
+
+/* Atari 5200: the controller's keypad on its black case. The three keys at the
+   top are smoked windows with the legend lit through them; the twelve below are
+   black blocks standing in wells, with yellow figures. */
+.a5200-keypad {
+  --a5-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #f2d533;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.a5200-keypad::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #060606;
+  border-radius: calc(var(--a5-u) * 6);
+  background: linear-gradient(180deg, #2b2927 0%, #1b1a19 55%, #131212 100%);
+  box-shadow:
+    inset 0 calc(var(--a5-u) * 1.5) calc(var(--a5-u) * 2) rgba(255,255,255,0.14),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+.a5200-strip {
+  background: #0c0b0b;
+  box-shadow: inset 0 0 0 calc(var(--a5-u) * 1) #3a3836;
+}
+.a5200-plate { color: #85888d; }
+/* The plate runs right across the case, however wide the pane makes it. */
+.a5200-plate::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  background: linear-gradient(180deg, #f1f1f2, #cfd0d3 45%, #b4b6ba);
+}
+.a5200-plate > * { position: absolute; }
+.a5200-plate__fuji {
+  left: calc(var(--a5-u) * 24);
+  top: calc(var(--a5-u) * 5);
+  height: calc(var(--a5-u) * 17);
+  width: calc(var(--a5-u) * 17);
+  fill: currentColor;
+}
+.a5200-plate__name {
+  left: calc(var(--a5-u) * 52);
+  top: calc(var(--a5-u) * 4.5);
+  width: calc(var(--a5-u) * 96);
+  height: calc(var(--a5-u) * 14);
+}
+.a5200-plate__name svg { display: block; width: 100%; height: 100%; }
+.a5200-plate__line {
+  left: calc(var(--a5-u) * 52);
+  top: calc(var(--a5-u) * 20.5);
+  width: calc(var(--a5-u) * 96);
+  height: calc(var(--a5-u) * 2.4);
+  background: linear-gradient(90deg, #ef6b3a 0 38%, #b9a6a4 50%, #3f74b8 60%, #3f74b8 68%, #58ad3c 80%);
+}
+.a5200-key {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  font-weight: 700;
+}
+.a5200-key--figure {
+  border-radius: calc(var(--a5-u) * 2);
+  background: linear-gradient(180deg, #3b3a38, #2a2928);
+  font-size: calc(var(--a5-u) * 17);
+  line-height: 1;
+  box-shadow:
+    0 0 0 calc(var(--a5-u) * 3) #0a0a0a,
+    inset 0 calc(var(--a5-u) * 1) 0 rgba(255,255,255,0.16),
+    inset 0 calc(var(--a5-u) * -1.5) 0 rgba(0,0,0,0.5);
+}
+/* The star is as tall as the figures, in the middle of its key. */
+.a5200-key--star span { font-size: 1.75em; transform: translateY(0.21em); }
+.a5200-key--start, .a5200-key--pause, .a5200-key--reset {
+  background: linear-gradient(180deg, #262524, #171616);
+  box-shadow: inset 0 0 0 calc(var(--a5-u) * 1) #3d3b39;
+  font-size: calc(var(--a5-u) * 10);
+  font-weight: 600;
+}
+.a5200-key--start { color: #2f9c6c; }
+.a5200-key--pause { color: #f0cd2e; }
+.a5200-key--reset { color: #dc3b3d; }
+.a5200-key:hover { filter: brightness(1.2); }
+.a5200-key.pressed { filter: brightness(1.45); }
+.a5200-key--figure.pressed { transform: translateY(calc(var(--a5-u) * 1.2)); }
+
+/* Atari 800: the XL's caps, a shade blacker, in the beige case itself. */
+.atarixl-keyboard--800 {
+  --case-lip-lit: rgba(255,255,255,0.6);
+  --case-lip-shade: rgba(60,50,34,0.45);
+  --case-well: #211e1a;
+}
+.atarixl-keyboard--800 .atarixl-key--cap { --cap: #37342e; --side: #211f1b; }
+.atarixl-keyboard--800 .atarixl-key--backspace :is(.atarixl-key__main, .atarixl-key__top) { font-size: calc(var(--ax-u) * 6.6); letter-spacing: 0; }
+.atarixl-keyboard--800 .atarixl-key--console { color: #4b3a1c; }
+.atarixl-keyboard--800 .atarixl-key--reset { --cap: #cf8a2c; --side: var(--cap); }
+.atarixl-keyboard--800 .atarixl-key--option { --cap: #e59a35; --side: var(--cap); }
+.atarixl-keyboard--800 .atarixl-key--select { --cap: #f3ab27; --side: var(--cap); }
+.atarixl-keyboard--800 .atarixl-key--start { --cap: #fabe1c; --side: var(--cap); }
+/* The held blue mixes with the cap, and over amber that comes out grey. */
+.atarixl-keyboard--800 .atarixl-key--console.pressed { --cap: #4f8fd6; color: #f4f8fd; }
+.atarixl-keyboard--800 .atarixl-key--console .atarixl-key__main {
+  font-size: calc(var(--ax-u) * 6.6);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+.atarixl-keyboard--800 .atarixl-key--reset .atarixl-key__main {
+  padding-bottom: calc(var(--ax-u) * 3);
+  line-height: 1.1;
+  text-align: center;
+  white-space: normal;
+}
+.atarixl-key__fuji {
+  width: calc(var(--ax-u) * 17);
+  height: calc(var(--ax-u) * 17);
+  fill: currentColor;
+}
+.atari800-guard,
+.atari800-lamp {
+  z-index: 1;
+  border-radius: calc(var(--ax-u) * 1.5);
+  background: linear-gradient(180deg, #efe8d6, #cbbfa6);
+  box-shadow: inset 0 calc(var(--ax-u) * 1) 0 rgba(255,255,255,0.7);
+}
+.atari800-guard {
+  z-index: 2;
+  border-radius: calc(var(--ax-u) * 3) calc(var(--ax-u) * 3) calc(var(--ax-u) * 1) calc(var(--ax-u) * 1);
+  box-shadow: inset 0 calc(var(--ax-u) * 1) 0 rgba(255,255,255,0.75), 0 calc(var(--ax-u) * -0.8) calc(var(--ax-u) * 1.2) rgba(70,40,5,0.55);
+  pointer-events: none;
+}
+.atari800-lamp { display: flex; align-items: center; justify-content: center; }
+.atari800-lamp > i {
+  width: calc(var(--ax-u) * 19);
+  height: calc(var(--ax-u) * 7);
+  border: 1px solid #857b66;
+  background: linear-gradient(180deg, #a3210f, #f2543a);
+  box-shadow: 0 0 calc(var(--ax-u) * 4) rgba(240,80,45,0.5);
+}
+
+/* Atari XL: beige case, the keys set in a near-black bezel. The caps are
+   dark brown, sculpted and full-travel, with cream legends; the CONTROL
+   functions are printed reversed in small cream boxes. The console keys are
+   flat brushed aluminium, named on the bezel beside (800XL) or above (1200XL)
+   them. */
+.atarixl-keyboard {
+  --ax-u: var(--keyboard-scene-px);
+  --ax-legend: #ece3cc;
+  position: relative;
+  color: var(--ax-legend);
+  font-family: Helvetica, Arial, sans-serif;
+  --case-lip-lit: rgba(255,255,255,0.14);
+  --case-lip-shade: rgba(0,0,0,0.6);
+  --case-well: #161413;
+}
+/* The scene keeps its fixed key coordinates; the case — colour, edges and
+   moulding — is painted by a full-bleed backdrop so it fills the pane rather
+   than a centred strip. Nothing may declare `container-type` between here and
+   .keyboard-scene-frame, or 50cqw stops meaning the pane's width. */
+.atarixl-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #93876f;
+  border-radius: calc(var(--ax-u) * 5);
+  background:
+    linear-gradient(160deg, rgba(255,255,255,0.25), transparent 30%),
+    linear-gradient(180deg, #e9e0cc 0%, #dbd0b8 60%, #cdc1a6 100%);
+  box-shadow:
+    inset 0 calc(var(--ax-u) * 2) calc(var(--ax-u) * 4) rgba(255,255,255,0.5),
+    inset 0 calc(var(--ax-u) * -4) calc(var(--ax-u) * 8) rgba(60,44,28,0.16),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+
+/* The 600XL/800XL's silver bar runs down the bezel, its sheen across its
+   width. The console keys are cut from it: each spans the bar's width and
+   carries the same gradient, so at rest only the cuts show; pressed, a key
+   sinks in place. */
+.atarixl-keyboard--xl {
+  --ax-bar:
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, #c3c6c7 0%, #eef0f0 40%, #dcdedf 75%, #c3c6c7 100%);
+}
+.atarixl-strip {
+  background: var(--ax-bar);
+  box-shadow:
+    calc(var(--ax-u) * -1) 0 0 rgba(0,0,0,0.6),
+    calc(var(--ax-u) * 1) 0 0 rgba(0,0,0,0.6);
+}
+/* The 1200XL's whole front is the dark panel, crossed edge to edge by one
+   silver bar. Both are full-width boxes whose paint bleeds sideways to the
+   case's edges, as the case backdrop does. The flat keys are cut from the
+   bar: each spans its full height and carries the same gradient, so at rest
+   only the cuts show; pressed, a key sinks in place under a shadow from the
+   bar's top edge. */
+.atarixl-keyboard--1200xl {
+  --ax-bar:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #e3e4e2 0%, #c4c5c3 50%, #a5a6a4 100%);
+}
+/* The panel runs out to both edges of the case on every XL. */
+.atarixl-bezel,
+.atarixl-keyboard--1200xl .atarixl-smoke,
+.atarixl-keyboard--1200xl .atarixl-strip {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.atarixl-bezel::before,
+.atarixl-keyboard--1200xl .atarixl-smoke::before,
+.atarixl-keyboard--1200xl .atarixl-strip::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+}
+.atarixl-bezel::before {
+  background: linear-gradient(180deg, #2f2b28 0%, #24211f 100%);
+  box-shadow:
+    inset 0 calc(var(--ax-u) * 1) 0 rgba(255,255,255,0.1),
+    0 calc(var(--ax-u) * 1) 0 rgba(255,255,255,0.45);
+}
+.atarixl-keyboard--1200xl .atarixl-strip::before {
+  background: var(--ax-bar);
+  box-shadow:
+    0 calc(var(--ax-u) * -1) 0 rgba(0,0,0,0.6),
+    0 calc(var(--ax-u) * 1) 0 rgba(0,0,0,0.6);
+}
+.atarixl-keyboard--1200xl .atarixl-key--silver,
+.atarixl-keyboard--1200xl .atarixl-badge {
+  border: 0;
+  border-radius: 0;
+  background: var(--ax-bar);
+  /* The cuts: a dark line down each side with a highlight just inside. */
+  box-shadow:
+    inset calc(var(--ax-u) * 1) 0 0 rgba(30,30,30,0.7),
+    inset calc(var(--ax-u) * -1) 0 0 rgba(30,30,30,0.7),
+    inset calc(var(--ax-u) * 2) 0 0 rgba(255,255,255,0.35);
+}
+.atarixl-keyboard--1200xl .atarixl-key--silver:hover {
+  filter: brightness(1.05);
+}
+.atarixl-keyboard--1200xl .atarixl-key--silver.pressed {
+  filter: brightness(0.88);
+  transform: none;
+  box-shadow:
+    inset calc(var(--ax-u) * 1) 0 0 rgba(30,30,30,0.7),
+    inset calc(var(--ax-u) * -1) 0 0 rgba(30,30,30,0.7),
+    inset 0 calc(var(--ax-u) * 3) calc(var(--ax-u) * 3) rgba(0,0,0,0.35);
+}
+
+/* Smoked plastic over the flat keys' names, with the light along its edges. */
+.atarixl-smoke {
+  --smoke:
+    linear-gradient(100deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.05) 38%, transparent 39%),
+    linear-gradient(180deg, #57524e 0%, #423d3a 55%, #4d4844 100%);
+  background: var(--smoke);
+  box-shadow:
+    inset 0 0 0 calc(var(--ax-u) * 0.8) rgba(255,255,255,0.16),
+    0 0 0 calc(var(--ax-u) * 1) rgba(0,0,0,0.65);
+}
+.atarixl-keyboard--1200xl .atarixl-smoke::before {
+  background: linear-gradient(180deg, #45413e 0%, #211e1c 45%, #2c2826 100%);
+  box-shadow: inset 0 calc(var(--ax-u) * 0.8) 0 rgba(255,255,255,0.22);
+}
+
+.atarixl-badge {
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--ax-u) * 14);
+  gap: calc(var(--ax-u) * 4);
+  color: #232120;
+  font-size: calc(var(--ax-u) * 13);
+  line-height: 1;
+}
+.atarixl-badge > svg { height: calc(var(--ax-u) * 17); }
+
+.atarixl-case-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #dedad0;
+  font-size: calc(var(--ax-u) * 7.6);
+  font-weight: 400;
+  -webkit-text-stroke: calc(var(--ax-u) * 0.2) currentColor;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.atarixl-lamp-box {
+  display: flex;
+}
+.atarixl-lamp-box .atarixl-lamp {
+  flex: 1;
+}
+.atarixl-lamp-legend {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--ax-u) * 4);
+}
+.atarixl-lamp-legend .atarixl-lamp {
+  width: calc(var(--ax-u) * 10);
+  height: calc(var(--ax-u) * 10);
+}
+.atarixl-lamp {
+  box-sizing: border-box;
+  border: 1px solid #1a0b08;
+  border-radius: 50%;
+  background: #4a1a12;
+  box-shadow: inset 0 1px rgba(255,255,255,0.2);
+}
+.atarixl-lamp--lit {
+  background: #e2442a;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,0.45),
+    0 0 calc(var(--ax-u) * 4) rgba(240,80,45,0.7);
+}
+
+.atarixl-key {
+  color: var(--ax-legend);
+  z-index: 2;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: filter 0.06s ease;
+}
+.atarixl-key--cap { --cap: #3f3935; --side: #282421; }
+.atarixl-key--silver {
+  border: 0;
+  border-radius: 0;
+  background: var(--ax-bar);
+  /* The cuts across the bar: a dark line top and bottom with a highlight just
+     inside the top. */
+  box-shadow:
+    inset 0 calc(var(--ax-u) * 1) 0 rgba(30,30,30,0.7),
+    inset 0 calc(var(--ax-u) * -1) 0 rgba(30,30,30,0.7),
+    inset 0 calc(var(--ax-u) * 2) 0 rgba(255,255,255,0.35);
+}
+.atarixl-key--silver:hover {
+  filter: brightness(1.05);
+}
+.atarixl-key--silver.pressed {
+  filter: brightness(0.88);
+  transform: none;
+  box-shadow:
+    inset 0 calc(var(--ax-u) * 1) 0 rgba(30,30,30,0.7),
+    inset 0 calc(var(--ax-u) * -1) 0 rgba(30,30,30,0.7),
+    inset calc(var(--ax-u) * 3) calc(var(--ax-u) * 3) calc(var(--ax-u) * 4) rgba(0,0,0,0.35);
+}
+
+.atarixl-key--cap { font-family: var(--font-keycap); }
+.atarixl-key__top,
+.atarixl-key__main {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+  white-space: nowrap;
+}
+.atarixl-key__main {
+  inset: 0;
+  font-size: calc(var(--ax-u) * 14);
+  font-weight: 500;
+}
+.atarixl-key--shifted .atarixl-key__main {
+  top: auto;
+  bottom: calc(var(--ax-u) * 2.5);
+  font-size: calc(var(--ax-u) * 11);
+}
+.atarixl-key__top {
+  top: calc(var(--ax-u) * 2.5);
+  gap: calc(var(--ax-u) * 3);
+  font-size: calc(var(--ax-u) * 10);
+}
+/* CONTROL's own name, and each CONTROL function, reversed in a cream box. */
+.atarixl-key__aux,
+.atarixl-key--ctrl .atarixl-key__main {
+  pointer-events: none;
+}
+.atarixl-key__aux {
+  padding: calc(var(--ax-u) * 0.5) calc(var(--ax-u) * 1.5);
+  border-radius: calc(var(--ax-u) * 1);
+  background: var(--ax-legend);
+  color: #2a2522;
+  font-size: calc(var(--ax-u) * 8);
+  -webkit-text-stroke: calc(var(--ax-u) * 0.15) currentColor;
+}
+.atarixl-key--ctrl .atarixl-key__main {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  padding: calc(var(--ax-u) * 1.5) calc(var(--ax-u) * 3);
+  border-radius: calc(var(--ax-u) * 1.5);
+  background: var(--ax-legend);
+  color: #2a2522;
+  transform: translate(-50%, -50%);
+}
+.atarixl-key--word .atarixl-key__main {
+  font-size: calc(var(--ax-u) * 7.5);
+  letter-spacing: 0.04em;
+}
+.atarixl-key--word.atarixl-key--shifted .atarixl-key__main {
+  bottom: calc(var(--ax-u) * 5);
+}
+.atarixl-key--word .atarixl-key__top {
+  top: calc(var(--ax-u) * 5);
+  font-size: calc(var(--ax-u) * 7.5);
+  letter-spacing: 0.04em;
+}
+/* TAB keeps SET beside the CLR box, and its name low on the left. */
+.atarixl-key--tab .atarixl-key__top {
+  justify-content: flex-start;
+  padding-left: calc(var(--ax-u) * 6);
+  top: calc(var(--ax-u) * 3.5);
+}
+.atarixl-key--tab .atarixl-key__main {
+  justify-content: flex-start;
+  padding-left: calc(var(--ax-u) * 9);
+  bottom: calc(var(--ax-u) * 3.5);
+}
+/* The 800XL's 1U BACK SPACE cap wraps, as the real one does. */
+.atarixl-keyboard--xl .atarixl-key--backspace .atarixl-key__main {
+  bottom: calc(var(--ax-u) * 2);
+  white-space: normal;
+  text-align: center;
+  line-height: 1.05;
+  padding: 0 calc(var(--ax-u) * 3);
+  font-size: calc(var(--ax-u) * 6.5);
+}
+.atarixl-keyboard--xl .atarixl-key--backspace .atarixl-key__top {
+  top: calc(var(--ax-u) * 2);
+  font-size: calc(var(--ax-u) * 6.5);
+}
+.atarixl-key--less .atarixl-key__top,
+.atarixl-key--greater .atarixl-key__top {
+  font-size: calc(var(--ax-u) * 7);
+  letter-spacing: 0;
+}
+.atarixl-key--break .atarixl-key__main {
+  font-size: calc(var(--ax-u) * 7);
+}
+.atarixl-key__glyph {
+  width: calc(var(--ax-u) * 16);
+  height: calc(var(--ax-u) * 11);
+}
+.atarixl-case-legend .atarixl-key__glyph {
+  width: calc(var(--ax-u) * 12);
+  height: calc(var(--ax-u) * 8);
+}
+
+/* Atari XE: pale caps in a grey case, the name and the console keys on a raised
+   band above them. */
+.atarixe-keyboard {
+  --xe-u: var(--keyboard-scene-px);
+  --xe-console: #aeafb2;
+  position: relative;
+  color: #55585d;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.atarixe-keyboard--130 { --xe-console: #8b8c8f; }
+.atarixe-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #7f8084;
+  border-radius: calc(var(--xe-u) * 4);
+  background: linear-gradient(180deg, #a4a5a9 0%, #b3b4b7 30%, #adaeb1 100%);
+  box-shadow:
+    inset 0 calc(var(--xe-u) * 1.5) calc(var(--xe-u) * 3) rgba(255,255,255,0.4),
+    inset 0 calc(var(--xe-u) * -4) calc(var(--xe-u) * 8) rgba(40,40,50,0.16),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+.atarixe-band::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50cqw);
+  background: linear-gradient(180deg, #c3c4c7 0%, #b4b5b8 8%, #aeafb2 86%, #97989c 100%);
+  box-shadow:
+    0 calc(var(--xe-u) * -1) calc(var(--xe-u) * 1.5) rgba(30,30,36,0.5),
+    0 calc(var(--xe-u) * 1.2) calc(var(--xe-u) * 2) rgba(30,30,36,0.45);
+}
+.atarixe-well { width: 100%; height: 100%; background: #232428; }
+.atarixe-lamp { transform: skewX(-28deg); background: #e0322a; box-shadow: 0 0 calc(var(--xe-u) * 3) rgba(240,60,50,0.55); }
+.atarixe-key {
+  --cap: #d9d7d0;
+  --side: #bcbab3;
+  z-index: 2;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+.atarixe-key__upper,
+.atarixe-key__lower {
+  position: absolute;
+  left: calc(var(--xe-u) * 4);
+  display: flex;
+  align-items: center;
+  font-size: calc(var(--xe-u) * 10);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.atarixe-key__upper { top: calc(var(--xe-u) * 2.6); right: calc(var(--xe-u) * 4); justify-content: space-between; }
+.atarixe-key__lower { bottom: calc(var(--xe-u) * 1.4); }
+.atarixe-key--letter .atarixe-key__upper { font-size: calc(var(--xe-u) * 14.5); font-weight: 600; }
+.atarixe-key--word .atarixe-key__upper,
+.atarixe-key--word .atarixe-key__lower { font-size: calc(var(--xe-u) * 8.2); }
+.atarixe-key--less .atarixe-key__upper,
+.atarixe-key--greater .atarixe-key__upper,
+.atarixe-key--backspace .atarixe-key__upper,
+.atarixe-key--backspace .atarixe-key__lower { left: calc(var(--xe-u) * 2); right: 0; }
+.atarixe-key--less .atarixe-key__lower,
+.atarixe-key--greater .atarixe-key__lower { font-size: calc(var(--xe-u) * 10); }
+.atarixe-key__box,
+.atarixe-key--ctrl .atarixe-key__upper > span {
+  margin-left: calc(var(--xe-u) * -1.4);
+  padding: calc(var(--xe-u) * 0.8) calc(var(--xe-u) * 2);
+  border-radius: calc(var(--xe-u) * 2);
+  background: currentColor;
+}
+.atarixe-key__box { font-size: calc(var(--xe-u) * 7.6); -webkit-text-fill-color: var(--cap); }
+.atarixe-key--ctrl .atarixe-key__upper > span { -webkit-text-fill-color: var(--cap); }
+.atarixe-key__arrow { width: calc(var(--xe-u) * 10); height: calc(var(--xe-u) * 10); margin-left: calc(var(--xe-u) * -1); }
+.atarixe-key__inverse { width: calc(var(--xe-u) * 9); height: calc(var(--xe-u) * 9); }
+.atarixe-key__graphic {
+  position: absolute;
+  top: calc(100% + var(--xe-u) * 1.4);
+  left: calc(var(--xe-u) * 6);
+  width: calc(var(--xe-u) * 9.4);
+  height: calc(var(--xe-u) * 9.4);
+  opacity: 0.62;
+  pointer-events: none;
+}
+.atarixe-key--console {
+  color: #f1f1f0;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--xe-console), white 14%), var(--xe-console) 12%,
+    color-mix(in srgb, var(--xe-console), black 7%));
+}
+.atarixe-key--console .atarixe-key__upper {
+  top: calc(var(--xe-u) * 5);
+  left: calc(var(--xe-u) * 42);
+  font-size: calc(var(--xe-u) * 8);
+  font-weight: 400;
+}
+.atarixe-key--console:hover { filter: brightness(1.06); }
+.atarixe-key--console.pressed { filter: brightness(0.8); }

@@ -1,0 +1,83 @@
+/* Color Computer 2 keyboard: cream caps with dark legends on a navy plate in
+   a light grey case; the arrows, SHIFTs, ENTER and CLEAR a yellower cream,
+   BREAK red. Reference photograph: Wikimedia Commons, "TRS-80 Color
+   Computer 2 (PAL) 4x3.jpg". */
+.coco-keyboard {
+  --coco-u: var(--keyboard-scene-px);
+  position: relative;
+  color: #2a2a2a;
+  font-family: Helvetica, Arial, sans-serif;
+  --case-well: #1b2539;
+}
+.coco-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid #a9a394;
+  border-radius: calc(var(--coco-u) * 6);
+  background:
+    linear-gradient(170deg, rgba(255,255,255,0.4), transparent 40%),
+    linear-gradient(180deg, #e2ddd0 0%, #cbc5b6 100%);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+}
+.coco-key {
+  --cap: #eae1cf;
+  color: #2a2a2a;
+}
+.coco-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--coco-u) * 1);
+  pointer-events: none;
+  line-height: 1;
+}
+.coco-key__main { font-size: calc(var(--coco-u) * 12); font-weight: 600; }
+.coco-key__shift { font-size: calc(var(--coco-u) * 9); }
+.coco-key--shifted .coco-key__main { font-size: calc(var(--coco-u) * 10); }
+.coco-key--arrow,
+.coco-key--word { --cap: #efdca6; }
+.coco-key--arrow .coco-key__main { font-size: calc(var(--coco-u) * 15); }
+.coco-key--word .coco-key__main,
+.coco-key--break .coco-key__main {
+  font-size: calc(var(--coco-u) * 7);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.coco-key--break {
+  --cap: #cb2531;
+  color: #f6dc8a;
+}
+/* The CoCo 3: a grey plate in a paler case, grey-cream caps with their legends
+   at the top left, and the added keys and word keys white. */
+.coco-keyboard--coco3 { --case-well: #696b71; }
+.coco-keyboard--coco3::before {
+  border-color: #b3afa4;
+  background:
+    linear-gradient(170deg, rgba(255,255,255,0.45), transparent 40%),
+    linear-gradient(180deg, #ece8de 0%, #d8d3c7 100%);
+}
+.coco-keyboard--coco3 .coco-key { --cap: #e3ded4; }
+.coco-keyboard--coco3 .coco-key--word { --cap: #fcfcfb; }
+.coco-keyboard--coco3 .coco-key--break { --cap: #b3212c; color: #fbf3f0; }
+.coco-keyboard--coco3 .coco-key--char .coco-key__legend {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: calc(var(--coco-u) * 3) 0 0 calc(var(--coco-u) * 5);
+}
+.coco-keyboard--coco3 .coco-key--char .coco-key__main { font-size: calc(var(--coco-u) * 13); }
+.coco-keyboard--coco3 .coco-key--shifted .coco-key__legend,
+.coco-keyboard--coco3 .coco-key--digit .coco-key__legend {
+  justify-content: space-between;
+  padding-bottom: calc(var(--coco-u) * 3);
+}
+.coco-keyboard--coco3 .coco-key--digit .coco-key__legend { justify-content: flex-end; }
+.coco-keyboard--coco3 .coco-key--shifted .coco-key__main,
+.coco-keyboard--coco3 .coco-key--digit .coco-key__main { font-size: calc(var(--coco-u) * 11); }
+.coco-keyboard--coco3 .coco-key__shift { font-size: calc(var(--coco-u) * 10); font-weight: 600; }
+.coco-keyboard--coco3 .coco-key--break .coco-key__legend { gap: calc(var(--coco-u) * 5); }
+.coco-keyboard--coco3 .coco-key--break .coco-key__shift { font-size: calc(var(--coco-u) * 7); font-weight: 700; }
+.coco-key__arrow { width: calc(var(--coco-u) * 13); height: calc(var(--coco-u) * 13); fill: currentColor; }

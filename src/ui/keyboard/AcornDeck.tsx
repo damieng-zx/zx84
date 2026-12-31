@@ -9,6 +9,7 @@
  * own badge, so the pane is the same deck with the right behaviour underneath.
  */
 
+import './acorn-deck.css';
 import { For, Index, Show, type JSX } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

@@ -1,0 +1,298 @@
+/* The ridges along the back of the 64, the VIC-20 and the 16. */
+.cbm-ridges { --band: repeating-linear-gradient(180deg, rgba(0,0,0,0.3) 0 5%, rgba(0,0,0,0.12) 5% 8%, rgba(255,255,255,0.22) 8% 12%, transparent 12% 22%); }
+
+/* ── Commodore 128 keyboard ──────────────────────────────────────────── */
+.c128-keyboard {
+  --c128-u: var(--keyboard-scene-px);
+  --c128-case-top: #dad7d0;
+  --c128-case-bottom: #cbc7bf;
+  --c128-case-edge: #98938a;
+  --cbm-plate: #a9a5a1;
+  --c128-legend: #1d1b18;
+  position: relative;
+  font-family: Helvetica, Arial, sans-serif;
+}
+/* The case is a full-bleed backdrop behind the fixed key coordinates (see the
+   note on .a2-keyboard::before). */
+.c128-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid var(--c128-case-edge);
+  border-radius: calc(var(--c128-u) * 6);
+  background: linear-gradient(180deg, var(--c128-case-top) 0%, var(--c128-case-bottom) 100%);
+  box-shadow:
+    inset 0 calc(var(--c128-u) * 2) calc(var(--c128-u) * 4) rgba(255,255,255,0.45),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+.c128-key {
+  --cap: #dcd9d2;
+  color: var(--c128-legend);
+}
+.c128-key--grey {
+  --cap: #a6a099;
+}
+.c128-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+}
+.c128-key__main { font-size: calc(var(--c128-u) * 15.5); }
+.c128-key__shift { font-size: calc(var(--c128-u) * 10.5); }
+/* A key with its shifted legend over it. */
+.c128-key--shifted .c128-key__legend { gap: 0; }
+.c128-key--shifted .c128-key__main { font-size: calc(var(--c128-u) * 12); }
+/* Word caps: small lettering, a stack of lines when it has two. */
+.c128-key--word .c128-key__main,
+.c128-key--stack .c128-key__shift,
+.c128-key__line { font-size: calc(var(--c128-u) * 7.4); letter-spacing: 0.01em; }
+.c128-key--stack .c128-key__legend { gap: calc(var(--c128-u) * 0.8); }
+.c128-key--word:not(.c128-key--crsr, .c128-key--enter) .c128-key__legend {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: calc(var(--c128-u) * 4.5) 0 0 calc(var(--c128-u) * 3.5);
+}
+/* The cursor keys: an arrow, CRSR and an arrow, centred. */
+.c128-key--crsr .c128-key__legend { gap: 0; }
+.c128-key--crsr .c128-key__line { font-size: calc(var(--c128-u) * 7); }
+.c128-key--crsr .c128-key__line:first-child,
+.c128-key--crsr .c128-key__line:last-child { font-size: calc(var(--c128-u) * 10); line-height: 0.85; }
+.c128-key .c128-key__logo { display: block; height: calc(var(--c128-u) * 16); width: auto; margin-left: calc(var(--c128-u) * 3); }
+/* The keypad's ENTER reads downwards on its tall cap. */
+.c128-key--enter .c128-key__main {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.12em;
+  font-size: calc(var(--c128-u) * 8);
+}
+/* What the front says is grey: the colours, the key SHIFT gives, the graphics. */
+.c128-key__front {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: grid;
+  align-items: center;
+  height: calc(var(--c128-u) * 11.5);
+  padding-left: calc(var(--c128-u) * 4);
+  font-size: calc(var(--c128-u) * 8);
+  color: #6f7477;
+  white-space: pre-line;
+  pointer-events: none;
+  line-height: 1;
+}
+.c128-key--front-stack .c128-key__front { font-size: calc(var(--c128-u) * 5.6); font-weight: 600; }
+.c128-key--grey .c128-key__front { color: #4c4a47; }
+.c128-key__graphics { color: #7d8284; }
+.c128-key--grey .c128-key__line { font-size: calc(var(--c128-u) * 5.8); letter-spacing: 0; }
+.c128-key--grey.c128-key--stack .c128-key__legend { padding-left: calc(var(--c128-u) * 2); }
+
+/* ── Commodore 64 keyboard ───────────────────────────────────────────── */
+.c64-keyboard {
+  --c64-u: var(--keyboard-scene-px);
+  --c64-case-top: #d3cdbd;
+  --c64-case-bottom: #c0b9a7;
+  --c64-case-edge: #8d8676;
+  --c64-cap: #30281f;
+  --c64-fkey: #8b8172;
+  --c64-fkey-legend: #ffffff;
+  --c64-legend: #ffffff;
+  position: relative;
+  font-family: Helvetica, Arial, sans-serif;
+}
+/* The case is a full-bleed backdrop behind the fixed key coordinates (see the
+   note on .a2-keyboard::before). */
+.c64-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid var(--c64-case-edge);
+  border-radius: calc(var(--c64-u) * 6);
+  background: linear-gradient(180deg, var(--c64-case-top) 0%, var(--c64-case-bottom) 100%);
+  box-shadow:
+    inset 0 calc(var(--c64-u) * 2) calc(var(--c64-u) * 4) rgba(255,255,255,0.35),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+/* The VIC-20: a creamier case and tan function keys. */
+.c64-keyboard--vic20 {
+  --c64-case-top: #efebdc;
+  --c64-case-bottom: #ddd8c6;
+  --c64-case-edge: #a39d8a;
+  --c64-cap: #38291f;
+  --c64-fkey: #cf9a5b;
+  --cbm-plate: #d9cba6;
+  --cbm-plate-ink: #17130f;
+}
+/* The TED machines wear the opposite livery: light caps in a dark case. The
+   16's caps are all one grey; the Plus/4's are cream with grey function keys. */
+.c64-keyboard--c16,
+.c64-keyboard--plus4 {
+  --c64-case-top: #474949;
+  --c64-case-bottom: #343636;
+  --c64-case-edge: #1b1c1c;
+  --c64-cap: #cdcfcf;
+  --c64-fkey: #cdcfcf;
+  --c64-fkey-legend: #232323;
+  --c64-legend: #232323;
+  --cbm-plate: #242425;
+  --cbm-plate-ink: #c9cbcd;
+  --case-lip-lit: rgba(255,255,255,0.18);
+  --case-lip-shade: rgba(0,0,0,0.55);
+  --case-well: #161617;
+}
+.c64-keyboard--plus4 {
+  --c64-case-top: #37342f;
+  --c64-case-bottom: #262421;
+  --c64-case-edge: #121110;
+  --c64-cap: #e4e0d3;
+  --c64-fkey: #85878a;
+  --c64-fkey-legend: #17181a;
+}
+.c64-keyboard--c16::before,
+.c64-keyboard--plus4::before {
+  box-shadow: inset 0 calc(var(--c64-u) * 2) calc(var(--c64-u) * 4) rgba(255,255,255,0.12), 0 2px 5px rgba(0,0,0,0.5);
+}
+.c64-key {
+  --cap: var(--c64-cap);
+  color: var(--c64-legend);
+}
+.c64-key--grey {
+  --cap: var(--c64-fkey);
+  color: var(--c64-fkey-legend);
+}
+/* Every legend is centred in its cap. A cap with something printed on its
+   front (the function keys) shares its face with that. */
+.c64-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--c64-u) * 1);
+  pointer-events: none;
+  line-height: 1;
+}
+.c64-key__main { font-size: calc(var(--c64-u) * 17); font-weight: 400; -webkit-text-stroke: calc(var(--c64-u) * 0.25) currentColor; }
+.c64-key__shift { font-size: calc(var(--c64-u) * 11.5); font-weight: 400; -webkit-text-stroke: calc(var(--c64-u) * 0.25) currentColor; }
+.c64-key--word .c64-key__main {
+  font-size: calc(var(--c64-u) * 9.5);
+  letter-spacing: 0.04em;
+}
+.c64-key--shifted .c64-key__main { font-size: calc(var(--c64-u) * 14); }
+.c64-key--word.c64-key--shifted .c64-key__main { font-size: calc(var(--c64-u) * 9.5); }
+.c64-key--word .c64-key__shift { font-size: calc(var(--c64-u) * 9); }
+/* The Commodore key's logo fills most of its cap. */
+.c64-key__logo { display: block; height: calc(var(--c64-u) * 26); width: auto; }
+/* The cursor keys' arrows are their whole legend. */
+.c64-key--crsr .c64-key__legend { gap: calc(var(--c64-u) * 2); }
+.c64-key--crsr .c64-key__shift,
+.c64-key--crsr.c64-key--shifted .c64-key__main { font-size: calc(var(--c64-u) * 17); letter-spacing: 0; }
+/* A function key sets its two legends as one centred pair: the key's own
+   small, the one SHIFT gives larger beneath it. */
+.c64-key--fkey .sculpted-cap__face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--c64-u) * 2);
+}
+.c64-key--fkey .c64-key__legend { position: static; inset: auto; }
+.c64-key--fkey .c64-key__main { font-size: calc(var(--c64-u) * 11); }
+.c64-key--fkey .c64-key__front {
+  position: static;
+  font-size: calc(var(--c64-u) * 14);
+  opacity: 1;
+}
+/* What is printed on the front of the cap. */
+.c64-key__front {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--c64-u) * 3);
+  text-align: center;
+  font-size: calc(var(--c64-u) * 6);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  opacity: 0.8;
+  pointer-events: none;
+  line-height: 1;
+}
+
+/* A cap that shows its front: smaller legends on the shorter top, and the
+   colour, FLASH or function key printed below them. */
+.c64-key--fronted .c64-key__legend { gap: 0; }
+.c64-key--fronted .c64-key__main { font-size: calc(var(--c64-u) * 16); }
+.c64-key--fronted.c64-key--shifted .c64-key__main { font-size: calc(var(--c64-u) * 12.5); }
+.c64-key--fronted .c64-key__shift { font-size: calc(var(--c64-u) * 11); }
+.c64-key--fronted.c64-key--word .c64-key__main,
+.c64-key--fronted.c64-key--word .c64-key__shift { letter-spacing: 0.04em; font-size: calc(var(--c64-u) * 8.6); line-height: 1.12; }
+.c64-key--fronted .c64-key__logo { height: calc(var(--c64-u) * 17); }
+.c64-key--fronted .c64-key__front {
+  top: 100%;
+  bottom: auto;
+  left: calc(var(--c64-u) * -4);
+  right: calc(var(--c64-u) * -4);
+  display: grid;
+  place-items: center;
+  height: calc(var(--c64-u) * 12);
+  font-size: calc(var(--c64-u) * 5.2);
+  font-weight: 600;
+  white-space: pre-line;
+}
+.c64-key--fronted.c64-key--front-line .c64-key__front { font-size: calc(var(--c64-u) * 8.5); }
+/* The two graphics characters on the front of a letter. */
+.c64-key__graphics,
+.c128-key__graphics {
+  position: absolute;
+  top: calc(100% + var(--keyboard-scene-px) * 1.6);
+  left: 50%;
+  width: calc(var(--keyboard-scene-px) * 19);
+  height: calc(var(--keyboard-scene-px) * 8.7);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.c64-key--fronted .c64-key__crsr { font-size: calc(var(--c64-u) * 6.6); letter-spacing: 0.02em; }
+.c64-key--fronted.c64-key--crsr .c64-key__legend { gap: 0; }
+.c64-key--fronted.c64-key--crsr :is(.c64-key__shift, .c64-key__main) { font-size: calc(var(--c64-u) * 9.5); line-height: 0.85; }
+.c64-key.c64-key--fronted.c64-key--front-line .c64-key__front--pi,
+.c128-key .c128-key__front.c128-key__front--pi { font-size: calc(var(--keyboard-scene-px) * 13); }
+/* The breadbins' rounded lettering, with the colour names condensed. */
+:is(.c64-keyboard--c64, .c64-keyboard--vic20) {
+  & .c64-key { font-family: var(--font-keycap); }
+  & :is(.c64-key__main, .c64-key__shift) { -webkit-text-stroke-width: calc(var(--c64-u) * 0.35); }
+  & .c64-key--word :is(.c64-key__main, .c64-key__shift) { -webkit-text-stroke-width: calc(var(--c64-u) * 0.15); }
+}
+/* The breadbins' fronts are printed as brightly as their tops. */
+:is(.c64-keyboard--c64, .c64-keyboard--vic20) .c64-key__front { opacity: 1; font-size: calc(var(--c64-u) * 5.8); letter-spacing: 0.06em; line-height: 0.95; }
+:is(.c64-keyboard--c64, .c64-keyboard--vic20) .c64-key--front-line .c64-key__front:not(.c64-key__front--pi) { font-family: var(--font-keycap-narrow); font-size: calc(var(--c64-u) * 8.6); font-weight: 400; }
+.c64-keyboard--c16 .c64-key__graphics { opacity: 0.75; }
+.c64-keyboard--plus4 .c64-key__graphics { color: #8b8c90; }
+.c64-keyboard--plus4 .petscii-front__shape-frame { display: none; }
+/* The 16's legends are thin strokes, and its function keys say what SHIFT gives
+   in italics. */
+.c64-keyboard--c16 :is(.c64-key__main, .c64-key__shift) { -webkit-text-stroke: 0; }
+.c64-keyboard--c16 .c64-key--word .c64-key__front { font-style: italic; }
+/* The Plus/4 prints at the top left of its caps, words in lower case. */
+.c64-keyboard--plus4 .c64-key__legend {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: calc(var(--c64-u) * 2) 0 0 calc(var(--c64-u) * 4);
+}
+.c64-keyboard--plus4 :is(.c64-key__main, .c64-key__shift) { font-weight: 600; -webkit-text-stroke: 0; }
+.c64-keyboard--plus4 .c64-key--word .c64-key__main { letter-spacing: 0; }
+.c64-keyboard--plus4 .c64-key--word .c64-key__legend { padding-left: calc(var(--c64-u) * 2.5); }
+.c64-keyboard--plus4 .c64-key--low .c64-key__main { font-size: calc(var(--c64-u) * 7.5); font-weight: 600; }
+.c64-keyboard--plus4 .c64-key[role] .c64-key__front { color: #75767a; opacity: 1; }
+/* Its cursor keys are arrows themselves, so they carry no legend. */
+.c64-key--shaped .c64-key__legend { display: none; }
+.c64-shaped-well svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.c64-shaped-well polygon { fill: var(--case-well); stroke: var(--case-well); stroke-width: 4; stroke-linejoin: round; }
+.c64-lamp {
+  border-radius: calc(var(--c64-u) * 0.8);
+  background: linear-gradient(180deg, #ff6a55, #d82a1a);
+  box-shadow: 0 0 calc(var(--c64-u) * 4) rgba(230,60,40,0.6), 0 0 0 calc(var(--c64-u) * 1) rgba(0,0,0,0.5);
+}

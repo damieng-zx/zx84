@@ -4,6 +4,7 @@
  * its machine's name plate.
  */
 
+import './keyboard.css';
 import { createMemo, For, Show } from 'solid-js';
 import { isPetModel, type PetModel } from '@/machines/pet/models.ts';
 import { activePet } from '@/machines/pet/ui/active.ts';

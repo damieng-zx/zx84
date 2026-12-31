@@ -14,6 +14,7 @@
  * in the FUNCT cap.
  */
 
+import './keyboard.css';
 import { For, Show } from 'solid-js';
 import { ORIC_PLATE_SIZE, OricPlate } from './OricPlate.tsx';
 import { Pane } from '@/ui/components/Pane.tsx';

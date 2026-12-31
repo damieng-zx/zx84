@@ -7,6 +7,7 @@
  * each key down in a well of its own.
  */
 
+import './keyboard.css';
 import { createSignal, For, onCleanup, onMount } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

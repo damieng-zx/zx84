@@ -239,15 +239,15 @@ export async function applyHeadlessKnobs(machine: Machine, options: InitMachineO
   // Uncapped speed is what makes a frame loop skip its audio work. Nothing
   // paces frames headless, so it has no other effect here.
   if (session.fast) machine.speedMultiplier = null;
-  for (const request of machine.prepare?.(view) ?? []) {
-    let rom: Uint8Array;
-    try {
-      rom = await fetchRomSource(request.source);
-    } catch (error) {
+  const requests = machine.prepare?.(view) ?? [];
+  const images = await Promise.allSettled(requests.map(r => fetchRomSource(r.source)));
+  for (const [i, image] of images.entries()) {
+    const request = requests[i];
+    if (image.status === 'rejected') {
       if (request.optional) continue;
-      throw new Error(`${request.failMsg}: ${(error as Error).message}`);
+      throw new Error(`${request.failMsg}: ${image.reason.message}`);
     }
-    request.apply(rom);
+    request.apply(image.value);
   }
   if (machine.kind === 'zx8x') {
     const hires = isZx81Class(machine.model)

@@ -1,0 +1,143 @@
+/* Videopac G7000 and Odyssey²: a black sheet with white keys printed on it, let
+   into the case behind a bevel. Nothing on it moves, so a key that is down turns
+   blue. The G7000's case is cream and the Odyssey²'s silver. */
+.videopac-keyboard {
+  --vp-u: var(--keyboard-scene-px);
+  --vp-case: #d8d1b8;
+  position: relative;
+}
+.videopac-keyboard--odyssey2 { --vp-case: #b9b7b5; }
+.videopac-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid color-mix(in srgb, var(--vp-case), black 38%);
+  border-radius: calc(var(--vp-u) * 6);
+  background:
+    linear-gradient(165deg, rgba(255,255,255,0.28), transparent 34%),
+    linear-gradient(180deg, var(--vp-case), color-mix(in srgb, var(--vp-case), black 9%));
+  box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+}
+.videopac-well {
+  border-radius: calc(var(--vp-u) * 12);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--vp-case), black 48%),
+    color-mix(in srgb, var(--vp-case), black 24%));
+  box-shadow: 0 0 0 calc(var(--vp-u) * 0.8) color-mix(in srgb, var(--vp-case), white 45%);
+}
+.videopac-sheet {
+  border-radius: calc(var(--vp-u) * 7);
+  background: #232527;
+}
+.videopac-lines, .videopac-bars { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* A group's name sits in a break in the line round it. */
+.videopac-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #e9ebe8;
+  font: 600 calc(var(--vp-u) * 9.6)/1 Helvetica, Arial, sans-serif;
+  letter-spacing: 0.02em;
+}
+.videopac-name > span { padding: 0 calc(var(--vp-u) * 7); background: #232527; }
+.videopac-name__red { color: #c8343a; }
+
+.videopac-key {
+  z-index: 2;
+  padding: calc(var(--vp-u) * 1.5);
+  border-radius: calc(var(--vp-u) * 4);
+  background: #edefec;
+  color: #1d1f21;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+.videopac-key--red { background: #b23038; }
+.videopac-key__face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  border-radius: calc(var(--vp-u) * 3);
+  background: #e6e8e6;
+  box-shadow: 0 0 0 calc(var(--vp-u) * 0.6) #3a3c3e;
+  transition: background 0.06s ease;
+}
+.videopac-key--red .videopac-key__face { box-shadow: none; }
+.videopac-key__face > svg { display: block; width: 100%; height: 100%; }
+.videopac-key--reset .videopac-key__face { background: #cf2b2f; color: #4a1013; }
+.videopac-key__face > .videopac-key__triangle { width: calc(var(--vp-u) * 11); height: calc(var(--vp-u) * 10); }
+.videopac-key:hover { filter: brightness(1.08); }
+.videopac-key.pressed .videopac-key__face { background: #86b9ec; }
+.videopac-key--reset.pressed .videopac-key__face { background: #8d6bb0; }
+
+/* The G7400: a silver-grey case, and white pills printed on the black sheet. */
+.videopac-keyboard--plus { --vp-case: #a9a7a0; }
+.videopac-sheet--plus {
+  border-radius: calc(var(--vp-u) * 4);
+  background: #202426;
+  box-shadow:
+    0 0 0 calc(var(--vp-u) * 1.4) color-mix(in srgb, var(--vp-case), black 45%),
+    0 calc(var(--vp-u) * 2.6) 0 color-mix(in srgb, var(--vp-case), white 40%);
+}
+.videopac-plus-catch {
+  border-radius: calc(var(--vp-u) * 3);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vp-case), white 12%), var(--vp-case));
+  box-shadow: 0 calc(var(--vp-u) * 1.4) 0 color-mix(in srgb, var(--vp-case), black 45%);
+}
+.videopac-plus-print { color: #eceeed; font-family: Helvetica, Arial, sans-serif; }
+.videopac-plus-print text { fill: currentColor; }
+.videopac-plus-key {
+  z-index: 2;
+  border-radius: calc(var(--vp-u) * 10.2);
+  background: #e9ebea;
+  color: #1d2124;
+  font-family: Helvetica, Arial, sans-serif;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: background 0.06s ease;
+}
+.videopac-plus-key svg { display: block; width: 100%; height: 100%; }
+.videopac-plus-key text { fill: currentColor; }
+.videopac-plus-key--reset { background: #e8372c; color: #5c1210; }
+.videopac-plus-key:hover { filter: brightness(1.08); }
+.videopac-plus-key.pressed { background: #86b9ec; }
+.videopac-plus-key--reset.pressed { background: #8d6bb0; }
+.videopac-plus-strip {
+  background: color-mix(in srgb, var(--vp-case), white 16%);
+  box-shadow:
+    0 calc(var(--vp-u) * -1) 0 color-mix(in srgb, var(--vp-case), white 45%),
+    0 calc(var(--vp-u) * 1) 0 color-mix(in srgb, var(--vp-case), black 25%);
+}
+.videopac-plus-power {
+  background: linear-gradient(180deg, #ef4138 0 24%, #dc2219 26% 100%);
+  box-shadow: 0 0 0 calc(var(--vp-u) * 0.8) color-mix(in srgb, var(--vp-case), black 40%);
+}
+.videopac-plus-recess {
+  padding: calc(var(--vp-u) * 5) calc(var(--vp-u) * 6) calc(var(--vp-u) * 13);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vp-case), black 22%), color-mix(in srgb, var(--vp-case), white 8%));
+  box-shadow: 0 0 0 calc(var(--vp-u) * 1) color-mix(in srgb, var(--vp-case), black 34%);
+}
+.videopac-plus-recess > .videopac-slot { height: 100%; }
+
+/* The panel behind the keyboard, with the cartridge slot in it. */
+.videopac-print svg { display: block; width: 100%; height: 100%; }
+.videopac-panel {
+  border: calc(var(--vp-u) * 2) solid #ebeae2;
+  border-radius: calc(var(--vp-u) * 6);
+  background: #2c2d2a;
+  box-shadow: 0 0 0 calc(var(--vp-u) * 3) color-mix(in srgb, var(--vp-case), black 42%);
+}
+.videopac-panel > * { position: absolute; margin: calc(var(--vp-u) * -2); }
+.videopac-panel > .videopac-bars { inset: calc(var(--vp-u) * -2); width: auto; height: auto; margin: 0; }
+.videopac-slot {
+  border-radius: calc(var(--vp-u) * 3);
+  background: linear-gradient(180deg, #050505, #121312);
+  box-shadow: 0 calc(var(--vp-u) * 0.8) 0 rgba(255,255,255,0.22);
+}
+.videopac-power {
+  border-radius: calc(var(--vp-u) * 2);
+  background: linear-gradient(180deg, #da2424, #c71618 74%, #94090c 78%, #7d0709);
+  box-shadow: 0 0 0 calc(var(--vp-u) * 1.2) #101010;
+}

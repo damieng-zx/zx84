@@ -7,6 +7,7 @@
  * machine, so those keys do nothing there.
  */
 
+import '@/machines/shared/ui/cbm-keyboard/keyboard.css';
 import { For, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneElement, SceneKey } from '@/ui/components/KeyboardScene.tsx';

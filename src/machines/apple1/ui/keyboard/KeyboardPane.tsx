@@ -3,6 +3,7 @@
  * the RESET and CLEAR SCREEN keys. It borrows the Apple ][ keyboard's skin.
  */
 
+import '@/machines/shared/ui/apple-keyboard.css';
 import { For, Index, Show } from 'solid-js';
 import { Pane } from '@/ui/components/Pane.tsx';
 import { CaseOpening, KeyboardScene, SceneKey } from '@/ui/components/KeyboardScene.tsx';

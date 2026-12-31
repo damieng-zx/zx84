@@ -1,0 +1,247 @@
+/* Apple II family. The ][/][+ has dark brown caps with white legends centred
+   on a beige case; the //e warm grey caps with legends top left and lower-case
+   word keys; the //c the //e's caps in light grey on its snow-white case. */
+.a2-keyboard {
+  --a2-u: var(--keyboard-scene-px);
+  --a2-case-top: #ddd2b4;
+  --a2-case-bottom: #c9bc9a;
+  --a2-case-edge: #8f8467;
+  --a2-cap: #443a30;
+  --a2-legend: #efe9d8;
+  position: relative;
+  color: var(--a2-legend);
+  font-family: Helvetica, Arial, sans-serif;
+}
+.a2-keyboard--apple2e {
+  --a2-case-top: #ddd5c0;
+  --a2-case-bottom: #c8bea6;
+  --a2-case-edge: #8c836d;
+  --a2-cap: #aaa396;
+  --a2-legend: #26231f;
+}
+.a2-keyboard--apple2c {
+  --a2-case-top: #f1efe8;
+  --a2-case-bottom: #dfdcd2;
+  --a2-case-edge: #a9a598;
+  --a2-cap: #e2e0d8;
+  --a2-legend: #47443e;
+}
+/* The ///'s dark caps with light ones for the keys that only modify or move,
+   and the Plus's, all of one taupe. */
+.a2-keyboard--apple3 {
+  --a2-cap: #433d34;
+  --a3-light-cap: #9a917c;
+}
+.a2-keyboard--apple3-plus {
+  --a2-case-top: #ddd3bf;
+  --a2-case-bottom: #cbbfa8;
+  --a2-case-edge: #8c836d;
+  --a2-cap: #ab9d92;
+  --a2-legend: #2b2521;
+}
+/* The scene keeps its fixed key coordinates; the case — colour, edges and
+   moulding — is painted by a full-bleed backdrop so it fills the pane rather
+   than a centred strip. Nothing may declare `container-type` between here and
+   .keyboard-scene-frame, or 50cqw stops meaning the pane's width. */
+.a2-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: var(--case-bleed);
+  border: 1px solid var(--a2-case-edge);
+  border-radius: calc(var(--a2-u) * 6);
+  background:
+    linear-gradient(160deg, rgba(255,255,255,0.22), transparent 30%),
+    linear-gradient(180deg, var(--a2-case-top) 0%, var(--a2-case-bottom) 100%);
+  box-shadow:
+    inset 0 calc(var(--a2-u) * 2) calc(var(--a2-u) * 4) rgba(255,255,255,0.45),
+    inset 0 calc(var(--a2-u) * -4) calc(var(--a2-u) * 8) rgba(70,60,40,0.18),
+    0 2px 5px rgba(0,0,0,0.5);
+}
+
+.a2-key {
+  --cap: var(--a2-cap);
+  color: var(--a2-legend);
+}
+
+.a2-key__legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--a2-u) * 1);
+  pointer-events: none;
+  line-height: 1;
+}
+.a2-key__main {
+  font-size: calc(var(--a2-u) * 13);
+  font-weight: 500;
+}
+.a2-key__shift {
+  font-size: calc(var(--a2-u) * 11);
+}
+.a2-key--shifted .a2-key__main {
+  font-size: calc(var(--a2-u) * 11);
+}
+.a2-key__aux {
+  font-size: calc(var(--a2-u) * 6);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.a2-key--word .a2-key__main {
+  font-size: calc(var(--a2-u) * 7.5);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.a2-key--clear .a2-key__main { font-size: calc(var(--a2-u) * 6.6); letter-spacing: 0.01em; }
+.a2-key--cursor .a2-key__main {
+  font-size: calc(var(--a2-u) * 16);
+}
+
+/* The ][, the ][+ and the Apple I have rounded, even strokes. */
+.a2-keyboard--apple2 .a2-key { font-family: var(--font-keycap); }
+.a2-keyboard--apple2 :is(.a2-key--word .a2-key__main, .a2-key__aux) {
+  font-weight: 400;
+  -webkit-text-stroke: calc(var(--a2-u) * 0.12) currentColor;
+}
+.a2-keyboard--apple2 .a2-key--word:not(.a2-key--clear) .a2-key__main { font-size: calc(var(--a2-u) * 7); }
+/* The Apple I's 1 is a plain bar. */
+.a2-keyboard--apple1 .a2-key { font-feature-settings: 'ss01'; }
+
+/* The Apple /// has the ][+'s lettering, and its Apples in the middle. */
+.a2-keyboard--apple3 .a2-key { font-family: var(--font-keycap); }
+.a2-keyboard--apple3 .a2-key--light { --cap: var(--a3-light-cap); }
+.a2-keyboard--apple3 .a2-key--word .a2-key__main {
+  font-size: calc(var(--a2-u) * 7);
+  font-weight: 400;
+  -webkit-text-stroke: calc(var(--a2-u) * 0.12) currentColor;
+}
+.a2-keyboard--apple3 .a2-key__logo {
+  left: calc(50% - var(--a2-u) * 6.5);
+  top: calc(50% - var(--a2-u) * 7.5);
+  width: calc(var(--a2-u) * 13);
+  height: calc(var(--a2-u) * 15);
+}
+/* Its power lamp is a pale lens let flush into the case. */
+.a3-lamp {
+  border: 1px solid rgba(90,80,55,0.5);
+  background: linear-gradient(160deg, #eef0dc, #d5d8bf);
+  box-shadow: inset 0 0 calc(var(--a2-u) * 5) rgba(255,255,235,0.8);
+}
+/* RESET is a bar behind the keyboard. */
+.a2-key--reset-bar { border-radius: calc(var(--a2-u) * 2); color: #efe9d8; }
+.a2-keyboard .a2-key--reset-bar .a2-key__legend { align-items: center; justify-content: center; padding: 0; }
+.a2-keyboard .a2-key--reset-bar .a2-key__main { font-size: calc(var(--a2-u) * 6.6); }
+
+/* The //e, //c and /// Plus print legends small in the top-left corner. */
+.a2-keyboard--apple3-plus .a2-key__legend,
+.a2-keyboard--apple2e .a2-key__legend,
+.a2-keyboard--apple2c .a2-key__legend {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: calc(var(--a2-u) * 4) calc(var(--a2-u) * 5);
+  gap: calc(var(--a2-u) * 2);
+}
+.a2-keyboard--apple3-plus .a2-key__main,
+.a2-keyboard--apple2e .a2-key__main,
+.a2-keyboard--apple2c .a2-key__main {
+  font-size: calc(var(--a2-u) * 10);
+}
+.a2-keyboard--apple3-plus .a2-key__shift,
+.a2-keyboard--apple3-plus .a2-key--shifted .a2-key__main,
+.a2-keyboard--apple2e .a2-key__shift,
+.a2-keyboard--apple2c .a2-key__shift,
+.a2-keyboard--apple2e .a2-key--shifted .a2-key__main,
+.a2-keyboard--apple2c .a2-key--shifted .a2-key__main {
+  font-size: calc(var(--a2-u) * 9);
+}
+.a2-keyboard--apple3-plus .a2-key--word .a2-key__main,
+.a2-keyboard--apple2e .a2-key--word .a2-key__main,
+.a2-keyboard--apple2c .a2-key--word .a2-key__main {
+  font-size: calc(var(--a2-u) * 8);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.a2-keyboard--apple3-plus .a2-key--cursor .a2-key__main,
+.a2-keyboard--apple2e .a2-key--cursor .a2-key__main,
+.a2-keyboard--apple2c .a2-key--cursor .a2-key__main {
+  font-size: calc(var(--a2-u) * 13);
+}
+.a2-keyboard--apple3-plus .a2-key--word .a2-key__main { font-size: calc(var(--a2-u) * 7.2); }
+.a2-keyboard--apple2e .a2-key--reset,
+.a2-keyboard--apple2c .a2-key--reset {
+  border-radius: calc(var(--a2-u) * 2);
+}
+/* The //c's leans, and its name with it. */
+.a2-keyboard--apple2c .a2-key--reset {
+  transform: skewX(-25deg);
+  box-shadow: 0 0 0 calc(var(--a2-u) * 1.4) rgba(20,18,14,0.75);
+}
+.a2-key__logo {
+  position: absolute;
+  left: calc(var(--a2-u) * 5);
+  top: calc(var(--a2-u) * 4);
+  width: calc(var(--a2-u) * 11);
+  height: calc(var(--a2-u) * 13);
+  pointer-events: none;
+}
+
+/* POWER lamps: a lit lens set where a cap would be. */
+.a2-lamp--lens {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0,0,0,0.45);
+  border-radius: calc(var(--a2-u) * 3);
+  background: radial-gradient(circle at 50% 45%, #fffef6 0%, #f6f0d8 50%, #d3c7a0 100%);
+  box-shadow:
+    inset 0 calc(var(--a2-u) * -2) calc(var(--a2-u) * 4) rgba(90,60,0,0.35),
+    0 0 calc(var(--a2-u) * 6) rgba(255,220,120,0.55);
+  color: #5a4210;
+  font-size: calc(var(--a2-u) * 6.5);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.a2-keyboard--apple2e .a2-lamp--lens {
+  border-color: #6f6a5f;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(170,240,150,0.95) 0%, rgba(96,170,82,0.9) 38%, transparent 64%),
+    linear-gradient(180deg, #8d877b, #6f6a5f);
+  box-shadow:
+    inset 0 calc(var(--a2-u) * 2) calc(var(--a2-u) * 3) rgba(0,0,0,0.35),
+    0 0 calc(var(--a2-u) * 4) rgba(120,230,100,0.25);
+}
+
+/* The //c's latching 80/40 and KEYBOARD switches and its two lamps: a leaning
+   bar each, with its name in italic beside it. */
+.a2-switch,
+.a2-led {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--a2-u) * 5);
+  color: #5f5c54;
+  font-size: calc(var(--a2-u) * 7);
+  font-style: italic;
+  line-height: 1;
+  white-space: nowrap;
+}
+.a2-switch::before,
+.a2-led::before {
+  content: '';
+  flex: none;
+  height: 100%;
+  transform: skewX(-25deg);
+}
+.a2-switch::before {
+  width: calc(var(--a2-u) * 9);
+  border-radius: calc(var(--a2-u) * 1);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--a2-cap), white 20%), color-mix(in srgb, var(--a2-cap), black 14%));
+  box-shadow: 0 0 0 calc(var(--a2-u) * 0.6) color-mix(in srgb, var(--a2-cap), black 45%), 0 calc(var(--a2-u) * 1.6) calc(var(--a2-u) * 1.6) rgba(0,0,0,0.3);
+}
+.a2-led::before { width: calc(var(--a2-u) * 5); }
+.a2-led--power::before {
+  background: #4fc84c;
+  box-shadow: 0 0 calc(var(--a2-u) * 3) rgba(95,214,90,0.6), 0 0 0 calc(var(--a2-u) * 0.5) rgba(0,0,0,0.35);
+}
+.a2-led--disk::before { background: #3a1a18; }

@@ -5,6 +5,7 @@
  * photographs.
  */
 
+import './sinclair-lettering.css';
 import { createUniqueId, Match, Switch } from 'solid-js';
 import { levelBar, StrokeText, type Alphabet } from './stroke-lettering.tsx';
 
