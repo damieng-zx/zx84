@@ -502,10 +502,10 @@ describe('Timex Computer 2048 — the display follows the mode', () => {
     const s = tc2048();
     s.memory.writeByte(0x4000, 0x80);
     s.memory.writeByte(0x5800, 0x07);
-    s.ula.renderDisplayCell(0, 0, s.memory.screenBank, 0x4000);   // a standard cell: ink white, then black paper
+    s.ula.renderDisplayCells(0, 0, 1, s.memory.screenBank, 0x4000);   // a standard cell: ink white, then black paper
     expect(pixel(s, 0, 0)).toBe(pal(s)[7]);
     out(s, 0x00FF, 0x06);                         // hi-res from here on
-    s.ula.renderDisplayCell(1, 0, s.memory.screenBank, 0x4000);
+    s.ula.renderDisplayCells(1, 0, 1, s.memory.screenBank, 0x4000);
     expect(s.ula.xScale).toBe(2);
     // The cell already drawn survives, each of its pixels now two wide.
     expect(pixel(s, 0, 0)).toBe(pal(s)[7]);
