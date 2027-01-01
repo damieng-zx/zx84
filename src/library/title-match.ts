@@ -1,9 +1,12 @@
 /** What the browsers of the 8bitdb libraries ask of a title and its files. */
 
 import type { LibraryQuery } from './catalog.ts';
+import type { LibraryShot } from './library-source.ts';
 import { nameMatches } from './name-match.ts';
 
 export interface SearchableTitle {
+  /** Its id in 8bitdb, which its pictures are named after. */
+  id: string;
   title: string;
   aliases?: string[];
   year?: number;
@@ -11,6 +14,8 @@ export interface SearchableTitle {
   developer?: string;
   /** An 8bitdb genre: "Arcade Game: Platform", "Utility", … */
   genre: string;
+  /** The pictures there are of it. */
+  shots?: LibraryShot[];
 }
 
 /** An empty set of genres lets everything through. */
@@ -23,6 +28,12 @@ export function matchesTitle(title: SearchableTitle, query: LibraryQuery, genres
   if (query.yearMin !== null && (title.year === undefined || title.year < query.yearMin)) return false;
   if (query.yearMax !== null && (title.year === undefined || title.year > query.yearMax)) return false;
   return genres.size === 0 || genres.has(title.genre);
+}
+
+/** Which of a title's versions to play: the one made for the current model, which
+ *  its file lists first, else one that runs on it. */
+export function versionForModel<F extends { readonly models: readonly string[] }>(files: readonly F[], current: string): F | undefined {
+  return files.find(file => file.models[0] === current) ?? files.find(file => file.models.includes(current)) ?? files[0];
 }
 
 /** The model to run a file on: the current one when it will do, else the first

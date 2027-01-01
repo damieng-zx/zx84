@@ -15,7 +15,7 @@ import { unzip } from '../src/media/zip.ts';
 import type { LibrarySources } from '../src/library/library-source.ts';
 import { PCW_FORMAT, PCW_IMAGE_EXTENSIONS, pcwSystemDisc, type PcwLibrary } from '../src/library/pcw-library.ts';
 import { buildTitleLibrary } from '../src/library/title-library.ts';
-import { checkLinks, download, eachOf, internetArchive, readCatalogue, writeLibrary } from './library-tools.ts';
+import { checkLinks, download, eachOf, internetArchive, readCatalogue, withShots, writeLibrary } from './library-tools.ts';
 
 const SOURCES: LibrarySources = {
   gotek: {
@@ -45,7 +45,7 @@ async function main(): Promise<void> {
   const { titles, skipped } = buildTitleLibrary(PCW_FORMAT, records, SOURCES, images);
   const files = titles.flatMap(title => title.files);
   // The files are in two items there, which this search finds.
-  const library = { provider: internetArchive('search?query=amstrad+pcw'), sources: SOURCES, titles } satisfies PcwLibrary;
+  const library = { provider: internetArchive('search?query=amstrad+pcw'), sources: SOURCES, titles: withShots('pcw', titles) } satisfies PcwLibrary;
   writeLibrary('pcw', library, files);
   console.log(`PCW: ${records.length} titles in the catalogue → ${titles.length} with a verified disc, ${files.length} files`);
   for (const s of skipped) console.log(`  left out ${s.id}: ${s.reason}`);

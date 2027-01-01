@@ -98,6 +98,10 @@ export class Z80 {
    *  timing without opting in. */
   accurateTiming = true;
 
+  /** True only if the board can rule out waits for the entire group of
+   *  internal cycles at this address, regardless of the current T-state. */
+  canSkipContention?: (addr: number) => boolean;
+
   /** Internal bus contention (no MREQ). Overridden by io-ports for Spectrum models.
    *  Swapped between `_contendAccurate` and a no-op when turbo toggles, so the
    *  hundreds of bare `this.contend(addr); this.tStates += 1` sites in exec-*

@@ -53,9 +53,32 @@ function parseRaw(data: Uint8Array): DskImage | null {
   return { format: 'standard', numTracks: TRACKS, numSides: 1, tracks, diskFormat: 'Osborne 1', protection: '' };
 }
 
+/**
+ * Put a track's sectors back in the order they pass the head, 1 upwards. CP/M
+ * reads them off as the disk turns and only knows a disk by that order, but
+ * ImageDisk lists a sector that it missed at first after all the others.
+ */
+function putInOrder(track: DskTrack | null | undefined): void {
+  if (!track) return;
+  const { sectors } = track;
+  const layout = RAW_LAYOUTS.find(l => l.encoding === track.encoding && l.sectors === sectors.length);
+  const ordered = [...sectors].sort((a, b) => a.r - b.r);
+  if (!layout || ordered.some((s, i) => s.r !== i + 1 || s.n !== layout.n)) return;
+  sectors.splice(0, sectors.length, ...ordered);
+  ordered.forEach((s, i) => track.sectorMap.set(s.r, i));
+}
+
 /** Read a disk image; throws with the reason when it is not one. */
 export function parseOsborneDisk(data: Uint8Array): DskImage {
-  if (sniffDiskContainer(data) !== null) return parseFloppyImage(data);
+  const container = sniffDiskContainer(data);
+  if (container !== null) {
+    const image = parseFloppyImage(data);
+    if (container === 'imd') for (const sides of image.tracks) sides.forEach(putInOrder);
+    // The detector knows the Spectrum's and the CPC's protections, and takes the
+    // five 1K sectors of double density for one of them.
+    image.protection = 'None';
+    return image;
+  }
   const raw = parseRaw(data);
   if (!raw) throw new Error('not an Osborne disk image (a bare image is 102,400 or 204,800 bytes)');
   return raw;
@@ -98,12 +121,14 @@ export class OsborneDiskService implements DiskService {
 
   insert(id: string, media: DriveMedia, name: string): void {
     const unit = OsborneDiskService.unitOf(id);
+    if (unit === 0 && name) this.m.cancelStart();
     this.m.fdc.insertDisk(media as DskImage, unit);
     this.names.set(unit, name);
   }
 
   eject(id: string): void {
     const unit = OsborneDiskService.unitOf(id);
+    if (unit === 0) this.m.cancelStart();
     this.m.fdc.ejectDisk(unit);
     this.names.delete(unit);
   }

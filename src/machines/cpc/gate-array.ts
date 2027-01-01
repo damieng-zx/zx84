@@ -189,10 +189,14 @@ export class GateArray {
    *  No-op on the plain gate array. */
   protected onPenColourChanged(_pen: number, _hwColour: number): void {}
 
+  /** Off for frames nobody will see (turbo): the picture is left as it was.
+   *  Only pixels depend on it, so everything a program can notice still runs. */
+  drawing = true;
+
   /** Fill the whole frame buffer with the current border colour (top/bottom
    *  border and any rows a short frame never reaches). */
   beginFrame(px: Uint32Array): void {
-    px.fill(this.borderColor());
+    if (this.drawing) px.fill(this.borderColor());
   }
 
   /**
@@ -201,7 +205,7 @@ export class GateArray {
    */
   renderScanline(px: Uint32Array, bufferY: number, line: CrtcLine,
                  readVideo: (addr: number) => number): void {
-    if (bufferY < 0 || bufferY >= CPC_SCREEN_HEIGHT) return;
+    if (!this.drawing || bufferY < 0 || bufferY >= CPC_SCREEN_HEIGHT) return;
     const rowStart = bufferY * CPC_SCREEN_WIDTH;
     px.fill(this.borderColor(), rowStart, rowStart + CPC_SCREEN_WIDTH);
     if (!line.vDisplay) return;

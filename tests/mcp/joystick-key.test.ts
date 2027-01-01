@@ -12,6 +12,7 @@
 import { describe, it, expect } from 'vitest';
 import { C64Machine } from '@/machines/c64/c64-machine.ts';
 import { Spectrum } from '@/machines/spectrum/spectrum.ts';
+import { VideopacMachine } from '@/machines/videopac/videopac-machine.ts';
 import { holdKey, joystickMode } from '../../mcp/tools/io.ts';
 import { state } from '../../mcp/state.ts';
 import type { JoystickInput } from '../../src/machines/machine.ts';
@@ -97,5 +98,11 @@ describe('MCP key tool: joystick names', () => {
     expect(joystickMode(zx.descriptor.ui, 0)).toBe('kempston');
     c64.destroy();
     zx.destroy();
+  });
+
+  it('gives both players the automatic interface where there is one', () => {
+    const videopac = new VideopacMachine('g7000', null);
+    expect([0, 1].map(player => joystickMode(videopac.descriptor.ui, player))).toEqual(['videopac-auto', 'videopac-auto']);
+    videopac.destroy();
   });
 });

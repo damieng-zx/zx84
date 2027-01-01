@@ -1,0 +1,3729 @@
+{
+ "colecovision-2010": {
+  "title": "2010: The Graphic Action Game",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2205
+  }
+ },
+ "colecovision-adamcon-17": {
+  "title": "Adamcon 17",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 840
+  }
+ },
+ "colecovision-adventurium-3": {
+  "title": "Adventurium 3",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "note": "One screen, nothing to play"
+ },
+ "colecovision-air-battle": {
+  "title": "Air Battle",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 315
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1620
+  }
+ },
+ "colecovision-alcazar": {
+  "title": "Alcazar: The Forgotten Fortress",
+  "loading": {
+   "steps": "wait:600 key:star wait:300 shot joy:right:60 shot joy:up:60 shot joy:fire:10 joy:left:60 shot joy:down:90 shot wait:100",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:600 key:star wait:300 shot joy:right:60 shot joy:up:60 shot joy:fire:10 joy:left:60 shot joy:down:90 shot wait:100",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1042
+  }
+ },
+ "colecovision-alphabet-zoo": {
+  "title": "Alphabet Zoo",
+  "loading": {
+   "steps": "wait:2600 joy:fire:12 wait:200 shot joy:fire:12 wait:300 shot joy:fire:12 wait:300 shot joy:right:60 shot joy:up:60 shot joy:left:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1140
+  },
+  "running": {
+   "steps": "wait:2600 joy:fire:12 wait:200 shot joy:fire:12 wait:300 shot joy:fire:12 wait:300 shot joy:right:60 shot joy:up:60 shot joy:left:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 3640
+  }
+ },
+ "colecovision-amazing-bumpman": {
+  "title": "Amazing Bumpman",
+  "loading": {
+   "steps": "wait:900 key:1 wait:150 key:1 wait:150 key:2 wait:200 key:2 wait:400 shot joy:right:60 shot joy:up:60 shot joy:fire:12 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:150 key:1 wait:150 key:2 wait:200 key:2 wait:400 shot joy:right:60 shot joy:up:60 shot joy:fire:12 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1920
+  }
+ },
+ "colecovision-amazing-snake": {
+  "title": "Amazing Snake",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 390
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1605
+  }
+ },
+ "colecovision-antarctic-adventure": {
+  "title": "Antarctic Adventure",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 390
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1650
+  }
+ },
+ "colecovision-aquattack": {
+  "title": "Aquattack",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:10 wait:30 shot joy:right:40 shot joy:fire:10 joy:up:30 shot joy:down:30 shot joy:right+fire:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:10 wait:30 shot joy:right:40 shot joy:fire:10 joy:up:30 shot joy:down:30 shot joy:right+fire:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1372
+  }
+ },
+ "colecovision-artillery-duel": {
+  "title": "Artillery Duel",
+  "loading": {
+   "steps": "wait:1400 key:1 wait:300 key:1 wait:600 shot joy:up:30 joy:fire:12 wait:30 shot wait:40 shot wait:400 joy:fire:12 wait:50 shot wait:200 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 840
+  },
+  "note": "Play needs the second controller's keypad"
+ },
+ "colecovision-bankruptcy-builder": {
+  "title": "Bankruptcy Builder",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1725
+  }
+ },
+ "colecovision-bcs-quest-for-tires": {
+  "title": "BC's Quest for Tires",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2265
+  }
+ },
+ "colecovision-bcs-quest-for-tires-2": {
+  "title": "BC's Quest for Tires II: Grog's Revenge",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1365
+  }
+ },
+ "colecovision-beamrider": {
+  "title": "Beamrider",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  }
+ },
+ "colecovision-bejeweled": {
+  "title": "Bejeweled",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 270
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:2400 hold:1:30 wait:500 shot joy:fire:20 wait:200 shot joy:right:20 joy:fire:20 wait:300 shot hold:3:30 wait:500 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 4960
+  }
+ },
+ "colecovision-berenstain-bears": {
+  "title": "The Berenstain Bears",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 990
+  }
+ },
+ "colecovision-beyond-terra": {
+  "title": "Beyond Terra",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 750
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  }
+ },
+ "colecovision-black-onyx": {
+  "title": "The Black Onyx",
+  "loading": {
+   "steps": "wait:700 joy:fire:30 wait:200 joy:fire2:30 wait:300 shot joy:fire:20 wait:150 joy:right:20 joy:fire:20 wait:150 joy:fire2:20 wait:200 joy:fire:20 wait:100 joy:fire:20 wait:100 joy:fire2:30 wait:200 shot key:hash wait:200 shot joy:fire:20 wait:200 shot joy:fire2:30 wait:200 shot joy:up:40 wait:200 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:600 joy:fire:12 wait:200 joy:fire2:12 wait:200 joy:fire2:12 wait:200 joy:fire:12 wait:200 joy:fire2:12 wait:200 joy:fire:12 wait:200 joy:fire2:12 wait:400 joy:down:8 wait:40 shot joy:fire2:12 wait:400 shot joy:fire2:12 wait:400 shot joy:fire:12 wait:600 shot joy:up:30 wait:100 shot joy:up:30 wait:100 shot joy:left:30 wait:100 shot joy:up:30 wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 3946
+  }
+ },
+ "colecovision-blockade-runner": {
+  "title": "Blockade Runner",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1725
+  }
+ },
+ "colecovision-boulder-dash": {
+  "title": "Boulder Dash",
+  "loading": {
+   "steps": "wait:600 hold:hash:60 wait:300 shot hold:1:60 wait:300 shot joy:fire:20 wait:300 shot joy:right:60 shot joy:down:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 966
+  },
+  "running": {
+   "steps": "wait:600 hold:hash:60 wait:300 shot hold:1:60 wait:300 shot joy:fire:20 wait:300 shot joy:right:60 shot joy:down:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1110
+  }
+ },
+ "colecovision-brain-strainers": {
+  "title": "Brain Strainers",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1335
+  }
+ },
+ "colecovision-breakout": {
+  "title": "Breakout",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:fire:12 wait:200 key:1 wait:200 joy:fire:12 wait:100 shot joy:right:40 shot joy:fire:12 joy:left:60 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:fire:12 wait:200 key:1 wait:200 joy:fire:12 wait:100 shot joy:right:40 shot joy:fire:12 joy:left:60 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1662
+  }
+ },
+ "colecovision-breakout-paddle": {
+  "title": "Breakout, Paddle Version",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 key:1 wait:200 joy:fire:12 wait:100 shot joy:right:40 shot joy:fire:12 joy:left:60 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 key:1 wait:200 joy:fire:12 wait:100 shot joy:right:40 shot joy:fire:12 joy:left:60 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1490
+  }
+ },
+ "colecovision-buck-rogers": {
+  "title": "Buck Rogers: Planet of Zoom",
+  "loading": {
+   "steps": "wait:1500 key:1 wait:600 shot joy:right:60 shot joy:fire:10 wait:100 shot joy:up:40 shot joy:left+fire:60 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:1500 key:1 wait:600 shot joy:right:60 shot joy:fire:10 wait:100 shot joy:up:40 shot joy:left+fire:60 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2400
+  }
+ },
+ "colecovision-bump-n-jump": {
+  "title": "Bump 'n' Jump",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1350
+  }
+ },
+ "colecovision-bunny": {
+  "title": "Easter Bunny",
+  "running": {
+   "steps": "wait:100 key:1 wait:100 joy:right:30 shot joy:fire:10 joy:left:40 shot joy:right:60 shot wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 306
+  },
+  "note": "No title screen"
+ },
+ "colecovision-burgertime": {
+  "title": "BurgerTime",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2205
+  }
+ },
+ "colecovision-cabbage-patch-kids": {
+  "title": "Cabbage Patch Kids: Adventures in the Park",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1725
+  }
+ },
+ "colecovision-cabbage-patch-kids-picture-show": {
+  "title": "Cabbage Patch Kids Picture Show",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2190
+  }
+ },
+ "colecovision-campaign-84": {
+  "title": "Campaign '84",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 915
+  }
+ },
+ "colecovision-canadian-mini-games-1": {
+  "title": "Canadian Mini Games 1",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 180
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2160
+  }
+ },
+ "colecovision-carnival": {
+  "title": "Carnival",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1620
+  }
+ },
+ "colecovision-centipede": {
+  "title": "Centipede",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  }
+ },
+ "colecovision-choplifter": {
+  "title": "Choplifter",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1725
+  }
+ },
+ "colecovision-christmas": {
+  "title": "Christmas Demo",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-chuck-norris-superkicks": {
+  "title": "Chuck Norris Superkicks",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1605
+  },
+  "note": "No title screen with the name"
+ },
+ "colecovision-colored-gravity": {
+  "title": "Colored Gravity",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 240
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2220
+  }
+ },
+ "colecovision-congo-bongo": {
+  "title": "Congo Bongo",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1830
+  }
+ },
+ "colecovision-cosmic-avenger": {
+  "title": "Cosmic Avenger",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1725
+  }
+ },
+ "colecovision-cosmic-crisis": {
+  "title": "Cosmic Crisis",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 840
+  }
+ },
+ "colecovision-cosmo-challenge": {
+  "title": "Cosmo Challenge",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900  wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot joy:right:90 shot joy:fire:40 wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 3708
+  }
+ },
+ "colecovision-cosmo-fighter-2": {
+  "title": "Cosmo Fighter 2",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 210
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1875
+  }
+ },
+ "colecovision-cosmo-fighter-3": {
+  "title": "Cosmo Fighter 3",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1785
+  }
+ },
+ "colecovision-cosmo-trainer": {
+  "title": "Cosmo Trainer",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2100
+  }
+ },
+ "colecovision-cvdrum": {
+  "title": "CVDrum",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1650
+  }
+ },
+ "colecovision-cye": {
+  "title": "Cye",
+  "running": {
+   "steps": "wait:900 joy:up:16 joy:fire:12 wait:200 shot joy:up:8 joy:fire:12 wait:200 shot joy:right:20 joy:fire:12 wait:100 shot joy:down:20 joy:fire:12 wait:200 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1504
+  },
+  "note": "No title screen with the name"
+ },
+ "colecovision-dacman": {
+  "title": "DacMan",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 360
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1770
+  }
+ },
+ "colecovision-dam-busters": {
+  "title": "The Dam Busters",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1140
+  }
+ },
+ "colecovision-dance-fantasy": {
+  "title": "Dance Fantasy",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 915
+  }
+ },
+ "colecovision-death-race": {
+  "title": "Death Race",
+  "loading": {
+   "steps": "wait:100 shot wait:200 shot wait:250 shot wait:350 shot key:1 wait:200 joy:fire:12 joy:up:60 shot joy:right:40 shot wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 100
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-decathlon": {
+  "title": "Decathlon",
+  "loading": {
+   "steps": "wait:1600 key:1 wait:300 shot key:star wait:300 shot key:1 wait:300 shot joy:fire:12 wait:100 joy:left:8 joy:right:8 joy:left:8 joy:right:8 joy:left:8 joy:right:8 joy:left:8 joy:right:8 shot joy:left:8 joy:right:8 joy:left:8 joy:right:8 shot wait:100",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1590
+  },
+  "running": {
+   "steps": "wait:1600 key:1 wait:300 shot key:star wait:300 shot key:1 wait:300 shot joy:fire:12 wait:100 joy:left:8 joy:right:8 joy:left:8 joy:right:8 joy:left:8 joy:right:8 joy:left:8 joy:right:8 shot joy:left:8 joy:right:8 joy:left:8 joy:right:8 shot wait:100",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2542
+  }
+ },
+ "colecovision-defender": {
+  "title": "Defender",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2310
+  }
+ },
+ "colecovision-demon-2": {
+  "title": "Demon 2",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-destructor": {
+  "title": "Destructor",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1635
+  }
+ },
+ "colecovision-diamond-dash": {
+  "title": "Diamond Dash",
+  "running": {
+   "steps": "wait:100 shot wait:200 shot wait:250 shot wait:350 shot wait:200 shot joy:right:30 joy:fire:12 wait:100 shot joy:down:30 joy:fire:12 wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1400
+  },
+  "note": "No title screen with the name"
+ },
+ "colecovision-dig-dug": {
+  "title": "Dig Dug",
+  "loading": {
+   "steps": "wait:1300 key:1 wait:400 shot joy:down:60 shot joy:right:60 shot joy:fire:30 shot joy:left:40 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:1300 key:1 wait:400 shot joy:down:60 shot joy:right:60 shot joy:fire:30 shot joy:left:40 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1778
+  }
+ },
+ "colecovision-donkey-kong": {
+  "title": "Donkey Kong",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2280
+  }
+ },
+ "colecovision-donkey-kong-junior": {
+  "title": "Donkey Kong Junior",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1680
+  }
+ },
+ "colecovision-double-breakout": {
+  "title": "Double Breakout",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 key:1 wait:300 joy:fire:12 wait:200 key:1 wait:200 joy:fire:12 wait:100 shot joy:right:60 shot joy:fire:12 wait:100 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 180
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 key:1 wait:300 joy:fire:12 wait:200 key:1 wait:200 joy:fire:12 wait:100 shot joy:right:60 shot joy:fire:12 wait:100 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1976
+  }
+ },
+ "colecovision-dr-seuss-mix-up-puzzler": {
+  "title": "Dr. Seuss's Fix-Up the Mix-Up Puzzler",
+  "loading": {
+   "steps": "wait:900 key:1 wait:400 key:star wait:600 shot joy:right:30 joy:fire:12 wait:100 shot joy:down:30 joy:fire:12 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:400 key:star wait:600 shot joy:right:30 joy:fire:12 wait:100 shot joy:down:30 joy:fire:12 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1928
+  }
+ },
+ "colecovision-dragonfire": {
+  "title": "Dragonfire",
+  "loading": {
+   "steps": "wait:900 key:1 wait:300 key:1 wait:600 shot joy:left:200 shot key:2 wait:600 shot joy:left:150 shot key:star wait:600 shot joy:left:150 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:300 key:1 wait:600 shot joy:left:200 shot key:2 wait:600 shot joy:left:150 shot key:star wait:600 shot joy:left:150 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 3414
+  }
+ },
+ "colecovision-dragons-lair": {
+  "title": "Dragon's Lair",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1485
+  },
+  "note": "No title screen with the name"
+ },
+ "colecovision-dukes-of-hazzard": {
+  "title": "The Dukes of Hazzard",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1740
+  }
+ },
+ "colecovision-escape-from-the-mindmaster": {
+  "title": "Escape from the MindMaster",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1710
+  }
+ },
+ "colecovision-evolution": {
+  "title": "Evolution",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1680
+  }
+ },
+ "colecovision-explosion": {
+  "title": "Explosion",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2160
+  }
+ },
+ "colecovision-facemaker": {
+  "title": "Facemaker",
+  "loading": {
+   "steps": "wait:1200 key:1 wait:200 key:star wait:100 shot joy:down:20 wait:30 key:star wait:60 shot joy:right:20 key:star wait:100 shot joy:down:20 key:star wait:100 joy:down:20 key:star wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 375
+  },
+  "running": {
+   "steps": "wait:1200 key:1 wait:200 key:star wait:100 shot joy:down:20 wait:30 key:star wait:60 shot joy:right:20 key:star wait:100 shot joy:down:20 key:star wait:100 joy:down:20 key:star wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1528
+  }
+ },
+ "colecovision-fall-guy": {
+  "title": "The Fall Guy",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 210
+  }
+ },
+ "colecovision-fathom": {
+  "title": "Fathom",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 810
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1815
+  }
+ },
+ "colecovision-final-test-cartridge": {
+  "title": "Final Test Cartridge",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 330
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1170
+  }
+ },
+ "colecovision-flipper-slipper": {
+  "title": "Flipper Slipper",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2160
+  }
+ },
+ "colecovision-fortune-builder": {
+  "title": "Fortune Builder",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2220
+  }
+ },
+ "colecovision-fraction-fever": {
+  "title": "Fraction Fever",
+  "loading": {
+   "steps": "wait:900 key:star wait:200 key:1 wait:300 shot joy:right:60 shot joy:fire:12 wait:100 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 135
+  },
+  "running": {
+   "steps": "wait:900 key:star wait:200 key:1 wait:300 shot joy:right:60 shot joy:fire:12 wait:100 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1428
+  }
+ },
+ "colecovision-frantic": {
+  "title": "Frantic",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 750
+  }
+ },
+ "colecovision-frantic-freddy": {
+  "title": "Frantic Freddy",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1755
+  }
+ },
+ "colecovision-frenzy": {
+  "title": "Frenzy",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2010
+  }
+ },
+ "colecovision-frog-feast": {
+  "title": "Frog Feast",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1770
+  }
+ },
+ "colecovision-frog-magi": {
+  "title": "Frog Magi",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:fire:12 wait:200 key:4 wait:30 shot key:1 wait:60 shot wait:200 key:1 wait:40 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:fire:12 wait:200 key:4 wait:30 shot key:1 wait:60 shot wait:200 key:1 wait:40 shot wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1704
+  }
+ },
+ "colecovision-frogger": {
+  "title": "Frogger",
+  "running": {
+   "steps": "wait:1500 key:3 wait:400 shot joy:up:12 wait:40 shot joy:up:12 wait:40 shot key:star wait:300 shot joy:up:12 wait:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2386
+  },
+  "note": "No title screen"
+ },
+ "colecovision-frogger-2": {
+  "title": "Frogger II: ThreeeDeep!",
+  "loading": {
+   "steps": "wait:60 shot wait:100 shot wait:200 shot wait:600 key:1 wait:400 shot joy:up:8 wait:20 shot joy:up:8 wait:20 joy:right:20 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:60 shot wait:100 shot wait:200 shot wait:600 key:1 wait:400 shot joy:up:8 wait:20 shot joy:up:8 wait:20 joy:right:20 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1462
+  }
+ },
+ "colecovision-front-line": {
+  "title": "Front Line",
+  "loading": {
+   "steps": "wait:900 key:1 wait:300 key:1 wait:500 joy:up+fire:60 shot joy:up:90 shot joy:up+fire:60 shot joy:right+fire:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:300 key:1 wait:500 joy:up+fire:60 shot joy:up:90 shot joy:up+fire:60 shot joy:right+fire:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1950
+  }
+ },
+ "colecovision-galaxian": {
+  "title": "Galaxian",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 180
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  }
+ },
+ "colecovision-game-pack-1": {
+  "title": "Game Pack 1 Demo",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1425
+  }
+ },
+ "colecovision-game-pack-2": {
+  "title": "Game Pack 2 Demo",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1170
+  }
+ },
+ "colecovision-game-pack-vic-20": {
+  "title": "Game Pack: VIC-20 Games Demo",
+  "loading": {
+   "steps": "wait:400 joy:fire:12 wait:100 key:3 wait:200 shot joy:fire:12 wait:100 shot joy:fire:12 joy:right:40 shot joy:fire:12 wait:40 shot joy:left:40 joy:fire:12 wait:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:400 joy:fire:12 wait:100 key:3 wait:200 shot joy:fire:12 wait:100 shot joy:fire:12 joy:right:40 shot joy:fire:12 wait:40 shot joy:left:40 joy:fire:12 wait:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 906
+  }
+ },
+ "colecovision-gateway-to-apshai": {
+  "title": "Gateway to Apshai",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1905
+  }
+ },
+ "colecovision-get-booty": {
+  "title": "Get Booty!",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1725
+  }
+ },
+ "colecovision-ghost-trap": {
+  "title": "Ghost Trap",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1365
+  }
+ },
+ "colecovision-goldorak": {
+  "title": "Goldorak Picture",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "note": "Only one picture"
+ },
+ "colecovision-gorf": {
+  "title": "Gorf",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1950
+  }
+ },
+ "colecovision-gust-buster": {
+  "title": "Gust Buster",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1410
+  }
+ },
+ "colecovision-gyruss": {
+  "title": "Gyruss",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2355
+  }
+ },
+ "colecovision-happy-halloween": {
+  "title": "Happy Halloween",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1800
+  }
+ },
+ "colecovision-hero": {
+  "title": "H.E.R.O.",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 165
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 joy:right:40 shot joy:left:90 shot joy:down:60 shot wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1388
+  }
+ },
+ "colecovision-hustle": {
+  "title": "Hustle",
+  "running": {
+   "steps": "wait:500 joy:fire:12 wait:100 shot joy:right:40 shot joy:up:40 shot key:1 wait:100 shot joy:fire:12 joy:right:40 shot joy:down:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 818
+  },
+  "note": "No title screen"
+ },
+ "colecovision-illusions": {
+  "title": "Illusions",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1080
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1350
+  }
+ },
+ "colecovision-insane-pickin-sticks-8": {
+  "title": "Insane Pickin' Sticks VIII",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1740
+  },
+  "note": "No title screen"
+ },
+ "colecovision-its-only-rock-n-roll": {
+  "title": "It's Only Rock 'n' Roll",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:fire:12 wait:40 joy:right:10 joy:fire:12 wait:40 joy:fire2:12 wait:200 shot key:hash wait:200 shot key:star wait:200 shot joy:fire:12 wait:300 shot key:1 wait:300",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:fire:12 wait:40 joy:right:10 joy:fire:12 wait:40 joy:fire2:12 wait:200 shot key:hash wait:200 shot key:star wait:200 shot joy:fire:12 wait:300 shot key:1 wait:300",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2235
+  }
+ },
+ "colecovision-jack-b-quick": {
+  "title": "Jack B. Quick",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2040
+  }
+ },
+ "colecovision-james-bond-007": {
+  "title": "James Bond 007",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2265
+  }
+ },
+ "colecovision-jbulman-junior": {
+  "title": "JBulman Junior",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1425
+  }
+ },
+ "colecovision-jeepers-creepers": {
+  "title": "Jeepers Creepers",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 key:1 wait:300 shot joy:right:40 shot joy:fire:12 joy:up:40 shot wait:150 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 key:1 wait:300 shot joy:right:40 shot joy:fire:12 joy:up:40 shot wait:150 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1534
+  }
+ },
+ "colecovision-jetboat": {
+  "title": "JetBoat!",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2235
+  },
+  "note": "No title screen with the name"
+ },
+ "colecovision-jetpack": {
+  "title": "Jetp4k",
+  "running": {
+   "steps": "wait:300 shot joy:fire:12 wait:100 shot joy:fire:60 shot joy:right+fire:40 shot key:1 wait:100 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 524
+  },
+  "note": "No title screen"
+ },
+ "colecovision-joust": {
+  "title": "Joust",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2250
+  },
+  "note": "No title screen with the name"
+ },
+ "colecovision-juke-box": {
+  "title": "Juke Box",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1755
+  }
+ },
+ "colecovision-jump-or-die": {
+  "title": "Jump or Die",
+  "running": {
+   "steps": "wait:200 shot key:1 wait:100 joy:fire:12 wait:60 shot joy:right:60 shot joy:right+fire:40 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 498
+  },
+  "note": "No title screen"
+ },
+ "colecovision-jumpman-junior": {
+  "title": "Jumpman Junior",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1425
+  }
+ },
+ "colecovision-jungle-hunt": {
+  "title": "Jungle Hunt",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1395
+  }
+ },
+ "colecovision-ken-uston-blackjack-poker": {
+  "title": "Ken Uston Blackjack/Poker",
+  "loading": {
+   "steps": "wait:900 key:1 wait:150 key:1 wait:150 key:5 key:0 key:0 wait:50 key:star wait:300 shot key:1 wait:100 key:0 wait:50 key:star wait:300 shot joy:fire:12 wait:300 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:150 key:1 wait:150 key:5 key:0 key:0 wait:50 key:star wait:300 shot key:1 wait:100 key:0 wait:50 key:star wait:300 shot joy:fire:12 wait:300 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2442
+  }
+ },
+ "colecovision-kevtris": {
+  "title": "Kevtris",
+  "loading": {
+   "steps": "wait:400 shot wait:200 shot wait:200 shot wait:200 shot joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:200 shot joy:fire:12 wait:200 shot joy:down:90 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 800
+  },
+  "running": {
+   "steps": "wait:400 shot wait:200 shot wait:200 shot wait:200 shot joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:200 shot joy:fire:12 wait:200 shot joy:down:90 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2222
+  }
+ },
+ "colecovision-keystone-kapers": {
+  "title": "Keystone Kapers",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1530
+  }
+ },
+ "colecovision-kick-gas": {
+  "title": "Kick Gas!",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1785
+  }
+ },
+ "colecovision-kill-barney-in-tokyo": {
+  "title": "Kill Barney in Tokyo",
+  "running": {
+   "steps": "wait:20 shot wait:30 shot wait:30 shot wait:300 joy:right+fire:30 shot joy:up+fire:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 448
+  },
+  "note": "No title screen"
+ },
+ "colecovision-killer-instinct": {
+  "title": "Killer Instinct",
+  "running": {
+   "steps": "wait:20 shot wait:30 shot wait:30 shot wait:300 joy:right+fire:30 shot joy:up+fire:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 448
+  },
+  "note": "No title screen"
+ },
+ "colecovision-kobashi": {
+  "title": "Kobashi",
+  "loading": {
+   "steps": "wait:700 joy:fire:12 wait:100 shot joy:right+fire:40 shot joy:up+fire:30 shot joy:down+fire:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 630
+  },
+  "running": {
+   "steps": "wait:700 joy:fire:12 wait:100 shot joy:right+fire:40 shot joy:up+fire:30 shot joy:down+fire:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 860
+  }
+ },
+ "colecovision-lady-bug": {
+  "title": "Lady Bug",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1620
+  }
+ },
+ "colecovision-le-chateau-du-dragon": {
+  "title": "Le Château du Dragon",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900  wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot hold:2:30 wait:300 shot joy:right:90 shot wait:300 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 5112
+  }
+ },
+ "colecovision-learning-with-leeper": {
+  "title": "Learning with Leeper",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 750
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1440
+  }
+ },
+ "colecovision-linking-logic": {
+  "title": "Linking Logic",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 90
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1665
+  }
+ },
+ "colecovision-logic-levels": {
+  "title": "Logic Levels",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 825
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 945
+  }
+ },
+ "colecovision-looping": {
+  "title": "Looping",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1275
+  }
+ },
+ "colecovision-mash": {
+  "title": "M*A*S*H",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2145
+  }
+ },
+ "colecovision-matrix": {
+  "title": "Matrix Demo",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 345
+  }
+ },
+ "colecovision-maze-maniac": {
+  "title": "Maze Maniac",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1785
+  }
+ },
+ "colecovision-mazezam": {
+  "title": "MazezaM",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1350
+  }
+ },
+ "colecovision-memory-manor": {
+  "title": "Memory Manor",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2295
+  }
+ },
+ "colecovision-meteoric-shower": {
+  "title": "Meteoric Shower",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1155
+  }
+ },
+ "colecovision-miner-2049er": {
+  "title": "Miner 2049er",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 90
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1725
+  }
+ },
+ "colecovision-mist-maid": {
+  "title": "Maid of the Mist",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2415
+  }
+ },
+ "colecovision-monkey-academy": {
+  "title": "Monkey Academy",
+  "loading": {
+   "steps": "wait:900 key:1 wait:300 key:1 wait:400 key:1 wait:400 shot joy:right:60 shot joy:up:40 shot joy:left:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 915
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:300 key:1 wait:400 key:1 wait:400 shot joy:right:60 shot joy:up:40 shot joy:left:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2150
+  }
+ },
+ "colecovision-montezumas-revenge": {
+  "title": "Montezuma's Revenge",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1605
+  }
+ },
+ "colecovision-moon-patrol": {
+  "title": "Moon Patrol",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2415
+  }
+ },
+ "colecovision-moonsweeper": {
+  "title": "Moonsweeper",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  }
+ },
+ "colecovision-motocross-racer": {
+  "title": "Motocross Racer",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1830
+  }
+ },
+ "colecovision-mountain-king": {
+  "title": "Mountain King",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2250
+  }
+ },
+ "colecovision-mouse-trap": {
+  "title": "Mouse Trap",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1650
+  }
+ },
+ "colecovision-mr-chin": {
+  "title": "Mr. Chin",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 360
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2235
+  }
+ },
+ "colecovision-mr-do": {
+  "title": "Mr. Do!",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2175
+  }
+ },
+ "colecovision-mr-dos-castle": {
+  "title": "Mr. Do's! Castle",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 90
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2295
+  }
+ },
+ "colecovision-ms-space-fury": {
+  "title": "Ms. Space Fury",
+  "loading": {
+   "steps": "wait:1000 joy:fire:12 wait:200 key:1 wait:400 shot joy:right:20 joy:fire:20 shot joy:up+fire:20 shot wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:1000 joy:fire:12 wait:200 key:1 wait:400 shot joy:right:20 joy:fire:20 shot joy:up+fire:20 shot wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1678
+  }
+ },
+ "colecovision-music-vol-1": {
+  "title": "Music, Volume 1",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-new": {
+  "title": "New",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1605
+  }
+ },
+ "colecovision-nim": {
+  "title": "Nim",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1710
+  }
+ },
+ "colecovision-noise-generator": {
+  "title": "ColecoVision Noise Generator",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-nova-blast": {
+  "title": "Nova Blast",
+  "loading": {
+   "steps": "wait:900 shot wait:600 key:star wait:200 key:hash wait:200 joy2:fire:30 wait:200 key:2 wait:300 shot joy:right:90 shot joy:fire:30 shot joy:left:90 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 900
+  },
+  "running": {
+   "steps": "wait:900 shot wait:600 key:star wait:200 key:hash wait:200 joy2:fire:30 wait:200 key:2 wait:300 shot joy:right:90 shot joy:fire:30 shot joy:left:90 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2570
+  }
+ },
+ "colecovision-oils-well": {
+  "title": "Oil's Well",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1875
+  }
+ },
+ "colecovision-old-skool-demo-1": {
+  "title": "Old Skool Demo 01",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1485
+  }
+ },
+ "colecovision-omega-race": {
+  "title": "Omega Race",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:0 wait:300 shot joy:up+fire:40 shot joy:left+fire:30 shot wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:0 wait:300 shot joy:up+fire:40 shot joy:left+fire:30 shot wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1428
+  }
+ },
+ "colecovision-one-on-one": {
+  "title": "One on One",
+  "loading": {
+   "steps": "wait:900 key:star wait:300 shot joy:right:40 shot joy:up+fire:30 shot joy:left:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:star wait:300 shot joy:right:40 shot joy:up+fire:30 shot joy:left:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1292
+  }
+ },
+ "colecovision-orbit": {
+  "title": "Orbit",
+  "loading": {
+   "steps": "wait:600 key:1 wait:200 shot joy:fire:12 wait:100 shot joy:up+fire:40 shot joy:right+fire:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 814
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-ostrich-farmer": {
+  "title": "Ostrich Farmer",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1590
+  }
+ },
+ "colecovision-pac-man": {
+  "title": "Pac-Man",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 375
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1815
+  }
+ },
+ "colecovision-pac-man-collection": {
+  "title": "Pac-Man Collection",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 975
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1290
+  }
+ },
+ "colecovision-pepper-2": {
+  "title": "Pepper II",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1785
+  }
+ },
+ "colecovision-pere-noel": {
+  "title": "Père Noël",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "note": "One screen, nothing to play"
+ },
+ "colecovision-pitfall": {
+  "title": "Pitfall!",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 450
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2115
+  }
+ },
+ "colecovision-pitfall-2": {
+  "title": "Pitfall II: Lost Caverns",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 585
+  }
+ },
+ "colecovision-pitstop": {
+  "title": "Pitstop",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2220
+  }
+ },
+ "colecovision-pong": {
+  "title": "PONG",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 525
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1650
+  }
+ },
+ "colecovision-popeye": {
+  "title": "Popeye",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1800
+  },
+  "note": "No title screen with the name"
+ },
+ "colecovision-porkys": {
+  "title": "Porky's",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1455
+  }
+ },
+ "colecovision-power-lords": {
+  "title": "Power Lords: Quest for Volcan",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2010
+  }
+ },
+ "colecovision-puckman-sounds": {
+  "title": "Puckman Sounds",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-purple-dinosaur-massacre": {
+  "title": "Purple Dinosaur Massacre",
+  "running": {
+   "steps": "wait:20 shot wait:30 shot wait:30 shot wait:300 joy:right+fire:30 shot joy:up+fire:30 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 360
+  },
+  "note": "No title screen"
+ },
+ "colecovision-qbert": {
+  "title": "Q*bert",
+  "loading": {
+   "steps": "wait:60 shot wait:90 shot wait:90 shot wait:120 shot wait:120 shot wait:120 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  }
+ },
+ "colecovision-qberts-qubes": {
+  "title": "Q*bert's Qubes",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2250
+  }
+ },
+ "colecovision-quest-for-quintana-roo": {
+  "title": "Quest for Quintana Roo",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1725
+  }
+ },
+ "colecovision-reversi": {
+  "title": "Reversi",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1590
+  }
+ },
+ "colecovision-river-raid": {
+  "title": "River Raid",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1635
+  }
+ },
+ "colecovision-robin-hood": {
+  "title": "Robin Hood",
+  "loading": {
+   "steps": "wait:600 key:1 wait:300 key:2 wait:400 shot joy:fire:12 wait:200 shot joy:right:60 shot joy:right:60 shot joy:up:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:600 key:1 wait:300 key:2 wait:400 shot joy:fire:12 wait:200 shot joy:right:60 shot joy:right:60 shot joy:up:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1544
+  }
+ },
+ "colecovision-roc-n-rope": {
+  "title": "Roc 'n Rope",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1635
+  }
+ },
+ "colecovision-rock-n-bolt": {
+  "title": "Rock 'n Bolt",
+  "loading": {
+   "steps": "wait:700 key:1 wait:200 key:1 wait:200 key:1 wait:400 shot joy:fire:12 wait:200 shot joy:right:60 shot joy:up:40 shot joy:right:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:700 key:1 wait:200 key:1 wait:200 key:1 wait:400 shot joy:fire:12 wait:200 shot joy:right:60 shot joy:up:40 shot joy:right:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1542
+  }
+ },
+ "colecovision-rocky": {
+  "title": "Rocky Super Action Boxing",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1350
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2385
+  }
+ },
+ "colecovision-rolloverture": {
+  "title": "Rolloverture",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1590
+  }
+ },
+ "colecovision-rpg-demo": {
+  "title": "ColecoVision RPG Demo",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1125
+  },
+  "note": "No title screen with the name"
+ },
+ "colecovision-sammy-lightfoot": {
+  "title": "Sammy Lightfoot",
+  "loading": {
+   "steps": "wait:120 shot wait:90 shot wait:90 shot wait:90 shot wait:90 shot wait:90 shot wait:90 shot wait:90 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 390
+  },
+  "running": {
+   "steps": "wait:900  wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot joy:right:90 shot joy:right+fire:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 3708
+  }
+ },
+ "colecovision-schlange-cv": {
+  "title": "Schlange CV",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1200
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1770
+  }
+ },
+ "colecovision-scroll-demo": {
+  "title": "Scroll Demo",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-search-for-the-stolen-crown-jewels": {
+  "title": "Search for the Stolen Crown Jewels",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2040
+  }
+ },
+ "colecovision-search-for-the-stolen-crown-jewels-2": {
+  "title": "Search for the Stolen Crown Jewels 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12  wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1275
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12  wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot wait:500 hold:1:20 wait:60 joy:fire:12 wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 5128
+  }
+ },
+ "colecovision-search-for-the-stolen-crown-jewels-3": {
+  "title": "Search for the Stolen Crown Jewels 3",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1665
+  }
+ },
+ "colecovision-sector-alpha": {
+  "title": "Sector Alpha",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2415
+  }
+ },
+ "colecovision-sewer-sam": {
+  "title": "Sewer Sam",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1335
+  }
+ },
+ "colecovision-shunting-puzzle": {
+  "title": "Shunting Puzzle",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1170
+  },
+  "note": "No title screen with the name"
+ },
+ "colecovision-simple-screen-show": {
+  "title": "Simple Screen Show",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1350
+  },
+  "note": "A slide show: one slide"
+ },
+ "colecovision-sir-lancelot": {
+  "title": "Sir Lancelot",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1755
+  }
+ },
+ "colecovision-skiing": {
+  "title": "Skiing",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:700 joy:fire:12 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:left:6 wait:40 joy:fire:12 wait:200 joy:fire:12 wait:100 key:1 wait:100 shot joy:down:6 wait:40 joy:down:6 wait:40 joy:fire:12 wait:300 shot wait:200 shot joy:fire:12 wait:200 shot joy:left:40 shot joy:right:60 shot wait:100 shot wait:200 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2534
+  }
+ },
+ "colecovision-sky-jaguar": {
+  "title": "Sky Jaguar",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 525
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1875
+  }
+ },
+ "colecovision-slither": {
+  "title": "Slither",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1710
+  }
+ },
+ "colecovision-slurpy": {
+  "title": "Slurpy",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1035
+  }
+ },
+ "colecovision-smash": {
+  "title": "Smash",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1215
+  }
+ },
+ "colecovision-smooth-criminal": {
+  "title": "Smooth Criminal Demo",
+  "loading": {
+   "steps": "wait:1500 shot wait:600 shot wait:600 shot wait:600 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1500
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-smurf-paint-n-play": {
+  "title": "Smurf Paint 'n' Play Workshop",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1500
+  }
+ },
+ "colecovision-smurf-play-and-learn": {
+  "title": "Smurf Play and Learn",
+  "running": {
+   "steps": "wait:40 shot wait:60 shot wait:100 shot wait:200 shot joy:fire:12 wait:300 shot joy:right:90 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 570
+  },
+  "note": "No title screen"
+ },
+ "colecovision-smurf-rescue": {
+  "title": "Smurf: Rescue in Gargamel's Castle",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1860
+  }
+ },
+ "colecovision-sound-fx": {
+  "title": "Sound FX",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-space-caverns": {
+  "title": "Space Caverns",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 240
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1080
+  }
+ },
+ "colecovision-space-fury": {
+  "title": "Space Fury",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2115
+  }
+ },
+ "colecovision-space-hunter": {
+  "title": "Space Hunter",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1755
+  }
+ },
+ "colecovision-space-invaders-collection": {
+  "title": "Space Invaders Collection",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 405
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2340
+  }
+ },
+ "colecovision-space-invasion": {
+  "title": "Space Invasion",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1920
+  }
+ },
+ "colecovision-space-panic": {
+  "title": "Space Panic",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2250
+  }
+ },
+ "colecovision-space-trainer": {
+  "title": "Space Trainer",
+  "running": {
+   "steps": "wait:60 shot wait:60 shot wait:100 shot wait:600 joy:fire:12 wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 936
+  },
+  "note": "No title screen"
+ },
+ "colecovision-spaz-attak": {
+  "title": "Spaz Attak",
+  "loading": {
+   "steps": "wait:200 shot key:1 wait:300 shot joy:fire:12 wait:100 shot joy:right:40 joy:fire:12 wait:60 shot joy:left:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 60
+  },
+  "running": {
+   "steps": "wait:200 shot key:1 wait:300 shot joy:fire:12 wait:100 shot joy:right:40 joy:fire:12 wait:60 shot joy:left:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 750
+  }
+ },
+ "colecovision-spectank": {
+  "title": "Spectank",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1365
+  }
+ },
+ "colecovision-spectron": {
+  "title": "Spectron",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2310
+  }
+ },
+ "colecovision-spy-hunter": {
+  "title": "Spy Hunter",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1875
+  }
+ },
+ "colecovision-squares": {
+  "title": "Squares!",
+  "running": {
+   "steps": "wait:40 shot wait:60 shot wait:150 shot wait:400 joy:right:40 shot joy:up:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 694
+  },
+  "note": "No title screen"
+ },
+ "colecovision-squish-em": {
+  "title": "Squish 'em Featuring Sam!",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 435
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1545
+  }
+ },
+ "colecovision-st-valentines-day": {
+  "title": "St. Valentine's Day",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1650
+  }
+ },
+ "colecovision-star-demo": {
+  "title": "Star Demo",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-star-fortress": {
+  "title": "Star Fortress",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:fire:12 wait:300 shot joy:right+fire:40 shot joy:up+fire:40 shot joy:left+fire:40 shot wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:fire:12 wait:300 shot joy:right+fire:40 shot joy:up+fire:40 shot joy:left+fire:40 shot wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1564
+  }
+ },
+ "colecovision-star-trek": {
+  "title": "Star Trek: Strategic Operations Simulator",
+  "loading": {
+   "steps": "wait:900 key:1 wait:400 hold:1:60 wait:400 hold:1:60 wait:600 shot joy:up+fire:40 shot joy:left+fire:40 shot joy:right+fire:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:400 hold:1:60 wait:400 hold:1:60 wait:600 shot joy:up+fire:40 shot joy:left+fire:40 shot joy:right+fire:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2578
+  }
+ },
+ "colecovision-star-wars": {
+  "title": "Star Wars: The Arcade Game",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 75
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  }
+ },
+ "colecovision-starry-nights": {
+  "title": "Starry Nights",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-steamroller": {
+  "title": "Steamroller",
+  "loading": {
+   "steps": "wait:600 key:hash wait:300 shot key:star wait:300 shot joy:right:60 shot joy:down:60 shot joy:left:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 914
+  },
+  "running": {
+   "steps": "wait:600 key:hash wait:300 shot key:star wait:300 shot joy:right:60 shot joy:down:60 shot joy:left:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1292
+  }
+ },
+ "colecovision-strike-it": {
+  "title": "Strike It!",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1995
+  }
+ },
+ "colecovision-stubby": {
+  "title": "Stubby",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-subroc": {
+  "title": "SubRoc",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  }
+ },
+ "colecovision-sudoku": {
+  "title": "Sudoku",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2310
+  }
+ },
+ "colecovision-super-action-baseball": {
+  "title": "Super Action Baseball",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2190
+  }
+ },
+ "colecovision-super-action-football": {
+  "title": "Super Action Football",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1740
+  }
+ },
+ "colecovision-super-action-soccer": {
+  "title": "Super Action Soccer",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2250
+  }
+ },
+ "colecovision-super-cobra": {
+  "title": "Super Cobra",
+  "running": {
+   "steps": "wait:40 shot wait:60 shot wait:100 shot wait:200 shot wait:300 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 700
+  },
+  "note": "No title screen"
+ },
+ "colecovision-super-cross-force": {
+  "title": "Super Cross Force",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1680
+  }
+ },
+ "colecovision-super-space-acer": {
+  "title": "Super Space Acer",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1680
+  }
+ },
+ "colecovision-superpong": {
+  "title": "Superpong",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 780
+  },
+  "note": "Only one screen"
+ },
+ "colecovision-sword-and-the-sorcerer": {
+  "title": "The Sword and the Sorcerer",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1590
+  }
+ },
+ "colecovision-tank-wars": {
+  "title": "Tank Wars",
+  "loading": {
+   "steps": "wait:2600 hold:1:60 wait:600 shot joy:right:60 shot joy:fire:20 wait:40 shot joy:up:40 joy:fire:20 wait:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 870
+  },
+  "running": {
+   "steps": "wait:2600 hold:1:60 wait:600 shot joy:right:60 shot joy:fire:20 wait:40 shot joy:up:40 joy:fire:20 wait:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 3266
+  }
+ },
+ "colecovision-tapper": {
+  "title": "Tapper",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1485
+  }
+ },
+ "colecovision-tarzan": {
+  "title": "Tarzan",
+  "loading": {
+   "steps": "wait:1100 hold:1:60 wait:200 hold:1:60 wait:500 shot joy:right:60 shot joy:right+fire:40 shot joy:right:90 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 780
+  },
+  "running": {
+   "steps": "wait:1100 hold:1:60 wait:200 hold:1:60 wait:500 shot joy:right:60 shot joy:right+fire:40 shot joy:right:90 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1290
+  }
+ },
+ "colecovision-telly-turtle": {
+  "title": "Telly Turtle",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 915
+  }
+ },
+ "colecovision-tennis": {
+  "title": "Tennis",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1005
+  },
+  "note": "No title screen"
+ },
+ "colecovision-terra-attack": {
+  "title": "Terra Attack",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 210
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2070
+  }
+ },
+ "colecovision-the-heist": {
+  "title": "The Heist",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 105
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1860
+  }
+ },
+ "colecovision-the-yolks-on-you": {
+  "title": "The Yolks on You",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 key:1 wait:200 key:1 wait:400 shot joy:right:60 shot joy:up:60 shot joy:left:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 45
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 key:1 wait:200 key:1 wait:400 shot joy:right:60 shot joy:up:60 shot joy:left:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1808
+  }
+ },
+ "colecovision-threshold": {
+  "title": "Threshold",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 360
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1335
+  }
+ },
+ "colecovision-tic-tac-toe": {
+  "title": "Tic Tac Toe",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 key:1 wait:200 shot key:1 wait:200 shot key:5 wait:200 shot key:3 wait:200 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 key:1 wait:200 shot key:1 wait:200 shot key:5 wait:200 shot key:3 wait:200 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2184
+  }
+ },
+ "colecovision-time-pilot": {
+  "title": "Time Pilot",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2130
+  }
+ },
+ "colecovision-tomarc-the-barbarian": {
+  "title": "Tomarc the Barbarian",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2205
+  }
+ },
+ "colecovision-tournament-tennis": {
+  "title": "Tournament Tennis",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 joy:fire:12 wait:100 joy:fire2:12 wait:200 key:1 wait:300 shot joy:fire:12 wait:100 shot joy:right:40 joy:fire:12 wait:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 joy:fire:12 wait:100 joy:fire2:12 wait:200 key:1 wait:300 shot joy:fire:12 wait:100 shot joy:right:40 joy:fire:12 wait:60 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1996
+  }
+ },
+ "colecovision-tunnels-and-trolls": {
+  "title": "Tunnels & Trolls",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "note": "A map demo with no title screen"
+ },
+ "colecovision-turbo": {
+  "title": "Turbo",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1485
+  }
+ },
+ "colecovision-tutankham": {
+  "title": "Tutankham",
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2418
+  },
+  "note": "No title screen"
+ },
+ "colecovision-up-n-down": {
+  "title": "Up 'n Down",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 2355
+  }
+ },
+ "colecovision-vampire": {
+  "title": "Vampire",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1290
+  }
+ },
+ "colecovision-venture": {
+  "title": "Venture",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1590
+  }
+ },
+ "colecovision-victory": {
+  "title": "Victory",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1350
+  }
+ },
+ "colecovision-video-hustler": {
+  "title": "Video Hustler",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 990
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1815
+  }
+ },
+ "colecovision-war-games": {
+  "title": "WarGames",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1260
+  }
+ },
+ "colecovision-war-room": {
+  "title": "War Room",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 930
+  }
+ },
+ "colecovision-waterville-rescue": {
+  "title": "Waterville Rescue",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1860
+  }
+ },
+ "colecovision-wild-western": {
+  "title": "Wild Western",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1125
+  }
+ },
+ "colecovision-wing-war": {
+  "title": "Wing War",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 795
+  }
+ },
+ "colecovision-winky-trap": {
+  "title": "Winky Trap",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1125
+  }
+ },
+ "colecovision-wizmath": {
+  "title": "Wizard of Id's WizMath",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1770
+  }
+ },
+ "colecovision-word-feud": {
+  "title": "Word Feud",
+  "loading": {
+   "steps": "wait:700 joy:fire:12 wait:200 key:3 wait:300 shot joy:fire:12 wait:300 shot joy:right:30 joy:fire:12 wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:700 joy:fire:12 wait:200 key:3 wait:300 shot joy:fire:12 wait:300 shot joy:right:30 joy:fire:12 wait:100 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1230
+  }
+ },
+ "colecovision-wrong-way": {
+  "title": "Wrong Way!",
+  "loading": {
+   "steps": "wait:500 joy:up:90 shot joy:up+fire:90 shot joy:right:30 joy:up:90 shot joy:fire:12 joy:up:120 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 594
+  },
+  "running": {
+   "steps": "wait:900 shot key:1 wait:120 shot joy:fire:60 wait:60 shot joy:fire2:60 wait:60 shot joy:up+fire:200 shot joy:up+fire2:200 shot joy2:up+fire:120 shot wait:1500 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1690
+  },
+  "note": "No title screen"
+ },
+ "colecovision-zap": {
+  "title": "Zap",
+  "running": {
+   "steps": "wait:40 shot wait:100 shot wait:200 shot wait:400 joy:fire:12 wait:100 shot joy:right+fire:40 shot joy:up+fire:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 856
+  },
+  "note": "No title screen"
+ },
+ "colecovision-zaxxon": {
+  "title": "Zaxxon",
+  "loading": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 30
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:200 key:1 wait:200 joy:fire:12 wait:60 joy:fire2:12 wait:150 joy:right:60 joy:fire:10 joy:up:30 joy:left+fire:40 joy:down:30 joy:right:90 wait:300 joy:fire+right:60 wait:200",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1575
+  }
+ },
+ "colecovision-zenji": {
+  "title": "Zenji",
+  "loading": {
+   "steps": "wait:250 shot wait:600 key:hash wait:200 shot key:star wait:200 shot joy:fire:60 wait:400 shot joy:right:30 shot joy:fire2:30 wait:100 shot joy:down:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 250
+  },
+  "running": {
+   "steps": "wait:250 shot wait:600 key:hash wait:200 shot key:star wait:200 shot joy:fire:60 wait:400 shot joy:right:30 shot joy:fire2:30 wait:100 shot joy:down:40 shot",
+   "file": 0,
+   "model": "colecovision",
+   "frame": 1278
+  }
+ }
+}

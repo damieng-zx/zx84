@@ -98,7 +98,7 @@ describe('SAM Coupé RAM', () => {
 });
 
 describe('Atom RAM', () => {
-  it.each([['2k', '12k', 2], ['12k', '2k', 12]] as const)('of a %s snapshot stays fitted on a %s machine', async (saved, fitted, kb) => {
+  it.each([['2k', '12k', 2], ['12k', '2k', 12], ['40k', '12k', 40]] as const)('of a %s snapshot stays fitted on a %s machine', async (saved, fitted, kb) => {
     const a = new AtomMachine('atom', null);
     a.applySettings(viewOf({ 'atom-ram': saved }));
 

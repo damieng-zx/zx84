@@ -24,6 +24,7 @@ import { Mc6850 } from '@/cores/mc6850.ts';
 import { WD179x } from '@/cores/wd179x.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
+import { StartTyping } from '@/machines/shared/start-typing.ts';
 import { restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
@@ -70,6 +71,17 @@ const RETURN_HOLD_FRAMES = 6;
 /** How long the hidden disk must have been waiting. On a page load it can go in
  *  just before the user's own disk, which then takes its place. */
 const HIDDEN_DISK_WAIT_FRAMES = 30;
+
+/** Frames without a disk access before the turbo lets go: long enough for BASIC to
+ *  take in the lines it has just read. */
+const LOAD_HOLD_FRAMES = 25;
+
+/** The ROM's start-up screen. */
+const ASKS_FOR_DISK = /Insert disk in Drive A and press RETURN/;
+/** The HELP program that Osborne's system disk starts with: ESC leaves it. */
+const HELP_MENU = /Press the ESCAPE key/;
+/** CP/M waiting for a command. */
+const CPM_PROMPT = /(^|\n)[A-P]>$/;
 
 export class OsborneMachine extends Z80MachineBase implements Machine {
   /** There is no PSG; this dormant AY only satisfies the shared `audioChip`
@@ -118,6 +130,18 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
   private hiddenDiskFrames = 0;
   /** Frames left to hold RETURN down for it. */
   private returnFrames = 0;
+
+  /** Run flat out while a disk is being read ('tape-turbo-load'). */
+  diskTurboEnabled = true;
+  /** Frames left to do so. */
+  private loadFrames = 0;
+
+  /** Types what starts a program from the software library. */
+  private readonly startTyping = new StartTyping({
+    key: (char, down) => { if (down) this.keyboard.charDown(char); else this.keyboard.charUp(char); },
+    screen: () => osborneScreenText(this.memory.getVram()),
+    prompt: CPM_PROMPT,
+  });
 
   private readonly _pixels = new Uint8Array(OSB_SCREEN_WIDTH * OSB_SCREEN_HEIGHT * 4);
   private readonly _pixels32 = new Uint32Array(this._pixels.buffer);
@@ -181,8 +205,25 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
 
   /** The ROM's start-up screen is up. */
   private get asksForDisk(): boolean {
-    return osborneScreenText(this.memory.getVram()).includes('Insert disk in Drive A and press RETURN');
+    return ASKS_FOR_DISK.test(osborneScreenText(this.memory.getVram()));
   }
+
+  /**
+   * Start the disk that is in: press RETURN for one in drive A, or leave the HELP
+   * program of the hidden CP/M disk, then type `typed` at CP/M's prompt, a line to
+   * each prompt. A disk with no CP/M goes in drive B and its first line is `B:`.
+   */
+  armBootTrap(kind: string, typed = ''): void {
+    if (kind !== 'disk') return;
+    const own = this.services.disks.drives[0].mediaName !== '';
+    this.startTyping.start([
+      own ? { prompt: ASKS_FOR_DISK, text: '\n' } : { prompt: HELP_MENU, text: '\x1B' },
+      ...typed.split('\n').filter(line => line !== '').map(line => ({ prompt: CPM_PROMPT, text: `${line}\n` })),
+    ]);
+  }
+
+  /** Give up on a start in progress: the disks have changed. */
+  cancelStart(): void { this.startTyping.cancel(); }
 
   /** The ROM asks for a disk and RETURN. With the hidden CP/M disk in drive A
    *  there is nothing to put in, so press RETURN for it, once a start. */
@@ -236,6 +277,7 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
 
   applySettings(view: SettingsView): void {
     this.audio.setVolume(view.get('volume', 70) / 100);
+    this.diskTurboEnabled = view.get('tape-turbo-load', true);
     this.setDoubleDensity(view.get('osborne-double-density', true));
     this.bootDiskEnabled = view.get('osborne-cpm', true);
   }
@@ -283,6 +325,7 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
   private powerOn(): void {
     this.cpu.powerOn();
     this.memory.reset();
+    this.startTyping.cancel();
     this.keyboard.reset();
     this.videoPia.reset();
     this.ieeePia.reset();
@@ -297,13 +340,21 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
     this.mixer.reset();
     this.bootDue = true;
     this.returnFrames = 0;
+    this.loadFrames = 0;
     this.resetFrameCount();
     this.needsDisplay = true;
   }
 
   get hardwareColors(): HardwareColors | undefined { return [OSB_PAPER, OSB_DIM_INK, OSB_INK]; }
   protected framePixels(): Uint8Array { return this._pixels; }
-  protected inTurbo(): boolean { return this.turbo; }
+  /** A disk is being read, or started for the user. Not while a key is down: the
+   *  ROM would see it held for long enough to repeat. */
+  get diskTurboActive(): boolean {
+    return this.diskTurboEnabled
+      && (this.startTyping.active || (this.loadFrames > 0 && !this.keyboard.anyPressed()));
+  }
+  protected inTurbo(): boolean { return this.turbo || this.diskTurboActive; }
+  protected override exitTurbo(): void { this.mixer.reset(); }
 
   // ── The frame ────────────────────────────────────────────────────────
 
@@ -328,6 +379,7 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
     const resumed = this.openFrame(OSB_T_PER_FRAME);
     if (!resumed) {
       this.startHiddenDisk();
+      this.startTyping.tick();
       this.activity.keyboardReads = 0;
       this.activity.fdcAccesses = 0;
       this.activity.bell = false;
@@ -339,7 +391,7 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
     this.memWatchHit = null;
 
     const cpu = this.cpu;
-    const skipAudio = this.speedMultiplier !== 1;
+    const skipAudio = this.speedMultiplier !== 1 || this.inTurbo();
 
     for (; this.fLine < OSB_LINES_PER_FRAME; this.fLine++) {
       const line = this.fLine;
@@ -367,6 +419,8 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
           line, this.scrollColumn, this.frameRow);
       }
     }
+    if (this.activity.fdcAccesses > 0) this.loadFrames = LOAD_HOLD_FRAMES;
+    else if (this.loadFrames > 0) this.loadFrames--;
     if (skipAudio) this.mixer.discardPending();
     this.needsDisplay = true;
   }
@@ -411,6 +465,7 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
     const single = mach.bool();
     this.bell = mach.bool();
     const driveSelected = mach.bool();
+    this.startTyping.cancel();
     this.keyboard.reset();
     this.keyboard.alphaLock = mach.bool();
     const mem = r.section('MEM ');

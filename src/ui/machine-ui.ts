@@ -141,6 +141,8 @@ const CONTRIBUTIONS = {
       import('@/machines/osborne/ui/hardware-section.tsx').then(m => ({ default: m.OsborneHardwareSection }))),
     Keyboard: lazy(() =>
       import('@/machines/osborne/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/osborne/ui/LibraryBrowser.tsx').then(m => ({ default: m.OsborneLibraryBrowser }))),
   },
   atari: {
     HardwareSection: lazy(() =>
@@ -240,6 +242,8 @@ const CONTRIBUTIONS = {
   videopac: {
     Keyboard: lazy(() =>
       import('@/machines/videopac/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/videopac/ui/LibraryBrowser.tsx').then(m => ({ default: m.VideopacLibraryBrowser }))),
   },
   'jupiter-ace': {
     Keyboard: lazy(() =>
@@ -275,6 +279,8 @@ const CONTRIBUTIONS = {
       import('@/machines/atom/ui/hardware-section.tsx').then(m => ({ default: m.AtomHardwareSection }))),
     Keyboard: lazy(() =>
       import('@/machines/atom/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/atom/ui/LibraryBrowser.tsx').then(m => ({ default: m.AtomLibraryBrowser }))),
   },
   // The System machines use the same ASCII deck as the Atom; each supplies its
   // own driver (the Atom a matrix cell, the System an ASCII code).

@@ -32,6 +32,7 @@ import { atomCodeToAscii, ocrAtomText } from '@/ocr/atom.ts';
 import { AtomMemory } from './atom-memory.ts';
 import { AtomKeyboard } from './atom-keyboard.ts';
 import { AtomTape } from './atom-tape.ts';
+import { AtomAutoLoad } from './auto-load.ts';
 import { AtomVideo } from './atom-video.ts';
 import {
   ATOM_ACTIVE_HEIGHT, ATOM_ACTIVE_WIDTH, ATOM_BORDER_LEFT, ATOM_BORDER_TOP,
@@ -40,7 +41,7 @@ import {
   ATOM_VBLANK_FIRST_LINE, ATOM_VBLANK_LAST_LINE,
 } from './constants.ts';
 import { atomModelInfo, type AtomModel } from './models.ts';
-import { ATOM_DEFAULT_OPTIONS, readAtomOptions, type AtomOptions } from './options.ts';
+import { ATOM_DEFAULT_OPTIONS, parseAtomRam, readAtomOptions, type AtomOptions } from './options.ts';
 import { atomDescriptor } from './descriptor.ts';
 import { createAtomServices, type AtomServices } from './services/index.ts';
 import { atomChips } from './atom-chips.ts';
@@ -105,6 +106,16 @@ export class AtomMachine extends M6502MachineBase implements Machine {
   private pasteHold = 0;
   private pasteGap = 0;
 
+  /** Types what starts the tape, for one started from the library. */
+  readonly autoLoad = new AtomAutoLoad({
+    type: text => this.typeText(text),
+    typing: () => this.pasteRemaining > 0,
+    screen: () => this.ocrScreenForMcp(),
+    reading: () => this.tape.reading,
+  });
+  /** Run flat out while a tape is being read ('tape-turbo-load'). */
+  tapeTurboEnabled = true;
+
   protected readonly audioChip = new NoSound();
   protected override get frameHz(): number { return ATOM_FRAME_HZ; }
 
@@ -156,6 +167,7 @@ export class AtomMachine extends M6502MachineBase implements Machine {
         this.activity.keyboardReads++;
       } else if (reg === 2) {
         this.ppi.portCInput = this.portCInput();
+        this.tape.polled(this.cpu.pc);
       }
       return this.ppi.read(reg);
     };
@@ -230,11 +242,12 @@ export class AtomMachine extends M6502MachineBase implements Machine {
   }
 
   prepare(view: SettingsView): AuxRomRequest[] {
-    this.fit(readAtomOptions(view));
+    this.applySettings(view);
     return [];
   }
 
   applySettings(view: SettingsView): void {
+    this.tapeTurboEnabled = view.get('tape-turbo-load', true);
     this.fit(readAtomOptions(view));
   }
 
@@ -271,9 +284,17 @@ export class AtomMachine extends M6502MachineBase implements Machine {
     this.setStatus('Reset');
   }
 
+  /** Load the mounted tape with the command `typed` (Machine.armBootTrap). */
+  armBootTrap(_kind: string, typed = ''): void {
+    if (!typed || !this.tape.loaded) return;
+    this.tape.attend();
+    this.autoLoad.start(typed);
+  }
+
   /** The BREAK key: a 6502/PIA reset (RAM and the screen survive), not a power
    *  cycle. The OS's reset vector reinitialises the hardware. */
   pressBreak(): void {
+    this.autoLoad.cancel();
     this.cancelPaste();
     this.cpu.reset();
     this.via.reset();
@@ -289,6 +310,7 @@ export class AtomMachine extends M6502MachineBase implements Machine {
   }
 
   private resetHardware(): void {
+    this.autoLoad.cancel();
     this.cancelPaste();
     this.cpu.reset();
     this.via.reset();
@@ -308,7 +330,11 @@ export class AtomMachine extends M6502MachineBase implements Machine {
 
   get hardwareColors(): HardwareColors | undefined { return [...new Set(this.vdg.palette)]; }
   protected framePixels(): Uint8Array { return this.video.pixels; }
-  protected inTurbo(): boolean { return this.turbo; }
+  /** The tape is being read, or started for the user, and hurried along. */
+  get tapeTurboActive(): boolean {
+    return this.tapeTurboEnabled && (this.tape.reading || this.autoLoad.active);
+  }
+  protected inTurbo(): boolean { return this.turbo || this.tapeTurboActive; }
   protected override exitTurbo(): void { this.mixer.reset(); }
 
   private drawFrame(): void {
@@ -337,11 +363,13 @@ export class AtomMachine extends M6502MachineBase implements Machine {
   }
 
   protected runFrame(): void {
-    const skipAudio = this.speedMultiplier !== 1;
+    const skipAudio = this.speedMultiplier !== 1 || this.inTurbo();
     if (!this.openFrame(ATOM_TSTATES_PER_FRAME)) {
       this.activity.keyboardReads = 0;
       this.activity.speakerToggles = 0;
       this.feedPaste();
+      this.tape.frameTick();
+      this.autoLoad.tick();
     }
     this.memWatchHit = null;
     const endT = this.frameEndT;
@@ -478,9 +506,10 @@ export class AtomMachine extends M6502MachineBase implements Machine {
   loadState(r: StateReader): void {
     const conf = r.section('CONF');
     const ramKb = conf.u8();
-    this.options = { ramKb: ramKb >= 12 ? 12 : 2 };
+    this.options = { ramKb: parseAtomRam(ramKb) };
     this.memory.setRamKb(this.options.ramKb);
 
+    this.autoLoad.cancel();
     this.midFrame = false;
     this.clearInterrupts();
     this.cancelPaste();
@@ -503,7 +532,7 @@ export class AtomMachine extends M6502MachineBase implements Machine {
     this.drawFrame();
     // The RAM the state was saved with is fitted now: record it, or the next
     // settings push would change it back.
-    this.host?.setTextSetting?.('atom-ram', this.options.ramKb === 12 ? '12k' : '2k');
+    this.host?.setTextSetting?.('atom-ram', `${this.options.ramKb}k`);
   }
 
   // â”€â”€ Trace â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

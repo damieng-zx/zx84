@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { hex8 as h8, hex16 as h16 } from '../../src/utils/hex.ts';
 import { state } from '../state.ts';
 import { parseAddr, text, checkWatchHit, spectrumPagingLine, KEY_NAME_MAP, CHAR_KEYS } from '../format.ts';
-import type { HostKeyEvent, MachineUiCapabilities } from '../../src/machines/machine.ts';
+import { defaultJoystickType, type HostKeyEvent, type MachineUiCapabilities } from '../../src/machines/machine.ts';
 
 /** Frames to idle after Enter so the machine ROM can tokenise the line and
  *  resume keyboard scanning before the next keystroke. */
@@ -53,13 +53,12 @@ function setKey(code: string, pressed: boolean): boolean {
  *  second button), with `-p2` for player 2 — `joy-fire-p2`. */
 const JOYSTICK_KEY = /^joy-(up|down|left|right|fire2?)(?:-p([12]))?$/;
 
-/** The interface a player's stick is plugged into. The machine's own list
- *  gives each player the interface at their position (player 1 the first,
- *  player 2 the second), as the Joystick pane does; a machine whose list is
+/** The interface a player's stick is plugged into: their default in the
+ *  machine's own list, as the Joystick pane gives them; a machine whose list is
  *  not its own (or whose joystick is one fixed interface, which ignores the
  *  mode) gets the Spectrum's Kempston, the selector's first choice. */
 export function joystickMode(caps: MachineUiCapabilities, player: number): string {
-  return (caps.joystickTypes?.[player] ?? caps.joystickTypes?.[0])?.id ?? 'kempston';
+  return defaultJoystickType(caps.joystickTypes ?? [], player) ?? 'kempston';
 }
 
 /** One part of a `key` name: a host key code, or a joystick direction. */

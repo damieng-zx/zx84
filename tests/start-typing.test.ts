@@ -36,6 +36,30 @@ describe('start typing', () => {
     expect(typing.active).toBe(false);
   });
 
+  it('types each step at a prompt of its own', () => {
+    const { rom, typing, run } = rig('Insert disk');
+    typing.start([{ prompt: /Insert disk$/, text: '\n' }, { prompt: /A>$/, text: 'B:\n' }, { prompt: /B>$/, text: 'GO\n' }]);
+    run(100);
+    expect(rom.typed).toBe('\n');
+    rom.screen = 'A>';
+    run(100);
+    expect(rom.typed).toBe('\nB:\n');
+    rom.screen = 'B>';
+    run(100);
+    expect(rom.typed).toBe('\nB:\nGO\n');
+    expect(typing.active).toBe(false);
+  });
+
+  it('drops the steps left when one never comes', () => {
+    const { rom, typing, run } = rig();
+    typing.start([{ prompt: /A>$/, text: 'B:\n' }, { prompt: /B>$/, text: 'GO\n' }]);
+    run(1600);
+    rom.screen = 'B>';
+    run(100);
+    expect(rom.typed).toBe('');
+    expect(typing.active).toBe(false);
+  });
+
   it('takes no other text for the prompt', () => {
     const { rom, typing, run } = rig(`${BANNER}0:DIR\n10:`);
     typing.start('X\n');

@@ -7,6 +7,8 @@ import { describe, it, expect } from 'vitest';
 import { mapBank } from '@/machines/videopac/cartridge.ts';
 import { VideopacKeyboard } from '@/machines/videopac/keyboard.ts';
 import { VideopacMachine } from '@/machines/videopac/videopac-machine.ts';
+import { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
+import { crc32 } from '@/utils/crc32.ts';
 
 const key = (code: string, k = '') => ({ code, key: k, shift: false, ctrl: false, alt: false });
 const P12_LOW = 0xFB;
@@ -91,6 +93,72 @@ describe('Videopac joysticks', () => {
     press('up', true, 'videopac-left', 0);
     press('fire', true, 'none', 1);
     expect(both()).toEqual([0xFF, 0xFE]);
+  });
+});
+
+/** A 4K image with this CRC-32, got by running the CRC back from it over the last
+ *  four bytes. */
+function imageWithCrc(crc: number): Uint8Array {
+  const image = new Uint8Array(0x1000);
+  let want = ~crc;
+  for (let bit = 0; bit < 32; bit++) want = want < 0 ? ((want ^ 0xEDB88320) << 1) | 1 : want << 1;
+  new DataView(image.buffer).setInt32(0xFFC, want ^ ~crc32(image.subarray(0, 0xFFC)), true);
+  return image;
+}
+
+describe('Videopac joysticks by cartridge', () => {
+  const MUNCHKIN = 0x4A3E2DC8; // reads only the left joystick
+  const COSMIC_CONFLICT = 0xF4C2075E; // reads only the right one
+  const AUTO = 'videopac-auto';
+
+  const setUp = async (crc: number) => {
+    const m = new VideopacMachine('g7000', null);
+    const fit = async (next: number) => { expect((await m.services.media.mount(imageWithCrc(next), 'game.bin')).ok).toBe(true); };
+    await fit(crc);
+    const press = (player: number, mode = AUTO, down = true) => m.services.input.joystick!.press('fire', down, mode, player);
+    /** Which joysticks the program sees fire on. */
+    const firing = () => [0xF0, 0xF1].map(p2 => m.keyboard.bus(P12_LOW, p2) === 0xEF);
+    return { m, fit, press, firing };
+  };
+
+  it('makes an image with the checksum asked for', () => {
+    expect(crc32(imageWithCrc(MUNCHKIN))).toBe(MUNCHKIN);
+  });
+
+  it.each([
+    ['a left-stick game', MUNCHKIN, 0, [false, true]], ['a left-stick game', MUNCHKIN, 1, [true, false]],
+    ['any other game', COSMIC_CONFLICT, 0, [true, false]], ['any other game', COSMIC_CONFLICT, 1, [false, true]],
+  ])('%s (%i) gives player index %i their own', async (_what, crc, player, expected) => {
+    const { press, firing } = await setUp(crc);
+    press(player);
+    expect(firing()).toEqual(expected);
+  });
+
+  it('a stick a player chose stays theirs', async () => {
+    const { press, firing } = await setUp(MUNCHKIN);
+    press(0, 'videopac-right');
+    expect(firing()).toEqual([true, false]);
+  });
+
+  it('a button held while the cartridge changes does not stay down', async () => {
+    const { m, fit, press, firing } = await setUp(COSMIC_CONFLICT);
+    press(0);
+    await fit(MUNCHKIN);
+    press(0, AUTO, false);
+    expect(firing()).toEqual([false, false]);
+    m.services.roms.cartridge!.eject();
+    press(0);
+    expect(firing(), 'an empty slot is back to the right one').toEqual([true, false]);
+  });
+
+  it('a snapshot brings its cartridge\'s joystick with it', async () => {
+    const { m } = await setUp(MUNCHKIN);
+    const w = new StateWriter();
+    m.saveState(w, true);
+    const { m: other, press, firing } = await setUp(COSMIC_CONFLICT);
+    other.loadState(new StateReader(w.finish()));
+    press(0);
+    expect(firing()).toEqual([false, true]);
   });
 });
 

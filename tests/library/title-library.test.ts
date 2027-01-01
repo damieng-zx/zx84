@@ -28,6 +28,17 @@ describe('buildTitleLibrary', () => {
     }]);
   });
 
+  it('keeps the parts of a program in order, and leaves it out when one is missing', () => {
+    const part = 'https://example.org/Games.rar/part2.uef';
+    const split = record([{ parts: [{ url: part }] }]);
+    const images = new Map([[A, IMAGE]]);
+    expect(buildTitleLibrary('einstein-disk', [split], SOURCES, images).skipped.map(s => s.reason)).toEqual(['could not be downloaded']);
+    images.set(part, new Uint8Array([0]));
+    // D202EF8D is the CRC-32 of one zero byte.
+    expect(buildTitleLibrary('einstein-disk', [split], SOURCES, images).titles[0].files[0].parts)
+      .toEqual([{ size: 1, crc32: 'd202ef8d', links: ['games:part2.uef'] }]);
+  });
+
   it('marks a side the running program asks for', () => {
     const { titles } = buildTitleLibrary('einstein-disk', [record([{ boot: 'direct' }, { boot: 'swap' }])], SOURCES, new Map([[A, IMAGE]]));
     expect(titles[0].files.map(file => file.swap)).toEqual([undefined, true]);

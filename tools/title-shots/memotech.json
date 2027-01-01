@@ -1,0 +1,1868 @@
+{
+ "memotech-3d-tachyon-fighter": {
+  "title": "3D Tachyon Fighter",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1665
+  }
+ },
+ "memotech-adventure-quest": {
+  "title": "Adventure Quest",
+  "loading": {
+   "steps": "load wait:600 type:EAST key:enter wait:600 shot type:GET_LAMP key:enter wait:600 shot type:SOUTH key:enter wait:600 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:600 type:EAST key:enter wait:600 shot type:GET_LAMP key:enter wait:600 shot type:SOUTH key:enter wait:600 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 3034
+  }
+ },
+ "memotech-agrovator": {
+  "title": "Agrovator",
+  "loading": {
+   "steps": "load wait:30 shot wait:100 shot wait:200 shot wait:300 joy:fire:12 wait:200 joy:fire:12 wait:100 joy:right:60 joy:up:40 shot joy:left:60 wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 384
+  },
+  "running": {
+   "steps": "load wait:30 shot wait:100 shot wait:200 shot wait:300 joy:fire:12 wait:200 joy:fire:12 wait:100 joy:right:60 joy:up:40 shot joy:left:60 wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1588
+  }
+ },
+ "memotech-aliens": {
+  "title": "Aliens",
+  "running": {
+   "steps": "load wait:30 shot wait:100 shot wait:150 shot key:space wait:200 joy:left:30 joy:fire:10 wait:100 joy:right+fire:30 shot joy:fire:10 wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1020
+  },
+  "note": "Goes straight from the BASIC loader into play; no title screen"
+ },
+ "memotech-arcazion": {
+  "title": "Arcazion",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1635
+  }
+ },
+ "memotech-astro-pac": {
+  "title": "Astro-Pac",
+  "loading": {
+   "steps": "load wait:200 key:space wait:200 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:150 shot joy:right:60 shot joy:down:60 joy:fire:10 shot joy:right:60 wait:30 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 585
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:200 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:150 shot joy:right:60 shot joy:down:60 joy:fire:10 shot joy:right:60 wait:30 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1424
+  }
+ },
+ "memotech-astromilon": {
+  "title": "Astromilon",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1290
+  }
+ },
+ "memotech-attack-of-the-killer-tomatoes": {
+  "title": "Attack of the Killer Tomatoes",
+  "running": {
+   "steps": "load wait:200 hold:left:90 shot hold:up:90 shot key:space wait:100 hold:right:90 shot key:Q hold:A:60 hold:O:60 hold:P:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1020
+  },
+  "note": "No title screen; starts in the room"
+ },
+ "memotech-backgammon": {
+  "title": "Backgammon",
+  "loading": {
+   "steps": "load wait:200 key:N wait:150 shot key:1 wait:150 key:W wait:150 shot key:enter wait:150 key:enter wait:200 shot key:1 wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:200 key:N wait:150 shot key:1 wait:150 key:W wait:150 shot key:enter wait:150 key:enter wait:200 shot key:1 wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1424
+  }
+ },
+ "memotech-blobbo": {
+  "title": "Blobbo",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2295
+  }
+ },
+ "memotech-bomb-run": {
+  "title": "Bomb Run",
+  "running": {
+   "steps": "load wait:200 key:space wait:100 key:1 wait:100 key:enter wait:100 shot wait:100 shot key:space wait:50 shot wait:50 key:space wait:50 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1110
+  },
+  "note": "No title screen"
+ },
+ "memotech-bomber-etch-a-sketch": {
+  "title": "Bomber & Etch A Sketch",
+  "running": {
+   "steps": "load wait:600 key:space wait:100 hold:right:60 hold:up:60 shot key:B wait:300 shot",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 1320
+  },
+  "note": "No title screen; these are from the MTX500 (blank on the MTX512)"
+ },
+ "memotech-bouncing-bill": {
+  "title": "Bouncing Bill",
+  "loading": {
+   "steps": "load wait:300 key:1 wait:60 shot wait:60 shot joy:right:30 shot key:space wait:30 shot wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:300 key:1 wait:60 shot wait:60 shot joy:right:30 shot key:space wait:30 shot wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 788
+  }
+ },
+ "memotech-caves-of-orb": {
+  "title": "Caves of Orb",
+  "loading": {
+   "steps": "load wait:300 key:enter wait:100 key:enter wait:150 key:enter wait:150 key:enter wait:150 type:east key:enter wait:200 shot key:enter wait:150 shot key:enter wait:150 type:look key:enter wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:300 key:enter wait:100 key:enter wait:150 key:enter wait:150 key:enter wait:150 type:east key:enter wait:200 shot key:enter wait:150 shot key:enter wait:150 type:look key:enter wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2152
+  }
+ },
+ "memotech-chamberoids": {
+  "title": "Chamberoids",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2025
+  }
+ },
+ "memotech-comic-bakery": {
+  "title": "Comic Bakery",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1260
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2296
+  }
+ },
+ "memotech-composer": {
+  "title": "Composer",
+  "loading": {
+   "steps": "load wait:400 key:I wait:150 shot key:1 wait:100 key:C wait:50 key:D wait:50 key:E wait:50 shot key:enter wait:100 key:D wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 918
+  },
+  "note": "Utility with only one screen worth showing"
+ },
+ "memotech-crash-course": {
+  "title": "Crash Course",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1905
+  }
+ },
+ "memotech-dice": {
+  "title": "Dice",
+  "running": {
+   "steps": "load wait:400 shot key:space wait:200 shot key:enter wait:200 shot key:1 wait:200 shot key:enter wait:200 shot key:2 key:enter wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1332
+  },
+  "note": "No title screen; goes straight to the dice"
+ },
+ "memotech-downstream-danger": {
+  "title": "Downstream Danger",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 600
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2130
+  }
+ },
+ "memotech-dr-frankie": {
+  "title": "Dr Frankie",
+  "loading": {
+   "steps": "load wait:400 shot key:f8 wait:100 shot wait:100 shot joy:right:60 shot joy:up:40 joy:left:40 shot key:space wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 767
+  },
+  "running": {
+   "steps": "load wait:400 shot key:f8 wait:100 shot wait:100 shot joy:right:60 shot joy:up:40 joy:left:40 shot key:space wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 930
+  }
+ },
+ "memotech-draughts": {
+  "title": "Draughts",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1845
+  }
+ },
+ "memotech-duckybod": {
+  "title": "Duckybod",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 630
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 1845
+  }
+ },
+ "memotech-egg-catcher": {
+  "title": "Egg Catcher",
+  "running": {
+   "steps": "load wait:200 shot wait:60 shot wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 610
+  },
+  "note": "No title screen, only the loader text"
+ },
+ "memotech-escape-from-zarcos": {
+  "title": "Escape from Zarcos",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2295
+  }
+ },
+ "memotech-fathoms-deep": {
+  "title": "Fathoms Deep",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1860
+  }
+ },
+ "memotech-felix-in-the-factory": {
+  "title": "Felix in the Factory",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 795
+  }
+ },
+ "memotech-firehouse-freddie": {
+  "title": "Firehouse Freddie",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:C wait:150 key:C wait:150 key:C wait:150 joy:fire:15 wait:150 shot joy:right:40 shot joy:left:60 shot joy:fire:10 wait:30 shot",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:C wait:150 key:C wait:150 key:C wait:150 joy:fire:15 wait:150 shot joy:right:40 shot joy:left:60 shot joy:fire:10 wait:30 shot",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 1579
+  }
+ },
+ "memotech-first-letters": {
+  "title": "First Letters",
+  "loading": {
+   "steps": "load wait:400 key:esc wait:300 shot key:space wait:100 shot key:A wait:150 shot wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:esc wait:300 shot key:space wait:100 shot key:A wait:150 shot wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1182
+  }
+ },
+ "memotech-flummox": {
+  "title": "Flummox",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1680
+  }
+ },
+ "memotech-football-manager": {
+  "title": "Football Manager",
+  "loading": {
+   "steps": "load wait:300 type:BOB key:enter wait:300 type:6 key:enter wait:300 shot type:1 key:enter wait:300 shot type:A key:enter wait:300 shot key:enter wait:300 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:300 type:BOB key:enter wait:300 type:6 key:enter wait:300 shot type:1 key:enter wait:300 shot type:A key:enter wait:300 shot key:enter wait:300 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2011
+  }
+ },
+ "memotech-formula-1-simulator": {
+  "title": "Formula 1 Simulator",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2100
+  }
+ },
+ "memotech-fruit-panic": {
+  "title": "Fruit Panic",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 990
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1965
+  }
+ },
+ "memotech-ghostly-castle": {
+  "title": "Ghostly Castle",
+  "loading": {
+   "steps": "load wait:300 type:TAKE_SPADE key:enter wait:300 shot type:N key:enter wait:300 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "note": "Text adventure; only the first room"
+ },
+ "memotech-goldmine": {
+  "title": "Goldmine",
+  "loading": {
+   "steps": "load wait:300 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:200 shot joy:right:60 shot joy:left:90 shot wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:300 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:100 joy:fire:12 wait:200 shot joy:right:60 shot joy:left:90 shot wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1282
+  }
+ },
+ "memotech-hawk-wars": {
+  "title": "Hawk Wars",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1755
+  }
+ },
+ "memotech-highway-encounter": {
+  "title": "Highway Encounter",
+  "loading": {
+   "steps": "load wait:400 shot key:1 wait:100 key:5 wait:300 shot joy:up:60 shot joy:up+fire:60 shot joy:right:30 joy:up:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 761
+  },
+  "running": {
+   "steps": "load wait:400 shot key:1 wait:100 key:5 wait:300 shot joy:up:60 shot joy:up+fire:60 shot joy:right:30 joy:up:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1253
+  }
+ },
+ "memotech-horse-racing": {
+  "title": "Horse Racing",
+  "running": {
+   "steps": "load wait:200 key:1 wait:60 key:enter wait:200 type:BOB key:enter wait:200 shot key:1 key:enter wait:200 shot type:10 key:enter wait:200 shot wait:200 shot wait:200 shot wait:300 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1704
+  },
+  "note": "No title screen"
+ },
+ "memotech-hunchy": {
+  "title": "Hunchy",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2010
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 300
+  }
+ },
+ "memotech-hustle-chumy": {
+  "title": "Hustle Chumy",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 930
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2160
+  }
+ },
+ "memotech-iceberg": {
+  "title": "Iceberg",
+  "loading": {
+   "steps": "load wait:300 joy:fire:15 wait:100 shot joy:left:30 shot joy:fire:10 wait:20 shot joy:right:40 joy:up:30 shot joy:fire:10 wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:300 joy:fire:15 wait:100 shot joy:left:30 shot joy:fire:10 wait:20 shot joy:right:40 joy:up:30 shot joy:fire:10 wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1045
+  }
+ },
+ "memotech-intercept-7": {
+  "title": "Intercept 7",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 1770
+  }
+ },
+ "memotech-jet-bikes": {
+  "title": "Jet Bikes",
+  "loading": {
+   "steps": "load wait:600 joy:fire:15 wait:150 shot joy:right:60 shot joy:down:60 shot joy:right:60 shot joy:up:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 960
+  },
+  "running": {
+   "steps": "load wait:600 joy:fire:15 wait:150 shot joy:right:60 shot joy:down:60 shot joy:right:60 shot joy:up:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1200
+  }
+ },
+ "memotech-jet-set-willy": {
+  "title": "Jet Set Willy",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1650
+  }
+ },
+ "memotech-johnny-reb": {
+  "title": "Johnny Reb",
+  "running": {
+   "steps": "load wait:300 key:1 key:enter wait:200 key:U wait:30 key:enter wait:200 key:N wait:30 key:enter wait:200 key:5 wait:30 key:enter wait:200 key:3 wait:30 key:enter wait:200 key:2 wait:30 key:enter wait:600 key:Y wait:30 key:enter wait:600 shot key:Y wait:30 key:enter wait:600 shot key:enter wait:900 shot key:enter wait:600 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 4802
+  },
+  "note": "No title screen"
+ },
+ "memotech-journey-into-danger": {
+  "title": "Journey Into Danger",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 705
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 960
+  }
+ },
+ "memotech-jumping-jack-flash": {
+  "title": "Jumping Jack Flash",
+  "loading": {
+   "steps": "load wait:500 shot joy:fire:15 wait:200 shot wait:100 shot joy:right:40 shot joy:up:30 joy:left:40 joy:fire:10 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:500 shot joy:fire:15 wait:200 shot wait:100 shot joy:right:40 shot joy:up:30 joy:left:40 joy:fire:10 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1185
+  },
+  "note": "The only screen with a name is the loader's"
+ },
+ "memotech-karate-king": {
+  "title": "Karate King",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1860
+  }
+ },
+ "memotech-kilopede": {
+  "title": "Kilopede",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1830
+  }
+ },
+ "memotech-knuckles": {
+  "title": "Knuckles",
+  "loading": {
+   "steps": "load wait:300 key:space wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 shot joy:right:60 shot joy:down:60 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 shot joy:right:60 shot joy:down:60 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1413
+  }
+ },
+ "memotech-kong": {
+  "title": "Kong",
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 1635
+  },
+  "note": "No title screen"
+ },
+ "memotech-landmines": {
+  "title": "Landmines",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1560
+  }
+ },
+ "memotech-laser-cycle": {
+  "title": "Laser Cycle",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1770
+  }
+ },
+ "memotech-lemmings-music-demo-2": {
+  "title": "Lemmings Music Demo 2",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "note": "Only one screen: a music demo"
+ },
+ "memotech-lemmings-music-demo-3": {
+  "title": "Lemmings Music Demo 3",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "note": "Only one screen: a music demo"
+ },
+ "memotech-les-flics": {
+  "title": "Les Flics",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 780
+  }
+ },
+ "memotech-life-the-universe-and-everything": {
+  "title": "Life the Universe and Everything",
+  "loading": {
+   "steps": "load wait:300 type:get_guide key:enter wait:200 shot type:go_north key:enter wait:300 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "note": "Text adventure; only the opening room is worth showing"
+ },
+ "memotech-little-devils": {
+  "title": "Little Devils",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1530
+  }
+ },
+ "memotech-manic-miner": {
+  "title": "Manic Miner",
+  "loading": {
+   "steps": "load wait:300 key:enter wait:200 shot joy:left:60 shot joy:left+fire:30 shot wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:300 key:enter wait:200 shot joy:left:60 shot joy:left+fire:30 shot wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 976
+  }
+ },
+ "memotech-marbles": {
+  "title": "Marbles",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2085
+  }
+ },
+ "memotech-maxima": {
+  "title": "Maxima",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2235
+  }
+ },
+ "memotech-mecha-8": {
+  "title": "Mecha-8",
+  "loading": {
+   "steps": "load wait:300 key:space wait:300 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot joy:right:60 shot joy:fire:15 wait:60 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1185
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:300 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot joy:right:60 shot joy:fire:15 wait:60 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2970
+  }
+ },
+ "memotech-memocheque": {
+  "title": "MemoCheque",
+  "loading": {
+   "steps": "load wait:600 key:n wait:1200 shot key:d wait:600 shot",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 2168
+  },
+  "running": {
+   "steps": "load wait:600 key:n wait:1200 shot key:d wait:600 shot",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 2782
+  }
+ },
+ "memotech-memosketch": {
+  "title": "Memosketch",
+  "loading": {
+   "steps": "load wait:300 key:f3 wait:150 key:F wait:300 joy:fire:10 joy:right:40 joy:down:30 joy:left:30 joy:up:20 wait:60 shot hold:space:10 hold:right:60 hold:down:60 hold:left:40 wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:300 key:f3 wait:150 key:F wait:300 joy:fire:10 joy:right:40 joy:down:30 joy:left:30 joy:up:20 wait:60 shot hold:space:10 hold:right:60 hold:down:60 hold:left:40 wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1596
+  }
+ },
+ "memotech-miner-dick": {
+  "title": "Miner Dick",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2295
+  }
+ },
+ "memotech-missile-kommand": {
+  "title": "Missile Kommand",
+  "loading": {
+   "steps": "load wait:600 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot wait:100 joy:left:30 joy:fire:10 wait:40 shot joy:right:60 joy:fire:10 wait:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:600 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot wait:100 joy:left:30 joy:fire:10 wait:40 shot joy:right:60 joy:fire:10 wait:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1569
+  }
+ },
+ "memotech-mission-alphatron": {
+  "title": "Mission Alphatron",
+  "loading": {
+   "steps": "load wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot joy:right+fire:40 shot joy:up:30 joy:fire:10 shot wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot joy:right+fire:40 shot joy:up:30 joy:fire:10 shot wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1321
+  }
+ },
+ "memotech-mission-omega": {
+  "title": "Mission Omega",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2010
+  }
+ },
+ "memotech-ms-snapman": {
+  "title": "Ms Snapman",
+  "loading": {
+   "steps": "load wait:200 key:1 wait:200 type:A key:enter wait:100 key:enter wait:200 shot joy:fire:15 wait:200 shot joy:left:60 shot joy:right:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:200 key:1 wait:200 type:A key:enter wait:100 key:enter wait:200 shot joy:fire:15 wait:200 shot joy:left:60 shot joy:right:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1329
+  }
+ },
+ "memotech-mtx-chess": {
+  "title": "MTX Chess",
+  "loading": {
+   "steps": "load wait:200 key:P wait:60 key:enter wait:100 key:W wait:60 key:enter wait:100 key:1 wait:60 key:enter wait:300 shot type:E2E4 key:enter wait:900 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:200 key:P wait:60 key:enter wait:100 key:W wait:60 key:enter wait:100 key:1 wait:60 key:enter wait:300 shot type:E2E4 key:enter wait:900 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2288
+  }
+ },
+ "memotech-mtx-fig-forth": {
+  "title": "MTX fig-FORTH",
+  "loading": {
+   "steps": "load wait:200 type:VLIST key:enter wait:100 shot wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:200 type:VLIST key:enter wait:100 shot wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 742
+  }
+ },
+ "memotech-munch-mania": {
+  "title": "Munch Mania",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1725
+  }
+ },
+ "memotech-murder-at-the-manor": {
+  "title": "Murder at the Manor",
+  "loading": {
+   "steps": "load wait:500 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space wait:2000 shot key:enter wait:200 type:BEGIN key:enter wait:1500 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:500 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space wait:2000 shot key:enter wait:200 type:BEGIN key:enter wait:1500 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 5522
+  }
+ },
+ "memotech-nemo": {
+  "title": "Nemo",
+  "loading": {
+   "steps": "load wait:200 key:space wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot joy:right+fire:40 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 600
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot joy:right+fire:40 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1383
+  }
+ },
+ "memotech-o-mac-farmer": {
+  "title": "O'Mac Farmer",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2025
+  }
+ },
+ "memotech-obliteration-zone": {
+  "title": "Obliteration Zone",
+  "loading": {
+   "steps": "load wait:200 key:N wait:300 shot joy:fire:15 wait:150 shot joy:right+fire:40 shot joy:left:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:200 key:N wait:300 shot joy:fire:15 wait:150 shot joy:right+fire:40 shot joy:left:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1048
+  }
+ },
+ "memotech-obloids": {
+  "title": "Obloids",
+  "loading": {
+   "steps": "load wait:200 key:space wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot joy:right:40 shot joy:down:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:200 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:200 shot joy:right:40 shot joy:down:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1427
+  }
+ },
+ "memotech-pac-man": {
+  "title": "Pac-Man",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 930
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2235
+  }
+ },
+ "memotech-pac-manor-rescue": {
+  "title": "Pac Manor Rescue",
+  "loading": {
+   "steps": "load shot wait:15 shot wait:15 shot wait:15 shot wait:15 shot wait:400 key:space wait:200 key:enter wait:400 joy:right:60 shot joy:up:40 joy:left:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 354
+  },
+  "running": {
+   "steps": "load shot wait:15 shot wait:15 shot wait:15 shot wait:15 shot wait:400 key:space wait:200 key:enter wait:400 joy:right:60 shot joy:up:40 joy:left:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1506
+  }
+ },
+ "memotech-phaid": {
+  "title": "Phaid",
+  "loading": {
+   "steps": "load wait:200 key:space wait:300 shot wait:400 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:300 shot joy:right+fire:30 shot joy:left+fire:30 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 868
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:300 shot wait:400 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:300 shot joy:right+fire:30 shot joy:left+fire:30 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1825
+  }
+ },
+ "memotech-pontoon-and-blackjack": {
+  "title": "Pontoon and Blackjack",
+  "loading": {
+   "steps": "load wait:600 key:P wait:300 key:S wait:300 key:5 wait:30 key:enter wait:300 shot key:T wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:600 key:P wait:300 key:S wait:300 key:5 wait:30 key:enter wait:300 shot key:T wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1940
+  }
+ },
+ "memotech-pothole-pete": {
+  "title": "Pothole Pete",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 720
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2295
+  }
+ },
+ "memotech-power-pac": {
+  "title": "Power Pac",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1830
+  }
+ },
+ "memotech-qogo": {
+  "title": "Qogo",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2175
+  }
+ },
+ "memotech-qogo-2": {
+  "title": "Qogo 2",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 375
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1680
+  }
+ },
+ "memotech-quantum": {
+  "title": "Quantum",
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1995
+  },
+  "note": "No title screen"
+ },
+ "memotech-quasimodo-s-bells": {
+  "title": "Quasimodo's Bells",
+  "loading": {
+   "steps": "load wait:300 shot joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 wait:100 shot joy:right:40 shot joy:right+fire:20 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 590
+  },
+  "running": {
+   "steps": "load wait:300 shot joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 wait:100 shot joy:right:40 shot joy:right+fire:20 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 3026
+  }
+ },
+ "memotech-quazzia": {
+  "title": "Quazzia",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1650
+  }
+ },
+ "memotech-quest-one-the-murder": {
+  "title": "Quest One - The Murder",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 795
+  }
+ },
+ "memotech-return-to-eden": {
+  "title": "Return to Eden",
+  "loading": {
+   "steps": "load wait:600 type:OUT key:enter wait:900 shot type:DOWN key:enter wait:900 shot type:SOUTH key:enter wait:900 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:600 type:OUT key:enter wait:900 shot type:DOWN key:enter wait:900 shot type:SOUTH key:enter wait:900 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 3882
+  }
+ },
+ "memotech-reveal": {
+  "title": "Reveal",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1935
+  }
+ },
+ "memotech-reversi": {
+  "title": "Reversi",
+  "loading": {
+   "steps": "load wait:200 key:space wait:200 key:N wait:200 key:A wait:200 key:B wait:400 shot key:D wait:30 key:3 wait:30 key:enter wait:400 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 585
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:200 key:N wait:200 key:A wait:200 key:B wait:400 shot key:D wait:30 key:3 wait:30 key:enter wait:400 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1610
+  }
+ },
+ "memotech-rolla-bearing": {
+  "title": "Rolla Bearing",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1740
+  }
+ },
+ "memotech-safecracker": {
+  "title": "Safecracker",
+  "running": {
+   "steps": "load wait:300 type:1234 key:enter wait:150 type:5678 key:enter wait:150 type:2468 key:enter wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1300
+  },
+  "note": "No title screen"
+ },
+ "memotech-salty-sam": {
+  "title": "Salty Sam",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1815
+  }
+ },
+ "memotech-sasa": {
+  "title": "Sasa",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 840
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1515
+  }
+ },
+ "memotech-sepulcri-scelerati": {
+  "title": "Sepulcri Scelerati",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1650
+  }
+ },
+ "memotech-shuttle-lander": {
+  "title": "Shuttle Lander",
+  "running": {
+   "steps": "load wait:300 type:BOB key:enter wait:600 shot wait:100 shot joy:down:30 shot joy:right+fire:30 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1346
+  },
+  "note": "No title screen"
+ },
+ "memotech-slither": {
+  "title": "Slither",
+  "loading": {
+   "steps": "load wait:200 key:space wait:250 shot joy:right:20 shot joy:down:20 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:250 shot joy:right:20 shot joy:down:20 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 871
+  }
+ },
+ "memotech-sloopy-s-christmas": {
+  "title": "Sloopy's Christmas",
+  "loading": {
+   "steps": "load wait:900 key:enter wait:1400 shot key:space wait:3200 key:n wait:150 key:e wait:900 shot joy:right:60 joy:fire:20 wait:60 shot joy:left:60 joy:fire:20 wait:100 shot wait:600 shot wait:600 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2668
+  },
+  "running": {
+   "steps": "load wait:900 key:enter wait:1400 shot key:space wait:3200 key:n wait:150 key:e wait:900 shot joy:right:60 joy:fire:20 wait:60 shot joy:left:60 joy:fire:20 wait:100 shot wait:600 shot wait:600 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 7108
+  }
+ },
+ "memotech-smg": {
+  "title": "SMG",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 480
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1845
+  }
+ },
+ "memotech-snakes-and-ladders": {
+  "title": "Snakes and Ladders",
+  "loading": {
+   "steps": "load wait:1000 key:2 key:enter wait:300 type:ANN key:enter wait:300 type:BOB key:enter wait:900 shot key:space wait:500 shot key:enter wait:600 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:1000 key:2 key:enter wait:300 type:ANN key:enter wait:300 type:BOB key:enter wait:900 shot key:space wait:500 shot key:enter wait:600 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 3508
+  }
+ },
+ "memotech-snappo": {
+  "title": "Snappo",
+  "loading": {
+   "steps": "load wait:200 key:space wait:600 key:space wait:400 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:150 shot joy:left:60 shot joy:up:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:600 key:space wait:400 joy:fire:15 wait:80 joy:fire:15 wait:80 joy:fire:15 wait:150 shot joy:left:60 shot joy:up:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2077
+  }
+ },
+ "memotech-snipers": {
+  "title": "Snipers",
+  "running": {
+   "steps": "load wait:200 key:1 key:enter wait:300 shot key:space wait:60 shot wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 992
+  },
+  "note": "No title screen"
+ },
+ "memotech-soldier-sam": {
+  "title": "Soldier Sam",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 1695
+  }
+ },
+ "memotech-son-of-pete": {
+  "title": "Son of Pete",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 540
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1635
+  }
+ },
+ "memotech-soul-of-a-robot": {
+  "title": "Soul of a Robot",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1230
+  }
+ },
+ "memotech-space-invasion": {
+  "title": "Space Invasion",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2100
+  }
+ },
+ "memotech-spectron": {
+  "title": "Spectron",
+  "loading": {
+   "steps": "load wait:900 key:space wait:600 key:1 wait:400 shot joy:right+fire:40 shot joy:left:40 shot joy:up+fire:30 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1770
+  },
+  "running": {
+   "steps": "load wait:900 key:space wait:600 key:1 wait:400 shot joy:right+fire:40 shot joy:left:40 shot joy:up+fire:30 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2326
+  }
+ },
+ "memotech-star-command": {
+  "title": "Star Command",
+  "loading": {
+   "steps": "load wait:300 shot key:space wait:300 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 key:1 wait:400 shot joy:right:40 shot joy:up+fire:30 shot hold:A:60 wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 668
+  },
+  "running": {
+   "steps": "load wait:300 shot key:space wait:300 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:100 joy:fire:15 wait:150 key:1 wait:400 shot joy:right:40 shot joy:up+fire:30 shot hold:A:60 wait:100 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 2238
+  }
+ },
+ "memotech-super-bike": {
+  "title": "Super Bike",
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1875
+  },
+  "note": "No title screen; goes straight to the road"
+ },
+ "memotech-super-minefield": {
+  "title": "Super Minefield",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1035
+  }
+ },
+ "memotech-surface-scanner": {
+  "title": "Surface Scanner",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 285
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1635
+  }
+ },
+ "memotech-tapeworm": {
+  "title": "Tapeworm",
+  "loading": {
+   "steps": "load wait:300 key:1 wait:150 shot joy:right:30 shot joy:down:30 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:300 key:1 wait:150 shot joy:right:30 shot joy:down:30 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 886
+  }
+ },
+ "memotech-target-zone": {
+  "title": "Target Zone",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1485
+  }
+ },
+ "memotech-telebunny": {
+  "title": "Telebunny",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1815
+  }
+ },
+ "memotech-texted": {
+  "title": "Texted",
+  "loading": {
+   "steps": "load wait:300 key:E wait:150 type:HELLO_WORLD key:enter wait:60 type:THE_MTX_EDITOR key:enter wait:150 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:300 key:E wait:150 type:HELLO_WORLD key:enter wait:60 type:THE_MTX_EDITOR key:enter wait:150 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1342
+  }
+ },
+ "memotech-the-designer": {
+  "title": "The Designer",
+  "loading": {
+   "steps": "load wait:300 hold:f5:40 wait:400 shot joy:fire:20 wait:200 shot joy:fire+right:90 joy:fire+down:60 joy:fire+left:60 joy:fire+up:40 wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:300 hold:f5:40 wait:400 shot joy:fire:20 wait:200 shot joy:fire+right:90 joy:fire+down:60 joy:fire+left:60 joy:fire+up:40 wait:60 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1324
+  }
+ },
+ "memotech-the-key-to-time": {
+  "title": "The Key to Time",
+  "loading": {
+   "steps": "load wait:500 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space wait:2000 shot key:enter wait:200 type:BEGIN key:enter wait:1500 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:500 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space wait:2000 shot key:enter wait:200 type:BEGIN key:enter wait:1500 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 5557
+  }
+ },
+ "memotech-the-st-petersburg-ikon": {
+  "title": "The St. Petersburg Ikon",
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 210
+  },
+  "note": "No title screen"
+ },
+ "memotech-the-wall": {
+  "title": "The Wall",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1905
+  }
+ },
+ "memotech-theseus-and-the-labyrinth": {
+  "title": "Theseus and the Labyrinth",
+  "loading": {
+   "steps": "load wait:300 key:enter wait:200 key:enter wait:300 shot key:enter wait:300 shot key:M wait:200 shot key:L wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:300 key:enter wait:200 key:enter wait:300 shot key:enter wait:300 shot key:M wait:200 shot key:L wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1924
+  }
+ },
+ "memotech-time-bandits": {
+  "title": "Time Bandits",
+  "loading": {
+   "steps": "load wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10 shot wait:10",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 364
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1905
+  }
+ },
+ "memotech-time-bomb": {
+  "title": "Time Bomb",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1065
+  }
+ },
+ "memotech-tnt-tim": {
+  "title": "TNT Tim",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 1575
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx500",
+   "frame": 1785
+  }
+ },
+ "memotech-toado": {
+  "title": "Toado",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1815
+  }
+ },
+ "memotech-towers-of-hanoi": {
+  "title": "Towers of Hanoi",
+  "loading": {
+   "steps": "load wait:300 key:N wait:300 shot key:3 wait:50 key:enter wait:300 shot key:1 wait:30 key:enter wait:100 key:3 wait:30 key:enter wait:300 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:300 key:N wait:300 shot key:3 wait:50 key:enter wait:300 shot key:1 wait:30 key:enter wait:100 key:3 wait:30 key:enter wait:300 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1862
+  }
+ },
+ "memotech-turbo-run": {
+  "title": "Turbo Run",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1845
+  }
+ },
+ "memotech-vernon-and-the-vampires": {
+  "title": "Vernon and the Vampires",
+  "loading": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 key:enter wait:200 key:1 wait:200 key:S wait:200 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1740
+  }
+ },
+ "memotech-vortex-by-paul-daniels": {
+  "title": "Vortex by Paul Daniels",
+  "loading": {
+   "steps": "load wait:300 key:N wait:400 shot joy:fire:15 wait:200 shot joy:right:40 shot joy:up:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:300 key:N wait:400 shot joy:fire:15 wait:200 shot joy:right:40 shot joy:up:40 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1311
+  }
+ },
+ "memotech-word-picture-matching": {
+  "title": "Word & Picture Matching",
+  "loading": {
+   "steps": "load wait:400 key:esc wait:400 shot wait:200 shot key:1 wait:200 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:esc wait:400 shot wait:200 shot key:1 wait:200 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "mtx512",
+   "frame": 1035
+  }
+ }
+}

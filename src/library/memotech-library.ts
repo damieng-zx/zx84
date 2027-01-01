@@ -84,6 +84,7 @@ export function buildMemotechLibrary(
     }
     if (files.length === 0) continue;
     titles.push({
+      id: record.id,
       title: record.title,
       ...(record.aliases?.length ? { aliases: record.aliases } : {}),
       ...(record.year ? { year: record.year } : {}),

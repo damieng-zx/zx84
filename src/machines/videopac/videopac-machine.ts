@@ -42,7 +42,7 @@ import {
   BIOS_SIZE, CHARSET_SIZE, NTSC_TIMING, PAGE, PAL_TIMING, PLUS_LAST_LINE, VIDEOPAC_WIDTH, videopacScreen,
   type VideopacScreen, type VideopacTiming,
 } from './constants.ts';
-import { keepsBorder } from './cartridge.ts';
+import { keepsBorder, leftStickFirst } from './cartridge.ts';
 import { videopacDescriptor } from './descriptor.ts';
 import { Ef9340 } from './ef9340.ts';
 import { VideopacKeyboard } from './keyboard.ts';
@@ -262,13 +262,15 @@ export class VideopacMachine extends Mcs48MachineBase implements Machine {
     const wasActive = this.running || this.starting;
     this.stop();
     this.memory.setCartridge(image, name);
-    this.readPinB();
+    this.cartridgeChanged();
     this.reset();
     if (wasActive) void this.start();
   }
 
-  private readPinB(): void {
+  /** What depends on which cartridge is in: pin B, and player 1's joystick. */
+  private cartridgeChanged(): void {
     const { cartridge } = this.memory;
+    this.keyboard.setFirstStick(cartridge !== null && leftStickFirst(cartridge) ? 'left' : 'right');
     if (this.mix) this.mix.border = cartridge !== null && keepsBorder(cartridge);
   }
 
@@ -367,7 +369,7 @@ export class VideopacMachine extends Mcs48MachineBase implements Machine {
     const interrupt = s.bool();
     if (this.board) this.board.interrupt = interrupt;
     this.memory.loadState(r.section('MEM '));
-    this.readPinB();
+    this.cartridgeChanged();
     this.vdc.loadState(r.section('VDC '));
     this.mix?.loadState(r.section('PAGE'));
     this.mixer.reset();

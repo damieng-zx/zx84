@@ -5,7 +5,7 @@ import { joyP1, joyP2, joyMapP1, joyMapP2, setJoyP1, setJoyP2, setJoyMapP1, setJ
 import { joyPressForType } from '@/shell/media.ts';
 import { applyDisplaySettings, settingEnabled } from '@/shell/settings.ts';
 import { machineCaps } from '@/state/machine-caps.ts';
-import { joystickFireButtonCount } from '@/machines/machine.ts';
+import { defaultJoystickType, joystickFireButtonCount, type JoystickTypeInfo } from '@/machines/machine.ts';
 
 // On the Spectrum a joystick can present to the CPU through several interface
 // types (Kempston/Cursor/Sinclair — each maps to different ports/bits), so the
@@ -23,12 +23,12 @@ const fireLabel = (dir: string): string => {
 };
 // A machine with its own interfaces lists them (the PCW's Kempston,
 // Spectravideo and Cascade); otherwise the selector offers the Spectrum's.
-const SPECTRUM_JOYSTICK_TYPES = [
+const SPECTRUM_JOYSTICK_TYPES: readonly JoystickTypeInfo[] = [
   { id: 'kempston', label: 'Kempston' },
   { id: 'cursor', label: 'Cursor' },
   { id: 'sinclair1', label: 'Sinclair Port 1' },
   { id: 'sinclair2', label: 'Sinclair Port 2' },
-] as const;
+];
 const joystickTypes = () => machineCaps().joystickTypes ?? SPECTRUM_JOYSTICK_TYPES;
 
 // Configuration mode state
@@ -146,13 +146,12 @@ function JoyColumn(props: { playerIdx: number; label: string }) {
 
   // The setting is shared by every machine, so it can hold an interface this
   // one does not offer (the Spectrum's Kempston on a machine with its own
-  // ports); the machine then gives each player the interface at their own
-  // position in its list (player 1 the first, player 2 the second), and so
-  // does the selector.
+  // ports); the machine then gives each player their default, and so does the
+  // selector.
   const shownSel = (): string => {
     const v = joySel()();
     if (v === 'none' || joystickTypes().some(t => t.id === v)) return v;
-    return (joystickTypes()[props.playerIdx] ?? joystickTypes()[0])?.id ?? 'none';
+    return defaultJoystickType(joystickTypes(), props.playerIdx) ?? 'none';
   };
 
   return (

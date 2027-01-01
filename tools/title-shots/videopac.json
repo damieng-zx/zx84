@@ -1,0 +1,1032 @@
+{
+ "videopac-4-in-1-row": {
+  "title": "4 in 1 Row",
+  "running": {
+   "steps": "wait:150 key:1 wait:150 key:enter wait:100 joy:right:20 joy:fire:12 wait:60 joy2:fire:12 wait:60 joy:left:30 joy:fire:12 wait:100 joy2:right:40 joy2:fire:12 wait:100 joy:fire:12 wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 675
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-a-labyrinth-game": {
+  "title": "A Labyrinth Game / Supermind",
+  "running": {
+   "steps": "wait:150 key:1 wait:200 key:2 wait:200 joy:right:40 joy:down:40 joy:right:40 joy:up:40 wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 735
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-air-battle": {
+  "title": "Air Battle",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 510
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-alien-invaders-plus": {
+  "title": "Alien Invaders - Plus",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 570
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-alpine-skiing": {
+  "title": "Alpine Skiing",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 795
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-amok": {
+  "title": "Amok",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 135
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 870
+  }
+ },
+ "videopac-armored-encounter": {
+  "title": "Armored Encounter / Sub Chase",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 405
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-atlantis": {
+  "title": "Atlantis",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 90
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 765
+  }
+ },
+ "videopac-attack-of-the-timelord": {
+  "title": "Attack of the Timelord",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "odyssey2",
+   "frame": 435
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-baseball": {
+  "title": "Baseball",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-blobbers": {
+  "title": "The Blobbers",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 1164
+  }
+ },
+ "videopac-blockout": {
+  "title": "Blockout / Breakdown",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 885
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-bowling": {
+  "title": "Bowling / Basketball",
+  "running": {
+   "steps": "wait:150 key:1 wait:150 key:1 wait:150 key:enter wait:100 joy:fire:12 wait:30 shot joy:up:20 wait:30 joy:fire:12 wait:40 shot wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 638
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-casino-slot-machine": {
+  "title": "Casino Slot Machine",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 210
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-catch-the-ball": {
+  "title": "Catch the Ball / Noughts and Crosses",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-chez-maxime": {
+  "title": "Chez Maxime",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 1005
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-chinese-logic": {
+  "title": "Chinese Logic",
+  "running": {
+   "steps": "wait:150 key:1 wait:150 key:1 wait:30 key:2 wait:30 key:3 wait:30 key:enter wait:150 key:4 wait:30 key:5 wait:30 key:6 wait:30 key:enter wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-clay-pigeon": {
+  "title": "Clay Pigeon",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 840
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-computer-golf": {
+  "title": "Computer Golf",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 570
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-computer-intro": {
+  "title": "Computer Intro",
+  "loading": {
+   "steps": "wait:150 key:1 wait:100 type:LDA_05 key:enter wait:60 type:ADC_03 key:enter wait:60 type:OUT key:enter wait:100 type:RUN key:enter wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:100 type:LDA_05 key:enter wait:60 type:ADC_03 key:enter wait:60 type:OUT key:enter wait:100 type:RUN key:enter wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 825
+  }
+ },
+ "videopac-conquest-of-the-world": {
+  "title": "Conquest of the World",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 195
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-cosmic-conflict": {
+  "title": "Cosmic Conflict",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 615
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-demon-attack": {
+  "title": "Demon Attack",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 810
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-depth-charge": {
+  "title": "Depth Charge / Marksman",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 1164
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-dynasty": {
+  "title": "Dynasty",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-electronic-table-soccer": {
+  "title": "Electronic Table Soccer",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-exojet": {
+  "title": "Exojet+",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 375
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-football": {
+  "title": "Football",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 330
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-freedom-fighters": {
+  "title": "Freedom Fighters",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 870
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-frogger": {
+  "title": "Frogger",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 255
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 945
+  }
+ },
+ "videopac-great-wall-street-fortune-hunt": {
+  "title": "The Great Wall Street Fortune Hunt",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 225
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-helicopter-rescue": {
+  "title": "Helicopter Rescue",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 645
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 1065
+  }
+ },
+ "videopac-hockey": {
+  "title": "Hockey / Soccer",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 990
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-interpol": {
+  "title": "Interpol",
+  "loading": {
+   "steps": "wait:200 key:0 wait:250 joy:fire:12 wait:100 key:enter wait:150 joy:fire:12 joy2:fire:12 wait:200 joy:right:60 joy:up:60 joy:fire:12 wait:300 joy:left:60 joy:down:60 wait:400",
+   "file": 0,
+   "model": "g7000",
+   "frame": 225
+  },
+  "running": {
+   "steps": "wait:200 key:0 wait:250 joy:fire:12 wait:100 key:enter wait:150 joy:fire:12 joy2:fire:12 wait:200 joy:right:60 joy:up:60 joy:fire:12 wait:300 joy:left:60 joy:down:60 wait:400",
+   "file": 0,
+   "model": "g7000",
+   "frame": 855
+  }
+ },
+ "videopac-invaders-from-hyperspace": {
+  "title": "Invaders from Hyperspace",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 870
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-ive-got-your-number": {
+  "title": "I've Got Your Number",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-kc-munchkin": {
+  "title": "K.C. Munchkin",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 630
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-kcs-krazy-chase": {
+  "title": "K.C.'s Krazy Chase",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 780
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-keyboard-creations": {
+  "title": "Keyboard Creations",
+  "loading": {
+   "steps": "wait:150 key:1 wait:100 type:HELLO wait:200 shot wait:100 shot",
+   "file": 0,
+   "model": "g7000",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:100 type:HELLO wait:200 shot wait:100 shot",
+   "file": 0,
+   "model": "g7000",
+   "frame": 534
+  }
+ },
+ "videopac-killer-bees": {
+  "title": "Killer Bees",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "odyssey2",
+   "frame": 105
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "odyssey2",
+   "frame": 1164
+  }
+ },
+ "videopac-las-vegas-blackjack": {
+  "title": "Las Vegas Blackjack",
+  "running": {
+   "steps": "wait:150 key:1 wait:100 key:1 wait:150 key:enter wait:100 key:5 key:enter wait:100 joy:fire:12 wait:150 joy:up:20 wait:100 joy:down:20 wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 870
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-le-tresor-englouti": {
+  "title": "Le Trésor Englouti+",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 390
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-loony-balloon": {
+  "title": "Loony Balloon",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 375
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-martian-threat": {
+  "title": "Martian Threat",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 330
+  }
+ },
+ "videopac-matchmaker": {
+  "title": "Matchmaker / Buzzword / Logix",
+  "running": {
+   "steps": "wait:150 key:1 wait:150 key:A key:B wait:60 shot key:C key:H wait:60 shot key:F key:K wait:60 shot wait:100",
+   "file": 0,
+   "model": "g7000",
+   "frame": 578
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-math-a-magic": {
+  "title": "Math-A-Magic / Echo",
+  "running": {
+   "steps": "wait:150 key:1 wait:150 key:1 wait:150 key:1 wait:100 key:5 wait:30 key:enter wait:100 key:7 key:enter wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 870
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-missao-impossivel": {
+  "title": "Missão Impossível / Viagem Programada",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 660
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-monkeyshines": {
+  "title": "Monkeyshines",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 615
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-morse": {
+  "title": "Morse",
+  "loading": {
+   "steps": "wait:150 key:1 wait:100 key:1 wait:100 key:0 key:8 wait:150 key:0 key:1 wait:200 key:A wait:100 key:B wait:200 key:C wait:200 key:E wait:100 shot",
+   "file": 0,
+   "model": "g7000",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:100 key:1 wait:100 key:0 key:8 wait:150 key:0 key:1 wait:200 key:A wait:100 key:B wait:200 key:C wait:200 key:E wait:100 shot",
+   "file": 0,
+   "model": "g7000",
+   "frame": 585
+  }
+ },
+ "videopac-moto-crash": {
+  "title": "Moto-Crash+",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 570
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-mousing-cat": {
+  "title": "The Mousing Cat",
+  "loading": {
+   "steps": "wait:150 key:1 wait:100 key:1 wait:100 key:1 wait:100 type:GRIMALKN key:enter wait:150 key:1 wait:200 key:1 wait:100 joy:right:60 joy:down:40 joy:left:60 joy:up:40 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:100 key:1 wait:100 key:1 wait:100 type:GRIMALKN key:enter wait:150 key:1 wait:200 key:1 wait:100 joy:right:60 joy:down:40 joy:left:60 joy:up:40 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 1005
+  }
+ },
+ "videopac-musician": {
+  "title": "Musician",
+  "running": {
+   "steps": "wait:150 key:1 wait:100 type:QWERTYUIOP wait:60 shot type:ASDFGH wait:60 shot type:ZXCVB wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 360
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-neutron-star": {
+  "title": "Neutron Star",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 180
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 555
+  }
+ },
+ "videopac-nightfighter": {
+  "title": "Nightfighter",
+  "loading": {
+   "steps": "wait:900 key:1 wait:150 key:1 wait:600 joy:fire:12 joy:right:60 wait:300 joy:up+fire:60 wait:400 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "g7000",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:900 key:1 wait:150 key:1 wait:600 joy:fire:12 joy:right:60 wait:300 joy:up+fire:60 wait:400 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "g7000",
+   "frame": 1110
+  }
+ },
+ "videopac-nightmare": {
+  "title": "Nightmare",
+  "loading": {
+   "steps": "wait:150 key:1 wait:150 key:1 wait:150 joy:fire:12 joy:right:60 joy:up:30 joy:left+fire:60 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 180
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:150 key:1 wait:150 joy:fire:12 joy:right:60 joy:up:30 joy:left+fire:60 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 660
+  }
+ },
+ "videopac-nimble-numbers-ned": {
+  "title": "Nimble Numbers Ned",
+  "running": {
+   "steps": "wait:150 key:1 wait:150 key:1 wait:150 key:enter wait:150 joy:fire:12 joy:right:40 joy:fire:12 wait:100 key:5 key:enter wait:300",
+   "file": 0,
+   "model": "odyssey2",
+   "frame": 825
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-norseman": {
+  "title": "Norseman",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 240
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 1140
+  }
+ },
+ "videopac-out-of-this-world": {
+  "title": "Out of This World / Helicopter Rescue",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "odyssey2",
+   "frame": 330
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-pachinko": {
+  "title": "Pachinko",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 450
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-pick-axe-pete": {
+  "title": "Pick Axe Pete",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 1110
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-pinball": {
+  "title": "Pinball",
+  "running": {
+   "steps": "wait:150 key:1 wait:100 key:1 wait:150 key:1 wait:150 joy:fire:40 wait:100 joy:down+fire:60 wait:100 joy:fire:30 wait:300",
+   "file": 0,
+   "model": "odyssey2",
+   "frame": 1200
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-play-tag": {
+  "title": "Play Tag",
+  "running": {
+   "steps": "wait:150 key:1 wait:150 type:ANNA key:enter wait:60 type:BEN key:enter wait:150 joy:right:60 joy2:left:60 joy:up:40 joy2:down:40 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 1166
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-pocket-billiards": {
+  "title": "Pocket Billiards",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 315
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-popeye": {
+  "title": "Popeye",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 870
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-power-lords": {
+  "title": "Power Lords",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 525
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-pt-barnums-acrobats": {
+  "title": "P.T. Barnum's Acrobats",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 375
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-qbert": {
+  "title": "Q*bert",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 300
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-quest-for-the-rings": {
+  "title": "Quest for the Rings",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 435
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-robot-city": {
+  "title": "Robot City",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 270
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 555
+  }
+ },
+ "videopac-secret-of-the-pharaohs": {
+  "title": "Secret of the Pharaohs",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-shark-hunter": {
+  "title": "Shark Hunter",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 525
+  }
+ },
+ "videopac-showdown-in-2100-ad": {
+  "title": "Showdown in 2100 A.D.",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 195
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-sid-the-spellbinder": {
+  "title": "Sid the Spellbinder",
+  "running": {
+   "steps": "wait:150 key:1 wait:150 key:1 wait:150 key:1 wait:100 joy:fire:12 wait:100 key:5 key:enter wait:150 joy:right:40 joy:up:30 wait:300",
+   "file": 0,
+   "model": "odyssey2",
+   "frame": 615
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-smithereens": {
+  "title": "Smithereens",
+  "running": {
+   "steps": "wait:150 key:1 wait:150 joy:left:30 joy:fire:6 shot wait:4 shot wait:4 shot wait:4 shot wait:4 shot wait:4 shot wait:4 shot wait:4 shot",
+   "file": 0,
+   "model": "g7000",
+   "frame": 362
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-speedway": {
+  "title": "Speedway / Spin-Out / Crypto-Logic",
+  "running": {
+   "steps": "wait:150 key:1 wait:100 key:1 wait:150 joy:right:20 joy:left:20 joy:fire+up:60 wait:60 joy:left:15 wait:60 joy:right:15 wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 690
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-spider-man": {
+  "title": "Spider-Man",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 1080
+  }
+ },
+ "videopac-super-bee": {
+  "title": "Super Bee",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 540
+  }
+ },
+ "videopac-super-cobra": {
+  "title": "Super Cobra",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-syracuse": {
+  "title": "Syracuse",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 750
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-take-the-money-and-run": {
+  "title": "Take the Money and Run",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 180
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-thunderball": {
+  "title": "Thunderball",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-trans-american-rally": {
+  "title": "Trans American Rally",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 270
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7400",
+   "frame": 1065
+  }
+ },
+ "videopac-turtles": {
+  "title": "Turtles",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 120
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 960
+  }
+ },
+ "videopac-tutankham": {
+  "title": "Tutankham",
+  "loading": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 480
+  }
+ },
+ "videopac-type-and-tell": {
+  "title": "Type & Tell",
+  "loading": {
+   "steps": "wait:150 key:1 wait:100 type:HELLO wait:60 shot key:enter wait:60 shot type:VIDEOPAC wait:60 shot wait:100",
+   "file": 0,
+   "model": "odyssey2",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:1 wait:100 type:HELLO wait:60 shot key:enter wait:60 shot type:VIDEOPAC wait:60 shot wait:100",
+   "file": 0,
+   "model": "odyssey2",
+   "frame": 640
+  }
+ },
+ "videopac-ufo": {
+  "title": "UFO",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 750
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-verkehrsspiele-1": {
+  "title": "Verkehrsspiele 1",
+  "loading": {
+   "steps": "wait:150 key:M wait:150 key:1 wait:150 key:1 wait:150 joy:fire:12 wait:100 key:2 wait:150 joy:right:40 wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:M wait:150 key:1 wait:150 key:1 wait:150 joy:fire:12 wait:100 key:2 wait:150 joy:right:40 wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 390
+  }
+ },
+ "videopac-verkehrsspiele-2": {
+  "title": "Verkehrsspiele 2",
+  "loading": {
+   "steps": "wait:150 key:M wait:150 key:5 wait:150 key:1 wait:150 joy:fire:12 wait:100 key:2 wait:150 joy:right:40 wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 15
+  },
+  "running": {
+   "steps": "wait:150 key:M wait:150 key:5 wait:150 key:1 wait:150 joy:fire:12 wait:100 key:2 wait:150 joy:right:40 wait:200",
+   "file": 0,
+   "model": "g7000",
+   "frame": 1035
+  }
+ },
+ "videopac-volleyball": {
+  "title": "Volleyball",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ },
+ "videopac-war-of-nerves": {
+  "title": "War of Nerves",
+  "running": {
+   "steps": "wait:150 key:1 wait:60 joy:fire:12 wait:60 joy:up:30 joy:right+fire:60 wait:60 joy:left:60 joy:down+fire:40 wait:200 joy:right:60 joy:up+fire:30 wait:300",
+   "file": 0,
+   "model": "g7000",
+   "frame": 165
+  },
+  "note": "Nothing of its own before the game: only SELECT GAME"
+ }
+}

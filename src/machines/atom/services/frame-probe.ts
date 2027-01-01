@@ -48,7 +48,7 @@ export class AtomFrameProbe implements FrameProbe {
     out.psg = 0;
     out.videoFx = 0;
     out.disk = 0;
-    out.tapeTurbo = false;
+    out.tapeTurbo = this.machine.tapeTurboActive;
     out.tapeLoaded = tape.loaded;
     out.tapePlaying = tape.playing;
     out.tapePaused = tape.paused;

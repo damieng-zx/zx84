@@ -25,6 +25,16 @@ import { ATOM_CPU_CLOCK } from './constants.ts';
 
 export const ATOM_TAPE_EXTENSIONS = ['.uef', '.csw', '.wav'] as const;
 
+/** The kernel's tape-reading code, which polls port C bit 5 for each level change
+ *  (the loop at $FCBD-$FCD9) on behalf of the byte reader ($FBEE on). The WAIT
+ *  statement polls the same port, from $FE66. */
+const TAPE_READ_FIRST = 0xFBEE;
+const TAPE_READ_LAST = 0xFCEA;
+
+/** Frames the OS counts as reading after its last poll: the gap between two
+ *  blocks, when it stores one and checks the name of the next. */
+const READ_COOLDOWN = 15;
+
 /** Parse an Atom tape. UEF is decoded at the Atom's 300-baud default; a raw
  *  CSW or WAVE capture already carries its own waveform. */
 export async function parseAtomTape(data: Uint8Array): Promise<TapeBlock[]> {
@@ -42,6 +52,10 @@ export class AtomTape implements TapeService {
   /** Cassette-input level changes since the probe last consumed them. The EAR
    *  lamp shows activity, not the idle-high line. */
   private earEdges = 0;
+  /** Frames left before the OS counts as having stopped reading. */
+  private cooldown = 0;
+  /** Somebody is working the buttons for the user: see {@link attend}. */
+  private attended = false;
 
   get loaded(): boolean { return this.deck.blocks.length > 0; }
   get blocks(): readonly TapeBlockInfo[] { return this.deck.blocks.map(tapeBlockInfo); }
@@ -57,6 +71,31 @@ export class AtomTape implements TapeService {
    *  out rather than seeing phantom bits). */
   get inputBit(): number {
     return this.deck.playing && !this.deck.paused ? this.deck.earBit : 1;
+  }
+
+  /** The OS is reading the tape. */
+  get reading(): boolean { return this.cooldown > 0; }
+
+  /** Start the tape when the OS reads it and stop it when it does not, as a
+   *  person minding the recorder would, until the user presses a button. A tape
+   *  left running would be past the next part by the time the program wants it. */
+  attend(): void {
+    this.attended = true;
+    this.deck.paused = true;
+  }
+
+  /** Port C was read by the instruction before `pc`. */
+  polled(pc: number): void {
+    if (pc < TAPE_READ_FIRST || pc > TAPE_READ_LAST) return;
+    this.cooldown = READ_COOLDOWN;
+    if (!this.attended || !this.deck.paused) return;
+    this.deck.paused = false;
+    if (!this.deck.playing && !this.deck.finished) this.deck.startPlayback();
+  }
+
+  /** Once a frame. */
+  frameTick(): void {
+    if (this.cooldown > 0 && --this.cooldown === 0 && this.attended) this.deck.paused = true;
   }
 
   /** Advance the deck by `elapsed` CPU cycles. */
@@ -92,6 +131,7 @@ export class AtomTape implements TapeService {
     this.deck.paused = false;
     this.name = name;
     this.userPaused = false;
+    this.attended = false;
     this.deck.startPlayback();
   }
 
@@ -114,31 +154,37 @@ export class AtomTape implements TapeService {
   }
 
   play(): void {
+    this.attended = false;
     this.userPaused = false;
     this.deck.paused = false;
     if (!this.deck.playing) this.deck.startPlayback();
   }
 
   pause(): void {
+    this.attended = false;
     this.userPaused = true;
     this.deck.paused = true;
   }
 
   resume(): void {
+    this.attended = false;
     this.userPaused = false;
     this.deck.paused = false;
   }
 
   stop(): void {
+    this.attended = false;
     this.deck.stopPlayback();
     this.userPaused = false;
   }
 
   rewind(): void {
+    this.attended = false;
     this.deck.rewind();
   }
 
   seek(block: number): void {
+    this.attended = false;
     this.deck.position = Math.max(0, Math.min(block, this.deck.blocks.length));
     if (this.deck.playing) this.deck.startPlayback();
   }
@@ -149,7 +195,8 @@ export class AtomTape implements TapeService {
     this.deck.position = 0;
     this.name = '';
     this.userPaused = false;
-    this.earEdges = 0;
+    this.attended = false;
+    this.earEdges = this.cooldown = 0;
   }
 
   /** Power-on/reset: the tape stops and rewinds but stays in the deck, as a
@@ -158,6 +205,7 @@ export class AtomTape implements TapeService {
     this.deck.stopPlayback();
     this.deck.rewind();
     this.userPaused = false;
-    this.earEdges = 0;
+    this.attended = false;
+    this.earEdges = this.cooldown = 0;
   }
 }
