@@ -1,0 +1,1022 @@
+{
+ "lynx-128-graphics-demo": {
+  "title": "128 Graphics Demo",
+  "loading": {
+   "steps": "load wait:600 shot wait:500 shot wait:500 shot wait:600 shot wait:900 shot wait:600",
+   "file": 0,
+   "model": "lynx128",
+   "frame": 3919
+  },
+  "running": {
+   "steps": "load wait:600 shot wait:500 shot wait:500 shot wait:600 shot wait:900 shot wait:600",
+   "file": 0,
+   "model": "lynx128",
+   "frame": 4919
+  }
+ },
+ "lynx-3d-city": {
+  "title": "3D City",
+  "loading": {
+   "steps": "load wait:600 shot wait:600 shot wait:900 shot wait:1500 shot wait:1500 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 2973
+  },
+  "note": "It draws one picture and stays there."
+ },
+ "lynx-3d-monster-craze": {
+  "title": "3D Monster Craze",
+  "loading": {
+   "steps": "load wait:900 shot key:C wait:1500 shot hold:P:40 wait:900 shot hold:up:60 wait:400 shot hold:P:100 wait:900 shot hold:left:40 wait:400 shot hold:up:60 wait:400 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 10550
+  },
+  "running": {
+   "steps": "load wait:900 shot key:C wait:1500 shot hold:P:40 wait:900 shot hold:up:60 wait:400 shot hold:P:100 wait:900 shot hold:left:40 wait:400 shot hold:up:60 wait:400 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 11496
+  }
+ },
+ "lynx-3d-secan": {
+  "title": "3D Secan",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3330
+  },
+  "note": "Only one screen"
+ },
+ "lynx-3d-section": {
+  "title": "3D Section",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 2730
+  },
+  "note": "Only one screen"
+ },
+ "lynx-6845p": {
+  "title": "6845p",
+  "running": {
+   "steps": "load wait:200 type:40 key:enter wait:200 type:24 key:enter wait:200 type:40 key:enter wait:200 type:24 key:enter wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3446
+  },
+  "note": "A calculator: only its questions"
+ },
+ "lynx-adventure-quest": {
+  "title": "Adventure Quest",
+  "loading": {
+   "steps": "load wait:600 shot type:N key:enter wait:400 shot type:S key:enter wait:300 type:S key:enter wait:400 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 18208
+  },
+  "running": {
+   "steps": "load wait:600 shot type:N key:enter wait:400 shot type:S key:enter wait:300 type:S key:enter wait:400 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 19392
+  }
+ },
+ "lynx-aide-lab-proc": {
+  "title": "Aide Lab-Proc",
+  "running": {
+   "steps": "load wait:400 shot key:L key:enter wait:300 shot key:P key:enter wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 1626
+  },
+  "note": "Only one screen"
+ },
+ "lynx-air-raid": {
+  "title": "Air Raid",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4020
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5490
+  }
+ },
+ "lynx-basic-demonstration": {
+  "title": "Lynx Basic Demonstration",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4710
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5520
+  }
+ },
+ "lynx-battlebrick": {
+  "title": "Battlebrick",
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3060
+  },
+  "note": "Only one screen"
+ },
+ "lynx-centipede": {
+  "title": "Centipede",
+  "loading": {
+   "steps": "load wait:450 shot key:space wait:500 shot hold:,:40 key:space wait:60 key:space wait:150 shot hold:.:40 key:space wait:200 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7546
+  },
+  "running": {
+   "steps": "load wait:450 shot key:space wait:500 shot hold:,:40 key:space wait:60 key:space wait:150 shot hold:.:40 key:space wait:200 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8344
+  }
+ },
+ "lynx-character-generator-game": {
+  "title": "Character Generator Game",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4785
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5520
+  }
+ },
+ "lynx-colossal-adventure": {
+  "title": "Colossal Adventure",
+  "loading": {
+   "steps": "load wait:600 shot key:E key:A key:S key:T key:enter wait:600 shot type:GET_LAMP key:enter wait:600 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 30600
+  },
+  "running": {
+   "steps": "load wait:600 shot key:E key:A key:S key:T key:enter wait:600 shot type:GET_LAMP key:enter wait:600 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 31996
+  }
+ },
+ "lynx-compass": {
+  "title": "Compass",
+  "loading": {
+   "steps": "load wait:400 shot type:H key:enter wait:200 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 10282
+  },
+  "note": "The title and the prompt are the same screen."
+ },
+ "lynx-composer": {
+  "title": "Lynx Composer",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 8130
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 9554
+  }
+ },
+ "lynx-cpm-2-2": {
+  "title": "CP/M 2.2",
+  "loading": {
+   "steps": "load wait:900 shot type:DIR key:enter wait:600 shot type:STAT key:enter wait:600 shot",
+   "file": 0,
+   "model": "lynx128",
+   "frame": 1234
+  },
+  "running": {
+   "steps": "load wait:900 shot type:DIR key:enter wait:600 shot type:STAT key:enter wait:600 shot",
+   "file": 0,
+   "model": "lynx128",
+   "frame": 1890
+  }
+ },
+ "lynx-dam-busters": {
+  "title": "Dam Busters",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7260
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8460
+  }
+ },
+ "lynx-deathball": {
+  "title": "Deathball",
+  "loading": {
+   "steps": "load wait:600 shot key:1 wait:60 shot hold:left:20 wait:30 shot hold:up:20 wait:60 shot wait:120 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 2900
+  },
+  "running": {
+   "steps": "load wait:600 shot key:1 wait:60 shot hold:left:20 wait:30 shot hold:up:20 wait:60 shot wait:120 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3236
+  }
+ },
+ "lynx-diggerman": {
+  "title": "Diggerman",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7545
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7755
+  }
+ },
+ "lynx-disassembler": {
+  "title": "Disassembler",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 6870
+  },
+  "note": "Only one screen"
+ },
+ "lynx-disassembler-camputers": {
+  "title": "Lynx Disassembler",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4560
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4845
+  }
+ },
+ "lynx-dungeon-adventure": {
+  "title": "Dungeon Adventure",
+  "loading": {
+   "steps": "load wait:600 shot type:N key:enter wait:600 shot type:S key:enter wait:600 shot type:S key:enter wait:600 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 30600
+  },
+  "running": {
+   "steps": "load wait:600 shot type:N key:enter wait:600 shot type:S key:enter wait:600 shot type:S key:enter wait:600 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 32484
+  }
+ },
+ "lynx-enlarge": {
+  "title": "Enlarge",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3150
+  },
+  "note": "Only one screen"
+ },
+ "lynx-floyds-bank": {
+  "title": "Floyds Bank",
+  "loading": {
+   "steps": "load wait:500 shot key:k wait:200 shot wait:200 shot key:space wait:200 shot hold:left:30 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4602
+  },
+  "running": {
+   "steps": "load wait:500 shot key:k wait:200 shot wait:200 shot key:space wait:200 shot hold:left:30 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5230
+  }
+ },
+ "lynx-forest": {
+  "title": "The Forest",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 2880
+  },
+  "note": "Only one screen"
+ },
+ "lynx-gempack-4": {
+  "title": "Gempack 4",
+  "loading": {
+   "steps": "load wait:600 shot key:1 wait:300 shot key:r wait:400 shot key:1 wait:600 shot hold:up:40 wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8936
+  },
+  "running": {
+   "steps": "load wait:600 shot key:1 wait:300 shot key:r wait:400 shot key:1 wait:600 shot hold:up:40 wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 10624
+  }
+ },
+ "lynx-generateur-basic": {
+  "title": "Generateur Basic",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5580
+  },
+  "note": "Only one screen"
+ },
+ "lynx-gobble-de-spook": {
+  "title": "Gobble de Spook",
+  "loading": {
+   "steps": "load wait:400 shot wait:600 key:p wait:400 shot hold:left:60 wait:100 shot wait:200 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8476
+  },
+  "running": {
+   "steps": "load wait:400 shot wait:600 key:p wait:400 shot hold:left:60 wait:100 shot wait:200 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 9656
+  }
+ },
+ "lynx-gridtrap": {
+  "title": "Gridtrap",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3645
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4785
+  }
+ },
+ "lynx-hangman": {
+  "title": "Lynx Hangman",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 6645
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8220
+  }
+ },
+ "lynx-inteltab": {
+  "title": "Inteltab",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4710
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4890
+  }
+ },
+ "lynx-invaders": {
+  "title": "Lynx Invaders",
+  "loading": {
+   "steps": "load wait:60 shot wait:25 shot wait:25 shot wait:25 shot key:space wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7209
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:25 shot wait:25 shot wait:25 shot key:space wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7598
+  }
+ },
+ "lynx-jik": {
+  "title": "JIK",
+  "running": {
+   "steps": "load wait:2000 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 2175
+  },
+  "note": "Only one screen"
+ },
+ "lynx-jm-utilities": {
+  "title": "Lynx JM Utilities Disk",
+  "loading": {
+   "steps": "load wait:400 shot type:EXT_HELP key:enter wait:400 shot key:space wait:300 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 967
+  },
+  "running": {
+   "steps": "load wait:400 shot type:EXT_HELP key:enter wait:400 shot key:space wait:300 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 1807
+  }
+ },
+ "lynx-labyrinthe": {
+  "title": "Labyrinthe",
+  "loading": {
+   "steps": "load wait:400 shot type:5 wait:60 key:enter wait:200 shot type:1 wait:60 key:enter wait:400 shot key:space wait:300 shot hold:up:20 wait:200 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7078
+  },
+  "running": {
+   "steps": "load wait:400 shot type:5 wait:60 key:enter wait:200 shot type:1 wait:60 key:enter wait:400 shot key:space wait:300 shot hold:up:20 wait:200 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8394
+  }
+ },
+ "lynx-lion-text": {
+  "title": "Lion Text",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3000
+  },
+  "note": "Only one screen"
+ },
+ "lynx-logichess": {
+  "title": "Logichess",
+  "loading": {
+   "steps": "load wait:300 shot key:Y wait:200 shot key:space wait:200 key:enter wait:200 shot type:E2E4 key:enter wait:600 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 12735
+  },
+  "running": {
+   "steps": "load wait:300 shot key:Y wait:200 shot key:space wait:200 key:enter wait:200 shot type:E2E4 key:enter wait:600 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 14047
+  }
+ },
+ "lynx-mastermind": {
+  "title": "Mastermind",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 5115
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 5325
+  }
+ },
+ "lynx-maths": {
+  "title": "Maths",
+  "loading": {
+   "steps": "load wait:300 shot key:space wait:400 shot key:a wait:400 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8852
+  },
+  "running": {
+   "steps": "load wait:300 shot key:space wait:400 shot key:a wait:400 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 9480
+  }
+ },
+ "lynx-mazeman": {
+  "title": "Mazeman",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5175
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5805
+  }
+ },
+ "lynx-mined-out": {
+  "title": "Mined Out",
+  "loading": {
+   "steps": "load wait:900 shot wait:600 shot hold:up:10 wait:30 hold:up:10 wait:30 shot hold:left:10 wait:30 hold:up:10 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7455
+  },
+  "running": {
+   "steps": "load wait:900 shot wait:600 shot hold:up:10 wait:30 hold:up:10 wait:30 shot hold:left:10 wait:30 hold:up:10 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 9115
+  }
+ },
+ "lynx-moder-80": {
+  "title": "MODER-80",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4185
+  },
+  "note": "Only one screen"
+ },
+ "lynx-moonfall": {
+  "title": "Moonfall",
+  "loading": {
+   "steps": "load wait:100 key:n wait:9000 shot key:space wait:600 shot key:1 wait:600 shot wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4515
+  },
+  "running": {
+   "steps": "load wait:100 key:n wait:9000 shot key:space wait:600 shot key:1 wait:600 shot wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 14972
+  }
+ },
+ "lynx-muncher": {
+  "title": "Muncher",
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5190
+  },
+  "note": "Only one screen"
+ },
+ "lynx-music-master": {
+  "title": "Music Master",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4860
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5730
+  }
+ },
+ "lynx-numerons": {
+  "title": "Numerons",
+  "loading": {
+   "steps": "load wait:400 type:ANNA key:enter wait:200 key:n wait:200 key:1 wait:200 key:2 wait:300 key:1 wait:300 key:n wait:600 shot type:5 key:enter wait:600 shot key:space wait:400 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 10350
+  },
+  "running": {
+   "steps": "load wait:400 type:ANNA key:enter wait:200 key:n wait:200 key:1 wait:200 key:2 wait:300 key:1 wait:300 key:n wait:600 shot type:5 key:enter wait:600 shot key:space wait:400 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 11100
+  }
+ },
+ "lynx-odyssee-d-asterix": {
+  "title": "L'Odyssee d'Asterix",
+  "loading": {
+   "steps": "load wait:100 shot key:5 key:enter wait:1400 shot key:space wait:1000 key:space wait:600 key:space wait:600 key:space wait:600 key:enter wait:600 shot key:1 key:enter wait:900 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 17683
+  },
+  "running": {
+   "steps": "load wait:100 shot key:5 key:enter wait:1400 shot key:space wait:1000 key:space wait:600 key:space wait:600 key:space wait:600 key:enter wait:600 shot key:1 key:enter wait:900 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 22081
+  }
+ },
+ "lynx-oh-mummy": {
+  "title": "Oh Mummy",
+  "loading": {
+   "steps": "load wait:600 shot key:c wait:400 key:p wait:300 shot hold:right:40 wait:60 shot hold:down:40 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8280
+  },
+  "running": {
+   "steps": "load wait:600 shot key:c wait:400 key:p wait:300 shot hold:right:40 wait:60 shot hold:down:40 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 9114
+  }
+ },
+ "lynx-panik": {
+  "title": "Panik",
+  "loading": {
+   "steps": "load wait:500 shot key:space wait:300 shot hold:left:60 wait:100 shot hold:right:60 wait:100 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 11851
+  },
+  "running": {
+   "steps": "load wait:500 shot key:space wait:300 shot hold:left:60 wait:100 shot hold:right:60 wait:100 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 12165
+  }
+ },
+ "lynx-pattern-box": {
+  "title": "Pattern Box Demo",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 2850
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4140
+  }
+ },
+ "lynx-pengo": {
+  "title": "Pengo",
+  "loading": {
+   "steps": "load wait:500 shot key:space wait:600 shot hold:.:40 key:space wait:100 shot hold:,:60 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7001
+  },
+  "running": {
+   "steps": "load wait:500 shot key:space wait:600 shot hold:.:40 key:space wait:100 shot hold:,:60 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7941
+  }
+ },
+ "lynx-play-your-cards-right": {
+  "title": "Play Your Cards Right",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 4830
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 5235
+  }
+ },
+ "lynx-pontoon": {
+  "title": "Pontoon",
+  "loading": {
+   "steps": "load wait:300 key:space wait:300 key:space wait:300 shot type:1 key:enter wait:200 type:ANNA key:enter wait:300 type:N key:enter wait:400 shot type:10 key:enter wait:400 shot key:s wait:400 shot key:enter wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8850
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:300 key:space wait:300 shot type:1 key:enter wait:200 type:ANNA key:enter wait:300 type:N key:enter wait:400 shot type:10 key:enter wait:400 shot key:s wait:400 shot key:enter wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 11767
+  }
+ },
+ "lynx-prelude-bach": {
+  "title": "Prelude from Bach's Well-Tempered Clavier",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4440
+  },
+  "note": "Only one screen"
+ },
+ "lynx-programme-chopin": {
+  "title": "Programme Chopin",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5460
+  },
+  "note": "Only one screen"
+ },
+ "lynx-racer": {
+  "title": "Racer",
+  "loading": {
+   "steps": "load wait:600 key:space wait:600 key:space wait:600 shot key:c wait:300 shot hold:up:80 wait:60 shot hold:up:80 wait:60 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 6060
+  },
+  "running": {
+   "steps": "load wait:600 key:space wait:600 key:space wait:600 shot key:c wait:300 shot hold:up:80 wait:60 shot hold:up:80 wait:60 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7594
+  }
+ },
+ "lynx-reversi": {
+  "title": "Reversi",
+  "loading": {
+   "steps": "load wait:600 key:n wait:300 key:1 wait:200 type:ANNA key:enter wait:300 key:y wait:300 key:1 wait:600 shot type:D3 key:enter wait:600 shot wait:600 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8145
+  },
+  "running": {
+   "steps": "load wait:600 key:n wait:300 key:1 wait:200 type:ANNA key:enter wait:300 key:y wait:300 key:1 wait:600 shot type:D3 key:enter wait:600 shot wait:600 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 10865
+  }
+ },
+ "lynx-rising-moon": {
+  "title": "Rising Moon",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 1515
+  },
+  "note": "Only one screen"
+ },
+ "lynx-rocketman": {
+  "title": "Rocketman",
+  "loading": {
+   "steps": "load wait:600 shot key:1 wait:500 key:space wait:2500 type:ANNA wait:100 key:enter wait:1000 type:7 wait:400 key:enter wait:400 type:1 wait:100 key:enter wait:900 shot wait:600 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7699
+  },
+  "running": {
+   "steps": "load wait:600 shot key:1 wait:500 key:space wait:2500 type:ANNA wait:100 key:enter wait:1000 type:7 wait:400 key:enter wait:400 type:1 wait:100 key:enter wait:900 shot wait:600 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 13753
+  }
+ },
+ "lynx-scrablynx": {
+  "title": "Scrablynx",
+  "loading": {
+   "steps": "load wait:600 shot key:j wait:400 shot key:1 wait:400 shot type:ANNA key:enter wait:400 shot key:enter wait:400 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 10707
+  },
+  "running": {
+   "steps": "load wait:600 shot key:j wait:400 shot key:1 wait:400 shot type:ANNA key:enter wait:400 shot key:enter wait:400 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 12005
+  }
+ },
+ "lynx-screen-dump": {
+  "title": "Screen Dump",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 2970
+  },
+  "note": "Only one screen"
+ },
+ "lynx-sketch-pad": {
+  "title": "Sketch Pad",
+  "loading": {
+   "steps": "load wait:300 shot key:space wait:400 key:2 hold:right:80 hold:down:60 key:4 hold:left:50 hold:up:30 wait:60 shot key:6 hold:right:90 wait:60 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3574
+  },
+  "running": {
+   "steps": "load wait:300 shot key:space wait:400 key:2 hold:right:80 hold:down:60 key:4 hold:left:50 hold:up:30 wait:60 shot key:6 hold:right:90 wait:60 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 4490
+  }
+ },
+ "lynx-snake": {
+  "title": "Snake",
+  "loading": {
+   "steps": "load wait:400 shot hold:n:10 wait:100 key:enter wait:100 shot key:3 wait:100 shot key:enter wait:100 shot hold:right:20 wait:60 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 6504
+  },
+  "running": {
+   "steps": "load wait:400 shot hold:n:10 wait:100 key:enter wait:100 shot key:3 wait:100 shot key:enter wait:100 shot hold:right:20 wait:60 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 7048
+  }
+ },
+ "lynx-space-trek": {
+  "title": "Space Trek",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8130
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 9285
+  }
+ },
+ "lynx-spellbound": {
+  "title": "Spellbound",
+  "loading": {
+   "steps": "load wait:600 hold:a:15 wait:400 type:1 key:enter wait:600 shot type:N wait:600 shot key:enter wait:600 shot wait:900 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8700
+  },
+  "running": {
+   "steps": "load wait:600 hold:a:15 wait:400 type:1 key:enter wait:600 shot type:N wait:600 shot key:enter wait:600 shot wait:900 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 10936
+  }
+ },
+ "lynx-star-rover": {
+  "title": "Star Rover",
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3105
+  },
+  "note": "Only one screen"
+ },
+ "lynx-test": {
+  "title": "Test",
+  "loading": {
+   "steps": "load wait:300 key:space wait:400 shot key:a wait:400 shot key:1 wait:400 shot key:enter wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8921
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:400 shot key:a wait:400 shot key:1 wait:400 shot key:enter wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 10063
+  }
+ },
+ "lynx-treasure-island": {
+  "title": "Treasure Island",
+  "loading": {
+   "steps": "load wait:5000 shot hold:space:10 wait:200 key:y wait:300 hold:space:10 wait:200 hold:space:10 wait:200 hold:space:10 wait:9000 type:RUN key:enter wait:600 shot key:space wait:600 shot wait:900 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 12054
+  },
+  "running": {
+   "steps": "load wait:5000 shot hold:space:10 wait:200 key:y wait:300 hold:space:10 wait:200 hold:space:10 wait:200 hold:space:10 wait:9000 type:RUN key:enter wait:600 shot key:space wait:600 shot wait:900 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 22688
+  }
+ },
+ "lynx-triangles": {
+  "title": "Triangles",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 1035
+  },
+  "note": "Only one screen"
+ },
+ "lynx-tron-blocker": {
+  "title": "Tron Blocker",
+  "loading": {
+   "steps": "load wait:600 key:space wait:300 key:space wait:300 type:5 key:enter wait:300 key:o wait:300 shot hold:space:10 wait:60 shot wait:60 shot wait:100 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 3765
+  },
+  "running": {
+   "steps": "load wait:600 key:space wait:300 key:space wait:300 type:5 key:enter wait:300 key:o wait:300 shot hold:space:10 wait:60 shot wait:60 shot wait:100 shot",
+   "file": 0,
+   "model": "lynx96",
+   "frame": 5164
+  }
+ },
+ "lynx-twinkle": {
+  "title": "Twinkle",
+  "loading": {
+   "steps": "load wait:1500 shot hold:space:40 wait:600 hold:space:40 wait:900 hold:p:60 wait:600 shot type:1 wait:600 shot hold:right:30 wait:100 shot key:enter wait:300 shot hold:space:30 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 9702
+  },
+  "running": {
+   "steps": "load wait:1500 shot hold:space:40 wait:600 hold:space:40 wait:900 hold:p:60 wait:600 shot type:1 wait:600 shot hold:right:30 wait:100 shot key:enter wait:300 shot hold:space:30 wait:100 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 13024
+  }
+ },
+ "lynx-user-defined-characters": {
+  "title": "User-Defined Characters",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 5985
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 6390
+  }
+ },
+ "lynx-worm": {
+  "title": "The Worm",
+  "loading": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 8775
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 10185
+  }
+ },
+ "lynx-zombie-panic": {
+  "title": "Zombie Panic",
+  "loading": {
+   "steps": "load wait:400 shot wait:400 key:space wait:900 shot key:space wait:900 shot key:space wait:900 shot hold:left:80 wait:200 shot hold:up:80 wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 3750
+  },
+  "running": {
+   "steps": "load wait:400 shot wait:400 key:space wait:900 shot key:space wait:900 shot key:space wait:900 shot hold:left:80 wait:200 shot hold:up:80 wait:300 shot",
+   "file": 0,
+   "model": "lynx48",
+   "frame": 6317
+  }
+ }
+}

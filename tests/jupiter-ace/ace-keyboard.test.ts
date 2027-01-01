@@ -140,3 +140,38 @@ describe('AceKeyboard — symbol characters', () => {
     expect(kb.readHalfRows(0xF7)).toBe(0x1E);
   });
 });
+
+describe('AceKeyboard: typing a character', () => {
+  // [character, row select, readout]: SHIFT is row 0 bit 0 and SYMBOL SHIFT row 0
+  // bit 1, each with the key's own bit low.
+  it.each([
+    ['a', [[0xFD, 0x1E], [0xFE, 0x1F]]],
+    ['A', [[0xFD, 0x1E], [0xFE, 0x1E]]],
+    ['z', [[0xFE, 0x1B]]],
+    ['Z', [[0xFE, 0x1A]]],
+    [':', [[0xFE, 0x19]]],                  // SYMBOL SHIFT + Z
+    ['"', [[0xDF, 0x1E], [0xFE, 0x1D]]],    // SYMBOL SHIFT + P
+    ['5', [[0xF7, 0x0F], [0xFE, 0x1F]]],
+    [' ', [[0x7F, 0x1E], [0xFE, 0x1F]]],    // not BREAK, which is SHIFT + SPACE
+    ['\n', [[0xBF, 0x1E], [0xFE, 0x1F]]],
+  ] as const)('%j', (char, rows) => {
+    const kb = new AceKeyboard();
+    expect(kb.charDown(char)).toBe(true);
+    for (const [select, value] of rows) expect(kb.readHalfRows(select), select.toString(16)).toBe(value);
+    kb.charUp(char);
+    expect(kb.readHalfRows(0x00)).toBe(0x1F);
+  });
+
+  it('is released by one release however often it was pressed', () => {
+    const kb = new AceKeyboard();
+    for (let frame = 0; frame < 5; frame++) kb.charDown('V');
+    kb.charUp('V');
+    expect(kb.readHalfRows(0x00)).toBe(0x1F);
+  });
+
+  it('has no key for a character the Ace does not have', () => {
+    const kb = new AceKeyboard();
+    expect(kb.charDown('é')).toBe(false);
+    expect(kb.readHalfRows(0x00)).toBe(0x1F);
+  });
+});

@@ -95,16 +95,17 @@ async function findImage(data: Uint8Array, file: LibraryFile, extensions: readon
 }
 
 /** Download a file from the first of its links that yields the right image.
- *  `extensions` are the image types to look for inside a zip. */
+ *  `extensions` are the image types to look for inside a zip. `get` makes the
+ *  request. */
 export async function downloadLibraryFile(
-  file: LibraryFile, sources: LibrarySources, extensions: readonly string[],
+  file: LibraryFile, sources: LibrarySources, extensions: readonly string[], get: (url: string) => Promise<Response> = url => fetch(url),
 ): Promise<Uint8Array> {
   let lastError: unknown = new Error('No link to download');
   for (const link of file.links) {
     try {
       const url = linkUrl(link, sources);
       if (!url) throw new Error(`Unknown library source in "${link}"`);
-      const response = await fetch(url);
+      const response = await get(url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const image = await findImage(new Uint8Array(await response.arrayBuffer()), file, extensions);
       if (!image) throw new Error(`"${link}" is not the expected image`);

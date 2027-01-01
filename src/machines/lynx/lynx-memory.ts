@@ -14,7 +14,7 @@
  * address space:
  *
  *   rom       64K   system ROM images, then the disk interface's ROM at 0xE000
- *   userRam   64K   the program's RAM
+ *   userRam   64K   the program's RAM; 16K on the 48K
  *   videoRam        48K/96K: four 8K colour planes (blue, red, alt-green,
  *                   green). 128K: 64K holding four 16K planes (red, blue,
  *                   green, alt-green).
@@ -23,6 +23,12 @@
  * The 48K's video RAM is not decoded on A13 or A15, so a plane shows up at
  * every 8K step of its pair: A14 alone picks blue or red (or alt-green or
  * green). The two pairs are one "bank" each, chosen for reading by port 0x80.
+ * Its 16K of program RAM is wired the same way, so 0x6000-0x9FFF repeats over
+ * the map. The ROM counts on that: at power-on it looks for a store at 0xBFF8
+ * in 0x9FF8 (0DCBh), and if it is there, 0x9FF8 is the top of BASIC's memory.
+ * Otherwise it tries 0xFFF8 and steps down, finding 0xDFF8 under a DOS ROM and
+ * 0xFFF8 without one. That gives the 14K and 38.5K a 1983 review quotes for
+ * the 48K and 96K.
  *
  * Each 8K slot of the CPU's address space holds a window onto one of those
  * stores; `applyBanks` recomputes the eight windows when a bank port changes.
@@ -61,7 +67,7 @@ export class LynxMemory {
   readonly is128k: boolean;
 
   readonly rom = new Uint8Array(0x10000).fill(0xff);
-  readonly userRam = new Uint8Array(0x10000);
+  readonly userRam: Uint8Array;
   readonly videoRam: Uint8Array;
   readonly extraRam: Uint8Array | null;
   readonly planes: LynxPlanes;
@@ -77,6 +83,8 @@ export class LynxMemory {
   private bankData = 0;
   private port80 = 0;
   private port58 = 0;
+  /** A DOS ROM is fitted. Without one its 8K is RAM like the rest. */
+  private hasDosRom = false;
 
   private writeUser = false;
   private writeVideoA = false;   // 48K: blue/red pair. 128K: the video bank.
@@ -87,6 +95,8 @@ export class LynxMemory {
 
   constructor(model: LynxModel) {
     this.is128k = model === 'lynx128';
+    const mirrored = model === 'lynx48';
+    this.userRam = new Uint8Array(mirrored ? 0x4000 : 0x10000);
 
     if (this.is128k) {
       this.videoRam = new Uint8Array(0x10000);
@@ -112,7 +122,8 @@ export class LynxMemory {
 
     for (let p = 0; p < LYNX_PAGES; p++) {
       this.romWin.push({ store: this.rom, base: p * PAGE, label: `ROM ${p}` });
-      this.userWin.push({ store: this.userRam, base: p * PAGE, label: `RAM ${p}` });
+      const at = mirrored ? (p >> 1) & 1 : p;     // the 48K picks its half with A14
+      this.userWin.push({ store: this.userRam, base: at * PAGE, label: `RAM ${at}` });
       if (this.extraRam) {
         this.extraWin.push({ store: this.extraRam, base: p * PAGE, label: `RAM ${p + 8}` });
       }
@@ -141,6 +152,8 @@ export class LynxMemory {
       if (at !== undefined) this.rom.set(image.subarray(0, PAGE), at);
     });
     if (dos) this.rom.set(dos.subarray(0, PAGE), DOS_ROM_OFFSET);
+    this.hasDosRom = !!dos;
+    this.applyBanks();
   }
 
   // ── Bank control ───────────────────────────────────────────────────────
@@ -163,12 +176,22 @@ export class LynxMemory {
     this.applyBanks();
   }
 
-  /** Reset clears the bank port, which puts the ROM at the bottom for the CPU to start in. */
+  /** The bank port clears, which puts the ROM at the bottom for the CPU to
+   *  start in. The Lynx has no reset button, so this is the power switch: the
+   *  RAM goes too, and with it a prompt that is not this run's. */
   reset(): void {
+    this.userRam.fill(0);
+    this.videoRam.fill(0);
+    this.extraRam?.fill(0);
     this.bankData = 0;
     this.port80 = 0;
     this.port58 = 0;
     this.applyBanks();
+  }
+
+  /** The top 8K of user RAM shows: no DOS ROM, or the FDC latch pages it out. */
+  private get dosRomHidden(): boolean {
+    return !this.hasDosRom || (this.port58 & 0x10) !== 0;
   }
 
   private applyBanks(): void {
@@ -205,7 +228,7 @@ export class LynxMemory {
       return Array.from({ length: LYNX_PAGES }, (_, s) => {
         if (s < 3) return romLow ? rom[s] : user[s];
         if (s < 7) return user[s];
-        return (this.port58 & 0x10) !== 0 ? user[7] : rom[7];
+        return this.dosRomHidden ? user[7] : rom[7];
       });
     }
 
@@ -244,7 +267,7 @@ export class LynxMemory {
       if (s < 3 && romLow) return rom[s];
       // User RAM sharing the map with ROM leaves the DOS ROM (or RAM over it) on top.
       if (s === 7 && source === this.userWin && romLow) {
-        return (this.port58 & 0x10) !== 0 ? this.userWin[7] : rom[7];
+        return this.dosRomHidden ? this.userWin[7] : rom[7];
       }
       return w;
     });
@@ -278,7 +301,10 @@ export class LynxMemory {
     const a = addr & 0xffff;
     const v = value & 0xff;
 
-    if (this.writeUser) this.userRam[a] = v;
+    if (this.writeUser) {
+      const u = this.userWin[a >> 13];
+      u.store[u.base + (a & 0x1fff)] = v;
+    }
 
     if (this.is128k) {
       if (this.writeVideoA) this.videoRam[a] = v;
@@ -356,7 +382,17 @@ export class LynxMemory {
 
   /** The caller has checked the model (and so the RAM sizes) match. */
   loadState(r: StateReader): void {
-    r.rawInto(this.userRam);
+    // A 48K saved by 0.14 or before has 64K of user RAM, of which 0x6000-0x9FFF
+    // is what this one has: 0x8000 in the first half and 0x6000 in the second.
+    const rest = this.videoRam.length + (this.extraRam?.length ?? 0) + 3;
+    if (this.userRam.length === 0x4000 && r.remaining === 0x10000 + rest) {
+      const old = new Uint8Array(0x10000);
+      r.rawInto(old);
+      this.userRam.set(old.subarray(0x8000, 0xa000), 0);
+      this.userRam.set(old.subarray(0x6000, 0x8000), PAGE);
+    } else {
+      r.rawInto(this.userRam);
+    }
     r.rawInto(this.videoRam);
     if (this.extraRam) r.rawInto(this.extraRam);
     this.bankData = r.u8(); this.port80 = r.u8(); this.port58 = r.u8();

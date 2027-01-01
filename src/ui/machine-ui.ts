@@ -173,6 +173,8 @@ const CONTRIBUTIONS = {
   lynx: {
     Keyboard: lazy(() =>
       import('@/machines/lynx/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/lynx/ui/LibraryBrowser.tsx').then(m => ({ default: m.LynxLibraryBrowser }))),
   },
   c64: {
     Keyboard: lazy(() =>
@@ -248,6 +250,8 @@ const CONTRIBUTIONS = {
   'jupiter-ace': {
     Keyboard: lazy(() =>
       import('@/machines/jupiter-ace/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/jupiter-ace/ui/LibraryBrowser.tsx').then(m => ({ default: m.AceLibraryBrowser }))),
   },
   nc100: {
     HardwareSection: lazy(() =>

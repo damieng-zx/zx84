@@ -61,7 +61,7 @@ function lynxUi(model: LynxModel): MachineUiCapabilities {
     zipPolicy: 'media',
     persistMedia: disk,
     bootDisk: false,
-    library: false,
+    library: true,
     memoryRegions: [
       { value: 'rom-system', label: 'System ROM' },
       ...(disk ? [{ value: 'rom-dos', label: 'DOS ROM' }] : []),

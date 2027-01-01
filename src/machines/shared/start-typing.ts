@@ -1,6 +1,7 @@
 /**
- * Types the command that starts a disk, for one that only boots to the DOS
- * prompt. Ticked once a frame, so it runs headless too.
+ * Types the commands that start a program, for a disk that only boots to the DOS
+ * prompt or a tape that wants a LOAD and a RUN. Ticked once a frame, so it runs
+ * headless too.
  */
 
 /** Frames a key is held, and the gap after it: the Einstein's MOS needs both. */
@@ -22,9 +23,15 @@ export interface StartTypingHost {
   screen(): string;
   /** What the screen matches once the system is waiting for a command. */
   readonly prompt: RegExp;
+  /** A tape is being read: the prompt may take as long as it needs. */
+  loading?(): boolean;
   /** The prompt is up: called before the first key of each step. */
   ready?(): void;
 }
+
+/** The lines of `text`, each to be typed and entered at the same prompt. */
+export const linesAt = (prompt: RegExp, text: string): StartStep[] =>
+  text.split('\n').filter(line => line !== '').map(line => ({ prompt, text: `${line}\n` }));
 
 export class StartTyping {
   private steps: StartStep[] = [];
@@ -58,6 +65,7 @@ export class StartTyping {
     this.frames++;
     const { prompt, text } = this.steps[0];
     if (!this.typing) {
+      if (this.host.loading?.()) { this.frames = 0; return; }
       if (this.frames % LOOK_EVERY === 0 && prompt.test(this.host.screen())) {
         this.typing = true;
         this.frames = 0;

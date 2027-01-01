@@ -61,6 +61,13 @@ export interface LynxTape {
   readonly blocks: TapeBlock[];
 }
 
+/** Past any sync bytes the dump kept: some images have one before an entry or
+ *  between its name and its data. */
+function skipSync(data: Uint8Array, at: number): number {
+  while (at < data.length && data[at] === SYNC_BYTE) at++;
+  return at;
+}
+
 function u16le(data: Uint8Array, at: number): number {
   return data[at] | (data[at + 1] << 8);
 }
@@ -128,8 +135,7 @@ export function parseLynxTap(data: Uint8Array, sampleHz = LYNX_TAPE_HZ_48): Lynx
   let at = 0;
 
   while (at < data.length) {
-    // Some images carry a stray sync byte between entries.
-    while (at < data.length && data[at] === SYNC_BYTE) at++;
+    at = skipSync(data, at);
     if (at >= data.length) break;
 
     let name = '';
@@ -144,6 +150,7 @@ export function parseLynxTap(data: Uint8Array, sampleHz = LYNX_TAPE_HZ_48): Lynx
       at++;                                 // the closing quote
       nameBlock = block(data.subarray(start, at), bit0, bit1, 200);
       blocks.push(nameBlock);
+      at = skipSync(data, at);
     }
 
     const size = entrySize(data, at);
@@ -178,8 +185,7 @@ export function parseLynxTap(data: Uint8Array, sampleHz = LYNX_TAPE_HZ_48): Lynx
 /** Whether these bytes look like a Lynx tape rather than someone else's .tap. */
 export function isLynxTap(data: Uint8Array): boolean {
   if (data.length < 4) return false;
-  let at = 0;
-  while (at < data.length && data[at] === SYNC_BYTE) at++;
+  let at = skipSync(data, 0);
   if (data[at] === QUOTE) {
     at++;
     // A name is printable and ends in a quote within a sane distance.
@@ -187,6 +193,7 @@ export function isLynxTap(data: Uint8Array): boolean {
       if (data[at] === QUOTE) { at++; break; }
       if (data[at] < 0x20 || data[at] > 0x7e) return false;
     }
+    at = skipSync(data, at);
   }
   const size = entrySize(data, at);
   return size !== null && at + size <= data.length + 8;

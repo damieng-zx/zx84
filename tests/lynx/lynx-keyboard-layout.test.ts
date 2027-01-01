@@ -188,3 +188,30 @@ describe('Lynx keyboard geometry', () => {
     expect(bar.y + bar.height - (space.y + space.height)).toBe(pad);
   });
 });
+
+describe('typing a character', () => {
+  /** What the caps print for the software library to type: letters and words of
+   *  BASIC, and every character above a digit or beside the letters. */
+  const printed = LYNX_KEYS.filter(k => k.cell && k.region === 'main')
+    .flatMap(k => [{ char: k.main, cell: k.cell!, shift: false }, ...(k.shift ? [{ char: k.shift, cell: k.cell!, shift: true }] : [])])
+    .filter(k => /^[!-Z\[\]]$/.test(k.char));
+
+  it.each(printed)('presses the cap that prints $char', ({ char, cell, shift }) => {
+    const kb = new LynxKeyboard();
+    expect(kb.charDown(char)).toBe(true);
+    const down: string[] = [];
+    for (let line = 0; line < 10; line++) for (let bit = 0; bit < 8; bit++) if (!(kb.read(line) & (1 << bit))) down.push(`${line},${bit}`);
+    expect(down.sort()).toEqual([`${cell[0]},${cell[1]}`, ...(shift ? ['0,7'] : [])].sort());
+    kb.charUp(char);
+    for (let line = 0; line < 10; line++) expect(kb.read(line)).toBe(0xFF);
+  });
+
+  it('takes SHIFT for a small letter, as the Lynx starts in capitals', () => {
+    const kb = new LynxKeyboard();
+    kb.charDown('m');
+    expect(kb.read(5)).toBe(0xFF & ~(1 << 3));   // M
+    expect(kb.read(0)).toBe(0xFF & ~(1 << 7));   // SHIFT
+    kb.charUp('m');
+    expect([kb.read(5), kb.read(0)]).toEqual([0xFF, 0xFF]);
+  });
+});

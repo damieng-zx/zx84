@@ -24,7 +24,7 @@ import { Mc6850 } from '@/cores/mc6850.ts';
 import { WD179x } from '@/cores/wd179x.ts';
 import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
-import { StartTyping } from '@/machines/shared/start-typing.ts';
+import { linesAt, StartTyping } from '@/machines/shared/start-typing.ts';
 import { restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { IScreenRenderer } from '@/display/renderer.ts';
@@ -218,7 +218,7 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
     const own = this.services.disks.drives[0].mediaName !== '';
     this.startTyping.start([
       own ? { prompt: ASKS_FOR_DISK, text: '\n' } : { prompt: HELP_MENU, text: '\x1B' },
-      ...typed.split('\n').filter(line => line !== '').map(line => ({ prompt: CPM_PROMPT, text: `${line}\n` })),
+      ...linesAt(CPM_PROMPT, typed),
     ]);
   }
 

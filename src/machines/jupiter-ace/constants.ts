@@ -58,6 +58,13 @@ export const ACE_SCREEN_HEIGHT = 240;
  *  the CPU can re-trigger on. */
 export const ACE_INT_LENGTH_T = 8 * ACE_T_PER_LINE;
 
+/** What the CPU finds on the data bus as it acknowledges an interrupt, which is
+ *  the low half of the vector in interrupt mode 2. Nothing drives the bus then,
+ *  and the video circuit's byte shows through: 20h after a reset and a `LOAD`.
+ *  The board mixes it from the text and character RAM, in a way that is not
+ *  modelled here (MAME Testers 8916). Valkyr keeps its vector at 3D20h. */
+export const ACE_INT_BUS = 0x20;
+
 /** ROM space: 8KB of FORTH ROM at 0x0000. */
 export const ACE_ROM_SIZE = 0x2000;
 

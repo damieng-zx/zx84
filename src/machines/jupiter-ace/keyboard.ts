@@ -104,6 +104,7 @@ const KEY_MAP: Record<string, KeyMapping | ComboMapping> = {
 // symbol on the Ace: its SHIFT table (0x039E) gives the editing controls
 // (DELETE LINE, CAPS LOCK, INVERSE VIDEO, cursor keys, GRAPHICS, DELETE).
 const SS: KeyMapping = { row: 0, bit: 1 };  // Symbol Shift
+const CAPS: KeyMapping = { row: 0, bit: 0 };  // SHIFT
 
 const CHAR_MAP: Record<string, ComboMapping> = {
   '!':  [SS, { row: 3, bit: 0 }],  // SYM + 1
@@ -143,7 +144,32 @@ const CHAR_MAP: Record<string, ComboMapping> = {
 export class AceKeyboard extends MatrixKeyKeyboard {
   constructor() {
     // The Ace has a real SYMBOL SHIFT at [0,1]; its "CAPS SHIFT" is [0,0].
-    super({ keyMap: KEY_MAP, charMap: CHAR_MAP, capsShift: { row: 0, bit: 0 } });
+    super({ keyMap: KEY_MAP, charMap: CHAR_MAP, capsShift: CAPS });
+  }
+
+  /** Press the keys for a character: a capital takes SHIFT. False when the Ace
+   *  has no such character. */
+  charDown(char: string): boolean { return this.setChar(char, true); }
+  charUp(char: string): void { this.setChar(char, false); }
+
+  /** The characters held, since `setKey` counts presses and one may be repeated. */
+  private readonly charsDown = new Set<string>();
+
+  override reset(): void {
+    super.reset();
+    this.charsDown.clear();
+  }
+
+  private setChar(char: string, pressed: boolean): boolean {
+    const combo = CHAR_MAP[char];
+    const code = char === '\n' ? 'Enter' : char === ' ' ? 'Space' : /^[0-9]$/.test(char) ? `Digit${char}` : `Key${char.toUpperCase()}`;
+    const key = KEY_MAP[code] as KeyMapping | undefined;
+    const keys = combo ?? (key && (/^[A-Z]$/.test(char) ? [CAPS, key] : [key]));
+    if (!keys) return false;
+    if (this.charsDown.has(char) === pressed) return true;
+    if (pressed) this.charsDown.add(char); else this.charsDown.delete(char);
+    for (const k of keys) this.setKey(k.row, k.bit, pressed);
+    return true;
   }
 }
 

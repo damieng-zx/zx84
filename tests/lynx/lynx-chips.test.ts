@@ -65,7 +65,8 @@ describe('Lynx chip_state', () => {
     const m = machine();
     let video = chip(m, 'video');
     expect(video).toContain('bank port &7F &00, port &80 &00');
-    expect(video).toMatch(/&0000 ROM 0\s+&2000 ROM 1\s+&4000 ROM 2\s+&6000 RAM 3/);
+    // Its 16K of program RAM: A14 picks the half, so 0x6000 is the second.
+    expect(video).toMatch(/&0000 ROM 0\s+&2000 ROM 1\s+&4000 ROM 2\s+&6000 RAM 1\s+&8000 RAM 0/);
     expect(video).toContain('a store lands in RAM\n');
     m.cpu.portOut(0x7F, 0x02);
     expect(chip(m, 'video')).toContain('a store lands in RAM and blue/red');
