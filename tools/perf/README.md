@@ -415,3 +415,58 @@ pnpm exec tsx --tsconfig tsconfig.json tools/perf/frame-pixels.mjs --compare too
 Both runs matched across 96 frames (9,732,096 pixels) and all overlay data.
 Submissions fell from 88 to 48 for each 48-frame sequence. All four browser
 captures also matched the original dev build.
+
+## Spectrum multicolour timing
+
+Run `pnpm run perf:beam` to time the four ZX84 library demos at high scanline
+accuracy with contention enabled. This is separate from the ROM-free
+`pnpm run perf`. The first run downloads the Spectrum catalogue, firmware and
+four tapes through the library, then keeps them in the ignored `mcp/.cache`.
+The benchmark checks each tape against its expected size and CRC32.
+
+For a byte-for-byte comparison, use the same version of [beam.ts](beam.ts)
+with both source revisions and a fresh reference directory. If the parent
+predates this benchmark, copy the script into its `tools/perf` directory
+and run it with `pnpm exec tsx tools/perf/beam.ts`. Use an absolute reference
+directory when comparing separate worktrees.
+
+```sh
+# Parent, before modifying the renderer
+pnpm run perf:beam --capture tools/out/beam-dev
+# Candidate
+pnpm run perf:beam --compare tools/out/beam-dev --save tools/out/beam-after.json
+# Optional extra timing runs, each with a fresh output filename
+pnpm run perf:beam --save tools/out/beam-repeat.json
+```
+
+Capture stores compressed RGBA buffers, Z80 state, fetch counts, attribute
+write counts and baseline timings (about 75 MiB total). Comparison stops on
+the first difference. Each demo runs for 1,600 frames from boot with 48
+additional stops at different beam positions. SPACE advances both BIFROST
+demos to animated tiles. A frame counts as multicolour when the tape has
+finished, turbo is off, the CPU writes more than 768 attributes and at least
+one 8×8 cell contains three or more colours.
+
+Timing starts from fresh boots without beam stops or pixel comparisons.
+Each process runs 1,200 lead-in frames per demo, then interleaves three
+warm-up and nine measured batches of 150 frames. The table gives the median
+of 27 samples from three processes per revision. Times cover headless
+emulation including ULA rendering, excluding browser presentation.
+
+| Demo | Model | dev 220e89e7 µs/frame | Deferred drawing µs/frame | Time saved |
+| --- | --- | ---: | ---: | ---: |
+| BIFROST\* | 128K | 420.19 | 322.37 | 23.3% |
+| BIFROST\*2 | 48K | 493.47 | 371.90 | 24.6% |
+| NIRVANA | 48K | 474.78 | 361.63 | 23.8% |
+| NIRVANA+ | 48K | 470.31 | 355.54 | 24.4% |
+
+[Raw timings](beam-results.json) include a separate run of the synthetic
+benchmarks. The 48K register and memory loops used 23.6% and 25.1% less
+time respectively. The Apple I control changed by +0.1%.
+
+All 6,400 completed pictures (648,806,400 pixels, including 5,895 frames
+with active multicolour effects) and 192 partial pictures matched byte for
+byte. CPU state, timing and attribute write counts also matched. High
+accuracy keeps the existing beam calculation at display changes, sensor
+reads and debugger stops. It still draws after each instruction for active
+watchpoints, external traps and RZX playback.

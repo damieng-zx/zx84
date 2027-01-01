@@ -29,6 +29,7 @@
     "deploy": "pnpm run build && wrangler deploy",
     "mascot": "tsx tools/build-mascot.ts",
     "perf": "tsx tools/perf/bench.ts",
+    "perf:beam": "tsx tools/perf/beam.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"

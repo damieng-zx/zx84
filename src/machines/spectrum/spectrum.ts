@@ -335,7 +335,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
   private _skipRender = false;
 
   /** Scanline accuracy:
-   *  'high' = per-instruction partial-scanline render (multicolor/rainbow)
+   *  'high' = partial scanlines at display changes and beam observations (multicolour/rainbow)
    *  'mid'  = per-instruction but only completed lines (per-scanline border, no mid-line)
    *  'low'  = single bulk render at frame end (one border color, fastest)
    *
@@ -1255,6 +1255,9 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // Watchpoints are added/removed from the UI between rAFs, so caching
     // at frame start is exact for the duration of one frame.
     const watchActive = this.portWatchpoints.size > 0 || this.memWatchpoints.length > 0;
+    // Keep the original instruction boundaries for external traps, watchpoints
+    // (which can stop before the post-step render) and RZX snapshot handoffs.
+    const liveBeam = this._scanAcc === 2 && (watchActive || this.onTrap !== null || rzx !== null);
 
     // Init scanline rendering state for this frame
     // High and mid modes advance flash here (they render scanlines individually).
@@ -1323,6 +1326,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // menu / 48K editor key-wait loop, so queue the loader keystrokes and
       // disarm. setKey is the same matrix path the joystick uses.
       if (this.bootTrapPc >= 0 && this.cpu.pc === this.bootTrapPc && rzx === null && this.bootTrapReady()) {
+        // Some boot actions page memory or write the stack outside the CPU bus.
+        if (this._scanAcc === 2) this.renderPendingScanlines();
         this.bootTrapPc = -1;          // one-shot
         switch (this.bootTrapKind) {
           case 'rom48k': this.bootKeySteps = load48kSequence(); break;
@@ -1457,11 +1462,10 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // PIO request is held, and is offered again after the next instruction.
       if (amx !== null) amx.service(this.cpu, this.activity);
 
-      // Render display cells up to the current beam position.
-      // High (2): partial-scanline render every instruction (multicolor/rainbow).
-      // Mid  (1): whole-scanline render — cheap subtract+compare, ~312 renders/frame.
-      // Low  (0): skipped entirely — single renderFrame() at frame end.
-      if (this._scanAcc === 2) this.renderPendingScanlines();
+      // High accuracy can draw a whole stretch together while its inputs stay
+      // unchanged. The bus flushes at the exact T-state before a screen write,
+      // page flip, border, palette or video-mode change. Sensors flush on read.
+      if (liveBeam) this.renderPendingScanlines();
       else if (this._scanAcc === 1) this.renderCompletedScanlines();
 
       const elapsed = this.cpu.tStates - tBefore;
@@ -1506,6 +1510,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // frame's tape, boot-script and loader bookkeeping twice).
     const rzxReached = this.cpu.fetches >= rzxTarget;
     if (!rzxReached && this.cpu.tStates < frameEnd) {
+      // The debugger can now see the partial picture. Leave later pixels alone.
+      if (this._scanAcc === 2 && !liveBeam) this.renderPendingScanlines();
       this.midFrame = true;
       this.frameLive = true;
       this.intPendingF = intPending;
@@ -1739,7 +1745,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
 
   /**
    * Flush all remaining unrendered lines at frame end (mid + high modes).
-   * Picks up wherever the per-instruction renderer left off — partial-line
+   * Picks up wherever the last beam flush left off — partial-line
    * state (nextPixelX, nextDisplayCol) is zero in mid mode and non-zero in
    * high mode only when the beam stopped inside the last line.
    */
