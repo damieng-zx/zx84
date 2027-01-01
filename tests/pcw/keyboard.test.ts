@@ -13,7 +13,6 @@
 
 import { describe, expect, it } from 'vitest';
 import { PcwKeyboard } from '@/machines/pcw/pcw-keyboard.ts';
-import { PCW_KEYBOARD_OFFSET } from '@/machines/pcw/constants.ts';
 
 function key(code: string) {
   return { code, key: code, shift: false, ctrl: false, alt: false };
@@ -73,16 +72,6 @@ describe('PCW keyboard matrix', () => {
     expect(kbd.matrix[0x0D] & 0x40).toBe(0);
   });
 
-  it('writes the matrix into block 3 at &3FF0', () => {
-    const kbd = new PcwKeyboard();
-    kbd.handleKeyEvent(key('KeyQ'), true);   // &3FF8 b3
-    const block = new Uint8Array(0x4000);
-    kbd.writeInto(block, PCW_KEYBOARD_OFFSET);
-    expect(block[0x3FF8] & (1 << 3)).not.toBe(0);   // pressed sets the bit
-    expect(block[0x3FEF]).toBe(0);           // nothing written below &3FF0
-    expect(block[0x3FFD] & 0x80).toBe(0x80);
-  });
-
   it('idles as all zeros, so the XBIOS sees no key go down at boot', () => {
     const kbd = new PcwKeyboard();
     for (let i = 0; i < 0x0C; i++) {
@@ -94,19 +83,16 @@ describe('PCW keyboard matrix', () => {
     // b6 is LK1, which would put the keyboard into self-test and make the BIOS
     // disregard it; b7 is LK3. Both are disconnected on a stock machine.
     const kbd = new PcwKeyboard();
-    const block = new Uint8Array(0x4000);
-    kbd.writeInto(block, PCW_KEYBOARD_OFFSET);
-    expect(block[0x3FFE] & 0x40).toBe(0);
-    expect(block[0x3FFE] & 0x80).toBe(0);
+    expect(kbd.matrix[0xE] & 0x40).toBe(0);
+    expect(kbd.matrix[0xE] & 0x80).toBe(0);
   });
 
   it('toggles &3FFF b6 on every scan, as the keyboard heartbeat', () => {
     const kbd = new PcwKeyboard();
-    const block = new Uint8Array(0x4000);
     const seen: number[] = [];
     for (let i = 0; i < 4; i++) {
-      kbd.writeInto(block, PCW_KEYBOARD_OFFSET);
-      seen.push(block[0x3FFF] & 0x40);
+      kbd.scan();
+      seen.push(kbd.matrix[0xF] & 0x40);
     }
     expect(seen[0]).not.toBe(seen[1]);
     expect(seen[1]).not.toBe(seen[2]);

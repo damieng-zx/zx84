@@ -167,8 +167,6 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     // tell the controller answers instantly. Give it a response time.
     this.fdc.intResponseTicks = PCW_FDC_INT_RESPONSE_LINES;
 
-    // The gate array presents the keyboard matrix at &3FF0-&3FFF of block 3.
-    this.memory.attachKeyboard(this.keyboard.matrix);
 
     installPcwMemoryHooks(this);
     wirePcwPortIO(this);
@@ -605,10 +603,11 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     return op === 0xCB || op === 0xDD || op === 0xED || op === 0xFD ? 2 : 1;
   }
 
-  /** One keyboard transmission (the matrix itself is read live through the
-   *  block-3 overlay). Counts as keyboard activity only while a key is held. */
+  /** One keyboard transmission. Counts as keyboard activity only while a key is
+   *  held. */
   private scanKeyboard(): void {
     this.keyboard.scan();
+    this.memory.storeKeyboard(this.keyboard.matrix);
     if (this.keyboard.anyKeyDown) this.activity.kbdReads++;
   }
 

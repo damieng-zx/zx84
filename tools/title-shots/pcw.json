@@ -162,12 +162,17 @@
  "pcw-apple-jack": {
   "title": "Apple Jack",
   "loading": {
-   "steps": "load wait:300 key:space wait:200 key:space wait:200 key:enter wait:400 hold:right:30 wait:100 shot hold:left:30 shot",
+   "steps": "load wait:400 shot key:enter wait:300 key:enter wait:150 shot hold:right:40 shot key:space wait:12 shot",
    "file": 0,
    "model": "pcw8512",
-   "frame": 375
+   "frame": 1266
   },
-  "note": "Stays on the instructions screen"
+  "running": {
+   "steps": "load wait:400 shot key:enter wait:300 key:enter wait:150 shot hold:right:40 shot key:space wait:12 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1816
+  }
  },
  "pcw-aranas": {
   "title": "Arañas",
@@ -2299,12 +2304,17 @@
  "pcw-micro-trivia": {
   "title": "Micro Trivia",
   "loading": {
-   "steps": "load wait:300 key:enter wait:400 load key:enter wait:900 load key:enter wait:900 load shot",
+   "steps": "load wait:300 swap:2 wait:60 key:enter wait:500 load wait:700 shot key:enter wait:200 key:enter wait:600 load wait:200 shot key:5 wait:400 load wait:300 shot key:1 wait:60 shot wait:300 shot",
    "file": 0,
    "model": "pcw8512",
-   "frame": 1305
+   "frame": 2444
   },
-  "note": "Stops with a Bad Record Number error when play starts"
+  "running": {
+   "steps": "load wait:300 swap:2 wait:60 key:enter wait:500 load wait:700 shot key:enter wait:200 key:enter wait:600 load wait:200 shot key:5 wait:400 load wait:300 shot key:1 wait:60 shot wait:300 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4462
+  }
  },
  "pcw-microdraft": {
   "title": "Microdraft",
@@ -4255,12 +4265,17 @@
  "pcw-yes-prime-minister": {
   "title": "Yes Prime Minister",
   "loading": {
-   "steps": "load wait:300 key:space wait:300 key:space wait:600 load wait:300 key:space wait:900 load key:space wait:900 load key:space wait:900 load",
+   "steps": "load wait:300 key:1 wait:60 key:space wait:150 hold:left:10 wait:30 key:space wait:300 swap:2 wait:60 key:space wait:500 load wait:500 shot key:space wait:600 load wait:400 shot key:space wait:900 shot",
    "file": 0,
    "model": "pcw8512",
    "frame": 315
   },
-  "note": "Only a diary header is drawn after the title"
+  "running": {
+   "steps": "load wait:300 key:1 wait:60 key:space wait:150 hold:left:10 wait:30 key:space wait:300 swap:2 wait:60 key:space wait:500 load wait:500 shot key:space wait:600 load wait:400 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4885
+  }
  },
  "pcw-zork-ii-the-wizard-of-frobozz": {
   "title": "Zork II: The Wizard of Frobozz",
