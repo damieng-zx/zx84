@@ -61,7 +61,7 @@ const PCW_UI: MachineUiCapabilities = {
   // No hidden boot disc is offered: a PCW needs a CP/M+ system disc, and
   // whether one can be redistributed is unsettled. Users supply their own.
   bootDisk: false,
-  library: false,
+  library: true,
   memoryRegions: [],
   charset: 'spectrum',
 };

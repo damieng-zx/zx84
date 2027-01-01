@@ -29,7 +29,7 @@ import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import type { PcwConfig } from './config.ts';
 import {
   PCW_BANK_BLOCK_MASK, PCW_BANK_READ_SHIFT, PCW_BANK_SINGLE, PCW_BANK_WRITE_MASK,
-  PCW_BLOCK_SIZE, PCW_KEYBOARD_BLOCK, PCW_KEYBOARD_OFFSET, PCW_RESET_BLOCKS,
+  PCW_BLOCK_SIZE, PCW_KEYBOARD_BLOCK, PCW_KEYBOARD_OFFSET, PCW_RESET_BLOCKS, PCW_RESET_MEMCTL,
   PCW_VIDEO_ADDRESS_MASK,
 } from './constants.ts';
 
@@ -74,7 +74,7 @@ export class PcwMemory implements IMachineMemory {
   /** Raw &F0-&F3 values, as last written. */
   readonly banks = new Uint8Array(4);
   /** Raw &F4 value: which blocks have reads forced to follow writes. */
-  memctl = 0;
+  memctl = PCW_RESET_MEMCTL;
 
   /** The live keyboard matrix, overlaid on CPU reads of &3FF0-&3FFF within
    *  physical block 3 (MAME pcw.cpp installs a read handler there whenever
@@ -218,7 +218,7 @@ export class PcwMemory implements IMachineMemory {
   reset(): void {
     // Reset paging is blocks 0-3 in order, each selected for read and write.
     for (let i = 0; i < 4; i++) this.banks[i] = PCW_RESET_BLOCKS[i];
-    this.memctl = 0;
+    this.memctl = PCW_RESET_MEMCTL;
     // RAM contents survive a warm reset on real hardware, and the boot sector
     // re-initialises everything it depends on, so nothing is cleared here.
     this.applyPaging();

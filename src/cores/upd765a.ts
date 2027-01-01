@@ -319,6 +319,26 @@ export class UPD765A implements FloppyController {
   connected = [true, true];
 
   /**
+   * "A drive is ready only while its disc is turning." Off by default: the +3
+   * and CPC software this core grew up with never asks after stopping the motor.
+   *
+   * The PCW sets it. CP/M Plus from 1.12 and LocoScript of the same age find out
+   * which disc controller is fitted by stopping the motor and asking about drive
+   * 0 until it is no longer ready, and wait for ever if it always is.
+   */
+  readyNeedsMotor = false;
+
+  /**
+   * Per-drive "the head moves in 80-track steps". A disc recorded with 40 tracks
+   * then has one under every second position, and is read by stepping twice for
+   * each; the position between is still over the same wide track. A disc with 80
+   * tracks is read as it stands.
+   */
+  fineSteps = [false, false];
+  /** Per-drive "this disc was recorded with 40 tracks". */
+  private wideTracks = [false, false];
+
+  /**
    * Set to the unit number (0/1) when FORMAT_TRACK finishes; cleared by the
    * UI layer after it refreshes disk metadata.  -1 = no pending refresh.
    */
@@ -473,6 +493,9 @@ export class UPD765A implements FloppyController {
    */
   private resEotOnly = false;
 
+  /** A clean transfer ended because the disc has no sector with the next number. */
+  private exNoNext = false;
+
   // ── Realistic timing ────────────────────────────────────────────────
   //
   // Off by default. With `timing = 'instant'` every command finishes the
@@ -565,6 +588,9 @@ export class UPD765A implements FloppyController {
   /** Bytes of the IDAM's preceding sync field the data separator needs to lock
    *  on to: a search that starts later than this misses the ID. */
   private static readonly ID_LEAD = 4;
+
+  /** The most tracks a 40-track drive fits on a disc: a few past 40 is common. */
+  private static readonly MAX_WIDE_TRACKS = 43;
 
   private prof: Upd765Profile = emptyProfile();
 
@@ -902,6 +928,12 @@ export class UPD765A implements FloppyController {
    * set — CRC, control mark, overrun, not-ready — are left exactly as they are:
    * TC does not make a failed read succeed.
    *
+   * **A gap in the sector numbers.** The same goes for a transfer that found no
+   * sector with the next number: the real controller looks for it until the
+   * index hole has passed twice, some 400 ms, so a TC straight after the last
+   * byte arrives first and the command ends normally. The PCW's Distractions
+   * numbers its sectors 1, 2, 4, 8, 16… and reads them one at a time.
+   *
    * Machines that never drive TC (the +3, the CPC) cannot reach this path at
    * all, so their End-of-Cylinder behaviour, which several copy protections
    * depend on, is untouched.
@@ -928,14 +960,17 @@ export class UPD765A implements FloppyController {
     }
 
     if (this.phase === Phase.Result && this.resPos === 0 && this.resEotOnly) {
+      const noNext = (this.resBuf[1] & ST1_NO_DATA) !== 0;
+      if (noNext) this.resultAt = Math.min(this.resultAt, this.t);   // the search stops here
       this.resBuf[0] &= ~ST0_ABNORMAL;
-      this.resBuf[1] &= ~0x80;   // ST1 EN (End of Cylinder)
+      this.resBuf[1] &= ~(0x80 | ST1_NO_DATA);   // EN (End of Cylinder), ND
+      this.resBuf[2] = 0;        // the wrong-cylinder bits that go with ND
       this.resBuf[3] = this.exC;
       this.resBuf[4] = this.exH;
-      this.resBuf[5] = this.exR;
+      this.resBuf[5] = noNext ? (this.exR + 1) & 0xFF : this.exR;
       this.resEotOnly = false;
-      this.log('  ← TC before result read: End-of-Cylinder rewritten as normal '
-        + `termination, C=${this.exC} R=${this.exR}`);
+      this.log('  ← TC before result read: rewritten as normal '
+        + `termination, C=${this.exC} R=${this.resBuf[5]}`);
     }
   }
 
@@ -1030,6 +1065,9 @@ export class UPD765A implements FloppyController {
   insertDisk(image: DskImage, unit: number = 0): void {
     const phys = this.physUnit(unit);
     this.disks[phys] = image;
+    // By the tracks that hold something: an image can have room for 80 and 40 in it.
+    this.wideTracks[phys] = !image.tracks.slice(UPD765A.MAX_WIDE_TRACKS)
+      .some(sides => sides.some(side => (side?.sectors.length ?? 0) > 0));
     this.idIndex[phys] = 0;
     this.flipSide[phys] = 0;        // a freshly inserted disk always starts Side A
     this.dirty[phys] = false;       // a freshly inserted image has no unsaved writes
@@ -1339,6 +1377,7 @@ export class UPD765A implements FloppyController {
     // than accepting whatever's at exR outright (see findSectorForCommand).
     const found = this.findSectorForCommand(track, this.exR, this.exEOT, this.exCmd, this.exCmdC, this.exCmdH);
     if (!found) {
+      this.exNoNext = this.exST1 === 0 && this.exST2 === 0 && !this.exAbnormal;
       this.exR--;
       this.exST1 |= 0x04;
       this.exST2 |= this.wrongCylinderBits(track, this.exCmdC);
@@ -1551,8 +1590,9 @@ export class UPD765A implements FloppyController {
     // End-of-Cylinder termination and nothing else went wrong, so a TC that
     // arrives before the CPU has read a result byte means the transfer was
     // stopped rather than run off the end.
-    this.resEotOnly = this.exHitEOT && !this.exAbnormal
-      && (st1 & ~0x80) === 0 && this.exST2 === 0;
+    this.resEotOnly = this.exNoNext || (this.exHitEOT && !this.exAbnormal
+      && (st1 & ~0x80) === 0 && this.exST2 === 0);
+    this.exNoNext = false;
 
     this.finishes++;
     if (this.timed) {
@@ -1618,7 +1658,8 @@ export class UPD765A implements FloppyController {
     // bit 3 = two-side. An absent drive reports neither that nor ready.
     let st3 = unit | (head << 2) | (this.connected[phys] ? 0x08 : 0);
     if (this.pcn[phys] === 0) st3 |= 0x10; // Track 0
-    if (this.connected[phys] && (this.disks[phys] || this.forceReady[phys])) {
+    if (this.connected[phys] && (this.disks[phys] || this.forceReady[phys])
+      && (!this.readyNeedsMotor || this.motorState)) {
       st3 |= 0x20; // bit 5 = ready
     }
     if (this.writeProtect[phys]) st3 |= 0x40; // bit 6 = write protected
@@ -1683,12 +1724,17 @@ export class UPD765A implements FloppyController {
     this.phase = Phase.Idle;
   }
 
+  /** Which of the disc's tracks the head is over (see {@link fineSteps}). */
+  private trackUnderHead(phys: number): number {
+    return this.fineSteps[phys] && this.wideTracks[phys] ? this.pcn[phys] >> 1 : this.pcn[phys];
+  }
+
   /** Look up the track at the current head position. */
   private getTrack(unit: number, head: number): DskTrack | null {
     const phys = this.physUnit(unit);
     const disk = this.disks[phys];
     if (!disk) return null;
-    const cyl = this.pcn[phys];
+    const cyl = this.trackUnderHead(phys);
     if (cyl >= disk.numTracks) return null;
     const side = (this.singleSided[phys] ? 0 : head) + this.flipSide[phys];
     if (side >= disk.numSides) return null;
@@ -1935,7 +1981,7 @@ export class UPD765A implements FloppyController {
     // FDC from finding sector R+1 after reading R on such tracks — the head is
     // positioned at the wrong cylinder. We simulate this by stopping after one
     // sector, matching the single-sector-per-command behaviour real hardware gives.
-    const physCyl = this.pcn[this.physUnit(unit)];
+    const physCyl = this.trackUnderHead(this.physUnit(unit));
     this.exSingleSector = (sector.c !== physCyl);
 
     this.phase = Phase.Execution;
@@ -2103,6 +2149,14 @@ export class UPD765A implements FloppyController {
     const physU = this.physUnit(this.exUnit);
     const disk = this.disks[physU];
     if (!disk) { this.finishExecution(); return; }
+
+    // An 80-track head formatting a 40-track disc leaves it with 80: each old
+    // track still lies under two positions until those are written over.
+    if (this.fineSteps[physU] && this.wideTracks[physU]) {
+      disk.tracks = disk.tracks.slice(0, UPD765A.MAX_WIDE_TRACKS).flatMap(sides => [[...sides], [...sides]]);
+      disk.numTracks = disk.tracks.length;
+      this.wideTracks[physU] = false;
+    }
 
     const cyl    = this.pcn[physU];
     const head   = this.exHead;

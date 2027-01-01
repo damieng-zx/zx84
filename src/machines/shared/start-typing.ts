@@ -3,7 +3,7 @@
  * prompt. Ticked once a frame, so it runs headless too.
  */
 
-/** Frames a key is held, and the gap after it: the MOS needs both. */
+/** Frames a key is held, and the gap after it: the Einstein's MOS needs both. */
 const KEY_DOWN_FRAMES = 5;
 const KEY_UP_FRAMES = 5;
 /** Frames before giving up on the prompt: 30 seconds, more than any DOS takes. */
@@ -11,15 +11,16 @@ const PROMPT_LIMIT = 1500;
 /** Reading the screen is not free, and the prompt is in no hurry. */
 const LOOK_EVERY = 5;
 
-/** Drive 0's prompt, last on the screen, with or without the cursor after it. */
-const PROMPT = /(?:^|\n)\s*0:[^\w\n]*\s*$/;
-
 /** What the typing needs of the machine. */
 export interface StartTypingHost {
   /** Press or release the key for a character (`\n` is ENTER). */
   key(char: string, down: boolean): void;
   /** The text on screen. */
   screen(): string;
+  /** What the screen matches once the system is waiting for a command. */
+  readonly prompt: RegExp;
+  /** The prompt is up: called once, before the first key. */
+  ready?(): void;
 }
 
 export class StartTyping {
@@ -51,9 +52,10 @@ export class StartTyping {
     if (!this.active) return;
     this.frames++;
     if (!this.typing) {
-      if (this.frames % LOOK_EVERY === 0 && PROMPT.test(this.host.screen())) {
+      if (this.frames % LOOK_EVERY === 0 && this.host.prompt.test(this.host.screen())) {
         this.typing = true;
         this.frames = 0;
+        this.host.ready?.();
         this.host.key(this.text[0], true);
       } else if (this.frames > PROMPT_LIMIT) this.cancel();
       return;

@@ -209,6 +209,11 @@ const KEY_MAP: Record<string, readonly Cell[]> = {
   ControlLeft: [ALT], ControlRight: [ALT], AltLeft: [EXTRA], AltRight: [EXTRA],
 };
 
+/** The host key for a character that is not a letter or digit. */
+const CHAR_CODES: Record<string, string> = {
+  '\n': 'Enter', ' ': 'Space', '.': 'Period', ',': 'Comma', '-': 'Minus', '/': 'Slash', ';': 'Semicolon',
+};
+
 /** Matrix bytes that carry key bits (&3FF0-&3FFB). The last four are status
  *  and key groups, which `refreshDerived` owns. */
 const KEY_BYTES = 0x0C;
@@ -292,6 +297,13 @@ export class PcwKeyboard {
     if (e.code === 'CapsLock' && down) this.shiftLock = !this.shiftLock;
     this.refreshDerived();
     return true;
+  }
+
+  /** Press or release the unshifted key for a character (`\n` is RETURN). */
+  pressChar(char: string, down: boolean): void {
+    const code = CHAR_CODES[char]
+      ?? (/^[a-z]$/i.test(char) ? `Key${char.toUpperCase()}` : /^\d$/.test(char) ? `Digit${char}` : '');
+    this.handleKeyEvent({ code } as HostKeyEvent, down);
   }
 
   /** Count one press or release of cell `id`, setting its bit while held. */

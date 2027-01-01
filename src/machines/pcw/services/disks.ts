@@ -47,6 +47,7 @@ export class PcwDiskService implements DiskService {
   }
 
   eject(id: string): void {
+    if (unitOf(id) === 0) this.m.cancelStart();
     this.m.fdc.ejectDisk(unitOf(id));
     this.names.delete(id);
   }

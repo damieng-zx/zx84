@@ -157,6 +157,16 @@ describe('PCW system commands (&F8 out)', () => {
     expect(m.cpu.portIn(0xF8) & 0x20).toBe(0x20);
   });
 
+  it('keeps the FDC quiet for longer than a timer interrupt\'s absence', () => {
+    // CP/M sends a command's last byte and only then waits for the answer. A
+    // timer interrupt can land in between, every 52 lines, and an answer seen in
+    // it is thrown away. A sector's own ID, gap and data mark take 2 ms (31
+    // lines) to pass the head, so the answer is never due before that either.
+    expect(PCW_FDC_INT_RESPONSE_LINES).toBeGreaterThan(52);
+    // Well inside one turn of the disc, 200 ms (3125 lines).
+    expect(PCW_FDC_INT_RESPONSE_LINES).toBeLessThan(3125);
+  });
+
   it('ignores command numbers past the documented set', () => {
     // Command 9 is motor-on; 25 must NOT be treated as 9 with spare bits.
     const m = new PcwMachine('pcw8256');

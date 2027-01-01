@@ -132,6 +132,16 @@ export const PCW_BLOCKS_512K = 32;
  */
 export const PCW_RESET_BLOCKS = [0x80, 0x81, 0x82, 0x83] as const;
 
+/**
+ * Port &F4 at power-on: every block's reads follow its writes.
+ *
+ * No document gives this. The boot program never writes &F4, and the games that
+ * page with bit 7 clear settle it. Opera Soft's and Ocean's write one block number
+ * and then run code from it, which only works with the lock on. La Abadía del
+ * Crimen and Astro Marine Corps, which do want split reads, write 0 here first.
+ */
+export const PCW_RESET_MEMCTL = 0xF0;
+
 /** Bit 7 of a &F0-&F3 write: one block for both reads and writes. */
 export const PCW_BANK_SINGLE = 0x80;
 /** Block number field when PCW_BANK_SINGLE is set (0-127 = up to 2MB). */
@@ -156,17 +166,20 @@ export const PCW_FDC_REGISTER_BIT = 0x01;
 
 /**
  * Scan lines the controller is given to answer a command before its interrupt
- * line is allowed to rise — 16 lines, about a millisecond.
+ * line is allowed to rise: 64 lines, about four milliseconds.
  *
- * See `UPD765A.intResponseTicks` for why an instant answer wedges the CP/M
- * Plus boot. A millisecond is two orders of magnitude more than the ~26us
- * window that has to be covered, and still far less than the time any real
- * command takes (Read ID alone waits up to a revolution, 200ms), so it can
- * never make software wait longer than the hardware would. It costs nothing in
- * throughput either: the BIOS only notices an interrupt on a 300Hz tick, so the
- * 3.3ms between ticks sets the pace whatever this is.
+ * See `UPD765A.intResponseTicks` for why an instant answer wedges CP/M Plus.
+ * Its disc driver sends the last command byte and only then marks itself as
+ * waiting; an answer that arrives in between is thrown away and the driver waits
+ * for ever. That gap is ~26us of code, but a timer interrupt can land in it, so
+ * the delay has to outlast one: they come every 3.3ms, and at one millisecond
+ * about one program in ten hung while loading on an 8512.
+ *
+ * Still faster than the real thing. At 32us a byte the sector's ID field, gap
+ * and data mark alone take 2ms to pass the head, after waiting for the sector to
+ * come round, and a seek takes longer again.
  */
-export const PCW_FDC_INT_RESPONSE_LINES = 16;
+export const PCW_FDC_INT_RESPONSE_LINES = 64;
 
 export const PORT_BANK0 = 0xF0;    // block at 0000
 export const PORT_BANK1 = 0xF1;    // block at 4000

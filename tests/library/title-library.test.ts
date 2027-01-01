@@ -28,6 +28,11 @@ describe('buildTitleLibrary', () => {
     }]);
   });
 
+  it('marks a side the running program asks for', () => {
+    const { titles } = buildTitleLibrary('einstein-disk', [record([{ boot: 'direct' }, { boot: 'swap' }])], SOURCES, new Map([[A, IMAGE]]));
+    expect(titles[0].files.map(file => file.swap)).toEqual([undefined, true]);
+  });
+
   it('leaves out a disk that was not seen running or cannot be had, and a title with no disk', () => {
     const { titles, skipped } = buildTitleLibrary('einstein-disk',
       [record([{ verified: false }, { models: [] }, { format: 'mtx-disk' }, { url: 'https://example.org/gone' }]), record([])],
