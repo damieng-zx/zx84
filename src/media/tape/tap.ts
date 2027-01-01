@@ -602,6 +602,18 @@ export class TapeDeck {
     }
   }
 
+  /** T-states from now in which the level cannot change, whatever is playing.
+   *  It may hold for longer: a pause may fall to the level it is already at, and
+   *  of a direct recording only the sample in progress counts. */
+  levelHoldsFor(): number {
+    if (!this.playing || this.paused || this.phase === TapePhase.IDLE) return 0;
+    if (this.phase === TapePhase.PAUSE) {
+      return this.pauseFlipAt > 0 ? Math.min(this.pauseFlipAt, this.pauseRemaining) : this.pauseRemaining;
+    }
+    const end = this.phase === TapePhase.DIRECT ? this.directTStatesPerSample : this.pulseLen;
+    return Math.max(0, end - this.tInPulse);
+  }
+
   /**
    * Number of T-states until the next EAR transition (given the T-states
    * already accumulated within the current pulse), or null when the tape is

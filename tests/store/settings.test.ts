@@ -378,8 +378,10 @@ describe('settings — reset defaults vs initial defaults consistency', () => {
       tapeFastRom: s.tapeFastRom(), tapeTurbo: s.tapeTurbo(),
       tapeSoundEnabled: s.tapeSoundEnabled(),
     };
-    s.setTapeAutoRewind(false);
+    expect(s.tapeEdgeLoad()).toBe(false);
+    s.setTapeAutoRewind(false); s.setTapeEdgeLoad(true);
     s.resetSettingsGroup('tape');
+    expect(s.tapeEdgeLoad()).toBe(false);
     expect({
       tapeAutoRewind: s.tapeAutoRewind(), tapeCollapseBlocks: s.tapeCollapseBlocks(),
       tapeFastRom: s.tapeFastRom(), tapeTurbo: s.tapeTurbo(),

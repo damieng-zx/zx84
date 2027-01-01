@@ -389,3 +389,15 @@ describe('loaderActive', () => {
     expect(rig.d.userOverride).toBe(false);
   });
 });
+
+describe('windowEndT', () => {
+  it('moves only on the first read at or after it', () => {
+    const rig = new Rig(true);
+    rig.wait(1000); rig.read(0x80);
+    const end = rig.d.windowEndT;
+    rig.wait(end - 1 - rig.now); rig.read(0x81);
+    expect(rig.d.windowEndT).toBe(end);
+    rig.wait(1); rig.read(0x82);
+    expect(rig.d.windowEndT).toBeGreaterThan(end);
+  });
+});

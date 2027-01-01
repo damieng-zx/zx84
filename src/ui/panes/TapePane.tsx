@@ -12,7 +12,7 @@ import {
   tapeLoaded, tapeName, tapeBlocks, tapePosition, tapePlaying, tapePaused, casBlocks, casPosition,
 } from '@/state/tape-state.ts';
 import { machineCaps } from '@/state/machine-caps.ts';
-import { tapeAutoRewind, tapeCollapseBlocks, setTapeCollapseBlocks, tapeFastRom, setTapeFastRom, tapeTurbo, setTapeTurbo, tapeSoundEnabled, setTapeSoundEnabled } from '@/store/settings.ts';
+import { tapeAutoRewind, tapeCollapseBlocks, setTapeCollapseBlocks, tapeFastRom, setTapeFastRom, tapeTurbo, setTapeTurbo, tapeEdgeLoad, setTapeEdgeLoad, tapeSoundEnabled, setTapeSoundEnabled } from '@/store/settings.ts';
 import { persistSetting, resetSettingsGroup } from '@/store/settings.ts';
 import { parseTapeBlockMeta } from '@/ui/panes/tape-block-meta.ts';
 import { openFile } from '@/ui/file-picker.ts';
@@ -83,6 +83,11 @@ export function TapePane() {
             // offer fast loading; the toggle would be dead elsewhere.
             ...(machineCaps().fastRomLoading ? [{ value: 'fast-rom', label: 'Fast ROM loading', checked: tapeFastRom() }] : []),
             { value: 'turbo', label: 'Turbo while loading', checked: tapeTurbo() },
+            // Part of turbo, so it is greyed out without it.
+            ...(machineCaps().edgeLoading ? [{
+              value: 'edge', label: 'Edge loading', checked: tapeEdgeLoad(), disabled: !tapeTurbo(),
+              title: 'Skip a loader\'s waiting during turbo, for a faster load',
+            }] : []),
           ]}
           onSelect={(value) => {
             if (value === 'fast-rom') {
@@ -92,6 +97,10 @@ export function TapePane() {
             } else if (value === 'turbo') {
               setTapeTurbo(!tapeTurbo());
               persistSetting('tape-turbo-load', tapeTurbo() ? 'on' : 'off');
+              applyDisplaySettings();
+            } else if (value === 'edge') {
+              setTapeEdgeLoad(!tapeEdgeLoad());
+              persistSetting('tape-edge-load', tapeEdgeLoad() ? 'on' : 'off');
               applyDisplaySettings();
             } else if (value === 'tape-sound') {
               setTapeSoundEnabled(!tapeSoundEnabled());
