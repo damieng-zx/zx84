@@ -44,9 +44,6 @@ export function installTrs80MemoryHooks(m: Trs80Machine): void {
     else if (addr >= 0x37EC && addr < 0x37F0 && m.expansion.fitted) m.activity.fdcAccesses++;
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val & 0xFF, 'write');
   };
-
-  cpu._contendAccurate = () => {};
-  cpu.contend = () => {};
 }
 
 /** Wire CPU port I/O: port 0xFF on the Model I, E0-FF on the Model III. */

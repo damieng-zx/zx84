@@ -77,7 +77,6 @@ export function writePort(m: SamCoupeMachine, port: number, value: number, t: nu
 
 export function wireBus(m: SamCoupeMachine): void {
   const { cpu, memory, asic } = m;
-  cpu._contendAccurate = cpu.contend = () => {};
   cpu.read8 = addr => {
     addr &= 0xffff;
     if (memory.pages[addr >> 14] >= 0) cpu.tStates += asic.memoryWait(m.frameTime);

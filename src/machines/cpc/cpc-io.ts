@@ -185,6 +185,8 @@ export function installCpcMemoryHooks(m: CpcMachine): void {
   // side-effects fire. Null on non-Plus models.
   const asic = m.config.isPlus ? (m.gateArray as unknown as Asic) : null;
 
+  // Internal (non-MREQ) cycles are never stretched by /WAIT — only the bus
+  // cycles below and the port hooks in wireCpcPortIO are.
   cpu.read8 = (addr: number): number => {
     cpu.tStates = cpcMemCycleStart(cpu.tStates);
     addr &= 0xFFFF;
@@ -207,11 +209,6 @@ export function installCpcMemoryHooks(m: CpcMachine): void {
     }
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val & 0xFF, 'write');
   };
-
-  // Internal (non-MREQ) cycles are never stretched by /WAIT — only the bus
-  // cycles above and the port hooks in wireCpcPortIO are.
-  cpu._contendAccurate = () => {};
-  cpu.contend = () => {};
 }
 
 /** Wire CPU port-in/out to the Gate Array, CRTC, PPI, ROM select, and FDC. */

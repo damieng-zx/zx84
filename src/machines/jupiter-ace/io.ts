@@ -33,9 +33,6 @@ export function installAceMemoryHooks(m: JupiterAceMachine): void {
     memory.writeByte(addr, val);
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val & 0xFF, 'write');
   };
-
-  cpu._contendAccurate = () => {};
-  cpu.contend = () => {};
 }
 
 /** Wire CPU port-in/out to the ULA (keyboard + tape + buzzer). */

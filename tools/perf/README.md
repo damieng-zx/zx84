@@ -583,3 +583,53 @@ Across 28,000 game frames and 12,000 demo frames, all 4,055,040,000 pixels
 and 38,338,593 Float32 stereo pairs matched byte for byte. The demos also
 matched at 384 mid-frame beam stops. The comparison included Z80 state,
 T-states, fetch counts and attribute write counts at each checkpoint.
+
+## Z80 boards without internal waits
+
+```sh
+pnpm run perf --z80 --save tools/out/z80-before.json
+pnpm run perf --z80 --compare tools/out/z80-before.json
+```
+
+Use the same benchmark code on both revisions. This opt-in set runs one
+model from each Z80 family, including the 48K Spectrum as a control. It
+loads a small program into writable RAM without firmware. The loop mixes
+register work with ordinary memory accesses, an indexed read and DJNZ.
+The last two exercise groups of five internal cycles. This measures a
+workload rich in internal cycles. Real games vary in instruction mix and
+time spent on graphics and sound.
+
+The core now recognises its own empty contention handler. With that handler
+it advances all the internal cycles together. Installing a custom handler
+restores individual calls, and the Spectrum keeps its address-based check.
+The memory and port hooks still handle their own waits.
+
+[Paired measurements](z80-contention-results.json) compare this change with
+`b190d45c`. A local runner used four fresh process pairs on one logical
+core, rotating the starting title and alternating which build ran first.
+Each process ran three warm-ups and six measured batches of 100 frames per
+case. The runner also booted the CPC 6128, Toshiba HX-10, Einstein TC-01
+and Spectrum 48K from local firmware. These extra boot cases are separate
+from the ROM-free command above.
+
+| Group excluding Spectrum | Before µs/frame | After µs/frame | Paired saving | Faster rounds |
+| --- | ---: | ---: | ---: | ---: |
+| 16 RAM loops | 515.22 | 480.25 | 5.84% | 23/24 |
+| 3 firmware boots | 1,284.29 | 1,229.06 | 1.33% | 15/24 |
+
+Before and after are medians of the per-round means, weighting each model
+equally. Paired saving is the median percentage reduction between matching
+rounds. Fifteen loops improved. The Osborne 1 was essentially flat (−0.08%).
+Boot results varied in direction across process pairs.
+
+The Spectrum boot control was 2.49% slower in the mixed run. In separate
+single-model runs it was 2.11% faster and the MSX boot was 0.39% faster.
+Those checks used three process pairs with four warm-ups and nine measured
+batches of 120 frames. Small boot differences were inconclusive.
+
+A separate replay compared CPU state, fetch counts, frame pixels and
+Float32 stereo output using SHA-256 digests. All matched across 120 frames
+per RAM loop and 360 per boot, totalling 3,480 frames, 399,360,000 pixels
+and 2,983,232 stereo pairs. Most RAM loops displayed a static picture.
+The verification run drove sound chips and beepers on selected models,
+producing 870,769 nonzero stereo pairs.
