@@ -236,6 +236,11 @@ export abstract class BaseMachine {
     }
     return false;
   }
+  /** Something is armed that could stop the run part-way through a frame. */
+  protected mayStop(): boolean {
+    return this.breakpoints.size > 0 || this.onTrap !== null || this.beamTarget !== null ||
+           this.memWatchpoints.length > 0 || this.portWatchpoints.size > 0;
+  }
   /** The CPU's next step enters an interrupt instead of running the
    *  instruction at pc (the 6502 family base answers this; the others do not). */
   protected interruptEntryPending(): boolean { return false; }

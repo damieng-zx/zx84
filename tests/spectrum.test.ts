@@ -1456,7 +1456,7 @@ describe('Spectrum.flushRemainingLines', () => {
     let fillBorderCalls = 0;
     let displayCells = 0;
     s.ula.fillBorder = ((..._a: any[]) => { fillBorderCalls++; }) as any;
-    s.ula.renderDisplayCell = ((..._a: any[]) => { displayCells++; }) as any;
+    s.ula.renderDisplayCells = (_y, start, end) => { displayCells += end - start; };
     (s as any).flushRemainingLines(borderTop);
     // Top border (borderTop lines) + 192 display + bottom border = full coverage
     expect(fillBorderCalls).toBeGreaterThan(0);

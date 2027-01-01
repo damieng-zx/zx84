@@ -722,7 +722,7 @@ describe('getAudioLevel — MIC audibility option', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// fillBorder + renderDisplayCell (sub-frame render path)
+// fillBorder + renderDisplayCells (sub-frame render path)
 // ─────────────────────────────────────────────────────────────────────────
 
 describe('Sub-frame rendering helpers', () => {
@@ -738,18 +738,30 @@ describe('Sub-frame rendering helpers', () => {
     expect(pixel(ula, 110, 10)).toBe(PALETTES.basic[0]);
   });
 
-  it('renderDisplayCell paints exactly one 8-pixel cell of a scanline', () => {
+  it('draws only the fetched span, leaving both neighbours untouched', () => {
     const { ula } = makeUla();
-    const mem = new Uint8Array(0x10000);
-    mem[vramBitmapAddr(0) + 3] = 0xAA;      // alternating bits in column 3
-    mem[vramAttrAddr(0, 3)] = 0x07;          // white ink, black paper
-    ula.renderFrame(mem); // first wipe
-    // Re-render only cell (0, 3) — should still produce the same pixels
-    ula.renderDisplayCell(0, 3, mem);
-    // 0xAA = 10101010
-    for (let b = 0; b < 8; b++) {
-      const expected = (b % 2 === 0) ? PALETTES.basic[7] : PALETTES.basic[0];
-      expect(displayPixel(ula, 24 + b, 0)).toBe(expected);
+    const bank = new Uint8Array(16384);
+    bank.fill(0x10, 0x1800, 0x1820); // red paper
+    ula.renderFrame(bank, 0x4000);
+    bank.fill(0x08, 0x1800, 0x1820); // blue paper
+    ula.renderDisplayCells(0, 3, 5, bank, 0x4000);
+    const colours = [23, 24, 39, 40].map(x => displayPixel(ula, x, 0));
+    const [, blue, red] = PALETTES.basic;
+    expect(colours).toEqual([red, blue, blue, red]);
+  });
+
+  it('expands every bitmap byte most significant bit first', () => {
+    const { ula } = makeUla();
+    const bank = new Uint8Array(16384);
+    bank[0x1800] = 0x51; // bright blue ink, bright red paper
+    const pixels = new Uint32Array(ula.pixels.buffer);
+    const start = ula.borderTop * ula.screenWidth + ula.borderLeft;
+    for (let byte = 0; byte < 256; byte++) {
+      bank[0] = byte;
+      ula.renderDisplayCells(0, 0, 1, bank, 0x4000);
+      const bits = byte.toString(2).padStart(8, '0');
+      const expected = [...bits].map(bit => PALETTES.basic[bit === '1' ? 9 : 10]);
+      expect(Array.from(pixels.subarray(start, start + 8)), bits).toEqual(expected);
     }
   });
 });

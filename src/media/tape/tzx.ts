@@ -10,7 +10,7 @@
  * Loops are expanded at parse time.
  */
 
-import type { TapeBlock, DataBlock } from '@/media/tape/tap.ts';
+import { movesTape, type TapeBlock, type DataBlock } from '@/media/tape/tap.ts';
 import { inflateZlibSync } from '@/media/tape/inflate.ts';
 
 /** Ceiling on a decompressed Z-RLE CSW stream inside a TZX 0x18 block. */
@@ -358,8 +358,20 @@ export function parseTZX(fileData: Uint8Array): TapeBlock[] {
   // tape as cyclic if the budget is exhausted.
   const maxSteps = starts.length * 4 + 1024;
   let steps = 0;
+  // Where in `blocks` each step began. Coming back to a block with the same
+  // loops and calls open means the tape repeats from there for ever. Some do so
+  // on purpose: Tai-Pan plays its two levels round and round, with a stop before
+  // each, so that another game can load them again.
+  const visited = new Map<string, number>();
 
   while (o < fileData.length) {
+    const state = `${o}|${JSON.stringify(callStack)}|${JSON.stringify(loopStack)}`;
+    const target = visited.get(state);
+    if (target !== undefined && blocks.slice(target).some(movesTape)) {
+      blocks.push({ kind: 'repeat', target });
+      break;
+    }
+    visited.set(state, blocks.length);
     if (++steps > maxSteps) {
       throw new Error('TZX control flow does not terminate (cyclic Jump/Call/Select block)');
     }

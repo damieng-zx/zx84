@@ -99,6 +99,7 @@ export function parseTapeBlockMeta(block: TapeBlock, index: number, blocks: Tape
     case 'pause': return { line: block.duration === 0 ? `${index}: Stop the tape` : `${index}: Pause ${block.duration}ms`, detail: '', hidden: false, control: true, absorbsNext: false };
     case 'set-level': return { line: `${index}: Set Level ${block.level}`, detail: '', hidden: false, control: true, absorbsNext: false };
     case 'stop-if-48k': return { line: `${index}: Stop if 48K`, detail: '', hidden: false, control: true, absorbsNext: false };
+    case 'repeat': return { line: `${index}: Repeat from block ${block.target}`, detail: '', hidden: false, control: true, absorbsNext: false };
     case 'group-start': return { line: `${index}: ▸ ${block.name}`, detail: '', hidden: false, control: true, absorbsNext: false };
     case 'group-end': return { line: '', detail: '', hidden: true, control: true, absorbsNext: false };
     case 'text': return { line: `${index}: ${block.text}`, detail: '', hidden: false, control: true, absorbsNext: false };

@@ -755,7 +755,7 @@ export class Asic extends GateArray {
    * No-op when locked.
    */
   drawSprites(px: Uint32Array, bufferY: number): void {
-    if (this.locked) return;
+    if (!this.drawing || this.locked) return;
     const page = this.registerPage;
     const pal = this.asicPalette;
     for (let id = SPRITE_COUNT - 1; id >= 0; id--) {
