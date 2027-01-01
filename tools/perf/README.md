@@ -470,3 +470,34 @@ byte. CPU state, timing and attribute write counts also matched. High
 accuracy keeps the existing beam calculation at display changes, sensor
 reads and debugger stops. It still draws after each instruction for active
 watchpoints, external traps and RZX playback.
+
+### ULA pixel expansion
+
+The beam still determines the exact cells fetched before each change. The
+ULA computes row addresses once for that span and expands each byte into
+eight RGBA pixels using bit masks. Full-frame rendering uses the same code.
+Three 256-entry tables (1.5 KiB total) store ink and paper indices for
+normal, FLASH and ULAplus operation. Reading the palette at draw time keeps
+mid-line colour changes visible.
+
+The [raw samples](ula-results.json) use the four demos and the headless
+`perf:beam` protocol above. Both builds ran on the same logical CPU. Three
+pairs of processes ran in alternating order, with the parent first in the
+first and third pairs. Each figure is the median of 27 timed batches.
+These are additional savings over the deferred beam renderer in `bdb3746f`.
+
+| Demo | Model | Before µs/frame | After µs/frame | Time saved |
+| --- | --- | ---: | ---: | ---: |
+| BIFROST\* | 128K | 426.76 | 393.57 | 7.8% |
+| BIFROST\*2 | 48K | 504.42 | 452.13 | 10.4% |
+| NIRVANA | 48K | 488.22 | 430.24 | 11.9% |
+| NIRVANA+ | 48K | 483.41 | 418.41 | 13.4% |
+
+The parent capture and candidate comparison matched all 648,806,400 pixels
+in 6,400 completed frames, plus 192 partial pictures at beam stops. CPU
+state, timing and attribute write counts matched throughout. Active
+multicolour effects were present in 5,895 frames.
+
+A separate single run of `pnpm run perf` showed 8.3% less time for the
+48K register loop, 9.8% less for the memory loop and 8.7% less for the
+Timex overlay. The Apple I control took 1.7% more time.

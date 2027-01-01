@@ -1658,9 +1658,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       const mmu = this.memory.timexMmu;
       const screen = mmu ? mmu.screen0 : this.memory.screenBank;
       const screen1 = mmu ? mmu.screen1 : screen;
-      for (let col = colStart; col < colEnd; col++) {
-        ula.renderDisplayCell(dy, col, screen, 0x4000, screen1);
-      }
+      ula.renderDisplayCells(dy, colStart, colEnd, screen, 0x4000, screen1);
     }
     if (xEnd > dispEnd && xStart < w) {
       ula.fillBorder(i, Math.max(xStart, dispEnd), Math.min(xEnd, w), border);
