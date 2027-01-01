@@ -19,6 +19,7 @@
  */
 
 import type { IMachineMemory } from '@/machines/machine.ts';
+import { powerOnRndSeed } from '@/machines/shared/acorn/rnd-seed.ts';
 import type { RamCard } from './models.ts';
 
 /** Where each card sits on this machine's backplane. */
@@ -54,6 +55,7 @@ export class AcornSystemMemory implements IMachineMemory {
 
   constructor(private readonly layout: AcornSystemLayout) {
     this.mainRam = new Uint8Array(layout.mainRamSize);
+    powerOnRndSeed(this.mainRam);
     this.videoRam = new Uint8Array(layout.vramSize);
     this.cardRam = layout.ramCards.map(card => new Uint8Array(card.size));
   }

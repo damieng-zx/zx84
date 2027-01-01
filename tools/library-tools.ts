@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { unzip } from '../src/media/zip.ts';
 import type { CatalogueTitle } from '../src/library/catalogue.ts';
 import {
   downloadLibraryFile, linksElsewhere, type LibraryDocument, type LibraryFile, type LibraryProvider, type LibrarySources,
@@ -39,6 +40,18 @@ export async function eachOf<T>(items: readonly T[], work: (item: T) => Promise<
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let item = queue.shift(); item !== undefined; item = queue.shift()) await work(item);
   }));
+}
+
+/** The images straight inside the zips that `sources` name, by the link to each.
+ *  The path inside a zip is one segment of its URL, its slashes escaped too. */
+export async function readZips(sources: LibrarySources, extensions: readonly string[]): Promise<Map<string, Uint8Array>> {
+  const images = new Map<string, Uint8Array>();
+  await Promise.all(Object.values(sources).map(async source => {
+    for (const entry of await unzip(await download(source.url.slice(0, -1)), extensions)) {
+      images.set(source.url + encodeURIComponent(entry.name), entry.data);
+    }
+  }));
+  return images;
 }
 
 /** The Internet Archive as a library's provider; `page` shows the files there. */

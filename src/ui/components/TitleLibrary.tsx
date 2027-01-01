@@ -53,7 +53,7 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
               {(file, index) => (
                 <div class="library-dump" classList={{ loading: props.loading === file }} title={file.swap ? `Put ${file.name} in the drive` : file.name} onClick={() => props.onPlay(file)}>
                   <span class="library-title">{file.label ?? `${options.media} ${index() + 1}`}</span>
-                  <span class="library-meta">{Math.round(file.size / 1024)}K</span>
+                  <span class="library-meta">{Math.round([file, ...(file.parts ?? [])].reduce((size, part) => size + part.size, 0) / 1024)}K</span>
                   <span class="library-play">
                     <Show when={props.loading === file} fallback={file.swap ? <HiOutlineArrowDownTray /> : <HiOutlinePlay />}><span class="library-spinner" /></Show>
                   </span>

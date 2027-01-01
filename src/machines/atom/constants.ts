@@ -51,3 +51,4 @@ export const ATOM_VBLANK_LAST_LINE = 223;
 /** Base RAM and the everyday expansion sizes in KB. */
 export const ATOM_RAM_KB_2 = 2;
 export const ATOM_RAM_KB_12 = 12;
+export const ATOM_RAM_KB_40 = 40;

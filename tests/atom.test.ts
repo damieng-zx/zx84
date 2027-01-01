@@ -203,6 +203,7 @@ describe('atom memory map', () => {
   it('parses the Hardware-pane RAM setting, defaulting to 12 KB', () => {
     expect(parseAtomRam('2k')).toBe(2);
     expect(parseAtomRam('12k')).toBe(12);
+    expect(parseAtomRam('40k')).toBe(40);
     expect(parseAtomRam('nonsense')).toBe(12);
     expect(parseAtomRam(undefined)).toBe(12);
   });

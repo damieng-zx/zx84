@@ -2,8 +2,8 @@
 
 Acorn's 1980 home computer: a 1 MHz 6502, a Motorola MC6847 VDG and an 8255 PPI
 that joins the keyboard matrix, the VDG mode pins and the cassette/speaker
-lines. zx84 emulates the standard 2 KB machine and the everyday 12 KB RAM
-expansion, with the full 6847 text/semigraphic/graphics mode set.
+lines. zx84 emulates the standard 2 KB machine, the everyday 12 KB RAM
+expansion and a 40 KB memory board, with the full 6847 text/semigraphic/graphics mode set.
 
 <p align="center">
   <img src="../images/machines/acorn-atom.png" alt="The Acorn Atom at its ACORN ATOM banner"><br>
@@ -28,7 +28,7 @@ expansion, with the full 6847 text/semigraphic/graphics mode set.
 
 | Model | Year | RAM | ROM | Video | Sound | Storage | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Acorn Atom (`atom`) | 1980 | 2 KB or 12 KB | 12 KB (BASIC 4K + FP 4K + kernel 4K) | MC6847, 256×192 | 1-bit speaker | cassette, optional 8271 disk | RAM size is a Hardware-pane setting |
+| Acorn Atom (`atom`) | 1980 | 2 KB, 12 KB or 40 KB | 12 KB (BASIC 4K + FP 4K + kernel 4K) | MC6847, 256×192 | 1-bit speaker | cassette, optional 8271 disk | RAM size is a Hardware-pane setting |
 
 ### ROM sets
 
@@ -83,9 +83,9 @@ are left as open bus; the standard cassette-BASIC machine does not need them.
 | Feature | Status | Notes |
 | --- | --- | --- |
 | 6847 timing | ◐ | whole-frame render; the PPI's VSYNC input follows the 192-223 vblank window, so `WAIT` works |
-| RAM expansion | ✅ | 2 KB standard or 12 KB expanded, chosen in the Hardware pane |
+| RAM expansion | ✅ | 2 KB standard, 12 KB expanded, or 40 KB with a memory board that fills every gap below the ROMs. Chosen in the Hardware pane |
 | Colour-board palette | ✅ | green/yellow/blue/red/buff/cyan/magenta/orange; text green or orange on black |
-| Fast/turbo | ✅ | the shared frame-loop turbo path |
+| Fast/turbo | ✅ | the shared frame-loop turbo path. With tape turbo on, the machine runs flat out while the OS reads the tape |
 | Snapshots | ✅ | 64 KB RAM + CPU/PPI/VIA/VDG state |
 | BASIC listing and variables | ✅ | untokenised text-space lines; A-Z 32-bit integers; dimensioned AA-ZZ arrays |
 | Cassette loading | ✅ | UEF (300 baud, 1200 Hz base), CSW and WAVE play through the pulse deck; the OS finds the named file, checks its blocks and returns to the prompt |
@@ -102,7 +102,7 @@ are left as open bus; the standard cassette-BASIC machine does not need them.
 | Debugger (breakpoints, stepping, disassembly) | ✅ | shared 6502 debug service |
 | Trace | ✅ | `full`, `portio`; I/O windows `$B000-$B3FF` and `$B800-$BBFF` |
 | Screen OCR / TEXT overlay | ◐ | text mode only |
-| Software library | ✗ | no Atom catalog |
+| Software library | ✅ | 247 titles from Atom Archive 13 and TOSEC on archive.org, each seen running in zx84. Types the commands that start the program, works the tape for it, puts the parts of a program on one tape, and fits the RAM it needs |
 | Machine-specific panes | ✅ | Hardware RAM selector; on-screen QWERTY keyboard; BASIC listing and A-Z/AA-ZZ variable panes |
 | MCP tools | ✅ | the generic 6502 tools plus the Chips dump (`ppi`, `via`, `vdg`) |
 
@@ -140,6 +140,9 @@ are left as open bus; the standard cassette-BASIC machine does not need them.
 - **Text codes are not ASCII.** `$00-$1F` are `@`, A-Z, `[ \ ] ^ _`;
   `$20-$3F` are ASCII; `$80-$BF` repeat those two ranges inverted; `$40-$7F`
   and `$C0-$FF` are semigraphics.
+- **`RND` starts from whatever the RAM held.** BASIC never sets its seed, and a
+  seed of zero gives zero for ever. zx84 puts a small random number there at
+  power-up, as the RAM chips did.
 - **VSYNC reads low in blanking.** PPI port C bit 7 is 0 on scanlines 192-223,
   which is the level `WAIT` and the OS's screen timing poll.
 - **`PLAY TAPE` means start the recorder.** The Atom has no motor relay, so the
@@ -155,6 +158,7 @@ are left as open bus; the standard cassette-BASIC machine does not need them.
 | Reference | Result | Last checked |
 | --- | --- | --- |
 | `tests/atom.test.ts` | registration, memory map, keyboard, PPI/VIA mirrors, boot + PRINT with the real ROMs, BASIC listing/variables, cassette mount and CASIN levels, CLEAR/DRAW, snapshot round trip | 2026-11-22 |
+| [`tests/atom-autoload.test.ts`](../../tests/atom-autoload.test.ts) | starting a tape by itself: each command waits for the prompt, the tape moves only while the OS reads it, and `RND` varies from one power-up to the next | 2027-01-01 |
 | `tests/atom-basic.test.ts` | text-space line records, 2 KB base, machine-code block termination, A-Z columns, AA-ZZ dimensions | 2026-11-22 |
 | `tests/tape/uef.test.ts` | UEF pulse decoding, including the forced 1200 Hz base and dropped negative-stop short wave the Atom uses | 2026-11-22 |
 | `tests/i8255.test.ts` | mode 0 directions and port-C bit set/reset against the datasheet | 2026-11-22 |

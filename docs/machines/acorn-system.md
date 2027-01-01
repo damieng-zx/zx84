@@ -106,6 +106,7 @@ RAM card).
 | 80×25 card | ✅ | monochrome glyph renderer with the hardware cursor in the tenth scanline |
 | Hardware cursor | ✅ | CRTC R10/R11 start/end, R14/R15 address, 1/16 or 1/32 field blink |
 | Fast/turbo | ✅ | the shared frame-loop turbo path; engages while a tape is being read |
+| BASIC `RND` | ✅ | The seed is a small random number at power-up, as in real RAM. BASIC never sets it, and zero would give zero for ever |
 | BASIC listing and variables | ✅ | plain-text program lines from PAGE, A–Z 32-bit integers, live FOR loops |
 | Screen OCR / TEXT overlay | ✅ | reads the character RAM through the CRTC's window, with each cell's SAA5050 ink and paper |
 | On-screen keyboard | ✅ | the shared Acorn ASCII deck (the Atom's), driving the System's encoder; COPY is Ctrl-Q and the arrows are the DOS's cursor moves |

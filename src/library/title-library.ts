@@ -1,7 +1,7 @@
 /**
  * The document of a library whose titles come from 8bitdb with one image to a
- * file, and the builder that makes it. The Einstein, the ColecoVision, the PCW and
- * the Videopac use it.
+ * file, and the builder that makes it. The Einstein, the ColecoVision, the PCW, the
+ * Videopac, the Atom and the Osborne use it.
  */
 
 import { shortenLink, type CatalogueTitle, type SkippedFile } from './catalogue.ts';
@@ -20,6 +20,8 @@ export interface TitleFile extends LibraryFile {
   /** A second side or disc: it goes in the drive when the program asks for it,
    *  and nothing starts. */
   swap?: true;
+  /** The rest of the program, in order, where each part is a download. */
+  parts?: LibraryFile[];
   /** The keys, or anything else to know before playing. */
   note?: string;
 }
@@ -47,18 +49,26 @@ export function buildTitleLibrary(
   mirrors: ReadonlyMap<string, readonly string[]> = new Map(),
 ): { titles: LibraryTitle[]; skipped: SkippedFile[] } {
   const skipped: SkippedFile[] = [];
+  const entry = (url: string, image: Uint8Array): LibraryFile => {
+    const crc32 = crc32Hex(image);
+    return {
+      size: image.length,
+      crc32,
+      links: [...new Set([url, ...(mirrors.get(crc32) ?? [])].map(link => shortenLink(link, sources)))],
+    };
+  };
   const titles = records.flatMap((record): LibraryTitle[] => {
     const files = record.files.flatMap((file): TitleFile[] => {
       const image = images.get(file.url);
+      const parts = (file.parts ?? []).map(part => ({ url: part.url, image: images.get(part.url) }));
       const reason = file.format !== format ? `${file.format} is not ${format}`
         : !file.verified ? 'not verified'
         : !file.models?.length ? 'no models'
-        : !image ? 'could not be downloaded' : '';
+        : !image || parts.some(part => !part.image) ? 'could not be downloaded' : '';
       if (reason || !image) {
         skipped.push({ id: record.id, url: file.url, reason });
         return [];
       }
-      const crc32 = crc32Hex(image);
       return [{
         name: file.filename ?? record.title,
         ...(file.label ? { label: file.label } : {}),
@@ -66,9 +76,8 @@ export function buildTitleLibrary(
         ...(file.start ? { start: file.start } : {}),
         ...(file.boot === 'swap' ? { swap: true as const } : {}),
         ...(file.notes ? { note: file.notes } : {}),
-        size: image.length,
-        crc32,
-        links: [...new Set([file.url, ...(mirrors.get(crc32) ?? [])].map(url => shortenLink(url, sources)))],
+        ...entry(file.url, image),
+        ...(parts.length ? { parts: parts.map(part => entry(part.url, part.image!)) } : {}),
       }];
     });
     if (files.length === 0) return [];

@@ -805,7 +805,7 @@ export const [apple1BasicRam, setApple1BasicRam] = setting('apple1-basic-ram', s
 export const [apple1Aci, setApple1Aci] = setting('apple1-aci', savedFlag('apple1-aci'));
 
 /** Acorn Atom fitted RAM: 2 KB standard or 12 KB fully expanded. */
-export const [atomRam, setAtomRam] = setting('atom-ram', savedText('atom-ram') as '2k' | '12k');
+export const [atomRam, setAtomRam] = setting('atom-ram', savedText('atom-ram') as '2k' | '12k' | '40k');
 /** Oric Microdisc (WD1793 + boot EPROM) fitted. */
 export const [oricMicrodisc, setOricMicrodisc] = setting('oric-microdisc', savedFlag('oric-microdisc'));
 export const [mtx512kRam, setMtx512kRam] = setting('mtx-512k-ram', savedFlag('mtx-512k-ram'));

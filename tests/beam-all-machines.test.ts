@@ -9,13 +9,18 @@
  * runs BRKs through a zero vector, which is enough to drive the frame loops.
  */
 
-import { describe, it, expect } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 import { registry } from '@/machines/registry.ts';
 import { bareBoot } from './bare-boot.ts';
 import { BeamLog, BEAM_IO } from '@/debug/beam-log.ts';
 import type { Machine } from '@/machines/machine.ts';
 
 const FAMILIES = registry.map(entry => ({ kind: entry.kind, model: entry.models[0], entry }));
+
+// Two runs are compared, so both machines have to power up alike. Acorn's early
+// ones start with a random number in RAM, which is not what is tested here.
+beforeAll(() => { vi.spyOn(Math, 'random').mockReturnValue(0.5); });
+afterAll(() => { vi.restoreAllMocks(); });
 
 /** Everything a stop and resume must leave as an uninterrupted run would. */
 function fingerprint(m: Machine) {

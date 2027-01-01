@@ -10,11 +10,10 @@ export class AtomInputService implements InputService {
 
   keyDown(event: HostKeyEvent): boolean {
     if (event.code === ATOM_BREAK_HOST_KEY) {
-      this.machine.cancelPaste();
       this.machine.pressBreak();
       return true;
     }
-    this.machine.cancelPaste();
+    this.takeOver();
     return this.machine.keyboard.handleEvent(event, true);
   }
 
@@ -26,7 +25,7 @@ export class AtomInputService implements InputService {
   /** The Atom's own shifted-symbol map (`ATOM_CHAR_KEYS`), which asserts its
    *  own SHIFT line where the symbol needs it. */
   charDown(char: string): boolean {
-    this.machine.cancelPaste();
+    this.takeOver();
     return this.machine.keyboard.pressChar(char);
   }
 
@@ -34,8 +33,15 @@ export class AtomInputService implements InputService {
     this.machine.keyboard.releaseAll();
   }
 
-  releaseAll(): void {
+  /** The person at the keyboard stops anything being typed for them. */
+  private takeOver(): void {
+    this.machine.autoLoad.cancel();
     this.machine.cancelPaste();
+  }
+
+  /** The page lost the keyboard. A tape being started for the user still is. */
+  releaseAll(): void {
+    if (!this.machine.autoLoad.active) this.machine.cancelPaste();
     this.machine.keyboard.releaseAll();
   }
 
