@@ -72,6 +72,27 @@ export function keepsBorder(image: Uint8Array): boolean {
   return PIN_B_HIGH.has(crc32(image));
 }
 
+/** Images whose player 1, or only player, has the left joystick, by CRC-32. On
+ *  the rest it is the right one, or the game takes either. Measured in zx84. */
+const LEFT_STICK_FIRST: ReadonlySet<number> = new Set([
+  0xA7344D1F, // Atlantis
+  0xFC5A7F08, 0x764894A1, // Attack of the Timelord, Terrahawks
+  0xB07748E7, // Baseball
+  0x6FABCB7E, 0x7C989567, 0xFD179F6D, // Clay Pigeon
+  0x14B6CC76, 0x0F870806, // Computer Golf
+  0x9BFC3E01, 0x50AF9D45, // Demon Attack
+  0x4A3E2DC8, 0x7108E058, 0x4F73B44C, // K.C. Munchkin, the last a bad dump
+  0xA6909A8B, // K.C.'s Krazy Chase
+  0x68560DC7, // Moto-Crash
+  0x26B0FF5B, 0x313547EB, // Nightmare
+  0xD62814A3, 0xB2FFB353, // Pick Axe Pete
+  0x5216771A, 0x1B188870, // Popeye
+]);
+
+export function leftStickFirst(image: Uint8Array): boolean {
+  return LEFT_STICK_FIRST.has(crc32(image));
+}
+
 export type CartridgeProblem = 'empty' | 'needs a board';
 
 /** The image as the latch board's address lines see it. */

@@ -4,7 +4,7 @@ import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuB
 import { LibraryProviderNotice } from '@/ui/components/LibraryProviderNotice.tsx';
 import { parseLibraryQuery } from '@/library/catalog.ts';
 import { downloadLibraryFile, fetchLibrary } from '@/library/library-source.ts';
-import { matchesTitle, modelForFile } from '@/library/title-match.ts';
+import { matchesTitle, modelForFile, versionForModel } from '@/library/title-match.ts';
 import type { LibraryTitle, TitleFile, TitleLibraryDocument } from '@/library/title-library.ts';
 import { switchModel } from '@/shell/lifecycle.ts';
 import { currentModel } from '@/state/machine-state.ts';
@@ -21,6 +21,9 @@ interface TitleLibraryOptions<F extends TitleFile> {
   readonly extensions: readonly string[];
   /** The machine's models by name, in the order to show them. */
   readonly models: Readonly<Record<string, string>>;
+  /** A title's files are one program made for different models, so its play
+   *  button starts the one for the current model and not just the first. */
+  readonly versions?: boolean;
   /** Load a downloaded image and start it, on a model it runs on. */
   start(image: Uint8Array, file: F, library: TitleLibraryDocument<F>): Promise<void>;
 }
@@ -98,7 +101,9 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
       setGenres(next);
     }
 
-    async function play(title: LibraryTitle<F>, file: F | undefined = title.files[0]): Promise<void> {
+    const preferred = (title: LibraryTitle<F>) => (options.versions ? versionForModel(title.files, currentModel()) : title.files[0]);
+
+    async function play(title: LibraryTitle<F>, file: F | undefined = preferred(title)): Promise<void> {
       const list = library();
       if (loading() || !file || !list) return;
       setLoading(() => file);

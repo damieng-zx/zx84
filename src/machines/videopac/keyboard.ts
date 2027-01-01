@@ -116,6 +116,8 @@ export class VideopacKeyboard {
   /** What each host key pressed, which is what its release lets go. */
   private readonly down = new Map<string, Press>();
   private readonly sticks: Record<StickPort, number> = { left: 0xFF, right: 0xFF };
+  /** The joystick the cartridge gives player 1. Player 2 has the other. */
+  private first: StickPort = 'right';
   /** Reads of the keyboard or a joystick, for the frame probe's lights. */
   keyReads = 0;
   stickReads = 0;
@@ -131,7 +133,23 @@ export class VideopacKeyboard {
     this.rows.fill(0xFF);
     this.holds.fill(0);
     this.down.clear();
-    this.sticks.left = this.sticks.right = 0xFF;
+    this.centreSticks();
+  }
+
+  private centreSticks(): void { this.sticks.left = this.sticks.right = 0xFF; }
+
+  /** Give player 1 this joystick. A direction held on the other would stay down,
+   *  as its release goes to the new one. */
+  setFirstStick(port: StickPort): void {
+    if (port === this.first) return;
+    this.first = port;
+    this.centreSticks();
+  }
+
+  /** The joystick a player has by the cartridge, players counted from 0. */
+  stickFor(player: number): StickPort {
+    if (player === 0) return this.first;
+    return this.first === 'right' ? 'left' : 'right';
   }
 
   setKey(row: number, bit: number, pressed: boolean): void {

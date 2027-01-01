@@ -25,6 +25,12 @@ export function matchesTitle(title: SearchableTitle, query: LibraryQuery, genres
   return genres.size === 0 || genres.has(title.genre);
 }
 
+/** Which of a title's versions to play: the one made for the current model, which
+ *  its file lists first, else one that runs on it. */
+export function versionForModel<F extends { readonly models: readonly string[] }>(files: readonly F[], current: string): F | undefined {
+  return files.find(file => file.models[0] === current) ?? files.find(file => file.models.includes(current)) ?? files[0];
+}
+
 /** The model to run a file on: the current one when it will do, else the first
  *  it is known to run on. */
 export function modelForFile(file: { readonly models: readonly string[] }, current: string): string {

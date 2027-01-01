@@ -1,6 +1,7 @@
 /**
  * The document of a library whose titles come from 8bitdb with one image to a
- * file, and the builder that makes it. The Einstein, the ColecoVision and the PCW use it.
+ * file, and the builder that makes it. The Einstein, the ColecoVision, the PCW and
+ * the Videopac use it.
  */
 
 import { shortenLink, type CatalogueTitle, type SkippedFile } from './catalogue.ts';
