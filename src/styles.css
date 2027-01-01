@@ -38,6 +38,8 @@ body {
   gap: 15px;
   /* 277px (was 272): +5px eaten from the gap to the centre column. */
   width: 277px;
+  /* A screen too wide for the window scrolls the page, and does not squeeze the panes. */
+  flex-shrink: 0;
 }
 
 #toolbar {
