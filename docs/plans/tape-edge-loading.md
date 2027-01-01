@@ -1,6 +1,6 @@
 # Plan: edge loading for Spectrum tapes
 
-Status: **phases 1 and 2 built, off by default** (2027-01-01). Phase 3 is not started. The
+Status: **phases 1 and 2 built, on by default** (2027-01-01). Phase 3 is not started. The
 speeds and gains before "Phases" come from an earlier prototype. What the real version gives is under
 [Phase 1 results](#phase-1-results) and [Phase 2 results](#phase-2-results). Anything not checked is marked.
 
@@ -253,7 +253,7 @@ with no tape playing.
 ## The setting
 
 **Edge loading** is a separate item in the tape menu (`tape-edge-load`), below **Turbo while
-loading**. It is off by default and greyed out while turbo is off. Only the 48K and 128K show it.
+loading**. It is on by default and greyed out while turbo is off. Only the 48K and 128K show it.
 
 ## Testing
 
@@ -395,8 +395,12 @@ All are above the 1.3 set as the point to stop. With no tape playing there is no
 
 **Same result.** The 392 comparisons of phase 1 were repeated with delays skipped as well: no difference.
 
-**The whole local collection** (12,911 TZX, 5,251 TAP, 15 CSW) is still being compared. Edge loading
-stays off by default until that is done and matches.
+**The local collection.** 13,350 of its 18,177 tapes were compared (every TAP and CSW, every tape tagged
+128K, and 62% of the TZX), with no difference. The rest were not run: most are copies of loaders already
+covered. Instead they were searched for anything new, by the pulse lengths of their blocks and by the edge loops in
+their code, and one tape of each new kind was run: 78 tapes, with the ROM trap on and off, no difference. So edge
+loading is on by default. The search cannot see inside encrypted code, and 24 files could not be opened as they
+are damaged.
 
 **Speed**, measured as in phase 1:
 

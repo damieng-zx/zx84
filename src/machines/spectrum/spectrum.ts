@@ -644,7 +644,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.setUlaPlusFitted(view.get('ulaplus', false));
     this.tapeFastRom = view.get('tape-instant-rom', true);
     this.tapeTurbo = view.get('tape-turbo-load', true);
-    this.edgeLoader.enabled = view.get('tape-edge-load', false) && canEdgeLoad(this.model);
+    this.edgeLoader.enabled = view.get('tape-edge-load', true) && canEdgeLoad(this.model);
     this.tapeSoundEnabled = view.get('tape-sound', true);
     this.tapeAutoRewind = view.get('tape-auto-rewind', false);
     this.scanlineAccuracy = view.get('scanline-accuracy', 'high') as 'high' | 'mid' | 'low';

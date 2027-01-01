@@ -196,7 +196,7 @@ export const SETTINGS = {
   'tape-collapse-blocks': { def: 'on', pane: 'tape', kind: 'bool' },
   'tape-instant-rom': { def: 'on', pane: 'tape', kind: 'bool' },
   'tape-turbo-load': { def: 'on', pane: 'tape', kind: 'bool' },
-  'tape-edge-load': { def: 'off', pane: 'tape', kind: 'bool' },
+  'tape-edge-load': { def: 'on', pane: 'tape', kind: 'bool' },
   'tape-sound': { def: 'on', pane: 'tape', kind: 'bool' },
 
   // ── hardware

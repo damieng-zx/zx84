@@ -353,15 +353,17 @@ describe('edge loading', () => {
     });
   });
 
-  it('is off until chosen, and only the models compared so far take it', () => {
-    const view = (on: boolean) => ({
-      get: <T,>(key: string, fallback: T): T => (key === 'tape-edge-load' && on ? true as T : fallback),
+  it('is on unless turned off, and only the models compared so far take it', () => {
+    const view = (on?: boolean) => ({
+      get: <T,>(key: string, fallback: T): T =>
+        (key === 'tape-edge-load' && on !== undefined ? on as T : fallback),
     });
-    const enabled = (model: SpectrumModel, on: boolean): boolean => {
+    const enabled = (model: SpectrumModel, on?: boolean): boolean => {
       const s = machine([0], [], false, model);
       s.applySettings(view(on));
       return s.edgeLoader.enabled;
     };
+    expect(enabled('zx48k')).toBe(true);
     expect(enabled('zx48k', false)).toBe(false);
     expect(enabled('zx48k', true)).toBe(true);
     expect(enabled('zx128k', true)).toBe(true);
