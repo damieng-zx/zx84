@@ -240,6 +240,8 @@ const CONTRIBUTIONS = {
   videopac: {
     Keyboard: lazy(() =>
       import('@/machines/videopac/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/videopac/ui/LibraryBrowser.tsx').then(m => ({ default: m.VideopacLibraryBrowser }))),
   },
   'jupiter-ace': {
     Keyboard: lazy(() =>

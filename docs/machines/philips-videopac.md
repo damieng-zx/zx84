@@ -94,7 +94,7 @@ A 1.5K image also works: the BIOS, then 512 bytes of character shapes to use in 
 | Debugger (breakpoints, stepping, disassembly) | ✅ | `src/debug/mcs48/`. Program memory is at `$0000`, the CPU's RAM at `$1000` and external RAM at `$2000` |
 | Trace | ✅ | full and portio. External accesses (`MOVX`) count as I/O ports, so portio shows every write to the video chip |
 | Screen OCR / TEXT overlay | ◐ | MCP's `ocr` reads the G7400's page. The 8245's characters are not read, and there is no overlay |
-| Software library | ✗ | |
+| Software library | ✅ | 90 titles from the TOSEC collections on archive.org, each version seen running on the models it lists. A title plays the version made for the current model |
 | MCP tools | ✅ | The generic tools. `chip_state` dumps the video chips' registers, and `beam_log` shows the 8048's own at each step |
 
 ---
@@ -136,4 +136,5 @@ A 1.5K image also works: the BIOS, then 512 bytes of character shapes to use in 
 | `tests/videopac/ef9340.test.ts` `g7400.test.ts` | The page's memory, timing and every attribute against Thomson's data sheet; the character set has the chip's published checksum; mixing, keys and the latch | 2026-12-30 |
 | 33 Videopac+ cartridges on the G7400 | Every one starts and draws its own background; checked by eye with key 1 and the joysticks, not played through. A snapshot in play carries on identically in all 33 | 2026-12-30 |
 | 161 images on the G7400 | 160 run, and the over-long *Martian Threat* is refused. Compared with the G7000 by how much each picture changes, not looked at one by one | 2026-12-30 |
+| The library's 163 cartridges, on every model each lists | All start and draw their picture, and were looked at after a key press, with a joystick moved in the games. Not played through, and not listened to | 2027-01-01 |
 | A real console | Not compared | — |
