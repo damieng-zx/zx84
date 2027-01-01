@@ -418,15 +418,15 @@ captures also matched the original dev build.
 
 ## Spectrum multicolour timing
 
-Run `pnpm run perf:beam` to time the four ZX84 library demos at high scanline
-accuracy with contention enabled. This is separate from the ROM-free
-`pnpm run perf`. The first run downloads the Spectrum catalogue, firmware and
-four tapes through the library, then keeps them in the ignored `mcp/.cache`.
+Run `pnpm run perf:beam` to time four multicolour demos and two 48K games
+at high scanline accuracy with contention enabled. This is separate from
+the ROM-free `pnpm run perf`. The first run downloads the catalogue, firmware and
+six tapes through the library, then keeps them in the ignored `mcp/.cache`.
 The benchmark checks each tape against its expected size and CRC32.
 
 For a byte-for-byte comparison, use the same version of [beam.ts](beam.ts)
 with both source revisions and a fresh reference directory. If the parent
-predates this benchmark, copy the script into its `tools/perf` directory
+has an older benchmark, copy the new script into its `tools/perf` directory
 and run it with `pnpm exec tsx tools/perf/beam.ts`. Use an absolute reference
 directory when comparing separate worktrees.
 
@@ -440,14 +440,22 @@ pnpm run perf:beam --save tools/out/beam-repeat.json
 ```
 
 Capture stores compressed RGBA buffers, Z80 state, fetch counts, attribute
-write counts and baseline timings (about 75 MiB total). Comparison stops on
+write counts and baseline timings (about 118 MiB total). Comparison stops on
 the first difference. Each demo runs for 1,600 frames from boot with 48
 additional stops at different beam positions. SPACE advances both BIFROST
 demos to animated tiles. A frame counts as multicolour when the tape has
 finished, turbo is off, the CPU writes more than 768 attributes and at least
 one 8×8 cell contains three or more colours.
 
-Timing starts from fresh boots without beam stops or pixel comparisons.
+The games use scheduled key presses. Tetris starts at level 0 and moves
+pieces left and right. Horace Goes Skiing leaves attract mode and crosses
+the road. The benchmark checks the picture CRC32 at both ends of each
+gameplay window to catch menu or game-over runs. Each game compares all
+1,800 frames of that window byte for byte, plus 55 partial pictures.
+Tetris starts after 1,200 lead-in frames and Horace after 2,000.
+
+Timing starts from fresh boots without beam stops or pixel comparisons
+inside the timed batches.
 Each process runs 1,200 lead-in frames per demo, then interleaves three
 warm-up and nine measured batches of 150 frames. The table gives the median
 of 27 samples from three processes per revision. Times cover headless
@@ -501,3 +509,28 @@ multicolour effects were present in 5,895 frames.
 A separate single run of `pnpm run perf` showed 8.3% less time for the
 48K register loop, 9.8% less for the memory loop and 8.7% less for the
 Timex overlay. The Apple I control took 1.7% more time.
+
+### Inactive Spectrum instruction checks
+
+The frame loop checks once per entry whether it needs M1 paging and boot
+hooks, debugging or extra audio hardware. It checks again on resuming a
+partial frame. Tape playback stays live because a ULA read can start it.
+
+The [raw samples](frame-checks-results.json) compare `123ea9cb` with this
+change on the same logical CPU. The baseline ran first in pairs one and
+three and second in pair two. Each time is the median of 27 batches. The
+candidate took less time in all 18 comparisons of per-process medians,
+though the margin varied across runs.
+
+| Workload | Before µs/frame | After µs/frame | Time saved |
+| --- | ---: | ---: | ---: |
+| BIFROST\* | 484.18 | 407.05 | 15.9% |
+| BIFROST\*2 | 554.09 | 502.17 | 9.4% |
+| NIRVANA | 510.07 | 440.34 | 13.7% |
+| NIRVANA+ | 527.01 | 466.36 | 11.5% |
+| Tetris | 456.45 | 384.92 | 15.7% |
+| Horace Goes Skiing | 538.68 | 501.83 | 6.8% |
+
+All 1,013,760,000 pixels in 10,000 completed frames matched, as did the 302
+partial pictures, CPU state, timing, fetch counts and attribute write counts.
+The four demos showed active multicolour effects in 5,895 frames.
