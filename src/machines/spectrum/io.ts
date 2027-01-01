@@ -47,7 +47,10 @@ export function installMemoryHooks(s: Spectrum): void {
     return val;
   };
 
-  // Internal bus contention (no MREQ).
+  // Internal bus contention (no MREQ). Paging updates slotContended in
+  // place and cannot change during a group of cycles at the same address.
+  cpu.canSkipContention = addr => slotContended[addr >>> 14] === 0;
+
   // Build the cycle-exact impl once and stash on cpu so turbo can swap
   // `cpu.contend` between this and a true no-op (see frameLoop turbo enter/exit).
   // No accurateTiming check inside — the swap means we never call the accurate

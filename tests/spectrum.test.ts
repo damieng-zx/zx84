@@ -58,6 +58,29 @@ function loadProgram(s: Spectrum, ...bytes: number[]): void {
   s.cpu.sp = 0xFF00;
 }
 
+describe('Spectrum internal contention across bank switches', () => {
+  it.each([
+    { model: 'zx128k', bank: 1, end: 14377 },
+    { model: 'zx128kplus2a', bank: 4, end: 14365 },
+  ] as const)('$model times JR across the first display fetch after paging', ({ model, bank, end }) => {
+    const s = makeMachine(model);
+    try {
+      // JR +0 fetches the opcode and displacement in 7T. Its five internal
+      // cycles start at 14360, one T before the display fetch window.
+      // Ferranti waits 0,6,0,6,0 T. The +2A waits only on /MREQ,
+      // so its internal cycles remain free even for bank 4.
+      const jump = (page: number) => {
+        s.memory.bankSwitch(page);
+        loadProgram(s, 0x18, 0);
+        s.cpu.tStates = 14353;
+        s.cpu.step();
+        return s.cpu.tStates;
+      };
+      expect([jump(0), jump(bank), jump(0)]).toEqual([14365, end, 14365]);
+    } finally { s.destroy(); }
+  });
+});
+
 describe('debugger mid-frame resume timing', () => {
   it.each(['breakpoint', 'watchpoint'] as const)(
     'does not start a new INT window after a %s',

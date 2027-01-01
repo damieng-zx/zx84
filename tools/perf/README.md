@@ -534,3 +534,52 @@ though the margin varied across runs.
 All 1,013,760,000 pixels in 10,000 completed frames matched, as did the 302
 partial pictures, CPU state, timing, fetch counts and attribute write counts.
 The four demos showed active multicolour effects in 5,895 frames.
+
+### Repeated Z80 internal cycles
+
+The Spectrum checks its live paging map before a group of internal cycles
+at one address. If the slot is uncontended, the CPU adds all the T-states
+at once. A potentially contended slot still needs a check at each cycle.
+The ULA can start fetching during the group even if the first cycle is
+free. Boards without the optional check keep the per-cycle path.
+
+[Paired timings](internal-contention-results.json) compare `ea7bd831` with
+this change at 48 kHz, high scanline accuracy and normal contention.
+Four fresh process pairs ran on one logical core. The first workload
+rotated each round and the builds alternated going first. Each game started from the same local SZX
+snapshot on both builds. After two warm-up batches, each build ran
+five measured batches of 100 frames. The four demos started from tape,
+ran 1,200 frames, then three warm-ups and nine measured batches of 150
+frames. Verification ran separately from timing.
+
+The 40 games were selected by World of Spectrum vote count in the local
+ZXDB catalog. Of the first 40, ten had distribution restrictions and
+eight did not reach a usable scene. Substitutions extended to rank 62.
+Back to Skool used demo mode and Match Point used exhibition mode.
+The JSON lists media checksums and replay inputs. Setup tokens hold
+keys for six frames and release them for six. A suffix like `:80`
+changes the hold duration and a standalone `:80` waits 80 frames.
+`_`, `!` and `^` mean Space, Enter and Caps Shift. Each heldKeys entry
+covers one batch, including warm-ups.
+
+| Workload | Before µs/frame | After µs/frame | Paired saving | Faster rounds |
+| --- | ---: | ---: | ---: | ---: |
+| 40 games | 760.22 | 718.83 | 3.79% | 16/20 |
+| 4 demos | 901.02 | 840.42 | 7.41% | 25/36 |
+| BIFROST\* | 821.01 | 839.63 | -0.11% | 18/36 |
+| BIFROST\*2 | 919.12 | 875.65 | 11.50% | 23/36 |
+| NIRVANA | 793.26 | 756.38 | -0.84% | 18/36 |
+| NIRVANA+ | 813.97 | 769.63 | 3.88% | 22/36 |
+
+Group rows average the individual frame times within each round, weighting
+each title equally. Before and after are separate medians. Paired saving
+is the median percentage reduction across matching rounds. A negative
+value means slower. 32 of 40 games had positive median paired savings.
+The game savings by process pair were 3.60%, 5.92%, 4.42%, 3.23%.
+For demos they were 1.49%, 14.36%, 9.59%, 1.09%.
+Timing varied across runs, so treat the sizes of the gains as estimates.
+
+Across 28,000 game frames and 12,000 demo frames, all 4,055,040,000 pixels
+and 38,338,593 Float32 stereo pairs matched byte for byte. The demos also
+matched at 384 mid-frame beam stops. The comparison included Z80 state,
+T-states, fetch counts and attribute write counts at each checkpoint.
