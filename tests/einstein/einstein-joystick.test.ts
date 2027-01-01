@@ -3,7 +3,7 @@
  * buttons on status port 0x20 (bits 0/1, active low) with their interrupt,
  * and the Einstein 256's digital ports 0x30/0x32 and pseudo-ADC.
  *
- * The ADC0844's MUX address (b2 set = single-ended, b1-b0 the channel) starts
+ * The ADC0844's MUX address starts
  * a conversion; the result is read back once INTR has asserted (ADC0844 data
  * sheet). Two channels go to each analogue socket (TC-01 Hardware Manual, page
  * C.1). The 256's port bits (b0 up, b1 down, b2 left, b3 right, b4 fire) and
@@ -28,17 +28,54 @@ function machine(model: 'einstein-tc01' | 'einstein-256'): EinsteinMachine {
   return m;
 }
 
-/** Start a conversion on `channel`, let it finish, read the result. */
-function convert(m: EinsteinMachine, channel: number): number {
-  m.cpu.portOut(0x38, 0x04 | channel);
+/** Convert `channel` against ground, and read the result. */
+const convert = (m: EinsteinMachine, channel: number): number => convertMux(m, 0x04 | channel);
+
+/** Start a conversion of a MUX address, let it finish, read the result. */
+function convertMux(m: EinsteinMachine, mux: number): number {
+  m.cpu.portOut(0x38, mux);
   m.tick();
   return m.cpu.portIn(0x38);
 }
 
 describe('Einstein TC-01 ADC0844 joysticks', () => {
-  it('converts a centred stick to 0x80 on every channel', () => {
+  it('converts a centred stick to 0x80, and an empty second socket to 0', () => {
     const m = machine('einstein-tc01');
-    expect([0, 1, 2, 3].map(c => convert(m, c))).toEqual([0x80, 0x80, 0x80, 0x80]);
+    expect([0, 1, 2, 3].map(c => convert(m, c))).toEqual([0x80, 0x80, 0x00, 0x00]);
+    const joy = m.services.input.joystick!;
+    joy.press('left', true, 'kempston', 1);
+    joy.press('left', false, 'kempston', 1);
+    expect([2, 3].map(c => convert(m, c))).toEqual([0x80, 0x80]);
+  });
+
+  // Data sheet, table 1: the channels each address takes as + and -, by number.
+  it.each([
+    [0x0, 'CH1 - CH2', 0xC0 - 0x40], [0x1, 'CH2 - CH1', 0],
+    [0x2, 'CH3 - CH4', 0], [0x3, 'CH4 - CH3', 0xFF],
+    [0x8, 'CH1 - CH2, b3 not used', 0xC0 - 0x40],
+    [0x4, 'CH1', 0xC0], [0x5, 'CH2', 0x40], [0x6, 'CH3', 0x00], [0x7, 'CH4', 0xFF],
+    [0xC, 'CH1 - CH4', 0],
+  ])('MUX address %i converts %s', (mux, _what, expected) => {
+    const m = machine('einstein-tc01');
+    const joy = m.services.input.joystick!;
+    joy.analog!('x', 0xC0 / 0xFF * 2 - 1, 0);          // X 0xC0
+    joy.analog!('y', 1 - 0x40 / 0xFF * 2, 0);          // Y 0x40: up is the high end
+    joy.press('left', true, 'kempston', 1);            // X 0
+    joy.press('up', true, 'kempston', 1);              // Y 0xFF
+    expect(convertMux(m, mux)).toBe(expected);
+  });
+
+  // Hustler waits 39µs, which is less than the slowest chip the data sheet allows.
+  it('has the result within 39µs', () => {
+    const m = machine('einstein-tc01');
+    m.services.input.joystick!.press('right', true, 'kempston', 0);
+    const rom = new Uint8Array(0x4000);
+    // DI; LD A,4; OUT (38),A; LD B,11; DJNZ $; IN A,(38); JR $
+    rom.set([0xF3, 0x3E, 0x04, 0xD3, 0x38, 0x06, 0x0B, 0x10, 0xFE, 0xDB, 0x38, 0x18, 0xFE], 0);
+    m.loadROM(rom);
+    m.reset();
+    m.tick();
+    expect(m.cpu.a).toBe(0xFF);
   });
 
   it('player 1 is channels 1/2, player 2 channels 3/4: X 0 at left, Y 0xFF at up', () => {

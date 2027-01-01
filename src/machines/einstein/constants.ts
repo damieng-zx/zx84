@@ -63,5 +63,6 @@ export const EINSTEIN_KEY_INT_VECTOR = 0xF7;
 export const EINSTEIN_ADC_INT_VECTOR = 0xFB;
 export const EINSTEIN_FIRE_INT_VECTOR = 0xFD;
 
-/** ADC0844 conversion time (~40µs at 4MHz) before INTR asserts. */
-export const EINSTEIN_ADC_CONVERSION_T = 160;
+/** ADC0844 conversion time before INTR asserts: the data sheet's typical 30µs, at
+ *  4MHz. Its limit is 40µs, but Hustler reads a result 39µs after asking for it. */
+export const EINSTEIN_ADC_CONVERSION_T = 120;

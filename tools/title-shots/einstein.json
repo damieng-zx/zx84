@@ -1177,12 +1177,17 @@
  "einstein-hustler": {
   "title": "Hustler",
   "loading": {
-   "steps": "load wait:900 type:1 wait:400 joy:fire:30 wait:600 joy:down+fire:30 wait:600 hold:1:5 wait:1000 shot wait:12 shot wait:12 shot wait:12 shot wait:12 shot wait:12 shot wait:12 shot wait:12 shot",
+   "steps": "load wait:2600 shot wait:60 shot wait:60 shot wait:60 shot wait:60 shot",
    "file": 0,
    "model": "einstein-tc01",
-   "frame": 3860
+   "frame": 2975
   },
-  "note": "CouldNotStartAGameFromMenu"
+  "running": {
+   "steps": "load wait:900 hold:1:30 wait:500 shot hold:space:20 wait:300 shot hold:1:30 wait:500 shot joy:fire:20 wait:150 shot wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2727
+  }
  },
  "einstein-ice-em": {
   "title": "Ice'em",
