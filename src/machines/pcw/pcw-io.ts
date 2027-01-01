@@ -54,6 +54,8 @@ export function installPcwMemoryHooks(m: PcwMachine): void {
   const cpu = m.cpu;
   const memory = m.memory;
 
+  // Video memory contention is folded into the flat 3.4MHz clock (see
+  // constants.ts), so there is nothing to charge per access.
   cpu.read8 = (addr: number): number => {
     addr &= 0xFFFF;
     const value = memory.readByte(addr);
@@ -66,11 +68,6 @@ export function installPcwMemoryHooks(m: PcwMachine): void {
     memory.writeByte(addr, value);
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, value & 0xFF, 'write');
   };
-
-  // Video memory contention is folded into the flat 3.4MHz clock (see
-  // constants.ts), so there is nothing to charge per access.
-  cpu._contendAccurate = () => {};
-  cpu.contend = () => {};
 }
 
 /** Wire the PCW's port decode onto the CPU's IN/OUT handlers. */

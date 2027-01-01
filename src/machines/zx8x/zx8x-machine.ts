@@ -274,8 +274,6 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
       else this.memory.writeByte(addr, value);
       if (this.memWatchpoints.length > 0 && this.memWatchHit === null) this.recordMemWatch(addr, value & 0xff, 'write');
     };
-    this.cpu._contendAccurate = () => {};
-    this.cpu.contend = () => {};
     this.cpu.portInHandler = (port: number): number => {
       const low = port & 0xff;
       if (this.memory.hasMemotechHrg && low === 0x5f) {

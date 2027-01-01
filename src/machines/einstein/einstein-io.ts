@@ -56,9 +56,6 @@ export function installEinsteinMemoryHooks(m: EinsteinMachine): void {
     memory.writeByte(addr, val);
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val & 0xFF, 'write');
   };
-
-  cpu._contendAccurate = () => {};
-  cpu.contend = () => {};
 }
 
 /** Decode the drive-select latch write (port 0x23) onto the WD1770 (per MAME's

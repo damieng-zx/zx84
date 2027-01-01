@@ -118,8 +118,6 @@ export function wireOsborneBus(m: OsborneMachine): void {
     memory.writeByte(addr, val);
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val & 0xFF, 'write');
   };
-  cpu._contendAccurate = () => {};
-  cpu.contend = () => {};
 
   cpu.portOutHandler = (port: number, val: number): void => {
     if (m.portWatchpoints.size > 0) m.recordPortWatch(port & 0xFFFF, val & 0xFF, 'out');

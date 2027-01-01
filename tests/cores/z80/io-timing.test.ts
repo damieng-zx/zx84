@@ -70,6 +70,23 @@ describe('Z80 — IN sample point (late in the IORQ cycle)', () => {
   });
 });
 
+describe('Z80 — grouped internal cycles', () => {
+  it('observes waits installed between two executions of the same JR', () => {
+    const h = newCpu();
+    load(h.mem, 0, 0x18, 0xfe); // JR -2: fetch 4T, displacement 3T, internal 5T
+    step(h);
+    // On the second pass the internal cycles start at T=19. Insert two
+    // waits on the second cycle. Each later probe must see the shifted time.
+    const probes: number[] = [];
+    h.cpu.contend = () => {
+      probes.push(h.cpu.tStates);
+      if (h.cpu.tStates === 20) h.cpu.tStates += 2;
+    };
+    step(h);
+    expect(probes).toEqual([19, 20, 23, 24, 25]);
+  });
+});
+
 describe('Z80 — M1 refresh cycle is never contended at IR', () => {
   // The ULA stalls the CPU only on MREQ cycles. The T3-T4 refresh of an M1
   // (IR on the address bus) is not one, so no contention probe may happen

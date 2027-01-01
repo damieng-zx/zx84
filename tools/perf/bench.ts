@@ -1,6 +1,7 @@
 /** Headless, ROM-free benchmarks. See README.md for the measurement protocol. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import type { MachineModel } from '@/models.ts';
 import { installTrapHook } from '../../mcp/traps.ts';
 import { Apple1Machine } from '@/machines/apple1/apple1-machine.ts';
 import { Spectrum } from '@/machines/spectrum/spectrum.ts';
@@ -9,6 +10,7 @@ import { onFrame } from '@/frame-bridge.ts';
 import { DEV_PANES, isPaneUserHidden, togglePaneVisibility } from '@/ui/panes.ts';
 
 const { values } = parseArgs({ options: {
+  z80: { type: 'boolean' },
   save: { type: 'string' }, compare: { type: 'string' },
 } });
 const warmups = 3;
@@ -112,14 +114,63 @@ function bridge(): void {
   });
 }
 
-run('zx48k-registers', 'zx48k', registers);
-run('zx48k-memory', 'zx48k', memory);
-run('ts2068-overlay', 'ts2068', registers);
-run('apple1', 'apple1', apple);
-run('mcp-zx48k-registers', 'zx48k', registers, true);
-run('mcp-zx48k-memory', 'zx48k', memory, true);
-run('mcp-apple1', 'apple1', apple, true);
-bridge();
+// ROM-free comparison across Z80 boards. Select writable RAM in the MSX,
+// Enterprise and NC100 with a paging port write before loading the loop.
+async function z80Boards(): Promise<void> {
+  const { entryForModel } = await import('@/machines/registry.ts');
+  const { Z80MachineBase } = await import('@/machines/shared/z80-machine-base.ts');
+  const cases: [MachineModel, number, [number, number]?][] = [
+    ['cpc6128', 0x8000], ['hx-10', 0x8000, [0xa8, 0x20]], ['einstein-tc01', 0x8000],
+    ['zx81', 0x4000], ['mtx512', 0x8000], ['lynx48', 0x8000],
+    ['jupiter-ace', 0x3000], ['sam-coupe', 0x8000], ['pcw8256', 0x8000],
+    ['ep128', 0x8000, [0xb2, 0xf8]], ['trs80m1', 0x4000], ['nc100', 0x8000, [0x12, 0x40]],
+    ['osborne1', 0x8000], ['mz80k', 0x8000], ['colecovision', 0x6000],
+    ['sg1000', 0xc000], ['zx48k', 0x8000],
+  ];
+  for (const [model, base, paging] of cases) {
+    const make = await entryForModel(model).load();
+    const m = make(model, null);
+    if (!(m instanceof Z80MachineBase)) throw Error('Expected a Z80 in ' + model);
+    cleanup.push(() => m.destroy());
+    m.reset();
+    const cpu = m.cpu;
+    if (paging) cpu.portOut(...paging);
+    // Walk a page in RAM. ADD A,(IX+7) and a taken DJNZ both hold an
+    // address on the bus for five internal cycles.
+    const loop = [
+      0x7e, 0x81, 0x0f, 0xad, 0x77, 0x2c, 0x0c, // LD A,(HL) / ADD A,C / RRCA / XOR L / LD (HL),A / INC L / INC C
+      0xdd, 0x86, 0x07, 0x57, 0x10, 0xf3,       // ADD A,(IX+7) / LD D,A / DJNZ loop
+      0xc3, base & 255, base >> 8,              // JP loop
+    ];
+    loop.forEach((v, i) => cpu.write8(base + i, v));
+    if (loop.some((v, i) => cpu.read8(base + i) !== v)) throw Error(model + ' missing RAM');
+    cpu.pc = base;
+    cpu.hl = cpu.ix = base + 256;
+    cpu.bc = 0;
+    cpu.iff1 = cpu.iff2 = false;
+    const frames = 100;
+    measure(model, frames, () => {
+      const end = m.frameNumber + frames;
+      m.runUntil(frames);
+      if (m.frameNumber !== end || m.stopReason || cpu.pc < base || cpu.pc >= base + loop.length) {
+        throw Error(model + ' stopped or left the loop at ' + cpu.pc.toString(16));
+      }
+    });
+  }
+}
+
+if (values.z80) {
+  await z80Boards();
+} else {
+  run('zx48k-registers', 'zx48k', registers);
+  run('zx48k-memory', 'zx48k', memory);
+  run('ts2068-overlay', 'ts2068', registers);
+  run('apple1', 'apple1', apple);
+  run('mcp-zx48k-registers', 'zx48k', registers, true);
+  run('mcp-zx48k-memory', 'zx48k', memory, true);
+  run('mcp-apple1', 'apple1', apple, true);
+  bridge();
+}
 // Interleave cases so a short burst of host load doesn't skew a single case.
 try {
   for (let i = -warmups; i < samples; i++) {
