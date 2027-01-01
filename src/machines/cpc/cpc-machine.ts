@@ -569,6 +569,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
   }
 
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const crtc = this.crtc;
     const ga = this.gateArray;
     const skipAudio = this.speedMultiplier !== 1 || (this.tapeTurbo && this.tapeLoadingActive);
@@ -627,7 +628,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
         if (this.fHsyncT < 0) this.fHsyncT = lineStart + crtc.hsyncEndChar() * CPC_T_PER_CHAR;
 
         // Run the CPU up to the end of HSYNC.
-        if (this.runCpuUntil(this.fHsyncT, plusActive, asic, skipAudio)) break;
+        if (this.runCpuUntil(this.fHsyncT, plusActive, asic, skipAudio, debugStep)) break;
 
         // The display portion of the line (chars 0..R1) precedes HSYNC, so
         // draw it now. On a Plus model the ASIC applies scroll + split-screen
@@ -662,7 +663,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
       }
 
       // Run the rest of the scanline, then advance the raster.
-      if (this.runCpuUntil(lineEnd, plusActive, asic, skipAudio)) break;
+      if (this.runCpuUntil(lineEnd, plusActive, asic, skipAudio, debugStep)) break;
       crtc.advanceLine();
       if (crtc.vsyncStart) this.vsyncResyncCountdown = 2;
       this.fHsyncT = -1;
@@ -756,10 +757,10 @@ export class CpcMachine extends Z80MachineBase implements Machine {
    * interrupt, the CAS READ instant-load trap, and audio mixing. Returns true
    * if a stop (breakpoint, trap, beam target or watchpoint) ended the run.
    */
-  private runCpuUntil(until: number, plusActive: boolean, asic: Asic | null, skipAudio: boolean): boolean {
+  private runCpuUntil(until: number, plusActive: boolean, asic: Asic | null, skipAudio: boolean, debugStep: boolean): boolean {
     const ga = this.gateArray;
     while (this.cpu.tStates < until) {
-      if (this.checkStops(this.cpu.pc)) return true;
+      if (debugStep && this.checkStops(this.cpu.pc)) return true;
 
       // CAS READ instant-load. A normal BASIC `RUN"` reaches the firmware's
       // CAS READ routine internally (CAS IN CHAR refilling its 2K buffer), not
@@ -790,9 +791,9 @@ export class CpcMachine extends Z80MachineBase implements Machine {
       // EI suppresses interrupts for one instruction; step() itself resets
       // and re-arms eiDelay per-instruction (see core.ts), so a plain
       // post-step check is enough here.
-      this.beforeInsn(this.cpu.pc);
+      if (debugStep) this.beforeInsn(this.cpu.pc);
       this.cpu.step();
-      const stopped = this.afterInsn();
+      const stopped = debugStep && this.afterInsn();
 
       if (ga.interruptRequested && this.cpu.iff1 && !this.cpu.eiDelay) {
         // Plus IM 2: the ASIC supplies a vector byte encoding the interrupt

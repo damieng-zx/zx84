@@ -79,6 +79,56 @@ frame time on the same pass, then compare the two ratios. Times are in
 The after ratios are within 2% of ordinary execution. This change applies
 to MCP sessions without an armed PC or reset trap.
 
+### Idle Z80 debugger checks
+
+Decide once when a frame starts or resumes whether the debugger needs to see
+every instruction. All 16 affected Z80 machine families share the guard.
+Breakpoints, traps, beam stops, watchpoints, tracing, interrupt logging and
+pending resume or interrupt state keep the hooks active.
+
+The CPU, display, audio and cassette logic still run in their original order.
+Spectrum keeps its existing implementation and serves as the control.
+
+[Paired results](z80-instruction-checks-results.json) compare the change with
+`cb89b819`, which includes the Z80 internal cycle optimisation from #253.
+
+| Workload | Before µs/frame | After µs/frame | Paired time saved | Faster rounds |
+| --- | ---: | ---: | ---: | ---: |
+| CPC 6128 | 385.97 | 377.35 | 4.056% | 18/24 |
+| MSX HX-10 | 333.47 | 300.75 | 10.514% | 24/24 |
+| ColecoVision | 318.44 | 284.81 | 12.669% | 24/24 |
+| SG-1000 | 247.98 | 240.77 | 6.543% | 18/24 |
+| Four loops above | 325.73 | 300.97 | 8.754% | 24/24 |
+| All 16 RAM loops | 393.18 | 356.62 | 8.715% | 23/24 |
+| Three firmware boots | 1064.06 | 1020.37 | 3.588% | 23/24 |
+| Spectrum 48K loop (control) | 314.96 | 311.38 | 0.471% | 14/24 |
+
+The CPC 6128 firmware boot took **4.20% longer** and improved in only 6 of 24
+rounds, even though its RAM loop improved. The HX-10 and Einstein boots saved
+10.43% and 20.51% respectively. The SAM Coupé and Osborne 1 loop results were
+inconclusive, with only 12 and 13 faster rounds.
+
+A local harness ran the `pnpm run perf --z80` RAM workloads and separate CPC
+6128, MSX HX-10 and Einstein TC-01 firmware boots. Four fresh pairs of Node
+processes alternated execution order on one logical core. Each case ran three
+warm-ups and six measured batches of 100 frames per pair.
+
+Before and after are separate medians. The paired saving is the median
+percentage reduction within matching rounds, weighting models equally in each
+group. Spectrum is excluded from the groups. The numbers measure headless
+emulation time. Game FPS depends on the workload and browser.
+
+The earlier run on `b190d45c` saved 6.62% across the 16 loops and 4.96%
+across the three boots. The JSON retains these measurements under
+`beforeContentionChange`, including the single-machine follow-up. Both
+comparisons measure the debugger change alone on their respective baselines.
+
+CPU state, opcode fetch counts, pixels and Float32 stereo samples matched
+across 3,480 frames, 399,360,000 pixels and 2,983,230 stereo pairs. The
+replay ran 120 frames per RAM loop and 360 per boot, including the Spectrum
+controls. The four individually listed loops had changing colours and nonzero
+audio. Some other loops had static screens or silence.
+
 ### Hidden debugger panes
 
 Compared with `c7053283`, the median time spent in the ZX128K frame

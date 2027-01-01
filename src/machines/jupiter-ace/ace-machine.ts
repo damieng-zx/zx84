@@ -311,6 +311,7 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
    * blanking interval, not racing the beam down the screen.
    */
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     // A frame a stop left part-way carries on from the line it was in, whose
     // start-of-line work is already done.
     let resumed = this.openFrame(ACE_T_PER_FRAME);
@@ -349,7 +350,7 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
       resumed = false;
 
       while (this.cpu.tStates < lineEnd) {
-        if (this.checkStops(this.cpu.pc)) {
+        if (debugStep && this.checkStops(this.cpu.pc)) {
           broke = true;
           break;
         }
@@ -357,9 +358,9 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
         // EI suppresses interrupts for one instruction; step() itself resets
         // and re-arms eiDelay per-instruction, so a plain post-step check is
         // enough here.
-        this.beforeInsn(this.cpu.pc);
+        if (debugStep) this.beforeInsn(this.cpu.pc);
         this.cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
 
         // Pending interrupt: /INT is only held low for the pulse window. If EI
         // re-enables interrupts within it, fire; after the window closes the

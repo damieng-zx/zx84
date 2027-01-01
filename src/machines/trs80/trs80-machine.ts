@@ -409,6 +409,7 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
    * INT and NMI gates, are looked at after every instruction.
    */
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const v = this.variant;
     const resumed = this.openFrame(v.tPerFrame);
     if (!resumed) {
@@ -437,16 +438,16 @@ export class Trs80Machine extends Z80MachineBase implements Machine {
       const line = this.fLine;
       const lineEnd = this.frameStartT + (line + 1) * tPerLine;
       while (cpu.tStates < lineEnd) {
-        if (this.checkStops(cpu.pc)) {
+        if (debugStep && this.checkStops(cpu.pc)) {
           this.midFrame = true;
           this.needsDisplay = true;
           return;
         }
-        this.beforeInsn(cpu.pc);
+        if (debugStep) this.beforeInsn(cpu.pc);
         const before = cpu.tStates;
         const level = cassette.audioLevel;
         cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
         // INT is level-triggered from the Expansion Interface's latch or the
         // Model III's mask; NMI is the Model III's edge. The acknowledge
         // counts with the instruction for the audio below.

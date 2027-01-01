@@ -576,6 +576,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
   }
 
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const skipAudio = this.speedMultiplier !== 1 || (this.tapeTurbo && this.tapeMoving);
     const scc = this.memory.cart.scc;
     if (scc) scc.clocksPerSample = this.mixer.tStatesPerSample;
@@ -615,7 +616,7 @@ export class MsxMachine extends Z80MachineBase implements Machine {
       resumed = false;
 
       while (this.cpu.tStates < lineEnd) {
-        if (this.checkStops(this.cpu.pc)) { broke = true; break; }
+        if (debugStep && this.checkStops(this.cpu.pc)) { broke = true; break; }
 
         // Cassette: intercept the BIOS routines while the BIOS ROM is paged
         // into page 0 — TAPION/TAPIN serve a mounted .cas instantly, and
@@ -633,9 +634,9 @@ export class MsxMachine extends Z80MachineBase implements Machine {
         // EI suppresses interrupts for one instruction; step() itself resets
         // and re-arms eiDelay per-instruction (see core.ts), so a plain
         // post-step check is enough here.
-        this.beforeInsn(this.cpu.pc);
+        if (debugStep) this.beforeInsn(this.cpu.pc);
         this.cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
 
         // The VDP INT line is level-sensitive: while its frame flag is set and
         // interrupts are enabled, take a maskable IM 1 interrupt as soon as the
