@@ -1,0 +1,4310 @@
+{
+ "pcw-2048": {
+  "title": "2048",
+  "loading": {
+   "steps": "load wait:900 load key:E wait:300 shot hold:left:8 wait:60 hold:up:8 wait:60 hold:left:8 wait:60 hold:down:8 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 330
+  },
+  "running": {
+   "steps": "load wait:900 load key:E wait:300 shot hold:left:8 wait:60 hold:up:8 wait:60 hold:left:8 wait:60 hold:down:8 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1950
+  }
+ },
+ "pcw-3-d-clock-chess": {
+  "title": "3-D Clock Chess",
+  "loading": {
+   "steps": "load wait:600 type:1 wait:600 load type:s wait:300 type:1 key:enter wait:600 load type:b key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1125
+  },
+  "running": {
+   "steps": "load wait:600 type:1 wait:600 load type:s wait:300 type:1 key:enter wait:600 load type:b key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3959
+  }
+ },
+ "pcw-ace-air-combat-emulator": {
+  "title": "ACE: Air Combat Emulator",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:200 key:space wait:200 key:1 wait:600 load wait:200 key:1 wait:600 load wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3692
+  }
+ },
+ "pcw-acheton": {
+  "title": "Acheton",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 330
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1980
+  }
+ },
+ "pcw-aerial-antics": {
+  "title": "Aerial Antics",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 915
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:600 key:space wait:300 hold:right:30 wait:100 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2080
+  }
+ },
+ "pcw-after-shock": {
+  "title": "After Shock",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 450
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2100
+  }
+ },
+ "pcw-ams-tenis": {
+  "title": "Ams-Tenis",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 405
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2145
+  }
+ },
+ "pcw-amstra-dames": {
+  "title": "Amstra-Dames",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2955
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3450
+  }
+ },
+ "pcw-angel-nieto-pole-500": {
+  "title": "Angel Nieto Pole 500",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:right wait:20 key:down wait:20 key:enter wait:300 key:enter wait:300 load wait:300 key:space wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1830
+  }
+ },
+ "pcw-annals-of-rome": {
+  "title": "Annals of Rome",
+  "loading": {
+   "steps": "load wait:900 load key:space wait:600 load wait:1800 load key:space wait:600 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 450
+  },
+  "running": {
+   "steps": "load wait:900 load key:space wait:600 load wait:1800 load key:space wait:600 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 5310
+  }
+ },
+ "pcw-antigrad": {
+  "title": "Antigrad",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1035
+  },
+  "note": "No title screen"
+ },
+ "pcw-apple-jack": {
+  "title": "Apple Jack",
+  "loading": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:200 key:enter wait:400 hold:right:30 wait:100 shot hold:left:30 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 375
+  },
+  "note": "Stays on the instructions screen"
+ },
+ "pcw-aranas": {
+  "title": "Arañas",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1065
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2610
+  }
+ },
+ "pcw-arnhem-the-market-garden-operation": {
+  "title": "Arnhem: The 'Market Garden' Operation",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 510
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 key:1 wait:150 key:1 wait:400 load key:space wait:300 key:enter wait:300 key:1 wait:200 key:enter wait:300 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2685
+  }
+ },
+ "pcw-astro-fernhandel": {
+  "title": "Astro-Fernhandel",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 585
+  },
+  "running": {
+   "steps": "load wait:300 type:123 key:enter wait:200 key:1 key:enter wait:200 type:max key:enter wait:200 key:enter wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1845
+  }
+ },
+ "pcw-astro-marine-corps": {
+  "title": "Astro Marine Corps",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 60
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 key:1 wait:400 load wait:300 shot wait:50 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1641
+  }
+ },
+ "pcw-avon": {
+  "title": "Avon",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:150 type:look key:enter load wait:150 type:inventory key:enter load wait:150",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1215
+  }
+ },
+ "pcw-backgammon": {
+  "title": "Backgammon",
+  "loading": {
+   "steps": "load wait:600 type:n key:enter wait:900 load key:enter wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:600 type:n key:enter wait:900 load key:enter wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3266
+  }
+ },
+ "pcw-ballyhoo": {
+  "title": "Ballyhoo",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 615
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1995
+  }
+ },
+ "pcw-barbarian": {
+  "title": "Barbarian",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 key:1 wait:150 key:1 wait:400 load wait:300 key:Z wait:30 key:Q wait:30 key:A wait:30 key:O wait:30 key:P wait:30 key:H wait:30 key:U wait:30 wait:400 load wait:300 key:0 wait:600 load wait:200 key:P wait:50 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 60
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 key:1 wait:150 key:1 wait:400 load wait:300 key:Z wait:30 key:Q wait:30 key:A wait:30 key:O wait:30 key:P wait:30 key:H wait:30 key:U wait:30 wait:400 load wait:300 key:0 wait:600 load wait:200 key:P wait:50 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3911
+  }
+ },
+ "pcw-barcos": {
+  "title": "Barcos",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1800
+  },
+  "note": "No title screen"
+ },
+ "pcw-batman": {
+  "title": "Batman",
+  "loading": {
+   "steps": "load wait:900 load key:kpenter wait:300 shot wait:600 shot hold:right:40 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:900 load key:kpenter wait:300 shot wait:600 shot hold:right:40 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2335
+  }
+ },
+ "pcw-better-maths-i": {
+  "title": "Better Maths I",
+  "loading": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:1 wait:300 key:enter wait:300 key:1 wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1035
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:1 wait:300 key:enter wait:300 key:1 wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2565
+  },
+  "note": "Runs only as far as its information screens"
+ },
+ "pcw-blagger": {
+  "title": "Blagger",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2325
+  },
+  "note": "No separate title screen"
+ },
+ "pcw-blitz": {
+  "title": "Blitz",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 660
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 870
+  }
+ },
+ "pcw-blocks": {
+  "title": "Blocks",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1320
+  }
+ },
+ "pcw-bob-winner": {
+  "title": "Bob Winner",
+  "loading": {
+   "steps": "load wait:300 key:space wait:600 load wait:600 key:space wait:900 load wait:900 key:space wait:600 load wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 360
+  },
+  "note": "Only intro and control screens appear before it stops for a disc turn"
+ },
+ "pcw-bounce": {
+  "title": "Bounce",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1080
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1425
+  }
+ },
+ "pcw-bounder": {
+  "title": "Bounder",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 720
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2040
+  }
+ },
+ "pcw-breakout": {
+  "title": "Breakout",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2550
+  },
+  "note": "No title screen"
+ },
+ "pcw-brian-cloughs-football-fortunes": {
+  "title": "Brian Clough's Football Fortunes",
+  "loading": {
+   "steps": "load wait:300 key:space wait:400 key:2 wait:400 key:2 wait:400 key:Y wait:400 key:Y wait:600 load wait:400 type:al key:enter wait:400 type:bo key:enter wait:600 load key:enter wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:400 key:2 wait:400 key:2 wait:400 key:Y wait:400 key:Y wait:600 load wait:400 type:al key:enter wait:400 type:bo key:enter wait:600 load key:enter wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 6272
+  }
+ },
+ "pcw-brick": {
+  "title": "Brick",
+  "running": {
+   "steps": "load wait:600 load key:space wait:100 shot hold:right:30 shot wait:200 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1244
+  },
+  "note": "Only one screen"
+ },
+ "pcw-bridge-player": {
+  "title": "Bridge Player",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 360
+  },
+  "running": {
+   "steps": "load wait:300 key:0 key:enter wait:200 key:space wait:500",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1110
+  }
+ },
+ "pcw-bridge-player-2000-with-tutor": {
+  "title": "Bridge Player 2000 with Tutor",
+  "loading": {
+   "steps": "load wait:2600 load key:space wait:1500 key:2 wait:900 key:3 wait:600 key:2 wait:900 shot key:1 wait:900 shot key:space wait:900 shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1575
+  },
+  "running": {
+   "steps": "load wait:2600 load key:space wait:1500 key:2 wait:900 key:3 wait:600 key:2 wait:900 shot key:1 wait:900 shot key:space wait:900 shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 8792
+  }
+ },
+ "pcw-bridge-player-2150-galactica": {
+  "title": "Bridge Player 2150 Galactica",
+  "loading": {
+   "steps": "load wait:300 key:space wait:200 key:A wait:300 load key:H wait:600 load key:K wait:600 load wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 495
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:A wait:300 load key:H wait:600 load key:K wait:600 load wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2175
+  }
+ },
+ "pcw-buran": {
+  "title": "Buran",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 75
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2640
+  }
+ },
+ "pcw-burglar-bill": {
+  "title": "Burglar Bill",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1185
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 key:space wait:150 type:1234 key:enter wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1275
+  }
+ },
+ "pcw-car-park": {
+  "title": "Car Park",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 735
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1800
+  }
+ },
+ "pcw-cardbox": {
+  "title": "Cardbox",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 405
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1710
+  }
+ },
+ "pcw-castle-blackstar": {
+  "title": "Blackstar",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 375
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2010
+  }
+ },
+ "pcw-catch-23": {
+  "title": "Catch 23",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 420
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2535
+  }
+ },
+ "pcw-chemistry-1": {
+  "title": "Chemistry 1",
+  "loading": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:1 wait:300 key:enter wait:300 key:1 wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 975
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:1 wait:300 key:enter wait:300 key:1 wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1155
+  },
+  "note": "Runs only as far as its information screens"
+ },
+ "pcw-christmas-crackers": {
+  "title": "Christmas Crackers",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 750
+  },
+  "running": {
+   "steps": "load wait:300 key:1 wait:900 load wait:300 key:space wait:600 load shot key:N wait:30 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3015
+  }
+ },
+ "pcw-classic-games-1": {
+  "title": "Classic Games 1",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1440
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2490
+  }
+ },
+ "pcw-classic-games-2": {
+  "title": "Classic Games 2",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1455
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2616
+  }
+ },
+ "pcw-classic-games-4": {
+  "title": "Classic Games 4",
+  "loading": {
+   "steps": "load wait:900 load type:n wait:900 load type:1 wait:600 load type:s wait:300 type:1 key:enter wait:600 load type:n key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2985
+  },
+  "running": {
+   "steps": "load wait:900 load type:n wait:900 load type:1 wait:600 load type:s wait:300 type:1 key:enter wait:600 load type:n key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 5812
+  }
+ },
+ "pcw-cloak-of-darkness": {
+  "title": "Cloak of Darkness",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 285
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1950
+  }
+ },
+ "pcw-clock-chess-88": {
+  "title": "Clock Chess 88",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1800
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2325
+  }
+ },
+ "pcw-clock-chess-89": {
+  "title": "Clock Chess 89",
+  "loading": {
+   "steps": "load wait:600 type:n wait:600 load type:1 wait:600 load type:s wait:300 type:1 key:enter wait:600 load type:n key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2265
+  },
+  "running": {
+   "steps": "load wait:600 type:n wait:600 load type:1 wait:600 load type:s wait:300 type:1 key:enter wait:600 load type:n key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 5094
+  }
+ },
+ "pcw-cobra-soft-pack": {
+  "title": "Cobra Soft Pack",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 435
+  },
+  "running": {
+   "steps": "load wait:300 key:1 key:enter wait:3000 load key:enter wait:600",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4035
+  }
+ },
+ "pcw-colisevm": {
+  "title": "Colisevm",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 60
+  },
+  "running": {
+   "steps": "load wait:300 key:0 wait:400 load wait:200 hold:right:30 wait:50",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 690
+  }
+ },
+ "pcw-colossus-bridge-4": {
+  "title": "Colossus Bridge 4",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2505
+  }
+ },
+ "pcw-colossus-chess-4": {
+  "title": "Colossus Chess 4",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 480
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1080
+  }
+ },
+ "pcw-computer-scrabble-de-luxe": {
+  "title": "Computer Scrabble De Luxe",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1605
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2505
+  }
+ },
+ "pcw-conecta-4": {
+  "title": "Conecta 4",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2460
+  },
+  "note": "No separate title screen"
+ },
+ "pcw-connect-4": {
+  "title": "Connect 4",
+  "running": {
+   "steps": "load wait:600 load key:space wait:200 key:1 wait:200 key:enter wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 720
+  },
+  "note": "No title screen"
+ },
+ "pcw-corruption": {
+  "title": "Corruption",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3255
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3840
+  }
+ },
+ "pcw-corsarios": {
+  "title": "Corsarios",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1905
+  }
+ },
+ "pcw-countdown-to-doom": {
+  "title": "Countdown to Doom",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1485
+  }
+ },
+ "pcw-cp-m-plus": {
+  "title": "CP/M Plus",
+  "loading": {
+   "steps": "load wait:100 type:dir key:enter load wait:150",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 150
+  },
+  "running": {
+   "steps": "load wait:100 type:dir key:enter load wait:150",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 525
+  }
+ },
+ "pcw-crash-landing": {
+  "title": "Crash Landing",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2370
+  },
+  "note": "No title screen"
+ },
+ "pcw-crazy-plumbing": {
+  "title": "Crazy Plumbing",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 960
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2505
+  }
+ },
+ "pcw-cubik-road": {
+  "title": "Cubik Road",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2865
+  },
+  "running": {
+   "steps": "load wait:300 key:enter wait:400 load wait:100 key:enter wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3645
+  }
+ },
+ "pcw-cutthroats": {
+  "title": "Cutthroats",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1365
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2010
+  }
+ },
+ "pcw-cyrus-ii-chess": {
+  "title": "Cyrus II Chess",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 810
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 585
+  }
+ },
+ "pcw-daatafax": {
+  "title": "Daatafax",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 615
+  },
+  "running": {
+   "steps": "load wait:300 key:enter wait:100 key:enter wait:100 key:enter wait:300 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1095
+  }
+ },
+ "pcw-dagoba": {
+  "title": "Dagoba",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 990
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2055
+  }
+ },
+ "pcw-dam-defender": {
+  "title": "Dam Defender",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1230
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:300 shot key:space wait:100 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1585
+  }
+ },
+ "pcw-danger-uxb": {
+  "title": "Danger UXB",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1755
+  },
+  "note": "No title screen"
+ },
+ "pcw-datastore-ii": {
+  "title": "Datastore II",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1215
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1890
+  }
+ },
+ "pcw-deadline": {
+  "title": "Deadline",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 555
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1845
+  }
+ },
+ "pcw-deimos": {
+  "title": "Deimos",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 885
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2475
+  }
+ },
+ "pcw-demoler": {
+  "title": "Demoler",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 555
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2985
+  }
+ },
+ "pcw-distractions": {
+  "title": "Distractions",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:1 wait:300 load key:1 wait:400 load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1140
+  }
+ },
+ "pcw-dominoes": {
+  "title": "Dominoes",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 405
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 990
+  }
+ },
+ "pcw-dracos": {
+  "title": "Dracos",
+  "loading": {
+   "steps": "load wait:600 load key:space wait:1500 key:space wait:1500 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1380
+  },
+  "running": {
+   "steps": "load wait:600 load key:space wait:1500 key:space wait:1500 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4343
+  }
+ },
+ "pcw-draughts": {
+  "title": "Draughts",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1680
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2250
+  }
+ },
+ "pcw-dtp-pao": {
+  "title": "DTP PAO",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 660
+  },
+  "note": "The menu bar adds nothing to the title"
+ },
+ "pcw-easy-labeller": {
+  "title": "Easy Labeller",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 435
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1125
+  }
+ },
+ "pcw-el-cetro-del-sol": {
+  "title": "El Cetro del Sol",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2130
+  }
+ },
+ "pcw-enchanter": {
+  "title": "Enchanter",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 630
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1830
+  }
+ },
+ "pcw-escarabajo": {
+  "title": "Escarabajo",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 510
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1245
+  }
+ },
+ "pcw-ethernet": {
+  "title": "Ethernet",
+  "running": {
+   "steps": "load wait:600 load key:space wait:400",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1440
+  },
+  "note": "No title screen"
+ },
+ "pcw-fairlight": {
+  "title": "Fairlight: A Prelude",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 600
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1920
+  }
+ },
+ "pcw-fairlight-ii": {
+  "title": "Fairlight II: A Trail of Darkness",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 450
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 990
+  }
+ },
+ "pcw-fat-worm-blows-a-sparky": {
+  "title": "Fat Worm Blows a Sparky",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 45
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:100 key:0 wait:400 hold:P:20 wait:100",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1170
+  }
+ },
+ "pcw-find-that-mine": {
+  "title": "Find That Mine!",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1665
+  },
+  "note": "No title screen"
+ },
+ "pcw-fish": {
+  "title": "Fish!",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3270
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3945
+  }
+ },
+ "pcw-fleet-street-editor-plus": {
+  "title": "Fleet Street Editor Plus",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1080
+  },
+  "note": "Asks for a second disc side"
+ },
+ "pcw-flip-em": {
+  "title": "Flip 'Em",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 885
+  },
+  "running": {
+   "steps": "load wait:300 key:1 key:enter wait:200 key:n key:enter wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1215
+  }
+ },
+ "pcw-force-quatre": {
+  "title": "Force Quatre",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:300 key:1 wait:200 key:N wait:200 key:1 wait:300 key:4 wait:200 key:enter wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2010
+  }
+ },
+ "pcw-formula-1": {
+  "title": "Formula 1",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1095
+  }
+ },
+ "pcw-frank-brunos-boxing": {
+  "title": "Frank Bruno's Boxing",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 75
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2205
+  }
+ },
+ "pcw-fruity-frank": {
+  "title": "Fruity Frank",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1830
+  },
+  "note": "No title screen"
+ },
+ "pcw-ganimedes": {
+  "title": "Ganimedes",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 450
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2550
+  }
+ },
+ "pcw-geisterjagd": {
+  "title": "Geisterjagd",
+  "loading": {
+   "steps": "load wait:1500 load key:space wait:300 shot key:kpenter wait:600 shot hold:right:30 wait:200 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2465
+  },
+  "running": {
+   "steps": "load wait:1500 load key:space wait:300 shot key:kpenter wait:600 shot hold:right:30 wait:200 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3315
+  }
+ },
+ "pcw-giant-killer": {
+  "title": "Giant Killer",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1005
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:150 key:M key:enter wait:150 type:look key:enter load wait:150 type:n key:enter load wait:150",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1455
+  }
+ },
+ "pcw-gnome-ranger": {
+  "title": "Gnome Ranger",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1350
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 type:look key:enter load wait:200 type:east key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1635
+  }
+ },
+ "pcw-golden-basket": {
+  "title": "Golden Basket",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 105
+  },
+  "note": "Stops at an access code screen"
+ },
+ "pcw-gonzzalezz": {
+  "title": "Gonzzalezz",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1935
+  }
+ },
+ "pcw-goody": {
+  "title": "Goody",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 630
+  }
+ },
+ "pcw-graham-goochs-test-cricket": {
+  "title": "Graham Gooch's Test Cricket",
+  "loading": {
+   "steps": "load wait:600 load key:space wait:600 load type:n wait:600 load hold:space:40 wait:600 load hold:space:40 wait:600 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 435
+  },
+  "note": "Stops at the edit teams question"
+ },
+ "pcw-grand-slam-tenis-copa-del-mundo": {
+  "title": "Grand Slam Tenis: Copa del Mundo",
+  "loading": {
+   "steps": "load wait:1500 key:space wait:3000 shot wait:900 key:space wait:1800 shot key:space wait:1500 shot key:space wait:1500 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 6270
+  },
+  "running": {
+   "steps": "load wait:1500 key:space wait:3000 shot wait:900 key:space wait:1800 shot key:space wait:1500 shot key:space wait:1500 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 10741
+  }
+ },
+ "pcw-gravity": {
+  "title": "Gravity",
+  "running": {
+   "steps": "load wait:900 key:1 key:enter wait:900 shot wait:300 shot hold:left:60 wait:60 shot wait:300 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2708
+  },
+  "note": "No title screen"
+ },
+ "pcw-guardian": {
+  "title": "Guardian",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 660
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 765
+  }
+ },
+ "pcw-halls-of-the-things": {
+  "title": "Halls of the Things",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 360
+  },
+  "running": {
+   "steps": "load wait:300 load key:1 wait:900 load wait:400",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1230
+  }
+ },
+ "pcw-haunted-burrow": {
+  "title": "Haunted Burrow",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1740
+  },
+  "note": "No title screen"
+ },
+ "pcw-head-over-heels": {
+  "title": "Head Over Heels",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 key:enter wait:150 key:enter wait:400 load wait:200 key:enter wait:300 load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2190
+  }
+ },
+ "pcw-heathrow-air-traffic-control": {
+  "title": "Heathrow Air Traffic Control",
+  "loading": {
+   "steps": "load wait:600 load key:1 wait:600 load type:e wait:900 load hold:space:30 wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 435
+  },
+  "running": {
+   "steps": "load wait:600 load key:1 wait:600 load type:e wait:900 load hold:space:30 wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3623
+  }
+ },
+ "pcw-heathrow-air-traffic-control-southern-belle": {
+  "title": "Southern Belle",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 630
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1260
+  }
+ },
+ "pcw-herbert": {
+  "title": "Herbert",
+  "loading": {
+   "steps": "load wait:600 key:K wait:60 key:J wait:60 key:I wait:60 key:M wait:60 key:B wait:60 key:S wait:200 key:space wait:1500 key:1 wait:600 shot key:enter wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1440
+  },
+  "running": {
+   "steps": "load wait:600 key:K wait:60 key:J wait:60 key:I wait:60 key:M wait:60 key:B wait:60 key:S wait:200 key:space wait:1500 key:1 wait:600 shot key:enter wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 5546
+  }
+ },
+ "pcw-heroes-of-karn": {
+  "title": "Heroes of Karn",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1875
+  },
+  "running": {
+   "steps": "load wait:200 key:n key:enter wait:200 type:look key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1935
+  }
+ },
+ "pcw-heroquest": {
+  "title": "HeroQuest",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 30
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:100 key:enter wait:200 key:enter wait:200 key:enter wait:200 key:enter wait:200 load wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 660
+  }
+ },
+ "pcw-hollywood-hijinx": {
+  "title": "Hollywood Hijinx",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 660
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2070
+  }
+ },
+ "pcw-hundra": {
+  "title": "Hundra",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 60
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:0 wait:300 load wait:200 hold:right:30",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 855
+  }
+ },
+ "pcw-iankey-crash-course-in-typing": {
+  "title": "Iankey Crash Course in Typing",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 555
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2085
+  }
+ },
+ "pcw-infidel": {
+  "title": "Infidel",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 645
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1920
+  }
+ },
+ "pcw-ingrids-back": {
+  "title": "Ingrid's Back!",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 495
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 975
+  }
+ },
+ "pcw-iris-show": {
+  "title": "Iris Show",
+  "loading": {
+   "steps": "load wait:300 key:space wait:100 key:enter wait:200 key:enter wait:200 key:space wait:300 load wait:200 key:space wait:300 key:space wait:400 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:100 key:enter wait:200 key:enter wait:200 key:space wait:300 load wait:200 key:space wait:300 key:space wait:400 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3440
+  }
+ },
+ "pcw-jai-alai": {
+  "title": "Jai Alai",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "note": "Stops at an access code screen"
+ },
+ "pcw-james-bond-007-in-the-living-daylights-the-computer-game": {
+  "title": "The Living Daylights",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 645
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1875
+  }
+ },
+ "pcw-jetpack-ascii": {
+  "title": "Jetpack ASCII",
+  "running": {
+   "steps": "load wait:200 key:space wait:40 shot wait:30 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 642
+  },
+  "note": "No title screen"
+ },
+ "pcw-jewels-of-darkness": {
+  "title": "Jewels of Darkness",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2700
+  }
+ },
+ "pcw-jinxter": {
+  "title": "Jinxter",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 570
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 5205
+  }
+ },
+ "pcw-kalaha": {
+  "title": "Kalaha",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 750
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1770
+  }
+ },
+ "pcw-kasekastchen": {
+  "title": "Kasekastchen",
+  "loading": {
+   "steps": "load wait:2500 key:E wait:600 key:Y wait:600 key:N wait:600 key:3 wait:600 key:2 wait:600 key:1 wait:400 key:K wait:900 shot key:enter wait:900 shot key:K wait:900 shot wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1875
+  },
+  "running": {
+   "steps": "load wait:2500 key:E wait:600 key:Y wait:600 key:N wait:600 key:3 wait:600 key:2 wait:600 key:1 wait:400 key:K wait:900 shot key:enter wait:900 shot key:K wait:900 shot wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 9962
+  }
+ },
+ "pcw-kingdom-of-hamil": {
+  "title": "Kingdom of Hamil",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 675
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:150 type:look key:enter load wait:150 type:inventory key:enter load wait:150",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1320
+  }
+ },
+ "pcw-knight-lore": {
+  "title": "Knight Lore",
+  "loading": {
+   "steps": "load wait:300 key:1 wait:300 key:0 wait:500 load wait:200 key:0 wait:600 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 585
+  },
+  "running": {
+   "steps": "load wait:300 key:1 wait:300 key:0 wait:500 load wait:200 key:0 wait:600 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1845
+  }
+ },
+ "pcw-knight-orc": {
+  "title": "Knight Orc",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 480
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1170
+  }
+ },
+ "pcw-krom-el-guerrero-invencible": {
+  "title": "Krom el Guerrero Invencible",
+  "loading": {
+   "steps": "load wait:1500 key:space wait:4500 key:space wait:2100 key:space wait:1200 key:space wait:900 shot hold:right:40 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 6300
+  },
+  "running": {
+   "steps": "load wait:1500 key:space wait:4500 key:space wait:2100 key:space wait:1200 key:space wait:900 shot hold:right:40 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 10741
+  }
+ },
+ "pcw-la-abadia-del-crimen": {
+  "title": "La Abadía del Crimen",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 45
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1890
+  }
+ },
+ "pcw-la-corona-magica": {
+  "title": "La Corona Mágica",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2145
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4255
+  }
+ },
+ "pcw-la-diosa-de-cozumel": {
+  "title": "La Diosa de Cozumel",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1305
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2400
+  }
+ },
+ "pcw-la-rebelion-de-los-dioses": {
+  "title": "La Rebelión de los Dioses",
+  "loading": {
+   "steps": "load wait:600 key:space wait:600 load wait:600 key:space wait:900 load wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 735
+  },
+  "running": {
+   "steps": "load wait:600 key:space wait:600 load wait:600 key:space wait:900 load wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4022
+  }
+ },
+ "pcw-la-ville-infernale": {
+  "title": "La Ville Infernale",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 435
+  },
+  "note": "Stays on the rules while it builds the city"
+ },
+ "pcw-ladder": {
+  "title": "Ladder",
+  "loading": {
+   "steps": "load wait:900 load key:P wait:300 shot hold:P:40 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 435
+  },
+  "running": {
+   "steps": "load wait:900 load key:P wait:300 shot hold:P:40 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1920
+  }
+ },
+ "pcw-lancelot": {
+  "title": "Lancelot",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 975
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 type:yes key:enter load wait:200 type:look key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1395
+  }
+ },
+ "pcw-last-ninja-2-back-with-a-vengeance": {
+  "title": "Last Ninja 2: Back with a Vengeance",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 645
+  }
+ },
+ "pcw-le-labyrinthe-infernal": {
+  "title": "Le Labyrinthe Infernal",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2385
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3310
+  }
+ },
+ "pcw-leader-board": {
+  "title": "Leader Board",
+  "loading": {
+   "steps": "load wait:900 load key:space wait:300 key:1 wait:300 key:N wait:100 key:kpenter wait:600 key:N wait:600 key:1 wait:900 key:1 wait:1500 shot key:space wait:1500 shot wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:900 load key:space wait:300 key:1 wait:300 key:N wait:100 key:kpenter wait:600 key:N wait:600 key:1 wait:900 key:1 wait:1500 shot key:space wait:1500 shot wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 6103
+  }
+ },
+ "pcw-leather-goddesses-of-phobos": {
+  "title": "Leather Goddesses of Phobos",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1650
+  },
+  "running": {
+   "steps": "load wait:200 key:enter load wait:100 type:look key:enter load wait:100 type:west key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1740
+  }
+ },
+ "pcw-letta-head-plus": {
+  "title": "Letta-Head Plus",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 525
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 825
+  }
+ },
+ "pcw-livingstone-i-presume": {
+  "title": "Livingstone, Supongo",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 600
+  }
+ },
+ "pcw-livingstone-ii": {
+  "title": "Livingstone Supongo II",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1860
+  }
+ },
+ "pcw-lokal-memory": {
+  "title": "Lokal Memory",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1095
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1755
+  }
+ },
+ "pcw-lokomotive": {
+  "title": "Lokomotive",
+  "loading": {
+   "steps": "load wait:300 key:2 key:enter wait:300 key:N wait:300 key:2 wait:300 type:al key:enter wait:300 type:bo key:enter wait:300 type:n wait:300 key:enter wait:900 load type:1 wait:300 key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1275
+  },
+  "running": {
+   "steps": "load wait:300 key:2 key:enter wait:300 key:N wait:300 key:2 wait:300 type:al key:enter wait:300 type:bo key:enter wait:300 type:n wait:300 key:enter wait:900 load type:1 wait:300 key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 5182
+  }
+ },
+ "pcw-loopz": {
+  "title": "Loopz",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 585
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1995
+  }
+ },
+ "pcw-lord-of-the-rings": {
+  "title": "Lord of the Rings",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 285
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2475
+  }
+ },
+ "pcw-los-inhumanos": {
+  "title": "Los Inhumanos",
+  "loading": {
+   "steps": "load wait:600 load key:space wait:600 load key:0 wait:600 load key:space wait:900 load hold:0:40 wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1605
+  },
+  "running": {
+   "steps": "load wait:600 load key:space wait:600 load key:0 wait:600 load key:space wait:900 load hold:0:40 wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4609
+  }
+ },
+ "pcw-los-templos-sagrados": {
+  "title": "Los Templos Sagrados",
+  "loading": {
+   "steps": "load wait:600 load type:1 key:enter wait:900 load swap:2 key:enter wait:900 load key:space wait:600 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1155
+  },
+  "running": {
+   "steps": "load wait:600 load type:1 key:enter wait:900 load swap:2 key:enter wait:900 load key:space wait:600 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3345
+  }
+ },
+ "pcw-mad-mix-game": {
+  "title": "Mad Mix Game",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:100 key:0 wait:400 hold:right:20",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 855
+  }
+ },
+ "pcw-magic-maths": {
+  "title": "Magic Maths",
+  "loading": {
+   "steps": "load wait:300 key:B wait:400 load key:1 wait:400 load key:space wait:300 key:1 key:enter wait:300 key:1 wait:600 load key:1 wait:400",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1470
+  },
+  "running": {
+   "steps": "load wait:300 key:B wait:400 load key:1 wait:400 load key:space wait:300 key:1 key:enter wait:300 key:1 wait:600 load key:1 wait:400",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3210
+  }
+ },
+ "pcw-magic-way": {
+  "title": "Magic Way",
+  "loading": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:300 key:enter wait:600 load wait:300 key:enter wait:600 load wait:300 key:space wait:900 load key:space wait:900 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2175
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:300 key:enter wait:600 load wait:300 key:enter wait:600 load wait:300 key:space wait:900 load key:space wait:900 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 7200
+  }
+ },
+ "pcw-marios-cement-factory": {
+  "title": "Mario's Cement Factory",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2565
+  },
+  "note": "No title screen"
+ },
+ "pcw-master-mind": {
+  "title": "Master Mind",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 645
+  },
+  "note": "No separate title screen"
+ },
+ "pcw-master-paint": {
+  "title": "Master Paint",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 600
+  },
+  "note": "No title screen"
+ },
+ "pcw-masterfile-8000": {
+  "title": "Masterfile 8000",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 600
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1035
+  }
+ },
+ "pcw-mastermind": {
+  "title": "Mastermind",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 690
+  },
+  "note": "No title screen"
+ },
+ "pcw-match-day-ii": {
+  "title": "Match Day II",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 810
+  },
+  "running": {
+   "steps": "load wait:300 key:enter wait:150 key:enter wait:400 load wait:200 key:enter wait:200 key:enter wait:500 load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1560
+  }
+ },
+ "pcw-maths-mania": {
+  "title": "Maths Mania",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 600
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:100 key:1 wait:100 type:al key:enter wait:100 key:1 wait:100 key:1 wait:100 key:1 wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1485
+  }
+ },
+ "pcw-maxgetal": {
+  "title": "Maxgetal",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 645
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2160
+  }
+ },
+ "pcw-mayhem": {
+  "title": "Mayhem",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 420
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 key:space wait:150 key:space wait:100 key:n wait:400 key:0 wait:500 load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2280
+  }
+ },
+ "pcw-micro-trivia": {
+  "title": "Micro Trivia",
+  "loading": {
+   "steps": "load wait:300 key:enter wait:400 load key:enter wait:900 load key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1305
+  },
+  "note": "Stops with a Bad Record Number error when play starts"
+ },
+ "pcw-microdraft": {
+  "title": "Microdraft",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 435
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 840
+  }
+ },
+ "pcw-microsoft-multiplan": {
+  "title": "Microsoft Multiplan",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 285
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 810
+  }
+ },
+ "pcw-mina": {
+  "title": "Mina",
+  "loading": {
+   "steps": "load wait:400 type:5 key:enter wait:200 type:al key:enter wait:300 key:space wait:600 key:space wait:300 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1050
+  },
+  "running": {
+   "steps": "load wait:400 type:5 key:enter wait:200 type:al key:enter wait:300 key:space wait:600 key:space wait:300 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2518
+  }
+ },
+ "pcw-mindfighter": {
+  "title": "Mindfighter",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2235
+  }
+ },
+ "pcw-mini-office-professional": {
+  "title": "Mini Office Professional",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 405
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1425
+  }
+ },
+ "pcw-mission-detector": {
+  "title": "Mission Detector",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1005
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:200 type:1 key:enter wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1080
+  }
+ },
+ "pcw-mister-gas": {
+  "title": "Mister Gas",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1170
+  }
+ },
+ "pcw-money-manager-pcw": {
+  "title": "Money Manager PCW",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 540
+  },
+  "note": "No title screen"
+ },
+ "pcw-money-manager-plus": {
+  "title": "Money Manager Plus",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 915
+  }
+ },
+ "pcw-monstruo-baboso": {
+  "title": "Monstruo Baboso",
+  "loading": {
+   "steps": "load wait:600 type:al key:enter wait:600 type:o key:enter wait:600 type:1 key:enter wait:900 type:no key:enter wait:900 load key:space wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:600 type:al key:enter wait:600 type:o key:enter wait:600 type:1 key:enter wait:900 type:no key:enter wait:900 load key:space wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4965
+  }
+ },
+ "pcw-moonmist": {
+  "title": "Moonmist",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 555
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2010
+  }
+ },
+ "pcw-mortadelo-y-filemon-1-plus-2": {
+  "title": "Mortadelo y Filemón 1 + 2",
+  "loading": {
+   "steps": "load wait:900 load type:1 key:enter wait:900 load key:space wait:900 load key:space wait:900 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1755
+  },
+  "running": {
+   "steps": "load wait:900 load type:1 key:enter wait:900 load key:space wait:900 load key:space wait:900 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2490
+  }
+ },
+ "pcw-mot": {
+  "title": "Mot",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 405
+  }
+ },
+ "pcw-movie": {
+  "title": "Movie",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 75
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1500
+  }
+ },
+ "pcw-mundial-de-futbol": {
+  "title": "Mundial de Fútbol",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 840
+  }
+ },
+ "pcw-mutan-zone": {
+  "title": "Mutan Zone",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2456
+  }
+ },
+ "pcw-mythos": {
+  "title": "Mythos",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "note": "Play never started from the title"
+ },
+ "pcw-naves": {
+  "title": "Naves",
+  "running": {
+   "steps": "load wait:400 key:1 key:enter wait:200 key:space wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1425
+  },
+  "note": "No title screen"
+ },
+ "pcw-newsdesk-international": {
+  "title": "Newsdesk International",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 615
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1470
+  }
+ },
+ "pcw-nonamed": {
+  "title": "Nonamed",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1350
+  }
+ },
+ "pcw-odiosum": {
+  "title": "Odiosum",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 990
+  },
+  "note": "No title screen"
+ },
+ "pcw-othello": {
+  "title": "Othello",
+  "loading": {
+   "steps": "load wait:900 load type:1 key:enter wait:600 load type:1 key:enter wait:600 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 480
+  },
+  "running": {
+   "steps": "load wait:900 load type:1 key:enter wait:600 load type:1 key:enter wait:600 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2535
+  }
+ },
+ "pcw-pac-mania": {
+  "title": "Pac-Mania",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 45
+  },
+  "running": {
+   "steps": "load wait:300 key:1 wait:200 key:1 wait:300 key:space wait:200 key:enter wait:400 load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1680
+  }
+ },
+ "pcw-paranoid": {
+  "title": "Paranoid",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 510
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1665
+  }
+ },
+ "pcw-parchis": {
+  "title": "Parchís",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1275
+  },
+  "note": "No title screen"
+ },
+ "pcw-patience": {
+  "title": "Patience",
+  "loading": {
+   "steps": "load wait:900 load key:space wait:600 load key:f1 wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2280
+  },
+  "running": {
+   "steps": "load wait:900 load key:space wait:600 load key:f1 wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3998
+  }
+ },
+ "pcw-pcw-challenge": {
+  "title": "PCW Challenge",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 420
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2235
+  }
+ },
+ "pcw-pcw-paint": {
+  "title": "PCW-Paint",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 570
+  },
+  "note": "No title screen"
+ },
+ "pcw-pesten": {
+  "title": "Pesten",
+  "loading": {
+   "steps": "load wait:300 type:al key:enter wait:600 load type:n key:enter wait:600 load key:space wait:300 key:1 key:enter wait:600 type:5 key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1245
+  },
+  "running": {
+   "steps": "load wait:300 type:al key:enter wait:600 load type:n key:enter wait:600 load key:space wait:300 key:1 key:enter wait:600 type:5 key:enter wait:900 load shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 5101
+  }
+ },
+ "pcw-phantis": {
+  "title": "Phantis",
+  "loading": {
+   "steps": "load wait:300 hold:T:40 wait:400 load wait:200 hold:E:60 wait:900 load hold:P:30 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 60
+  },
+  "running": {
+   "steps": "load wait:300 hold:T:40 wait:400 load wait:200 hold:E:60 wait:900 load hold:P:30 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2220
+  }
+ },
+ "pcw-phantomas-2": {
+  "title": "Phantomas 2",
+  "loading": {
+   "steps": "load wait:900 load key:enter wait:600 load key:0 wait:900 load wait:300 key:space wait:300 load wait:200 hold:P:40 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1920
+  },
+  "running": {
+   "steps": "load wait:900 load key:enter wait:600 load key:0 wait:900 load wait:300 key:space wait:300 load wait:200 hold:P:40 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3913
+  }
+ },
+ "pcw-philosophers-quest": {
+  "title": "Philosopher's Quest",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2100
+  }
+ },
+ "pcw-physics-1": {
+  "title": "Physics 1",
+  "loading": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:1 wait:300 key:enter wait:300 key:1 wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1320
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:space wait:200 key:1 wait:300 key:enter wait:300 key:1 wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1455
+  },
+  "note": "Runs only as far as its information screens"
+ },
+ "pcw-planetfall": {
+  "title": "Planetfall",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 615
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1830
+  }
+ },
+ "pcw-plundered-hearts": {
+  "title": "Plundered Hearts",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1365
+  },
+  "running": {
+   "steps": "load wait:200 key:enter load wait:100 type:look key:enter load wait:100 type:stand key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1695
+  }
+ },
+ "pcw-pocket-protext": {
+  "title": "Pocket Protext",
+  "loading": {
+   "steps": "load wait:300 type:edit key:enter wait:300 type:Hello wait:200 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 450
+  },
+  "running": {
+   "steps": "load wait:300 type:edit key:enter wait:300 type:Hello wait:200 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1490
+  }
+ },
+ "pcw-pocket-wordstar": {
+  "title": "Pocket WordStar",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 570
+  }
+ },
+ "pcw-poker-folies": {
+  "title": "Poker Folies",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1635
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2595
+  }
+ },
+ "pcw-poli-diaz": {
+  "title": "Poli Díaz",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 105
+  },
+  "note": "Stops at an access code screen"
+ },
+ "pcw-post-haste": {
+  "title": "Post Haste",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2250
+  },
+  "note": "No title screen"
+ },
+ "pcw-proscan": {
+  "title": "ProScan",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 495
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 870
+  }
+ },
+ "pcw-prospell": {
+  "title": "Prospell",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 315
+  },
+  "note": "Asks for a text disc"
+ },
+ "pcw-protext": {
+  "title": "Protext",
+  "loading": {
+   "steps": "load wait:300 type:edit key:enter wait:600 load wait:200 type:Hello wait:200 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 480
+  },
+  "running": {
+   "steps": "load wait:300 type:edit key:enter wait:600 load wait:200 type:Hello wait:200 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2140
+  }
+ },
+ "pcw-pyradev-plus": {
+  "title": "Pyradev+",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:300 key:D wait:300 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1127
+  }
+ },
+ "pcw-quatris-20": {
+  "title": "Quatris 2.0",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1320
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1905
+  }
+ },
+ "pcw-redquest": {
+  "title": "Redquest",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 975
+  }
+ },
+ "pcw-rescate-en-el-golfo": {
+  "title": "Rescate en el Golfo",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 105
+  },
+  "note": "Stops at an access code screen"
+ },
+ "pcw-reussite": {
+  "title": "Réussite",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1635
+  },
+  "note": "No title screen"
+ },
+ "pcw-robots": {
+  "title": "Robots",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1335
+  }
+ },
+ "pcw-roswell": {
+  "title": "Roswell",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 495
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2115
+  }
+ },
+ "pcw-rotate": {
+  "title": "Rotate",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 480
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 810
+  }
+ },
+ "pcw-safecracker": {
+  "title": "Safecracker",
+  "running": {
+   "steps": "load wait:300 key:1 key:enter wait:200 type:123 key:enter wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1215
+  },
+  "note": "No title screen"
+ },
+ "pcw-santas-grotto": {
+  "title": "Santa's Grotto",
+  "loading": {
+   "steps": "load wait:1500 load key:space wait:200 key:Z wait:100 key:X wait:100 key:K wait:100 key:M wait:100 key:space wait:2400 shot key:space wait:900 shot hold:X:40 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 720
+  },
+  "running": {
+   "steps": "load wait:1500 load key:space wait:200 key:Z wait:100 key:X wait:100 key:K wait:100 key:M wait:100 key:space wait:2400 shot key:space wait:900 shot hold:X:40 wait:60 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4935
+  }
+ },
+ "pcw-sapiens": {
+  "title": "Sapiens",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 630
+  },
+  "running": {
+   "steps": "load wait:300 key:N wait:300 key:space wait:200 key:space wait:200 key:1 key:enter wait:200 type:al key:enter wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1680
+  }
+ },
+ "pcw-sargon": {
+  "title": "Sargon",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 750
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1980
+  }
+ },
+ "pcw-scapeghost": {
+  "title": "Scapeghost",
+  "loading": {
+   "steps": "load wait:200 key:1 key:enter load wait:200 type:look key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 855
+  },
+  "running": {
+   "steps": "load wait:200 key:1 key:enter load wait:200 type:look key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1458
+  }
+ },
+ "pcw-scs": {
+  "title": "SCS",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 360
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1665
+  }
+ },
+ "pcw-seastalker": {
+  "title": "Seastalker",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 525
+  },
+  "running": {
+   "steps": "load wait:200 type:al key:enter load wait:100 type:smith key:enter load wait:100 type:y key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1560
+  }
+ },
+ "pcw-silicon-dreams": {
+  "title": "Silicon Dreams",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2250
+  }
+ },
+ "pcw-sir-lancelot": {
+  "title": "Sir Lancelot",
+  "loading": {
+   "steps": "load wait:300 key:S wait:100 key:S wait:300 key:space wait:200 hold:right:30 wait:100 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:300 key:S wait:100 key:S wait:300 key:space wait:200 hold:right:30 wait:100 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 960
+  }
+ },
+ "pcw-sir-perceval": {
+  "title": "Sir Perceval",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1770
+  }
+ },
+ "pcw-sirwood": {
+  "title": "Sirwood",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1215
+  }
+ },
+ "pcw-sky-war": {
+  "title": "Sky War",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 555
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2190
+  }
+ },
+ "pcw-sliding-puzzle": {
+  "title": "Sliding Puzzle",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 375
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1440
+  }
+ },
+ "pcw-snakey": {
+  "title": "Snakey",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 615
+  },
+  "note": "No title screen"
+ },
+ "pcw-sol-negro": {
+  "title": "Sol Negro",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1995
+  }
+ },
+ "pcw-solitario": {
+  "title": "Solitario",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1980
+  },
+  "note": "No title screen"
+ },
+ "pcw-sorcerer": {
+  "title": "Sorcerer",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 555
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1875
+  }
+ },
+ "pcw-soviet": {
+  "title": "Soviet",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:0 wait:400 load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1170
+  }
+ },
+ "pcw-space-combat": {
+  "title": "Space Combat",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1800
+  }
+ },
+ "pcw-spellbreaker": {
+  "title": "Spellbreaker",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 570
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2040
+  }
+ },
+ "pcw-spirits": {
+  "title": "Spirits",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 45
+  },
+  "running": {
+   "steps": "load wait:500 key:space wait:200 key:space wait:300 load key:0 wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1545
+  }
+ },
+ "pcw-sporting-triangles": {
+  "title": "Sporting Triangles",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1080
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 key:1 wait:100 type:al key:enter wait:600 key:G wait:100 key:G wait:100 key:space wait:300 key:enter wait:300 key:space wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3075
+  }
+ },
+ "pcw-squarex": {
+  "title": "SquareX",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2415
+  }
+ },
+ "pcw-squash": {
+  "title": "Squash",
+  "running": {
+   "steps": "load wait:2000 load type:n key:enter wait:900 load key:space wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 375
+  },
+  "note": "No title screen"
+ },
+ "pcw-star-trek": {
+  "title": "Star Trek",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1890
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3345
+  }
+ },
+ "pcw-starcross": {
+  "title": "Starcross",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 555
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1800
+  }
+ },
+ "pcw-starglider": {
+  "title": "Starglider",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1965
+  }
+ },
+ "pcw-stationfall": {
+  "title": "Stationfall",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 615
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1995
+  }
+ },
+ "pcw-steve-davis-snooker-billiards-and-pool": {
+  "title": "Steve Davis Snooker, Billiards & Pool",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1020
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2670
+  }
+ },
+ "pcw-stop-press": {
+  "title": "Stop Press",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 705
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:300 load key:space wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1560
+  }
+ },
+ "pcw-strike-force-harrier": {
+  "title": "Strike Force Harrier",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2790
+  }
+ },
+ "pcw-strip-poker": {
+  "title": "Strip Poker",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1365
+  }
+ },
+ "pcw-sublevel": {
+  "title": "Sublevel",
+  "loading": {
+   "steps": "load wait:2500 wait:1200 shot key:4 wait:900 shot key:5 wait:900 shot key:0 wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4221
+  },
+  "running": {
+   "steps": "load wait:2500 wait:1200 shot key:4 wait:900 shot key:5 wait:900 shot key:0 wait:900 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 6963
+  }
+ },
+ "pcw-suburbia": {
+  "title": "Suburbia",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2160
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:2 key:enter wait:200 type:al key:enter wait:200 type:bo key:enter wait:400",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2715
+  }
+ },
+ "pcw-sudoku": {
+  "title": "Sudoku",
+  "loading": {
+   "steps": "load wait:900 load hold:L:20 wait:200 shot hold:L:20 wait:300 shot key:kpenter wait:300 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:900 load hold:L:20 wait:200 shot hold:L:20 wait:300 shot key:kpenter wait:300 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2011
+  }
+ },
+ "pcw-supercalc-2": {
+  "title": "SuperCalc 2",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 key:enter wait:200 type:100 key:enter wait:100 key:down type:250 key:enter wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1185
+  }
+ },
+ "pcw-supernova-invaders": {
+  "title": "Supernova Invaders",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 285
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 795
+  }
+ },
+ "pcw-supertype": {
+  "title": "SuperType",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 420
+  },
+  "note": "Only the font menu before it asks for a LocoScript disc"
+ },
+ "pcw-suspect": {
+  "title": "Suspect",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 750
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2205
+  }
+ },
+ "pcw-suspended": {
+  "title": "Suspended",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 510
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:iris key:enter load wait:100 type:waldo key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1755
+  }
+ },
+ "pcw-tank-attack": {
+  "title": "Tank Attack",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 420
+  },
+  "running": {
+   "steps": "load wait:300 swap:2 key:space wait:600 load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1560
+  }
+ },
+ "pcw-target-renegade": {
+  "title": "Target; Renegade",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 75
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1860
+  }
+ },
+ "pcw-tas-sign": {
+  "title": "Tas-Sign",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 885
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1545
+  }
+ },
+ "pcw-tau-ceti-iii": {
+  "title": "Tau Ceti III",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 660
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1125
+  }
+ },
+ "pcw-tenemos-visita": {
+  "title": "Tenemos Visita",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2325
+  },
+  "note": "The same text as the opening screen"
+ },
+ "pcw-terracom": {
+  "title": "Terracom",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1110
+  },
+  "running": {
+   "steps": "load wait:300 key:enter wait:400 load wait:100 hold:right:30 wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3915
+  }
+ },
+ "pcw-tetris": {
+  "title": "Tetris",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2895
+  }
+ },
+ "pcw-tetris-basic": {
+  "title": "Tetris (BASIC)",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2475
+  },
+  "note": "No title screen"
+ },
+ "pcw-the-armageddon-man": {
+  "title": "The Armageddon Man",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 165
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1755
+  }
+ },
+ "pcw-the-complete-home-entertainment-centre": {
+  "title": "The Complete Home Entertainment Centre",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 420
+  },
+  "running": {
+   "steps": "load wait:300 load key:D wait:400 load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1695
+  }
+ },
+ "pcw-the-database-manager": {
+  "title": "The Database Manager",
+  "loading": {
+   "steps": "load wait:300 type:demo key:enter wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 885
+  },
+  "note": "Cannot open any database on the disc"
+ },
+ "pcw-the-desktop-publisher": {
+  "title": "The Desktop Publisher",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 660
+  },
+  "note": "The menu bar adds nothing to the title"
+ },
+ "pcw-the-french-mistress": {
+  "title": "The French Mistress",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 480
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1110
+  }
+ },
+ "pcw-the-german-master": {
+  "title": "The German Master",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1080
+  }
+ },
+ "pcw-the-growing-pains-of-adrian-mole": {
+  "title": "The Growing Pains of Adrian Mole",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2250
+  }
+ },
+ "pcw-the-guild-of-thieves": {
+  "title": "The Guild of Thieves",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 585
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4215
+  }
+ },
+ "pcw-the-hitchhikers-guide-to-the-galaxy": {
+  "title": "The Hitchhiker's Guide to the Galaxy",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 525
+  },
+  "running": {
+   "steps": "load wait:200 type:turn key:space type:on key:space type:light key:enter load wait:100 type:get key:space type:up key:enter load wait:100 type:look key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1950
+  }
+ },
+ "pcw-the-italian-tutor": {
+  "title": "The Italian Tutor",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1080
+  }
+ },
+ "pcw-the-kingdom-of-craal": {
+  "title": "The Kingdom of Craal",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 720
+  },
+  "running": {
+   "steps": "load wait:300 type:get key:space type:coin key:enter wait:100 type:n key:enter wait:150",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1395
+  }
+ },
+ "pcw-the-last-mission": {
+  "title": "The Last Mission",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1620
+  }
+ },
+ "pcw-the-lurking-horror": {
+  "title": "The Lurking Horror",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 660
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2025
+  }
+ },
+ "pcw-the-magic-maze": {
+  "title": "The Magic Maze",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1110
+  },
+  "note": "No separate title screen"
+ },
+ "pcw-the-new-zealand-story": {
+  "title": "The New Zealand Story",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 75
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1455
+  }
+ },
+ "pcw-the-one-armed-bandit": {
+  "title": "The One Armed Bandit",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1965
+  },
+  "note": "No separate title screen"
+ },
+ "pcw-the-pawn": {
+  "title": "The Pawn",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 570
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 type:north key:enter load wait:200 type:look key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2955
+  }
+ },
+ "pcw-the-same-game": {
+  "title": "The Same Game",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1680
+  },
+  "note": "No title screen"
+ },
+ "pcw-the-spanish-tutor": {
+  "title": "The Spanish Tutor",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1080
+  }
+ },
+ "pcw-the-very-big-cave-adventure": {
+  "title": "The Very Big Cave Adventure",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 930
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1110
+  }
+ },
+ "pcw-the-witness": {
+  "title": "The Witness",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 705
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2025
+  }
+ },
+ "pcw-time-and-magik-the-trilogy": {
+  "title": "Time and Magik: The Trilogy",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 495
+  },
+  "running": {
+   "steps": "load wait:600 load wait:600 key:1 wait:100 key:enter wait:600 load wait:300 type:look key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3045
+  }
+ },
+ "pcw-tomahawk": {
+  "title": "Tomahawk",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2320
+  },
+  "running": {
+   "steps": "load wait:300 key:E wait:200 key:1 wait:200 key:enter wait:200 key:enter wait:400 load wait:200 key:space wait:600",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1950
+  }
+ },
+ "pcw-torres-de-hanoi": {
+  "title": "Torres de Hanoi",
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2025
+  },
+  "note": "No title screen"
+ },
+ "pcw-touch-n-go": {
+  "title": "Touch 'n' Go",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 345
+  },
+  "running": {
+   "steps": "load wait:300 type:c wait:100 type:c wait:100 type:c wait:100 type:c wait:100 type:c wait:100 type:c wait:100 type:c wait:100 type:c wait:100 load wait:200 key:1 wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1320
+  }
+ },
+ "pcw-trafalgar": {
+  "title": "Trafalgar",
+  "running": {
+   "steps": "load wait:3000 shot key:B wait:3000 shot key:space wait:1500 shot key:enter wait:1500 shot wait:3000 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 6568
+  },
+  "note": "Waits for A or B (sound or not) first"
+ },
+ "pcw-trivial-pursuit": {
+  "title": "Trivial Pursuit: Genus Edition",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 285
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:enter wait:100 type:al key:enter wait:100 key:down wait:20 key:down wait:20 key:down wait:20 key:down wait:20 key:enter wait:100 key:down key:enter wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 945
+  }
+ },
+ "pcw-troglo": {
+  "title": "Troglo",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1935
+  }
+ },
+ "pcw-tuma-7": {
+  "title": "Tuma 7",
+  "loading": {
+   "steps": "load wait:600 load key:0 wait:600 load key:1 wait:600 load hold:space:30 wait:300 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:600 load key:0 wait:600 load key:1 wait:600 load hold:space:30 wait:300 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2355
+  }
+ },
+ "pcw-two-fingers": {
+  "title": "Two Fingers",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 540
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 key:space wait:150 key:enter wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:enter wait:150 type:asdf wait:100",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1830
+  }
+ },
+ "pcw-txiki": {
+  "title": "Txiki",
+  "loading": {
+   "steps": "load wait:600 load type:n wait:900 load key:space wait:900 load type:1 key:enter wait:600 load key:space wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 915
+  },
+  "running": {
+   "steps": "load wait:600 load type:n wait:900 load key:space wait:900 load type:1 key:enter wait:600 load key:space wait:600 shot",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 4693
+  }
+ },
+ "pcw-ulises": {
+  "title": "Ulises",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 570
+  }
+ },
+ "pcw-ummo": {
+  "title": "Ummo",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1635
+  },
+  "running": {
+   "steps": "load wait:300 key:P wait:400 load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 990
+  }
+ },
+ "pcw-verbiage": {
+  "title": "Verbiage",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 420
+  },
+  "running": {
+   "steps": "load wait:300 key:H wait:300 type:al key:enter wait:400 key:space wait:300",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 3255
+  }
+ },
+ "pcw-widget-factory": {
+  "title": "Widget Factory",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1065
+  }
+ },
+ "pcw-wishbringer": {
+  "title": "Wishbringer",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 645
+  },
+  "running": {
+   "steps": "load wait:200 type:look key:enter load wait:100 type:inventory key:enter load wait:100 type:north key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1935
+  }
+ },
+ "pcw-world-of-soccer": {
+  "title": "World of Soccer",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 750
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2085
+  }
+ },
+ "pcw-xecutor": {
+  "title": "Xecutor",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 60
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 2235
+  }
+ },
+ "pcw-yes-chancellor": {
+  "title": "Yes Chancellor!",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 495
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1035
+  }
+ },
+ "pcw-yes-prime-minister": {
+  "title": "Yes Prime Minister",
+  "loading": {
+   "steps": "load wait:300 key:space wait:300 key:space wait:600 load wait:300 key:space wait:900 load key:space wait:900 load key:space wait:900 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 315
+  },
+  "note": "Only a diary header is drawn after the title"
+ },
+ "pcw-zork-ii-the-wizard-of-frobozz": {
+  "title": "Zork II: The Wizard of Frobozz",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 525
+  },
+  "running": {
+   "steps": "load wait:200 type:take key:space type:lamp key:enter load wait:100 type:take key:space type:sword key:enter load wait:100 type:south key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1905
+  }
+ },
+ "pcw-zork-iii-the-dungeon-master": {
+  "title": "Zork III: The Dungeon Master",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 540
+  },
+  "running": {
+   "steps": "load wait:200 type:take key:space type:lamp key:enter load wait:100 type:south key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1455
+  }
+ },
+ "pcw-zork-the-great-underground-empire": {
+  "title": "Zork I: The Great Underground Empire",
+  "loading": {
+   "steps": "load wait:300 key:space wait:150 load key:enter wait:150 load key:1 wait:150 load key:S wait:150 load key:space wait:100 key:enter wait:400 load",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 495
+  },
+  "running": {
+   "steps": "load wait:200 type:open key:space type:mailbox key:enter load wait:100 type:read key:space type:leaflet key:enter load wait:200",
+   "file": 0,
+   "model": "pcw8512",
+   "frame": 1620
+  }
+ }
+}

@@ -1,0 +1,1060 @@
+{
+ "osborne-2d-maze": {
+  "title": "2D Maze",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 375
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1545
+  }
+ },
+ "osborne-3d-maze": {
+  "title": "3D Maze",
+  "loading": {
+   "steps": "load wait:200 key:space wait:200 key:A wait:600 shot key:up wait:100 key:right wait:100 key:up wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 450
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:200 key:A wait:600 shot key:up wait:100 key:right wait:100 key:up wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1710
+  }
+ },
+ "osborne-adventure": {
+  "title": "Adventure",
+  "loading": {
+   "steps": "load wait:200 shot type:NO key:enter wait:300 type:IN key:enter wait:300 type:GET_LAMP key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1025
+  },
+  "running": {
+   "steps": "load wait:200 shot type:NO key:enter wait:300 type:IN key:enter wait:300 type:GET_LAMP key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1830
+  }
+ },
+ "osborne-asmb-48": {
+  "title": "ASMB-48",
+  "note": "Shows only its banner under the computer's boot screen, then errors"
+ },
+ "osborne-backgammon": {
+  "title": "Backgammon",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1935
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2880
+  }
+ },
+ "osborne-battleship": {
+  "title": "Battleship",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 825
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1575
+  }
+ },
+ "osborne-bds-c": {
+  "title": "BDS C",
+  "loading": {
+   "steps": "load wait:200 type:CC key:enter wait:600 type:CC key:enter wait:600 type:CC key:enter wait:600 shot type:DIR_*.C key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 3120
+  },
+  "note": "Only its usage lines without a source file"
+ },
+ "osborne-bizcalc": {
+  "title": "BizCalc",
+  "loading": {
+   "steps": "load wait:100 type:price=125*4 key:enter wait:100 type:tax=price*0.06 key:enter wait:100 type:price+tax key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:100 type:price=125*4 key:enter wait:100 type:tax=price*0.06 key:enter wait:100 type:price+tax key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1260
+  }
+ },
+ "osborne-black-box": {
+  "title": "Black Box",
+  "loading": {
+   "steps": "load wait:200 type:4 key:enter wait:900 shot type:3 key:enter wait:300 shot type:12 key:enter wait:300 shot type:27 key:enter wait:300 shot type:5 key:enter wait:300 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1636
+  },
+  "running": {
+   "steps": "load wait:200 type:4 key:enter wait:900 shot type:3 key:enter wait:300 shot type:12 key:enter wait:300 shot type:27 key:enter wait:300 shot type:5 key:enter wait:300 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2976
+  }
+ },
+ "osborne-bomber": {
+  "title": "Bomber",
+  "loading": {
+   "steps": "load wait:200 type:1234 key:enter wait:600 type:10,20,30 key:enter wait:200 type:50,50,50 key:enter wait:200 type:20,40,60 key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 405
+  },
+  "running": {
+   "steps": "load wait:200 type:1234 key:enter wait:600 type:10,20,30 key:enter wait:200 type:50,50,50 key:enter wait:200 type:20,40,60 key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2145
+  }
+ },
+ "osborne-bounce": {
+  "title": "Bounce",
+  "loading": {
+   "steps": "load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 404
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:100 shot wait:100 shot wait:150 shot wait:300 shot wait:300",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 718
+  }
+ },
+ "osborne-business-package": {
+  "title": "Business Package",
+  "loading": {
+   "steps": "swap:2 load wait:200 type:01/01/83 key:enter wait:600 load key:1 key:enter wait:400 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 135
+  },
+  "running": {
+   "steps": "swap:2 load wait:200 type:01/01/83 key:enter wait:600 load key:1 key:enter wait:400 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 810
+  }
+ },
+ "osborne-castle": {
+  "title": "Castle",
+  "loading": {
+   "steps": "load wait:400 load key:enter wait:200 type:N key:enter wait:200 key:enter wait:200 type:123 key:enter wait:600 load type:ELF key:enter wait:400 type:M key:enter wait:900 type:3 key:enter wait:400 type:3 key:enter wait:400 type:2 key:enter wait:400 type:1 key:enter wait:600 type:N key:enter wait:600 type:N key:enter wait:900 type:N key:enter wait:900 type:5 key:enter wait:900 shot key:enter wait:900 shot type:N key:enter wait:900 shot type:N key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 4710
+  },
+  "running": {
+   "steps": "load wait:400 load key:enter wait:200 type:N key:enter wait:200 key:enter wait:200 type:123 key:enter wait:600 load type:ELF key:enter wait:400 type:M key:enter wait:900 type:3 key:enter wait:400 type:3 key:enter wait:400 type:2 key:enter wait:400 type:1 key:enter wait:600 type:N key:enter wait:600 type:N key:enter wait:900 type:N key:enter wait:900 type:5 key:enter wait:900 shot key:enter wait:900 shot type:N key:enter wait:900 shot type:N key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 11357
+  }
+ },
+ "osborne-checks-and-balances": {
+  "title": "Checks & Balances",
+  "loading": {
+   "steps": "load wait:200 type:2 key:enter wait:400 key:enter wait:600 load shot type:MYBOOK shot key:enter wait:900 load shot type:Y key:enter wait:900 load shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1860
+  },
+  "note": "Stops at the checkfile name"
+ },
+ "osborne-chess": {
+  "title": "Chess",
+  "loading": {
+   "steps": "load wait:300 type:N key:enter wait:400 type:SAM key:enter wait:3000 shot key:enter wait:3000 shot type:E2E4 key:enter wait:3000 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1485
+  },
+  "running": {
+   "steps": "load wait:300 type:N key:enter wait:400 type:SAM key:enter wait:3000 shot key:enter wait:3000 shot type:E2E4 key:enter wait:3000 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 8390
+  }
+ },
+ "osborne-childrens-game-pack-1": {
+  "title": "Children's Game Pack 1",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1245
+  }
+ },
+ "osborne-computer-chef": {
+  "title": "Computer Chef",
+  "loading": {
+   "steps": "load wait:200 type:b key:enter wait:400 type:egg key:enter wait:900 load key:enter wait:400",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1590
+  },
+  "running": {
+   "steps": "load wait:200 type:b key:enter wait:400 type:egg key:enter wait:900 load key:enter wait:400",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1770
+  }
+ },
+ "osborne-cp": {
+  "title": "CP+",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 345
+  }
+ },
+ "osborne-cube": {
+  "title": "Cube",
+  "loading": {
+   "steps": "load wait:200 type:N key:enter wait:300 type:55 key:enter wait:400 type:Y key:enter wait:400 type:100 key:enter wait:400 type:2,1,1 key:enter wait:400 type:2,2,1 key:enter wait:400",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 480
+  },
+  "running": {
+   "steps": "load wait:200 type:N key:enter wait:300 type:55 key:enter wait:400 type:Y key:enter wait:400 type:100 key:enter wait:400 type:2,1,1 key:enter wait:400 type:2,2,1 key:enter wait:400",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 3000
+  }
+ },
+ "osborne-datastar": {
+  "title": "DataStar",
+  "loading": {
+   "steps": "load wait:300 type:TEST key:enter wait:600 load type:D key:enter wait:900 load shot type:D key:enter wait:900 load shot key:enter wait:600 load type:NAME shot wait:100",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 525
+  },
+  "running": {
+   "steps": "load wait:300 type:TEST key:enter wait:600 load type:D key:enter wait:900 load shot type:D key:enter wait:900 load shot key:enter wait:600 load type:NAME shot wait:100",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2886
+  }
+ },
+ "osborne-dbase-ii": {
+  "title": "dBase II",
+  "loading": {
+   "steps": "load wait:200 load key:enter wait:200 type:USE_EXAMPLE key:enter wait:600 type:LIST key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:200 load key:enter wait:200 type:USE_EXAMPLE key:enter wait:600 type:LIST key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2601
+  }
+ },
+ "osborne-dbase-ii-demonstration": {
+  "title": "dBase II Demonstration",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 615
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1515
+  }
+ },
+ "osborne-dbase-ii-tutor": {
+  "title": "dBase II Tutor",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 570
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 795
+  }
+ },
+ "osborne-dbase-ii-zip": {
+  "title": "dBase II ZIP",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 510
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 540
+  }
+ },
+ "osborne-desk-master": {
+  "title": "Desk Master",
+  "loading": {
+   "steps": "load wait:300 load type:C wait:600 load type:125*8 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:300 load type:C wait:600 load type:125*8 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2529
+  }
+ },
+ "osborne-disk-exerciser": {
+  "title": "Disk Exerciser",
+  "loading": {
+   "steps": "load wait:200 key:A wait:200 key:enter wait:300 key:space wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:200 key:A wait:200 key:enter wait:300 key:space wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 450
+  }
+ },
+ "osborne-documate": {
+  "title": "Documate",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1530
+  }
+ },
+ "osborne-double-density-diagnostic": {
+  "title": "Double-Density Diagnostic",
+  "loading": {
+   "steps": "load wait:300 type:4 key:enter wait:1200 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:300 type:4 key:enter wait:1200 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 540
+  }
+ },
+ "osborne-eliza": {
+  "title": "Eliza",
+  "loading": {
+   "steps": "load wait:400 type:I_am_feeling_sad_today key:enter wait:600 type:My_computer_does_not_like_me key:enter wait:600 type:You_remind_me_of_my_mother key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1065
+  },
+  "running": {
+   "steps": "load wait:400 type:I_am_feeling_sad_today key:enter wait:600 type:My_computer_does_not_like_me key:enter wait:600 type:You_remind_me_of_my_mother key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 4770
+  }
+ },
+ "osborne-ez-label": {
+  "title": "EZ-Label",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 585
+  },
+  "note": "Only one screen without a printer"
+ },
+ "osborne-forth": {
+  "title": "Forth",
+  "loading": {
+   "steps": "swap:2 load wait:100 type:1_LIST key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 195
+  },
+  "running": {
+   "steps": "swap:2 load wait:100 type:1_LIST key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 615
+  },
+  "note": ""
+ },
+ "osborne-lander": {
+  "title": "Lander",
+  "loading": {
+   "steps": "load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 453
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1290
+  }
+ },
+ "osborne-life": {
+  "title": "Life",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1260
+  }
+ },
+ "osborne-lunar-lander": {
+  "title": "Lunar Lander",
+  "loading": {
+   "steps": "load wait:300 type:N key:enter wait:600 type:0 key:enter wait:400 type:0 key:enter wait:400 type:5 key:enter wait:400 type:10 key:enter wait:400 type:15 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:300 type:N key:enter wait:600 type:0 key:enter wait:400 type:0 key:enter wait:400 type:5 key:enter wait:400 type:10 key:enter wait:400 type:15 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 3784
+  }
+ },
+ "osborne-macro-80": {
+  "title": "Macro-80",
+  "note": "Prints nothing but a star prompt, and its disk has nothing found to assemble"
+ },
+ "osborne-mailman": {
+  "title": "Mailman",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 255
+  }
+ },
+ "osborne-maze": {
+  "title": "Maze",
+  "loading": {
+   "steps": "load wait:300 type:N key:enter wait:300 type:55 key:enter wait:1500 shot type:6 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 495
+  },
+  "running": {
+   "steps": "load wait:300 type:N key:enter wait:300 type:55 key:enter wait:1500 shot type:6 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 3369
+  }
+ },
+ "osborne-microsoft-basic-and-cbasic": {
+  "title": "Microsoft BASIC and CBASIC",
+  "loading": {
+   "steps": "load wait:300 load type:10_PRINT_\"HELLO\" key:enter type:20_FOR_I=1_TO_10 key:enter type:30_PRINT_I*I key:enter type:40_NEXT_I key:enter type:LIST key:enter wait:100 shot type:RUN key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 990
+  },
+  "running": {
+   "steps": "load wait:300 load type:10_PRINT_\"HELLO\" key:enter type:20_FOR_I=1_TO_10 key:enter type:30_PRINT_I*I key:enter type:40_NEXT_I key:enter type:LIST key:enter wait:100 shot type:RUN key:enter wait:200",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1785
+  }
+ },
+ "osborne-munchkin": {
+  "title": "Munchkin",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1275
+  }
+ },
+ "osborne-new-games": {
+  "title": "New Games",
+  "loading": {
+   "steps": "load wait:300 load type:1 key:enter wait:900 load key:enter wait:600 type:1 key:enter wait:600 type:N key:enter wait:600 type:55 key:enter wait:600 type:1 key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:300 load type:1 key:enter wait:900 load key:enter wait:600 type:1 key:enter wait:600 type:N key:enter wait:600 type:55 key:enter wait:600 type:1 key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 5107
+  }
+ },
+ "osborne-occ-diagnostics": {
+  "title": "OCC Diagnostics",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:300 type:4 key:enter wait:900 shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 540
+  }
+ },
+ "osborne-oracle": {
+  "title": "Oracle",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 810
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1560
+  }
+ },
+ "osborne-orbquest": {
+  "title": "OrbQuest",
+  "loading": {
+   "steps": "load wait:200 key:space wait:300 key:space wait:600 load key:R wait:400 key:T wait:600 load type:SAM key:enter wait:600 load key:E wait:900 load shot key:W wait:300 shot key:W wait:300 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 720
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:300 key:space wait:600 load key:R wait:400 key:T wait:600 load type:SAM key:enter wait:600 load key:E wait:900 load shot key:W wait:300 shot key:W wait:300 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 5271
+  }
+ },
+ "osborne-osboard": {
+  "title": "Osboard",
+  "loading": {
+   "steps": "load wait:900 load key:1 key:enter wait:400 shot type:dddddddddd wait:60 type:xxxxxx wait:60 type:aaaaaaa wait:200 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 285
+  },
+  "running": {
+   "steps": "load wait:900 load key:1 key:enter wait:400 shot type:dddddddddd wait:60 type:xxxxxx wait:60 type:aaaaaaa wait:200 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 735
+  }
+ },
+ "osborne-osbrief": {
+  "title": "Osbrief",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 855
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1260
+  }
+ },
+ "osborne-osgraph": {
+  "title": "Osgraph",
+  "loading": {
+   "steps": "load wait:300 load type:1 key:enter wait:600 type:Y key:enter wait:600 shot type:SALES key:enter wait:300 type:1983 key:enter wait:300 type:JAN key:enter wait:300 type:40 key:enter wait:300 type:FEB key:enter wait:300 type:70 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 555
+  },
+  "running": {
+   "steps": "load wait:300 load type:1 key:enter wait:600 type:Y key:enter wait:600 shot type:SALES key:enter wait:300 type:1983 key:enter wait:300 type:JAN key:enter wait:300 type:40 key:enter wait:300 type:FEB key:enter wait:300 type:70 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 4731
+  }
+ },
+ "osborne-othello": {
+  "title": "Othello",
+  "loading": {
+   "steps": "load wait:400 load key:enter wait:200 type:N key:enter wait:300 type:N key:enter wait:300 type:X key:enter wait:600 type:N key:enter wait:600 type:N key:enter wait:600 type:Y key:enter wait:3000 shot type:3,4 key:enter wait:2000 shot type:6,5 key:enter wait:2000 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 750
+  },
+  "running": {
+   "steps": "load wait:400 load key:enter wait:200 type:N key:enter wait:300 type:N key:enter wait:300 type:X key:enter wait:600 type:N key:enter wait:600 type:N key:enter wait:600 type:Y key:enter wait:3000 shot type:3,4 key:enter wait:2000 shot type:6,5 key:enter wait:2000 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 7157
+  }
+ },
+ "osborne-ozmaze": {
+  "title": "Ozmaze",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 450
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1260
+  }
+ },
+ "osborne-ozpong": {
+  "title": "Ozpong",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1275
+  }
+ },
+ "osborne-pacman": {
+  "title": "Pacman",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 525
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 990
+  }
+ },
+ "osborne-patterns": {
+  "title": "Patterns",
+  "loading": {
+   "steps": "load wait:20 shot wait:30 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 577
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:600 key:H wait:600 key:C wait:600 key:H wait:900 shot wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 4110
+  }
+ },
+ "osborne-personal-pearl": {
+  "title": "Personal Pearl",
+  "loading": {
+   "steps": "load wait:600 load shot key:enter wait:600 load shot key:enter wait:600 load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1108
+  },
+  "running": {
+   "steps": "load wait:600 load shot key:enter wait:600 load shot key:enter wait:600 load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1953
+  }
+ },
+ "osborne-psion": {
+  "title": "Psion",
+  "loading": {
+   "steps": "load wait:200 key:space wait:300 key:space wait:600 shot wait:300 shot wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 435
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:300 key:space wait:600 shot wait:300 shot wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1960
+  }
+ },
+ "osborne-random": {
+  "title": "Random",
+  "loading": {
+   "steps": "load wait:300 type:55 key:enter wait:1800 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:300 type:55 key:enter wait:1800 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1905
+  }
+ },
+ "osborne-robot": {
+  "title": "Robot",
+  "loading": {
+   "steps": "load wait:300 type:N key:enter wait:400 type:55 key:enter wait:900 shot type:6 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 450
+  },
+  "running": {
+   "steps": "load wait:300 type:N key:enter wait:400 type:55 key:enter wait:900 shot type:6 key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2215
+  }
+ },
+ "osborne-shootout-and-kamakazy-ozzy": {
+  "title": "Shootout & Kamakazy-Ozzy",
+  "loading": {
+   "steps": "load wait:900 load type:n key:enter wait:900 load key:space wait:600 load key:space wait:600 type:n wait:600 type:y wait:600 load type:1 wait:300 load type:3 wait:200 type:SAM key:enter wait:600 load shot wait:100 shot hold:space:30 wait:40 shot wait:100 shot key:space wait:100 shot wait:200 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1725
+  },
+  "running": {
+   "steps": "load wait:900 load type:n key:enter wait:900 load key:space wait:600 load key:space wait:600 type:n wait:600 type:y wait:600 load type:1 wait:300 load type:3 wait:200 type:SAM key:enter wait:600 load shot wait:100 shot hold:space:30 wait:40 shot wait:100 shot key:space wait:100 shot wait:200 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 7192
+  }
+ },
+ "osborne-single-density-diagnostic": {
+  "title": "Single-Density Diagnostic",
+  "loading": {
+   "steps": "load wait:300 type:4 key:enter wait:1200 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:300 type:4 key:enter wait:1200 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 555
+  }
+ },
+ "osborne-smartkey": {
+  "title": "SmartKey",
+  "loading": {
+   "steps": "load wait:300 load type:DIR key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 435
+  },
+  "running": {
+   "steps": "load wait:300 load type:DIR key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1725
+  }
+ },
+ "osborne-star-trek": {
+  "title": "Star Trek",
+  "loading": {
+   "steps": "load wait:300 type:55 key:enter wait:600 type:Y key:enter wait:600 type:N key:enter wait:900 shot key:enter wait:600 shot type:SRS key:enter wait:900 shot type:LRS key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1110
+  },
+  "running": {
+   "steps": "load wait:300 type:55 key:enter wait:600 type:Y key:enter wait:600 type:N key:enter wait:900 shot key:enter wait:600 shot type:SRS key:enter wait:900 shot type:LRS key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 3704
+  }
+ },
+ "osborne-supercalc": {
+  "title": "SuperCalc",
+  "loading": {
+   "steps": "load wait:400 load key:enter wait:600 load type:\"SALES key:enter wait:100 key:down wait:60 type:100 key:enter wait:100 key:down wait:60 type:250 key:enter wait:100 key:down wait:60 type:A2+A3 key:enter wait:300 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 load key:enter wait:600 load type:\"SALES key:enter wait:100 key:down wait:60 type:100 key:enter wait:100 key:down wait:60 type:250 key:enter wait:100 key:down wait:60 type:A2+A3 key:enter wait:300 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2720
+  }
+ },
+ "osborne-supercalc-2": {
+  "title": "SuperCalc 2",
+  "loading": {
+   "steps": "load wait:400 load key:enter wait:600 load type:\"SALES key:enter wait:100 key:down wait:60 type:100 key:enter wait:100 key:down wait:60 type:250 key:enter wait:100 key:down wait:60 type:A2+A3 key:enter wait:300 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:400 load key:enter wait:600 load type:\"SALES key:enter wait:100 key:down wait:60 type:100 key:enter wait:100 key:down wait:60 type:250 key:enter wait:100 key:down wait:60 type:A2+A3 key:enter wait:300 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2693
+  }
+ },
+ "osborne-supergraphics": {
+  "title": "SuperGraphics",
+  "loading": {
+   "steps": "load wait:600 load key:space wait:600 load key:space wait:400 key:esc wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 855
+  },
+  "running": {
+   "steps": "load wait:600 load key:space wait:600 load key:space wait:400 key:esc wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 3039
+  }
+ },
+ "osborne-supersort": {
+  "title": "SuperSort",
+  "loading": {
+   "steps": "load wait:300 load type:SORT_B: key:enter wait:600 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 450
+  },
+  "note": "Only its command prompt without files to sort"
+ },
+ "osborne-tag": {
+  "title": "Tag",
+  "loading": {
+   "steps": "load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 282
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1320
+  }
+ },
+ "osborne-the-artist": {
+  "title": "The Artist",
+  "loading": {
+   "steps": "load wait:600 load key:N wait:300 key:1 wait:600 key:enter wait:900 key:enter wait:900 key:1 wait:600 key:5 wait:900 shot wait:1500 shot wait:2000 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 285
+  },
+  "running": {
+   "steps": "load wait:600 load key:N wait:300 key:1 wait:600 key:enter wait:900 key:enter wait:900 key:1 wait:600 key:5 wait:900 shot wait:1500 shot wait:2000 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 4710
+  }
+ },
+ "osborne-the-spelling-checker": {
+  "title": "The Spelling Checker",
+  "note": "Shows only its result, under the computer's prompt"
+ },
+ "osborne-the-word-plus": {
+  "title": "The Word Plus",
+  "loading": {
+   "steps": "load wait:300 load type:TW.COM key:enter wait:600 shot key:enter wait:1500 load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:300 load type:TW.COM key:enter wait:600 shot key:enter wait:1500 load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 3247
+  }
+ },
+ "osborne-trapper": {
+  "title": "Trapper",
+  "loading": {
+   "steps": "load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 326
+  },
+  "running": {
+   "steps": "load wait:300 load type:N key:enter wait:300 type:1 key:enter wait:300 type:2 key:enter wait:600 shot hold:W:60 wait:100 shot wait:200 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1125
+  }
+ },
+ "osborne-valor": {
+  "title": "Valor",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1320
+  }
+ },
+ "osborne-wahoo": {
+  "title": "Wahoo",
+  "loading": {
+   "steps": "load wait:400 load key:enter wait:200 type:N key:enter wait:300 key:enter wait:300 type:55 key:enter wait:900 shot type:3 key:enter wait:900 shot type:2 key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 510
+  },
+  "running": {
+   "steps": "load wait:400 load key:enter wait:200 type:N key:enter wait:300 key:enter wait:300 type:55 key:enter wait:900 shot type:3 key:enter wait:900 shot type:2 key:enter wait:900 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 4772
+  }
+ },
+ "osborne-wizman": {
+  "title": "Wizman",
+  "loading": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 465
+  },
+  "running": {
+   "steps": "load wait:100 key:space wait:100 load key:enter wait:100 load key:1 wait:100 load key:enter wait:200 load",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 1305
+  }
+ },
+ "osborne-wordstar": {
+  "title": "WordStar",
+  "loading": {
+   "steps": "load wait:600 load key:D wait:400 type:LETTER.TXT key:enter wait:900 load shot type:Dear_Sir, key:enter key:enter type:Thank_you_for_your_order_of_the_Osborne_1_computer. key:enter type:It_will_be_shipped_to_you_on_Monday. wait:400 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:600 load key:D wait:400 type:LETTER.TXT key:enter wait:900 load shot type:Dear_Sir, key:enter key:enter type:Thank_you_for_your_order_of_the_Osborne_1_computer. key:enter type:It_will_be_shipped_to_you_on_Monday. wait:400 shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 4477
+  }
+ },
+ "osborne-zork-i": {
+  "title": "Zork I",
+  "loading": {
+   "steps": "load wait:600 load type:OPEN_MAILBOX key:enter wait:600 load shot type:READ_LEAFLET key:enter wait:600 load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 570
+  },
+  "running": {
+   "steps": "load wait:600 load type:OPEN_MAILBOX key:enter wait:600 load shot type:READ_LEAFLET key:enter wait:600 load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 3199
+  }
+ },
+ "osborne-zork-iii": {
+  "title": "Zork III",
+  "loading": {
+   "steps": "load wait:900 load key:space wait:300 type:LOOK key:enter wait:600 load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 570
+  },
+  "running": {
+   "steps": "load wait:900 load key:space wait:300 type:LOOK key:enter wait:600 load shot",
+   "file": 0,
+   "model": "osborne1",
+   "frame": 2794
+  }
+ }
+}

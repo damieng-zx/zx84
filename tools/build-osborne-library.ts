@@ -15,7 +15,7 @@
 import type { LibrarySources } from '../src/library/library-source.ts';
 import { OSBORNE_FORMAT, OSBORNE_IMAGE_EXTENSIONS } from '../src/library/osborne-library.ts';
 import { buildTitleLibrary } from '../src/library/title-library.ts';
-import { checkLinks, internetArchive, readCatalogue, readZips, writeLibrary } from './library-tools.ts';
+import { checkLinks, internetArchive, readCatalogue, readZips, withShots, writeLibrary } from './library-tools.ts';
 
 const SOURCES: LibrarySources = {
   osz: {
@@ -42,7 +42,7 @@ async function main(): Promise<void> {
 
   const { titles, skipped } = buildTitleLibrary(OSBORNE_FORMAT, records, SOURCES, images);
   const files = titles.flatMap(title => title.files);
-  writeLibrary('osborne', { provider: internetArchive('details/wizard-of-osz-osborne-imd-disks'), sources: SOURCES, titles }, files);
+  writeLibrary('osborne', { provider: internetArchive('details/wizard-of-osz-osborne-imd-disks'), sources: SOURCES, titles: withShots('osborne', titles) }, files);
   console.log(`Osborne: ${records.length} titles in the catalogue → ${titles.length} with a verified disk, ${files.length} files`);
   for (const s of skipped) console.log(`  left out ${s.id}: ${s.reason}`);
   if (skipped.some(s => s.reason === 'could not be downloaded')) process.exitCode = 1;

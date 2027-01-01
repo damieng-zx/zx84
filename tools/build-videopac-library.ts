@@ -16,7 +16,7 @@ import { unzip } from '../src/media/zip.ts';
 import type { LibrarySources } from '../src/library/library-source.ts';
 import { buildTitleLibrary } from '../src/library/title-library.ts';
 import { VIDEOPAC_FORMAT, VIDEOPAC_IMAGE_EXTENSIONS } from '../src/library/videopac-library.ts';
-import { checkLinks, download, internetArchive, readCatalogue, writeLibrary } from './library-tools.ts';
+import { checkLinks, download, internetArchive, readCatalogue, withShots, writeLibrary } from './library-tools.ts';
 
 const ODYSSEY2 = 'Magnavox_Odyssey_2_TOSEC_2012_04_23';
 const VIDEOPAC_PLUS = 'Philips_Videopac_Plus_TOSEC_2012_04_23';
@@ -48,7 +48,7 @@ async function main(): Promise<void> {
 
   const { titles, skipped } = buildTitleLibrary(VIDEOPAC_FORMAT, records, SOURCES, images);
   const files = titles.flatMap(title => title.files);
-  writeLibrary('videopac', { provider: internetArchive(`details/${ODYSSEY2}`), sources: SOURCES, titles }, files);
+  writeLibrary('videopac', { provider: internetArchive(`details/${ODYSSEY2}`), sources: SOURCES, titles: withShots('videopac', titles) }, files);
   console.log(`Videopac: ${records.length} titles in the catalogue → ${titles.length} with a verified cartridge, ${files.length} files`);
   for (const s of skipped) console.log(`  left out ${s.id}: ${s.reason}`);
   if (skipped.some(s => s.reason === 'could not be downloaded')) process.exitCode = 1;

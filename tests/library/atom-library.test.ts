@@ -10,8 +10,8 @@ describe('atomFileRam', () => {
   const library: AtomLibrary = {
     sources: { x: { name: 'x', url: 'https://x/' } },
     titles: [
-      { title: 'Snapper', genre: 'Arcade Game: Action', tags: ['games-pack-9'], files: [small] },
-      { title: 'Atom Pascal', genre: 'Utility', tags: ['40k'], files: [big] },
+      { id: 'atom-snapper', title: 'Snapper', genre: 'Arcade Game: Action', tags: ['games-pack-9'], files: [small] },
+      { id: 'atom-pascal', title: 'Atom Pascal', genre: 'Utility', tags: ['40k'], files: [big] },
     ],
   };
 

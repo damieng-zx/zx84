@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 import { LibraryProviderNotice } from '@/ui/components/LibraryProviderNotice.tsx';
+import { LibraryShots } from '@/ui/components/LibraryShots.tsx';
 import { parseLibraryQuery } from '@/library/catalog.ts';
 import { downloadLibraryFile, fetchLibrary } from '@/library/library-source.ts';
 import {
@@ -54,6 +55,7 @@ function Detail(props: { game: VectrexTitle; loading: VectrexFile | null; onPlay
         <span class="library-detail-pubname">{byline()}</span>
         <span class="library-detail-genre">{facts()}</span>
       </div>
+      <LibraryShots library="vectrex" id={props.game.id} title={props.game.title} shots={props.game.shots ?? []} models={['vectrex']} />
       <For each={(props.game.hardware ?? []).filter(tag => HARDWARE_NOTES[tag])}>
         {tag => <div class="library-detail-note">{HARDWARE_NOTES[tag]}</div>}
       </For>

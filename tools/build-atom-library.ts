@@ -15,7 +15,7 @@
 import type { LibrarySources } from '../src/library/library-source.ts';
 import { ATOM_FORMAT, ATOM_IMAGE_EXTENSIONS } from '../src/library/atom-library.ts';
 import { buildTitleLibrary } from '../src/library/title-library.ts';
-import { checkLinks, internetArchive, readCatalogue, readZips, writeLibrary } from './library-tools.ts';
+import { checkLinks, internetArchive, readCatalogue, readZips, withShots, writeLibrary } from './library-tools.ts';
 
 const SOURCES: LibrarySources = {
   archive: {
@@ -34,7 +34,7 @@ async function main(): Promise<void> {
 
   const { titles, skipped } = buildTitleLibrary(ATOM_FORMAT, records, SOURCES, images);
   const files = titles.flatMap(title => title.files).flatMap(file => [file, ...(file.parts ?? [])]);
-  writeLibrary('atom', { provider: internetArchive('details/atom-archive-13-uef'), sources: SOURCES, titles }, files);
+  writeLibrary('atom', { provider: internetArchive('details/atom-archive-13-uef'), sources: SOURCES, titles: withShots('atom', titles) }, files);
   console.log(`Atom: ${records.length} titles in the catalogue → ${titles.length} with a verified tape, ${files.length} files`);
   for (const s of skipped) console.log(`  left out ${s.id}: ${s.reason}`);
   if (skipped.some(s => s.reason === 'could not be downloaded')) process.exitCode = 1;

@@ -16,7 +16,7 @@ import { downloadLibraryFile, type LibrarySources } from '../src/library/library
 import {
   buildVectrexTitles, VECTREX_IMAGE_EXTENSIONS, type VectrexLibrary, type VectrexSourceFile,
 } from '../src/library/vectrex-library.ts';
-import { internetArchive, writeLibrary } from './library-tools.ts';
+import { internetArchive, withShots, writeLibrary } from './library-tools.ts';
 
 const NAME = 'GCE_Vectrex_TOSEC_2012_04_23';
 const SET_URL = `https://archive.org/download/${NAME}/${NAME}.zip`;
@@ -60,7 +60,7 @@ async function main(): Promise<void> {
   }
 
   const { titles, skipped } = buildVectrexTitles(sources);
-  const library = { provider: internetArchive(`details/${NAME}`), sources: SOURCES, titles };
+  const library = { provider: internetArchive(`details/${NAME}`), sources: SOURCES, titles: withShots('vectrex', titles) };
   writeLibrary('vectrex', library, titles.flatMap(title => title.files));
 
   const files = titles.reduce((n, title) => n + title.files.length, 0);

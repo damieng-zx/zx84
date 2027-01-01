@@ -16,7 +16,7 @@ import { unzip } from '../src/media/zip.ts';
 import type { LibrarySources } from '../src/library/library-source.ts';
 import { COLECOVISION_FORMAT, COLECOVISION_IMAGE_EXTENSIONS } from '../src/library/colecovision-library.ts';
 import { buildTitleLibrary } from '../src/library/title-library.ts';
-import { checkLinks, download, internetArchive, readCatalogue, writeLibrary } from './library-tools.ts';
+import { checkLinks, download, internetArchive, readCatalogue, withShots, writeLibrary } from './library-tools.ts';
 
 const TOSEC = 'Coleco_ColecoVision_TOSEC_2012_04_23';
 
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
 
   const { titles, skipped } = buildTitleLibrary(COLECOVISION_FORMAT, records, SOURCES, images);
   const files = titles.flatMap(title => title.files);
-  writeLibrary('colecovision', { provider: internetArchive(`details/${TOSEC}`), sources: SOURCES, titles }, files);
+  writeLibrary('colecovision', { provider: internetArchive(`details/${TOSEC}`), sources: SOURCES, titles: withShots('colecovision', titles) }, files);
   console.log(`ColecoVision: ${records.length} titles in the catalogue → ${titles.length} with a verified cartridge, ${files.length} files`);
   for (const s of skipped) console.log(`  left out ${s.id}: ${s.reason}`);
   if (skipped.some(s => s.reason === 'could not be downloaded')) process.exitCode = 1;

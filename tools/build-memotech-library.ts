@@ -16,7 +16,7 @@
 import { unzip } from '../src/media/zip.ts';
 import { crc32Hex, type LibrarySources } from '../src/library/library-source.ts';
 import { buildMemotechLibrary, MEMOTECH_IMAGE_EXTENSIONS } from '../src/library/memotech-library.ts';
-import { checkLinks, download, eachOf, internetArchive, readCatalogue, writeLibrary } from './library-tools.ts';
+import { checkLinks, download, eachOf, internetArchive, readCatalogue, withShots, writeLibrary } from './library-tools.ts';
 
 /** Whole collections, read once: one download each in place of one per title. */
 const SOURCES: LibrarySources = {
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
   const { titles, skipped } = buildMemotechLibrary(records, SOURCES, images, mirrors);
   const files = titles.flatMap(title => title.files);
   // The files are in several items there, which this search finds.
-  writeLibrary('memotech', { provider: internetArchive('search?query=memotech'), sources: SOURCES, titles }, files);
+  writeLibrary('memotech', { provider: internetArchive('search?query=memotech'), sources: SOURCES, titles: withShots('memotech', titles) }, files);
   console.log(`Memotech: ${records.length} titles in the catalogue → ${titles.length} with a verified cassette, ${files.length} files`);
   for (const s of skipped) console.log(`  left out ${s.id}: ${s.reason}`);
   if (skipped.some(s => s.reason === 'could not be downloaded')) process.exitCode = 1;

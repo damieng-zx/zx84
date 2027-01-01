@@ -9,6 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseLibraryQuery } from '@/library/catalog.ts';
 import {
+  vectrexTitleIds,
   buildVectrexTitles, describeVectrexDump, matchesVectrexGame, NO_VECTREX_FILTERS, vectrexCartFileName, vectrexOrigin,
   type VectrexFile, type VectrexFilters, type VectrexSourceFile, type VectrexTitle,
 } from '@/library/vectrex-library.ts';
@@ -102,12 +103,22 @@ describe('buildVectrexTitles', () => {
     const { titles } = buildVectrexTitles([src('ZZZ-UNK-VecVoice (2002)(Hutchinson, Richard).bin', cart(1))]);
     expect(titles[0].title).toBe('VecVoice');
   });
+
+  it('gives each title an id, which its pictures are named after', () => {
+    const { titles } = buildVectrexTitles([src('ZZZ-UNK-VecVoice (2002)(Hutchinson, Richard).bin', cart(1))]);
+    expect(titles[0].id).toBe('vectrex-vecvoice-2002');
+  });
+
+  it('tells two titles of one name and year apart', () => {
+    const titles = [{ title: 'Star Trek - The Motion Picture', year: 1982 }, { title: 'Star Trek: The Motion Picture', year: 1982 }, { title: 'Star Trek' }];
+    expect(vectrexTitleIds(titles)).toEqual(['vectrex-star-trek-the-motion-picture-1982', 'vectrex-star-trek-the-motion-picture-1982-2', 'vectrex-star-trek']);
+  });
 });
 
 // ── Browsing ──────────────────────────────────────────────────────────────
 
 function game(over: Partial<VectrexTitle> = {}): VectrexTitle {
-  return { title: 'Armor Attack', year: 1982, publishers: ['GCE'], category: 'Games', files: [dump()], ...over };
+  return { id: 'vectrex-armor-attack-1982', title: 'Armor Attack', year: 1982, publishers: ['GCE'], category: 'Games', files: [dump()], ...over };
 }
 const dump = (label?: string, bad?: true): VectrexFile => ({ links: ['tosec:x.zip'], size: 4096, crc32: 'b7510971', label, bad });
 const only = (over: Partial<VectrexFilters>): VectrexFilters => ({ ...NO_VECTREX_FILTERS, ...over });

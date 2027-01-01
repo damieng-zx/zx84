@@ -1,0 +1,3338 @@
+{
+ "vectrex-0ldsk00l-2002": {
+  "title": "0ldsk00l",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1575
+  }
+ },
+ "vectrex-3-d-crazy-coaster-1983": {
+  "title": "3-D Crazy Coaster",
+  "loading": {
+   "steps": "wait:900 joy:fire4:12 wait:200 joy:fire4:12 wait:200 joy:fire3:12 wait:100 joy:fire2:12 wait:100 joy:fire:12 wait:200 shot joy:up:100 wait:300 shot wait:400 shot wait:600",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Made for the 3D Imager, which is not emulated; only the title shows"
+ },
+ "vectrex-3-d-demo-1998": {
+  "title": "3-D Demo",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1485
+  }
+ },
+ "vectrex-3-d-demo-2000": {
+  "title": "3-D Demo",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1485
+  }
+ },
+ "vectrex-3-d-mine-storm-1983": {
+  "title": "3-D Mine Storm",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Made for the 3D Imager, which is not emulated; only the title shows"
+ },
+ "vectrex-3-d-narrow-escape-1983": {
+  "title": "3-D Narrow Escape",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Made for the 3D Imager, which is not emulated; only the title shows"
+ },
+ "vectrex-3-d-scrolling-demo-2001": {
+  "title": "3-D Scrolling Demo",
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1320
+  },
+  "note": "No title of its own"
+ },
+ "vectrex-4-d-rotating-cube": {
+  "title": "4-D Rotating Cube",
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1305
+  },
+  "note": "No title of its own"
+ },
+ "vectrex-abyss-1999": {
+  "title": "Abyss",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1575
+  }
+ },
+ "vectrex-all-good-things-1996": {
+  "title": "All Good Things",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 915
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1710
+  }
+ },
+ "vectrex-all-your-base-2001": {
+  "title": "All Your Base",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1665
+  }
+ },
+ "vectrex-alpha-test-2001": {
+  "title": "Alpha Test",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-animaction-1983": {
+  "title": "Animaction",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 660
+  }
+ },
+ "vectrex-animation-2002": {
+  "title": "Animation",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 690
+  }
+ },
+ "vectrex-armor-attack-1982": {
+  "title": "Armor Attack",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1485
+  }
+ },
+ "vectrex-arsek-2000": {
+  "title": "Arsek",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1185
+  }
+ },
+ "vectrex-art-master-1983": {
+  "title": "Art Master",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 660
+  }
+ },
+ "vectrex-bach-prelude-1-1985": {
+  "title": "Bach Prelude #1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Music: only the title shows"
+ },
+ "vectrex-battle-earth-terror-hazard-v1-2000": {
+  "title": "Battle Earth Terror Hazard v1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1470
+  }
+ },
+ "vectrex-battle-earth-terror-hazard-v2-2000": {
+  "title": "Battle Earth Terror Hazard v2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1005
+  }
+ },
+ "vectrex-battle-earth-terror-hazard-v3-2000": {
+  "title": "Battle Earth Terror Hazard v3",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1275
+  }
+ },
+ "vectrex-battle-earth-terror-hazard-v4-2000": {
+  "title": "Battle Earth Terror Hazard v4",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1020
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2100
+  }
+ },
+ "vectrex-battle-earth-terror-hazard-vecsports-boxing-2000": {
+  "title": "Battle Earth Terror Hazard & Vecsports Boxing",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1485
+  }
+ },
+ "vectrex-battlezone-2001": {
+  "title": "Battlezone",
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1500
+  },
+  "note": "No title of its own"
+ },
+ "vectrex-bcor-fts-1997": {
+  "title": "BCOR-FTS",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1470
+  }
+ },
+ "vectrex-bedlam-1983": {
+  "title": "Bedlam",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1335
+  }
+ },
+ "vectrex-bedlam-1983-2": {
+  "title": "Bedlam",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1335
+  }
+ },
+ "vectrex-berzerk-1982": {
+  "title": "Berzerk",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1200
+  }
+ },
+ "vectrex-berzerk-1982-2": {
+  "title": "Berzerk",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1275
+  }
+ },
+ "vectrex-birds-of-prey-1999": {
+  "title": "Birds of Prey",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 660
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1050
+  }
+ },
+ "vectrex-blitz-action-football-1982": {
+  "title": "Blitz! - Action Football",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1380
+  }
+ },
+ "vectrex-calibration-demo": {
+  "title": "Calibration Demo",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1275
+  }
+ },
+ "vectrex-cgm-example-2000": {
+  "title": "CGM Example",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 675
+  }
+ },
+ "vectrex-clean-sweep-1982": {
+  "title": "Clean Sweep",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1815
+  }
+ },
+ "vectrex-clean-sweep-mr-boston-version-1982": {
+  "title": "Clean Sweep - Mr. Boston Version",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 660
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1890
+  }
+ },
+ "vectrex-climax-slideshow-2008": {
+  "title": "Climax Slideshow",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1050
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1260
+  }
+ },
+ "vectrex-collision-test-2000": {
+  "title": "Collision Test",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1470
+  }
+ },
+ "vectrex-cosmic-chasm-1982": {
+  "title": "Cosmic Chasm",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1995
+  }
+ },
+ "vectrex-curved-lines-1998": {
+  "title": "Curved Lines",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-da-vecdemo-2k2-2002": {
+  "title": "Da Vecdemo 2k2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1380
+  }
+ },
+ "vectrex-dark-tower-1983": {
+  "title": "Dark Tower",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1440
+  }
+ },
+ "vectrex-disc-duel-1997": {
+  "title": "Disc Duel",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1470
+  }
+ },
+ "vectrex-dual-vectrex-test-1-1983": {
+  "title": "Dual Vectrex Test #1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-dual-vectrex-test-2-1983": {
+  "title": "Dual Vectrex Test #2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Needs a second Vectrex; only the title shows"
+ },
+ "vectrex-engine-analyzer-1983": {
+  "title": "Engine Analyzer",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1740
+  }
+ },
+ "vectrex-etch-a-sketch-1985": {
+  "title": "Etch-a-Sketch",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 765
+  }
+ },
+ "vectrex-exec-rom-dumper-2000": {
+  "title": "Exec Rom Dumper",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 930
+  }
+ },
+ "vectrex-fortress-of-narzod-1982": {
+  "title": "Fortress of Narzod",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1725
+  }
+ },
+ "vectrex-gce-game-pack-1-v0-1": {
+  "title": "GCE Game Pack 1 v0.1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 855
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1965
+  }
+ },
+ "vectrex-gce-game-pack-2-v0-1": {
+  "title": "GCE Game Pack 2 v0.1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1830
+  }
+ },
+ "vectrex-gravitrex-2002": {
+  "title": "Gravitrex",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 840
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 960
+  }
+ },
+ "vectrex-heads-up-action-soccer-1983": {
+  "title": "Heads Up - Action Soccer",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1530
+  }
+ },
+ "vectrex-hyperchase-1982": {
+  "title": "Hyperchase",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 960
+  }
+ },
+ "vectrex-joystick-test-2000": {
+  "title": "Joystick Test",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1275
+  }
+ },
+ "vectrex-labyrinth-rev-1-1998": {
+  "title": "Labyrinth Rev 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1770
+  }
+ },
+ "vectrex-labyrinth-rev-2-1998": {
+  "title": "Labyrinth Rev 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1785
+  }
+ },
+ "vectrex-labyrinth-rev-3-1998": {
+  "title": "Labyrinth Rev 3",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1275
+  }
+ },
+ "vectrex-labyrinth-rev-4-vector-rouge-1998": {
+  "title": "Labyrinth Rev 4 - Vector Rouge",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1740
+  }
+ },
+ "vectrex-line-demo-2001": {
+  "title": "Line Demo",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-lines-digitized-sounds-1998": {
+  "title": "Lines + Digitized Sounds",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1485
+  }
+ },
+ "vectrex-lunar-lander": {
+  "title": "Lunar Lander",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 675
+  }
+ },
+ "vectrex-magic-8-ball-2001": {
+  "title": "Magic 8 Ball",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1305
+  }
+ },
+ "vectrex-mail-plane-1983": {
+  "title": "Mail Plane",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Played with the light pen; goes dark after the menu"
+ },
+ "vectrex-manu-s-boxer-animated-training": {
+  "title": "Manu's Boxer - Animated training",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1365
+  }
+ },
+ "vectrex-manu-s-incomplete-games-volume-1-nonagalf-2003": {
+  "title": "Manu's Incomplete Games - Volume 1 - Nonagalf",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-manu-s-incomplete-games-volume-2-vecsports-kingpin-2002": {
+  "title": "Manu's Incomplete Games - Volume 2 - VecSports Kingpin",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1740
+  }
+ },
+ "vectrex-manu-s-incomplete-games-volume-3-b-e-t-h": {
+  "title": "Manu's Incomplete Games - Volume 3 - B.E.T.H.",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:12 wait:200 joy:fire4:12 wait:200 joy:fire:12 wait:400 joy:fire4:12 wait:30 shot wait:30 shot joy:right+fire4:20 shot wait:30 shot wait:60 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1848
+  }
+ },
+ "vectrex-manu-s-incomplete-games-volume-4-yoehl-saga-of-pathrk": {
+  "title": "Manu's Incomplete Games - Volume 4 - Yoehl - Saga of Pathrk",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1530
+  }
+ },
+ "vectrex-manu-s-incomplete-games-volume-5-ztagger": {
+  "title": "Manu's Incomplete Games - Volume 5 - Ztagger",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1305
+  }
+ },
+ "vectrex-melody-master-1983": {
+  "title": "Melody Master",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-mike-s-molecules-1985": {
+  "title": "Mike's Molecules",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1530
+  }
+ },
+ "vectrex-mine-storm-1982": {
+  "title": "Mine Storm",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:12 wait:200 joy:fire4:12 wait:200 joy:fire:12 wait:200 wait:300 shot joy:up:40 joy:fire:12 joy:right+fire:30 shot wait:200 joy:left:40 joy:fire:12 shot wait:200 shot",
+   "file": 1,
+   "model": "vectrex",
+   "frame": 1848
+  }
+ },
+ "vectrex-mine-storm-ii-1983": {
+  "title": "Mine Storm II",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:12 wait:200 joy:fire4:12 wait:700 shot joy:up:40 joy:right+fire:30 shot joy:fire:12 wait:100 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2026
+  }
+ },
+ "vectrex-mine-storm-ii-1983-2": {
+  "title": "Mine Storm II",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:12 wait:200 joy:fire4:12 wait:700 shot joy:up:40 joy:right+fire:30 shot joy:fire:12 wait:100 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2026
+  }
+ },
+ "vectrex-mine-storm-v2-00-1998": {
+  "title": "Mine Storm v2.00",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:12 wait:200 joy:fire4:12 wait:700 shot joy:up:40 joy:right+fire:30 shot joy:fire:12 wait:100 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1910
+  }
+ },
+ "vectrex-missile-lords-2001": {
+  "title": "Missile Lords",
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1410
+  },
+  "note": "No title of its own"
+ },
+ "vectrex-moon-lander-1997": {
+  "title": "Moon Lander",
+  "loading": {
+   "steps": "wait:1100 joy:fire4:12 wait:100 shot joy:fire4:12 wait:100 shot joy:fire:60 shot joy:left+fire:40 wait:60 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1170
+  },
+  "running": {
+   "steps": "wait:1100 joy:fire4:12 wait:100 shot joy:fire4:12 wait:100 shot joy:fire:60 shot joy:left+fire:40 wait:60 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1396
+  }
+ },
+ "vectrex-mp": {
+  "title": "MP",
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1485
+  },
+  "note": "No title of its own"
+ },
+ "vectrex-music-test-2001": {
+  "title": "Music Test",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-my-bonnie-lies-over-the-ocean-1985": {
+  "title": "My Bonnie Lies Over The Ocean",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1485
+  }
+ },
+ "vectrex-narrow-escape-2-d-1983": {
+  "title": "Narrow Escape 2-D",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1620
+  }
+ },
+ "vectrex-nebula-commander-2005": {
+  "title": "Nebula Commander",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1785
+  }
+ },
+ "vectrex-nonagalf-2003": {
+  "title": "Nonagalf",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1095
+  }
+ },
+ "vectrex-omega-chase-1998": {
+  "title": "Omega Chase",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 705
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1260
+  }
+ },
+ "vectrex-paratroopers-2002": {
+  "title": "Paratroopers",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1125
+  }
+ },
+ "vectrex-patriots-1996": {
+  "title": "Patriots",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1830
+  }
+ },
+ "vectrex-patriots-iii-ballistics-busters-1996": {
+  "title": "Patriots III - BALListics Busters",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1785
+  }
+ },
+ "vectrex-patriots-iii-ballistics-busters-2002": {
+  "title": "Patriots III - BALListics Busters",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1020
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2100
+  }
+ },
+ "vectrex-patriots-remix-1996": {
+  "title": "Patriots Remix",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1800
+  }
+ },
+ "vectrex-performance-vx-2003": {
+  "title": "Performance VX",
+  "loading": {
+   "steps": "wait:1500 shot wait:600 shot wait:600 shot wait:900 shot joy:fire4:12 wait:600 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 4216
+  },
+  "running": {
+   "steps": "wait:1500 shot wait:600 shot wait:600 shot wait:900 shot joy:fire4:12 wait:600 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2955
+  }
+ },
+ "vectrex-philly-classic-3-2002": {
+  "title": "Philly Classic 3",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1740
+  }
+ },
+ "vectrex-pitcher-s-duel-1983": {
+  "title": "Pitcher's Duel",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1515
+  }
+ },
+ "vectrex-pokemon-demo-1-2000": {
+  "title": "Pokemon Demo 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-pokemon-demo-2-2000": {
+  "title": "Pokemon Demo 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-pokemon-demo-3-2000": {
+  "title": "Pokemon Demo 3",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1275
+  }
+ },
+ "vectrex-pokemon-demo-4-psyduck-s-eyes-2000": {
+  "title": "Pokemon Demo 4 - Psyduck's Eyes",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-polar-rescue-1983": {
+  "title": "Polar Rescue",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:12 wait:200 joy:fire4:12 wait:200 wait:400 shot joy:up:120 shot joy:up+right:90 joy:fire2:12 shot joy:up:120 shot joy:fire:12 wait:60 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1732
+  }
+ },
+ "vectrex-pole-position-1983": {
+  "title": "Pole Position",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2100
+  }
+ },
+ "vectrex-pop": {
+  "title": "Pop",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1305
+  }
+ },
+ "vectrex-pythagorian-theorem-2003": {
+  "title": "Pythagorian Theorem",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire3:12 wait:300 shot wait:300 shot wait:400 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1216
+  }
+ },
+ "vectrex-repulse-1999": {
+  "title": "Repulse",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1755
+  }
+ },
+ "vectrex-revector-2004": {
+  "title": "Revector",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1710
+  }
+ },
+ "vectrex-rip-off-1982": {
+  "title": "Rip-Off",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1455
+  }
+ },
+ "vectrex-rockaroids-remix-3rd-rock-1996": {
+  "title": "Rockaroids Remix - 3rd Rock",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 675
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2100
+  }
+ },
+ "vectrex-rocket-sledge-1983": {
+  "title": "Rocket Sledge",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Screen stays dark after the title whatever is pressed"
+ },
+ "vectrex-rom-music-2000": {
+  "title": "ROM Music",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-rounders-2001": {
+  "title": "Rounders",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 750
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1320
+  }
+ },
+ "vectrex-saw-gallery-1-1999": {
+  "title": "SAW Gallery 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1815
+  }
+ },
+ "vectrex-saw-gallery-2-1999": {
+  "title": "SAW Gallery 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2025
+  }
+ },
+ "vectrex-saw-gallery-3-1999": {
+  "title": "SAW Gallery 3",
+  "loading": {
+   "steps": "wait:700 shot joy:fire:5 wait:30 shot joy:fire4:12 wait:200 shot wait:200 shot wait:300 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:700 shot joy:fire:5 wait:30 shot joy:fire4:12 wait:200 shot wait:200 shot wait:300 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1455
+  }
+ },
+ "vectrex-scorefont-2002": {
+  "title": "Scorefont",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-scramble-1982": {
+  "title": "Scramble",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1785
+  }
+ },
+ "vectrex-solar-quest-1982": {
+  "title": "Solar Quest",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1575
+  }
+ },
+ "vectrex-solar-quest-1982-2": {
+  "title": "Solar Quest",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1530
+  }
+ },
+ "vectrex-song-e": {
+  "title": "Song E",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Music: only the title shows"
+ },
+ "vectrex-sound1": {
+  "title": "Sound1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Music: only the title shows"
+ },
+ "vectrex-space-frenzy-2006": {
+  "title": "Space Frenzy",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 660
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2100
+  }
+ },
+ "vectrex-space-frenzy-v1-0": {
+  "title": "Space Frenzy v1.0",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 660
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2100
+  }
+ },
+ "vectrex-space-ship-2000": {
+  "title": "Space Ship",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1320
+  }
+ },
+ "vectrex-space-wars-1982": {
+  "title": "Space Wars",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1335
+  }
+ },
+ "vectrex-spectrum-i": {
+  "title": "Spectrum I+",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 900
+  }
+ },
+ "vectrex-spike-1983": {
+  "title": "Spike",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1515
+  }
+ },
+ "vectrex-spike-goes-skiing-1998": {
+  "title": "Spike Goes Skiing",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1305
+  }
+ },
+ "vectrex-spike-goes-skiing-v-03-1998": {
+  "title": "Spike Goes Skiing v.03",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1320
+  }
+ },
+ "vectrex-spike-hoppin-1998": {
+  "title": "Spike Hoppin'",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 675
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2100
+  }
+ },
+ "vectrex-spike-s-slam-pit-2001": {
+  "title": "Spike's Slam Pit",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1410
+  }
+ },
+ "vectrex-spike-s-water-balloons": {
+  "title": "Spike's Water Balloons",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 885
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1440
+  }
+ },
+ "vectrex-spinball-1983": {
+  "title": "Spinball",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1035
+  }
+ },
+ "vectrex-star-castle-1983": {
+  "title": "Star Castle",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1290
+  }
+ },
+ "vectrex-star-castle-1983-2": {
+  "title": "Star Castle",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 945
+  }
+ },
+ "vectrex-star-fire-spirits-1999": {
+  "title": "Star Fire Spirits",
+  "loading": {
+   "steps": "wait:900 joy:fire4:12 wait:300 shot joy:fire4:12 wait:300 joy:fire:12 wait:300 joy:fire:12 joy:right+fire:60 shot wait:200 joy:left+fire:60 shot wait:300 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 840
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:12 wait:300 shot joy:fire4:12 wait:300 joy:fire:12 wait:300 joy:fire:12 joy:right+fire:60 shot wait:200 joy:left+fire:60 shot wait:300 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2192
+  }
+ },
+ "vectrex-star-hawk-1982": {
+  "title": "Star Hawk",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1725
+  }
+ },
+ "vectrex-star-ship-1982": {
+  "title": "Star Ship",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:12 wait:200 joy:fire4:12 wait:300 wait:400 shot joy:up:60 shot joy:right:60 joy:fire3:12 shot wait:200 shot joy:left:60 joy:fire3:12 wait:100 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2025
+  }
+ },
+ "vectrex-star-spangles-banner-1985": {
+  "title": "Star Spangles Banner",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Music: only the title shows"
+ },
+ "vectrex-star-trek-the-motion-picture-1982": {
+  "title": "Star Trek - The Motion Picture",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1590
+  }
+ },
+ "vectrex-star-wars-clone": {
+  "title": "Star Wars Clone",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 765
+  }
+ },
+ "vectrex-tank-demo-1": {
+  "title": "Tank Demo 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2010
+  }
+ },
+ "vectrex-tank-demo-2-2001": {
+  "title": "Tank Demo 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1890
+  }
+ },
+ "vectrex-taulukko-2002": {
+  "title": "Taulukko",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1290
+  }
+ },
+ "vectrex-test-cartridge-rev-4-1982": {
+  "title": "Test Cartridge rev. 4",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Screen stays dark after the title whatever is pressed"
+ },
+ "vectrex-test-rev4-1982": {
+  "title": "Test rev4",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 795
+  }
+ },
+ "vectrex-text-demo-2001": {
+  "title": "Text Demo",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  }
+ },
+ "vectrex-this-is-just-a-non-playable-demo-1999": {
+  "title": "This is Just a Non-Playable Demo",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1620
+  }
+ },
+ "vectrex-thrust-v1-01-2004": {
+  "title": "Thrust v1.01",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:12 wait:200 joy:fire4:12 wait:200 joy:fire4:12 wait:200 shot joy:fire3:40 shot joy:left:20 joy:fire3:40 shot joy:fire3:30 wait:30 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1548
+  }
+ },
+ "vectrex-tono-demo-2000": {
+  "title": "Tono Demo",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1785
+  }
+ },
+ "vectrex-tour-de-france-1983": {
+  "title": "Tour De France",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 960
+  }
+ },
+ "vectrex-tsunami-2001": {
+  "title": "Tsunami",
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1500
+  },
+  "note": "No title of its own"
+ },
+ "vectrex-tsunami-2001-2": {
+  "title": "Tsunami",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 750
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1485
+  }
+ },
+ "vectrex-tsunami-2002": {
+  "title": "Tsunami",
+  "loading": {
+   "steps": "wait:1200 joy:fire4:12 wait:300 shot joy:fire4:12 wait:200 shot joy:fire4:12 wait:200 joy:right+fire4:30 shot joy:left+fire:60 shot wait:100 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1095
+  },
+  "running": {
+   "steps": "wait:1200 joy:fire4:12 wait:300 shot joy:fire4:12 wait:200 shot joy:fire4:12 wait:200 joy:right+fire4:30 shot joy:left+fire:60 shot wait:100 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2146
+  }
+ },
+ "vectrex-v-frogger-1998": {
+  "title": "V-Frogger",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1050
+  }
+ },
+ "vectrex-v-frogger-2001": {
+  "title": "V-Frogger",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1050
+  }
+ },
+ "vectrex-vaboom-vectrace-2000": {
+  "title": "Vaboom! + Vectrace",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 975
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1455
+  }
+ },
+ "vectrex-vecflash-memory-v1-0": {
+  "title": "VecFLASH - Memory v1.0",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 735
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 975
+  }
+ },
+ "vectrex-vecmania-part-1-1999": {
+  "title": "Vecmania Part 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 shot joy:fire:12 wait:200 shot joy:fire:12 wait:200 joy:fire:12 joy:right+fire:60 shot wait:200 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1116
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:up:60 wait:200 shot joy:fire4:12 wait:200 shot joy:fire:12 joy:right+fire:60 shot wait:200 joy:left+fire:60 shot wait:200 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1940
+  }
+ },
+ "vectrex-vecmania-part-2-1999": {
+  "title": "Vecmania Part 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:up:60 wait:200 shot joy:fire4:12 wait:200 shot joy:fire2:30 wait:200 shot joy:right+fire:60 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1110
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:200 joy:up:60 wait:200 shot joy:fire4:12 wait:200 shot joy:fire2:30 wait:200 shot joy:right+fire:60 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1894
+  }
+ },
+ "vectrex-vecsports-boxing-2000": {
+  "title": "Vecsports Boxing",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1290
+  }
+ },
+ "vectrex-vecsports-boxing-2002": {
+  "title": "Vecsports Boxing",
+  "loading": {
+   "steps": "wait:1000 joy:fire4:12 wait:150 joy:fire4:12 wait:250 shot joy:right:30 joy:fire4:12 shot joy:fire3:12 wait:40 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1110
+  },
+  "running": {
+   "steps": "wait:1000 joy:fire4:12 wait:150 joy:fire4:12 wait:250 shot joy:right:30 joy:fire4:12 shot joy:fire3:12 wait:40 shot joy:left+fire:40 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1482
+  }
+ },
+ "vectrex-vecsports-kingpin-bowling-2002": {
+  "title": "VecSports Kingpin Bowling",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1275
+  }
+ },
+ "vectrex-vecsports-kingpin-bowling-v0-2-2002": {
+  "title": "VecSports Kingpin Bowling v0.2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1260
+  }
+ },
+ "vectrex-vecsports-kingpin-bowling-v0-3-2002": {
+  "title": "VecSports Kingpin Bowling v0.3",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 675
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1725
+  }
+ },
+ "vectrex-vecsports-kingpin-bowling-v0-4-2002": {
+  "title": "VecSports Kingpin Bowling v0.4",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 645
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1740
+  }
+ },
+ "vectrex-vectopia-2001": {
+  "title": "Vectopia",
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2010
+  },
+  "note": "No title of its own"
+ },
+ "vectrex-vector-vaders-1996": {
+  "title": "Vector Vaders",
+  "loading": {
+   "steps": "wait:900 joy:fire2:30 wait:100 shot wait:60 shot wait:60 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1065
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:30 wait:600 joy:fire:30 wait:600 joy:fire2:90 wait:60 shot joy:right+fire4:30 shot joy:fire2:20 wait:200 shot joy:left+fire4:40 shot joy:fire3:90 wait:90 shot joy:right+fire:40 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2322
+  }
+ },
+ "vectrex-vector-vaders-remix-1999": {
+  "title": "Vector Vaders Remix",
+  "loading": {
+   "steps": "wait:900 joy:fire4:30 wait:300 shot joy:fire3:30 wait:300 shot joy:fire2:30 wait:300 shot joy:fire4:30 joy:right+fire:30 wait:100 shot joy:left+fire4:40 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 930
+  },
+  "running": {
+   "steps": "wait:900 joy:fire4:30 wait:300 shot joy:fire3:30 wait:300 shot joy:fire2:30 wait:300 shot joy:fire4:30 joy:right+fire:30 wait:100 shot joy:left+fire4:40 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2114
+  }
+ },
+ "vectrex-vectrace-2000": {
+  "title": "Vectrace",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 885
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1290
+  }
+ },
+ "vectrex-vectrex-bootstrap-loader-1985": {
+  "title": "Vectrex Bootstrap Loader",
+  "note": "A loader waiting for a serial link: nothing to show"
+ },
+ "vectrex-vectrex-demo-1-2000": {
+  "title": "Vectrex Demo 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1605
+  }
+ },
+ "vectrex-vectrex-demo-2-2000": {
+  "title": "Vectrex Demo 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1800
+  }
+ },
+ "vectrex-vectrex-demo-3-2000": {
+  "title": "Vectrex Demo 3",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1575
+  }
+ },
+ "vectrex-vectrex-maze-1998": {
+  "title": "Vectrex Maze",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-pong-1998": {
+  "title": "Vectrex Pong",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1845
+  }
+ },
+ "vectrex-vectrex-ym-sound-arkanoid-revenge-of-doh-1998": {
+  "title": "Vectrex YM-Sound - Arkanoid - Revenge of DOH",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-axel-f-beverly-hills-cop-1998": {
+  "title": "Vectrex YM-Sound - Axel F - Beverly Hills Cop",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-bebop-1998": {
+  "title": "Vectrex YM-Sound - Bebop",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-bebop-best-1998": {
+  "title": "Vectrex YM-Sound - Bebop Best",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-bubble-bobble-0-1998": {
+  "title": "Vectrex YM-Sound - Bubble Bobble 0",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-bubble-bobble-1-1998": {
+  "title": "Vectrex YM-Sound - Bubble Bobble 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-bubble-bobble-2-1998": {
+  "title": "Vectrex YM-Sound - Bubble Bobble 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-bubble-bobble-2best-1998": {
+  "title": "Vectrex YM-Sound - Bubble Bobble 2best",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-bubble-bobble-3-1998": {
+  "title": "Vectrex YM-Sound - Bubble Bobble 3",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-bubble-bobble-diamond-room-1998": {
+  "title": "Vectrex YM-Sound - Bubble Bobble - Diamond Room",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-commando-high-score-1998": {
+  "title": "Vectrex YM-Sound - Commando - High Score",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-count05-1998": {
+  "title": "Vectrex YM-Sound - Count05",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-dr-who-theme-1998": {
+  "title": "Vectrex YM-Sound - Dr Who theme",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Music: only the title shows"
+ },
+ "vectrex-vectrex-ym-sound-fast-food-1-1998": {
+  "title": "Vectrex YM-Sound - Fast Food 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-fast-food-2-1998": {
+  "title": "Vectrex YM-Sound - Fast Food 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-ghosts-n-goblins-7-1998": {
+  "title": "Vectrex YM-Sound - Ghosts 'n' Goblins 7",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-ghosts-n-goblins-8-1998": {
+  "title": "Vectrex YM-Sound - Ghosts 'n' Goblins 8",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-ghosts-n-goblins-9-1998": {
+  "title": "Vectrex YM-Sound - Ghosts 'n' Goblins 9",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-ghosts-n-goblins-9best-1998": {
+  "title": "Vectrex YM-Sound - Ghosts 'n' Goblins 9best",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-ghouls-n-ghosts-1998": {
+  "title": "Vectrex YM-Sound - Ghouls 'n' Ghosts",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-great-giana-sisters-bonus-1998": {
+  "title": "Vectrex YM-Sound - Great Giana Sisters - Bonus",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-great-giana-sisters-ingame-1998": {
+  "title": "Vectrex YM-Sound - Great Giana Sisters - Ingame",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-great-giana-sisters-title-1998": {
+  "title": "Vectrex YM-Sound - Great Giana Sisters - Title",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-hey-music-lover-1998": {
+  "title": "Vectrex YM-Sound - Hey, Music Lover",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-horror-zombies-from-the-crypt-1998": {
+  "title": "Vectrex YM-Sound - Horror Zombies From The Crypt",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-jaws-theme-1998": {
+  "title": "Vectrex YM-Sound - Jaws theme",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-klax-sound-1998": {
+  "title": "Vectrex YM-Sound - Klax Sound",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-madonna-s-get-into-the-groove-1998": {
+  "title": "Vectrex YM-Sound - Madonna's Get Into The Groove",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-misfits-1-1998": {
+  "title": "Vectrex YM-Sound - Misfits 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "note": "Music: only the title shows"
+ },
+ "vectrex-vectrex-ym-sound-monty-on-the-run-1-1998": {
+  "title": "Vectrex YM-Sound - Monty on the Run 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-monty-on-the-run-2-1998": {
+  "title": "Vectrex YM-Sound - Monty on the Run 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-monty-on-the-run-hiscore-sound-1998": {
+  "title": "Vectrex YM-Sound - Monty on the Run - HiScore Sound",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-no-1998": {
+  "title": "Vectrex YM-Sound - NO",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:700 shot wait:200 shot joy:fire4:12 wait:200 shot joy:fire:12 wait:200 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 900
+  }
+ },
+ "vectrex-vectrex-ym-sound-pac-mania-1-1998": {
+  "title": "Vectrex YM-Sound - Pac-Mania 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-pac-mania-2-1998": {
+  "title": "Vectrex YM-Sound - Pac-Mania 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-pac-mania-4-1998": {
+  "title": "Vectrex YM-Sound - Pac-Mania 4",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-rainbow-islands-1998": {
+  "title": "Vectrex YM-Sound - Rainbow Islands",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-real-ghostbusters-1998": {
+  "title": "Vectrex YM-Sound - Real Ghostbusters",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-robin-hood-1998": {
+  "title": "Vectrex YM-Sound - Robin Hood",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-star-wars-1998": {
+  "title": "Vectrex YM-Sound - Star Wars",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-star-wars-theme-1998": {
+  "title": "Vectrex YM-Sound - Star Wars Theme",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-turrican-1-1998": {
+  "title": "Vectrex YM-Sound - Turrican 1",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-turrican-2-1998": {
+  "title": "Vectrex YM-Sound - Turrican 2",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrex-ym-sound-ym001-1998": {
+  "title": "Vectrex YM-Sound - YM001",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 720
+  }
+ },
+ "vectrex-vectrexians-1999": {
+  "title": "Vectrexians",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1470
+  }
+ },
+ "vectrex-vecvoice-2002": {
+  "title": "VecVoice",
+  "note": "Speech driver for the VecVox, which is not emulated; only the console's copyright line shows"
+ },
+ "vectrex-vecvox": {
+  "title": "VecVox",
+  "note": "Speech driver for the VecVox, which is not emulated; only the console's copyright line shows"
+ },
+ "vectrex-vecvox-driver": {
+  "title": "VecVox Driver",
+  "note": "Speech driver for the VecVox, which is not emulated; only the console's copyright line shows"
+ },
+ "vectrex-verzerk-2002": {
+  "title": "Verzerk",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1410
+  }
+ },
+ "vectrex-vexperience-battle-earth-terror-hazard-vecsports-boxing-2000": {
+  "title": "Vexperience & Battle Earth Terror Hazard & Vecsports Boxing",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1035
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1515
+  }
+ },
+ "vectrex-vimpula-2002": {
+  "title": "Vimpula",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1515
+  }
+ },
+ "vectrex-vix-2001": {
+  "title": "Vix",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 675
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2100
+  }
+ },
+ "vectrex-vix-2002": {
+  "title": "Vix",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1470
+  }
+ },
+ "vectrex-war-of-the-robots-2003": {
+  "title": "War of the Robots",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 795
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1725
+  }
+ },
+ "vectrex-war-of-the-robots-bow-to-the-queen-2003": {
+  "title": "War of the Robots - Bow to the Queen",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 795
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1515
+  }
+ },
+ "vectrex-we-wish-you-a-merry-christmas-1985": {
+  "title": "We Wish You a Merry Christmas -",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 915
+  }
+ },
+ "vectrex-web-warp-1983": {
+  "title": "Web Warp",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1905
+  }
+ },
+ "vectrex-web-wars-1983": {
+  "title": "Web Wars",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1905
+  }
+ },
+ "vectrex-wormhole-2001": {
+  "title": "Wormhole",
+  "loading": {
+   "steps": "wait:1600 joy:up:90 wait:200 shot joy:up:60 wait:200 shot joy:right+fire:40 shot joy:left+fire4:60 shot wait:120 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 705
+  },
+  "running": {
+   "steps": "wait:1600 joy:up:90 wait:200 shot joy:up:60 wait:200 shot joy:right+fire:40 shot joy:left+fire4:60 shot wait:120 shot",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 2158
+  }
+ },
+ "vectrex-zoom-rotate-2000": {
+  "title": "Zoom & Rotate",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1020
+  }
+ },
+ "vectrex-zzap-scrolling-space-game-1989": {
+  "title": "ZZAP - Scrolling Space Game",
+  "loading": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 540
+  },
+  "running": {
+   "steps": "wait:900 joy:fire:12 wait:120 joy:fire4:12 wait:200 joy:fire:12 joy:right+fire:60 wait:60 joy:up:60 joy:left+fire:60 wait:200 joy:fire:12 joy:down:60 wait:300",
+   "file": 0,
+   "model": "vectrex",
+   "frame": 1500
+  }
+ }
+}

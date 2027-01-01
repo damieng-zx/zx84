@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { unzip } from '../src/media/zip.ts';
 import type { CatalogueTitle } from '../src/library/catalogue.ts';
 import {
-  downloadLibraryFile, linksElsewhere, type LibraryDocument, type LibraryFile, type LibraryProvider, type LibrarySources,
+  downloadLibraryFile, linksElsewhere, type LibraryDocument, type LibraryFile, type LibraryProvider, type LibraryShot, type LibrarySources,
 } from '../src/library/library-source.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -52,6 +52,19 @@ export async function readZips(sources: LibrarySources, extensions: readonly str
     }
   }));
   return images;
+}
+
+/** The titles with the pictures `library-shots.ts` has a record of. */
+export function withShots<T extends { id: string }>(name: string, titles: readonly T[]): (T & { shots?: LibraryShot[] })[] {
+  const file = resolve(ROOT, 'tools', 'title-shots', `${name}.json`);
+  const record = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Record<string, Partial<Record<LibraryShot, unknown>>> : {};
+  const known = new Set(titles.map(title => title.id));
+  const strays = Object.keys(record).filter(id => !known.has(id));
+  if (strays.length) console.log(`  pictures of no title: ${strays.join(', ')}`);
+  return titles.map(title => {
+    const shots = (['loading', 'running'] as const).filter(shot => record[title.id]?.[shot]);
+    return shots.length ? { ...title, shots } : title;
+  });
 }
 
 /** The Internet Archive as a library's provider; `page` shows the files there. */

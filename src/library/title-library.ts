@@ -82,6 +82,7 @@ export function buildTitleLibrary(
     });
     if (files.length === 0) return [];
     return [{
+      id: record.id,
       title: record.title,
       ...(record.aliases?.length ? { aliases: record.aliases } : {}),
       ...(record.year ? { year: record.year } : {}),

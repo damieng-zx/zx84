@@ -1,0 +1,2767 @@
+{
+ "einstein-100-metres-sprint": {
+  "title": "100 Metres Sprint",
+  "loading": {
+   "steps": "load wait:800 key:R wait:150 shot wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "running": {
+   "steps": "load wait:800 key:R wait:150 shot wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1378
+  }
+ },
+ "einstein-a-day-at-the-races": {
+  "title": "A Day at the Races",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 525
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1200
+  }
+ },
+ "einstein-agrovator": {
+  "title": "Agrovator",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1530
+  }
+ },
+ "einstein-alice-and-the-march-hare": {
+  "title": "Alice and the March Hare",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 855
+  }
+ },
+ "einstein-alphabet-quest": {
+  "title": "Alphabet Quest",
+  "loading": {
+   "steps": "load wait:900 key:A wait:1500 key:B wait:1500 key:C wait:1500 key:space wait:1500 hold:S:40 wait:1500 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:900 key:A wait:1500 key:B wait:1500 key:C wait:1500 key:space wait:1500 hold:S:40 wait:1500 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 9703
+  }
+ },
+ "einstein-apocalypse": {
+  "title": "Apocalypse",
+  "loading": {
+   "steps": "load wait:1500 key:I wait:900 key:space wait:900 key:space wait:900 key:S wait:900 key:1 wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:1500 key:I wait:900 key:space wait:900 key:space wait:900 key:S wait:900 key:1 wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 4650
+  }
+ },
+ "einstein-apollo-11": {
+  "title": "Apollo 11",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1170
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1515
+  }
+ },
+ "einstein-assembly-language-course": {
+  "title": "Assembly Language Course",
+  "loading": {
+   "steps": "load wait:500 key:down wait:30 key:down wait:30 key:enter wait:200 key:space wait:200 key:1 wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:500 key:down wait:30 key:down wait:30 key:enter wait:200 key:space wait:200 key:1 wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 855
+  }
+ },
+ "einstein-atomic-rescue": {
+  "title": "Atomic Rescue",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 885
+  }
+ },
+ "einstein-attack-of-the-killer-tomatoes": {
+  "title": "Attack of the Killer Tomatoes",
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 660
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-backgammon": {
+  "title": "Backgammon",
+  "loading": {
+   "steps": "load wait:60 shot wait:60 shot wait:60 shot wait:500 key:space wait:200 key:enter wait:200 key:1 wait:200 key:space wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:60 shot wait:60 shot wait:500 key:space wait:200 key:enter wait:200 key:1 wait:200 key:space wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1065
+  }
+ },
+ "einstein-ballyhoo": {
+  "title": "Ballyhoo",
+  "loading": {
+   "steps": "load wait:600 key:space wait:200 type:south key:enter load wait:400 type:look key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:600 key:space wait:200 type:south key:enter load wait:400 type:look key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1920
+  }
+ },
+ "einstein-basic-tutorial": {
+  "title": "Basic Tutorial",
+  "loading": {
+   "steps": "load wait:600 key:M wait:300 key:1 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 165
+  },
+  "running": {
+   "steps": "load wait:600 key:M wait:300 key:1 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1275
+  }
+ },
+ "einstein-battleships": {
+  "title": "Battleships",
+  "loading": {
+   "steps": "load wait:500 type:40 key:enter wait:300 key:space wait:300 key:space wait:300 type:c5 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:500 type:40 key:enter wait:300 key:space wait:300 key:space wait:300 type:c5 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1935
+  }
+ },
+ "einstein-bbc-basic": {
+  "title": "BBC BASIC",
+  "loading": {
+   "steps": "load wait:1200 shot type:PRINT_355/113 key:enter wait:200 type:FOR_I=1_TO_8:PRINT_I*I:NEXT key:enter wait:600 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1424
+  },
+  "running": {
+   "steps": "load wait:1200 shot type:PRINT_355/113 key:enter wait:200 type:FOR_I=1_TO_8:PRINT_I*I:NEXT key:enter wait:600 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2812
+  }
+ },
+ "einstein-biorhythm": {
+  "title": "Biorhythm",
+  "running": {
+   "steps": "load wait:900 type:FRED key:enter wait:500 type:1975 key:enter wait:500 type:6 key:enter wait:500 type:12 key:enter wait:500 type:1960 key:enter wait:500 type:3 key:enter wait:500 type:5 key:enter wait:3000",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5925
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-boardello": {
+  "title": "Boardello",
+  "loading": {
+   "steps": "load wait:900 shot wait:600 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 165
+  },
+  "running": {
+   "steps": "load wait:900 shot wait:600 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1713
+  }
+ },
+ "einstein-bomber": {
+  "title": "Bomber (Emsoft)",
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2145
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-bomber-castro": {
+  "title": "Bomber (Mario Castro)",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 165
+  },
+  "note": "Only one screen seen"
+ },
+ "einstein-bootman": {
+  "title": "Bootman",
+  "loading": {
+   "steps": "load wait:400 key:A wait:300 hold:right:40 wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:400 key:A wait:300 hold:right:40 wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 690
+  }
+ },
+ "einstein-boxing": {
+  "title": "Boxing",
+  "loading": {
+   "steps": "load wait:2500 key:space wait:900 type:TOM key:enter wait:900 type:BOB key:enter wait:900 key:O wait:1500 key:1 wait:900 key:I wait:600 shot wait:400 shot key:space wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:2500 key:space wait:900 type:TOM key:enter wait:900 type:BOB key:enter wait:900 key:O wait:1500 key:1 wait:900 key:I wait:600 shot wait:400 shot key:space wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 8641
+  }
+ },
+ "einstein-breakout": {
+  "title": "Breakout",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 945
+  }
+ },
+ "einstein-build-up": {
+  "title": "Build Up",
+  "running": {
+   "steps": "load wait:3000 shot key:N wait:900 key:R wait:900 key:Y wait:900 shot key:1 wait:600 shot key:2 wait:600 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 7236
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-buzz-off": {
+  "title": "Buzz Off!",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 705
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2194
+  }
+ },
+ "einstein-castle-quest": {
+  "title": "Castle Quest",
+  "loading": {
+   "steps": "load wait:1500 key:space wait:30000 key:N wait:900 key:space wait:900 type:look key:enter wait:900 shot type:north key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 615
+  },
+  "running": {
+   "steps": "load wait:1500 key:space wait:30000 key:N wait:900 key:space wait:900 type:look key:enter wait:900 shot type:north key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 35621
+  }
+ },
+ "einstein-chuckie-egg": {
+  "title": "Chuckie Egg",
+  "loading": {
+   "steps": "load wait:1500 key:S wait:600 key:1 wait:600 joy:fire:30 wait:300 hold:space:20 wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 150
+  },
+  "running": {
+   "steps": "load wait:1500 key:S wait:600 key:1 wait:600 joy:fire:30 wait:300 hold:space:20 wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 3515
+  }
+ },
+ "einstein-city-defender": {
+  "title": "City Defender",
+  "loading": {
+   "steps": "load wait:1500 key:K wait:600 key:space wait:600 key:1 wait:600 hold:space:20 wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2430
+  },
+  "running": {
+   "steps": "load wait:1500 key:K wait:600 key:space wait:600 key:1 wait:600 hold:space:20 wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 3843
+  }
+ },
+ "einstein-cluedo": {
+  "title": "Cluedo",
+  "loading": {
+   "steps": "load wait:7000 shot type:TOM key:enter wait:1500 shot key:1 wait:1500 shot type:BOB key:enter wait:1500 shot key:enter wait:3000 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 7307
+  },
+  "note": "SetUpQuestionsOnly"
+ },
+ "einstein-colour-fantasia": {
+  "title": "Colour Fantasia",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1020
+  }
+ },
+ "einstein-comic-bakery": {
+  "title": "Comic Bakery",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 420
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1860
+  }
+ },
+ "einstein-commando-plain": {
+  "title": "Commando Plain",
+  "loading": {
+   "steps": "load wait:6000 key:I wait:1500 hold:C:40 wait:1500 shot key:1 wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 525
+  },
+  "running": {
+   "steps": "load wait:6000 key:I wait:1500 hold:C:40 wait:1500 shot key:1 wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 11157
+  }
+ },
+ "einstein-computer-scrabble": {
+  "title": "Computer Scrabble",
+  "loading": {
+   "steps": "load wait:250 shot wait:700 type:TOM key:enter wait:200 type:BOB key:enter wait:200 key:enter wait:200 key:space wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:250 shot wait:700 type:TOM key:enter wait:200 type:BOB key:enter wait:200 key:enter wait:200 key:space wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1920
+  }
+ },
+ "einstein-conan": {
+  "title": "Conan",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1485
+  }
+ },
+ "einstein-countdown-maths": {
+  "title": "Countdown Maths",
+  "loading": {
+   "steps": "load wait:900 shot wait:900 shot type:TOM key:enter wait:900 shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2057
+  },
+  "running": {
+   "steps": "load wait:900 shot wait:900 shot type:TOM key:enter wait:900 shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1157
+  }
+ },
+ "einstein-counter-blast": {
+  "title": "Counter Blast",
+  "loading": {
+   "steps": "load wait:6000 shot key:R wait:2000 shot key:C wait:1500 shot key:S wait:1500 shot key:1 wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 6261
+  },
+  "running": {
+   "steps": "load wait:6000 shot key:R wait:2000 shot key:C wait:1500 shot key:S wait:1500 shot key:1 wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 12217
+  }
+ },
+ "einstein-cpm-3": {
+  "title": "CP/M 3",
+  "loading": {
+   "steps": "load wait:1500 type:DIR key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1830
+  },
+  "running": {
+   "steps": "load wait:1500 type:DIR key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1875
+  }
+ },
+ "einstein-cubes": {
+  "title": "Cubes",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 405
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2025
+  }
+ },
+ "einstein-cursed-chambers": {
+  "title": "Cursed Chambers",
+  "loading": {
+   "steps": "load wait:900 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 type:1 key:enter wait:600 type:25 key:enter wait:600 type:25 key:enter wait:600 type:25 key:enter wait:5000 shot key:N wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:900 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 type:1 key:enter wait:600 type:25 key:enter wait:600 type:25 key:enter wait:600 type:25 key:enter wait:5000 shot key:N wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 10913
+  }
+ },
+ "einstein-cyfax": {
+  "title": "Cyfax",
+  "loading": {
+   "steps": "load wait:900 shot key:S wait:6000 key:G wait:1500 shot key:S key:enter wait:900 shot key:1 wait:900 shot type:THE key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1171
+  },
+  "running": {
+   "steps": "load wait:900 shot key:S wait:6000 key:G wait:1500 shot key:S key:enter wait:900 shot key:1 wait:900 shot type:THE key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 11497
+  }
+ },
+ "einstein-dan-diamond": {
+  "title": "Dan Diamond",
+  "loading": {
+   "steps": "load wait:200 key:1 wait:2000 key:space wait:500 key:enter wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 720
+  },
+  "running": {
+   "steps": "load wait:200 key:1 wait:2000 key:space wait:500 key:enter wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2535
+  }
+ },
+ "einstein-dan-diamond-2": {
+  "title": "Dan Diamond 2",
+  "loading": {
+   "steps": "load wait:200 key:2 wait:2000 key:space wait:500 key:enter wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 735
+  },
+  "running": {
+   "steps": "load wait:200 key:2 wait:2000 key:space wait:500 key:enter wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2535
+  }
+ },
+ "einstein-dan-diamond-3": {
+  "title": "Dan Diamond 3",
+  "loading": {
+   "steps": "load wait:200 key:3 wait:2000 key:space wait:500 key:enter wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 720
+  },
+  "running": {
+   "steps": "load wait:200 key:3 wait:2000 key:space wait:500 key:enter wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2565
+  }
+ },
+ "einstein-deadzone": {
+  "title": "Deadzone",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2175
+  }
+ },
+ "einstein-deflect": {
+  "title": "Deflect",
+  "loading": {
+   "steps": "load wait:300 key:space wait:100 key:1 wait:400 shot wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:100 key:1 wait:400 shot wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1029
+  }
+ },
+ "einstein-disco-dan": {
+  "title": "Disco Dan",
+  "loading": {
+   "steps": "load wait:60 shot wait:40 shot wait:40 shot wait:40 shot wait:100 key:space wait:100 key:2 wait:60 key:0 wait:200 hold:space:20 wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:40 shot wait:40 shot wait:40 shot wait:100 key:space wait:100 key:2 wait:60 key:0 wait:200 hold:space:20 wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1041
+  }
+ },
+ "einstein-disk-international-1": {
+  "title": "Einstein Disk International 1",
+  "loading": {
+   "steps": "load wait:300 key:A wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:300 key:A wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 645
+  }
+ },
+ "einstein-disk-international-2": {
+  "title": "Einstein Disk International 2",
+  "loading": {
+   "steps": "load wait:300 key:A wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:300 key:A wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 660
+  }
+ },
+ "einstein-disk-international-3": {
+  "title": "Einstein Disk International 3",
+  "loading": {
+   "steps": "load wait:300 key:1 wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:300 key:1 wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 615
+  }
+ },
+ "einstein-dragons-lair": {
+  "title": "Dragon's Lair",
+  "loading": {
+   "steps": "load wait:1200 shot key:enter wait:900 shot joy:fire:20 wait:900 shot hold:L:20 wait:100 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1495
+  },
+  "running": {
+   "steps": "load wait:1200 shot key:enter wait:900 shot joy:fire:20 wait:900 shot hold:L:20 wait:100 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 3459
+  }
+ },
+ "einstein-druid": {
+  "title": "Druid",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 930
+  }
+ },
+ "einstein-eazidraw": {
+  "title": "Eazidraw",
+  "loading": {
+   "steps": "load wait:300 key:space wait:200 hold:right:60 key:enter hold:down:60 key:enter wait:150",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 hold:right:60 key:enter hold:down:60 key:enter wait:150",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 555
+  }
+ },
+ "einstein-echo": {
+  "title": "Echo",
+  "loading": {
+   "steps": "load wait:500 key:space wait:200 type:4 key:enter wait:200 type:5 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 795
+  },
+  "running": {
+   "steps": "load wait:500 key:space wait:200 type:4 key:enter wait:200 type:5 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1290
+  }
+ },
+ "einstein-eddie-edwards-ski-jumping": {
+  "title": "Eddie Edwards Ski Jumping",
+  "loading": {
+   "steps": "load wait:600 key:M wait:200 type:TOM key:enter type:BOB key:enter type:SUE key:enter wait:300 key:J wait:100 shot key:J wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:600 key:M wait:200 type:TOM key:enter type:BOB key:enter type:SUE key:enter wait:300 key:J wait:100 shot key:J wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1672
+  }
+ },
+ "einstein-elite": {
+  "title": "Elite",
+  "loading": {
+   "steps": "load wait:900 key:N wait:400 key:space wait:600 hold:f1:30 wait:600 shot hold:space:60 wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 975
+  },
+  "running": {
+   "steps": "load wait:900 key:N wait:400 key:space wait:600 hold:f1:30 wait:600 shot hold:space:60 wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2910
+  }
+ },
+ "einstein-encounter": {
+  "title": "Encounter",
+  "loading": {
+   "steps": "load wait:900 key:space wait:1500 shot key:space wait:900 shot key:space wait:900 shot type:L key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 480
+  },
+  "running": {
+   "steps": "load wait:900 key:space wait:1500 shot key:space wait:900 shot key:space wait:900 shot type:L key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5504
+  }
+ },
+ "einstein-escape-from-merlin-8": {
+  "title": "Escape from Merlin 8",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 660
+  }
+ },
+ "einstein-fantasy-quest": {
+  "title": "Fantasy Quest",
+  "loading": {
+   "steps": "load wait:600 key:space wait:3000 key:P wait:1500 type:N key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 600
+  },
+  "running": {
+   "steps": "load wait:600 key:space wait:3000 key:P wait:1500 type:N key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 3945
+  }
+ },
+ "einstein-fathoms-deep": {
+  "title": "Fathoms Deep",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 165
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 825
+  }
+ },
+ "einstein-fire": {
+  "title": "Fire!!!",
+  "loading": {
+   "steps": "load wait:5000 shot key:I wait:900 shot key:space wait:900 key:S wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5264
+  },
+  "running": {
+   "steps": "load wait:5000 shot key:I wait:900 shot key:space wait:900 key:S wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 8006
+  }
+ },
+ "einstein-flight-simulation": {
+  "title": "Flight Simulation",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1860
+  }
+ },
+ "einstein-flummox": {
+  "title": "Flummox",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1860
+  }
+ },
+ "einstein-fruit-machine": {
+  "title": "Fruit Machine",
+  "loading": {
+   "steps": "load wait:900 key:space wait:200 type:9 key:enter wait:200 key:space wait:200 shot wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1020
+  },
+  "running": {
+   "steps": "load wait:900 key:space wait:200 type:9 key:enter wait:200 key:space wait:200 shot wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1830
+  }
+ },
+ "einstein-fu-kung-in-las-vegas": {
+  "title": "Fu-Kung in Las Vegas",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2180
+  }
+ },
+ "einstein-function-machine": {
+  "title": "Function Machine",
+  "loading": {
+   "steps": "load wait:600 key:3 wait:900 key:enter wait:600 key:enter wait:600 key:enter wait:600 type:1 wait:300 key:enter wait:900 type:1 key:enter wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1065
+  },
+  "running": {
+   "steps": "load wait:600 key:3 wait:900 key:enter wait:600 key:enter wait:600 key:enter wait:600 type:1 wait:300 key:enter wait:900 type:1 key:enter wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5055
+  }
+ },
+ "einstein-galaxoids": {
+  "title": "Galaxoids",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1365
+  }
+ },
+ "einstein-get-lost": {
+  "title": "Get Lost",
+  "loading": {
+   "steps": "load wait:5000 shot key:I wait:2000 key:C wait:1500 key:S wait:2500 key:C wait:2500 shot key:1 wait:600 shot key:C wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5269
+  },
+  "running": {
+   "steps": "load wait:5000 shot key:I wait:2000 key:C wait:1500 key:S wait:2500 key:C wait:2500 shot key:1 wait:600 shot key:C wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 13825
+  }
+ },
+ "einstein-giant-maths": {
+  "title": "Giant Maths",
+  "loading": {
+   "steps": "load wait:500 type:TOM key:enter wait:200 key:N wait:200 key:1 wait:200 key:1 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "running": {
+   "steps": "load wait:500 type:TOM key:enter wait:200 key:N wait:200 key:1 wait:200 key:1 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1485
+  }
+ },
+ "einstein-gold-miner": {
+  "title": "Gold Miner",
+  "loading": {
+   "steps": "load wait:1500 key:S wait:2500 key:C wait:1500 key:S wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:1500 key:S wait:2500 key:C wait:1500 key:S wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 6240
+  }
+ },
+ "einstein-griddo": {
+  "title": "Griddo",
+  "loading": {
+   "steps": "load wait:600 key:2 wait:900 key:enter wait:400 key:enter wait:400 key:enter wait:400 key:enter wait:400 key:enter wait:400 key:enter wait:600 type:TOM key:enter wait:900 key:1 wait:900 key:1 wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 930
+  },
+  "running": {
+   "steps": "load wait:600 key:2 wait:900 key:enter wait:400 key:enter wait:400 key:enter wait:400 key:enter wait:400 key:enter wait:400 key:enter wait:600 type:TOM key:enter wait:900 key:1 wait:900 key:1 wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 6405
+  }
+ },
+ "einstein-gronks": {
+  "title": "Gronks",
+  "loading": {
+   "steps": "load wait:300 key:space wait:200 key:B wait:400 key:space wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:B wait:400 key:space wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 915
+  }
+ },
+ "einstein-gruff": {
+  "title": "Gruff",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1140
+  }
+ },
+ "einstein-hangman": {
+  "title": "Hangman",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1050
+  }
+ },
+ "einstein-hangman-system-5": {
+  "title": "Hangman (Crystal Research)",
+  "loading": {
+   "steps": "load wait:500 type:TOM key:enter wait:200 type:Y key:enter wait:300 type:E key:enter wait:200 type:A key:enter wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1050
+  },
+  "running": {
+   "steps": "load wait:500 type:TOM key:enter wait:200 type:Y key:enter wait:300 type:E key:enter wait:200 type:A key:enter wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1605
+  }
+ },
+ "einstein-headache": {
+  "title": "Headache",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "note": "Only one screen seen"
+ },
+ "einstein-heli-maths": {
+  "title": "Heli Maths",
+  "loading": {
+   "steps": "load wait:400 key:1 wait:500 key:enter wait:300 key:1 wait:300 key:1 wait:300 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 720
+  },
+  "running": {
+   "steps": "load wait:400 key:1 wait:500 key:enter wait:300 key:1 wait:300 key:1 wait:300 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1995
+  }
+ },
+ "einstein-highway-encounter": {
+  "title": "Highway Encounter",
+  "loading": {
+   "steps": "load wait:900 key:5 wait:400 hold:space:30 wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:900 key:5 wait:400 hold:space:30 wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1230
+  }
+ },
+ "einstein-hitchhikers-guide-to-the-galaxy": {
+  "title": "The Hitchhiker's Guide to the Galaxy",
+  "loading": {
+   "steps": "load wait:900 load type:turn_on_light key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:900 load type:turn_on_light key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1785
+  }
+ },
+ "einstein-house-of-usher": {
+  "title": "House of Usher",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1515
+  }
+ },
+ "einstein-hunchback": {
+  "title": "Hunchback",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1065
+  }
+ },
+ "einstein-hunchy": {
+  "title": "Hunchy",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1425
+  }
+ },
+ "einstein-hungarian-rings": {
+  "title": "Hungarian Rings",
+  "running": {
+   "steps": "load wait:1200 key:space wait:400 key:1 wait:400 hold:Z:20 wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2520
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-hustler": {
+  "title": "Hustler",
+  "loading": {
+   "steps": "load wait:900 type:1 wait:400 joy:fire:30 wait:600 joy:down+fire:30 wait:600 hold:1:5 wait:1000 shot wait:12 shot wait:12 shot wait:12 shot wait:12 shot wait:12 shot wait:12 shot wait:12 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 3860
+  },
+  "note": "CouldNotStartAGameFromMenu"
+ },
+ "einstein-ice-em": {
+  "title": "Ice'em",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 975
+  }
+ },
+ "einstein-identkit": {
+  "title": "Identkit",
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2055
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-island-of-artuan": {
+  "title": "The Island of Artuan",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1680
+  }
+ },
+ "einstein-jet-set-willy": {
+  "title": "Jet Set Willy",
+  "loading": {
+   "steps": "load wait:900 key:enter wait:900 key:1 wait:150 key:2 wait:150 key:3 wait:150 key:4 wait:150 key:enter wait:1500 key:N wait:1500 shot hold:space:60 wait:300 shot hold:P:60 wait:50 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 4245
+  },
+  "running": {
+   "steps": "load wait:900 key:enter wait:900 key:1 wait:150 key:2 wait:150 key:3 wait:150 key:4 wait:150 key:enter wait:1500 key:N wait:1500 shot hold:space:60 wait:300 shot hold:P:60 wait:50 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 6225
+  }
+ },
+ "einstein-kentucky-derby": {
+  "title": "Kentucky Derby",
+  "loading": {
+   "steps": "load wait:500 type:1 wait:100 key:enter wait:200 type:TOM key:enter wait:200 key:S wait:300 type:1 key:enter wait:100 type:10 key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "running": {
+   "steps": "load wait:500 type:1 wait:100 key:enter wait:200 type:TOM key:enter wait:200 key:S wait:300 type:1 key:enter wait:100 type:10 key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1710
+  }
+ },
+ "einstein-killer-grass": {
+  "title": "Killer Grass",
+  "running": {
+   "steps": "load wait:1500 type:1 key:enter wait:900 key:C wait:600 hold:X:20 shot hold:A:20 wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 3554
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-kings-valley": {
+  "title": "King's Valley",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 420
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1110
+  }
+ },
+ "einstein-konami-disc-arcade": {
+  "title": "Konami Disc Arcade",
+  "loading": {
+   "steps": "load wait:900 key:N wait:600 key:1 wait:2000 key:space wait:600 key:space wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1095
+  },
+  "note": "MenuDiskOnly"
+ },
+ "einstein-kuma-disc-utility": {
+  "title": "Kuma Disc Utility",
+  "running": {
+   "steps": "load wait:1500 key:enter wait:600 key:1 wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1845
+  },
+  "note": "NoSeparateTitleScreen"
+ },
+ "einstein-lazy-jones": {
+  "title": "Lazy Jones",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1245
+  }
+ },
+ "einstein-le-mans": {
+  "title": "Le Mans",
+  "loading": {
+   "steps": "load wait:600 key:K wait:300 key:space wait:200 key:1 wait:200 key:space wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 690
+  },
+  "running": {
+   "steps": "load wait:600 key:K wait:300 key:space wait:200 key:1 wait:200 key:space wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1605
+  }
+ },
+ "einstein-les-flics": {
+  "title": "Les Flics",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1680
+  }
+ },
+ "einstein-lottery": {
+  "title": "Lottery",
+  "loading": {
+   "steps": "load wait:900 type:2 key:enter wait:200 type:5 key:enter wait:200 type:11 key:enter wait:200 type:19 key:enter wait:200 type:23 key:enter wait:200 type:31 key:enter wait:200 type:40 key:enter wait:200 type:5 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1215
+  },
+  "note": "OnlyNumberPrompts"
+ },
+ "einstein-manic-miner": {
+  "title": "Manic Miner",
+  "loading": {
+   "steps": "load wait:900 key:enter wait:900 key:1 wait:150 key:2 wait:150 key:3 wait:150 key:4 wait:150 key:enter wait:1500 key:N wait:1500 shot hold:space:60 wait:300 shot hold:P:60 wait:50 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5310
+  },
+  "running": {
+   "steps": "load wait:900 key:enter wait:900 key:1 wait:150 key:2 wait:150 key:3 wait:150 key:4 wait:150 key:enter wait:1500 key:N wait:1500 shot hold:space:60 wait:300 shot hold:P:60 wait:50 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 6109
+  }
+ },
+ "einstein-manik-panik": {
+  "title": "Manik Panik",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 615
+  }
+ },
+ "einstein-master-disk": {
+  "title": "Einstein Master Disk",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 585
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1515
+  }
+ },
+ "einstein-mastermind": {
+  "title": "Mastermind",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 825
+  }
+ },
+ "einstein-mastermind-bell": {
+  "title": "Mastermind (Bell Software)",
+  "loading": {
+   "steps": "load wait:900 key:K wait:900 key:S wait:900 key:4 wait:900 shot key:enter wait:900 shot key:M wait:100 key:space wait:200 key:P wait:100 key:space wait:300 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 195
+  },
+  "note": "SetUpQuestionsOnly"
+ },
+ "einstein-mathe-magic": {
+  "title": "Mathe-Magic",
+  "loading": {
+   "steps": "load wait:900 shot key:6 wait:900 shot key:space wait:900 shot type:5 key:enter wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1234
+  },
+  "running": {
+   "steps": "load wait:900 shot key:6 wait:900 shot key:space wait:900 shot type:5 key:enter wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 3990
+  }
+ },
+ "einstein-maths-quest": {
+  "title": "Maths Quest",
+  "loading": {
+   "steps": "load wait:3000 key:S wait:1500 key:space wait:900 key:space wait:900 key:1 wait:1500 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:3000 key:S wait:1500 key:space wait:900 key:space wait:900 key:1 wait:1500 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 9051
+  }
+ },
+ "einstein-maths-tank": {
+  "title": "Maths Tank",
+  "loading": {
+   "steps": "load wait:1500 shot type:TOM key:enter wait:5000 key:C wait:1500 key:S wait:900 key:1 wait:900 key:1 wait:1500 shot wait:600 shot hold:space:20 wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1769
+  },
+  "running": {
+   "steps": "load wait:1500 shot type:TOM key:enter wait:5000 key:C wait:1500 key:S wait:900 key:1 wait:900 key:1 wait:1500 shot wait:600 shot hold:space:20 wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 12281
+  }
+ },
+ "einstein-maths-tester": {
+  "title": "Maths Tester",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1185
+  }
+ },
+ "einstein-maxima": {
+  "title": "Maxima",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2010
+  }
+ },
+ "einstein-mayhem": {
+  "title": "Mayhem",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1275
+  }
+ },
+ "einstein-micro-plox": {
+  "title": "Einstein Micro Plox",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 255
+  },
+  "note": "PlottingNeedsAStatementsFile"
+ },
+ "einstein-mighty-writer": {
+  "title": "Mighty Writer",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1860
+  }
+ },
+ "einstein-miner-dick": {
+  "title": "Miner Dick",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1365
+  }
+ },
+ "einstein-monopoly": {
+  "title": "Monopoly",
+  "loading": {
+   "steps": "load wait:4000 key:space wait:900 key:1 wait:900 shot type:N key:enter wait:900 shot type:TOM key:enter wait:900 shot key:2 wait:900 type:Y key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 675
+  },
+  "note": "SetUpQuestionsOnly"
+ },
+ "einstein-morse-code-trainer": {
+  "title": "Morse Code Trainer",
+  "loading": {
+   "steps": "load wait:400 type:1 key:enter wait:200 type:SOS_EINSTEIN key:enter wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:400 type:1 key:enter wait:200 type:SOS_EINSTEIN key:enter wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1218
+  }
+ },
+ "einstein-morse-trainer": {
+  "title": "Morse Trainer",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1050
+  }
+ },
+ "einstein-mouse-art": {
+  "title": "Mouse Art",
+  "loading": {
+   "steps": "load wait:400 key:space wait:100 joy:fire:6 joy:right:30 joy:down:30 joy:fire:6 wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 150
+  },
+  "note": "OnlyOneScreen"
+ },
+ "einstein-mr-fixit": {
+  "title": "Mr Fixit",
+  "loading": {
+   "steps": "load wait:3000 key:S wait:900 key:1 wait:900 key:space wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:3000 key:S wait:900 key:1 wait:900 key:space wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5085
+  }
+ },
+ "einstein-music-composer": {
+  "title": "Music Composer",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 825
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1545
+  }
+ },
+ "einstein-music-workshop": {
+  "title": "Music Workshop",
+  "loading": {
+   "steps": "load wait:500 key:K wait:300 key:space wait:300 key:1 wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:500 key:K wait:300 key:space wait:300 key:1 wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 960
+  }
+ },
+ "einstein-nightmare-park": {
+  "title": "Nightmare Park",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 330
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1530
+  }
+ },
+ "einstein-norseman": {
+  "title": "Norseman",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 630
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1380
+  }
+ },
+ "einstein-nubble-trubble": {
+  "title": "Nubble Trubble",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1815
+  }
+ },
+ "einstein-number-puzzle": {
+  "title": "Number Puzzle",
+  "loading": {
+   "steps": "load wait:8000 key:N wait:900 type:4 key:enter wait:2000 shot key:space wait:1500 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 330
+  },
+  "running": {
+   "steps": "load wait:8000 key:N wait:900 type:4 key:enter wait:2000 shot key:space wait:1500 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 12730
+  }
+ },
+ "einstein-nvaders": {
+  "title": "Nvaders",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1500
+  }
+ },
+ "einstein-oh-mummy": {
+  "title": "Oh Mummy",
+  "loading": {
+   "steps": "load wait:2500 key:space wait:1500 shot type:P wait:900 shot hold:space:20 wait:300 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:2500 key:space wait:1500 shot type:P wait:900 shot hold:space:20 wait:300 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5473
+  }
+ },
+ "einstein-othello": {
+  "title": "Othello",
+  "loading": {
+   "steps": "load wait:900 key:N wait:600 type:1 key:enter wait:600 type:B key:enter wait:600 type:Y wait:200 key:enter wait:2000 shot type:D3 key:enter wait:1500 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1185
+  },
+  "running": {
+   "steps": "load wait:900 key:N wait:600 type:1 key:enter wait:600 type:B key:enter wait:600 type:Y wait:200 key:enter wait:2000 shot type:D3 key:enter wait:1500 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 6804
+  }
+ },
+ "einstein-pacy": {
+  "title": "Pacy",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1770
+  }
+ },
+ "einstein-pairs": {
+  "title": "Pairs",
+  "loading": {
+   "steps": "load wait:500 key:space wait:200 type:TOM key:enter wait:200 type:A1 key:enter wait:100 type:B2 key:enter wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:500 key:space wait:200 type:TOM key:enter wait:200 type:A1 key:enter wait:100 type:B2 key:enter wait:100",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1395
+  }
+ },
+ "einstein-pakman-millipede": {
+  "title": "Pakman/Millipede",
+  "loading": {
+   "steps": "load wait:500 key:S wait:200 key:space wait:150 shot wait:150 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:500 key:S wait:200 key:space wait:150 shot wait:150 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1089
+  }
+ },
+ "einstein-panzer-attack": {
+  "title": "Panzer Attack",
+  "loading": {
+   "steps": "load wait:1500 type:N key:enter wait:900 type:N key:enter wait:900 key:enter wait:1500 type:N key:enter wait:1500 shot key:space wait:900 shot key:enter wait:1500 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:1500 type:N key:enter wait:900 type:N key:enter wait:900 key:enter wait:1500 type:N key:enter wait:1500 shot key:space wait:900 shot key:enter wait:1500 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 9239
+  }
+ },
+ "einstein-para-shoot": {
+  "title": "Para-Shoot",
+  "loading": {
+   "steps": "load wait:6000 shot key:I wait:900 shot key:space wait:900 key:S wait:900 shot key:1 wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 6264
+  },
+  "running": {
+   "steps": "load wait:6000 shot key:I wait:900 shot key:space wait:900 key:S wait:900 shot key:1 wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 9920
+  }
+ },
+ "einstein-phaid": {
+  "title": "Phaid",
+  "loading": {
+   "steps": "load wait:600 shot hold:space:400 wait:300 shot hold:Q:60 hold:space:30 wait:50 shot wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 150
+  },
+  "running": {
+   "steps": "load wait:600 shot hold:space:400 wait:300 shot hold:Q:60 hold:space:30 wait:50 shot wait:200 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1669
+  }
+ },
+ "einstein-phroggy": {
+  "title": "Phroggy",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1335
+  }
+ },
+ "einstein-picture-puzzle": {
+  "title": "Picture Puzzle",
+  "loading": {
+   "steps": "load wait:2500 key:N wait:900 key:1 wait:900 key:space wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 360
+  },
+  "running": {
+   "steps": "load wait:2500 key:N wait:900 key:1 wait:900 key:space wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5325
+  }
+ },
+ "einstein-pintable": {
+  "title": "Pintable",
+  "running": {
+   "steps": "load wait:300 key:space wait:100 hold:space:30 wait:100 shot hold:Z:20 wait:100 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 804
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-pontoon": {
+  "title": "Pontoon",
+  "loading": {
+   "steps": "load wait:900 type:TOM_______________ wait:600 key:enter wait:600 type:10 key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 225
+  },
+  "note": "PlayerTableOnly"
+ },
+ "einstein-punchy": {
+  "title": "Punchy",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1230
+  }
+ },
+ "einstein-qogo-2": {
+  "title": "Qogo 2",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 615
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2070
+  }
+ },
+ "einstein-quadrax": {
+  "title": "Quadrax",
+  "loading": {
+   "steps": "load wait:900 key:N wait:600 type:1 key:enter wait:600 type:TOM key:enter wait:900 key:4 wait:900 key:N wait:1500 shot type:4 key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:900 key:N wait:600 type:1 key:enter wait:600 type:TOM key:enter wait:900 key:4 wait:900 key:N wait:1500 shot type:4 key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 6723
+  }
+ },
+ "einstein-quantum": {
+  "title": "Quantum",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 945
+  }
+ },
+ "einstein-reversi": {
+  "title": "Reversi",
+  "loading": {
+   "steps": "load wait:2500 key:N wait:900 key:Y wait:900 key:B wait:1500 key:1 wait:1500 shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:2500 key:N wait:900 key:Y wait:900 key:B wait:1500 key:1 wait:1500 shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 7684
+  }
+ },
+ "einstein-river-bandits": {
+  "title": "River Bandits",
+  "loading": {
+   "steps": "load wait:500 key:4 wait:600 key:space wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 420
+  },
+  "running": {
+   "steps": "load wait:500 key:4 wait:600 key:space wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1275
+  }
+ },
+ "einstein-rocket-maths": {
+  "title": "Rocket Maths",
+  "loading": {
+   "steps": "load wait:900 shot wait:300 type:TOM key:enter wait:5000 key:C wait:1500 key:S wait:900 key:1 wait:900 key:1 wait:1500 shot wait:600 shot hold:space:20 wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1164
+  },
+  "running": {
+   "steps": "load wait:900 shot wait:300 type:TOM key:enter wait:5000 key:C wait:1500 key:S wait:900 key:1 wait:900 key:1 wait:1500 shot wait:600 shot hold:space:20 wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 11376
+  }
+ },
+ "einstein-roverball": {
+  "title": "Roverball",
+  "loading": {
+   "steps": "load wait:500 key:4 wait:400 key:space wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 645
+  },
+  "running": {
+   "steps": "load wait:500 key:4 wait:400 key:space wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1500
+  }
+ },
+ "einstein-rubik": {
+  "title": "Rubik",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1005
+  }
+ },
+ "einstein-scoop": {
+  "title": "Scoop",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 255
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1500
+  }
+ },
+ "einstein-screen-plus": {
+  "title": "Screen Plus",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 135
+  },
+  "note": "Only one screen seen"
+ },
+ "einstein-shark-hunter": {
+  "title": "Shark Hunter",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 495
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2190
+  }
+ },
+ "einstein-snake-pit": {
+  "title": "Snake Pit",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1035
+  }
+ },
+ "einstein-snakes": {
+  "title": "Snakes",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 360
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1875
+  }
+ },
+ "einstein-southern-belle": {
+  "title": "Southern Belle",
+  "running": {
+   "steps": "load wait:300 key:enter wait:150 shot wait:150 shot key:enter wait:500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1435
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-space-trap": {
+  "title": "Space Trap",
+  "loading": {
+   "steps": "load wait:200 key:space wait:100 key:K wait:200 key:space wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 435
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:100 key:K wait:200 key:space wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 705
+  }
+ },
+ "einstein-special-operations": {
+  "title": "Special Operations",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1200
+  }
+ },
+ "einstein-spellbreaker": {
+  "title": "Spellbreaker",
+  "loading": {
+   "steps": "load wait:900 load type:examine_me key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 330
+  },
+  "running": {
+   "steps": "load wait:900 load type:examine_me key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1875
+  }
+ },
+ "einstein-spreadsheet": {
+  "title": "Spreadsheet",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 735
+  }
+ },
+ "einstein-star-trek": {
+  "title": "Star Trek",
+  "running": {
+   "steps": "load wait:1500 key:N wait:4000 shot key:space wait:1500 shot key:1 wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 8285
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-starbase": {
+  "title": "Starbase",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 240
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 735
+  }
+ },
+ "einstein-starcross": {
+  "title": "Starcross",
+  "loading": {
+   "steps": "load wait:900 load type:look key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:900 load type:look key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1350
+  }
+ },
+ "einstein-starquake": {
+  "title": "Starquake",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2202
+  }
+ },
+ "einstein-stepper": {
+  "title": "Stepper",
+  "running": {
+   "steps": "load wait:900 type:D0000 wait:300 key:enter wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-stock-tycoon": {
+  "title": "Stock Tycoon",
+  "loading": {
+   "steps": "load wait:1200 key:space wait:600 type:TOM key:enter wait:900 key:1 wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:1200 key:space wait:600 type:TOM key:enter wait:900 key:1 wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 270
+  }
+ },
+ "einstein-superchess": {
+  "title": "SuperChess",
+  "loading": {
+   "steps": "load wait:400 type:P key:enter type:W key:enter type:1 key:enter wait:200 type:E2E4 key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 150
+  },
+  "running": {
+   "steps": "load wait:400 type:P key:enter type:W key:enter type:1 key:enter wait:200 type:E2E4 key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 975
+  }
+ },
+ "einstein-superforth": {
+  "title": "SuperFORTH",
+  "loading": {
+   "steps": "load wait:400 type:VLIST key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:400 type:VLIST key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1005
+  }
+ },
+ "einstein-suspended": {
+  "title": "Suspended",
+  "loading": {
+   "steps": "load wait:900 load type:iris,_look key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1650
+  },
+  "running": {
+   "steps": "load wait:900 load type:iris,_look key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2100
+  }
+ },
+ "einstein-sword-feud": {
+  "title": "Sword Feud",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1455
+  }
+ },
+ "einstein-system-5-plus": {
+  "title": "System 5 Plus",
+  "loading": {
+   "steps": "load wait:400 type:DIR key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:400 type:DIR key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 750
+  }
+ },
+ "einstein-system-80": {
+  "title": "System 80",
+  "loading": {
+   "steps": "load wait:400 type:DIR key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 165
+  },
+  "running": {
+   "steps": "load wait:400 type:DIR key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 720
+  }
+ },
+ "einstein-tasprint": {
+  "title": "Tasprint Einstein",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1395
+  }
+ },
+ "einstein-tasword": {
+  "title": "Tasword Einstein",
+  "running": {
+   "steps": "load wait:1800 hold:space:20 wait:600 type:Hello_from_the_Einstein. wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 270
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-the-cracker": {
+  "title": "The Cracker",
+  "loading": {
+   "steps": "load wait:900 type:100 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 390
+  },
+  "running": {
+   "steps": "load wait:900 type:100 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1305
+  }
+ },
+ "einstein-the-disc": {
+  "title": "The Disc",
+  "loading": {
+   "steps": "load wait:400 type:DIR key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 135
+  },
+  "running": {
+   "steps": "load wait:400 type:DIR key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 735
+  }
+ },
+ "einstein-the-way-of-the-exploding-foot": {
+  "title": "The Way of the Exploding Foot",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 210
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2040
+  }
+ },
+ "einstein-the-wreck": {
+  "title": "The Wreck",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 810
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 885
+  }
+ },
+ "einstein-time-bandits": {
+  "title": "Time Bandits",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 195
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1725
+  }
+ },
+ "einstein-time-pilot": {
+  "title": "Time Pilot",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 285
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1710
+  }
+ },
+ "einstein-time-trap": {
+  "title": "Time Trap",
+  "loading": {
+   "steps": "load wait:200 key:space wait:100 key:K wait:200 key:space wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 225
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:100 key:K wait:200 key:space wait:150 shot wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 999
+  }
+ },
+ "einstein-toado": {
+  "title": "Toado",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2113
+  }
+ },
+ "einstein-tombs-of-karnak": {
+  "title": "Tombs of Karnak",
+  "loading": {
+   "steps": "load wait:1200 shot key:S wait:6000 key:C wait:1500 key:C wait:1500 key:S wait:1500 key:N wait:900 shot key:N wait:900 shot key:1 key:enter wait:1500 shot key:N wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1501
+  },
+  "running": {
+   "steps": "load wait:1200 shot key:S wait:6000 key:C wait:1500 key:C wait:1500 key:S wait:1500 key:N wait:900 shot key:N wait:900 shot key:1 key:enter wait:1500 shot key:N wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 17241
+  }
+ },
+ "einstein-tournament-snooker": {
+  "title": "Tournament Snooker",
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 240
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-traditional-16-plus-maths": {
+  "title": "Traditional 16+ Maths",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 735
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1245
+  }
+ },
+ "einstein-traxman": {
+  "title": "Traxman",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 90
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 975
+  }
+ },
+ "einstein-turbo-chess": {
+  "title": "Turbo Chess",
+  "loading": {
+   "steps": "load wait:900 type:P key:enter wait:200 type:W key:enter wait:200 type:1 key:enter wait:400 type:E2E4 key:enter wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 120
+  },
+  "running": {
+   "steps": "load wait:900 type:P key:enter wait:200 type:W key:enter wait:200 type:1 key:enter wait:400 type:E2E4 key:enter wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1380
+  }
+ },
+ "einstein-tycoon-pelmanism": {
+  "title": "Tycoon/Pelmanism",
+  "loading": {
+   "steps": "load wait:900 key:N wait:600 type:2 key:enter wait:600 type:TOM key:enter wait:600 type:BOB key:enter wait:600 type:3000 key:enter wait:600 type:3000 key:enter wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 300
+  },
+  "note": "SetUpQuestionsOnly"
+ },
+ "einstein-wishbringer": {
+  "title": "Wishbringer",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 750
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1035
+  }
+ },
+ "einstein-word-games": {
+  "title": "Word Games",
+  "loading": {
+   "steps": "load wait:600 key:1 wait:900 key:enter wait:900 key:enter wait:900 key:enter wait:900 type:1 key:enter wait:900 key:1 wait:1500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 165
+  },
+  "running": {
+   "steps": "load wait:600 key:1 wait:900 key:enter wait:900 key:enter wait:900 key:enter wait:900 type:1 key:enter wait:900 key:1 wait:1500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 5820
+  }
+ },
+ "einstein-word-pro": {
+  "title": "Word Pro",
+  "loading": {
+   "steps": "load wait:300 type:Hello_from_the_Einstein key:enter wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 105
+  },
+  "running": {
+   "steps": "load wait:300 type:Hello_from_the_Einstein key:enter wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 885
+  }
+ },
+ "einstein-word-puzzle": {
+  "title": "Word Puzzle",
+  "loading": {
+   "steps": "load wait:1200 key:space wait:600 key:space wait:600 key:1 wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:1200 key:space wait:600 key:space wait:600 key:1 wait:900",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2910
+  }
+ },
+ "einstein-wp40": {
+  "title": "WP40",
+  "loading": {
+   "steps": "load wait:400 type:LETTER key:enter wait:300 type:Dear_Sir, key:enter wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 165
+  },
+  "running": {
+   "steps": "load wait:400 type:LETTER key:enter wait:300 type:Dear_Sir, key:enter wait:200",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 795
+  }
+ },
+ "einstein-xanagrams": {
+  "title": "Xanagrams",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 165
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 600
+  }
+ },
+ "einstein-xsm": {
+  "title": "Xtal Z80 Assembler",
+  "loading": {
+   "steps": "load wait:900 type:XSM key:enter wait:600",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1155
+  },
+  "note": "BannerOnly"
+ },
+ "einstein-yie-ar-kung-fu": {
+  "title": "Yie Ar Kung-Fu",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 405
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1245
+  }
+ },
+ "einstein-zbasic": {
+  "title": "ZBasic",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 180
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1155
+  }
+ },
+ "einstein-zen": {
+  "title": "Zen",
+  "running": {
+   "steps": "load wait:1200 key:H wait:300 key:enter wait:300",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1770
+  },
+  "note": "NoTitleScreen"
+ },
+ "einstein-zork-ii-the-wizard-of-frobozz": {
+  "title": "Zork II: The Wizard of Frobozz",
+  "loading": {
+   "steps": "load wait:900 load type:take_lamp key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:900 load type:take_lamp key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1635
+  }
+ },
+ "einstein-zork-iii-the-dungeon-master": {
+  "title": "Zork III: The Dungeon Master",
+  "loading": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 315
+  },
+  "running": {
+   "steps": "load wait:400 key:space wait:150 key:enter wait:150 key:1 wait:150 key:S wait:150 key:N wait:150 key:space joy:right+fire:60 wait:100 joy:up:40 joy:left+fire:60 wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 870
+  }
+ },
+ "einstein-zork-the-great-underground-empire": {
+  "title": "Zork: The Great Underground Empire",
+  "loading": {
+   "steps": "load wait:900 load type:open_mailbox key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 270
+  },
+  "running": {
+   "steps": "load wait:900 load type:open_mailbox key:enter load wait:400",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 1650
+  }
+ },
+ "einstein-zrim": {
+  "title": "Zrim",
+  "loading": {
+   "steps": "load wait:900 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 type:5 key:enter wait:1500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 300
+  },
+  "running": {
+   "steps": "load wait:900 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 key:space wait:300 type:5 key:enter wait:1500",
+   "file": 0,
+   "model": "einstein-tc01",
+   "frame": 2310
+  }
+ }
+}
