@@ -173,7 +173,7 @@ ULAplus palette is on, the `.scr` carries its 64 palette bytes too (6976, 12352 
 | Feature | Status | Notes |
 | --- | --- | --- |
 | T-state contention | ✅ | Per-model patterns and contended regions (see Built-in hardware) |
-| Rainbow / multicolour rendering | ✅ | Three render modes: per-instruction mid-line, per-scanline, or once per frame (fastest). Border colours change on 8-pixel cells; on the 48K and 128K/+2 each cell takes the colour set 1T before it is shown |
+| Rainbow / multicolour rendering | ✅ | High accuracy draws up to the beam before a picture change or sensor read and at a debugger stop. Mid draws whole scanlines and low draws once per frame. Border colours change on 8-pixel cells. On the 48K and 128K/+2 each cell takes the colour set 1T before it is shown |
 | Border size | ✅ | None / small (24px) / normal (48px) |
 | Fast ROM loading | ✅ | Traps LD-BYTES when the 48K BASIC ROM is paged in; falls back to real-speed loading for anything that doesn't match. Leaves the registers as the ROM does, a bad checksum is a loading error, and a loader that takes part of a block can read on from there |
 | Turbo loading | ✅ | Runs the CPU flat out while a custom loader polls EAR |

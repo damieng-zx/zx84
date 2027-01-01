@@ -234,6 +234,50 @@ function runSpectrumToFrame(s: Spectrum, frames: number): void {
   for (let guard = 0; s.frameNumber < frames && guard < 1000; guard++) s.runUntil(1);
 }
 
+describe('Spectrum high-accuracy beam', () => {
+  it('shows only the part reached when stopping between screen writes', () => {
+    const s = new Spectrum('zx48k', null);
+    try {
+      s.loadROM(new Uint8Array(16384)); // NOPs, no changes to the picture
+      s.scanlineAccuracy = 'high';
+      const { ula, memory } = s;
+      memory.screenBank.fill(0);
+      memory.screenBank.fill(0x08, 6144, 6912); // blue paper in the previous picture
+      ula.renderFrame(memory.screenBank, 0x4000);
+      memory.screenBank.fill(0x10, 6144, 6912); // red paper in the new frame
+      // 48K display starts at 14336T. At 2 pixels/T, stop halfway along line 0.
+      s.beamTarget = { frame: 0, t: 14336 + 64 };
+      s.runUntil(1);
+      expect(s.stopReason?.kind).toBe('beam');
+      const line = ula.borderTop * ula.screenWidth + ula.borderLeft;
+      const pixels = new Uint32Array(s.pixels.buffer);
+      expect([pixels[line + 32], pixels[line + 224]]).toEqual([ula.palette[2], ula.palette[1]]);
+      s.runUntil(1);
+      expect(pixels[line + 224]).toBe(ula.palette[2]);
+    } finally { s.destroy(); }
+  });
+
+  it('keeps a fetched attribute when the CPU changes it for the next line', () => {
+    const s = new Spectrum('zx48k', null);
+    try {
+      // 3620 NOPs take 14480T, after the 48K ULA fetched line 0 and before
+      // line 1 starts at 14560T. LD ($5800),A switches paper from blue to red.
+      const rom = new Uint8Array(16384);
+      rom.set([0x32, 0x00, 0x58, 0x76], 3620);
+      s.loadROM(rom);
+      s.scanlineAccuracy = 'high';
+      s.memory.screenBank.fill(0);
+      s.memory.writeByte(0x5800, 0x08);
+      s.cpu.a = 0x10;
+      s.runUntil(1);
+      const { ula } = s;
+      const first = ula.borderTop * ula.screenWidth + ula.borderLeft;
+      const pixels = new Uint32Array(s.pixels.buffer);
+      expect([pixels[first], pixels[first + ula.screenWidth]]).toEqual([ula.palette[1], ula.palette[2]]);
+    } finally { s.destroy(); }
+  });
+});
+
 describe.each(['high', 'mid', 'low'] as const)('Spectrum resumable frame loop (%s accuracy)', (accuracy) => {
   it('supports run-to-beam', () => {
     const s = bootSpectrum(accuracy);
