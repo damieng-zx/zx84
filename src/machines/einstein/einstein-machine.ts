@@ -57,7 +57,7 @@ import { EinsteinKeyboard } from '@/machines/einstein/einstein-keyboard.ts';
 import { installEinsteinMemoryHooks, wireEinsteinPortIO } from '@/machines/einstein/einstein-io.ts';
 import { EinsteinSpeechUnit, einsteinSpeechRom } from '@/machines/einstein/speech-unit.ts';
 import { createEinsteinConfig, type EinsteinConfig } from '@/machines/einstein/config.ts';
-import { StartTyping } from '@/machines/einstein/start-typing.ts';
+import { StartTyping } from '@/machines/shared/start-typing.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import { readDskImage, writeDskImage } from '@/media/floppy/disk-state.ts';
@@ -116,6 +116,8 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       else this.keyboard.pressChar(char.toLowerCase(), down);
     },
     screen: () => this.ocrScreenForMcp(),
+    // Drive 0's, last on the screen, with or without the cursor after it.
+    prompt: /(?:^|\n)\s*0:[^\w\n]*\s*$/,
   });
 
   /** After a reset, which boots the disk in drive 0: type what starts it. */

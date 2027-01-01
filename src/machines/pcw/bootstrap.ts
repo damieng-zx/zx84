@@ -21,15 +21,30 @@
  * F010", and the "sum should be 0FFh". A disc that fails it is not a system
  * disc, and real hardware refuses it — it "complains" with the bleeps of doom
  * rather than executing the sector — so this refuses it too, and says why.
+ *
+ * That is the dot matrix machines' rule. The code comes out of the printer
+ * controller, and the daisywheel one's differs in how it checks the sum: John
+ * Elliott's notes on the Amstrad disc format give "1 - sector contains a
+ * PCW9512 bootstrap" and "255 - sector contains a PCW8256 bootstrap". So a disc
+ * made to start one does not start the other. zx84 is kinder than a 9512 here:
+ * it starts the 8256's discs on one too, since the code on them is the same and
+ * most software survives only that way.
  */
 
 import type { DskImage } from '@/media/floppy/disk-image.ts';
 import { PCW_BOOT_SECTOR_SIZE } from './constants.ts';
 
+/** What a boot sector's bytes add up to on a disc for a dot matrix PCW. */
+export const PCW_BOOT_SUM_MATRIX = 0xFF;
+/** And on a disc for the 9512, with its daisywheel. */
+export const PCW_BOOT_SUM_DAISYWHEEL = 0x01;
+
 /** Outcome of an attempted boot, for the machine's status line. */
 export type BootResult =
   | { ok: true; data: Uint8Array }
-  | { ok: false; reason: 'no-disc' | 'unreadable' | 'checksum' };
+  | { ok: false; reason: BootFailure };
+
+export type BootFailure = 'no-disc' | 'unreadable' | 'checksum' | 'daisywheel';
 
 /**
  * Locate cylinder 0 / head 0 / sector 1 of a mounted disc.
@@ -48,28 +63,30 @@ function readBootSector(image: DskImage): Uint8Array | null {
   return sector.data.subarray(0, PCW_BOOT_SECTOR_SIZE);
 }
 
-/** The hardware's boot-sector checksum: the 512 bytes, summed 8 bits wide,
- *  must come to &FF. */
-export function bootChecksumValid(data: Uint8Array): boolean {
+/** The hardware's boot-sector checksum: the 512 bytes, summed 8 bits wide. */
+export function bootChecksum(data: Uint8Array): number {
   let sum = 0;
   for (let i = 0; i < PCW_BOOT_SECTOR_SIZE; i++) sum = (sum + data[i]) & 0xFF;
-  return sum === 0xFF;
+  return sum;
 }
 
 /** Read and validate the boot sector of the disc in drive A. */
-export function loadBootSector(image: DskImage | null): BootResult {
+export function loadBootSector(image: DskImage | null, printer: 'matrix' | 'daisywheel' = 'matrix'): BootResult {
   if (!image) return { ok: false, reason: 'no-disc' };
   const data = readBootSector(image);
   if (!data) return { ok: false, reason: 'unreadable' };
-  if (!bootChecksumValid(data)) return { ok: false, reason: 'checksum' };
-  return { ok: true, data };
+  const sum = bootChecksum(data);
+  if (sum === PCW_BOOT_SUM_MATRIX) return { ok: true, data };
+  if (sum !== PCW_BOOT_SUM_DAISYWHEEL) return { ok: false, reason: 'checksum' };
+  return printer === 'daisywheel' ? { ok: true, data } : { ok: false, reason: 'daisywheel' };
 }
 
 /** Human-readable explanation for a failed boot, for the status line. */
-export function bootFailureMessage(reason: 'no-disc' | 'unreadable' | 'checksum'): string {
+export function bootFailureMessage(reason: BootFailure): string {
   switch (reason) {
     case 'no-disc': return 'No disc in drive A — insert a system disc and reset';
     case 'unreadable': return 'Drive A: cannot read the boot sector (track 0, sector 1)';
     case 'checksum': return 'Drive A: not a system disc (boot sector checksum failed)';
+    case 'daisywheel': return 'Drive A: this disc starts a PCW 9512, not this model';
   }
 }

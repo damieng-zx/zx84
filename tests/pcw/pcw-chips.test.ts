@@ -21,7 +21,8 @@
  *    at 50 Hz, 218-243 of 260 at 60 Hz. Status b4 is set on a 50 Hz machine,
  *    b3-0 the counter, which a read of &F4 clears and &F8 does not.
  *  - Printer status (John Elliott's PCW hardware guide): &FD b7 bail bar in,
- *    b6 finished, b2 paper, b5 set on a booted daisywheel = &C4 / &E4;
+ *    b6 finished, b2 paper = &C4 on a matrix; b7 ready, b5 and b4 set on the
+ *    9512's controller = &B0, with b6 until it is initialised = &F0;
  *    &FC &F8 is "no error".
  *  - uPD765A (NEC data sheet): MSR &80 is RQM alone, idle.
  */
@@ -61,6 +62,7 @@ describe('PCW chip_state', () => {
     expect(asic).toContain('&0000-&3FFF  &F0 &80  block 0, reads and writes');
     expect(asic).toContain('&C000-&FFFF  &F3 &83  block 3, reads and writes');
     expect(asic).toContain('keyboard: block 3\'s &3FF0-&3FFF reads at &FFF0');
+    m.cpu.portOut(0xF4, 0x00);
     m.cpu.portOut(0xF1, 0x25);
     m.cpu.portOut(0xF3, 0x94);
     asic = chip(m, 'asic');
@@ -143,6 +145,9 @@ describe('PCW chip_state', () => {
     expect(chip(matrix, 'printer')).toContain('&FC reads &F8: no error');
     const daisy = machine('pcw9512');
     expect(chip(daisy, 'printer')).toContain('daisywheel controller');
-    expect(chip(daisy, 'printer')).toContain('&FD reads &E4');
+    expect(chip(daisy, 'printer')).toContain('&FD reads &F0');
+    daisy.cpu.portOut(0x1FC, 0x12); daisy.cpu.portOut(0x0FC, 0);
+    daisy.cpu.portIn(0x0FC);
+    expect(chip(daisy, 'printer')).toContain('&FD reads &B0');
   });
 });

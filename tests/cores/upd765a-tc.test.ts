@@ -67,6 +67,25 @@ describe('uPD765A terminal count', () => {
     expect(result[6]).toBe(2);                 // N — 512-byte sectors
   });
 
+  it('ends normally when TC comes before a missing next sector is given up on', () => {
+    // Sectors 1, 2, 4: after 2 the controller looks for 3 until the index hole
+    // has passed twice, so TC straight after the last byte arrives first.
+    const image = disk(3);
+    image.tracks[0][0]!.sectors[2].r = 4;
+    image.tracks[0][0]!.sectorMap = new Map([[1, 0], [2, 1], [4, 2]]);
+    const read = (stop: boolean): number[] => {
+      const fdc = new UPD765A();
+      fdc.insertDisk(image, 0);
+      startRead(fdc, 2, 9);
+      for (let i = 0; i < 512; i++) fdc.readData();
+      if (stop) fdc.setTerminalCount(true);
+      return Array.from({ length: 7 }, () => fdc.readData());
+    };
+    expect(read(true)).toEqual([0, 0, 0, 0, 0, 3, 2]);
+    // Left alone, the search fails: abnormal end, ST1 No Data.
+    expect(read(false).slice(0, 2)).toEqual([0x40, 0x04]);
+  });
+
   it('only acts on a rising edge, and only during execution', () => {
     const fdc = new UPD765A();
     fdc.insertDisk(disk(), 0);

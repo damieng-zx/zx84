@@ -20,6 +20,8 @@ export interface CatalogueFile extends CataloguePart {
   models?: string[];
   /** What to type at the system's prompt to start it. */
   start?: string;
+  /** How it starts: `swap` for a side or disc a running program asks for. */
+  boot?: string;
   /** It was seen running on those models. */
   verified?: boolean;
   notes?: string;

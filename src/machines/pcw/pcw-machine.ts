@@ -42,12 +42,14 @@ import {
   pcwScreenCells, pcwScreenText, type PcwOcrCells,
 } from '@/ocr/pcw.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
+import { StartTyping } from '@/machines/shared/start-typing.ts';
 import type { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 import { PcwMemory } from './pcw-memory.ts';
 import { PcwAsic, PCW_TIMING_50HZ, PCW_TIMING_60HZ, TickSync } from './asic.ts';
 import { PcwKeyboard } from './pcw-keyboard.ts';
 import { PcwJoystick } from './pcw-joystick.ts';
 import { PcwPrinterLog } from './printer.ts';
+import { PcwDaisywheel } from './daisywheel.ts';
 import { createPcwConfig, type PcwConfig } from './config.ts';
 import type { PcwModel } from './models.ts';
 import { pcwDescriptor } from './descriptor.ts';
@@ -55,11 +57,13 @@ import type { ChipSection } from '@/debug/chip-state.ts';
 import { pcwChips } from './chip-dump.ts';
 import { createPcwServices, type PcwServices } from './services/index.ts';
 import { installPcwMemoryHooks, wirePcwPortIO } from './pcw-io.ts';
-import { bootFailureMessage, loadBootSector } from './bootstrap.ts';
+import {
+  bootChecksum, bootFailureMessage, loadBootSector, PCW_BOOT_SUM_DAISYWHEEL,
+} from './bootstrap.ts';
 import {
   PCW_BOOT_ENTRY_ADDR, PCW_BOOT_LOAD_ADDR, PCW_BORDER_LEFT, PCW_BORDER_TOP,
   PCW_CPU_CLOCK, PCW_FDC_INT_RESPONSE_LINES, PCW_FLAT_PAPER, PCW_PHOSPHORS, PCW_SCREEN_HEIGHT,
-  PCW_SCREEN_WIDTH, PCW_T_PER_LINE, PCW_TIMER_PULSE_T, PcwCommand,
+  PCW_SCREEN_WIDTH, PCW_T_PER_LINE, PCW_TIMER_PULSE_T, PcwCommand, PORT_PRINTER_DATA,
 } from './constants.ts';
 
 /** The PCW has no sound chip; the mixer only ever sees the beeper bit. */
@@ -109,6 +113,8 @@ export class PcwMachine extends Z80MachineBase implements Machine {
   /** Everything the BIOS has sent the printer controller (ports &FC/&FD),
    *  for the Save menu's printer-output download. */
   readonly printer = new PcwPrinterLog();
+  /** The answering half of the 9512's printer controller. */
+  readonly daisywheel = new PcwDaisywheel();
 
   /** Per-frame I/O activity, mapped onto the status-bar LEDs by the probe. */
   readonly activity = {
@@ -155,6 +161,7 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     // select line, so the FDC reads side 0 whichever head a command names.
     this.fdc.singleSided[0] = !this.config.doubleSidedA;
     this.fdc.singleSided[1] = false;
+    this.fdc.readyNeedsMotor = true;
     // The PCW is the only machine here that waits on the FDC's interrupt line
     // rather than polling the status register, so it is the only one that can
     // tell the controller answers instantly. Give it a response time.
@@ -228,11 +235,14 @@ export class PcwMachine extends Z80MachineBase implements Machine {
    * head, and the 9512 puts a daisywheel controller behind the same ports.
    * Neither mechanism is emulated: every byte is logged (`printer`) for the
    * Save menu, and &FD reads back "ready with paper" so the BIOS's handshake
-   * never waits.
+   * never waits. The 9512's controller also answers questions (`daisywheel`).
    */
   printerWrite(port: number, value: number): void {
     this.activity.printerWrites++;
     this.printer.write(port, value);
+    if (this.config.printer === 'daisywheel' && (port & 0xFF) === PORT_PRINTER_DATA) {
+      this.daisywheel.write((port & 0x100) !== 0, value);
+    }
   }
 
   /** Ask for the frame buffer to be re-uploaded on the next display tick. */
@@ -240,10 +250,51 @@ export class PcwMachine extends Z80MachineBase implements Machine {
 
   // ── Discs and booting ─────────────────────────────────────────────────────
 
+  /** CP/M, for a disc that has none of its own (see {@link armBootTrap}). */
+  systemDisc: DskImage | null = null;
+  /** The disc to put in drive A once CP/M is up: the one the user chose. */
+  private waitingDisc: DskImage | null = null;
+
+  /** Types the command that starts a program under CP/M. */
+  private readonly startTyping = new StartTyping({
+    key: (char, down) => this.keyboard.pressChar(char, down),
+    screen: () => this.ocrScreenForMcp(),
+    // CP/M can keep "Drive is A:" on the last line, so not only at the end.
+    prompt: /^A>[^\w\n]*$/m,
+    ready: () => this.insertWaitingDisc(),
+  });
+
+  /**
+   * Start the disc in drive A by typing `typed` at CP/M's prompt, as its manual
+   * says: start with the CP/M disc ({@link systemDisc}), then change discs. A disc
+   * that starts by itself needs neither, and the reset before this has done it.
+   */
+  armBootTrap(kind: string, typed = ''): void {
+    const disc = this.fdc.getDiskImage(0);
+    if (kind !== 'disk' || !typed || !this.systemDisc || !disc) return;
+    this.fdc.insertDisk(this.systemDisc, 0);
+    this.reset();
+    this.waitingDisc = disc;
+    this.startTyping.start(typed);
+    void this.start();                // the reset stopped it
+  }
+
+  private insertWaitingDisc(): void {
+    if (this.waitingDisc) this.fdc.insertDisk(this.waitingDisc, 0);
+    this.waitingDisc = null;
+  }
+
+  /** Give up on a start in progress, leaving the chosen disc in the drive. */
+  cancelStart(): void {
+    this.startTyping.cancel();
+    this.insertWaitingDisc();
+  }
+
   /** Insert a disc. Booting an idle machine on an A: insert is what real
    *  hardware does: its boot loader sits retrying the drive until a disc
    *  turns up. */
   loadDisk(image: DskImage, unit = 0): void {
+    if (unit === 0) this.cancelStart();
     this.fdc.insertDisk(image, unit);
     if (unit === 0 && !this.booted) this.boot();
     // Said after any boot message, which would otherwise hide it.
@@ -259,12 +310,17 @@ export class PcwMachine extends Z80MachineBase implements Machine {
    * FDC — only the gate array's invented bootstrap code is short-circuited.
    */
   boot(): boolean {
-    const result = loadBootSector(this.fdc.getDiskImage(0));
+    const result = loadBootSector(this.fdc.getDiskImage(0), this.config.printer);
     if (!result.ok) {
       this.booted = false;
       this.setStatus(bootFailureMessage(result.reason));
       return false;
     }
+
+    // The 9512's drive has 80 tracks, and its own discs step twice for each
+    // track of a 180K one. The 8256's discs, which start here too (see
+    // bootstrap.ts), were written for a 40-track drive and step once.
+    this.fdc.fineSteps[0] = bootChecksum(result.data) === PCW_BOOT_SUM_DAISYWHEEL;
 
     for (let i = 0; i < result.data.length; i++) {
       this.memory.writeByte(PCW_BOOT_LOAD_ADDR + i, result.data[i]);
@@ -354,6 +410,7 @@ export class PcwMachine extends Z80MachineBase implements Machine {
 
   reset(): void {
     this.stop();
+    this.cancelStart();
     this.cpu.reset();
     // The PCW runs in interrupt mode 1 (the gate array supplies no vector).
     // Z80.reset() already defaults im = 1, so nothing to force here.
@@ -367,6 +424,7 @@ export class PcwMachine extends Z80MachineBase implements Machine {
     this.lastNmiLine = false;
     this.timerPulseEnd = 0;
     this.printer.markReset();
+    this.daisywheel.reset();
     this.audio.reset();
     this.mixer.reset();
     this.resetFrameCount();
@@ -486,6 +544,10 @@ export class PcwMachine extends Z80MachineBase implements Machine {
 
     this.needsDisplay = true;
 
+    this.startTyping.tick();
+    // No prompt came: the chosen disc goes in all the same.
+    if (this.waitingDisc && !this.startTyping.active) this.insertWaitingDisc();
+
     if (this.rebootRequested) {
       this.rebootRequested = false;
       this.reset();
@@ -573,6 +635,8 @@ export class PcwMachine extends Z80MachineBase implements Machine {
       w.f64(this.frameStartT); w.f64(this.frameEndT); w.f64(this.frameNumber);
       w.u8(this.beeperBit); w.bool(this.booted); w.bool(this.rebootRequested);
       w.bool(this.lastNmiLine); w.f64(this.timerPulseEnd);
+      w.bool(this.fdc.fineSteps[0]);
+      this.daisywheel.saveState(w);
     });
     w.section('MEM ', () => this.memory.saveState(w));
     w.section('ASIC', () => this.asic.saveState(w));
@@ -588,6 +652,7 @@ export class PcwMachine extends Z80MachineBase implements Machine {
   /** Restore a state written by {@link saveState}. The frame loop must be
    *  stopped. Throws before changing anything if the drive count differs. */
   loadState(r: StateReader): void {
+    this.cancelStart();
     const conf = r.section('CONF');
     const drives = conf.u8();
     if (drives !== this.driveCount) {
@@ -605,6 +670,10 @@ export class PcwMachine extends Z80MachineBase implements Machine {
       this.frameStartT = s.f64(); this.frameEndT = s.f64(); this.frameNumber = s.f64();
       this.beeperBit = s.u8() & 1; this.booted = s.bool(); this.rebootRequested = s.bool();
       this.lastNmiLine = s.bool(); this.timerPulseEnd = s.f64();
+      // States from before the 9512's own discs started end here.
+      const own = s.remaining > 0;
+      this.fdc.fineSteps[0] = own && s.bool();
+      if (own) this.daisywheel.loadState(s); else this.daisywheel.reset();
     }
     this.memory.loadState(r.section('MEM '));
     this.asic.loadState(r.section('ASIC'));

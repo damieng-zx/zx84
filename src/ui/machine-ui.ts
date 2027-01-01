@@ -256,6 +256,8 @@ const CONTRIBUTIONS = {
       import('@/machines/pcw/ui/hardware-section.tsx').then(m => ({ default: m.PcwHardwareSection }))),
     Keyboard: lazy(() =>
       import('@/machines/pcw/ui/keyboard/KeyboardPane.tsx').then(m => ({ default: m.KeyboardPane }))),
+    LibraryBrowser: lazy(() =>
+      import('@/machines/pcw/ui/LibraryBrowser.tsx').then(m => ({ default: m.PcwLibraryBrowser }))),
   },
   bbc: {
     HardwareSection: lazy(() =>

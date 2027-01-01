@@ -46,6 +46,7 @@ describe('PCW memory paging', () => {
     // and reads from block 2 — the CP/M bank-switching form.
     const m = memory();
     stampBlocks(m);
+    m.setMemCtl(0);
     m.setBank(0, 0x21);
     expect(m.readByte(0x0000)).toBe(0xB2);
     m.writeByte(0x0000, 0x99);
@@ -53,6 +54,19 @@ describe('PCW memory paging', () => {
     // The read block is untouched by the write.
     expect(m.getRamBank(2)[0]).toBe(0xB2);
     expect(m.readByte(0x0000)).toBe(0xB2);
+  });
+
+  it('starts with reads following writes everywhere', () => {
+    // No document says so. Opera Soft's, Ocean's and other games write split
+    // banks without ever writing &F4, and only run when this is how it starts.
+    const m = memory();
+    stampBlocks(m);
+    for (let i = 0; i < 4; i++) m.setBank(i, 0x21);
+    for (const address of [0x0000, 0x4000, 0x8000, 0xC000]) expect(m.readByte(address)).toBe(0xB1);
+    m.setMemCtl(0);
+    m.reset();
+    m.setBank(0, 0x21);
+    expect(m.readByte(0x0000)).toBe(0xB1);
   });
 
   it('assigns port &F4 bits to blocks in the documented, non-address order', () => {

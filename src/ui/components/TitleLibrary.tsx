@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
-import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
+import { HiOutlineArrowDownTray, HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 import { LibraryProviderNotice } from '@/ui/components/LibraryProviderNotice.tsx';
 import { parseLibraryQuery } from '@/library/catalog.ts';
@@ -22,7 +22,7 @@ interface TitleLibraryOptions<F extends TitleFile> {
   /** The machine's models by name, in the order to show them. */
   readonly models: Readonly<Record<string, string>>;
   /** Load a downloaded image and start it, on a model it runs on. */
-  start(image: Uint8Array, file: F): Promise<void>;
+  start(image: Uint8Array, file: F, library: TitleLibraryDocument<F>): Promise<void>;
 }
 
 /** The library pane of a machine whose list comes from 8bitdb with a model or
@@ -48,11 +48,11 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
           <div class="library-dumps">
             <For each={props.title.files}>
               {(file, index) => (
-                <div class="library-dump" classList={{ loading: props.loading === file }} title={file.name} onClick={() => props.onPlay(file)}>
+                <div class="library-dump" classList={{ loading: props.loading === file }} title={file.swap ? `Put ${file.name} in the drive` : file.name} onClick={() => props.onPlay(file)}>
                   <span class="library-title">{file.label ?? `${options.media} ${index() + 1}`}</span>
                   <span class="library-meta">{Math.round(file.size / 1024)}K</span>
                   <span class="library-play">
-                    <Show when={props.loading === file} fallback={<HiOutlinePlay />}><span class="library-spinner" /></Show>
+                    <Show when={props.loading === file} fallback={file.swap ? <HiOutlineArrowDownTray /> : <HiOutlinePlay />}><span class="library-spinner" /></Show>
                   </span>
                 </div>
               )}
@@ -99,15 +99,15 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
     }
 
     async function play(title: LibraryTitle<F>, file: F | undefined = title.files[0]): Promise<void> {
-      const sources = library()?.sources;
-      if (loading() || !file || !sources) return;
+      const list = library();
+      if (loading() || !file || !list) return;
       setLoading(() => file);
       setError('');
       try {
-        const image = await downloadLibraryFile(file, sources, options.extensions);
+        const image = await downloadLibraryFile(file, list.sources, options.extensions);
         const model = modelForFile(file, currentModel());
         if (model !== currentModel()) await switchModel(model as MachineModel);
-        await options.start(image, file);
+        await options.start(image, file, list);
         setMounted(file.crc32);
       } catch {
         setError(`Could not download "${title.title}".`);

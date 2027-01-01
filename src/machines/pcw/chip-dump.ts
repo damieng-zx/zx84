@@ -21,7 +21,7 @@ import { ampersandHex as hx, duration, hertz } from '@/debug/chips/format.ts';
 import { upd765Lines } from '@/debug/chips/upd765a.ts';
 import { TickSync } from './asic.ts';
 import { MEMCTL_BIT_FOR_BLOCK } from './pcw-memory.ts';
-import { PRINTER_NO_ERROR, PRINTER_STATUS_DAISYWHEEL, PRINTER_STATUS_READY } from './pcw-io.ts';
+import { PRINTER_NO_ERROR, PRINTER_STATUS_READY } from './pcw-io.ts';
 import {
   PCW_FLYBACK_LINES, PCW_INT_LINE_SPACING, PCW_KEYBOARD_BLOCK, PCW_STATUS_COUNT_MASK, PCW_VIDEO_ENABLE,
   PCW_VIDEO_REVERSE,
@@ -88,8 +88,10 @@ function dumpPrinter(m: PcwMachine): string {
   const daisy = m.config.printer === 'daisywheel';
   return [
     `${daisy ? 'daisywheel' : '9-pin dot-matrix'} controller, not emulated: what is sent is logged (${m.printer.length} writes)`,
-    `&FD reads ${hx(daisy ? PRINTER_STATUS_DAISYWHEEL : PRINTER_STATUS_READY)}: bail bar in, finished, paper in, ready` +
-      `${daisy ? ', daisywheel' : ''}; &FC reads ${hx(PRINTER_NO_ERROR)}: no error`,
+    daisy
+      ? `&FD reads ${hx(m.daisywheel.status)}: idle, ready for a command, ${
+        m.daisywheel.reply === null ? 'no answer waiting' : `answer ${hx(m.daisywheel.reply)} waiting at &00FC`}`
+      : `&FD reads ${hx(PRINTER_STATUS_READY)}: bail bar in, finished, paper in, ready; &FC reads ${hx(PRINTER_NO_ERROR)}: no error`,
   ].join('\n');
 }
 

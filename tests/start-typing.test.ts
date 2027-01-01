@@ -3,30 +3,34 @@
  * stands on the screen of a machine that has just booted.
  */
 import { describe, expect, it } from 'vitest';
-import { StartTyping } from '@/machines/einstein/start-typing.ts';
+import { StartTyping } from '@/machines/shared/start-typing.ts';
 
 const BANNER = '      *** EINSTEIN ***\nTATUNG/XtalDOS 1.31   (C) 1983 1984\n\n';
 
 function rig(screen = '') {
-  const rom = { screen, held: new Set<string>(), typed: '' };
+  const rom = { screen, held: new Set<string>(), typed: '', readies: 0 };
   const typing = new StartTyping({
     key: (char, down) => {
       if (down && !rom.held.has(char)) { rom.held.add(char); rom.typed += char; }
       if (!down) rom.held.delete(char);
     },
     screen: () => rom.screen,
+    prompt: /(?:^|\n)\s*0:[^\w\n]*\s*$/,
+    ready: () => { rom.readies++; },
   });
   return { rom, typing, run: (frames: number) => { for (let f = 0; f < frames; f++) typing.tick(); } };
 }
 
-describe('Einstein start typing', () => {
+describe('start typing', () => {
   it('waits for the prompt, then types the whole command and lets go', () => {
     const { rom, typing, run } = rig(BANNER);
     typing.start('ZOO\n');
     run(200);
     expect(rom.typed).toBe('');
+    expect(rom.readies).toBe(0);
     rom.screen = `${BANNER}0:\u2588`;
     run(200);
+    expect(rom.readies).toBe(1);
     expect(rom.typed).toBe('ZOO\n');   // both Os: a key held through would give one
     expect(rom.held.size).toBe(0);
     expect(typing.active).toBe(false);

@@ -36,13 +36,10 @@ import {
  * XBIOS's printer handshake spins on `IN A,(&FD) / AND &41` waiting for either
  * "finished" or "fault", so a status that never reports finished wedges the
  * boot after the CP/M banner. Nothing is printed; what is sent is logged — see
- * `PcwMachine.printerWrite`.
+ * `PcwMachine.printerWrite`. The 9512's controller has a status byte of its own
+ * (daisywheel.ts), with b5 set, which is how software tells the two apart.
  */
 export const PRINTER_STATUS_READY = 0xC4;
-
-/** Daisywheel machines (the 9512) additionally show b5 once booted, which is
- *  how software tells a daisywheel PCW from a dot-matrix one. */
-export const PRINTER_STATUS_DAISYWHEEL = PRINTER_STATUS_READY | 0x20;
 
 /**
  * Printer-controller error code read back from &FC: &F8 is "normal operation,
@@ -141,10 +138,12 @@ export function wirePcwPortIO(m: PcwMachine): void {
       // ticks it missed.
       case PORT_MEMCTL: return m.asic.readMemCtlStatus();
       case PORT_SYSTEM: return m.asic.status;
-      case PORT_PRINTER_DATA: return PRINTER_NO_ERROR;
+      case PORT_PRINTER_DATA:
+        return m.config.printer === 'daisywheel'
+          ? m.daisywheel.read((port & 0x100) !== 0, PRINTER_NO_ERROR) : PRINTER_NO_ERROR;
       case PORT_PRINTER_CTRL:
         return m.config.printer === 'daisywheel'
-          ? PRINTER_STATUS_DAISYWHEEL : PRINTER_STATUS_READY;
+          ? m.daisywheel.status : PRINTER_STATUS_READY;
       default: return 0xFF;
     }
   }

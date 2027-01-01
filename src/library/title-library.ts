@@ -1,6 +1,6 @@
 /**
  * The document of a library whose titles come from 8bitdb with one image to a
- * file, and the builder that makes it. The Einstein and the ColecoVision use it.
+ * file, and the builder that makes it. The Einstein, the ColecoVision and the PCW use it.
  */
 
 import { shortenLink, type CatalogueTitle, type SkippedFile } from './catalogue.ts';
@@ -16,6 +16,9 @@ export interface TitleFile extends LibraryFile {
   models: string[];
   /** What to type at the system's prompt, when it does not start by itself. */
   start?: string;
+  /** A second side or disc: it goes in the drive when the program asks for it,
+   *  and nothing starts. */
+  swap?: true;
   /** The keys, or anything else to know before playing. */
   note?: string;
 }
@@ -60,6 +63,7 @@ export function buildTitleLibrary(
         ...(file.label ? { label: file.label } : {}),
         models: [...file.models!],
         ...(file.start ? { start: file.start } : {}),
+        ...(file.boot === 'swap' ? { swap: true as const } : {}),
         ...(file.notes ? { note: file.notes } : {}),
         size: image.length,
         crc32,
