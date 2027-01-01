@@ -215,6 +215,7 @@ export class Mz80Machine extends Z80MachineBase implements Machine {
   syncBoard(): void { this.board.advance(this.cpu.tStates, this.soundSink); }
 
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const { cpu, board } = this;
     const resumed = this.openFrame(MZ80_T_PER_FRAME);
     if (!resumed) {
@@ -230,15 +231,15 @@ export class Mz80Machine extends Z80MachineBase implements Machine {
     for (; this.fLine < MZ80_LINES_PER_FRAME; this.fLine++) {
       const lineEnd = this.frameStartT + (this.fLine + 1) * MZ80_T_PER_LINE;
       while (cpu.tStates < lineEnd) {
-        if (this.checkStops(cpu.pc)) {
+        if (debugStep && this.checkStops(cpu.pc)) {
           this.midFrame = true;
           this.needsDisplay = true;
           return;
         }
-        this.beforeInsn(cpu.pc);
+        if (debugStep) this.beforeInsn(cpu.pc);
         const speaker = board.speaker;
         cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
         this.syncBoard();
         // The clock counter's output is a level, so it is offered again after
         // every instruction until the handler sets the counter off once more.

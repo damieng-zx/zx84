@@ -275,6 +275,7 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
   /** Execute one field: the CPU line by line, each active line drawn as it ends,
    *  and the VDP's frame flag raised after the last of them. */
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const skipAudio = this.speedMultiplier !== 1 || this.cassette.turboActive;
     const lines = this.timing.lines;
     const cpu = this.cpu;
@@ -298,11 +299,11 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
       const lineEnd = this.frameStartT + (line + 1) * SG_T_PER_LINE;
 
       while (cpu.tStates < lineEnd) {
-        if (this.checkStops(cpu.pc)) return this.leaveFrameOpen();
+        if (debugStep && this.checkStops(cpu.pc)) return this.leaveFrameOpen();
 
-        this.beforeInsn(cpu.pc);
+        if (debugStep) this.beforeInsn(cpu.pc);
         cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
 
         if (this.nmiRequested) {
           this.nmiRequested = false;

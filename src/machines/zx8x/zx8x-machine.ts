@@ -652,6 +652,7 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
   }
 
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     // A frame a stop left part-way carries on from the line it was in, whose
     // NMI has already been raised.
     let resumed = this.openFrame(this.tStatesPerFrame);
@@ -675,7 +676,7 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
       if (!resumed && this.zx81Class && this.nmiEnabled) this.cpu.nmi();
       resumed = false;
       while (this.cpu.tStates < lineEnd) {
-        if (this.checkStops(this.cpu.pc)) { broke = true; break; }
+        if (debugStep && this.checkStops(this.cpu.pc)) { broke = true; break; }
         const tapeRom = this.tapeRom;
         if (tapeRom !== null) {
           const pc = this.cpu.pc;
@@ -684,9 +685,9 @@ export class Zx8xMachine extends Z80MachineBase implements Machine {
         // EI suppresses interrupts for one instruction; step() itself resets
         // and re-arms eiDelay per-instruction (see core.ts), so a plain
         // post-step check is enough here.
-        this.beforeInsn(this.cpu.pc);
+        if (debugStep) this.beforeInsn(this.cpu.pc);
         this.cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
         // /INT is wired to A6. During each M1 refresh the low address byte
         // carries R, so the line is low when the instruction's final refresh
         // address (R before its increment) has bit 6 clear. The ROM loads R

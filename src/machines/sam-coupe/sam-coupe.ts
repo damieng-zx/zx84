@@ -328,7 +328,7 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     } while (this.cpu.halted && this.cpu.iff1 && !this.stopReason && this.cpu.tStates < limit);
   }
 
-  private executeOne(): boolean {
+  private executeOne(debugStep: boolean): boolean {
     const cpu = this.cpu;
     // Acknowledge runs outside step(). Attribute stack/vector accesses
     // to the interrupted PC and stop before executing the handler.
@@ -342,9 +342,9 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
       this.insnPc = cpu.pc;
       if (cpu.interrupt()) return this.memWatchHit !== null;
     }
-    this.beforeInsn(cpu.pc);
+    if (debugStep) this.beforeInsn(cpu.pc);
     cpu.step();
-    return this.afterInsn();
+    return debugStep && this.afterInsn();
   }
 
   protected runFrame(): void {
@@ -356,11 +356,12 @@ export class SamCoupeMachine extends Z80MachineBase implements Machine {
     this.portWatchHit = this.memWatchHit = null;
     const cpu = this.cpu;
     if (this.stepping) {
-      this.executeOne();
+      this.executeOne(true);
       if (cpu.tStates < this.frameEndT) return this.pauseFrame();
     } else {
+      const debugStep = this.needsInstructionChecks();
       while (cpu.tStates < this.frameEndT) {
-        if (this.checkStops(cpu.pc) || this.executeOne()) return this.pauseFrame();
+        if ((debugStep && this.checkStops(cpu.pc)) || this.executeOne(debugStep)) return this.pauseFrame();
       }
     }
     this.advanceMedia();

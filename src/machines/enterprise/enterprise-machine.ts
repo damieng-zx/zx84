@@ -558,6 +558,7 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
   }
 
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     this.skipAudio = this.speedMultiplier !== 1 || this.bootTurboActive;
     // A frame a stop left part-way carries on from the line it was in, whose
     // line parameters Nick has already fetched.
@@ -592,7 +593,7 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
 
       while (cpu.tStates < lineEnd) {
         const pc = cpu.pc;
-        if (this.checkStops(pc)) { broke = true; break; }
+        if (debugStep && this.checkStops(pc)) { broke = true; break; }
         // A FILE: entry point: serve it, then run the entry's NOP straight
         // away so an interrupt taken here cannot make it serve twice.
         let trapped = false;
@@ -602,10 +603,10 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
         }
         // Dave holds /INT low while any latch is set; the Z80 samples it
         // between instructions.
-        this.beforeInsn(pc);
+        if (debugStep) this.beforeInsn(pc);
         if (!trapped && dave.irq && cpu.iff1 && !cpu.eiDelay) cpu.interrupt();
         else cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
         this.syncAudio();
         if (stopped) { broke = true; break; }
       }
