@@ -150,6 +150,41 @@ describe('Spectrum beam seam', () => {
     } finally { s.destroy(); }
   });
 
+  it('stops on a write watchpoint with no trap or breakpoint installed', () => {
+    const s = nopSpectrum();
+    try {
+      // LD (HL),A in uncontended RAM. Stop after the write and before the next fetch.
+      s.cpu.pc = 0x8000;
+      s.cpu.hl = 0x9000;
+      s.memory.writeByte(0x8000, 0x77);
+      s.memWatchpoints.push({ start: 0x9000, end: 0x9000, mode: 'write' });
+      s.tick();
+      expect(s.stopReason).toMatchObject({ kind: 'watch', pc: 0x8001 });
+    } finally { s.destroy(); }
+  });
+
+  it('consumes the one-instruction skip even if the breakpoint is removed on resume', () => {
+    const s = nopSpectrum();
+    try {
+      // JR $ in uncontended RAM. Each instruction starts at the same address.
+      s.cpu.pc = 0x8000;
+      s.memory.writeByte(0x8000, 0x18);
+      s.memory.writeByte(0x8001, 0xFE);
+      s.breakpoints.add(0x8000);
+      s.tick();
+      expect(s.stopReason?.kind).toBe('breakpoint');
+      s.breakpoints.clear();
+      s.tick();
+
+      // Re-arming must stop before another JR executes, even at the same PC.
+      const before = s.cpu.tStates;
+      s.breakpoints.add(0x8000);
+      s.tick();
+      expect(s.stopReason?.kind).toBe('breakpoint');
+      expect(s.cpu.tStates).toBe(before);
+    } finally { s.destroy(); }
+  });
+
   it('reset() zeroes the counter', () => {
     const s = nopSpectrum();
     try {

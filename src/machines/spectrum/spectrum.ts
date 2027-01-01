@@ -1257,7 +1257,17 @@ export class Spectrum extends Z80MachineBase implements Machine {
     const watchActive = this.portWatchpoints.size > 0 || this.memWatchpoints.length > 0;
     // Keep the original instruction boundaries for external traps, watchpoints
     // (which can stop before the post-step render) and RZX snapshot handoffs.
-    const liveBeam = this._scanAcc === 2 && (watchActive || this.onTrap !== null || rzx !== null);
+    const hasTrap = this.onTrap !== null;
+    const liveBeam = this._scanAcc === 2 && (watchActive || hasTrap || rzx !== null);
+
+    // Recompute on every entry, including a debugger resume. A trap callback
+    // can change the configuration mid-frame, so keep the live checks then.
+    const m1Hooks = this.mgtPlusD.enabled || this.interface1.enabled || this.betaDisk.enabled
+      || this.bootTrapPc >= 0 || hasTrap;
+    const debugStep = watchActive || this.breakpoints.size > 0 || hasTrap
+      || this.resumeSkipPc >= 0 || this.beamTarget !== null || this.trace.active
+      || this.interruptLogging || this.intOpen > 0;
+    const extraAudio = this.currah.enabled || this.specdrum.enabled || this.saaCard.fitted || hasTrap;
 
     // Init scanline rendering state for this frame
     // High and mid modes advance flash here (they render scanlines individually).
@@ -1295,68 +1305,70 @@ export class Spectrum extends Z80MachineBase implements Machine {
       const eiBefore = this.cpu.eiDelay;
       let tookStep = false;
 
-      // MGT +D shadow-ROM paging: M1 opcode-fetch trap. Must run every
-      // instruction (before any branch) so the +D maps itself in at its RST/
-      // entry-point traps and can intercept G+DOS commands (and supply the
-      // system file to a disk booted without one). See mgt-plusd.ts.
-      // While the µSpeech has slot 0 the +D waits. Both want the IM 1 routine: the
-      // µSpeech from the fetch at 0x0038, the +D at 0x003A, two bytes into the
-      // µSpeech's own code. That ends by jumping back to 0x0038 and paging itself
-      // out, so the +D then gets its turn. We know of no real pairing to match:
-      // both units answering at once would clash on the bus.
-      if (this.mgtPlusD.enabled && !this.currah.pagedIn) this.mgtPlusD.checkM1Page(this.cpu, this.memory);
-
-      // Interface 1 shadow-ROM paging: page IN before the instruction at
-      // 0x0008 / 0x1708 (so it runs from the IF1 ROM). Page OUT is deferred to
-      // AFTER the instruction at 0x0700 executes — that byte is the IF1 ROM's
-      // RET exit and must be fetched from the IF1 ROM, not the Spectrum ROM
-      // underneath it. if1PageOut records that this instruction is the exit.
       let if1PageOut = false;
-      if (this.interface1.enabled) {
-        this.interface1.checkM1Page(this.cpu.pc, this.memory);
-        if1PageOut = this.interface1.shouldPageOut(this.cpu.pc);
-      }
+      if (m1Hooks) {
+        // MGT +D shadow-ROM paging: M1 opcode-fetch trap. Must run every
+        // instruction (before any branch) so the +D maps itself in at its RST/
+        // entry-point traps and can intercept G+DOS commands (and supply the
+        // system file to a disk booted without one). See mgt-plusd.ts.
+        // While the µSpeech has slot 0 the +D waits. Both want the IM 1 routine: the
+        // µSpeech from the fetch at 0x0038, the +D at 0x003A, two bytes into the
+        // µSpeech's own code. That ends by jumping back to 0x0038 and paging itself
+        // out, so the +D then gets its turn. We know of no real pairing to match:
+        // both units answering at once would clash on the bus.
+        if (this.mgtPlusD.enabled && !this.currah.pagedIn) this.mgtPlusD.checkM1Page(this.cpu, this.memory);
 
-      // Beta Disk (TR-DOS) automatic paging: map the TR-DOS ROM in on an M1
-      // fetch in 0x3Dxx (48K BASIC live), out on a fetch at >= 0x4000. See
-      // beta-disk.ts.
-      if (this.betaDisk.enabled) this.betaDisk.checkPage(this.cpu.pc, this.memory);
-
-      // One-shot auto-boot trap (software-library play): the ROM has reached its
-      // menu / 48K editor key-wait loop, so queue the loader keystrokes and
-      // disarm. setKey is the same matrix path the joystick uses.
-      if (this.bootTrapPc >= 0 && this.cpu.pc === this.bootTrapPc && rzx === null && this.bootTrapReady()) {
-        // Some boot actions page memory or write the stack outside the CPU bus.
-        if (this._scanAcc === 2) this.renderPendingScanlines();
-        this.bootTrapPc = -1;          // one-shot
-        switch (this.bootTrapKind) {
-          case 'rom48k': this.bootKeySteps = load48kSequence(); break;
-          case 'plusd-menu':
-            // The +D is only on the 48K/128K/+2: 7FFD bit 4 picks 48 BASIC.
-            this.coldStart48Basic();
-            this.bootTrapKind = 'plusd-run';
-            this.bootTrapPc = EDITOR_KEY_WAIT;
-            break;
-          case 'plusd-run': this.bootKeySteps = runSequence(); break;
-          case 'trdos-menu':
-            if (isScorpionClass(this.model)) { this.bootKeySteps = scorpionTrdosSequence(); break; }
-            // Second stage: the editor's key-wait once 48 BASIC is paged in.
-            if (this.memory.hasPlus2ARoms) this.bootKeySteps = menu48BasicSequence();
-            else this.coldStart48Basic();
-            this.bootTrapKind = 'trdos-run';
-            this.bootTrapPc = EDITOR_KEY_WAIT;
-            break;
-          case 'trdos-run':
-            // The editor is idle: enter TR-DOS as RANDOMIZE USR 15616 would, and
-            // come back to the editor's key-wait when it has initialised the drive.
-            if (this.callTrdos()) { this.bootTrapKind = 'trdos-ready'; this.bootTrapPc = EDITOR_KEY_WAIT; }
-            break;
-          case 'trdos-ready': this.bootKeySteps = runSequence(); break;
-          default:
-            this.bootKeySteps = findEditorWait(this.memory.romPages[0]) >= 0
-              ? load128Sequence() : menuEnterSequence();
+        // Interface 1 shadow-ROM paging: page IN before the instruction at
+        // 0x0008 / 0x1708 (so it runs from the IF1 ROM). Page OUT is deferred to
+        // AFTER the instruction at 0x0700 executes — that byte is the IF1 ROM's
+        // RET exit and must be fetched from the IF1 ROM, not the Spectrum ROM
+        // underneath it. if1PageOut records that this instruction is the exit.
+        if (this.interface1.enabled) {
+          this.interface1.checkM1Page(this.cpu.pc, this.memory);
+          if1PageOut = this.interface1.shouldPageOut(this.cpu.pc);
         }
-        this.advanceBootStep();        // press the first step now
+
+        // Beta Disk (TR-DOS) automatic paging: map the TR-DOS ROM in on an M1
+        // fetch in 0x3Dxx (48K BASIC live), out on a fetch at >= 0x4000. See
+        // beta-disk.ts.
+        if (this.betaDisk.enabled) this.betaDisk.checkPage(this.cpu.pc, this.memory);
+
+        // One-shot auto-boot trap (software-library play): the ROM has reached its
+        // menu / 48K editor key-wait loop, so queue the loader keystrokes and
+        // disarm. setKey is the same matrix path the joystick uses.
+        if (this.bootTrapPc >= 0 && this.cpu.pc === this.bootTrapPc && rzx === null && this.bootTrapReady()) {
+          // Some boot actions page memory or write the stack outside the CPU bus.
+          if (this._scanAcc === 2) this.renderPendingScanlines();
+          this.bootTrapPc = -1;          // one-shot
+          switch (this.bootTrapKind) {
+            case 'rom48k': this.bootKeySteps = load48kSequence(); break;
+            case 'plusd-menu':
+              // The +D is only on the 48K/128K/+2: 7FFD bit 4 picks 48 BASIC.
+              this.coldStart48Basic();
+              this.bootTrapKind = 'plusd-run';
+              this.bootTrapPc = EDITOR_KEY_WAIT;
+              break;
+            case 'plusd-run': this.bootKeySteps = runSequence(); break;
+            case 'trdos-menu':
+              if (isScorpionClass(this.model)) { this.bootKeySteps = scorpionTrdosSequence(); break; }
+              // Second stage: the editor's key-wait once 48 BASIC is paged in.
+              if (this.memory.hasPlus2ARoms) this.bootKeySteps = menu48BasicSequence();
+              else this.coldStart48Basic();
+              this.bootTrapKind = 'trdos-run';
+              this.bootTrapPc = EDITOR_KEY_WAIT;
+              break;
+            case 'trdos-run':
+              // The editor is idle: enter TR-DOS as RANDOMIZE USR 15616 would, and
+              // come back to the editor's key-wait when it has initialised the drive.
+              if (this.callTrdos()) { this.bootTrapKind = 'trdos-ready'; this.bootTrapPc = EDITOR_KEY_WAIT; }
+              break;
+            case 'trdos-ready': this.bootKeySteps = runSequence(); break;
+            default:
+              this.bootKeySteps = findEditorWait(this.memory.romPages[0]) >= 0
+                ? load128Sequence() : menuEnterSequence();
+          }
+          this.advanceBootStep();        // press the first step now
+        }
       }
 
       // ROM routine activity detection (LD-BYTES entry)
@@ -1372,7 +1384,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // same opcode there. Custom-speed / non-standard blocks fail the
       // trap's internal length check and fall through to real ROM execution.
       let trapHandled = false;
-      if (this.tapeFastRom && this.tape.loaded && this.cpu.pc === 0x056C && rzx === null &&
+      if (this.cpu.pc === 0x056C && this.tapeFastRom && this.tape.loaded && rzx === null &&
           this.memory.isBasicRomActive() && this.tape.hasRomBlock()) {
         // Unpause so either path (trap success or real ROM fallback) sees
         // the tape playing. Tape starts paused on mount so the playback
@@ -1420,19 +1432,24 @@ export class Spectrum extends Z80MachineBase implements Machine {
       } else {
         // Breakpoints and the pre-instruction trap hook (MCP traps: log,
         // respond, break), with the step-over after a stop at this pc.
-        if (this.checkStops(this.cpu.pc)) break;
-        if (this.trace.active && this.trace.mode === 'full' && this.cpu.pc >= 0x4000) this.trace.captureFull();
-        const zxtlPC = this.trace.active && this.trace.mode === 'zxtl' ? this.cpu.pc : -1;
-        this.insnPc = this.cpu.pc;
-        this.cpu.step();
-        if (this.intOpen > 0) this.closeInterrupts();
-        tookStep = true;
-        if (zxtlPC >= 0) this.trace.captureZxtl(zxtlPC);
-        // Break mid-frame if a port or memory watchpoint fired during this instruction
-        if (watchActive && (this.portWatchHit !== null || this.memWatchHit !== null)) {
-          this.markStop(this.portWatchHit !== null ? 'port' : 'watch', this.cpu.pc);
-          break;
+        let zxtlPC = -1;
+        if (debugStep) {
+          if (this.checkStops(this.cpu.pc)) break;
+          if (this.trace.active && this.trace.mode === 'full' && this.cpu.pc >= 0x4000) this.trace.captureFull();
+          if (this.trace.active && this.trace.mode === 'zxtl') zxtlPC = this.cpu.pc;
+          this.insnPc = this.cpu.pc;
         }
+        this.cpu.step();
+        if (debugStep) {
+          if (this.intOpen > 0) this.closeInterrupts();
+          if (zxtlPC >= 0) this.trace.captureZxtl(zxtlPC);
+          // Break mid-frame if a port or memory watchpoint fired during this instruction
+          if (watchActive && (this.portWatchHit !== null || this.memWatchHit !== null)) {
+            this.markStop(this.portWatchHit !== null ? 'port' : 'watch', this.cpu.pc);
+            break;
+          }
+        }
+        tookStep = true;
       }
 
       // IF1 page-out: now that the RET at 0x0700 has executed (fetched from the
@@ -1472,7 +1489,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
 
       // The speech chip runs on its own clock whether or not the audio is muted
       // (turbo), so software polling its busy bit still sees it make progress.
-      if (this.currah.enabled) this.currah.advance(elapsed, this.memory);
+      if (extraAudio && this.currah.enabled) this.currah.advance(elapsed, this.memory);
 
       // Advance tape playback and update ULA EAR bit (catches up any
       // T-states not already advanced by the port-in handler mid-instruction).
@@ -1492,14 +1509,17 @@ export class Spectrum extends Z80MachineBase implements Machine {
         if (this.saaCard.fitted) this.saaCard.discardPending();
       } else {
         this.mixer.accumulateLevel(this.ula.getAudioLevel(this.tapeSoundEnabled), elapsed);
-        // The DAC holds its last code between OUTs, so the level over this
-        // instruction is the latched one — within one instruction of exact.
-        if (this.specdrum.enabled) this.mixer.accumulateAux(this.specdrum.signedLevel, elapsed);
-        if (this.saaCard.fitted) this.saaCard.advance(elapsed);
-        this.mixer.generateSamples(
-          this.audio, this.ay, this.variant.hasAY,
-          this.currah.enabled ? this.currah : null, this.saaCard.fitted ? this.saaCard : null,
-        );
+        if (!extraAudio) {
+          this.mixer.generateSamples(this.audio, this.ay, this.variant.hasAY);
+        } else {
+          // The DAC holds its last code between OUTs.
+          if (this.specdrum.enabled) this.mixer.accumulateAux(this.specdrum.signedLevel, elapsed);
+          if (this.saaCard.fitted) this.saaCard.advance(elapsed);
+          this.mixer.generateSamples(
+            this.audio, this.ay, this.variant.hasAY,
+            this.currah.enabled ? this.currah : null, this.saaCard.fitted ? this.saaCard : null,
+          );
+        }
       }
     }
 
