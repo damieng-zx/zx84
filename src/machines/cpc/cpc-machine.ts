@@ -481,8 +481,7 @@ export class CpcMachine extends Z80MachineBase implements Machine {
   }
 
   // start / stop / destroy / tick / runUntil and the rAF frame loop live on
-  // BaseMachine. The CPC supplies only these hooks; its turbo path uses the
-  // base default (a fixed per-rAF budget).
+  // BaseMachine. The CPC supplies only these hooks.
 
   /** The RGBA frame buffer the rAF driver uploads to the display. */
   get hardwareColors(): HardwareColors | undefined { return this.config.isPlus ? undefined : cpcFirmwareColors(this.gateArray.palette); }
@@ -494,6 +493,23 @@ export class CpcMachine extends Z80MachineBase implements Machine {
 
   /** Turbo engaged for UI fast-forward, or while a cassette is actively loading. */
   protected inTurbo(): boolean { return this.turbo || (this.tapeTurbo && this.tapeLoadingActive); }
+
+  /** A turbo burst's frames go by unseen, so they are not drawn; one more,
+   *  drawn, is what the screen shows. All are drawn while something may look at
+   *  one of them: the Gunstick sees the picture, and a debugger stop shows it. */
+  protected override runTurboBurst(budgetMs: number): void {
+    if (this.gunstick.fitted || this.mayStop()) {
+      super.runTurboBurst(budgetMs);
+      return;
+    }
+    this.gateArray.drawing = false;
+    try {
+      super.runTurboBurst(budgetMs);
+    } finally {
+      this.gateArray.drawing = true;
+    }
+    this.stepFrame();
+  }
 
   // ── Beam ───────────────────────────────────────────────────────────────
 
