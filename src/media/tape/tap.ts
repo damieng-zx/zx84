@@ -91,9 +91,12 @@ export interface GroupStartBlock { kind: 'group-start'; name: string; }
 export interface GroupEndBlock { kind: 'group-end'; }
 export interface TextBlock     { kind: 'text'; text: string; }
 export interface ArchiveInfoBlock { kind: 'archive-info'; entries: { id: number; text: string }[]; }
+/** The tape repeats for ever from block `target` on. Always the last block, as
+ *  nothing after it can play. */
+export interface RepeatBlock { kind: 'repeat'; target: number; }
 
 export type TapeBlock = DataBlock | ToneBlock | PulsesBlock | CswBlock | PauseBlock | DirectBlock
-  | SetLevelBlock | StopIf48KBlock | GroupStartBlock | GroupEndBlock | TextBlock | ArchiveInfoBlock;
+  | SetLevelBlock | StopIf48KBlock | GroupStartBlock | GroupEndBlock | TextBlock | ArchiveInfoBlock | RepeatBlock;
 
 // ── Standard Spectrum tape timing (T-states per half-cycle) ──────────────
 
@@ -116,6 +119,18 @@ const enum TapePhase {
   TONE,
   PULSES,
   DIRECT,
+}
+
+/** Whether playing `block` takes any tape, or stops it. The rest only mark a
+ *  place, name something or set the level. */
+export function movesTape(block: TapeBlock): boolean {
+  switch (block.kind) {
+    case 'data': case 'tone': case 'pause': return true;
+    case 'pulses': return block.lengths.length > 0;
+    case 'csw': return block.pulses.length > 0;
+    case 'direct': return block.data.length > 0;
+    default: return false;
+  }
 }
 
 /** Phases timed as edge-terminated pulses (pulseLen / tInPulse). */
@@ -310,6 +325,7 @@ export class TapeDeck {
    * real-time tape playback without the block disappearing.
    */
   peekDataBlock(): DataBlock | null {
+    let repeated = false;
     while (this.position < this.blocks.length) {
       const block = this.blocks[this.position];
 
@@ -347,6 +363,13 @@ export class TapeDeck {
         continue;
       }
 
+      if (block.kind === 'repeat') {
+        if (repeated) return null;   // nothing in the part that repeats
+        repeated = true;
+        this.position = block.target;
+        continue;
+      }
+
       // Cosmetic / control blocks: skip
       this.position++;
     }
@@ -371,12 +394,18 @@ export class TapeDeck {
    * (prevents busy-loop retries when only custom blocks remain).
    */
   hasRomBlock(): boolean {
+    let repeated = false;
     for (let i = this.position; i < this.blocks.length; i++) {
       const block = this.blocks[i];
       if (block.kind === 'data') return block.source !== 'pure-data';
       if (block.kind === 'tone' || block.kind === 'pulses' || block.kind === 'csw' || block.kind === 'direct') return false;
       if (block.kind === 'pause' && block.duration === 0) return false;
       if (block.kind === 'stop-if-48k' && this.is48K) return false;
+      if (block.kind === 'repeat') {
+        if (repeated) return false;
+        repeated = true;
+        i = block.target - 1;
+      }
       // cosmetic/pause blocks: continue scanning
     }
     return false;
@@ -653,6 +682,7 @@ export class TapeDeck {
     if (idx === this.pauseAtBlock) this.paused = true;
     this.pauseAtBlock = -1;
     this.stopped = false;
+    let repeated = false;
     while (idx < this.blocks.length) {
       this.playbackIdx = idx;
       this.tInPulse = 0;
@@ -739,6 +769,13 @@ export class TapeDeck {
         case 'archive-info':
           this.position = idx + 1;
           idx++;
+          continue;
+
+        case 'repeat':
+          // Met twice without anything to play in between: that is the end.
+          idx = repeated ? this.blocks.length : block.target;
+          this.position = idx;
+          repeated = true;
           continue;
       }
     }
@@ -922,35 +959,23 @@ export class TapeDeck {
     this.pulseLen = bit ? this.bBit1 : this.bBit0;
   }
 
+  /**
+   * A data block's last edge has just passed: play the block's own pause. With
+   * none, the next block starts right there, so a loader that reads several in
+   * a row loses no time.
+   *
+   * But where the tape ends or stops, a deck that did so at once would take the
+   * line away in the same instant as that last edge. The loader timing the last
+   * pulse would never see it, and many of them reset the machine when an edge
+   * does not come (Thundercats, Kong Strikes Back). So the level is held for 1ms
+   * first, as at any other pause.
+   */
   private enterPause(): void {
-    this.phase = TapePhase.PAUSE;
     this.position = this.playbackIdx + 1;
-    // pauseRemaining was set by beginDataBlock from block.pause (ms→T);
-    // startPause schedules the 1ms-hold-then-low drop. 1ms is real time, so
-    // it comes from the CPU clock, not pulseScale.
-    const flipAt = this.oneMs();
-
-    // A custom loader reading the FINAL bit of a block needs one more edge
-    // after the last data pulse to terminate its pulse-timing loop. Mid-tape
-    // that edge is supplied by the next block's pilot (or, for a real pause,
-    // by this flip). But the last edge-producing block on the tape with a
-    // zero/short pause supplies none — the level just freezes — so the loader
-    // hunts for an edge that never comes and times out. Many turbo loaders
-    // treat that timeout as a fatal read error and reboot (e.g. Thundercats
-    // 128K RET-chains to 0x0000). Guarantee a terminating flip in that case by
-    // extending the pause to flipAt. FUSE/libspectrum end the tape equivalently
-    // cleanly. Mid-tape zero pauses (continuous multi-block loaders) are left
-    // untouched: their next block begins immediately and provides the edge.
-    if (this.pauseRemaining < flipAt && !this.hasFollowingBlock()) {
-      this.pauseRemaining = flipAt;
-    }
-    if (this.pauseRemaining > 0) {
-      this.startPause(this.pauseRemaining);
-    } else {
-      // No pause: the next block starts right on this block's last edge.
-      this.pauseFlipAt = -1;
-      this.beginBlock(this.playbackIdx + 1);
-    }
+    // pauseRemaining was set by beginDataBlock from block.pause (ms→T).
+    if (this.pauseRemaining > 0) this.startPause(this.pauseRemaining);
+    else if (this.runsOn()) this.beginBlock(this.playbackIdx + 1);
+    else this.startPause(this.oneMs());
   }
 
   /**
@@ -973,10 +998,22 @@ export class TapeDeck {
     return Math.round(this.cpuClock / 1000);
   }
 
-  /** True if any block follows the one currently playing (so the loader will
-   *  get its next edge from that block rather than dead end-of-tape silence). */
-  private hasFollowingBlock(): boolean {
-    return this.playbackIdx + 1 < this.blocks.length;
+  /** Whether the tape runs on past the current block. Labels and group marks
+   *  after it are not tape: a TZX often closes a group after its last data. */
+  private runsOn(): boolean {
+    let repeated = false;
+    for (let i = this.playbackIdx + 1; i < this.blocks.length; i++) {
+      const block = this.blocks[i];
+      if (block.kind === 'pause' && block.duration === 0) return false;
+      if (block.kind === 'stop-if-48k' && this.is48K) return false;
+      if (movesTape(block)) return true;
+      if (block.kind === 'repeat') {
+        if (repeated) return false;
+        repeated = true;
+        i = block.target - 1;
+      }
+    }
+    return false;
   }
 
   /** Reconstruct raw block bytes: flag + payload + XOR checksum */

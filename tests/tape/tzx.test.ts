@@ -651,6 +651,40 @@ describe('TZX — 0x23 Jump to Block', () => {
   });
 
 
+  it('keeps a jump back that plays part of the tape for ever', () => {
+    // Tai-Pan: the game, then a stop and a level twice over, then back to the
+    // first stop. Jump offsets count blocks from the jump itself: -4 from block
+    // 5 is block 1.
+    const data = tzx(header(), block20(9), block20(0), block12(100, 5), block20(0), block12(200, 5), block23(-4), block20(77));
+    expect(parseTZX(data)).toEqual([
+      { kind: 'pause', duration: 9 },
+      { kind: 'pause', duration: 0 },
+      { kind: 'tone', pulseLen: 100, count: 5 },
+      { kind: 'pause', duration: 0 },
+      { kind: 'tone', pulseLen: 200, count: 5 },
+      { kind: 'repeat', target: 1 },
+    ]);
+  });
+
+  it('points the repeat at the block as played, when a loop before it was expanded', () => {
+    // The loop is three blocks in the file and four pauses on the tape, so the
+    // tone the jump goes back to is block 3 in one and block 4 in the other.
+    const data = tzx(header(), block24(4), block20(1), block25(), block12(100, 5), block23(-1));
+    const blocks = parseTZX(data);
+    expect(blocks.map(b => b.kind)).toEqual(['pause', 'pause', 'pause', 'pause', 'tone', 'repeat']);
+    expect(blocks[5]).toEqual({ kind: 'repeat', target: 4 });
+  });
+
+  it('does not take a sequence called twice for a repeat', () => {
+    // Blocks 0 and 1 both call block 3, which returns.
+    const data = tzx(header(), block26([3]), block26([2]), block23(3), block20(5), block27(), block20(8));
+    expect(parseTZX(data).map((b) => (b as PauseBlock).duration)).toEqual([5, 5, 8]);
+  });
+
+  it('rejects a jump back over nothing that plays', () => {
+    expect(() => parseTZX(tzx(header(), block20(5), block22(), block23(-1)))).toThrow(/does not terminate/);
+  });
+
   it('rejects a block whose declared payload is truncated', () => {
     const corrupt = tzx(header(), [0x10, ...w16(0), ...w16(4), 0xFF, 0x01]);
     expect(() => parseTZX(corrupt)).toThrow('Truncated TZX block');

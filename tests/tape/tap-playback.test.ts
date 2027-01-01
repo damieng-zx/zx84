@@ -1059,7 +1059,9 @@ describe('TapeDeck — large advance() spanning phases', () => {
 // block has a zero/short pause, the tape used to freeze the level instantly —
 // the loader hunted for an edge that never came, timed out, and (for turbo
 // loaders like Thundercats 128K) RET-chained to 0x0000, rebooting the machine.
-// enterPause now guarantees a terminating low-flip when no block follows.
+// enterPause now guarantees a terminating low-flip when no block follows. A
+// label or a closed group after the data is not a block that follows: Kong
+// Strikes Back, Catch 23 and Knight Rider end that way, and reset the machine.
 
 describe('TapeDeck — terminating edge at end of tape', () => {
   it('holds a terminating pause and flips the level after the LAST block (pause=0)', () => {
@@ -1084,6 +1086,41 @@ describe('TapeDeck — terminating edge at end of tape', () => {
     expect(deck.earBit).toBe(0); // terminating edge drove the level low
   });
 
+  const last = (): DataBlock => makeData(0xFF, [0xFF], {
+    pilotCount: 0, bit0Pulse: 10, bit1Pulse: 10, pause: 0, source: 'pure-data',
+  });
+  it.each<[string, TapeBlock[]]>([
+    ['the end of a group', [{ kind: 'group-end' }]],
+    ['a text label', [{ kind: 'text', text: 'end' }, { kind: 'group-end' }]],
+    ['a stop-the-tape block', [{ kind: 'pause', duration: 0 }, { kind: 'tone', pulseLen: 50, count: 9 }]],
+  ])('holds the last level for 1ms when only %s follows', (_name, after) => {
+    const deck = deckWith(last(), ...after);
+    deck.startPlayback();
+    deck.advance(159);                 // all but the last T-state of 8 bits x 2 x 10T
+    const before = deck.earBit;
+    deck.advance(1);
+    expect(deck.earBit).toBe(before ^ 1);
+    deck.advance(3499);                // 1ms is 3500T at 3.5MHz
+    expect(deck.playing && !deck.paused).toBe(true);
+    deck.advance(1);
+    expect(deck.playing && !deck.paused).toBe(false);
+  });
+
+  it('a stop for 48K machines only is no end of the tape on a 128K', () => {
+    const blocks: TapeBlock[] = [last(), { kind: 'stop-if-48k' }, { kind: 'tone', pulseLen: 50, count: 9 }];
+    const on128 = deckWith(...blocks);
+    on128.startPlayback();
+    on128.advance(160 + 50);           // straight into the tone: its first edge
+    expect(on128.seconds * 3_500_000).toBeCloseTo(210, 3);
+    const on48 = deckWith(...blocks);
+    on48.is48K = true;
+    on48.startPlayback();
+    on48.advance(160 + 3499);
+    expect(on48.paused).toBe(false);
+    on48.advance(1);
+    expect(on48.paused).toBe(true);
+  });
+
   it('does NOT delay a zero-pause block when another block follows (continuous loaders)', () => {
     // First block pause=0 with a following tone block: the loader gets its next
     // edge from the tone, so no terminating pause must be inserted.
@@ -1098,6 +1135,72 @@ describe('TapeDeck — terminating edge at end of tape', () => {
     deck.advance(1);          // one tick must cross straight into the tone
     expect((deck as any).playbackIdx).toBe(1);
     expect((deck as any).phase).toBe(6); // TapePhase.TONE — no 1ms stall
+  });
+});
+
+// ── A tape that repeats (a TZX jump back, Tai-Pan) ───────────────────────────
+
+describe('TapeDeck — repeat block', () => {
+  const tone = (pulseLen: number): ToneBlock => ({ kind: 'tone', pulseLen, count: 1 });
+
+  it('plays from the target again, round and round, and never finishes', () => {
+    const deck = deckWith(tone(100), tone(30), tone(50), { kind: 'repeat', target: 1 });
+    deck.startPlayback();
+    const at: number[] = [];
+    let level = deck.earBit;
+    for (let t = 1; t <= 340; t++) {
+      deck.advance(1);
+      if (deck.earBit !== level) { at.push(t); level = deck.earBit; }
+    }
+    expect(at).toEqual([100, 130, 180, 210, 260, 290, 340]);
+    expect(deck.finished).toBe(false);
+  });
+
+  it('stops at a stop-the-tape block each time round, and plays on when resumed', () => {
+    const deck = deckWith({ kind: 'pause', duration: 0 }, tone(30), { kind: 'repeat', target: 0 });
+    deck.startPlayback();
+    for (let round = 0; round < 3; round++) {
+      expect(deck.paused).toBe(true);
+      expect(deck.position).toBe(1);
+      deck.paused = false;
+      const level = deck.earBit;
+      deck.advance(29);
+      expect(deck.earBit).toBe(level);
+      deck.advance(1);
+      expect(deck.earBit).toBe(level ^ 1);
+    }
+  });
+
+  it('keeps a zero-pause block running straight into the part that repeats', () => {
+    const data = makeData(0xFF, [0xFF], {
+      pilotCount: 0, bit0Pulse: 10, bit1Pulse: 10, pause: 0, source: 'pure-data',
+    });
+    const deck = deckWith(tone(40), data, { kind: 'repeat', target: 0 });
+    deck.startPlayback();
+    deck.advance(40 + 160);
+    const level = deck.earBit;
+    deck.advance(40);
+    expect(deck.earBit).toBe(level ^ 1);
+  });
+
+  it('gives the ROM trap the first block of the part that repeats', () => {
+    const data = makeData(0xFF, [1, 2, 3]);
+    const deck = deckWith(makeData(0xFF, [9]), { kind: 'text', text: 'level' }, data, { kind: 'repeat', target: 1 });
+    deck.position = 3;
+    expect(deck.hasRomBlock()).toBe(true);
+    expect(deck.nextDataBlock()).toBe(data);
+    expect(deck.position).toBe(3);
+  });
+
+  it('ends the tape rather than hang when nothing in the repeat plays', () => {
+    const deck = deckWith(tone(10), { kind: 'text', text: 'x' }, { kind: 'repeat', target: 1 });
+    deck.startPlayback();
+    deck.advance(10);
+    expect(deck.playing).toBe(false);
+    expect(deck.finished).toBe(true);
+    deck.position = 1;
+    expect(deck.hasRomBlock()).toBe(false);
+    expect(deck.peekDataBlock()).toBeNull();
   });
 });
 
