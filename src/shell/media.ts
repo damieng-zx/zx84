@@ -1028,6 +1028,13 @@ export function setOsborneCpmEnabled(on: boolean): void {
   void applyBootDisk();
 }
 
+/** Fit the Osborne 1's "CP/M" and put its disk in an empty drive A, ready to
+ *  start from. */
+export async function fitOsborneCpm(): Promise<void> {
+  setOsborneCpmEnabled(true);
+  await applyBootDisk();
+}
+
 /**
  * Flip a combined "flippy" disk in drive `unit` (0 = A:, 1 = B:) to its other side.
  */

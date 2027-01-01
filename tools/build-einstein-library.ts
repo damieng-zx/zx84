@@ -18,7 +18,7 @@ import { unzip } from '../src/media/zip.ts';
 import { crc32Hex, type LibrarySources } from '../src/library/library-source.ts';
 import { EINSTEIN_FORMAT, EINSTEIN_IMAGE_EXTENSIONS } from '../src/library/einstein-library.ts';
 import { buildTitleLibrary } from '../src/library/title-library.ts';
-import { checkLinks, download, eachOf, internetArchive, readCatalogue, writeLibrary } from './library-tools.ts';
+import { checkLinks, download, eachOf, internetArchive, readCatalogue, withShots, writeLibrary } from './library-tools.ts';
 
 const TOSEC = 'Tatung_Einstein_TC-01_TOSEC_2012_04_23';
 
@@ -64,7 +64,7 @@ async function main(): Promise<void> {
   const { titles, skipped } = buildTitleLibrary(EINSTEIN_FORMAT, records, SOURCES, images, mirrors);
   const files = titles.flatMap(title => title.files);
   // The files are in two items there, which this search finds.
-  writeLibrary('einstein', { provider: internetArchive('search?query=tatung+einstein'), sources: SOURCES, titles }, files);
+  writeLibrary('einstein', { provider: internetArchive('search?query=tatung+einstein'), sources: SOURCES, titles: withShots('einstein', titles) }, files);
   console.log(`Einstein: ${records.length} titles in the catalogue → ${titles.length} with a verified disk, ${files.length} files`);
   for (const s of skipped) console.log(`  left out ${s.id}: ${s.reason}`);
   if (skipped.some(s => s.reason === 'could not be downloaded')) process.exitCode = 1;

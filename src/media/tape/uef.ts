@@ -306,6 +306,13 @@ export function uefChunksToBlocks(chunks: readonly UefChunk[], options: UefOptio
   return blocks;
 }
 
+/** One tape out of several, in order: a program whose parts were kept as a file
+ *  each, put back on the cassette they came from. */
+export async function joinUef(tapes: readonly Uint8Array[]): Promise<Uint8Array> {
+  const raw = await Promise.all(tapes.map(tape => (isGzip(tape) ? gunzip(tape) : tape)));
+  return buildUef(raw.flatMap(parseUefChunks));
+}
+
 /** Parse a (possibly gzipped) UEF into pulse blocks. */
 export async function parseUEF(data: Uint8Array, options: UefOptions = {}): Promise<TapeBlock[]> {
   const raw = isGzip(data) ? await gunzip(data) : data;

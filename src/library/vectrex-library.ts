@@ -13,7 +13,7 @@
 
 import { nameMatches } from './name-match.ts';
 import { describeDumpFlags, dumpRank, hasDumpFlag, parseTosecName, type TosecName } from './tosec-name.ts';
-import { crc32Hex, type LibraryDocument, type LibraryFile } from './library-source.ts';
+import { crc32Hex, type LibraryDocument, type LibraryFile, type LibraryShot } from './library-source.ts';
 
 // ── The document ───────────────────────────────────────────────────────────
 
@@ -27,6 +27,8 @@ export interface VectrexFile extends LibraryFile {
 }
 
 export interface VectrexTitle {
+  /** Made from the name and the year: its pictures are named after it. */
+  id: string;
   /** Version included. */
   title: string;
   /** Absent when TOSEC cannot pin one down. */
@@ -46,6 +48,20 @@ export interface VectrexTitle {
   hardware?: string[];
   /** Dumps, best first. */
   files: VectrexFile[];
+  /** The pictures there are of it. */
+  shots?: LibraryShot[];
+}
+
+/** An id for each title, in the same order: these are not in 8bitdb, whose ids
+ *  name the pictures of every other library's titles. */
+export function vectrexTitleIds(titles: readonly Pick<VectrexTitle, 'title' | 'year'>[]): string[] {
+  const used = new Map<string, number>();
+  return titles.map(({ title, year }) => {
+    const id = ['vectrex', ...title.toLowerCase().match(/[a-z0-9]+/g) ?? [], ...(year ? [year] : [])].join('-');
+    const n = (used.get(id) ?? 0) + 1;
+    used.set(id, n);
+    return n > 1 ? `${id}-${n}` : id;
+  });
 }
 
 export interface VectrexLibrary extends LibraryDocument {
@@ -120,7 +136,7 @@ export function buildVectrexTitles(sources: readonly VectrexSourceFile[]): Vectr
     groups.set(key, group);
   }
 
-  const titles: VectrexTitle[] = [];
+  const titles: Omit<VectrexTitle, 'id'>[] = [];
   for (const { category, dumps } of groups.values()) {
     dumps.sort((a, b) => a.rank - b.rank || a.fileName.localeCompare(b.fileName));
     const good = dumps.filter(d => !hasDumpFlag(d.name, 'b'));
@@ -160,7 +176,8 @@ export function buildVectrexTitles(sources: readonly VectrexSourceFile[]): Vectr
   }
 
   titles.sort((a, b) => a.title.localeCompare(b.title) || (a.year ?? 0) - (b.year ?? 0));
-  return { titles, skipped };
+  const ids = vectrexTitleIds(titles);
+  return { titles: titles.map((title, i) => ({ id: ids[i], ...title })), skipped };
 }
 
 // ── Browsing ──────────────────────────────────────────────────────────────

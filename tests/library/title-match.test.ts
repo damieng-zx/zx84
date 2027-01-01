@@ -4,7 +4,7 @@ import { parseLibraryQuery } from '@/library/catalog.ts';
 import { matchesTitle, modelForFile, versionForModel } from '@/library/title-match.ts';
 
 describe('browsing', () => {
-  const title = { title: 'The Wall', aliases: ['Brickwork'], publisher: 'Syntaxsoft', developer: 'A Key', genre: 'Puzzle Game' };
+  const title = { id: 'memotech-the-wall', title: 'The Wall', aliases: ['Brickwork'], publisher: 'Syntaxsoft', developer: 'A Key', genre: 'Puzzle Game' };
   const match = (query: string, genres: string[] = []) => matchesTitle(title, parseLibraryQuery(query), new Set(genres));
 
   it('finds a title by its alias and by who wrote it', () => {

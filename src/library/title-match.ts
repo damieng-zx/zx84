@@ -1,9 +1,12 @@
 /** What the browsers of the 8bitdb libraries ask of a title and its files. */
 
 import type { LibraryQuery } from './catalog.ts';
+import type { LibraryShot } from './library-source.ts';
 import { nameMatches } from './name-match.ts';
 
 export interface SearchableTitle {
+  /** Its id in 8bitdb, which its pictures are named after. */
+  id: string;
   title: string;
   aliases?: string[];
   year?: number;
@@ -11,6 +14,8 @@ export interface SearchableTitle {
   developer?: string;
   /** An 8bitdb genre: "Arcade Game: Platform", "Utility", … */
   genre: string;
+  /** The pictures there are of it. */
+  shots?: LibraryShot[];
 }
 
 /** An empty set of genres lets everything through. */

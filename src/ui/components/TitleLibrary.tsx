@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { HiOutlineArrowDownTray, HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
 import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 import { LibraryProviderNotice } from '@/ui/components/LibraryProviderNotice.tsx';
+import { LibraryShots } from '@/ui/components/LibraryShots.tsx';
 import { parseLibraryQuery } from '@/library/catalog.ts';
 import { downloadLibraryFile, fetchLibrary } from '@/library/library-source.ts';
 import { matchesTitle, modelForFile, versionForModel } from '@/library/title-match.ts';
@@ -43,6 +44,7 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
           <span class="library-detail-pubname">{[credits(), props.title.year].filter(Boolean).join(', ')}</span>
           <span class="library-detail-genre">{[props.title.genre, ...(props.title.tags ?? [])].join(' · ')}</span>
         </div>
+        <LibraryShots library={options.library} id={props.title.id} title={props.title.title} shots={props.title.shots ?? []} models={modelNames} />
         <Show when={models().length < modelNames.length}>
           <div class="library-detail-note">Runs on the {models().map(model => options.models[model]).join(' and ')}.</div>
         </Show>
@@ -53,7 +55,7 @@ export function createTitleLibrary<F extends TitleFile>(options: TitleLibraryOpt
               {(file, index) => (
                 <div class="library-dump" classList={{ loading: props.loading === file }} title={file.swap ? `Put ${file.name} in the drive` : file.name} onClick={() => props.onPlay(file)}>
                   <span class="library-title">{file.label ?? `${options.media} ${index() + 1}`}</span>
-                  <span class="library-meta">{Math.round(file.size / 1024)}K</span>
+                  <span class="library-meta">{Math.round([file, ...(file.parts ?? [])].reduce((size, part) => size + part.size, 0) / 1024)}K</span>
                   <span class="library-play">
                     <Show when={props.loading === file} fallback={file.swap ? <HiOutlineArrowDownTray /> : <HiOutlinePlay />}><span class="library-spinner" /></Show>
                   </span>

@@ -1,0 +1,3090 @@
+{
+ "atom-3d-asteroids": {
+  "title": "3D Asteroids",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13950
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14835
+  }
+ },
+ "atom-3d-oxo": {
+  "title": "3D Oxo",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:300 key:O key:enter wait:600 key:Y key:enter wait:600 type:111 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 10350
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:300 key:O key:enter wait:600 key:Y key:enter wait:600 type:111 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 11805
+  }
+ },
+ "atom-747": {
+  "title": "747",
+  "loading": {
+   "steps": "load wait:200 type:3000 key:enter wait:200 type:300 key:enter wait:200 type:5 key:enter wait:300 type:5 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14205
+  },
+  "running": {
+   "steps": "load wait:200 type:3000 key:enter wait:200 type:300 key:enter wait:200 type:5 key:enter wait:300 type:5 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15495
+  }
+ },
+ "atom-acorn-kong": {
+  "title": "Acorn Kong",
+  "loading": {
+   "steps": "load wait:200 key:1 wait:900 key:space wait:100",
+   "file": 0,
+   "model": "atom",
+   "frame": 12810
+  },
+  "running": {
+   "steps": "load wait:200 key:1 wait:900 key:space wait:100",
+   "file": 0,
+   "model": "atom",
+   "frame": 13365
+  }
+ },
+ "atom-acorn-pilot": {
+  "title": "Acorn Pilot",
+  "loading": {
+   "steps": "load wait:200 hold:space:40 wait:900 hold:E:60 wait:300 shot wait:300 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 13365
+  },
+  "note": "Only the title seen"
+ },
+ "atom-africa-diamond": {
+  "title": "Africa Diamond",
+  "running": {
+   "steps": "load wait:300 type:Y key:enter wait:100 key:space wait:3600 shot wait:1800 shot key:enter wait:200 shot type:LOOK key:enter wait:300 shot type:S key:enter wait:300 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 21495
+  },
+  "note": "Answer Y to FIRST RUN, then press a key at PLAY TAPE"
+ },
+ "atom-air-attack": {
+  "title": "Air Attack",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 30480
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 30975
+  }
+ },
+ "atom-alarm-clock": {
+  "title": "Alarm Clock",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:150 type:12 key:enter wait:100 type:30 key:enter wait:150 type:0 key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 3525
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:150 type:12 key:enter wait:100 type:30 key:enter wait:150 type:0 key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 4320
+  }
+ },
+ "atom-alien-destroy": {
+  "title": "Alien Destroy",
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:200 key:enter wait:400 hold:ctrl:60 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 6195
+  },
+  "note": "No title screen"
+ },
+ "atom-alien-trap": {
+  "title": "Alien Trap",
+  "loading": {
+   "steps": "load wait:200 key:shift wait:400 hold:enter:20 wait:100 hold:up:20 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 12150
+  },
+  "running": {
+   "steps": "load wait:200 key:shift wait:400 hold:enter:20 wait:100 hold:up:20 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 12885
+  }
+ },
+ "atom-amoeba": {
+  "title": "Amoeba",
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:300 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 8745
+  },
+  "note": "No title screen"
+ },
+ "atom-anagrams": {
+  "title": "Anagrams",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 4080
+  },
+  "note": "No title screen"
+ },
+ "atom-asteroids": {
+  "title": "Asteroids",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8985
+  },
+  "note": "No title screen"
+ },
+ "atom-astrafire": {
+  "title": "Astrafire",
+  "running": {
+   "steps": "load wait:150 key:4 key:enter wait:400 key:space wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13290
+  },
+  "note": "No title screen"
+ },
+ "atom-astrobirds": {
+  "title": "Astrobirds",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13725
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14985
+  }
+ },
+ "atom-astrocrunch": {
+  "title": "Astrocrunch",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13995
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14880
+  }
+ },
+ "atom-atom-art": {
+  "title": "Atom Art",
+  "loading": {
+   "steps": "load wait:150 type:20 key:enter wait:600 key:S wait:300 key:enter wait:600 key:space wait:600 key:S wait:300 hold:D:90 wait:60 hold:X:60 wait:60 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 4710
+  },
+  "note": "Only the instructions; drawing screen stays nearly blank"
+ },
+ "atom-atom-breakout": {
+  "title": "Atom Breakout",
+  "running": {
+   "steps": "load wait:150 key:3 key:enter wait:300 key:space wait:200 hold:shift:20 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 5580
+  },
+  "note": "No title screen"
+ },
+ "atom-atom-business": {
+  "title": "Atom Business",
+  "loading": {
+   "steps": "load wait:150 type:125 key:enter wait:150 type:15 key:enter wait:200 type:2 key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 2190
+  },
+  "note": "Only one question"
+ },
+ "atom-atom-business-game": {
+  "title": "Atom Business Game",
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:200 type:BOB key:enter wait:300 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13245
+  },
+  "note": "No title screen"
+ },
+ "atom-atom-database": {
+  "title": "Atom Database",
+  "note": "Only a bare command prompt under the loading messages"
+ },
+ "atom-atom-desk-diary": {
+  "title": "Atom Desk Diary",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13695
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14250
+  }
+ },
+ "atom-atom-invaders": {
+  "title": "Atom Invaders",
+  "loading": {
+   "steps": "load wait:150 key:1 wait:200 key:enter wait:900 hold:space:20 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 13725
+  },
+  "running": {
+   "steps": "load wait:150 key:1 wait:200 key:enter wait:900 hold:space:20 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 15195
+  }
+ },
+ "atom-atom-pascal": {
+  "title": "Atom Pascal",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 56280
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 56925
+  }
+ },
+ "atom-atom-quest": {
+  "title": "Atom Quest",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13770
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14025
+  }
+ },
+ "atom-atom-squash": {
+  "title": "Atom Squash",
+  "running": {
+   "steps": "wait:60 load wait:30 shot wait:60 shot wait:60 shot wait:60 shot wait:120 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 3212
+  },
+  "note": "No title screen"
+ },
+ "atom-atom-synthesiser": {
+  "title": "Atom Synthesiser",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 19440
+  },
+  "note": "No title screen"
+ },
+ "atom-atomcalc": {
+  "title": "Atomcalc",
+  "loading": {
+   "steps": "load wait:200 type:100 key:enter wait:100 hold:down:8 type:250 key:enter wait:100",
+   "file": 0,
+   "model": "atom",
+   "frame": 11640
+  },
+  "running": {
+   "steps": "load wait:200 type:100 key:enter wait:100 hold:down:8 type:250 key:enter wait:100",
+   "file": 0,
+   "model": "atom",
+   "frame": 12165
+  }
+ },
+ "atom-atomic-drawing-pad": {
+  "title": "Atomic Drawing Pad",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:600 shot key:D wait:300 hold:H:60 hold:B:60 wait:200 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 5700
+  },
+  "note": "Only the menu"
+ },
+ "atom-atomic-space-battle": {
+  "title": "Atomic Space Battle",
+  "note": "Lists its own assembly, then a near-blank screen"
+ },
+ "atom-atomstore": {
+  "title": "Atomstore",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13755
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14325
+  }
+ },
+ "atom-attack": {
+  "title": "Attack",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 3795
+  },
+  "note": "No title screen"
+ },
+ "atom-awari": {
+  "title": "Awari",
+  "loading": {
+   "steps": "load wait:200 key:Y wait:300 key:3 wait:600 key:4 wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 5865
+  },
+  "running": {
+   "steps": "load wait:200 key:Y wait:300 key:3 wait:600 key:4 wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 7200
+  }
+ },
+ "atom-babies": {
+  "title": "Babies",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13695
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13920
+  }
+ },
+ "atom-backgammon": {
+  "title": "Backgammon",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14685
+  },
+  "note": "No title screen"
+ },
+ "atom-backgammon-pcw": {
+  "title": "Backgammon (PCW)",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14295
+  },
+  "note": "No title screen"
+ },
+ "atom-ballistics": {
+  "title": "Ballistics",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8265
+  },
+  "note": "No title screen"
+ },
+ "atom-bases": {
+  "title": "Bases",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:200 type:2 key:enter wait:150 type:1011 key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 4530
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:200 type:2 key:enter wait:150 type:1011 key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 5265
+  }
+ },
+ "atom-battleships": {
+  "title": "Battleships",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5100
+  },
+  "note": "No title screen"
+ },
+ "atom-beetle": {
+  "title": "Beetle",
+  "loading": {
+   "steps": "load wait:500 key:3 wait:60 key:enter wait:200 key:N wait:60 key:enter wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 10710
+  },
+  "running": {
+   "steps": "load wait:500 key:3 wait:60 key:enter wait:200 key:N wait:60 key:enter wait:900 shot key:space wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 12591
+  }
+ },
+ "atom-bit-bandit": {
+  "title": "Bit Bandit",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6285
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6570
+  }
+ },
+ "atom-black-box": {
+  "title": "Black Box",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 7095
+  },
+  "note": "Only one screen"
+ },
+ "atom-blitz": {
+  "title": "Blitz",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 7935
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8280
+  }
+ },
+ "atom-blitzkrieg": {
+  "title": "Blitzkrieg",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8070
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8730
+  }
+ },
+ "atom-blockbuster": {
+  "title": "Blockbuster",
+  "loading": {
+   "steps": "load wait:200 key:space wait:200 key:3 key:enter wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 4635
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:200 key:3 key:enter wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 5400
+  }
+ },
+ "atom-bombs-away": {
+  "title": "Bombs Away",
+  "running": {
+   "steps": "load wait:200 type:60 key:enter wait:150 type:30 key:enter wait:30 shot wait:30 shot wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 29834
+  },
+  "note": "Only one screen"
+ },
+ "atom-bone-hunt": {
+  "title": "Bone Hunt",
+  "running": {
+   "steps": "load wait:150 key:3 key:enter wait:500",
+   "file": 0,
+   "model": "atom",
+   "frame": 7470
+  },
+  "note": "No title screen"
+ },
+ "atom-breakout": {
+  "title": "Breakout",
+  "loading": {
+   "steps": "load wait:200 key:ctrl wait:200 hold:ctrl:10 wait:60 hold:shift:30 wait:60",
+   "file": 0,
+   "model": "atom",
+   "frame": 7755
+  },
+  "running": {
+   "steps": "load wait:200 key:ctrl wait:200 hold:ctrl:10 wait:60 hold:shift:30 wait:60",
+   "file": 0,
+   "model": "atom",
+   "frame": 8220
+  }
+ },
+ "atom-breakout-2k": {
+  "title": "Breakout (2K)",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 4635
+  },
+  "note": "Only one screen"
+ },
+ "atom-breakout-candvg": {
+  "title": "Breakout (C&VG)",
+  "loading": {
+   "steps": "load wait:200 key:3 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 10290
+  },
+  "running": {
+   "steps": "load wait:200 key:3 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 10605
+  }
+ },
+ "atom-breakout-getting-acquainted": {
+  "title": "Breakout (Getting Acquainted)",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 2505
+  },
+  "note": "No title screen"
+ },
+ "atom-breakout-introductory-package": {
+  "title": "Breakout (Introductory Package)",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6675
+  },
+  "note": "No title screen"
+ },
+ "atom-breakout-the-atom": {
+  "title": "Breakout (The Atom)",
+  "running": {
+   "steps": "load wait:150 key:5 key:enter wait:500",
+   "file": 0,
+   "model": "atom",
+   "frame": 2115
+  },
+  "note": "No title screen"
+ },
+ "atom-bug-battle": {
+  "title": "Bug Battle",
+  "loading": {
+   "steps": "load wait:200 key:5 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 5985
+  },
+  "running": {
+   "steps": "load wait:200 key:5 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 6375
+  }
+ },
+ "atom-bullion-snatch": {
+  "title": "Bullion Snatch",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 4665
+  },
+  "note": "No title screen"
+ },
+ "atom-cakes": {
+  "title": "Cakes",
+  "running": {
+   "steps": "load wait:30 shot wait:60 shot wait:60 shot wait:100 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 1758
+  },
+  "note": "No title screen"
+ },
+ "atom-calendar": {
+  "title": "Calendar",
+  "loading": {
+   "steps": "load wait:500 type:APRIL key:enter wait:300 type:1982 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 1905
+  },
+  "running": {
+   "steps": "load wait:500 type:APRIL key:enter wait:300 type:1982 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 3090
+  }
+ },
+ "atom-calendar-pct": {
+  "title": "Calendar (PCT)",
+  "loading": {
+   "steps": "load wait:150 key:4 key:enter wait:150 type:1982 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 4860
+  },
+  "running": {
+   "steps": "load wait:150 key:4 key:enter wait:150 type:1982 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 5430
+  }
+ },
+ "atom-cat-and-mouse": {
+  "title": "Cat and Mouse",
+  "loading": {
+   "steps": "load wait:150 key:N key:enter wait:900 type:5 key:enter wait:300 shot type:A key:enter wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 6690
+  },
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:900 type:5 key:enter wait:300 shot type:A key:enter wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 9138
+  }
+ },
+ "atom-centipede": {
+  "title": "Centipede",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14295
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15180
+  }
+ },
+ "atom-cesil-interpreter": {
+  "title": "CESIL Interpreter",
+  "loading": {
+   "steps": "load wait:200 type:HELP key:enter wait:200 type:LIST key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 11130
+  },
+  "note": "Only the ready prompt"
+ },
+ "atom-chess": {
+  "title": "Chess",
+  "running": {
+   "steps": "load wait:200 type:E2-E4 key:enter wait:2400",
+   "file": 0,
+   "model": "atom",
+   "frame": 14775
+  },
+  "note": "No title screen"
+ },
+ "atom-chess-bug-byte": {
+  "title": "Chess (Bug-Byte)",
+  "loading": {
+   "steps": "load wait:600 type:WHITE key:enter wait:600 shot wait:900 shot type:E2E4 key:enter wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 19016
+  },
+  "note": "Only one screen"
+ },
+ "atom-connect-4": {
+  "title": "Connect 4",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6060
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 7155
+  }
+ },
+ "atom-constellation": {
+  "title": "Constellation",
+  "loading": {
+   "steps": "load wait:150 type:51 key:enter wait:150 key:W key:enter wait:150 type:1 key:enter wait:150 type:12 key:enter wait:150 type:6 key:enter wait:150 type:22 key:enter wait:150 type:0 key:enter wait:150 type:45 key:enter wait:300 type:180 key:enter wait:900 shot key:enter wait:2400 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 13995
+  },
+  "running": {
+   "steps": "load wait:150 type:51 key:enter wait:150 key:W key:enter wait:150 type:1 key:enter wait:150 type:12 key:enter wait:150 type:6 key:enter wait:150 type:22 key:enter wait:150 type:0 key:enter wait:150 type:45 key:enter wait:300 type:180 key:enter wait:900 shot key:enter wait:2400 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 19259
+  }
+ },
+ "atom-cowboy-shoot-out": {
+  "title": "Cowboy Shoot-Out",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13815
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15090
+  }
+ },
+ "atom-cylon-attack": {
+  "title": "Cylon Attack",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15330
+  },
+  "note": "No title screen"
+ },
+ "atom-d-lair": {
+  "title": "D-Lair",
+  "running": {
+   "steps": "load wait:900 type:NORTH key:enter wait:200 shot type:LOOK key:enter wait:200 shot type:NORTH key:enter wait:300 shot type:SOUTH key:enter wait:300 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 30797
+  },
+  "note": "No title screen"
+ },
+ "atom-dambusters": {
+  "title": "Dambusters",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8220
+  },
+  "note": "No title screen"
+ },
+ "atom-death-satellite": {
+  "title": "Death Satellite",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 30165
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 37665
+  }
+ },
+ "atom-defender": {
+  "title": "Defender",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14490
+  },
+  "note": "No title screen"
+ },
+ "atom-demon-dungeon": {
+  "title": "Demon Dungeon",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:600 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14310
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:600 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15150
+  }
+ },
+ "atom-detective": {
+  "title": "Detective",
+  "loading": {
+   "steps": "load wait:900 key:space wait:900 hold:space:30 wait:900 type:Y key:enter wait:900",
+   "file": 0,
+   "model": "atom",
+   "frame": 13725
+  },
+  "note": "The floor plan is the only screen"
+ },
+ "atom-directory": {
+  "title": "Directory",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 2280
+  },
+  "note": "Only the question for a name"
+ },
+ "atom-disassembler": {
+  "title": "Disassembler",
+  "loading": {
+   "steps": "load wait:150 key:N key:enter wait:200 type:F000 key:enter wait:200 type:F040 key:enter wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 6150
+  },
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:200 type:F000 key:enter wait:200 type:F040 key:enter wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 7875
+  }
+ },
+ "atom-disassembler-program-power": {
+  "title": "Disassembler (Program Power)",
+  "loading": {
+   "steps": "load wait:150 type:#F000 key:enter wait:200 type:#F040 key:enter wait:200 key:N key:enter wait:200 key:N key:enter wait:200 key:N key:enter wait:200 key:N key:enter wait:900 shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 9510
+  },
+  "running": {
+   "steps": "load wait:150 type:#F000 key:enter wait:200 type:#F040 key:enter wait:200 key:N key:enter wait:200 key:N key:enter wait:200 key:N key:enter wait:200 key:N key:enter wait:900 shot key:enter wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 12861
+  }
+ },
+ "atom-dodgem": {
+  "title": "Dodgem",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 3825
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5475
+  }
+ },
+ "atom-dodgems": {
+  "title": "Dodgems",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 10755
+  },
+  "note": "No title screen"
+ },
+ "atom-dodgems-candvg": {
+  "title": "Dodgems (C&VG)",
+  "loading": {
+   "steps": "load wait:150 key:A key:enter wait:500",
+   "file": 0,
+   "model": "atom",
+   "frame": 8115
+  },
+  "running": {
+   "steps": "load wait:150 key:A key:enter wait:500",
+   "file": 0,
+   "model": "atom",
+   "frame": 8535
+  }
+ },
+ "atom-dogfight": {
+  "title": "Dogfight",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 11415
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 11715
+  }
+ },
+ "atom-dominoes": {
+  "title": "Dominoes",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14340
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15270
+  }
+ },
+ "atom-dragon-writer": {
+  "title": "Dragon Writer",
+  "loading": {
+   "steps": "load wait:150 key:3 key:enter wait:300 type:DEAR_SIR key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 11175
+  },
+  "running": {
+   "steps": "load wait:150 key:3 key:enter wait:300 type:DEAR_SIR key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 11880
+  }
+ },
+ "atom-draw-pic": {
+  "title": "Draw Pic",
+  "loading": {
+   "steps": "load wait:500 key:3 wait:300 shot key:enter wait:300 shot hold:right:40 wait:100 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 6450
+  },
+  "note": "Only the menu; drawing screen stays blank"
+ },
+ "atom-duck-shoot": {
+  "title": "Duck Shoot",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 12060
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13275
+  }
+ },
+ "atom-dungeon": {
+  "title": "Dungeon",
+  "running": {
+   "steps": "load wait:300 load wait:600 load wait:900 key:N key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 37800
+  },
+  "note": "No title screen"
+ },
+ "atom-early-warning": {
+  "title": "Early Warning",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 10560
+  },
+  "note": "No title screen"
+ },
+ "atom-eliza": {
+  "title": "Eliza",
+  "loading": {
+   "steps": "load wait:150 type:I_AM_UNHAPPY_WITH_MY_COMPUTER key:enter wait:300 type:MY_MOTHER_HATES_IT key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13635
+  },
+  "running": {
+   "steps": "load wait:150 type:I_AM_UNHAPPY_WITH_MY_COMPUTER key:enter wait:300 type:MY_MOTHER_HATES_IT key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14895
+  }
+ },
+ "atom-entomb": {
+  "title": "Entomb",
+  "loading": {
+   "steps": "load wait:200 key:enter wait:200 key:5 key:enter wait:400 hold:V:20 wait:100",
+   "file": 0,
+   "model": "atom",
+   "frame": 4170
+  },
+  "running": {
+   "steps": "load wait:200 key:enter wait:200 key:5 key:enter wait:400 hold:V:20 wait:100",
+   "file": 0,
+   "model": "atom",
+   "frame": 5205
+  }
+ },
+ "atom-fizzle-bricks": {
+  "title": "Fizzle Bricks",
+  "running": {
+   "steps": "load wait:150 key:5 key:enter wait:500",
+   "file": 0,
+   "model": "atom",
+   "frame": 6030
+  },
+  "note": "No title screen"
+ },
+ "atom-football-pools": {
+  "title": "Football Pools",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 12255
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 12780
+  }
+ },
+ "atom-formula-one": {
+  "title": "Formula One",
+  "loading": {
+   "steps": "load wait:300 key:1 key:enter wait:300 key:enter wait:600 shot hold:shift:20 wait:200 shot hold:space:20 wait:300 shot wait:150 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 12870
+  },
+  "running": {
+   "steps": "load wait:300 key:1 key:enter wait:300 key:enter wait:600 shot hold:shift:20 wait:200 shot hold:space:20 wait:300 shot wait:150 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 14725
+  }
+ },
+ "atom-forth-connection": {
+  "title": "Forth Connection",
+  "running": {
+   "steps": "load wait:150 key:N wait:300 key:space wait:300 type:1_2_+_. key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 7199
+  },
+  "note": "No title screen"
+ },
+ "atom-four-row": {
+  "title": "Four Row",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 11820
+  },
+  "note": "No title screen"
+ },
+ "atom-fractions": {
+  "title": "Fractions",
+  "running": {
+   "steps": "load wait:400 key:enter wait:600 shot type:1 key:enter wait:600 shot type:2 key:enter wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 5863
+  },
+  "note": "No title screen; only questions"
+ },
+ "atom-french-test": {
+  "title": "French Test",
+  "loading": {
+   "steps": "load wait:150 type:F-E key:enter wait:300 type:CHIEN key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 4200
+  },
+  "running": {
+   "steps": "load wait:150 type:F-E key:enter wait:300 type:CHIEN key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 4515
+  }
+ },
+ "atom-frogger": {
+  "title": "Frogger",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13725
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14505
+  }
+ },
+ "atom-frogger-bearsoft": {
+  "title": "Frogger (Bearsoft)",
+  "loading": {
+   "steps": "load wait:300 hold:shift:40 wait:600 shot wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 14460
+  },
+  "running": {
+   "steps": "load wait:300 hold:shift:40 wait:600 shot wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 15705
+  }
+ },
+ "atom-fruit-machine": {
+  "title": "Fruit Machine",
+  "loading": {
+   "steps": "load wait:200 key:N wait:600 key:enter wait:600 key:enter wait:600 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14385
+  },
+  "running": {
+   "steps": "load wait:200 key:N wait:600 key:enter wait:600 key:enter wait:600 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 16575
+  }
+ },
+ "atom-galaxian": {
+  "title": "Galaxian",
+  "loading": {
+   "steps": "load wait:700 shot key:A wait:120 key:P wait:120 key:Y wait:120 key:G wait:60 shot wait:100 shot wait:100 shot wait:100 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 15304
+  },
+  "running": {
+   "steps": "load wait:700 shot key:A wait:120 key:P wait:120 key:Y wait:120 key:G wait:60 shot wait:100 shot wait:100 shot wait:100 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 15720
+  }
+ },
+ "atom-galaxian-war": {
+  "title": "Galaxian War",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5070
+  },
+  "note": "Only one screen"
+ },
+ "atom-galaxians": {
+  "title": "Galaxians",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14385
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14895
+  }
+ },
+ "atom-gas-electric-estimator": {
+  "title": "Gas/Electric Estimator",
+  "loading": {
+   "steps": "load wait:150 key:G key:enter wait:200 type:1000 key:enter wait:200 type:2000 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6480
+  },
+  "running": {
+   "steps": "load wait:150 key:G key:enter wait:200 type:1000 key:enter wait:200 type:2000 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 7305
+  }
+ },
+ "atom-ghost-maze": {
+  "title": "Ghost Maze",
+  "loading": {
+   "steps": "load wait:150 key:space wait:200 key:space wait:200 key:space wait:150 key:3 key:enter wait:200 key:1 key:enter wait:200 type:3 key:enter wait:200 key:space wait:900 shot wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13215
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:200 key:space wait:200 key:space wait:150 key:3 key:enter wait:200 key:1 key:enter wait:200 type:3 key:enter wait:200 key:space wait:900 shot wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15364
+  }
+ },
+ "atom-go-moku": {
+  "title": "Go-Moku",
+  "running": {
+   "steps": "load wait:150 key:Y key:enter wait:3000 shot type:J10 key:enter wait:1500 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 13486
+  },
+  "note": "No title screen"
+ },
+ "atom-golf": {
+  "title": "Golf",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:400 key:enter wait:300 type:5 key:enter wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 12990
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:400 key:enter wait:300 type:5 key:enter wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 14385
+  }
+ },
+ "atom-golf-bug-byte": {
+  "title": "Golf (Bug-Byte)",
+  "loading": {
+   "steps": "load wait:150 type:18 key:enter wait:300 key:enter wait:300 type:1 key:enter wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 13860
+  },
+  "running": {
+   "steps": "load wait:150 type:18 key:enter wait:300 key:enter wait:300 type:1 key:enter wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 15135
+  }
+ },
+ "atom-graf-rite": {
+  "title": "Graf-Rite",
+  "note": "Only the > prompt after loading"
+ },
+ "atom-green-things": {
+  "title": "Green Things",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13950
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14535
+  }
+ },
+ "atom-grow": {
+  "title": "Grow",
+  "loading": {
+   "steps": "load wait:150 key:3 key:enter wait:100 shot wait:100 shot wait:100 key:space wait:300 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 4245
+  },
+  "running": {
+   "steps": "load wait:150 key:3 key:enter wait:100 shot wait:100 shot wait:100 key:space wait:300 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 4628
+  }
+ },
+ "atom-hangman": {
+  "title": "Hangman",
+  "loading": {
+   "steps": "load wait:150 type:ACORN key:enter wait:200 type:COMPUTER key:enter wait:200 type:ZZ key:enter wait:200 key:E key:enter wait:200 key:A key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 1830
+  },
+  "running": {
+   "steps": "load wait:150 type:ACORN key:enter wait:200 type:COMPUTER key:enter wait:200 type:ZZ key:enter wait:200 key:E key:enter wait:200 key:A key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 3015
+  }
+ },
+ "atom-haunted-house": {
+  "title": "Haunted House",
+  "loading": {
+   "steps": "load wait:150 key:N key:enter wait:200 type:GO_NORTH key:enter wait:200 type:LOOK key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 12555
+  },
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:200 type:GO_NORTH key:enter wait:200 type:LOOK key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 13185
+  }
+ },
+ "atom-hectic": {
+  "title": "Hectic",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8985
+  },
+  "note": "No title screen"
+ },
+ "atom-helicopter-lander": {
+  "title": "Helicopter Lander",
+  "loading": {
+   "steps": "load wait:500 key:2 wait:60 key:enter wait:150 key:N wait:60 key:enter wait:900 shot wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6255
+  },
+  "running": {
+   "steps": "load wait:500 key:2 wait:60 key:enter wait:150 key:N wait:60 key:enter wait:900 shot wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8097
+  }
+ },
+ "atom-horse-race": {
+  "title": "Horse Race",
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:150 type:BOB key:enter wait:150 type:1 key:enter wait:150 type:10 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 6750
+  },
+  "note": "No title screen"
+ },
+ "atom-hostage": {
+  "title": "Hostage",
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:900 key:space wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13950
+  },
+  "note": "No title screen"
+ },
+ "atom-house": {
+  "title": "House",
+  "running": {
+   "steps": "load wait:300 load wait:600 load wait:900 key:N key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 56250
+  },
+  "note": "No title screen"
+ },
+ "atom-hunt-the-wampus": {
+  "title": "Hunt the Wampus",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 9480
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 10290
+  }
+ },
+ "atom-hyperfire": {
+  "title": "Hyperfire",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14385
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15705
+  }
+ },
+ "atom-hyperman": {
+  "title": "Hyperman",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15405
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 16275
+  }
+ },
+ "atom-intergalactic": {
+  "title": "Intergalactic",
+  "running": {
+   "steps": "load wait:300 load wait:600 load wait:900 key:N key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 75090
+  },
+  "note": "No title screen"
+ },
+ "atom-introductory-package-1": {
+  "title": "Introductory Package 1",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 9045
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 10530
+  }
+ },
+ "atom-invader": {
+  "title": "Invader",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14160
+  },
+  "note": "No title screen"
+ },
+ "atom-invader-force": {
+  "title": "Invader Force",
+  "loading": {
+   "steps": "load wait:150 key:3 key:enter wait:200 key:N key:enter wait:600 key:space wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13995
+  },
+  "running": {
+   "steps": "load wait:150 key:3 key:enter wait:200 key:N key:enter wait:600 key:space wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14670
+  }
+ },
+ "atom-invaders": {
+  "title": "Invaders",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13950
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14595
+  }
+ },
+ "atom-invasion": {
+  "title": "Invasion",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6645
+  },
+  "note": "No title screen"
+ },
+ "atom-kamikaze": {
+  "title": "Kamikaze",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13770
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14175
+  }
+ },
+ "atom-kitchen-timer": {
+  "title": "Kitchen Timer",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5610
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6135
+  }
+ },
+ "atom-labyrinth": {
+  "title": "Labyrinth",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 19125
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 20925
+  }
+ },
+ "atom-labyrinth-getting-acquainted": {
+  "title": "Labyrinth (Getting Acquainted)",
+  "loading": {
+   "steps": "load wait:150 key:enter wait:300 type:1 key:enter wait:300 type:1 key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 9195
+  },
+  "running": {
+   "steps": "load wait:150 key:enter wait:300 type:1 key:enter wait:300 type:1 key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 9870
+  }
+ },
+ "atom-life": {
+  "title": "Life",
+  "note": "Only a MODE question on the computer's own screen, then blank"
+ },
+ "atom-life-atomic-software": {
+  "title": "Life (Atomic Software)",
+  "loading": {
+   "steps": "load wait:150 key:N key:enter wait:200 type:10,10 key:enter wait:100 type:11,10 key:enter wait:100 type:12,10 key:enter wait:100 type:END key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 4140
+  },
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:200 type:10,10 key:enter wait:100 type:11,10 key:enter wait:100 type:12,10 key:enter wait:100 type:END key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 5235
+  }
+ },
+ "atom-life-bug-byte": {
+  "title": "Life (Bug-Byte)",
+  "running": {
+   "steps": "load wait:600 key:space wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 1875
+  },
+  "note": "Only one screen"
+ },
+ "atom-life-candvg": {
+  "title": "Life (C&VG)",
+  "loading": {
+   "steps": "load wait:150 key:space wait:700 key:space wait:700 key:space wait:700 key:space wait:700 shot key:space wait:900 shot hold:right:30 key:space wait:150 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 13920
+  },
+  "note": "Only instructions"
+ },
+ "atom-lunar-lander": {
+  "title": "Lunar Lander",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 2385
+  },
+  "note": "Only one screen"
+ },
+ "atom-lunar-lander-bug-byte": {
+  "title": "Lunar Lander (Bug-Byte)",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:300 hold:3:30 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 14385
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:300 hold:3:30 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 14805
+  }
+ },
+ "atom-mastermind": {
+  "title": "Mastermind",
+  "running": {
+   "steps": "load wait:150 type:1234 key:enter wait:300 type:5612 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8325
+  },
+  "note": "No title screen"
+ },
+ "atom-mastermind-2k": {
+  "title": "Mastermind (2K)",
+  "running": {
+   "steps": "load wait:150 type:1234 key:enter wait:300 type:5612 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 10530
+  },
+  "note": "No title screen"
+ },
+ "atom-mastermind-introductory-package": {
+  "title": "Mastermind (Introductory Package)",
+  "loading": {
+   "steps": "load wait:400 type:RBGY shot key:enter wait:600 shot wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 3371
+  },
+  "note": "Only one screen"
+ },
+ "atom-maths-pack-1": {
+  "title": "Maths Pack 1",
+  "loading": {
+   "steps": "load wait:150 type:5 key:enter wait:150 type:1,2 key:enter wait:150 type:2,4 key:enter wait:150 type:3,5 key:enter wait:150 type:4,8 key:enter wait:150 type:5,11 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 3690
+  },
+  "running": {
+   "steps": "load wait:150 type:5 key:enter wait:150 type:1,2 key:enter wait:150 type:2,4 key:enter wait:150 type:3,5 key:enter wait:150 type:4,8 key:enter wait:150 type:5,11 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5025
+  }
+ },
+ "atom-maths-pack-2": {
+  "title": "Maths Pack 2",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8790
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 9450
+  }
+ },
+ "atom-meanies": {
+  "title": "Meanies",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14400
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 16170
+  }
+ },
+ "atom-memory": {
+  "title": "Memory",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6255
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 7350
+  }
+ },
+ "atom-micro-budget": {
+  "title": "Micro-Budget",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15180
+  },
+  "note": "No title screen"
+ },
+ "atom-mindmaster": {
+  "title": "Mindmaster",
+  "loading": {
+   "steps": "load wait:150 type:BOB key:enter wait:150 key:N key:enter wait:600 key:4 wait:100 key:enter wait:600 type:1234 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 5670
+  },
+  "running": {
+   "steps": "load wait:150 type:BOB key:enter wait:150 key:N key:enter wait:600 key:4 wait:100 key:enter wait:600 type:1234 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 7560
+  }
+ },
+ "atom-minefield": {
+  "title": "Minefield",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14370
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15615
+  }
+ },
+ "atom-minefield-bug-byte": {
+  "title": "Minefield (Bug-Byte)",
+  "loading": {
+   "steps": "load wait:150 key:N key:enter wait:6000 shot hold:space:20 wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 5265
+  },
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:6000 shot hold:space:20 wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 11549
+  }
+ },
+ "atom-mini-breakout": {
+  "title": "Mini Breakout",
+  "running": {
+   "steps": "load wait:150 key:5 key:enter wait:500",
+   "file": 0,
+   "model": "atom",
+   "frame": 2175
+  },
+  "note": "No title screen"
+ },
+ "atom-minicalc": {
+  "title": "Minicalc",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5655
+  },
+  "note": "No title screen"
+ },
+ "atom-mining-colony": {
+  "title": "Mining Colony",
+  "running": {
+   "steps": "load wait:150 key:2 key:enter wait:200 type:1 key:enter wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 3645
+  },
+  "note": "No title screen"
+ },
+ "atom-minotaur": {
+  "title": "Minotaur",
+  "running": {
+   "steps": "load wait:400 hold:space:10 wait:900 key:space wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 14130
+  },
+  "note": "No title screen"
+ },
+ "atom-missile-base": {
+  "title": "Missile Base",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 23625
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 24705
+  }
+ },
+ "atom-missile-command": {
+  "title": "Missile Command",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15225
+  },
+  "note": "No title screen"
+ },
+ "atom-missile-dodge": {
+  "title": "Missile Dodge",
+  "running": {
+   "steps": "load wait:150 key:3 key:enter wait:500",
+   "file": 0,
+   "model": "atom",
+   "frame": 2625
+  },
+  "note": "No title screen"
+ },
+ "atom-mode-4-vdu": {
+  "title": "Mode 4 VDU",
+  "note": "Blank screen, then ERROR 94 on typing"
+ },
+ "atom-monster": {
+  "title": "Monster",
+  "loading": {
+   "steps": "load wait:500 key:3 wait:60 key:enter wait:150 shot key:N wait:60 key:enter wait:900 shot wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 9255
+  },
+  "note": "Only one screen"
+ },
+ "atom-moon": {
+  "title": "Moon",
+  "running": {
+   "steps": "wait:24200 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 24200
+  },
+  "note": "Terrain before the descent starts; crashes by itself after"
+ },
+ "atom-moon-lander": {
+  "title": "Moon Lander",
+  "loading": {
+   "steps": "load wait:300 hold:shift:30 wait:600 hold:shift:30 wait:300 type:3 key:enter wait:150 type:20 key:enter wait:150 type:500 key:enter wait:600 shot hold:ctrl:30 wait:200 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 12165
+  },
+  "note": "Only instructions and questions"
+ },
+ "atom-moon-landing": {
+  "title": "Moon Landing",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 3135
+  },
+  "note": "No title screen"
+ },
+ "atom-moon-patrol": {
+  "title": "Moon Patrol",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13875
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14520
+  }
+ },
+ "atom-munchyman": {
+  "title": "Munchyman",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 10380
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 11145
+  }
+ },
+ "atom-music-box": {
+  "title": "Music Box",
+  "loading": {
+   "steps": "load wait:400 type:#3000 key:enter wait:600 type:1 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 13605
+  },
+  "running": {
+   "steps": "load wait:400 type:#3000 key:enter wait:600 type:1 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 14190
+  }
+ },
+ "atom-omega-mission": {
+  "title": "Omega Mission",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 25530
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 26100
+  }
+ },
+ "atom-os-and-xs": {
+  "title": "O's and X's",
+  "running": {
+   "steps": "load wait:600 type:5 key:enter wait:300 key:X key:enter wait:600 shot type:5 key:enter wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 4227
+  },
+  "note": "No title screen"
+ },
+ "atom-othello": {
+  "title": "Othello",
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:100 key:Y key:enter wait:100 key:N key:enter wait:100 key:N key:enter wait:900 type:C4 key:enter wait:900",
+   "file": 0,
+   "model": "atom",
+   "frame": 13545
+  },
+  "note": "No title screen"
+ },
+ "atom-painter": {
+  "title": "Painter",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14385
+  },
+  "note": "Only one screen"
+ },
+ "atom-peeko-computer": {
+  "title": "Peeko-Computer",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 20190
+  },
+  "note": "No title screen"
+ },
+ "atom-pinball": {
+  "title": "Pinball",
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:600 key:space wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 15060
+  },
+  "note": "No title screen"
+ },
+ "atom-polaris": {
+  "title": "Polaris",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14535
+  },
+  "note": "No title screen"
+ },
+ "atom-polecat": {
+  "title": "Polecat",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13200
+  },
+  "note": "No title screen"
+ },
+ "atom-pontoon": {
+  "title": "Pontoon",
+  "running": {
+   "steps": "load wait:500 type:10 key:enter wait:900 key:Y key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 6915
+  },
+  "note": "No title screen"
+ },
+ "atom-pontoon-wake-up-your-atom": {
+  "title": "Pontoon (Wake Up Your Atom)",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14790
+  },
+  "note": "No title screen"
+ },
+ "atom-puckman": {
+  "title": "Puckman",
+  "loading": {
+   "steps": "load wait:300 hold:shift:60 wait:900 hold:enter:30 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 14385
+  },
+  "running": {
+   "steps": "load wait:300 hold:shift:60 wait:900 hold:enter:30 wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 15810
+  }
+ },
+ "atom-racer": {
+  "title": "Racer",
+  "loading": {
+   "steps": "load wait:500 key:3 wait:60 key:enter wait:150 shot type:1 key:enter wait:600 shot wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 8448
+  },
+  "running": {
+   "steps": "load wait:500 key:3 wait:60 key:enter wait:150 shot type:1 key:enter wait:600 shot wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 9076
+  }
+ },
+ "atom-rally-racer": {
+  "title": "Rally Racer",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5205
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6960
+  }
+ },
+ "atom-rat-trap": {
+  "title": "Rat Trap",
+  "loading": {
+   "steps": "load wait:200 key:space wait:300 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 10080
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:300 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 10701
+  }
+ },
+ "atom-reaction-test": {
+  "title": "Reaction Test",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 2745
+  },
+  "note": "No title screen"
+ },
+ "atom-real-time-clock": {
+  "title": "Real-Time Clock",
+  "note": "Only questions on the computer's own screen"
+ },
+ "atom-reversi": {
+  "title": "Reversi",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:200 key:Y key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 6270
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:200 key:Y key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 6930
+  }
+ },
+ "atom-rhino": {
+  "title": "Rhino",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 12210
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 12660
+  }
+ },
+ "atom-rhino-candvg": {
+  "title": "Rhino (C&VG)",
+  "loading": {
+   "steps": "load wait:150 key:space wait:700 type:50 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 9810
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:700 type:50 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 11010
+  }
+ },
+ "atom-robot-nim": {
+  "title": "Robot Nim",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13560
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14265
+  }
+ },
+ "atom-robots": {
+  "title": "Robots",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 10740
+  },
+  "note": "No title screen"
+ },
+ "atom-safe-break": {
+  "title": "Safe Break",
+  "loading": {
+   "steps": "load wait:150 key:space wait:150 key:1 key:enter wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 3795
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:150 key:1 key:enter wait:400",
+   "file": 0,
+   "model": "atom",
+   "frame": 4245
+  }
+ },
+ "atom-sales": {
+  "title": "Sales",
+  "loading": {
+   "steps": "load wait:150 type:1982 key:enter wait:150 type:100 key:enter wait:150 type:250 key:enter wait:150 type:180 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 3495
+  },
+  "note": "Only questions"
+ },
+ "atom-save-the-princess": {
+  "title": "Save the Princess",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8640
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8940
+  }
+ },
+ "atom-scramble": {
+  "title": "Scramble",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6375
+  },
+  "note": "No title screen"
+ },
+ "atom-shoot-out": {
+  "title": "Shoot Out",
+  "loading": {
+   "steps": "load wait:150 key:N key:enter wait:100 key:5 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 10185
+  },
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:100 key:5 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 10650
+  }
+ },
+ "atom-simon": {
+  "title": "Simon",
+  "loading": {
+   "steps": "load wait:150 key:N key:enter wait:150 type:10 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 5295
+  },
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:150 type:10 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 5820
+  }
+ },
+ "atom-simon-2k": {
+  "title": "Simon (2K)",
+  "loading": {
+   "steps": "load wait:500 key:1 wait:100 key:enter wait:900",
+   "file": 0,
+   "model": "atom",
+   "frame": 19770
+  },
+  "note": "Only one screen"
+ },
+ "atom-ski-run": {
+  "title": "Ski Run",
+  "loading": {
+   "steps": "load wait:500 key:5 wait:60 key:enter wait:150 shot wait:900 shot wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 12270
+  },
+  "running": {
+   "steps": "load wait:500 key:5 wait:60 key:enter wait:150 shot wait:900 shot wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 13127
+  }
+ },
+ "atom-skiing": {
+  "title": "Skiing",
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:300 type:BOB key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 10575
+  },
+  "note": "No title screen"
+ },
+ "atom-snake": {
+  "title": "Snake",
+  "loading": {
+   "steps": "load wait:150 type:20 key:enter wait:500",
+   "file": 0,
+   "model": "atom",
+   "frame": 5295
+  },
+  "running": {
+   "steps": "load wait:150 type:20 key:enter wait:500",
+   "file": 0,
+   "model": "atom",
+   "frame": 5610
+  }
+ },
+ "atom-snake-2k": {
+  "title": "Snake (2K)",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14790
+  },
+  "note": "Only one screen"
+ },
+ "atom-snakes": {
+  "title": "Snakes",
+  "loading": {
+   "steps": "load wait:200 shot hold:shift:20 wait:60 hold:rept:150 wait:100 shot wait:100 shot key:enter wait:60 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 11683
+  },
+  "running": {
+   "steps": "load wait:200 shot hold:shift:20 wait:60 hold:rept:150 wait:100 shot wait:100 shot key:enter wait:60 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 12025
+  }
+ },
+ "atom-snakes-and-ladders": {
+  "title": "Snakes & Ladders",
+  "loading": {
+   "steps": "load wait:150 key:2 key:enter wait:300 key:enter wait:300 key:space wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 9135
+  },
+  "running": {
+   "steps": "load wait:150 key:2 key:enter wait:300 key:enter wait:300 key:space wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 10275
+  }
+ },
+ "atom-snapper": {
+  "title": "Snapper",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15060
+  },
+  "note": "No title screen"
+ },
+ "atom-snooker": {
+  "title": "Snooker",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14385
+  },
+  "note": "Only one screen"
+ },
+ "atom-soft-vdu": {
+  "title": "Soft VDU",
+  "note": "Only a cursor box on a blank screen"
+ },
+ "atom-solitaire": {
+  "title": "Solitaire",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 9000
+  },
+  "note": "No title screen"
+ },
+ "atom-space-adventure": {
+  "title": "Space Adventure",
+  "running": {
+   "steps": "load wait:600 key:space wait:300 key:N key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13410
+  },
+  "note": "Only one screen"
+ },
+ "atom-space-attack": {
+  "title": "Space Attack",
+  "running": {
+   "steps": "load wait:600 hold:space:10 wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8100
+  },
+  "note": "Only one screen"
+ },
+ "atom-space-battle": {
+  "title": "Space Battle",
+  "loading": {
+   "steps": "load wait:150 key:5 key:enter wait:200 key:1 key:enter wait:300 key:space wait:900 shot wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 5565
+  },
+  "running": {
+   "steps": "load wait:150 key:5 key:enter wait:200 key:1 key:enter wait:300 key:space wait:900 shot wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 7298
+  }
+ },
+ "atom-space-fighter": {
+  "title": "Space Fighter",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 15120
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 16545
+  }
+ },
+ "atom-space-invaders": {
+  "title": "Space Invaders",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:150 key:F key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 13770
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:150 key:F key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 14535
+  }
+ },
+ "atom-space-panic": {
+  "title": "Space Panic",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14295
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14970
+  }
+ },
+ "atom-spacefire": {
+  "title": "Spacefire",
+  "loading": {
+   "steps": "load wait:150 key:Y wait:800 key:space wait:200 key:S wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 13785
+  },
+  "running": {
+   "steps": "load wait:150 key:Y wait:800 key:space wait:200 key:S wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 14880
+  }
+ },
+ "atom-spiderman": {
+  "title": "Spiderman",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5655
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6270
+  }
+ },
+ "atom-squash": {
+  "title": "Squash",
+  "running": {
+   "steps": "load wait:500 key:5 wait:60 key:enter wait:150 shot wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 22575
+  },
+  "note": "Only one screen"
+ },
+ "atom-star-gate": {
+  "title": "Star Gate",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 12375
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13560
+  }
+ },
+ "atom-star-trek": {
+  "title": "Star Trek",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13875
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14235
+  }
+ },
+ "atom-star-trek-bug-byte": {
+  "title": "Star Trek (Bug-Byte)",
+  "loading": {
+   "steps": "load wait:150 type:3 key:enter wait:600 type:6 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 19515
+  },
+  "running": {
+   "steps": "load wait:150 type:3 key:enter wait:600 type:6 key:enter wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 20445
+  }
+ },
+ "atom-star-war": {
+  "title": "Star War",
+  "loading": {
+   "steps": "load wait:200 key:shift wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 12120
+  },
+  "running": {
+   "steps": "load wait:200 key:shift wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 12825
+  }
+ },
+ "atom-statistics": {
+  "title": "Statistics",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8085
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8385
+  }
+ },
+ "atom-stock-car": {
+  "title": "Stock Car",
+  "loading": {
+   "steps": "load wait:200 shot type:1 key:enter wait:100 type:2 key:enter wait:100 type:1 key:enter wait:100 type:2 key:enter wait:300 shot wait:300 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 14235
+  },
+  "running": {
+   "steps": "load wait:200 shot type:1 key:enter wait:100 type:2 key:enter wait:100 type:1 key:enter wait:100 type:2 key:enter wait:300 shot wait:300 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 14791
+  }
+ },
+ "atom-stuntman": {
+  "title": "Stuntman",
+  "loading": {
+   "steps": "load wait:150 key:5 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 7950
+  },
+  "running": {
+   "steps": "load wait:150 key:5 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 8565
+  }
+ },
+ "atom-sub-hunt": {
+  "title": "Sub Hunt",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5340
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5895
+  }
+ },
+ "atom-swappo": {
+  "title": "Swappo",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 2865
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 3195
+  }
+ },
+ "atom-swarm": {
+  "title": "Swarm",
+  "loading": {
+   "steps": "load wait:600 key:space wait:150 key:space wait:150 key:space wait:700 hold:space:10 wait:100",
+   "file": 0,
+   "model": "atom",
+   "frame": 13680
+  },
+  "running": {
+   "steps": "load wait:600 key:space wait:150 key:space wait:150 key:space wait:700 hold:space:10 wait:100",
+   "file": 0,
+   "model": "atom",
+   "frame": 14715
+  }
+ },
+ "atom-tangled": {
+  "title": "Tangled",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:600 key:N wait:100 key:enter wait:900",
+   "file": 0,
+   "model": "atom",
+   "frame": 6735
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:600 key:N wait:100 key:enter wait:900",
+   "file": 0,
+   "model": "atom",
+   "frame": 7755
+  }
+ },
+ "atom-tennis": {
+  "title": "Tennis",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 11415
+  },
+  "note": "No title screen"
+ },
+ "atom-the-fall-of-rome": {
+  "title": "The Fall of Rome",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 24885
+  },
+  "note": "No title screen"
+ },
+ "atom-the-hawk": {
+  "title": "The Hawk",
+  "loading": {
+   "steps": "load wait:200 key:space wait:1500 hold:F:10 wait:20 shot wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8475
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:1500 hold:F:10 wait:20 shot wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 10344
+  }
+ },
+ "atom-the-martians": {
+  "title": "The Martians",
+  "loading": {
+   "steps": "load wait:150 key:N key:enter wait:200 key:1 key:enter wait:1500 shot wait:1500 shot hold:space:20 wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 14520
+  },
+  "running": {
+   "steps": "load wait:150 key:N key:enter wait:200 key:1 key:enter wait:1500 shot wait:1500 shot hold:space:20 wait:600 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 16537
+  }
+ },
+ "atom-the-protector": {
+  "title": "The Protector",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 17670
+  },
+  "note": "No title screen"
+ },
+ "atom-torpedo": {
+  "title": "Torpedo",
+  "running": {
+   "steps": "load wait:900 hold:space:10 wait:300 key:5 key:enter wait:900",
+   "file": 0,
+   "model": "atom",
+   "frame": 3660
+  },
+  "note": "No title screen"
+ },
+ "atom-torpedo-run": {
+  "title": "Torpedo Run",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 14415
+  },
+  "note": "No title screen"
+ },
+ "atom-track": {
+  "title": "Track",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 17640
+  },
+  "note": "No title screen"
+ },
+ "atom-trang": {
+  "title": "Trang",
+  "loading": {
+   "steps": "load wait:150 key:5 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 3855
+  },
+  "running": {
+   "steps": "load wait:150 key:5 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 4740
+  }
+ },
+ "atom-tunes": {
+  "title": "Tunes",
+  "loading": {
+   "steps": "load wait:500 type:5 key:enter wait:900",
+   "file": 0,
+   "model": "atom",
+   "frame": 1860
+  },
+  "note": "Plays music without changing the screen"
+ },
+ "atom-turbo": {
+  "title": "Turbo",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 1425
+  },
+  "note": "No title screen"
+ },
+ "atom-typer": {
+  "title": "Typer",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:400 type:THE key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 6510
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:400 type:THE key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 6840
+  }
+ },
+ "atom-typist": {
+  "title": "Typist",
+  "loading": {
+   "steps": "load wait:900 key:space wait:600 key:space wait:600 key:space wait:600 key:1 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 12240
+  },
+  "running": {
+   "steps": "load wait:900 key:space wait:600 key:space wait:600 key:space wait:600 key:1 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 12780
+  }
+ },
+ "atom-ufo": {
+  "title": "UFO",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 4785
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 5070
+  }
+ },
+ "atom-ufo-bomber": {
+  "title": "UFO Bomber",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 13725
+  },
+  "note": "No title screen"
+ },
+ "atom-utility-pack-1": {
+  "title": "Utility Pack 1",
+  "loading": {
+   "steps": "load wait:150 type:C000 key:enter wait:200 type:C040 key:enter wait:200 key:N key:enter wait:200 key:Y wait:900 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 3285
+  },
+  "note": "Only questions"
+ },
+ "atom-walls": {
+  "title": "Walls",
+  "loading": {
+   "steps": "load wait:150 key:1 key:enter wait:200 key:space wait:900",
+   "file": 0,
+   "model": "atom",
+   "frame": 8745
+  },
+  "running": {
+   "steps": "load wait:150 key:1 key:enter wait:200 key:space wait:900",
+   "file": 0,
+   "model": "atom",
+   "frame": 9480
+  }
+ },
+ "atom-warlords": {
+  "title": "Warlords",
+  "loading": {
+   "steps": "load wait:150 key:1 wait:200 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 13770
+  },
+  "running": {
+   "steps": "load wait:150 key:1 wait:200 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 14580
+  }
+ },
+ "atom-wiggle": {
+  "title": "Wiggle",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 4605
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 4920
+  }
+ },
+ "atom-wipeout": {
+  "title": "Wipeout",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 8205
+  },
+  "note": "No title screen"
+ },
+ "atom-wolf-pack": {
+  "title": "Wolf Pack",
+  "loading": {
+   "steps": "load wait:150 key:enter wait:200 key:N wait:200 type:3 key:enter wait:100 type:3 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 13725
+  },
+  "running": {
+   "steps": "load wait:150 key:enter wait:200 key:N wait:200 type:3 key:enter wait:100 type:3 key:enter wait:600",
+   "file": 0,
+   "model": "atom",
+   "frame": 14700
+  }
+ },
+ "atom-word-gram": {
+  "title": "Word Gram",
+  "loading": {
+   "steps": "load wait:150 type:5 key:enter wait:200 type:3 key:enter wait:200 type:CAT key:enter wait:200 type:DOG key:enter wait:200 type:PIG key:enter wait:200 key:N key:enter wait:1500 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 7410
+  },
+  "note": "Only questions"
+ },
+ "atom-word-pack": {
+  "title": "Word Pack",
+  "loading": {
+   "steps": "load wait:600 type:Y wait:100 key:enter wait:600 shot type:THE_QUICK_BROWN_FOX wait:200 shot",
+   "file": 0,
+   "model": "atom",
+   "frame": 12922
+  },
+  "note": "Only the opening screen"
+ },
+ "atom-word-tutor": {
+  "title": "Word Tutor",
+  "loading": {
+   "steps": "load wait:150 key:Y wait:150 type:BOB key:enter wait:300 key:space wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 23280
+  },
+  "running": {
+   "steps": "load wait:150 key:Y wait:150 type:BOB key:enter wait:300 key:space wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 23760
+  }
+ },
+ "atom-worm": {
+  "title": "Worm",
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 2610
+  },
+  "note": "Only one screen"
+ },
+ "atom-wumpus": {
+  "title": "Wumpus",
+  "running": {
+   "steps": "load wait:150 type:1 key:enter wait:200 key:N key:enter wait:200 key:N key:enter wait:200",
+   "file": 0,
+   "model": "atom",
+   "frame": 6000
+  },
+  "note": "No title screen"
+ },
+ "atom-zodiac": {
+  "title": "Zodiac",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 30165
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 35955
+  }
+ },
+ "atom-zombie": {
+  "title": "Zombie",
+  "loading": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6375
+  },
+  "running": {
+   "steps": "load wait:150 key:space wait:120 load key:enter wait:120 load key:S wait:120 key:1 wait:120 key:Y wait:120 key:space wait:200 load wait:300",
+   "file": 0,
+   "model": "atom",
+   "frame": 6900
+  }
+ }
+}

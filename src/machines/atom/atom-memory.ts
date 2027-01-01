@@ -7,6 +7,7 @@
  *   0x3C00-0x7FFF  unfitted (open bus)
  *   0x8000-0x97FF  6847 display RAM: 1 KB standard, 6 KB expanded
  *   0x9800-0x9FFF  unfitted (open bus)
+ *                  (a 40 KB Atom has RAM from 0 to 0x9FFF without a gap)
  *   0xA000-0xAFFF  optional utility ROM socket (open bus when empty)
  *   0xB000-0xB3FF  8255 PPI, mirrored through the 1 KB block
  *   0xB400-0xB7FF  Econet/expansion (open bus)
@@ -20,10 +21,13 @@
  * A 2 KB Atom has only the first 1 KB and the first 1 KB of display RAM; its
  * upper text space is the top half of that 1 KB. The 12 KB machine adds the 5 KB
  * at $2800 and the remaining 5 KB of display RAM. Writes to ROM and unfitted
- * space are ignored; reads return $FF, as the open bus does.
+ * space are ignored; reads return $FF, as the open bus does. Memory boards on the
+ * expansion bus filled the gaps, and some listings need one: 40 KB has them all.
  */
 
 import type { IMachineMemory } from '@/machines/machine.ts';
+import { powerOnRndSeed } from '@/machines/shared/acorn/rnd-seed.ts';
+import type { AtomRamKb } from './options.ts';
 import {
   ATOM_BASIC_BASE, ATOM_FLOAT_BASE, ATOM_KERNEL_BASE, ATOM_ROM_CHIP_SIZE,
   ATOM_VRAM_BASE, ATOM_VRAM_SIZE,
@@ -34,6 +38,7 @@ const RAM_BASE_SIZE = 0x0400;
 const TEXT_RAM_BASE = 0x2800;
 const TEXT_RAM_SIZE = 0x1400;
 const VIDEO_RAM_BASE = 0x8000;
+const MEMORY_BOARD_END = 0xA000;
 const PPI_BASE = 0xB000;
 const PPI_END = 0xB400;
 const VIA_BASE = 0xB800;
@@ -49,6 +54,8 @@ export class AtomMemory implements IMachineMemory {
 
   /** The 5 KB lower text RAM is fitted (12 KB machine). */
   textRam = true;
+  /** A memory board fills every gap below $A000 (40 KB machine). */
+  memoryBoard = false;
   /** KB of display RAM fitted: 1 or 6. */
   videoKb: 1 | 6 = 6;
 
@@ -61,18 +68,25 @@ export class AtomMemory implements IMachineMemory {
   viaWrite: (reg: number, value: number) => void = () => {};
   viaPeek: (reg: number) => number = () => 0xFF;
 
-  constructor(ramKb: 2 | 12 = 12) {
+  constructor(ramKb: AtomRamKb = 12) {
     this.setRamKb(ramKb);
+    powerOnRndSeed(this.ram);
   }
 
-  /** Fit 2 KB (1 KB workspace + 1 KB video) or 12 KB (adds 5 KB text and the
-   *  remaining display RAM). RAM contents are left alone where the region
-   *  stays fitted. */
+  /** Fit 2 KB (1 KB workspace + 1 KB video), 12 KB (adds 5 KB text and the
+   *  remaining display RAM) or 40 KB (fills the gaps). RAM contents are left
+   *  alone where the region stays fitted. */
   setRamKb(ramKb: number): void {
     const expanded = ramKb >= 12;
     const wasExpanded = this.textRam && this.videoKb === 6;
     this.textRam = expanded;
     this.videoKb = expanded ? 6 : 1;
+    if (this.memoryBoard && ramKb < 40) {
+      this.ram.fill(0xFF, RAM_BASE_SIZE, TEXT_RAM_BASE);
+      this.ram.fill(0xFF, TEXT_RAM_BASE + TEXT_RAM_SIZE, VIDEO_RAM_BASE);
+      this.ram.fill(0xFF, VIDEO_RAM_BASE + ATOM_VRAM_SIZE, MEMORY_BOARD_END);
+    }
+    this.memoryBoard = ramKb >= 40;
     if (!expanded && wasExpanded) {
       // The unfitted halves read as open bus; don't show stale display data.
       this.ram.fill(0xFF, TEXT_RAM_BASE, TEXT_RAM_BASE + TEXT_RAM_SIZE);
@@ -81,6 +95,7 @@ export class AtomMemory implements IMachineMemory {
   }
 
   get ramKb(): number {
+    if (this.memoryBoard) return 40;
     return 1 + (this.textRam ? 5 : 0) + this.videoKb;
   }
 
@@ -96,7 +111,7 @@ export class AtomMemory implements IMachineMemory {
   }
 
   private fitted(addr: number): boolean {
-    if (addr < RAM_BASE_SIZE) return true;
+    if (addr < (this.memoryBoard ? MEMORY_BOARD_END : RAM_BASE_SIZE)) return true;
     if (this.textRam && addr >= TEXT_RAM_BASE && addr < TEXT_RAM_BASE + TEXT_RAM_SIZE) return true;
     if (addr >= VIDEO_RAM_BASE && addr < VIDEO_RAM_BASE + this.videoKb * 0x0400) return true;
     return false;
@@ -148,6 +163,7 @@ export class AtomMemory implements IMachineMemory {
 
   snapshot(): Uint8Array {
     const out = new Uint8Array(0x10000).fill(0xFF);
+    if (this.memoryBoard) out.set(this.ram.subarray(0, MEMORY_BOARD_END), 0);
     out.set(this.ram.subarray(0, RAM_BASE_SIZE), 0);
     if (this.textRam) {
       out.set(this.ram.subarray(TEXT_RAM_BASE, TEXT_RAM_BASE + TEXT_RAM_SIZE), TEXT_RAM_BASE);

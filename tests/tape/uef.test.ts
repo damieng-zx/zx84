@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { gzipSync } from 'node:zlib';
 import {
+  joinUef, parseUefChunks,
   buildUef, parseUEF, describeCfsBlock, UefRecorder, type UefChunk,
 } from '@/media/tape/uef.ts';
 import { TapeDeck, TAPE_REF_HZ, type CswBlock, type TapeBlock } from '@/media/tape/tap.ts';
@@ -118,6 +119,14 @@ describe('UEF parsing', () => {
     const b = csw((await parseUEF(buildUef([chunk(0x0104, 8, 0x45, 1, 0x01)])))[0]);
     // zeros: start + seven data = 8 cycles → 16 halves; ones: data bit 0, parity, stop = 3 × 4 halves
     expect(b.pulses.length).toBe(16 + 12);
+  });
+});
+
+describe('joinUef', () => {
+  it('puts the chunks of each tape after those of the one before, compressed or not', async () => {
+    const first = buildUef([chunk(0x0100, 1, 2), chunk(0x0110, 9, 0)]);
+    const second = new Uint8Array(gzipSync(buildUef([chunk(0x0100, 3)])));
+    expect(parseUefChunks(await joinUef([first, second]))).toEqual([chunk(0x0100, 1, 2), chunk(0x0110, 9, 0), chunk(0x0100, 3)]);
   });
 });
 

@@ -80,7 +80,7 @@ running: 4 KB, or 6 KB with a character generator after it.
 
 | Extension | Kind | Device | Load | Save | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `.imd` | disk | Drives A: and B: | ✅ | ✅ | ImageDisk, which most Osborne disks survive in. Every disk is saved in this format, except those loaded from HFE |
+| `.imd` | disk | Drives A: and B: | ✅ | ✅ | ImageDisk, which most Osborne disks survive in. A sector that ImageDisk had to read again is listed last on its track, and goes back to its place here. Every disk is saved in this format, except those loaded from HFE |
 | `.td0` | disk | Drives A: and B: | ✅ | ✗ | Teledisk |
 | `.hfe`, `.scp` | disk | Drives A: and B: | ✅ | `.hfe` only | Bitstream and flux images |
 | `.img`, `.dsk` | disk | Drives A: and B: | ✅ | ✗ | Bare sectors: 102,400 bytes for single density or 204,800 for double. A `.dsk` can also be a CPCEMU image |
@@ -98,6 +98,8 @@ saved from the drives pane, which can also make a blank disk.
 | --- | --- | --- |
 | Host keys | ✅ | Symbols are typed by character, whatever the host keyboard. Backspace is the left arrow, which CP/M rubs out with. With the host's Ctrl held, keys go by position. The host's Caps Lock works through the letters it types, and does not move ALPHA LOCK |
 | Drive LEDs and floppy sound | ✅ | |
+| Starting a disk | ✅ | The library presses RETURN at the start-up screen and types the program's command at the CP/M prompt |
+| Disk turbo | ✅ | With tape turbo on, the machine runs flat out while a program starts and while a disk is read, unless a key is down |
 
 ---
 
@@ -107,7 +109,7 @@ saved from the drives pane, which can also make a blank disk.
 | --- | --- | --- |
 | Debugger, trace, beam log | ✅ | The shared Z80 debug service |
 | Screen OCR / TEXT overlay | ✅ | Read from video RAM ([`src/ocr/osborne.ts`](../../src/ocr/osborne.ts)). The MCP `ocr` tool reads the whole page with mode `128x32` |
-| Software library | ✗ | |
+| Software library | ✅ | 74 titles from disks on archive.org, each seen running in zx84. A disk with no CP/M of its own goes in drive B, and CP/M starts from the hidden disk in drive A |
 | Machine-specific panes | ✅ | The keyboard, drawn from the service manual's drawing and photographs of the blue 1982 case, and the RESET button |
 | MCP tools | ✅ | The generic tools. `chip_state` dumps `video` (the window, the bell and the banks) and `fdc`. The ROMs go in `mcp/.cache/osborne/` |
 
@@ -144,4 +146,5 @@ saved from the drives pane, which can also make a blank disk.
 | The same disk's confidence test | Stops at the serial test, which wants something in the serial port | 2026-12-30 |
 | [`tests/osborne/osborne-hardware.test.ts`](../../tests/osborne/osborne-hardware.test.ts). Banks, wait states, RESET, the keyboard, video, interrupts and disk wiring, against the manual and schematic | Pass | 2026-12-30 |
 | [`tests/osborne/osborne-boot.test.ts`](../../tests/osborne/osborne-boot.test.ts). CP/M boots in both densities, copies files and formats disks. A snapshot taken while a disk is being read carries on identically | Pass | 2026-12-30 |
+| [`tests/osborne/osborne-start.test.ts`](../../tests/osborne/osborne-start.test.ts). Starting a disk from either drive, disk turbo, and sectors back in order | Pass | 2027-01-01 |
 | [`tests/osborne/osborne-keyboard-face.test.ts`](../../tests/osborne/osborne-keyboard-face.test.ts). Every cap of the on-screen keyboard presses its cell | Pass | 2026-12-30 |

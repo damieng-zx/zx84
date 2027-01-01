@@ -47,7 +47,7 @@ const OSBORNE_UI: MachineUiCapabilities = {
   peripherals: OSBORNE_ADD_ONS,
   // CP/M in drive A (services/disks.ts).
   bootDisk: true,
-  library: false,
+  library: true,
   memoryRegions: [
     { value: 'rom0', label: 'ROM' },
     { value: 'vram', label: 'Video RAM' },
