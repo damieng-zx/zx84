@@ -121,6 +121,36 @@ export const SCREEN_HEIGHT = DISPLAY_HEIGHT + 48 * 2;  // 288
  *  visible border area including border effects. */
 const BORDER_PIXELS: Record<BorderMode, number> = { 0: 0, 1: 24, 2: 48 };
 
+// Each attribute selects two palette indices, ink in the low byte and paper
+// in the high byte. Look up colours at draw time so palette writes stay live.
+const NORMAL_PAIRS = new Uint16Array(256);
+const FLASH_PAIRS = new Uint16Array(256);
+const PLUS_PAIRS = new Uint16Array(256);
+for (let attr = 0; attr < 256; attr++) {
+  const bright = (attr & 0x40) >> 3;
+  const ink = attr & 7;
+  const paper = (attr >> 3) & 7;
+  NORMAL_PAIRS[attr] = (ink + bright) | ((paper + bright) << 8);
+  FLASH_PAIRS[attr] = (attr & 0x80) ? (paper + bright) | ((ink + bright) << 8) : NORMAL_PAIRS[attr];
+  // ULAplus uses BRIGHT and FLASH to select a group of 8 inks and 8 papers.
+  const group = (attr >> 6) * 16;
+  PLUS_PAIRS[attr] = (group + ink) | ((group + 8 + paper) << 8);
+}
+
+/** Expand a bitmap byte MSB first. Shift each bit into the sign position,
+ *  then extend it to a mask of zero (paper) or all ones (ink). */
+function expandByte(pixels: Uint32Array, at: number, bits: number, ink: number, paper: number): void {
+  const diff = ink ^ paper;
+  pixels[at] = paper ^ (diff & ((bits << 24) >> 31));
+  pixels[at + 1] = paper ^ (diff & ((bits << 25) >> 31));
+  pixels[at + 2] = paper ^ (diff & ((bits << 26) >> 31));
+  pixels[at + 3] = paper ^ (diff & ((bits << 27) >> 31));
+  pixels[at + 4] = paper ^ (diff & ((bits << 28) >> 31));
+  pixels[at + 5] = paper ^ (diff & ((bits << 29) >> 31));
+  pixels[at + 6] = paper ^ (diff & ((bits << 30) >> 31));
+  pixels[at + 7] = paper ^ (diff & ((bits << 31) >> 31));
+}
+
 export class ULA {
   /** RGBA pixel buffer */
   pixels: Uint8Array;
@@ -356,24 +386,8 @@ export class ULA {
     return ULA_SPEAKER_LEVEL[(this.beeperBit << 1) | (this.micAudible ? this.micBit : 0)];
   }
 
-  /**
-   * Decode attribute byte into ink/paper RGBA values (with flash applied).
-   * Returns [inkRGBA, paperRGBA] as a two-element tuple.
-   */
-  private decodeAttr(attr: number): [number, number] {
-    const plus = this.plus;
-    if (plus !== null) {
-      // FLASH and BRIGHT pick the CLUT; FLASH no longer flashes.
-      const clut = (attr >> 6) << 4;
-      return [plus[clut + (attr & 7)], plus[clut + 8 + ((attr >> 3) & 7)]];
-    }
-    const bright = (attr & 0x40) ? 8 : 0;
-    let ink = (attr & 0x07) + bright;
-    let paper = ((attr >> 3) & 0x07) + bright;
-    if ((attr & 0x80) && this.flashState) {
-      const tmp = ink; ink = paper; paper = tmp;
-    }
-    return [this.palette[ink], this.palette[paper]];
+  private get attributePairs(): Uint16Array {
+    return this.plus ? PLUS_PAIRS : this.flashState ? FLASH_PAIRS : NORMAL_PAIRS;
   }
 
   /**
@@ -381,39 +395,14 @@ export class ULA {
    * Called once per frame (non-sub-frame path).
    */
   renderFrame(memory: Uint8Array, vramOffset = 0): void {
-    // Increment flash
-    this.flashCounter++;
-    if (this.flashCounter >= 16) {
-      this.flashCounter = 0;
-      this.flashState = !this.flashState;
-    }
-
+    this.advanceFlash();
     if (this.timexEnabled) {
-      this.renderFrameTimex(memory, vramOffset);
-      return;
+      this.setXScale(this.isHiRes ? 2 : 1, false);
+      this.hiResUsed = this.isHiRes;
     }
-
-    // Fill entire buffer with border
-    this.pixels32.fill(this.borderRGBA(this.borderColor));
-
-    // Render display area
+    this.pixels32.fill(this.borderRGBA(this.effectiveBorder));
     for (let y = 0; y < DISPLAY_HEIGHT; y++) {
-      const screenY = y + this.borderTop;
-      const bitmapAddr = vramBitmapAddr(y) - vramOffset;
-      const attrBase = this.attrPerByte ? bitmapAddr + 0x2000 : vramAttrAddr(y, 0) - vramOffset;
-
-      for (let col = 0; col < DISPLAY_COLS; col++) {
-        const byteVal = memory[bitmapAddr + col];
-        const [inkRGBA, paperRGBA] = this.decodeAttr(memory[attrBase + col]);
-
-        const px = this.borderLeft + (col << 3);
-        const baseIdx = screenY * this.screenWidth + px;
-
-        for (let bit = 7; bit >= 0; bit--) {
-          this.pixels32[baseIdx + (7 - bit)] =
-            (byteVal & (1 << bit)) ? inkRGBA : paperRGBA;
-        }
-      }
+      this.renderDisplayCells(y, 0, DISPLAY_COLS, memory, vramOffset);
     }
   }
 
@@ -429,6 +418,8 @@ export class ULA {
     xOffset = 0, yOffset = 0,
   ): void {
     const screenW = this.screenWidth;
+    const palette = this.plus ?? this.palette;
+    const pairs = this.attributePairs;
     for (let row = 0; row < rows; row++) {
       const pixelY = row * cellHeight + yOffset;
       const attrRow = Math.min(23, Math.max(0, pixelY >> 3));
@@ -440,7 +431,7 @@ export class ULA {
         // Hi-res has no attributes: its paper is the complement of the hi-res ink, bright.
         const paperRGBA = this.isHiRes
           ? this.borderRGBA((7 - this.hiResInk) + 8)
-          : this.decodeAttr(memory[vramAttrAddr(attrRow << 3, attrCol) - vramOffset])[1];
+          : palette[pairs[memory[vramAttrAddr(attrRow << 3, attrCol) - vramOffset]] >> 8];
 
         for (let py = 0; py < cellHeight; py++) {
           const y = pixelY + py;
@@ -467,27 +458,24 @@ export class ULA {
     }
   }
 
-  /**
-   * Render a single 8-pixel character cell on a display scanline.
-   * y: display line 0..191, col: character column 0..31.
-   */
-  renderDisplayCell(y: number, col: number, memory: Uint8Array, vramOffset = 0, screen1 = memory): void {
+  /** Draw only the cells already fetched on display line y. No CPU writes
+   *  or paging can intervene within this half-open span of columns. */
+  renderDisplayCells(
+    y: number, start: number, end: number, memory: Uint8Array, vramOffset = 0, screen1 = memory,
+  ): void {
     if (this.timexEnabled) {
-      this.drawTimexCell(y, col, memory, vramOffset, screen1);
+      for (let col = start; col < end; col++) this.drawTimexCell(y, col, memory, vramOffset, screen1);
       return;
     }
-    const screenY = y + this.borderTop;
-    const rowStart = screenY * this.screenWidth;
 
-    const bitmapAddr = vramBitmapAddr(y) - vramOffset + col;
-    const byteVal = memory[bitmapAddr];
-    const attr = this.attrPerByte ? memory[bitmapAddr + 0x2000] : memory[vramAttrAddr(y, col) - vramOffset];
-    const [inkRGBA, paperRGBA] = this.decodeAttr(attr);
-    const baseIdx = rowStart + this.borderLeft + (col << 3);
-
-    for (let bit = 7; bit >= 0; bit--) {
-      this.pixels32[baseIdx + (7 - bit)] =
-        (byteVal & (1 << bit)) ? inkRGBA : paperRGBA;
+    const bitmap = vramBitmapAddr(y) - vramOffset;
+    const attrs = this.attrPerByte ? bitmap + 0x2000 : vramAttrAddr(y, 0) - vramOffset;
+    const palette = this.plus ?? this.palette;
+    const pairs = this.attributePairs;
+    let at = (y + this.borderTop) * this.screenWidth + this.borderLeft + (start << 3);
+    for (let col = start; col < end; col++, at += 8) {
+      const pair = pairs[memory[attrs + col]];
+      expandByte(this.pixels32, at, memory[bitmap + col], palette[pair & 255], palette[pair >> 8]);
     }
   }
 
@@ -499,17 +487,6 @@ export class ULA {
     const scale = this.xScale;
     for (let x = x1 * scale; x < x2 * scale; x++) {
       this.pixels32[rowStart + x] = rgba;
-    }
-  }
-
-  /** The whole frame at once, in the screen mode now selected (the low scanline
-   *  accuracy path). The buffer takes the width that mode needs. */
-  private renderFrameTimex(memory: Uint8Array, vramOffset: number): void {
-    this.setXScale(this.isHiRes ? 2 : 1, false);
-    this.hiResUsed = this.isHiRes;
-    this.pixels32.fill(this.borderRGBA(this.effectiveBorder));
-    for (let y = 0; y < DISPLAY_HEIGHT; y++) {
-      for (let col = 0; col < DISPLAY_COLS; col++) this.drawTimexCell(y, col, memory, vramOffset);
     }
   }
 
@@ -529,15 +506,21 @@ export class ULA {
     if ((mode & 4) === 0) {
       const data = selected[bitmap + second];
       // Bit 1: the attribute is a byte per bitmap byte, laid out like the bitmap in screen 1.
-      const [inkRGBA, paperRGBA] = this.decodeAttr(
-        (mode & 2) !== 0 ? screen1[bitmap + 0x2000] : selected[attr + second],
-      );
+      const palette = this.plus ?? this.palette;
+      const attribute = (mode & 2) !== 0 ? screen1[bitmap + 0x2000] : selected[attr + second];
+      const pair = this.attributePairs[attribute];
+      const inkRGBA = palette[pair & 255], paperRGBA = palette[pair >> 8];
       const scale = this.xScale;
       let idx = (y + this.borderTop) * this.screenWidth + (this.borderLeft + (col << 3)) * scale;
+      if (scale === 1) {
+        expandByte(this.pixels32, idx, data, inkRGBA, paperRGBA);
+        return;
+      }
+      // A standard cell in a frame already widened by a hi-res line.
       for (let bit = 7; bit >= 0; bit--) {
         const rgba = (data & (1 << bit)) ? inkRGBA : paperRGBA;
         this.pixels32[idx++] = rgba;
-        if (scale === 2) this.pixels32[idx++] = rgba;
+        this.pixels32[idx++] = rgba;
       }
       return;
     }
@@ -554,8 +537,8 @@ export class ULA {
     }
     const inkRGBA = this.borderRGBA(this.hiResInk + 8);
     const paperRGBA = this.borderRGBA((7 - this.hiResInk) + 8);
-    let idx = (y + this.borderTop) * this.screenWidth + (this.borderLeft + (col << 3)) * 2;
-    for (let bit = 7; bit >= 0; bit--) this.pixels32[idx++] = (left & (1 << bit)) ? inkRGBA : paperRGBA;
-    for (let bit = 7; bit >= 0; bit--) this.pixels32[idx++] = (right & (1 << bit)) ? inkRGBA : paperRGBA;
+    const idx = (y + this.borderTop) * this.screenWidth + (this.borderLeft + (col << 3)) * 2;
+    expandByte(this.pixels32, idx, left, inkRGBA, paperRGBA);
+    expandByte(this.pixels32, idx + 8, right, inkRGBA, paperRGBA);
   }
 }

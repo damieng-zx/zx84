@@ -38,6 +38,7 @@ export function tapeBlockInfo(b: TapeBlock, index: number): TapeBlockInfo {
     case 'group-start': label = b.name; break;
     case 'text': label = b.text; break;
     case 'pause': label = `Pause ${b.duration}ms`; break;
+    case 'repeat': label = `Repeat from block ${b.target}`; break;
     default: label = b.kind; break;
   }
   return { index, label, kind: b.kind === 'data' ? b.source : b.kind };
