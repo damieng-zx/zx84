@@ -72,6 +72,10 @@ const AY_CLOCK = 1773400;        // ~1.77 MHz
  *  inline-cache stability across instances). */
 const NOOP_CONTEND = (_addr: number): void => {};
 
+/** ULA reads in a frame, with the tape moving, that show a loader is sampling it.
+ *  One polls over a thousand times a frame; the ROM keyboard scan reads 8. */
+const SAMPLING_POLLS = 200;
+
 /** Models whose first-pixel offset (`displayOrigin`) is a best-known figure,
  *  not a measurement: see their notes in contention.ts. */
 const UNVERIFIED_DISPLAY_START: ReadonlySet<string> = new Set([
@@ -1007,13 +1011,11 @@ export class Spectrum extends Z80MachineBase implements Machine {
   protected inTurbo(): boolean { return this.turbo || this._tapeTurboActive; }
 
   /**
-   * Turbo batch (overrides the base default). On first entry, swap in fast
-   * timing — force scanline accuracy 'low' and replace cycle-exact contention
-   * with a no-op closure (the hundreds of bare `this.contend(addr)` sites in
-   * exec-* then call an empty function the JIT inlines away). Then run frames
-   * for `budgetMs` of wall-clock; intermediate frames skip rendering
-   * (`_skipRender`) and one renderFrame at the end produces the visible state.
-   * Cadence is set by BaseMachine's pump, which calls this back-to-back.
+   * Turbo batch (overrides the base default). On first entry, force scanline
+   * accuracy 'low'; fast timing is chosen frame by frame. Then run frames for
+   * `budgetMs` of wall-clock; intermediate frames skip rendering (`_skipRender`)
+   * and one renderFrame at the end produces the visible state. Cadence
+   * is set by BaseMachine's pump, which calls this back-to-back.
    */
   protected override runTurboBurst(budgetMs: number): void {
     if (!this._turboActive) {
@@ -1021,15 +1023,12 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // the setter would otherwise route 'low' into _savedScanAcc.
       this._savedScanAcc = this._scanlineAccuracy;
       this._scanlineAccuracy = 'low';
-      // UI turbo opts out of cycle-exact contention for throughput.
-      // MCP/tests never set this.turbo, so their accuracy is unaffected.
-      this.cpu.accurateTiming = false;
-      this.cpu.contend = NOOP_CONTEND;
       this._turboActive = true;
     }
     const budgetEnd = performance.now() + budgetMs;
     this._skipRender = true;
     do {
+      this.setFastTiming(this.turbo || !this.tape.loaded || this.activity.tapePolls >= SAMPLING_POLLS);
       this.stepFrame();
       if (this.breakpointHit >= 0) break;
     } while (performance.now() < budgetEnd);
@@ -1042,6 +1041,24 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.lastFrameTime = performance.now();
   }
 
+  /**
+   * Trade contention for speed, or put it back. Fast timing replaces it with a
+   * no-op closure: the hundreds of bare `this.contend(addr)` sites in exec-*
+   * then call an empty function the JIT inlines away.
+   *
+   * While a tape loads, only the frames that sample it are run like that. What
+   * a loader does between blocks can depend on where in the frame it happens:
+   * Haxpoc-Lock moves its stack to the bottom of RAM a few instructions before
+   * it disables interrupts, and an interrupt in that gap sends it back to
+   * BASIC. Turbo must not move the program about from where it would be at
+   * normal speed.
+   */
+  private setFastTiming(fast: boolean): void {
+    if (this.cpu.accurateTiming !== fast) return;
+    this.cpu.accurateTiming = !fast;
+    this.cpu.contend = fast ? NOOP_CONTEND : this.cpu._contendAccurate;
+  }
+
   /** Leaving turbo: restore cycle-exact timing and contention. */
   protected override exitTurbo(): void {
     if (this._turboActive) {
@@ -1049,8 +1066,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
       this._turboActive = false;
       if (this._savedScanAcc !== null) this._scanlineAccuracy = this._savedScanAcc;
       this._savedScanAcc = null;
-      this.cpu.accurateTiming = true;
-      this.cpu.contend = this.cpu._contendAccurate;
+      this.setFastTiming(false);
     }
   }
 
