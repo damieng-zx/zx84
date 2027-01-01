@@ -9,7 +9,7 @@ import type {
 } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { crc32 } from '@/utils/crc32.ts';
-import { VIDEOPAC_JOY_LEFT, VIDEOPAC_JOY_RIGHT } from './services/input.ts';
+import { VIDEOPAC_JOY_AUTO, VIDEOPAC_JOY_LEFT, VIDEOPAC_JOY_RIGHT } from './services/input.ts';
 import { videopacModelInfo, type VideopacModel } from './models.ts';
 import { videopacScreen } from './constants.ts';
 
@@ -27,11 +27,12 @@ const VIDEOPAC_UI: MachineUiCapabilities = {
   traceModes: ['full', 'portio'],
   accuracy: false,
   builtinDisk: false,
-  // Which joystick is player 1's differs from game to game, so each player picks.
+  // Which joystick is player 1's differs from game to game.
   joystick: true,
   fixedJoystick: false,
   joystickFireButtons: 1,
   joystickTypes: [
+    { id: VIDEOPAC_JOY_AUTO, label: 'Auto', auto: true },
     { id: VIDEOPAC_JOY_RIGHT, label: 'Right joystick' },
     { id: VIDEOPAC_JOY_LEFT, label: 'Left joystick' },
   ],

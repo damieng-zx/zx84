@@ -82,7 +82,7 @@ A 1.5K image also works: the BIOS, then 512 bytes of character shapes to use in 
 | --- | --- | --- |
 | On-screen keyboard | ✅ | Each console's own, drawn from photographs. On the G7400, SHIFT and CNTL stay down until the next key |
 | Typing on the G7400 | ✅ | The host's keys give their own characters: `[` and `/`, which need SHIFT on the G7400, bring it with them. Enter is ENTER, and the keypad's Enter is RET |
-| Player 1's joystick | ✅ | Most games read the right one, which is the default. *Pickaxe Pete*, *K.C. Munchkin*, *Terrahawks* and others read the left. The Joysticks pane sets either player to either |
+| Player 1's joystick | ✅ | Auto goes by the cartridge: the right one for most, and the left for the 12 games that give it to player 1, such as *K.C. Munchkin*, *Pick Axe Pete* and *Popeye*. Player 2 has the other. The Joysticks pane can set either player to either |
 | Changes part-way down the screen | ✅ | Register writes take effect at their own half-dot |
 
 ---

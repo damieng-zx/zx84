@@ -2,22 +2,15 @@ import type { HostKeyEvent, InputService, JoystickInput, MouseSink } from '@/mac
 import type { StickPort, VideopacKeyboard } from '../keyboard.ts';
 
 /** Joystick type ids: which of the console's two joysticks a player holds. */
+export const VIDEOPAC_JOY_AUTO = 'videopac-auto';
 export const VIDEOPAC_JOY_RIGHT = 'videopac-right';
 export const VIDEOPAC_JOY_LEFT = 'videopac-left';
-
-/** Any other type (the setting is shared, and can hold the Spectrum's Kempston)
- *  is the player's own: the right one for player 1, the left for player 2. */
-function stickOf(mode: string, player: number): StickPort {
-  if (mode === VIDEOPAC_JOY_RIGHT) return 'right';
-  if (mode === VIDEOPAC_JOY_LEFT) return 'left';
-  return player === 0 ? 'right' : 'left';
-}
 
 export class VideopacInputService implements InputService {
   readonly mouse: MouseSink | null = null;
   readonly joystick: JoystickInput = {
     press: (dir, pressed, mode, player) => {
-      if (mode !== 'none') this.keyboard.joystick(stickOf(mode, player), dir, pressed);
+      if (mode !== 'none') this.keyboard.joystick(this.stickOf(mode, player), dir, pressed);
     },
   };
   readonly keyMatrix: NonNullable<InputService['keyMatrix']>;
@@ -27,6 +20,14 @@ export class VideopacInputService implements InputService {
       rows: keyboard.rows,
       setKey: (row, bit, down) => keyboard.setKey(row, bit, down),
     };
+  }
+
+  /** Any other type is Auto: the setting is shared, and can hold the Spectrum's
+   *  Kempston. */
+  private stickOf(mode: string, player: number): StickPort {
+    if (mode === VIDEOPAC_JOY_RIGHT) return 'right';
+    if (mode === VIDEOPAC_JOY_LEFT) return 'left';
+    return this.keyboard.stickFor(player);
   }
 
   keyDown(e: HostKeyEvent): boolean { return this.keyboard.handleEvent(e, true); }

@@ -537,6 +537,9 @@ export interface LightSensorTypeInfo {
 export interface JoystickTypeInfo {
   readonly id: string;
   readonly label: string;
+  /** The machine picks for each player, by the software. Both players have this
+   *  one until they choose another. */
+  readonly auto?: true;
 }
 
 /**
@@ -1764,17 +1767,23 @@ export function soundDeviceMaxVolume(device: SoundDeviceInfo): number {
   return device.maxVolume ?? 100;
 }
 
+/** The fire buttons a machine's joystick has (see `joystickFireButtons`). */
+export function joystickFireButtonCount(ui: Pick<MachineUiCapabilities, 'joystickFireButtons' | 'fixedJoystick'>): number {
+  return ui.joystickFireButtons ?? (ui.fixedJoystick ? 2 : 1);
+}
+
+/** The joystick type a player has until they choose one: the automatic one, or the
+ *  one at their own position in the list (player 1 the first, player 2 the second). */
+export function defaultJoystickType(types: readonly JoystickTypeInfo[], player: number): string | undefined {
+  return (types.find(t => t.auto) ?? types[player] ?? types[0])?.id;
+}
+
 /**
  * The mixer gain (1 = unity) for each sound-device id, from the persisted volumes
  * in `view`. Volumes are percent, clamped to 0..the device's ceiling. With fewer
  * than two devices present every gain is 1: a lone device has no slider, so a
  * volume left over from another configuration must not silently quieten it.
  */
-/** The fire buttons a machine's joystick has (see `joystickFireButtons`). */
-export function joystickFireButtonCount(ui: Pick<MachineUiCapabilities, 'joystickFireButtons' | 'fixedJoystick'>): number {
-  return ui.joystickFireButtons ?? (ui.fixedJoystick ? 2 : 1);
-}
-
 export function soundDeviceGains(
   devices: readonly SoundDeviceInfo[] | undefined,
   view: SettingsView,
