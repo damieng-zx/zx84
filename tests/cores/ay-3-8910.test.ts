@@ -503,6 +503,53 @@ describe('AY-3-8910 — stereo panning modes', () => {
 });
 
 describe('AY-3-8910 — sample generation', () => {
+  it.each(['none', 'bandlimited'] as const)('keeps the idle chip in phase through odd clock batches (%s)', mode => {
+    const ay = new AY3891x(1920000, 48000); // five ticks per sample
+    ay.antialias = mode;
+    for (let i = 0; i < 7; i++) ay.generateSampleStereo();
+    // Shape 0 has finished. Tick 35 leaves the ÷2 noise divider halfway
+    // through a pair, so the next five ticks shift the register three times.
+    expect(ay.envHolding).toBe(true);
+    expect(ay.noisePrescale).toBe(1);
+    ay.generateSampleStereo();
+    // With reset seed 1, the 17-bit register after 20 shifts has bits 14
+    // and 11 set. Each tone has toggled 40 times.
+    expect(ay.noiseRng).toBe(0x4800);
+    expect(ay.noisePrescale).toBe(0);
+    expect([...ay.toneOutput]).toEqual([0, 0, 0]);
+    ay.generateSample();
+    expect([...ay.toneOutput]).toEqual([1, 1, 1]);
+  });
+
+  it('resets a shortened divider only on its next clock, including the noise prescaler', () => {
+    const ay = new AY3891x(192000, 48000); // half a tick per sample
+    ay.writeRegister(0, 63);
+    ay.writeRegister(6, 31);
+    for (let i = 0; i < 32; i++) ay.clock();
+    ay.writeRegister(0, 1);
+    ay.writeRegister(6, 1);
+    ay.generateSample(); // no clock
+    expect([ay.toneCounter[0], ay.noiseCounter]).toEqual([32, 16]);
+    ay.generateSample(); // one tone clock only
+    expect([ay.toneCounter[0], ay.noiseCounter]).toEqual([0, 16]);
+    ay.generateSample();
+    ay.generateSample(); // first noise clock with the new period
+    expect([ay.noiseCounter, ay.noiseRng]).toEqual([0, 0x10000]);
+  });
+
+  it('resumes an audible tone from its silent phase', () => {
+    const ay = new AY3891x(1920000, 48000);
+    ay.dcBlocking = false;
+    for (let i = 0; i < 9; i++) ay.generateSampleStereo();
+    // Tick 45 left tone A high. With the new period of 6 it stays high for
+    // the next sample, then goes low at tick 51.
+    ay.writeRegister(0, 6);
+    ay.writeRegister(7, 0x3e);
+    ay.writeRegister(8, 15);
+    expect(ay.generateSampleStereo().left).toBe(0.5);
+    expect(ay.generateSampleStereo().left).toBe(0);
+  });
+
   it.each(['mono', 'stereo'])('keeps tone, noise and envelope phase during silent %s output', path => {
     const ay = new AY3891x(1920000, 48000); // five divider ticks per sample
     ay.antialias = 'bandlimited';

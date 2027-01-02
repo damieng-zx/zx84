@@ -8,7 +8,7 @@ import { Tms9918a, VDP_HEIGHT, VDP_WIDTH, type VdpMode } from '@/cores/tms9918a.
 import { ColecovisionMachine } from '@/machines/colecovision/colecovision-machine.ts';
 import { crc32 } from '@/utils/crc32.ts';
 
-const games = {
+export const colecoGames = {
   'Antarctic Adventure': '275c800e', Frogger: '20502339', Galaxian: '987bc7ac', 'Donkey Kong': '3c77198c',
 };
 
@@ -50,7 +50,7 @@ function scene(mode: VdpMode): Workload {
   };
 }
 
-async function cartridge(dir: string, name: string, checksum: string): Promise<Workload> {
+export async function bootCartridge(dir: string, name: string, checksum: string, mode: 'none' | 'bandlimited') {
   const data = readFileSync(join(dir, checksum + '.col'));
   if (crc32(data) !== parseInt(checksum, 16)) throw Error('Wrong cartridge for ' + name);
   const m = new ColecovisionMachine('colecovision', null);
@@ -58,26 +58,33 @@ async function cartridge(dir: string, name: string, checksum: string): Promise<W
   const result = await m.services.media.mount(data, name + '.col');
   if (!result.ok) throw Error('Cannot mount ' + name);
   m.reset();
+  m.ay.antialias = m.psg.antialias = mode;
+  // Follow the library's controller sequence through both selection screens.
+  const { input } = m.services;
+  const key = { code: 'Digit1', key: '1', shift: false, ctrl: false, alt: false };
+  m.runUntil(900);
+  for (let i = 0; i < 2; i++) {
+    input.keyDown(key); m.runUntil(8); input.keyUp(key); m.runUntil(206);
+  }
+  input.joystick!.press('fire', true, 'auto', 0);
+  input.joystick!.press('right', true, 'auto', 0);
+  if (m.stopReason || m.frameNumber !== 1328) throw Error(name + ' stopped during startup');
+  return m;
+}
+
+async function cartridge(dir: string, name: string, checksum: string): Promise<Workload> {
+  const m = await bootCartridge(dir, name, checksum, 'none');
   function run(frames: number) {
     const end = m.frameNumber + frames;
     m.runUntil(frames);
     if (m.stopReason || m.frameNumber !== end) throw Error(name + ' stopped');
   }
-  // Follow the library's controller sequence through both selection screens.
-  const { input } = m.services;
-  const key = { code: 'Digit1', key: '1', shift: false, ctrl: false, alt: false };
-  run(900);
-  for (let i = 0; i < 2; i++) {
-    input.keyDown(key); run(8); input.keyUp(key); run(206);
-  }
-  input.joystick!.press('fire', true, 'auto', 0);
-  input.joystick!.press('right', true, 'auto', 0);
   return { name, batch: 50, replay: 600, vdp: m.vdp, pixels: m.pixels, run, destroy: () => m.destroy() };
 }
 
 export async function workloads(dir?: string) {
   const cases = [scene('graphics1'), scene('graphics2'), scene('text'), scene('multicolor')];
-  if (dir) for (const [name, checksum] of Object.entries(games)) cases.push(await cartridge(dir, name, checksum));
+  if (dir) for (const [name, checksum] of Object.entries(colecoGames)) cases.push(await cartridge(dir, name, checksum));
   return cases;
 }
 
@@ -136,4 +143,4 @@ async function main() {
   if (values.save) writeFileSync(values.save, JSON.stringify(results, null, 2) + '\n', { flag: 'wx' });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

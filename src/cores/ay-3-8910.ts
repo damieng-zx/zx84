@@ -322,6 +322,12 @@ export class AY3891x {
     }
   }
 
+  private shiftNoise(): void {
+    const bit = ((this.noiseRng ^ (this.noiseRng >>> 3)) & 1);
+    this.noiseRng = (this.noiseRng >>> 1) | (bit << 16);
+    this.noiseOutput = this.noiseRng & 1;
+  }
+
   clock(): void {
     for (let ch = 0; ch < 3; ch++) {
       this.toneCounter[ch]++;
@@ -336,9 +342,7 @@ export class AY3891x {
       this.noiseCounter++;
       if (this.noiseCounter >= this.noisePeriod) {
         this.noiseCounter = 0;
-        const bit = ((this.noiseRng ^ (this.noiseRng >>> 3)) & 1);
-        this.noiseRng = (this.noiseRng >>> 1) | (bit << 16);
-        this.noiseOutput = this.noiseRng & 1;
+        this.shiftNoise();
       }
     }
 
@@ -472,6 +476,26 @@ export class AY3891x {
   private clockSilent(): number {
     this.cycleFrac += this.cyclesPerSample;
     const first = (this.cycleFrac - 1) / this.cyclesPerSample;
+    // An unused expansion chip settles here after its initial envelope.
+    // With all periods at one, every tone toggles on every tick and the
+    // noise register shifts on every second tick. Keep the exact phase
+    // even if software programs the chip much later.
+    if (this.envHolding && this.envPeriod === 1 && this.noisePeriod === 1 &&
+        this.tonePeriod[0] === 1 && this.tonePeriod[1] === 1 && this.tonePeriod[2] === 1) {
+      const ticks = Math.floor(this.cycleFrac);
+      if (!ticks) return first;
+      this.cycleFrac -= ticks;
+      this.envCounter = 0;
+      for (let ch = 0; ch < 3; ch++) {
+        this.toneCounter[ch] = 0;
+        this.toneOutput[ch] ^= ticks & 1;
+      }
+      const clocks = ticks + this.noisePrescale;
+      this.noisePrescale = clocks & 1;
+      if (clocks >= 2) this.noiseCounter = 0;
+      for (let i = 2; i <= clocks; i += 2) this.shiftNoise();
+      return first;
+    }
     while (this.cycleFrac >= 1) {
       this.cycleFrac--;
       this.clock();
@@ -480,12 +504,13 @@ export class AY3891x {
   }
 
   generateSample(): number {
+    if (this.silent) {
+      const age = this.clockSilent();
+      if (this.antialias !== 'bandlimited') return this.out.processMono(0);
+      if (age >= 0) this.out.stepMonoTo(0, age);
+      return this.out.finishMono();
+    }
     if (this.antialias === 'bandlimited') {
-      if (this.silent) {
-        const age = this.clockSilent();
-        if (age >= 0) this.out.stepMonoTo(0, age);
-        return this.out.finishMono();
-      }
       this.cycleFrac += this.cyclesPerSample;
       for (let ticks = Math.floor(this.cycleFrac); ticks > 0; ticks--) {
         this.cycleFrac--;
@@ -526,12 +551,13 @@ export class AY3891x {
   }
 
   generateSampleStereo(): { left: number; right: number } {
+    if (this.silent) {
+      const age = this.clockSilent();
+      if (this.antialias !== 'bandlimited') return this.out.processStereo(0, 0);
+      if (age >= 0) this.out.stepStereoTo(0, 0, age);
+      return this.out.finishStereo();
+    }
     if (this.antialias === 'bandlimited') {
-      if (this.silent) {
-        const age = this.clockSilent();
-        if (age >= 0) this.out.stepStereoTo(0, 0, age);
-        return this.out.finishStereo();
-      }
       this.cycleFrac += this.cyclesPerSample;
       for (let ticks = Math.floor(this.cycleFrac); ticks > 0; ticks--) {
         this.cycleFrac--;

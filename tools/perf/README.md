@@ -739,3 +739,74 @@ The separate untimed replay hashes every pixel buffer and VDP status byte.
 All five builds matched across 32 frames per scene and 600 per game,
 totalling 2,528 frames and 190,611,456 pixels. Comparison fails if the
 digests differ or a replay has no picture changes.
+
+## Silent AY advancement
+
+An idle ColecoVision Super Game Module still clocks its AY-3-8910 while
+the console's SN76489 plays. When channel amplitudes are fixed at zero,
+individual channel taps are off, all periods are one and the envelope is
+holding, the AY can advance the tone phase by parity and run just the
+noise shifts due. Other periods and moving envelopes keep individual
+clocks. Zero input still goes through the selected output filter.
+
+Use the same benchmark files on both revisions. In addition to the four
+ColecoVision images and BIOS listed above, the local directory needs a
+TC-01 system ROM named `tc01.rom` and two Einstein disks, Galaxoids
+(`1f105911.dsk`) and Manic Miner (`4849fe36.dsk`). The runner checks the
+cartridge and disk CRCs. Images stay local.
+
+```sh
+pnpm exec tsx tools/perf/ay-silent.ts --games tools/out --save tools/out/ay-before.json
+pnpm exec tsx tools/perf/ay-silent.ts --games tools/out --compare tools/out/ay-before.json
+```
+
+The CLI runs both the app default (`bandlimited`) and unfiltered
+(`none`) with the same setting on both ColecoVision chips. It reports
+median µs/frame and the change relative to the saved median. Negative
+time changes are faster. Use `--verify-only` to skip timing.
+
+### Results
+
+[Paired timings and replay digests](ay-silent-results.json) compare the
+change with `d73b2a5c`. Savings below are positive when faster.
+Cumulative timings compare the same four ColecoVision games directly
+with the code before #253 (`b190d45c`), including #253, #254 and #259.
+
+| Games | Filter | Before µs/frame | After µs/frame | Paired saving | Faster rounds | Cumulative saving |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Four ColecoVision | Bandlimited | 351.34 | 325.89 | 7.77% | 34/36 | 18.28% |
+| Four ColecoVision | None | 317.83 | 265.99 | 17.69% | 36/36 | 24.91% |
+| Two Einstein | Bandlimited | 581.60 | 582.56 | 0.98% | 26/36 | — |
+| Two Einstein | None | 555.35 | 541.06 | 2.42% | 32/36 | — |
+
+| Game | Bandlimited saving | Unfiltered saving |
+| --- | ---: | ---: |
+| Antarctic Adventure | 7.96% | 18.83% |
+| Frogger | 8.49% | 18.94% |
+| Galaxian | 7.32% | 17.50% |
+| Donkey Kong | 6.89% | 16.23% |
+| Galaxoids | −0.91% | 4.80% |
+| Manic Miner | 3.21% | 1.18% |
+
+A local driver rotated the case order and alternated builds across four
+fresh process groups. Each ran three warm-up and nine measured batches
+of 50 frames per case. Before and after are separate medians. Paired
+saving is the median reduction within matching rounds, averaging frame
+time equally over games in each group first. Separate medians can differ
+in direction from the paired result. A repeat with just bandlimited
+Galaxoids saved 5.40% in 36 rounds (33 faster), so its result is
+inconclusive. All timings are headless and exclude setup and hashing.
+
+### Replay checks
+
+A separate replay compared every pixel buffer, both mixer outputs at
+full Float64 precision, the sample count and saved AY state at every
+frame boundary. All 12 cases matched across 600 frames each, totalling
+7,200 frames, 552,960,000 pixels and 5,649,350 stereo pairs.
+
+The AY produced zero output in all four ColecoVision games. The Einstein
+games exercised different loads in both modes. Galaxoids had nonzero
+amplitude settings for 74,289 of 529,200 samples and Manic Miner for
+493,013. Both produced nonzero AY output. The runner checks amplitudes
+and output separately because a filter can keep producing samples when
+all amplitudes have returned to zero.
