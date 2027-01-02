@@ -314,6 +314,19 @@ describe('AudioMixer.splitChannels', () => {
     }
   };
 
+  it('keeps chip channels in order when a board is removed on a machine without a speaker', () => {
+    const { audio, counts } = recorder();
+    const mixer = new AudioMixer(441_000);
+    mixer.splitChannels(true, false);
+    const chip = source(['A', 'B', 'C'], [0, 0, 0]);
+    const card = source(['L', 'R'], [0, 0]);
+    mixer.generateChipSamples(10, audio, chip, null, card);
+    expect(names(mixer, false)).toEqual(['A', 'B', 'C', 'L', 'R']);
+    mixer.generateChipSamples(10, audio, chip);
+    expect(counts).toEqual([5, 3]);
+    expect(card.channels.on).toBe(false);
+  });
+
   it('lists the chip, then the add-on, then the speaker, and tells the output', () => {
     const { audio, counts } = recorder();
     const mixer = new AudioMixer(3_500_000);

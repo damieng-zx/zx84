@@ -316,8 +316,7 @@ export class Sg1000Machine extends Z80MachineBase implements Machine {
         if (!skipAudio) {
           const elapsed = cpu.tStates - lastAudioT;
           if (elapsed > 0) {
-            this.mixer.accumulate(0, elapsed);
-            this.mixer.generateSamples(this.audio, this.psg, true);
+            this.mixer.generateChipSamples(elapsed, this.audio, this.psg);
             lastAudioT = cpu.tStates;
           }
         }
