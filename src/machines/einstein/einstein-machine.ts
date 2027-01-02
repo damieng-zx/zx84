@@ -362,6 +362,8 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     this.adcChannel = 4;
     this.adcResult = 0x80;
     this.pseudoAdc = 0;
+    // Back to an empty second socket, unless its stick is being held over.
+    this.secondStick = this.sticks.x(1) !== 0 || this.sticks.y(1) !== 0;
     this.resetFrameCount();
     this.needsDisplay = true;
     this.setStatus('Reset');
@@ -589,13 +591,16 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   /**
    * The voltage on one of the TC-01's ADC channels: 0/1 are joystick
    * 1's X/Y, 2/3 joystick 2's (TC-01 Hardware Manual, page C.1). X reads 0 at
-   * full left and 255 at full right, Y 255 at full up and 0 at full down, as on
-   * the 256, whose port mimics this one (see {@link pseudoAdcRead}). Centred
-   * is half scale, 0x80.
+   * full left and 255 at full right, Y 255 at full up and 0 at full down: a
+   * test on a real TC-01 gives over 250 for right and up, and under 5 for left
+   * and down (Einstein Monthly, volume 1 number 3, page 13). Centred is half
+   * scale, 0x80; that test's home-made adapter rested at 110 to 120.
    *
-   * With no second joystick its channels read 0. Hustler adds the two
-   * joysticks together, and its menu takes keys only if the sum of one at rest
-   * and one that is not there counts as the middle.
+   * With no second joystick its channels read 0. That is a choice: nothing
+   * found says what an empty socket reads, and the circuit diagram shows its
+   * inputs joined to nothing else. Hustler adds the two joysticks together, and
+   * its menu takes keys only if the sum of one at rest and one that is not there
+   * counts as the middle, which 0 gives and a second centred stick does not.
    */
   adcInput(channel: number): number {
     const player = (channel >> 1) & 1;
@@ -674,6 +679,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       // these a restore reports a stale stick reading (and the wrong axis) until
       // the guest starts its next conversion.
       w.u8(this.adcChannel); w.u8(this.adcResult); w.u8(this.pseudoAdc);
+      w.bool(this.secondStick);
     });
     w.section('MEM ', () => this.memory.saveState(w));
     w.section('VDP ', () => this.vdp.saveState(w));
@@ -728,6 +734,8 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       this.boardIntPending = s.u8(); this.boardIntMask = s.u8();
       this.adcDoneAt = s.f64();
       this.adcChannel = s.u8() & 0x0F; this.adcResult = s.u8(); this.pseudoAdc = s.u8();
+      // A state from before this was kept is taken as having no second stick.
+      this.secondStick = s.remaining > 0 && s.bool();
     }
     this.memory.loadState(r.section('MEM '));
     this.vdp.loadState(r.section('VDP '));

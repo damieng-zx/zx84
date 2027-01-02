@@ -6,10 +6,11 @@
  * The ADC0844's MUX address starts
  * a conversion; the result is read back once INTR has asserted (ADC0844 data
  * sheet). Two channels go to each analogue socket (TC-01 Hardware Manual, page
- * C.1). The 256's port bits (b0 up, b1 down, b2 left, b3 right, b4 fire) and
+ * C.1). X is 0 at left and Y 255 at up: a test on a real TC-01 in Einstein
+ * Monthly, volume 1 number 3, page 13, gives over 250 for right and up and
+ * under 5 for left and down. The 256's port bits (b0 up, b1 down, b2 left, b3 right, b4 fire) and
  * the pseudo-ADC are in Appendix K of the Einstein 256 Owners Manual, page xl,
- * and its channels again under ADC on page 105. The 256 mimics the TC-01, so
- * its axis directions stand for both: X 0 at left, Y 255 at up.
+ * and its channels again under ADC on page 105, with the same directions.
  *
  * Neither MOS 1.x nor MOS 2.1 has a joystick routine to run instead (MOS 2.1
  * touches 0x30 and 0x32 only for its printer).
@@ -46,6 +47,18 @@ describe('Einstein TC-01 ADC0844 joysticks', () => {
     joy.press('left', true, 'kempston', 1);
     joy.press('left', false, 'kempston', 1);
     expect([2, 3].map(c => convert(m, c))).toEqual([0x80, 0x80]);
+  });
+
+  it('a reset empties the second socket, unless its stick is held over', () => {
+    const m = machine('einstein-tc01');
+    const joy = m.services.input.joystick!;
+    joy.press('left', true, 'kempston', 1);
+    joy.press('left', false, 'kempston', 1);
+    m.reset();
+    expect([2, 3].map(c => convert(m, c))).toEqual([0x00, 0x00]);
+    joy.press('right', true, 'kempston', 1);
+    m.reset();
+    expect([2, 3].map(c => convert(m, c))).toEqual([0xFF, 0x80]);
   });
 
   // Data sheet, table 1: the channels each address takes as + and -, by number.

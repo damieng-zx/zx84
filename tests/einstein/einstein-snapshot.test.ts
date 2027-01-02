@@ -189,6 +189,25 @@ describe('Einstein .einstate', () => {
     }
   });
 
+  it('carries whether a second joystick is plugged in across a restore', async () => {
+    const plugged = machine('einstein-tc01');
+    const empty = machine('einstein-tc01');
+    const dst = machine('einstein-tc01');
+    try {
+      plugged.joystickPress('right', true, 1);
+      plugged.joystickPress('right', false, 1);
+      // Channel 3 is joystick 2's X: centred with a stick there, 0 without.
+      expect(await dst.services.snapshots.restoreSync(plugged.services.snapshots.saveSync())).toBe(true);
+      expect(dst.adcInput(2)).toBe(0x80);
+      expect(await dst.services.snapshots.restoreSync(empty.services.snapshots.saveSync())).toBe(true);
+      expect(dst.adcInput(2)).toBe(0x00);
+    } finally {
+      plugged.destroy();
+      empty.destroy();
+      dst.destroy();
+    }
+  });
+
   it('carries the 256 pseudo-ADC selection across a restore', async () => {
     const src = machine('einstein-256');
     const dst = machine('einstein-256');
