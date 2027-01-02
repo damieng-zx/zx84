@@ -20,6 +20,7 @@ import { Audio } from '@/audio.ts';
 import { AudioMixer } from '@/machines/shared/audio-mixer.ts';
 import { resolveDriveCount, restoreWriteProtect } from '@/machines/shared/drive-count.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
+import { linesAt, StartTyping } from '@/machines/shared/start-typing.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
 import { Z80Trace } from '@/debug/z80/trace.ts';
@@ -31,7 +32,7 @@ import type {
   SettingsView,
 } from '@/machines/machine.ts';
 import {
-  LYNX_BORDER_TOP, LYNX_MAX_DRIVES, LYNX_PAGE_SIZE, LYNX_PALETTE, lynxTStatesPerFrame,
+  LYNX_BORDER_TOP, LYNX_MAX_DRIVES, LYNX_PAGE_SIZE, LYNX_PALETTE, lynxTStatesPerFrame, LYNX_INT_PULSE_S,
 } from './constants.ts';
 import type { OcrResult } from '@/ocr/ocr.ts';
 import {
@@ -86,6 +87,9 @@ const DAC_LEVELS: Float64Array = (() => {
   return out;
 })();
 
+/** BASIC's prompt at the end of the screen. The cursor after it reads as `?`. */
+const BASIC_PROMPT = /(?:^|\n)>\??\s*$/;
+
 /** Frames of quiet before tape turbo lets go, so the gap between two blocks
  *  does not drop the machine back to 1x and then straight up again. */
 const TAPE_TURBO_COOLDOWN = 25;
@@ -123,6 +127,14 @@ export class LynxMachine extends Z80MachineBase implements Machine {
   readonly mixer: AudioMixer;
   readonly audio = new Audio();
   display: IScreenRenderer | null;
+
+  /** Types what starts a program from the software library. */
+  private readonly startTyping = new StartTyping({
+    key: (char, down) => { if (down) this.keyboard.charDown(char); else this.keyboard.charUp(char); },
+    screen: () => this.ocrScreenForMcp(),
+    prompt: BASIC_PROMPT,
+    loading: () => this._tapeTurboCooldown > 0,
+  });
 
   readonly activity = { kbdReads: 0, fdcAccesses: 0, casReads: 0 };
 
@@ -224,9 +236,15 @@ export class LynxMachine extends Z80MachineBase implements Machine {
     this.memory.loadRoms(images, dos);
   }
 
+  /** Type `typed`, a command to a line, as BASIC asks for each
+   *  (Machine.armBootTrap). */
+  armBootTrap(_kind: string, typed = ''): void { this.startTyping.start(linesAt(BASIC_PROMPT, typed)); }
+
   reset(): void {
     this.cpu.reset();
     this.memory.reset();
+    this.intEndT = 0;
+    this.startTyping.cancel();
     this.keyboard.reset();
     this.video.reset();
     this.crtc.reset();
@@ -379,7 +397,9 @@ export class LynxMachine extends Z80MachineBase implements Machine {
    *  nothing is part-way through a frame or a tape-turbo run. */
   private afterStateLoad(): void {
     this.midFrame = false;
+    this.intEndT = 0;
     this.clearInterrupts();
+    this.startTyping.cancel();
     this.keyboard.reset();
     this._tapeTurboActive = false;
     this._tapeTurboCooldown = 0;
@@ -505,6 +525,8 @@ ${text}`;
   private fLines = 0;
   /** VSYNC has interrupted the CPU in the frame in progress. */
   private fInterrupted = false;
+  /** CPU time the frame interrupt's pulse ends: /INT is low until then. */
+  private intEndT = 0;
 
   /** Frame line 0 is the 6845's first line (row 0, raster 0), the first
    *  displayed one; VSYNC interrupts at the end of the line before row R7. */
@@ -515,7 +537,7 @@ ${text}`;
       cyclesPerLine: this.tPerFrame / lines,
       linesPerFrame: lines,
       displayStart: 0,
-      note: 'line 0 is the first line of the 6845\'s character row 0, restarted each frame, which is the first displayed line; VSYNC, wired straight to /INT, interrupts at the end of the line before row R7\'s first. The 50Hz frame is split evenly over the lines R4/R5/R9 program (312 by default), so a line follows the frame, not R0, and its length may be fractional. Each line is drawn whole when the CPU reaches its end',
+      note: 'line 0 is the first line of the 6845\'s character row 0, restarted each frame, which is the first displayed line; VSYNC, which pulls /INT low for 40 us, interrupts at the end of the line before row R7\'s first. The 50Hz frame is split evenly over the lines R4/R5/R9 program (312 by default), so a line follows the frame, not R0, and its length may be fractional. Each line is drawn whole when the CPU reaches its end',
     };
   }
 
@@ -531,6 +553,7 @@ ${text}`;
     const skipAudio = this.speedMultiplier !== 1 || this._tapeTurboActive;
     // A frame a stop left part-way carries on from the line it was in.
     if (!this.openFrame(this.tPerFrame)) {
+      this.startTyping.tick();
       this.activity.kbdReads = 0;
       this.activity.fdcAccesses = 0;
       this.activity.casReads = 0;
@@ -559,7 +582,8 @@ ${text}`;
       while (this.cpu.tStates < lineEnd) {
         // BREAK holds /INT low for as long as it is down, so the CPU takes an
         // interrupt at every instruction boundary where it has them enabled.
-        if (keyboard.breakDown) this.cpu.interrupt();
+        // The frame interrupt holds it the same way for its 40 µs.
+        if (keyboard.breakDown || this.cpu.tStates < this.intEndT) this.cpu.interrupt();
         if (debugStep && this.checkStops(this.cpu.pc)) {
           // The frame stays open; the next call carries on in this line.
           this.midFrame = true;
@@ -591,8 +615,11 @@ ${text}`;
 
       this.video.renderScanline();
 
-      // VSYNC is wired straight to /INT.
-      if (this.crtc.vsyncStart) { this.cpu.interrupt(); this.fInterrupted = true; }
+      // VSYNC starts the pulse on /INT, which the loop above offers the CPU.
+      if (this.crtc.vsyncStart) {
+        this.intEndT = this.cpu.tStates + LYNX_INT_PULSE_S * this.clock;
+        this.fInterrupted = true;
+      }
     }
 
     // Until the ROM has programmed R7 there is no VSYNC to interrupt from, and

@@ -14,6 +14,11 @@ export const LYNX_MAX_DRIVES = 4;
  *  4MHz), /4 on the 128K (6MHz). */
 export const LYNX_CPU_CLOCK_48 = 4_000_000;
 export const LYNX_CPU_CLOCK_128 = 6_000_000;
+/** How long the board holds /INT low for the frame interrupt, in seconds: a
+ *  4538 one-shot, 40 µs ± 8 µs on sheet 5 of Camputers' 128K diagrams. CP/M
+ *  needs it: its key wait re-enables interrupts every 60 T-states, a whole
+ *  divisor of the frame, so one offer a frame can land after EI for ever. */
+export const LYNX_INT_PULSE_S = 40e-6;
 
 /** 50Hz PAL frame. */
 export const LYNX_FRAME_HZ = 50;
@@ -83,6 +88,7 @@ export const PORT_FDC_READ = 0x50;    // FD1793 status/track/sector/data
 export const PORT_FDC_WRITE = 0x54;   // the same four registers, writing
 export const PORT_FDC_SELECT = 0x58;  // drive/side/motor latch, and the DOS ROM
 export const PORT_BANK_48 = 0x7f;     // write: bank enables (48K/96K)
+export const PORT_BANK_48_MIRROR = 0xff;   // the same port: A7 is not decoded (the Play It! games use it)
 export const PORT_CONTROL = 0x80;     // write: control; read: keyboard line
 export const PORT_BANK_128 = 0x82;    // 128K: write bank enables, read serial/cassette
 export const PORT_DAC = 0x84;         // write: sound DAC, or the cassette output

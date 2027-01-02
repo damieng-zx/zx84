@@ -173,15 +173,15 @@ describe('Einstein .einstate', () => {
       // Convert channel 2 (joystick 2's X) with the stick pushed hard right, so
       // the latched result is 0xFF — a value neither the reset default (0x80)
       // nor any other channel produces here.
-      src.sticks.press('right', true, 1);
-      src.adcChannel = 2;
-      src.adcResult = src.adcInput(2);
+      src.joystickPress('right', true, 1);
+      src.adcChannel = 6;
+      src.adcResult = src.adcConvert(6);
       expect(src.adcResult).toBe(0xFF);
 
       expect(await dst.services.snapshots.restoreSync(src.services.snapshots.saveSync())).toBe(true);
       // Port 0x38 returns the latched result, so a restored machine reports the
       // right stick and axis without waiting for another conversion.
-      expect(dst.adcChannel).toBe(2);
+      expect(dst.adcChannel).toBe(6);
       expect(dst.cpu.portIn(0x38)).toBe(0xFF);
     } finally {
       src.destroy();

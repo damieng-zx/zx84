@@ -47,18 +47,21 @@ import { KEY_NAME_MAP } from '../mcp/format.ts';
 import { encodePNG } from '../mcp/png.ts';
 import { fetchRomSource } from '../mcp/rom-fetch.ts';
 import { initMachine, state } from '../mcp/state.ts';
+import { ACE_IMAGE_EXTENSIONS, aceFileRamPack, type AceLibrary } from '../src/library/ace-library.ts';
 import { ATOM_IMAGE_EXTENSIONS, atomFileRam, type AtomLibrary } from '../src/library/atom-library.ts';
 import { shortenLink } from '../src/library/catalogue.ts';
 import { COLECOVISION_IMAGE_EXTENSIONS } from '../src/library/colecovision-library.ts';
 import { EINSTEIN_IMAGE_EXTENSIONS } from '../src/library/einstein-library.ts';
 import { downloadLibraryFile, type LibraryFile, type LibrarySources } from '../src/library/library-source.ts';
+import { LYNX_IMAGE_EXTENSIONS, LYNX_PART_GAP } from '../src/library/lynx-library.ts';
 import { MEMOTECH_IMAGE_EXTENSIONS } from '../src/library/memotech-library.ts';
 import { goesInDriveB, OSBORNE_IMAGE_EXTENSIONS } from '../src/library/osborne-library.ts';
 import { PCW_IMAGE_EXTENSIONS, pcwSystemDisc, type PcwLibrary } from '../src/library/pcw-library.ts';
-import type { TitleFile } from '../src/library/title-library.ts';
+import { joinTapes, type TitleFile } from '../src/library/title-library.ts';
 import { VECTREX_IMAGE_EXTENSIONS, vectrexTitleIds, type VectrexTitle } from '../src/library/vectrex-library.ts';
 import { VIDEOPAC_IMAGE_EXTENSIONS } from '../src/library/videopac-library.ts';
 import type { AtomMachine } from '../src/machines/atom/atom-machine.ts';
+import type { AceMachine } from '../src/machines/jupiter-ace/ace-machine.ts';
 import { createFrameIndicators, type Machine, type SettingsView } from '../src/machines/machine.ts';
 import type { MtxMachine } from '../src/machines/mtx/mtx-machine.ts';
 import { PCW_BORDER_TOP, PCW_SCREEN_WIDTH } from '../src/machines/pcw/constants.ts';
@@ -187,6 +190,29 @@ const PLATFORMS: Readonly<Record<string, Platform>> = {
       if (b) disks.insert('a', disks.bootDisk!.parse((await fetchRomSource(disks.bootDisk!.source)).slice()), '');
       machine.reset();
       machine.armBootTrap?.('disk', file.start ?? '');
+    },
+  },
+  lynx: {
+    extensions: LYNX_IMAGE_EXTENSIONS,
+    steps: 'load wait:200 key:space wait:120 load key:enter wait:120 key:N wait:120 key:1 wait:120 key:S wait:120 key:space wait:200 hold:right:60 key:space wait:200 hold:left:60 wait:300',
+    // Its name in block letters, which the screen reader has no letters for.
+    own: /^(128K.*\d\d)?$/,
+    start: async (machine, file) => {
+      await mount(machine, joinTapes(await Promise.all([file, ...(file.parts ?? [])].map(image)), LYNX_PART_GAP), file.name);
+      machine.reset();
+      machine.armBootTrap?.('menu', file.start);
+    },
+  },
+  'jupiter-ace': {
+    extensions: ACE_IMAGE_EXTENSIONS,
+    // SPACE alone is BREAK while a program makes a sound, so it comes last.
+    steps: 'load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200',
+    start: async (machine, file) => {
+      const ace = machine as AceMachine;
+      ace.memory.setRamPack(aceFileRamPack(library as AceLibrary, file, 48));
+      await mount(machine, joinTapes(await Promise.all([file, ...(file.parts ?? [])].map(image))), file.name);
+      machine.reset();
+      machine.armBootTrap?.('menu', file.start);
     },
   },
 };

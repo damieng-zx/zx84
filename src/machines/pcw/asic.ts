@@ -108,7 +108,8 @@ export class PcwAsic {
   // ── Interrupt state ───────────────────────────────────────────────────────
 
   /** The 300Hz timer is pulsing /INT (for ~100us; the machine ends the pulse
-   *  — see PCW_TIMER_PULSE_T). Taking the interrupt does not clear it. */
+   *  — see PCW_TIMER_PULSE_T). Taking the interrupt does not clear it;
+   *  reading port &F4 does. */
   timerPending = false;
   /** b3-0 of the status byte: timer interrupts since the counter was last read
    *  through port &F4. Saturates at 15 ("the counter will never increment
@@ -276,11 +277,17 @@ export class PcwAsic {
     return value;
   }
 
-  /** Port &F4 read: the status byte, then the interrupt counter clears,
-   *  taking with it a tick latched but not yet counted. */
+  /**
+   * Port &F4 read: the status byte, then the interrupt counter clears, taking
+   * with it a tick latched but not yet counted. /INT drops too, because it is the
+   * counter that asserts it ("any bit set in the counter causes an interrupt").
+   * Yes Prime Minister reads this port and enables interrupts again well inside
+   * the pulse, and takes an interrupt that is still there for the FDC's.
+   */
   readMemCtlStatus(): number {
     const value = this.status;
     this.intCount = 0;
+    this.timerPending = false;
     if (this.tickSync === TickSync.Latched) this.tickSync = TickSync.None;
     return value;
   }

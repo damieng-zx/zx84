@@ -46,7 +46,7 @@ const ACE_UI: MachineUiCapabilities = {
   zipPolicy: 'media',
   persistMedia: true,
   bootDisk: false,
-  library: false,
+  library: true,
   memoryRegions: [
     { value: 'rom0', label: 'ROM' },
     { value: 'vram', label: 'Video RAM' },

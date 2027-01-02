@@ -154,8 +154,8 @@ export function wireEinsteinPortIO(m: EinsteinMachine): void {
           else pio.writeData(port, val);
         }
         break;
-      case 0x38: // ADC0844 (TC-01): the byte is the MUX address (b2 set:
-        //          single-ended, b1-b0 the channel) and starts a
+      case 0x38: // ADC0844 (TC-01): the byte is the MUX address (see
+        //          EinsteinMachine.adcConvert) and starts a
         //          conversion; INTR asserts when it completes (ADC
         //          interrupt source). Einstein 256: the pseudo-ADC
         //          latches the selection and interrupts at once.
@@ -163,7 +163,7 @@ export function wireEinsteinPortIO(m: EinsteinMachine): void {
           m.pseudoAdc = val & 0xFF;
           m.boardIntPending |= EINSTEIN_INT_ADC;
         } else {
-          m.adcChannel = val & 3;
+          m.adcChannel = val & 0x0F;
           m.adcDoneAt = m.cpu.tStates + EINSTEIN_ADC_CONVERSION_T;
         }
         break;

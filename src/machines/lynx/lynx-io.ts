@@ -14,7 +14,7 @@
  */
 
 import {
-  PORT_BANK_48, PORT_BANK_128, PORT_CONTROL, PORT_DAC, PORT_CRTC_ADDR,
+  PORT_BANK_48, PORT_BANK_48_MIRROR, PORT_BANK_128, PORT_CONTROL, PORT_DAC, PORT_CRTC_ADDR,
   PORT_CRTC_DATA, PORT_FDC_READ, PORT_FDC_WRITE, PORT_FDC_SELECT,
 } from './constants.ts';
 import type { LynxMachine } from './lynx-machine.ts';
@@ -93,6 +93,7 @@ function portOut(m: LynxMachine, port: number, value: number): void {
 
   switch (low) {
     case PORT_BANK_48:
+    case PORT_BANK_48_MIRROR:
       if (!m.memory.is128k) m.memory.writeBankPort(v);
       return;
 

@@ -46,6 +46,7 @@ function program(): Uint8Array {
     0x3C,             // INC A
     0x32, ISR_COUNT & 0xFF, ISR_COUNT >> 8, // LD (ISR_COUNT),A
     0xF1,             // POP AF
+    0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3, // EX (SP),HL x6: longer than the 40 us /INT is low
     0xFB,             // EI
     0xC9,             // RET
   ];

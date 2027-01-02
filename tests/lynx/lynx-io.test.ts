@@ -32,6 +32,17 @@ describe('Lynx port I/O', () => {
     expect(m.activity.kbdReads).toBe(2);
   });
 
+  it('takes the 48K bank port at 0xFF as well as 0x7F', () => {
+    // The ROM writes FF7Fh; Centipede and Pengo (Play It!) write FFFFh.
+    const m = machine();
+    m.cpu.portOut(0xffff, 0x03);                 // d = 03h ^ 31h: blue and red take the writes
+    m.memory.writeByte(0xa000, 0x5a);
+    expect(m.memory.planes.blue[0]).toBe(0x5a);
+    m.cpu.portOut(0xff7f, 0x00);                 // back to program RAM
+    m.memory.writeByte(0xa000, 0xa5);
+    expect(m.memory.planes.blue[0]).toBe(0x5a);
+  });
+
   it('sends port 0x84 to the DAC, or to the tape once the motor runs', () => {
     const m = machine();
     // The DAC latch (a 40174 hex flip-flop) takes D0-D5 only: 0x5a's D6 is lost.
@@ -71,7 +82,7 @@ describe('Lynx port I/O', () => {
     m48.cpu.portOut(0x007f, 0x20 ^ 0x31);      // read bank 1 only
     expect([...m48.memory.slotLabels]).not.toEqual(before48);
     m48.cpu.portOut(0x0082, 0x00);             // no such port here
-    expect([...m48.memory.slotLabels]).toEqual(['RAM 0', 'RAM 1', 'RAM 2', 'RAM 3', 'RAM 4', 'RAM 5', 'RAM 6', 'ROM 7']);
+    expect([...m48.memory.slotLabels]).toEqual(['RAM 0', 'RAM 0', 'RAM 1', 'RAM 1', 'RAM 0', 'RAM 0', 'RAM 1', 'RAM 1']);
 
     const m128 = machine('lynx128');
     const before128 = [...m128.memory.slotLabels];

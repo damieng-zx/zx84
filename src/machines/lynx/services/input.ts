@@ -17,6 +17,9 @@ export class LynxInputService implements InputService {
     return this.m.keyboard.handleKeyEvent(event.code, false);
   }
 
+  charDown(char: string): boolean { return this.m.keyboard.charDown(char); }
+  charUp(char: string): void { this.m.keyboard.charUp(char); }
+
   releaseAll(): void { this.m.keyboard.reset(); }
 
   /** No mouse and no joystick interface fitted (the joystick add-on is a

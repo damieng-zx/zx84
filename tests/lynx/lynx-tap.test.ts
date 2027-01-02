@@ -10,6 +10,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DataBlock } from '@/media/tape/tap.ts';
 import { TAPE_REF_HZ } from '@/media/tape/tap.ts';
+import { LYNX_PART_GAP } from '@/library/lynx-library.ts';
+import { joinTapes } from '@/library/title-library.ts';
 import {
   isLynxTap, LYNX_TAPE_HZ_128, LYNX_TAPE_HZ_48, parseLynxTap,
 } from '@/media/tape/lynx-tap.ts';
@@ -117,6 +119,25 @@ describe('Lynx .tap', () => {
     const at128 = parseLynxTap(tap('X', 'M', [1]), LYNX_TAPE_HZ_128).blocks[1] as DataBlock;
     expect(at128.bit0Pulse).toBe(at48.bit0Pulse / 2);
     expect(at128.bit1Pulse).toBe(at48.bit1Pulse / 2);
+  });
+
+  it('steps over a sync byte the dump kept between the name and the data', () => {
+    // As in "3D City", "Assembler" and a copy of "Compass v1.1".
+    const image = tap('3DCITY', 'B', [1, 2, 3]);
+    const close = image.indexOf(QUOTE, 1) + 1;
+    const dumped = Uint8Array.from([...image.subarray(0, close), 0xa5, ...image.subarray(close)]);
+    expect(isLynxTap(dumped)).toBe(true);
+    const { entries, blocks } = parseLynxTap(dumped);
+    expect(entries.map(e => [e.name, e.type])).toEqual([['3DCITY', 'B']]);
+    expect((blocks[1] as DataBlock).flag).toBe(0x42);      // the block opens on the type
+  });
+
+  it('reads both of two joined tapes when the first is a byte short', () => {
+    // Colossal Adventure's third tape is 8208 bytes where its header says 8209.
+    const short = tap(null, 'A', new Array(10).fill(7)).subarray(0, -1);
+    const next = tap(null, 'A', [1, 2, 3]);
+    expect(parseLynxTap(joinTapes([short, next], LYNX_PART_GAP)).entries.map(e => e.bytes.length))
+      .toEqual([27, 20]);
   });
 
   it('stops rather than looping on a truncated or foreign file', () => {

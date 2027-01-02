@@ -369,6 +369,25 @@ describe('JupiterAceMachine — the /INT window', () => {
     expect(takenAt).toBeGreaterThanOrEqual(39_936);
     expect(takenAt).toBeLessThanOrEqual(39_936 + 12 + 13);
   });
+
+  it('reads 20h off the bus in interrupt mode 2, as Valkyr needs', () => {
+    // MAME Testers 8916: a real Ace has 20h there after a reset and a LOAD.
+    // With I = 3Dh the vector is the word at 3D20h; 3DFFh is what an idle bus
+    // of FFh would have read.
+    const m = machine();
+    const rom = new Uint8Array(0x2000);
+    rom.set([0x3E, 0x3D, 0xED, 0x47, 0xED, 0x5E, 0xFB, 0x18, 0xFE], 0x0100); // LD A,3Dh; LD I,A; IM 2; EI; JR -2
+    m.loadROM(rom);
+    m.reset();
+    m.cpu.pc = 0x0100;
+    m.memory.writeByte(0x3D20, 0x00); m.memory.writeByte(0x3D21, 0x03);
+    m.memory.writeByte(0x3DFF, 0x00); m.memory.writeByte(0x3E00, 0x04);
+    let vector = -1;
+    m.onTrap = (pc: number) => { if (pc >= 0x0300 && vector < 0) vector = pc; return false; };
+    m.tick();
+    m.destroy();
+    expect(vector).toBe(0x0300);
+  });
 });
 
 describe('JupiterAceMachine — loader-detector auto-start', () => {

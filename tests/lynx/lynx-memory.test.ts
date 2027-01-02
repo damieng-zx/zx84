@@ -6,6 +6,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { LynxMemory } from '@/machines/lynx/lynx-memory.ts';
+import { StateReader, StateWriter } from '@/machines/shared/state-io.ts';
 
 const PAGE = 0x2000;
 
@@ -20,15 +21,20 @@ const READ_USER = 0x20;
 describe('Lynx memory banking', () => {
   let mem: LynxMemory;
   beforeEach(() => {
-    mem = new LynxMemory('lynx48');
-    // A recognisable ROM: the first image reads 0x11, the second 0x22.
-    mem.loadRoms([new Uint8Array(PAGE).fill(0x11), new Uint8Array(PAGE).fill(0x22)]);
+    // The 96K, which decodes as the 48K does and has RAM at every address.
+    mem = new LynxMemory('lynx96');
+    // A recognisable ROM: the first image reads 0x11, the second 0x22, and the
+    // DOS ROM 0xd0.
+    mem.loadRoms(
+      [new Uint8Array(PAGE).fill(0x11), new Uint8Array(PAGE).fill(0x22)],
+      new Uint8Array(PAGE).fill(0xd0),
+    );
   });
 
   it('resets with the ROM in the bottom of the map, which is where the CPU starts', () => {
     expect(mem.readByte(0x0000)).toBe(0x11);
     expect(mem.readByte(0x2000)).toBe(0x22);
-    // No third image on a 48K, so that slot decodes to nothing.
+    // No third image here, so that slot decodes to nothing.
     expect(mem.readByte(0x4000)).toBe(0xff);
   });
 
@@ -122,18 +128,24 @@ describe('Lynx memory banking', () => {
   it('pages RAM over the DOS ROM slot when the FDC latch says so', () => {
     mem.userRam[7 * PAGE] = 0x77;               // user RAM at 0xe000
     mem.writeBankPort(bankPort(READ_USER | WRITE_ALL));
-    expect(mem.readByte(0xe000)).toBe(0xff);    // the empty DOS slot
+    expect(mem.readByte(0xe000)).toBe(0xd0);    // the DOS ROM
     mem.setPort58(0x10);
     expect(mem.readByte(0xe000)).toBe(0x77);
   });
 
-  it('loads a DOS ROM high in the ROM store where XROM expects it', () => {
-    mem.loadRoms(
-      [new Uint8Array(PAGE).fill(0x11), new Uint8Array(PAGE).fill(0x22)],
-      new Uint8Array(PAGE).fill(0xd0),
-    );
-    mem.writeBankPort(bankPort(READ_USER | WRITE_ALL));
-    expect(mem.readByte(0xe000)).toBe(0xd0);
+  it('has RAM at the top of the map when no DOS ROM is fitted', () => {
+    mem.loadRoms([new Uint8Array(PAGE).fill(0x11), new Uint8Array(PAGE).fill(0x22)], null);
+    mem.writeByte(0xfff8, 0x5a);                // where the ROM looks first for the top of RAM
+    expect(mem.readByte(0xfff8)).toBe(0x5a);
+  });
+
+  it('comes back from a reset with its RAM clear, as from the power switch', () => {
+    mem.writeBankPort(bankPort(WRITE_ALL));
+    mem.writeByte(0x7000, 0x5a);
+    mem.reset();
+    expect(mem.userRam[0x7000]).toBe(0);
+    expect(mem.planes.red[0x1000]).toBe(0);
+    expect(mem.planes.green[0x1000]).toBe(0);
   });
 
   it('dumps every RAM chip for the raw .bin save, without the ROM', () => {
@@ -152,5 +164,42 @@ describe('Lynx memory banking', () => {
     expect(mem.getRamBank(1)[0]).toBe(0xc3);
     mem.planes.red[0] = 0xd4;
     expect(mem.getRamBank(4)[0x2000]).toBe(0xd4);   // blue then red fill the first video bank
+  });
+});
+
+describe('Lynx 48K program RAM', () => {
+  // 16K, where the 96K has 64K. The ROM tells them apart at 0DCBh: a store at
+  // 0xBFF8 that turns up at 0x9FF8 makes 0x9FF8 the top of BASIC's memory.
+  let mem: LynxMemory;
+  beforeEach(() => { mem = new LynxMemory('lynx48'); });
+
+  it('repeats 0x9FF8 at 0xBFF8', () => {
+    mem.writeByte(0xbff8, 0x5a);
+    expect(mem.readByte(0x9ff8)).toBe(0x5a);
+  });
+
+  it('keeps 0x6000 and 0x8000 apart', () => {
+    mem.writeByte(0x6000, 0x66);
+    mem.writeByte(0x8000, 0x88);
+    expect(mem.readByte(0x6000)).toBe(0x66);
+    expect(mem.readByte(0x8000)).toBe(0x88);
+  });
+
+  it('dumps as 48K: 16K of program RAM and four 8K colour planes', () => {
+    expect(mem.ramSnapshot().length).toBe(48 * 1024);
+    expect(mem.ramBankCount).toBe(3);
+  });
+
+  it('loads a snapshot from when it had 64K, taking 0x6000-0x9FFF', () => {
+    const old = new StateWriter();
+    const ram = new Uint8Array(0x10000);
+    ram[0x6000] = 0x66; ram[0x9ff8] = 0x99; ram[0xa000] = 0xaa;
+    old.raw(ram);
+    old.raw(new Uint8Array(0x8000).fill(0x3c));  // the picture
+    old.u8(0x01); old.u8(0x04); old.u8(0x00);    // the three latches
+    mem.loadState(new StateReader(old.finish()));
+    mem.writeBankPort(0);
+    expect([0x6000, 0x8000, 0x9ff8].map(a => mem.readByte(a))).toEqual([0x66, 0x00, 0x99]);
+    expect(mem.planes.green[0x1fff]).toBe(0x3c);
   });
 });

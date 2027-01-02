@@ -56,7 +56,7 @@ only while the Ace is the active machine; it never switches models.
 
 | Part | Models | Status | Notes |
 | --- | --- | --- | --- |
-| Z80A CPU | all | ✅ | Shared core [`src/cores/`](../../src/cores/); /INT served in interrupt mode 1 |
+| Z80A CPU | all | ✅ | Shared core [`src/cores/`](../../src/cores/); /INT served in interrupt modes 1 and 2 |
 | Ace ULA | all | ✅ | [`ula.ts`](../../src/machines/jupiter-ace/ula.ts): keyboard scan, cassette EAR/MIC and buzzer on any even port |
 | Text display | all | ✅ | 32×24 cells of 8×8 pixels, 256×192 active area; black ink on white paper; bit 7 of a character code is inverse video; border always paper-white |
 | Video RAM | all | ✅ | 1 KB chip at 0x2000–0x27FF; screen file at 0x2400–0x26FF (linear, not the Spectrum's interleave) |
@@ -147,7 +147,7 @@ RAM, then the RAM pack when fitted).
 | Debugger (breakpoints, stepping, disassembly) | ✅ | Shared Z80 debug service; memory and port watchpoints; Memory pane regions ROM, Video RAM, Char RAM, Main RAM and RAM pack; memory-map pane follows the fitted pack |
 | Trace | ✅ | Full (address, disassembly, registers, T-states and operand context, with tight loops folded), a port I/O tally, and ZXTrace — the shared Z80 trace engine; a trace stops capturing at 500,000 lines |
 | Screen OCR / TEXT overlay | ✅ | Reads the 32×24 screen file straight from video RAM (no font matching, so redefined characters do not matter); inverse cells are marked; block graphics read as spaces |
-| Software library | ✗ | Not offered for this machine |
+| Software library | ✅ | 128 titles, nearly all from TOSEC on archive.org, each seen running in zx84. Fits the RAM pack a title needs, resets, and types the FORTH words that load and start it |
 | BASIC tools / system-variables pane | — | FORTH machine; the sysvar, banks, font, drive, microdrive, joystick and mouse panes are hidden |
 | On-screen keyboard | ✅ | 40 keys in the Spectrum 48K rubber-key arrangement with SYMBOL SHIFT characters, SHIFT functions and GRAPHICS blocks printed; SHIFT and SYMBOL SHIFT latch |
 | Host keyboard | ✅ | Left Shift = SHIFT; Right Shift and either Ctrl = SYMBOL SHIFT; Backspace/Delete = DELETE; arrows, Caps Lock and Escape (BREAK) map to SHIFT combinations; PC symbols are sent as SYMBOL SHIFT chords |
@@ -175,6 +175,7 @@ None known.
 - **0x2700 always reads 0**, even after a write; 0x2701–0x27FF is ordinary RAM (the PAD).
 - **Open bus above 0x3FFF reads 0xFF** when no RAM pack is fitted, and writes are dropped; with the 16 KB pack the range above 0x7FFF is open bus.
 - **/INT lasts eight scanlines, not a short pulse.** Matches the ULA's vertical-sync assertion; one interrupt is served per frame.
+- **An interrupt finds 20h on the data bus.** Interrupt mode 2 reads its vector there, and Valkyr keeps its own at 0x3D20. The board mixes that byte from the text and character RAM; zx84 always gives the value it has after a reset and a `LOAD`.
 - **SHIFT+6 is cursor up and SHIFT+7 cursor down**, the reverse of the Spectrum; SHIFT+digit is an editing control, not a symbol.
 - **`LOAD` is case-sensitive and unquoted.** A wrong-case name makes the ROM print `Dict:` and keep searching.
 
@@ -184,7 +185,7 @@ None known.
 
 | Reference | Result | Last checked |
 | --- | --- | --- |
-| `tests/jupiter-ace/ace-machine.test.ts`: ULA port 0xFE behaviour, video rendering, RAM pack option, tape turbo, /INT window, loader-detector auto-start, frame probe, OCR hook and memory regions | Pass | 2026-10-18 |
+| `tests/jupiter-ace/ace-machine.test.ts`: ULA port 0xFE behaviour, video rendering, RAM pack option, tape turbo, /INT window, loader-detector auto-start, frame probe, OCR hook, memory regions and the byte an interrupt reads | Pass | 2027-01-01 |
 | `tests/jupiter-ace/ace-memory.test.ts`: ROM mapping, 1 KB chip mirrors, 0x2700 tie-off, 16K/48K pack mapping and reset behaviour | Pass | 2026-10-18 |
 | `tests/jupiter-ace/ace-keyboard.test.ts`, `ace-keyboard-layout.test.ts`: matrix readout, combos, symbol chords, on-screen layout against the ROM's key-decode tables | Pass | 2026-10-18 |
 | `tests/jupiter-ace/ace-tape.test.ts`, `ace-tape-playback.test.ts`: Ace `.tap` parsing, header tagging, pulse widths derived from the ROM `SAVE` routine and checked against the ROM loader's filters | Pass | 2026-10-18 |
@@ -192,5 +193,6 @@ None known.
 | `tests/jupiter-ace/ocr.test.ts`: screen-file transcription, inverse video, block graphics | Pass | 2026-10-18 |
 | `tests/jupiter-ace/ace-chips.test.ts`: `chip_state` — the sections offered, OUT setting the buzzer and MIC from bit 3 (left set by a dump), IN clearing them and the half-rows it selected, the memory map and RAM pack, the /INT window | Pass | 2026-12-19 |
 | `tests/machines/tape-pause.test.ts` (Ace case): deck pause behaviour | Pass | 2026-10-18 |
+| The library's 128 titles | All load and start, and were looked at after a key press or a command. Not played through, and not listened to | 2027-01-01 |
 
-No recorded reference results from real media or an external oracle.
+No recorded results from an external oracle.

@@ -360,7 +360,7 @@ off.
 | `pnpm run mcp` | Start the MCP server (`pnpm run mcp --model zx128k` to pick a machine) |
 | `pnpm run mascot` | Regenerate the favicon and mascot images from `tools/build-mascot.ts` |
 | `pnpm run catalog:db`, `catalog:json`, `catalog:zx8x` | Rebuild the Sinclair software-library catalogs from ZXDB |
-| `pnpm run library:vectrex`, `library:memotech`, `library:einstein`, `library:colecovision`, `library:pcw`, `library:videopac`, `library:atom`, `library:osborne`, `library:ti99` | Rebuild the libraries that download from archive.org (the last eight read the 8bitdb repository beside this one) |
+| `pnpm run library:vectrex`, `library:memotech`, `library:einstein`, `library:colecovision`, `library:pcw`, `library:videopac`, `library:atom`, `library:osborne`, `library:lynx`, `library:jupiter-ace`, `library:ti99` | Rebuild the libraries that download from archive.org (the last ten read the 8bitdb repository beside this one) |
 | `pnpm exec tsx tools/library-shots.ts <library> …` | Take the loading and running pictures those libraries show: runs each title headless, makes a sheet to choose from, and keeps the steps and choices in `tools/title-shots/` |
 
 Run `pnpm exec tsc --noEmit`, `pnpm test` and `pnpm run depcheck` before sending a

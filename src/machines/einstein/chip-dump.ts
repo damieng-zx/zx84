@@ -94,7 +94,7 @@ function dumpBoard(m: EinsteinMachine): string {
       `ALPHA LOCK latch ${m.keyboard.alphaLockState ? 'on' : 'off'} (port 0x22 toggles it)`,
     );
   } else {
-    lines.push(`ADC0844 channel ${m.adcChannel}, ${m.adcDoneAt >= 0 ? 'converting' : 'idle'}, last result ${hx(m.adcResult)}`);
+    lines.push(`ADC0844 MUX address ${hx(m.adcChannel)}, ${m.adcDoneAt >= 0 ? 'converting' : 'idle'}, last result ${hx(m.adcResult)}`);
   }
   return lines.join('\n');
 }

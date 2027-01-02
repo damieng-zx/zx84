@@ -21,8 +21,8 @@ const LINE_T = 218;
 const LINES = 312;
 
 /** IM 1, a loop bumping bytes at 0x8000-0x80FF, and an interrupt handler that
- *  outlasts the 100us timer pulse before it re-enables interrupts (/INT is
- *  level-sensitive, so a quicker one would be re-entered by the same pulse). */
+ *  outlasts the 100us timer pulse before it reads port &F4, which would end the
+ *  pulse early. */
 function boot(): PcwMachine {
   const m = new PcwMachine('pcw8256', null);
   m.reset();
@@ -40,13 +40,13 @@ function boot(): PcwMachine {
     0xC5,             // PUSH BC
     0xF5,             // PUSH AF
     0xE5,             // PUSH HL
+    0x06, 0x28,       // LD B,40
+    0x10, 0xFE,       // DJNZ $
     0xDB, 0xF4,       // IN A,(0xF4)   timer ticks since the last read
     0xE6, 0x0F,       // AND 0x0F
     0x21, 0x00, 0x90, // LD HL,0x9000
     0x86,             // ADD A,(HL)    total them at 0x9000
     0x77,             // LD (HL),A
-    0x06, 0x28,       // LD B,40
-    0x10, 0xFE,       // DJNZ $
     0xE1,             // POP HL
     0xF1,             // POP AF
     0xC1,             // POP BC

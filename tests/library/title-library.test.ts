@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { CatalogueTitle } from '@/library/catalogue.ts';
-import { buildTitleLibrary } from '@/library/title-library.ts';
+import { buildTitleLibrary, joinTapes } from '@/library/title-library.ts';
 
 const SOURCES = { games: { name: 'Games', url: 'https://example.org/Games.rar/' } };
 const A = 'https://example.org/Games.rar/Games%2FCOM%2FELITE.zip';
@@ -52,9 +52,25 @@ describe('buildTitleLibrary', () => {
     expect(skipped.map(s => s.reason)).toEqual(['not verified', 'no models', 'mtx-disk is not einstein-disk', 'could not be downloaded']);
   });
 
+  it('takes files of any of several formats', () => {
+    const { titles, skipped } = buildTitleLibrary(['lynx-tape', 'lynx-disk'],
+      [record([{ format: 'lynx-tape' }, { format: 'lynx-disk' }, { format: 'mtx-disk' }])], SOURCES, new Map([[A, IMAGE]]));
+    expect(titles[0].files).toHaveLength(2);
+    expect(skipped.map(s => s.reason)).toEqual(['mtx-disk is not lynx-tape or lynx-disk']);
+  });
+
   it('adds another copy of the image after the catalogue\'s own link', () => {
     const other = 'https://elsewhere.org/elite.zip';
     const { titles } = buildTitleLibrary('einstein-disk', [record([{}])], SOURCES, new Map([[A, IMAGE]]), new Map([['cbf43926', [other, A]]]));
     expect(titles[0].files[0].links).toEqual(['games:Games%2FCOM%2FELITE.zip', other]);
+  });
+});
+
+describe('joinTapes', () => {
+  it('puts the tapes end to end, in order', () =>
+    expect([...joinTapes([Uint8Array.of(1, 2), new Uint8Array(0), Uint8Array.of(3)])]).toEqual([1, 2, 3]));
+  it('puts the gap asked for between them, and none round a single image', () => {
+    expect([...joinTapes([Uint8Array.of(1, 2), Uint8Array.of(3)], 2)]).toEqual([1, 2, 0, 0, 3]);
+    expect([...joinTapes([Uint8Array.of(1, 2)], 2)]).toEqual([1, 2]);
   });
 });

@@ -95,8 +95,9 @@ describe('Lynx sound DAC', () => {
 /** The ISR's 16-bit entry count. */
 const COUNT = 0x9000;
 
-/** Program the 6845, then IM 1 with interrupts on (or off), spinning. */
-function interruptProgram(enable: boolean): LynxMachine {
+/** Program the 6845, then IM 1 with interrupts on (or off), spinning in `loop`.
+ *  The handler takes 86 T with the acknowledge, more with `pad`. */
+function interruptProgram(enable: boolean, pad: readonly number[] = [], loop: readonly number[] = [0x18, 0xFE]): LynxMachine {
   const m = boot([
     0xF3,                   // 0000 DI
     0x31, 0x00, 0xC0,       // 0001 LD SP,C000h
@@ -107,26 +108,45 @@ function interruptProgram(enable: boolean): LynxMachine {
     0x23, 0x7E, 0xD3, 0x87, // 000E INC HL; LD A,(HL); OUT (87h),A
     0x23, 0x10, 0xF6,       // 0012 INC HL; DJNZ 000Bh
     enable ? 0xFB : 0xF3,   // 0015 EI / DI
-    0x18, 0xFE,             // 0016 JR $
+    ...loop,                // 0016 JR $, unless given
   ], [
     0xE5,                   // PUSH HL
     0x2A, COUNT & 0xFF, COUNT >> 8,   // LD HL,(COUNT)
     0x23,                   // INC HL
     0x22, COUNT & 0xFF, COUNT >> 8,   // LD (COUNT),HL
     0xE1,                   // POP HL
+    ...pad,
     0xFB,                   // EI
     0xC9,                   // RET
   ]);
   return m;
 }
 
+/** EX (SP),HL six times, 114 T that change nothing: 200 T a handler. */
+const LONG = [0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3];
+
 const entries = (m: LynxMachine) => m.memory.readByte(COUNT) | (m.memory.readByte(COUNT + 1) << 8);
 
 describe('Lynx BREAK key', () => {
-  it('interrupts once a frame with BREAK up', () => {
-    const m = interruptProgram(true);
+  it('interrupts once a frame with BREAK up, for a handler longer than the pulse', () => {
+    const m = interruptProgram(true, LONG);
     for (let f = 0; f < 4; f++) m.tick();
     expect(entries(m)).toBe(4);
+  });
+
+  it('holds /INT for 40 us a frame, so an 86 T handler runs twice', () => {
+    // 40 us is 160 T at 4 MHz: entries at 0 and 86 T, and none at 172.
+    const m = interruptProgram(true);
+    for (let f = 0; f < 4; f++) m.tick();
+    expect(entries(m)).toBe(8);
+  });
+
+  it('still interrupts a 60 T loop that has interrupts on for one instruction', () => {
+    // EI; NOP; DI, nine NOPs and the JR back, as CP/M's BIOS waits: /INT is
+    // low for longer than one turn, so no frame can slip past the gap.
+    const m = interruptProgram(true, LONG, [0xFB, 0x00, 0xF3, ...Array<number>(9).fill(0x00), 0x18, 0xF2]);
+    for (let f = 0; f < 20; f++) m.tick();
+    expect(entries(m)).toBe(20);
   });
 
   it('holds /INT low while down, so the ISR is re-entered as soon as it returns', () => {
@@ -141,7 +161,7 @@ describe('Lynx BREAK key', () => {
   });
 
   it('is a level, not a latched request: letting go stops it', () => {
-    const m = interruptProgram(true);
+    const m = interruptProgram(true, LONG);
     m.keyboard.setBreak(true);
     m.tick();
     m.keyboard.setBreak(false);

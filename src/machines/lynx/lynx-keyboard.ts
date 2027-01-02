@@ -59,6 +59,28 @@ const KEY_MAP: Record<string, Cell> = {
   ArrowUp: [0, 4], ArrowDown: [0, 5], ArrowLeft: [9, 2], ArrowRight: [9, 5],
 };
 
+const SHIFT: Cell = [0, 7];
+
+/** Characters that are not on the host key of the same name: the cap, and
+ *  whether SHIFT is held with it. */
+const CHAR_MAP: Readonly<Record<string, readonly [cell: Cell, shift: boolean]>> = {
+  '\n': [[9, 3], false], ' ': [[4, 3], false],
+  '!': [[0, 0], true], '"': [[2, 0], true], '#': [[1, 0], true], '$': [[1, 1], true], '%': [[3, 0], true],
+  '&': [[4, 0], true], "'": [[5, 0], true], '(': [[5, 1], true], ')': [[6, 0], true],
+  '-': [[8, 0], false], '=': [[8, 0], true], '@': [[8, 1], false], '\\': [[8, 1], true],
+  '[': [[8, 2], false], ']': [[9, 1], false],
+  ';': [[7, 5], false], '+': [[7, 5], true], ':': [[8, 5], false], '*': [[8, 5], true],
+  ',': [[6, 3], false], '<': [[6, 3], true], '.': [[7, 3], false], '>': [[7, 3], true],
+  '/': [[8, 3], false], '?': [[8, 3], true],
+};
+
+/** The cap for a character, and whether SHIFT goes with it. The Lynx starts in
+ *  capitals, and SHIFT gives the small letters. */
+function capFor(char: string): readonly [cell: Cell, shift: boolean] | null {
+  const cell = KEY_MAP[`Key${char.toUpperCase()}`] ?? KEY_MAP[`Digit${char}`];
+  return cell ? [cell, char >= 'a' && char <= 'z'] : CHAR_MAP[char] ?? null;
+}
+
 /** The host key that is BREAK: Pause, the PC keyboard's own break key. */
 const BREAK_CODE = 'Pause';
 
@@ -94,6 +116,19 @@ export class LynxKeyboard {
     const cell = KEY_MAP[code];
     if (!cell) return false;
     this.setKey(cell[0], cell[1], pressed);
+    return true;
+  }
+
+  /** Press the cap for a character, with SHIFT where it takes it. False when the
+   *  Lynx has no such character. */
+  charDown(char: string): boolean { return this.setChar(char, true); }
+  charUp(char: string): void { this.setChar(char, false); }
+
+  private setChar(char: string, pressed: boolean): boolean {
+    const cap = capFor(char);
+    if (!cap) return false;
+    if (cap[1]) this.setKey(SHIFT[0], SHIFT[1], pressed);
+    this.setKey(cap[0][0], cap[0][1], pressed);
     return true;
   }
 

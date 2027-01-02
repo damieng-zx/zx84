@@ -19,14 +19,8 @@ export class AceInputService implements InputService {
 
   releaseAll(): void { this.m.keyboard.reset(); }
 
-  /** The Ace's own chord map, keyed by the produced character. */
-  charDown(char: string): boolean {
-    return this.m.keyboard.handleKeyEvent(char, true, char);
-  }
-
-  charUp(char: string): void {
-    this.m.keyboard.handleKeyEvent(char, false, char);
-  }
+  charDown(char: string): boolean { return this.m.keyboard.charDown(char); }
+  charUp(char: string): void { this.m.keyboard.charUp(char); }
 
   readonly mouse: MouseSink | null = null;
 }

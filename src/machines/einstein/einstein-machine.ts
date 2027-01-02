@@ -138,13 +138,15 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   boardIntMask = 0;
   /** T-state at which an ADC conversion completes (INTR), or -1. */
   adcDoneAt = -1;
-  /** TC-01 ADC0844: the channel being converted (0-3) and the last result. */
-  adcChannel = 0;
+  /** TC-01 ADC0844: the MUX address being converted (b3-b0) and the last result. */
+  adcChannel = 4;
   adcResult = 0x80;
   /** Einstein 256: the selection last written to the pseudo-ADC (0x38). */
   pseudoAdc = 0;
   /** The two joysticks, as the host drives them. */
   readonly sticks = new AnalogSticks(2);
+  /** Something has moved the second joystick, so there is one in its socket. */
+  private secondStick = false;
 
   /** Per-frame I/O activity for the status-bar LEDs. */
   readonly activity = { kbdReads: 0, fdcAccesses: 0, tapeReads: 0, ayWrites: 0 };
@@ -357,7 +359,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
     this.boardIntPending = 0;
     this.boardIntMask = 0;
     this.adcDoneAt = -1;
-    this.adcChannel = 0;
+    this.adcChannel = 4;
     this.adcResult = 0x80;
     this.pseudoAdc = 0;
     this.resetFrameCount();
@@ -470,7 +472,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
         // interrupt source (serviced below, under the CTC in the chain).
         if (this.adcDoneAt >= 0 && this.cpu.tStates >= this.adcDoneAt) {
           this.adcDoneAt = -1;
-          this.adcResult = this.adcInput(this.adcChannel);
+          this.adcResult = this.adcConvert(this.adcChannel);
           this.boardIntPending |= EINSTEIN_INT_ADC;
         }
         // The daisy chain in priority order — MAME's einstein_daisy_chain is
@@ -560,24 +562,44 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
   joystickPress(dir: string, pressed: boolean, player: number): void {
     if (player !== 0 && player !== 1) return;
     if (dir === 'fire') { this.keyboard.setJoystick(player === 0 ? 'fire1' : 'fire2', pressed); return; }
+    if (player === 1) this.secondStick = true;
     this.sticks.press(dir, pressed, player);
   }
 
   /** A gamepad's proportional axis (-1 left/up … +1 right/down). */
   joystickAnalog(axis: 'x' | 'y', value: number, player: number): void {
     if (player !== 0 && player !== 1) return;
+    if (player === 1 && value !== 0) this.secondStick = true;
     this.sticks.analog(axis, value, player);
   }
 
   /**
-   * What the TC-01's ADC0844 converts on `channel`: channels 0/1 are joystick
+   * The TC-01's ADC0844 converting what MUX address `mux` selects (data sheet,
+   * table 1). b2 set is one channel, b1-b0, against ground, or with b3 set too
+   * against the last channel. b2 clear is the difference of a joystick's two
+   * channels: b1 picks the joystick and b0 which of them is the negative one. A
+   * difference below zero reads 0.
+   */
+  adcConvert(mux: number): number {
+    const channel = mux & 3;
+    if (!(mux & 4)) return Math.max(0, this.adcInput(channel) - this.adcInput(channel ^ 1));
+    return Math.max(0, this.adcInput(channel) - (mux & 8 ? this.adcInput(3) : 0));
+  }
+
+  /**
+   * The voltage on one of the TC-01's ADC channels: 0/1 are joystick
    * 1's X/Y, 2/3 joystick 2's (TC-01 Hardware Manual, page C.1). X reads 0 at
    * full left and 255 at full right, Y 255 at full up and 0 at full down, as on
    * the 256, whose port mimics this one (see {@link pseudoAdcRead}). Centred
    * is half scale, 0x80.
+   *
+   * With no second joystick its channels read 0. Hustler adds the two
+   * joysticks together, and its menu takes keys only if the sum of one at rest
+   * and one that is not there counts as the middle.
    */
   adcInput(channel: number): number {
     const player = (channel >> 1) & 1;
+    if (player === 1 && !this.secondStick) return 0;
     return (channel & 1)
       ? axisToRange(this.sticks.y(player), 0xFF, true)
       : axisToRange(this.sticks.x(player), 0xFF, false);
@@ -705,7 +727,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       this.vdpIntEnabled = !s.bool();
       this.boardIntPending = s.u8(); this.boardIntMask = s.u8();
       this.adcDoneAt = s.f64();
-      this.adcChannel = s.u8() & 3; this.adcResult = s.u8(); this.pseudoAdc = s.u8();
+      this.adcChannel = s.u8() & 0x0F; this.adcResult = s.u8(); this.pseudoAdc = s.u8();
     }
     this.memory.loadState(r.section('MEM '));
     this.vdp.loadState(r.section('VDP '));

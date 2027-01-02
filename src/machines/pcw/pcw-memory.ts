@@ -76,13 +76,6 @@ export class PcwMemory implements IMachineMemory {
   /** Raw &F4 value: which blocks have reads forced to follow writes. */
   memctl = PCW_RESET_MEMCTL;
 
-  /** The live keyboard matrix, overlaid on CPU reads of &3FF0-&3FFF within
-   *  physical block 3 (MAME pcw.cpp installs a read handler there whenever
-   *  block 3 is paged in for reading). Writes still reach RAM underneath. */
-  private keyboardMatrix: Uint8Array | null = null;
-  /** Bit n set when Z80 block n currently reads physical block 3. */
-  private keyboardSlots = 0;
-
   constructor(cfg: PcwConfig) {
     this.cfg = cfg;
     for (let i = 0; i < cfg.blocks; i++) this.ram.push(new Uint8Array(PCW_BLOCK_SIZE));
@@ -122,7 +115,6 @@ export class PcwMemory implements IMachineMemory {
   }
 
   private applyPaging(): void {
-    let keyboardSlots = 0;
     for (let block = 0; block < 4; block++) {
       const value = this.banks[block];
 
@@ -145,14 +137,17 @@ export class PcwMemory implements IMachineMemory {
       this.readPtr[block] = this.ram[readPhys];
       this.writePtr[block] = this.ram[writePhys];
       this.sources[block] = { read: readPhys, write: writePhys };
-      if (readPhys === PCW_KEYBOARD_BLOCK) keyboardSlots |= 1 << block;
     }
-    this.keyboardSlots = keyboardSlots;
   }
 
-  /** Wire the keyboard matrix the gate array presents at block 3's &3FF0. */
-  attachKeyboard(matrix: Uint8Array): void {
-    this.keyboardMatrix = matrix;
+  /**
+   * Put what the keyboard sent into block 3's &3FF0-&3FFF. Each word of its packet
+   * is an offset and "the value to be placed into memory at that address" (John
+   * Elliott's PCW hardware guide §10.4.1), so these bytes are RAM like any other
+   * until the next packet: Apple Jack tests a key by rotating them in place.
+   */
+  storeKeyboard(matrix: Uint8Array): void {
+    this.ram[PCW_KEYBOARD_BLOCK].set(matrix, PCW_KEYBOARD_OFFSET);
   }
 
   // ── Video fetch ───────────────────────────────────────────────────────────
@@ -172,14 +167,7 @@ export class PcwMemory implements IMachineMemory {
 
   readByte(addr: number): number {
     addr &= 0xFFFF;
-    const offset = addr & 0x3FFF;
-    // One compare on the common path: only the top 16 bytes of a block can be
-    // the keyboard, and only when that Z80 block reads physical block 3.
-    if (offset >= PCW_KEYBOARD_OFFSET && (this.keyboardSlots & (1 << (addr >>> 14))) !== 0 &&
-        this.keyboardMatrix !== null) {
-      return this.keyboardMatrix[offset - PCW_KEYBOARD_OFFSET];
-    }
-    return this.readPtr[addr >>> 14][offset];
+    return this.readPtr[addr >>> 14][addr & 0x3FFF];
   }
 
   writeByte(addr: number, val: number): void {

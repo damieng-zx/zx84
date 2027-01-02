@@ -164,6 +164,26 @@ describe('interrupt cadence', () => {
     expect(asic.status & 0x0F).toBe(1);
   });
 
+  it('drops /INT when &F4 is read, and not when &F8 is', () => {
+    // "Any bit set in the counter causes an interrupt" (spec §4), and only &F4
+    // clears the counter.
+    const { asic } = build();
+    asic.beginLine(12);
+    void asic.status;
+    expect(asic.intPending).toBe(true);
+    asic.readMemCtlStatus();
+    expect(asic.intPending).toBe(false);
+  });
+
+  it('leaves the FDC asserting /INT when &F4 is read', () => {
+    const { asic } = build();
+    asic.fdcRoute = 'int';
+    asic.fdcInt = true;
+    asic.beginLine(12);
+    asic.readMemCtlStatus();
+    expect(asic.intPending).toBe(true);
+  });
+
   it('counts a tick only at the second opcode fetch after it', () => {
     // "The counter is synchronized by two CPU instruction fetch cycles (M1)."
     const { asic } = build();

@@ -1,0 +1,1719 @@
+{
+ "jupiter-ace-3d-maze": {
+  "title": "3D Maze",
+  "loading": {
+   "steps": "load wait:300 shot type:P wait:500 shot hold:K:30 wait:60 shot hold:L:30 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2116
+  },
+  "running": {
+   "steps": "load wait:300 shot type:P wait:500 shot hold:K:30 wait:60 shot hold:L:30 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2762
+  }
+ },
+ "jupiter-ace-ace-avoider": {
+  "title": "Ace Avoider",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 915
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-ace-case": {
+  "title": "Ace Case",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 810
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1050
+  }
+ },
+ "jupiter-ace-ace-graphics": {
+  "title": "Ace Graphics",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 870
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-ace-invaders-forth-dimension": {
+  "title": "Ace Invaders",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3165
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3825
+  }
+ },
+ "jupiter-ace-ace-invaders-hi-tech-microsoft": {
+  "title": "Ace Invaders",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3322
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-ace-mines": {
+  "title": "Ace Mines",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1380
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1830
+  }
+ },
+ "jupiter-ace-ace-star": {
+  "title": "Ace Star",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3540
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4320
+  }
+ },
+ "jupiter-ace-ace-vocab-select": {
+  "title": "Ace Vocab Select",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 675
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-acevaders": {
+  "title": "Acevaders",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3356
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-adventure-a-planet-of-death": {
+  "title": "Adventure A: Planet of Death",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4755
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5595
+  }
+ },
+ "jupiter-ace-alien-defender": {
+  "title": "Alien Defender",
+  "loading": {
+   "steps": "load wait:200 key:5 key:enter wait:200 shot hold:5:30 key:0 wait:60 hold:8:30 key:0 wait:200 shot hold:7:20 key:0 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2230
+  },
+  "running": {
+   "steps": "load wait:200 key:5 key:enter wait:200 shot hold:5:30 key:0 wait:60 hold:8:30 key:0 wait:200 shot hold:7:20 key:0 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2265
+  }
+ },
+ "jupiter-ace-alien-swarm": {
+  "title": "Alien Swarm",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1905
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3330
+  }
+ },
+ "jupiter-ace-amazing-maze": {
+  "title": "Amazing Maze",
+  "loading": {
+   "steps": "load wait:200 type:12 key:enter wait:500 shot key:enter wait:200 key:7 key:8 hold:7:20 hold:8:20 wait:100",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 975
+  },
+  "running": {
+   "steps": "load wait:200 type:12 key:enter wait:500 shot key:enter wait:200 key:7 key:8 hold:7:20 hold:8:20 wait:100",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1882
+  }
+ },
+ "jupiter-ace-assembler-disassembler": {
+  "title": "Assembler & Disassembler",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4635
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5025
+  }
+ },
+ "jupiter-ace-asteroids": {
+  "title": "Asteroids",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1710
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2685
+  }
+ },
+ "jupiter-ace-astrian-descent": {
+  "title": "Astrian Descent",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2565
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3120
+  }
+ },
+ "jupiter-ace-atic-raid": {
+  "title": "Atic Raid",
+  "loading": {
+   "steps": "load wait:300 shot wait:200 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5185
+  },
+  "running": {
+   "steps": "load wait:300 shot wait:200 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5385
+  }
+ },
+ "jupiter-ace-balloon-pilot": {
+  "title": "Balloon Pilot",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2100
+  }
+ },
+ "jupiter-ace-banner": {
+  "title": "Banner",
+  "loading": {
+   "steps": "load wait:400 shot wait:400 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2925
+  },
+  "running": {
+   "steps": "load wait:400 shot wait:400 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3838
+  }
+ },
+ "jupiter-ace-black-island-adventure": {
+  "title": "Black Island Adventure",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 810
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6060
+  }
+ },
+ "jupiter-ace-blowing-up-the-world": {
+  "title": "Blowing Up the World",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 735
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1980
+  }
+ },
+ "jupiter-ace-bomber-paul-robson": {
+  "title": "Bomber",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 990
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2595
+  }
+ },
+ "jupiter-ace-bomber-voyager-software": {
+  "title": "Bomber",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1620
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2850
+  }
+ },
+ "jupiter-ace-bombs": {
+  "title": "Bombs",
+  "loading": {
+   "steps": "load wait:600 shot key:enter wait:200 shot key:3 wait:20 key:enter wait:200 shot hold:I:20 wait:40 shot hold:P:30 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2262
+  },
+  "running": {
+   "steps": "load wait:600 shot key:enter wait:200 shot key:3 wait:20 key:enter wait:200 shot hold:I:20 wait:40 shot hold:P:30 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2724
+  }
+ },
+ "jupiter-ace-brands-hatch": {
+  "title": "Brands Hatch",
+  "loading": {
+   "steps": "load wait:100 shot key:B wait:60 hold:N:10 wait:60 shot hold:M:20 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1012
+  },
+  "note": "The track with the clock is the only screen"
+ },
+ "jupiter-ace-breakout": {
+  "title": "Breakout",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 795
+  },
+  "note": "Only the playing screen"
+ },
+ "jupiter-ace-brick-catcher": {
+  "title": "Brick Catcher",
+  "loading": {
+   "steps": "load wait:20 shot hold:5:20 wait:20 shot hold:8:20 wait:20 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 974
+  },
+  "running": {
+   "steps": "load wait:20 shot hold:5:20 wait:20 shot hold:8:20 wait:20 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1066
+  }
+ },
+ "jupiter-ace-calendar": {
+  "title": "Calendar",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 885
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1650
+  }
+ },
+ "jupiter-ace-callisto": {
+  "title": "Callisto",
+  "loading": {
+   "steps": "load wait:60 shot wait:300 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4875
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:300 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5271
+  }
+ },
+ "jupiter-ace-cargen": {
+  "title": "Cargen",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 780
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-casse-briques": {
+  "title": "Casse Briques",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1395
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:150 shot hold:8:20 shot wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2542
+  }
+ },
+ "jupiter-ace-cavern-attack": {
+  "title": "Cavern Attack",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1755
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-centipede": {
+  "title": "Centipede",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3735
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4080
+  }
+ },
+ "jupiter-ace-champs-de-mines": {
+  "title": "Champs de Mines",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1785
+  },
+  "running": {
+   "steps": "load wait:80 shot type:7 wait:60 type:7 wait:60 type:8 wait:60 type:8 wait:60 shot wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2579
+  }
+ },
+ "jupiter-ace-chase": {
+  "title": "Chase",
+  "loading": {
+   "steps": "load wait:3 shot wait:3 shot wait:4 shot hold:8:5 wait:5 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 863
+  },
+  "note": "The game ends at once with GOT YOU!"
+ },
+ "jupiter-ace-chess": {
+  "title": "Chess",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4575
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5385
+  }
+ },
+ "jupiter-ace-cygnus": {
+  "title": "Cygnus",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4920
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6090
+  }
+ },
+ "jupiter-ace-database": {
+  "title": "Database",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2655
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-dessin": {
+  "title": "Dessin",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 825
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-divn": {
+  "title": "DIVN",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 660
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-dodge-the-munch": {
+  "title": "Dodge the Munch",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2790
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3510
+  }
+ },
+ "jupiter-ace-dot-man": {
+  "title": "Dot Man",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1560
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-dual-duel": {
+  "title": "Dual Duel",
+  "loading": {
+   "steps": "load wait:900 shot type:tc key:enter wait:150 shot wait:50 shot hold:8:10 wait:30 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1590
+  },
+  "running": {
+   "steps": "load wait:900 shot type:tc key:enter wait:150 shot wait:50 shot hold:8:10 wait:30 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2795
+  }
+ },
+ "jupiter-ace-duckshoot": {
+  "title": "Duckshoot",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1395
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1695
+  }
+ },
+ "jupiter-ace-factorials": {
+  "title": "Factorials",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2505
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-firebird": {
+  "title": "Firebird",
+  "loading": {
+   "steps": "load wait:200 key:enter wait:200 key:enter wait:200 key:enter wait:200 key:enter wait:200 shot key:enter wait:300 shot key:1 wait:300 shot hold:5:30 key:0 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4425
+  },
+  "running": {
+   "steps": "load wait:200 key:enter wait:200 key:enter wait:200 key:enter wait:200 key:enter wait:200 shot key:enter wait:300 shot key:1 wait:300 shot hold:5:30 key:0 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5999
+  }
+ },
+ "jupiter-ace-fish": {
+  "title": "Fish",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1005
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:200 shot hold:8:20 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1515
+  }
+ },
+ "jupiter-ace-five-compact-games": {
+  "title": "Five Compact Games",
+  "loading": {
+   "steps": "load wait:300 shot hold:8:10 wait:60 hold:7:10 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2760
+  },
+  "running": {
+   "steps": "load wait:300 shot hold:8:10 wait:60 hold:7:10 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2835
+  }
+ },
+ "jupiter-ace-floating-point-dictionary": {
+  "title": "Floating Point Dictionary",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2010
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-flutterer": {
+  "title": "Flutterer",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 915
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1918
+  }
+ },
+ "jupiter-ace-fonted-1-0": {
+  "title": "FontEd 1.0",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1260
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1890
+  }
+ },
+ "jupiter-ace-fonted-2-0": {
+  "title": "FontEd 2.0",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1335
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2550
+  }
+ },
+ "jupiter-ace-frogger": {
+  "title": "Frogger",
+  "loading": {
+   "steps": "load wait:600 shot type:A wait:150 type:A wait:300 type:A wait:300 type:A wait:500 shot type:A wait:300 type:A wait:300 shot hold:7:10 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3750
+  },
+  "running": {
+   "steps": "load wait:600 shot type:A wait:150 type:A wait:300 type:A wait:300 type:A wait:500 shot type:A wait:300 type:A wait:300 shot hold:7:10 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6086
+  }
+ },
+ "jupiter-ace-fungle-monsters": {
+  "title": "Fungle Monsters",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2580
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4080
+  }
+ },
+ "jupiter-ace-grandprix": {
+  "title": "Grandprix",
+  "loading": {
+   "steps": "load wait:300 shot hold:0:60 wait:100 hold:9:60 wait:200 shot hold:1:60 wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3135
+  },
+  "note": "The road and car are the only screen"
+ },
+ "jupiter-ace-graphic-exercises": {
+  "title": "Graphic Exercises",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2565
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-greedy-gobbler": {
+  "title": "Greedy Gobbler",
+  "loading": {
+   "steps": "load wait:100 shot hold:shift:30 wait:100 shot hold:enter:30 hold:P:30 wait:50 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3164
+  },
+  "running": {
+   "steps": "load wait:100 shot hold:shift:30 wait:100 shot hold:enter:30 hold:P:30 wait:50 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3422
+  }
+ },
+ "jupiter-ace-green-x-frog": {
+  "title": "Green X Frog",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3300
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-guessing-game": {
+  "title": "Guessing Game",
+  "loading": {
+   "steps": "load wait:150 type:50 key:enter wait:100 type:25 key:enter wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 720
+  },
+  "running": {
+   "steps": "load wait:150 type:50 key:enter wait:100 type:25 key:enter wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1288
+  }
+ },
+ "jupiter-ace-hangman": {
+  "title": "Hangman",
+  "loading": {
+   "steps": "load wait:150 type:forth wait:30 key:enter wait:150 shot key:e wait:60 key:enter wait:100 key:a wait:30 key:enter wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1422
+  },
+  "running": {
+   "steps": "load wait:100 shot type:emulator key:enter wait:150 shot type:5 key:enter wait:150 shot type:e key:enter wait:100 shot type:a key:enter wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2930
+  }
+ },
+ "jupiter-ace-hdrmon": {
+  "title": "HDRmon",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 810
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1050
+  }
+ },
+ "jupiter-ace-invaders": {
+  "title": "Invaders",
+  "loading": {
+   "steps": "load wait:400 type:A wait:200 key:enter wait:200 shot hold:0:10 wait:50 shot hold:1:20 hold:0:10 wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4065
+  },
+  "running": {
+   "steps": "load wait:400 type:A wait:200 key:enter wait:200 shot hold:0:10 wait:50 shot hold:1:20 hold:0:10 wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4185
+  }
+ },
+ "jupiter-ace-invert": {
+  "title": "Invert",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 615
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1155
+  }
+ },
+ "jupiter-ace-jackpot": {
+  "title": "Jackpot",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1710
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2895
+  }
+ },
+ "jupiter-ace-jumpman": {
+  "title": "Jumpman",
+  "loading": {
+   "steps": "load wait:900 key:enter wait:2100 type:s wait:100 shot hold:s:10 wait:100 shot wait:100 shot hold:8:30 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2895
+  },
+  "running": {
+   "steps": "load wait:900 key:enter wait:2100 type:s wait:100 shot hold:s:10 wait:100 shot wait:100 shot hold:8:30 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6250
+  }
+ },
+ "jupiter-ace-krazy-kong": {
+  "title": "Krazy Kong",
+  "loading": {
+   "steps": "load wait:800 key:enter wait:1000 hold:8:60 wait:300 shot key:enter wait:200 shot key:enter wait:600 shot wait:300 shot hold:8:30 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3525
+  },
+  "running": {
+   "steps": "load wait:800 key:enter wait:1000 hold:8:60 wait:300 shot key:enter wait:200 shot key:enter wait:600 shot wait:300 shot hold:8:30 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6486
+  }
+ },
+ "jupiter-ace-life": {
+  "title": "Life",
+  "loading": {
+   "steps": "load wait:2500 shot wait:2500 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4939
+  },
+  "note": "Starts with every cell alive, one screen"
+ },
+ "jupiter-ace-life-v3": {
+  "title": "Life v3",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 795
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1440
+  }
+ },
+ "jupiter-ace-light-racer": {
+  "title": "Light Racer",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2670
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3945
+  }
+ },
+ "jupiter-ace-loader": {
+  "title": "Loader",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 720
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-lunar-lander-jupiter-cantab": {
+  "title": "Lunar Lander",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 825
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1680
+  }
+ },
+ "jupiter-ace-lunar-lander-popular-computing-weekly": {
+  "title": "Lunar Lander",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 750
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-memory-stars": {
+  "title": "Memory Stars",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1590
+  }
+ },
+ "jupiter-ace-meteor": {
+  "title": "Meteor",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1590
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2235
+  }
+ },
+ "jupiter-ace-meteor-racer": {
+  "title": "Meteor Racer",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3015
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4140
+  }
+ },
+ "jupiter-ace-meteors": {
+  "title": "Meteors",
+  "loading": {
+   "steps": "load wait:600 type:A wait:300 type:A wait:300 key:enter wait:200 shot type:A wait:200 shot hold:M:20 wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3285
+  },
+  "running": {
+   "steps": "load wait:600 type:A wait:300 type:A wait:300 key:enter wait:200 shot type:A wait:200 shot hold:M:20 wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4884
+  }
+ },
+ "jupiter-ace-micro-maze": {
+  "title": "Micro Maze",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1695
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-minefield": {
+  "title": "Minefield",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1380
+  },
+  "running": {
+   "steps": "load wait:300 shot type:8 wait:80 type:6 wait:80 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2002
+  }
+ },
+ "jupiter-ace-missile-man": {
+  "title": "Missile Man",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 750
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1575
+  }
+ },
+ "jupiter-ace-monitor-jupiter-cantab": {
+  "title": "Monitor",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1995
+  }
+ },
+ "jupiter-ace-monitor-popular-computing-weekly": {
+  "title": "Monitor",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1050
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1185
+  }
+ },
+ "jupiter-ace-moo": {
+  "title": "Moo",
+  "loading": {
+   "steps": "load wait:150 shot key:enter wait:200 shot type:1234 wait:30 key:enter wait:150 shot type:5678 key:enter wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1760
+  },
+  "note": "Only the table of guesses"
+ },
+ "jupiter-ace-moon-buggy": {
+  "title": "Moon Buggy",
+  "loading": {
+   "steps": "load wait:1300 type:g wait:200 type:g wait:200 type:1 wait:200 type:q wait:100 type:u wait:150 shot wait:50 shot hold:o:10 wait:20 shot wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6345
+  },
+  "running": {
+   "steps": "load wait:1300 type:g wait:200 type:g wait:200 type:1 wait:200 type:q wait:100 type:u wait:150 shot wait:50 shot hold:o:10 wait:20 shot wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 7328
+  }
+ },
+ "jupiter-ace-morse-code-tutor": {
+  "title": "Morse Code Tutor",
+  "loading": {
+   "steps": "load wait:150 shot type:L key:enter wait:200 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1256
+  },
+  "note": "Only the opening question"
+ },
+ "jupiter-ace-multi-key-press-demo": {
+  "title": "Multi Key Press Demo",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 855
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-music": {
+  "title": "Music",
+  "note": "Sound only; the screen shows just the typed lines"
+ },
+ "jupiter-ace-music-demonstration": {
+  "title": "Music Demonstration",
+  "note": "Sound only; the screen shows just the typed lines"
+ },
+ "jupiter-ace-othello": {
+  "title": "Othello",
+  "loading": {
+   "steps": "load wait:250 shot type:67 key:0 wait:500 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2357
+  },
+  "note": "Only the board"
+ },
+ "jupiter-ace-overtaker": {
+  "title": "Overtaker",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 765
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1215
+  }
+ },
+ "jupiter-ace-owler": {
+  "title": "Owler",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5190
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-puzzle": {
+  "title": "Puzzle",
+  "loading": {
+   "steps": "load wait:600 shot key:enter wait:500 shot hold:5:10 wait:50 hold:8:10 wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2260
+  },
+  "running": {
+   "steps": "load wait:600 shot key:enter wait:500 shot hold:5:10 wait:50 hold:8:10 wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2774
+  }
+ },
+ "jupiter-ace-quick-draw": {
+  "title": "Quick-Draw",
+  "loading": {
+   "steps": "load wait:900 shot key:enter wait:300 key:enter wait:300 key:enter wait:400 shot key:enter wait:400 shot key:enter wait:400 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5493
+  },
+  "running": {
+   "steps": "load wait:900 shot key:enter wait:300 key:enter wait:300 key:enter wait:400 shot key:enter wait:400 shot key:enter wait:400 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 7363
+  }
+ },
+ "jupiter-ace-quick-draw-practice": {
+  "title": "Quick-Draw Practice",
+  "loading": {
+   "steps": "load wait:900 shot key:enter wait:300 key:enter wait:300 key:enter wait:400 shot key:enter wait:400 shot key:enter wait:400 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5528
+  },
+  "running": {
+   "steps": "load wait:900 shot key:enter wait:300 key:enter wait:300 key:enter wait:400 shot key:enter wait:400 shot key:enter wait:400 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6984
+  }
+ },
+ "jupiter-ace-robohench": {
+  "title": "Robohench",
+  "loading": {
+   "steps": "load wait:200 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 shot key:space wait:150 key:enter wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4725
+  },
+  "running": {
+   "steps": "load wait:200 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 shot key:space wait:150 key:enter wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6239
+  }
+ },
+ "jupiter-ace-robohunt": {
+  "title": "Robohunt",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4440
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5625
+  }
+ },
+ "jupiter-ace-sailors-hornpipe": {
+  "title": "Sailor's Hornpipe",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 855
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-sam-and-the-time-bombs": {
+  "title": "Sam and the Time Bombs",
+  "loading": {
+   "steps": "load wait:900 key:2 wait:400 key:space wait:400 key:space wait:400 shot key:2 wait:600 shot hold:8:30 wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5160
+  },
+  "running": {
+   "steps": "load wait:900 key:2 wait:400 key:space wait:400 key:space wait:400 shot key:2 wait:600 shot hold:8:30 wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6717
+  }
+ },
+ "jupiter-ace-scrambler": {
+  "title": "Scrambler",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 810
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-sea-wolf-2026": {
+  "title": "Sea Wolf 2026",
+  "loading": {
+   "steps": "load wait:100 shot wait:200 shot key:space wait:150 shot hold:Z:30 key:space wait:60 shot hold:X:40 key:space wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3080
+  },
+  "running": {
+   "steps": "load wait:100 shot wait:200 shot key:space wait:150 shot hold:Z:30 key:space wait:60 shot hold:X:40 key:space wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3444
+  }
+ },
+ "jupiter-ace-security": {
+  "title": "Security",
+  "note": "Nothing of its own on the screen"
+ },
+ "jupiter-ace-shuttlecock": {
+  "title": "Shuttlecock",
+  "loading": {
+   "steps": "load wait:200 key:1 key:enter wait:300 shot hold:5:30 hold:8:30 key:0 wait:100 shot key:space wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1495
+  },
+  "running": {
+   "steps": "load wait:200 key:1 key:enter wait:300 shot hold:5:30 hold:8:30 key:0 wait:100 shot key:space wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1681
+  }
+ },
+ "jupiter-ace-sine-wave-generator": {
+  "title": "Sine Wave Generator",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 660
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-snake": {
+  "title": "Snake",
+  "loading": {
+   "steps": "load wait:400 type:1 wait:150 shot hold:P:5 wait:60 shot wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2505
+  },
+  "running": {
+   "steps": "load wait:400 type:1 wait:150 shot hold:P:5 wait:60 shot wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2825
+  }
+ },
+ "jupiter-ace-sokoace": {
+  "title": "SokoACE",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3945
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4470
+  }
+ },
+ "jupiter-ace-sokoace-map-editor": {
+  "title": "SokoACE Map Editor",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1125
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-space-battle": {
+  "title": "Space Battle",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2070
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-space-fighter-pilot": {
+  "title": "Space Fighter Pilot",
+  "loading": {
+   "steps": "load wait:200 key:V wait:100 shot hold:B:30 key:M wait:60 shot hold:N:40 key:M wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1830
+  },
+  "running": {
+   "steps": "load wait:200 key:V wait:100 shot hold:B:30 key:M wait:60 shot hold:N:40 key:M wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2014
+  }
+ },
+ "jupiter-ace-spreadsheet": {
+  "title": "Spreadsheet",
+  "loading": {
+   "steps": "load wait:300 shot type:5 wait:60 shot type:c wait:60 shot wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3573
+  },
+  "running": {
+   "steps": "load wait:300 shot type:5 wait:60 shot type:c wait:60 shot wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3647
+  }
+ },
+ "jupiter-ace-stack-demonstration": {
+  "title": "Stack Demonstration",
+  "loading": {
+   "steps": "load wait:100 type:1_2_3_4_5_DEM key:enter wait:300 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1170
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:100 shot wait:200 shot key:enter wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1715
+  }
+ },
+ "jupiter-ace-star-trek": {
+  "title": "Star Trek",
+  "loading": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:enter wait:300 shot key:Q wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4395
+  },
+  "running": {
+   "steps": "load wait:300 key:space wait:200 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:space wait:150 key:enter wait:300 shot key:Q wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6189
+  }
+ },
+ "jupiter-ace-street-race": {
+  "title": "Street Race",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1665
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2070
+  }
+ },
+ "jupiter-ace-sudoku": {
+  "title": "Sudoku",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1575
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2070
+  }
+ },
+ "jupiter-ace-superbat": {
+  "title": "Superbat",
+  "loading": {
+   "steps": "load wait:60 shot wait:60 hold:Q:10 shot wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1214
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:60 hold:Q:10 shot wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1350
+  }
+ },
+ "jupiter-ace-tank-battle": {
+  "title": "Tank Battle",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4245
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5550
+  }
+ },
+ "jupiter-ace-teach-yourself-forth-on-the-jupiter-ace": {
+  "title": "Teach Yourself Forth on the Jupiter Ace",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 870
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1500
+  }
+ },
+ "jupiter-ace-tetris": {
+  "title": "Tetris",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 990
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2550
+  }
+ },
+ "jupiter-ace-titan-defender": {
+  "title": "Titan Defender",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4785
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5370
+  }
+ },
+ "jupiter-ace-towers-of-hanoi": {
+  "title": "Towers of Hanoi",
+  "loading": {
+   "steps": "load wait:150 shot type:13 wait:100 type:12 wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1084
+  },
+  "running": {
+   "steps": "load wait:150 shot type:13 wait:100 type:12 wait:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1390
+  }
+ },
+ "jupiter-ace-turbo": {
+  "title": "Turbo",
+  "loading": {
+   "steps": "load wait:60 shot wait:300 shot wait:400 shot type:9 wait:300 shot hold:9:150 shot hold:9:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5361
+  },
+  "running": {
+   "steps": "load wait:60 shot wait:300 shot wait:400 shot type:9 wait:300 shot hold:9:150 shot hold:9:150 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6360
+  }
+ },
+ "jupiter-ace-turtle": {
+  "title": "Turtle",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 2565
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3825
+  }
+ },
+ "jupiter-ace-valkyr": {
+  "title": "Valkyr",
+  "loading": {
+   "steps": "load wait:700 type:A wait:300 type:A wait:300 type:A wait:300 type:A wait:300 type:s wait:200 type:s wait:200 type:a wait:300 key:enter wait:100 shot wait:100 shot hold:j:30 shot wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3990
+  },
+  "running": {
+   "steps": "load wait:700 type:A wait:300 type:A wait:300 type:A wait:300 type:A wait:300 type:s wait:200 type:s wait:200 type:a wait:300 key:enter wait:100 shot wait:100 shot hold:j:30 shot wait:200 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 7299
+  }
+ },
+ "jupiter-ace-wordace": {
+  "title": "Wordace",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 4290
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 5535
+  }
+ },
+ "jupiter-ace-words": {
+  "title": "Words",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 780
+  },
+  "running": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1035
+  }
+ },
+ "jupiter-ace-worms": {
+  "title": "Worms",
+  "loading": {
+   "steps": "load wait:300 shot hold:8:20 wait:30 shot hold:6:20 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1530
+  },
+  "running": {
+   "steps": "load wait:300 shot hold:8:20 wait:30 shot hold:6:20 wait:100 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1665
+  }
+ },
+ "jupiter-ace-wrd": {
+  "title": "WRD",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 765
+  },
+  "note": "Only one screen seen"
+ },
+ "jupiter-ace-zapem": {
+  "title": "Zapem",
+  "loading": {
+   "steps": "load wait:250 key:enter wait:120 key:n wait:120 key:y wait:120 key:1 wait:60 key:enter wait:120 key:s wait:120 hold:8:40 hold:5:40 hold:7:30 key:0 wait:300 key:space wait:200",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1275
+  },
+  "running": {
+   "steps": "load wait:60 shot hold:7:10 wait:30 shot type:0 wait:5 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 1749
+  }
+ },
+ "jupiter-ace-zombies-and-potholes": {
+  "title": "Zombies & Potholes",
+  "loading": {
+   "steps": "load wait:900 type:k wait:600 type:k wait:400 type:k wait:400 type:k wait:400 type:k wait:300 type:k wait:200 shot type:z wait:150 shot wait:100 shot type:9 wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 3090
+  },
+  "running": {
+   "steps": "load wait:900 type:k wait:600 type:k wait:400 type:k wait:400 type:k wait:400 type:k wait:300 type:k wait:200 shot type:z wait:150 shot wait:100 shot type:9 wait:60 shot",
+   "file": 0,
+   "model": "jupiter-ace",
+   "frame": 6277
+  }
+ }
+}

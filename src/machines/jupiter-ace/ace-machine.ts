@@ -37,6 +37,7 @@ import { installAceMemoryHooks, wireAcePortIO } from './io.ts';
 import type { OcrGridName, OcrResult } from '@/ocr/ocr.ts';
 import { aceOcrResult, aceScreenCells, aceScreenText } from '@/ocr/jupiter-ace.ts';
 import { Z80MachineBase } from '@/machines/shared/z80-machine-base.ts';
+import { linesAt, StartTyping } from '@/machines/shared/start-typing.ts';
 import { crc32, type StateReader, type StateWriter } from '@/machines/shared/state-io.ts';
 import type { AceSnapshot } from './snapshots/ace-snapshot.ts';
 import type { BeamInfo, BeamPos } from '@/debug/beam-log.ts';
@@ -45,7 +46,7 @@ import type { ChipSection } from '@/debug/chip-state.ts';
 import { aceChips } from './chip-dump.ts';
 import {
   ACE_CPU_CLOCK, ACE_T_PER_FRAME, ACE_T_PER_LINE, ACE_LINES_PER_FRAME, ACE_ACTIVE_LINES,
-  ACE_INT_LENGTH_T, ACE_SCREEN_WIDTH, ACE_SCREEN_HEIGHT,
+  ACE_INT_BUS, ACE_INT_LENGTH_T, ACE_SCREEN_WIDTH, ACE_SCREEN_HEIGHT,
   ACE_BORDER_LEFT, ACE_BORDER_TOP,
 } from './constants.ts';
 
@@ -57,6 +58,11 @@ const ACTIVE_LINES = ACE_ACTIVE_LINES;
 /** Little-endian RGBA: opaque white paper / opaque black ink. */
 const PAPER = 0xffffffff;
 const INK = 0xff000000;
+
+/** The input line, the last row of the screen, with nothing typed in it: a blank
+ *  and then the cursor, whose top bit is set. FORTH shows no other prompt. */
+const INPUT_ROW = 23 * 32;
+const EMPTY_INPUT = /^ \[cursor\] *$/;
 
 /** Settings value ('none' | '16k' | '48k') → pack size. Unknown values fall
  *  back to the default (the 48K pack). */
@@ -99,6 +105,14 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
   readonly mixer: AudioMixer;
   readonly audio: Audio;
   display: IScreenRenderer | null;
+
+  /** Types what starts a program from the software library. */
+  private readonly startTyping = new StartTyping({
+    key: (char, down) => { if (down) this.keyboard.charDown(char); else this.keyboard.charUp(char); },
+    screen: () => this.inputRow(),
+    prompt: EMPTY_INPUT,
+    loading: () => this.tapeTurboCooldown > 0,
+  });
 
   /** Per-frame I/O activity for the status-bar LEDs / tape progress. */
   readonly activity = {
@@ -239,10 +253,21 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
     }
   }
 
+  /** The last row of the screen, with the cursor spelt out. */
+  private inputRow(): string {
+    return Array.from(this.memory.getVram().subarray(INPUT_ROW, INPUT_ROW + 32),
+      code => (code & 0x80 ? '[cursor]' : code ? String.fromCharCode(code) : ' ')).join('');
+  }
+
+  /** Type `typed`, a line at a time, as FORTH is ready for each
+   *  (Machine.armBootTrap). */
+  armBootTrap(_kind: string, typed = ''): void { this.startTyping.start(linesAt(EMPTY_INPUT, typed)); }
+
   reset(): void {
     this.stop();
     this.cpu.powerOn();
     this.memory.reset();
+    this.startTyping.cancel();
     this.keyboard.reset();
     this.loaderDetector.reset();
     this.ula.tapeActive = false;
@@ -316,6 +341,7 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
     // start-of-line work is already done.
     let resumed = this.openFrame(ACE_T_PER_FRAME);
     if (!resumed) {
+      this.startTyping.tick();
       // Apply any deferred combo keys (modifier was pressed last frame).
       this.keyboard.processPending();
       // Reset activity counters for this frame.
@@ -344,7 +370,7 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
       const line = this.fLine;
       const lineEnd = this.frameStartT + (line + 1) * tPerLine;
       if (line === ACTIVE_LINES && !resumed) {
-        this.intPending = this.cpu.interrupt() === 0;
+        this.intPending = this.cpu.interruptWithVector(ACE_INT_BUS) === 0;
         this.intWindowEnd = this.cpu.tStates + ACE_INT_LENGTH_T;
       }
       resumed = false;
@@ -369,7 +395,7 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
           if (this.cpu.tStates >= this.intWindowEnd) {
             this.intPending = false;
           } else if (this.cpu.iff1) {
-            if (this.cpu.interrupt() > 0) this.intPending = false;
+            if (this.cpu.interruptWithVector(ACE_INT_BUS) > 0) this.intPending = false;
           }
         }
 
@@ -547,6 +573,7 @@ export class JupiterAceMachine extends Z80MachineBase implements Machine {
   /** What no snapshot holds: the host's keys are whatever they are now, and
    *  nothing is part-way through a frame or a tape-turbo run. */
   private afterStateLoad(): void {
+    this.startTyping.cancel();
     this.midFrame = false;
     this.clearInterrupts();
     this.keyboard.reset();

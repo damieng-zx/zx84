@@ -6,8 +6,8 @@
  * the gate array, which writes it into the top sixteen bytes of block 3 —
  * "Data from the keyboard is written automatically into a table occupying the
  * top sixteen bytes of block 3 of the standard RAM" (Amstrad spec §9).
- * Software just reads those bytes. So this class owns 16 bytes and the memory
- * overlays them on block 3's &3FF0-&3FFF.
+ * Software just reads those bytes. So this class owns 16 bytes, and the machine
+ * copies them to block 3's &3FF0-&3FFF as often as the keyboard sends them.
  *
  * The key bytes, from John Elliott's PCW hardware guide §10 (bits b7 to b0;
  * "kp" is the right-hand pad, J1/J2 the keyboard joysticks no PCW keyboard has
@@ -333,8 +333,8 @@ export class PcwKeyboard {
 
   /**
    * One keyboard-to-PCW transmission. &3FFF b6 flips with every one — that
-   * alternation is how software sees a live keyboard. The matrix itself is
-   * read live: the memory overlays it on block 3's &3FF0-&3FFF.
+   * alternation is how software sees a live keyboard. The machine then puts
+   * the matrix into block 3's &3FF0-&3FFF.
    */
   scan(): void {
     this.updateToggle = !this.updateToggle;
@@ -354,12 +354,5 @@ export class PcwKeyboard {
     this.shiftLock = r.bool();
     this.updateToggle = r.bool();
     this.refreshDerived();
-  }
-
-  /** Scan, then copy the matrix into a block buffer at `offset` (a snapshot
-   *  of what CPU reads of &3FF0-&3FFF see). */
-  writeInto(block3: Uint8Array, offset: number): void {
-    this.scan();
-    block3.set(this.matrix, offset);
   }
 }

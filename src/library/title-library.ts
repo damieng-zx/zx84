@@ -1,7 +1,7 @@
 /**
  * The document of a library whose titles come from 8bitdb with one image to a
  * file, and the builder that makes it. The Einstein, the ColecoVision, the PCW, the
- * Videopac, the Atom and the Osborne use it.
+ * Videopac, the Atom, the Osborne, the Lynx and the Jupiter Ace use it.
  */
 
 import { shortenLink, type CatalogueTitle, type SkippedFile } from './catalogue.ts';
@@ -35,20 +35,32 @@ export interface TitleLibraryDocument<F extends TitleFile = TitleFile> extends L
   titles: LibraryTitle<F>[];
 }
 
+/** One tape of several, for a format that is a run of blocks with no header.
+ *  `gap` zero bytes go between them, where the format skips zeros: they finish
+ *  a part whose last bytes are missing, which would otherwise eat into the
+ *  next. A single tape, or disk, comes back as it is. */
+export function joinTapes(tapes: readonly Uint8Array[], gap = 0): Uint8Array {
+  const out = new Uint8Array(tapes.reduce((size, tape) => size + tape.length + gap, -gap));
+  let at = 0;
+  for (const tape of tapes) { out.set(tape, at); at += tape.length + gap; }
+  return out;
+}
+
 /**
- * Turn catalogue records into library titles. Only files of `format` marked
- * verified are taken. `images` holds the image behind each address, and
+ * Turn catalogue records into library titles. Only files of `format`, or of one
+ * of them, marked verified are taken. `images` holds the image behind each address, and
  * `mirrors` other addresses known to serve an image, by checksum: they become
  * fallback links.
  */
 export function buildTitleLibrary(
-  format: string,
+  format: string | readonly string[],
   records: readonly CatalogueTitle[],
   sources: LibrarySources,
   images: ReadonlyMap<string, Uint8Array>,
   mirrors: ReadonlyMap<string, readonly string[]> = new Map(),
 ): { titles: LibraryTitle[]; skipped: SkippedFile[] } {
   const skipped: SkippedFile[] = [];
+  const formats = [format].flat();
   const entry = (url: string, image: Uint8Array): LibraryFile => {
     const crc32 = crc32Hex(image);
     return {
@@ -61,7 +73,7 @@ export function buildTitleLibrary(
     const files = record.files.flatMap((file): TitleFile[] => {
       const image = images.get(file.url);
       const parts = (file.parts ?? []).map(part => ({ url: part.url, image: images.get(part.url) }));
-      const reason = file.format !== format ? `${file.format} is not ${format}`
+      const reason = !formats.includes(file.format) ? `${file.format} is not ${formats.join(' or ')}`
         : !file.verified ? 'not verified'
         : !file.models?.length ? 'no models'
         : !image || parts.some(part => !part.image) ? 'could not be downloaded' : '';

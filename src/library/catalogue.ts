@@ -43,8 +43,18 @@ export interface CatalogueTitle {
 /** A file a builder left out. */
 export interface SkippedFile { id: string; url: string; reason: string }
 
-/** `url` as a `<source>:<path>` link when a source covers it. */
-export function shortenLink(url: string, sources: LibrarySources): string {
+/** The address of an archive.org file that a browser may fetch. Its `download`
+ *  addresses send CORS headers for what is inside an archive but not for a file
+ *  that stands alone: `cors` serves those with them. */
+export function browserUrl(url: string): string {
+  const path = /^https:\/\/archive\.org\/download\/(.+)$/.exec(url)?.[1];
+  return path && !/\.(zip|rar|7z|tar|iso)\//i.test(path) ? `https://archive.org/cors/${path}` : url;
+}
+
+/** `url`, as a browser may fetch it, as a `<source>:<path>` link when a source
+ *  covers it. */
+export function shortenLink(address: string, sources: LibrarySources): string {
+  const url = browserUrl(address);
   for (const [id, source] of Object.entries(sources)) {
     if (url.startsWith(source.url)) return `${id}:${url.slice(source.url.length)}`;
   }
