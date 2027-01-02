@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BandLimitedStep } from '@/utils/band-limited-step.ts';
 import { Sn76489, SN76489_VOLUME_TABLE, type Sn76489AntialiasMode } from '@/cores/sn76489.ts';
 
 describe('SN76489', () => {
@@ -119,6 +120,46 @@ describe('SN76489 stereo split', () => {
     const mono = solo(0x90, 'MONO');
     const left = solo(0x90, 'ABC');
     expect(Math.abs(left.left)).toBeCloseTo(Math.abs(mono.left) * 2, 10);
+  });
+});
+
+describe('SN76489 bandlimited edge timing', () => {
+  // Four internal ticks per output sample. Compare with the filter response
+  // to the hardware edges, independently of how the PSG groups its ticks.
+  it.each(['MONO', 'ABC'] as const)('dates a volume write at tick one and a tone edge at tick four in %s', mode => {
+    const psg = new Sn76489(1_600_000, 25_000);
+    psg.setDcBlocking(false);
+    psg.setStereoMode(mode);
+    psg.antialias = 'bandlimited';
+    psg.write(0xe3); // Noise follows tone 2, no independent divider.
+    for (let i = 0; i < 254; i++) psg.generateSampleStereo();
+
+    // 1016 ticks elapsed. Unmute A at tick 1017, then its initial 1024-tick
+    // count expires exactly at the end of the next sample.
+    psg.write(0x90);
+    const level = mode === 'MONO' ? 0.25 : 0.5;
+    const expected = new BandLimitedStep();
+    expected.set(0, 0);
+    expected.set(-level, 0.75);
+    expect(psg.generateSampleStereo().left).toBe(expected.next());
+    expected.set(level, 0);
+    for (let i = 0; i < 32; i++) expect(psg.generateSampleStereo().left).toBe(expected.next());
+  });
+
+  it('places a fixed-rate noise edge on the last tick of a sample', () => {
+    const psg = new Sn76489(1_600_000, 25_000, 'ti-15bit');
+    psg.setDcBlocking(false);
+    psg.antialias = 'bandlimited';
+    psg.write(0xf0); // Only the periodic noise channel is audible.
+    // The seed's bit 14 reaches bit 0 on shift 14. Rising edges start at
+    // tick 16 and repeat every 32 ticks, so the first high is at tick 432.
+    for (let i = 0; i < 107; i++) psg.generateSample();
+    const expected = new BandLimitedStep();
+    expected.set(-0.25, 0);
+    expected.set(0.25, 0);
+    for (let i = 0; i < 8; i++) expect(psg.generateSample()).toBe(expected.next());
+    expected.set(-0.25, 0); // Shift 15 at tick 464 rotates bit 0 back to bit 14.
+    for (let i = 0; i < 32; i++) expect(psg.generateSample()).toBe(expected.next());
   });
 });
 

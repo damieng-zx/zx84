@@ -810,3 +810,53 @@ amplitude settings for 74,289 of 529,200 samples and Manic Miner for
 493,013. Both produced nonzero AY output. The runner checks amplitudes
 and output separately because a filter can keep producing samples when
 all amplitudes have returned to zero.
+
+## SN76489 bandlimited output
+
+When no tone or noise divider can expire within a sample, all internal
+ticks have the same output. Advance the dividers together and feed that
+level to the filter at the first tick's time. This preserves the timing
+of writes between samples. A divider due on the final tick still needs
+the per-tick path. Noise rate 3 follows tone channel 2.
+
+Use the same benchmark files on both revisions with the four local
+cartridges and BIOS listed under TMS9918A pixel expansion. The
+`--sn76489` option selects the ColecoVision replays and includes the
+SN76489 register and divider state in the comparison.
+
+```sh
+pnpm exec tsx tools/perf/ay-silent.ts --sn76489 --games tools/out --save tools/out/sn-before.json
+pnpm exec tsx tools/perf/ay-silent.ts --sn76489 --games tools/out --compare tools/out/sn-before.json
+```
+
+[Paired measurements](sn76489-results.json) use `ad40641d` as the immediate
+baseline, including the silent AY change. Cumulative savings compare
+directly with `b190d45c` before #253. The table shows time per headless
+machine frame with the app's default bandlimited filtering.
+
+| Game | Before µs/frame | After µs/frame | Paired saving | Faster rounds | Cumulative saving |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Antarctic Adventure | 315.47 | 262.67 | 14.15% | 34/36 | 28.49% |
+| Frogger | 254.02 | 255.54 | −0.01% | 17/36 | 26.89% |
+| Galaxian | 361.01 | 317.42 | 11.51% | 33/36 | 23.17% |
+| Donkey Kong | 387.68 | 369.08 | 6.12% | 30/36 | 19.34% |
+| All four | 332.10 | 305.42 | 8.40% | 32/36 | 24.13% |
+| Three with active SN76489 | 356.46 | 321.84 | 10.57% | 34/36 | 24.13% |
+
+Frogger kept all four channels at maximum attenuation in this window.
+It provides a control for the existing silence shortcut. The unfiltered
+code path also stayed unchanged. It took 1.44% longer in the mixed run
+and 0.90% less time in a separate 54-round comparison. Those results
+varied in direction between processes.
+
+A local driver rotated the cases, alternated builds and ran four fresh
+process groups with three warm-up and nine measured batches of 50 frames
+per case. The unfiltered repeat used six groups. Times are separate
+medians. Savings are the median percentage reduction within matching
+rounds, averaging the game times per round first for group rows.
+
+A separate replay compared the pixel buffers, full-precision stereo
+samples, sample counts and saved AY and SN76489 states on every frame.
+Both modes matched across 4,800 frames, 368,640,000 pixels and 3,532,550
+stereo pairs. Of the 2,539,316 samples with an active SN76489, 1,846,206
+had no divider edge. Only the bandlimited path uses the shortcut.
