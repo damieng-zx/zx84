@@ -475,6 +475,7 @@ export class PcwMachine extends Z80MachineBase implements Machine {
    * partway through the next line — then draw it.
    */
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const asic = this.asic;
     const lines = asic.timing.linesPerFrame;
     const skipAudio = this.speedMultiplier !== 1;
@@ -522,10 +523,10 @@ export class PcwMachine extends Z80MachineBase implements Machine {
       // when the stop fell before the pulse ended.
       let broke = false;
       if (asic.timerPending && this.timerPulseEnd < lineEnd) {
-        broke = this.runCpuUntil(this.timerPulseEnd, skipAudio);
+        broke = this.runCpuUntil(this.timerPulseEnd, skipAudio, debugStep);
         if (!broke) asic.endTimerPulse();
       }
-      if (!broke) broke = this.runCpuUntil(lineEnd, skipAudio);
+      if (!broke) broke = this.runCpuUntil(lineEnd, skipAudio, debugStep);
 
       // Draw the line even when execution broke inside it, so a breakpoint
       // leaves a coherent partial frame rather than a torn one (the line is
@@ -555,19 +556,19 @@ export class PcwMachine extends Z80MachineBase implements Machine {
   /** Run the CPU until `until` T-states, servicing /NMI, /INT and audio.
    *  Returns true if a stop (breakpoint, trap, beam target or watchpoint)
    *  ended the run. */
-  private runCpuUntil(until: number, skipAudio: boolean): boolean {
+  private runCpuUntil(until: number, skipAudio: boolean, debugStep: boolean): boolean {
     const cpu = this.cpu;
     const asic = this.asic;
     while (cpu.tStates < until) {
-      if (this.checkStops(cpu.pc)) return true;
+      if (debugStep && this.checkStops(cpu.pc)) return true;
 
-      this.beforeInsn(cpu.pc);
+      if (debugStep) this.beforeInsn(cpu.pc);
       // A timer tick reaches the &F4 counter over two opcode fetches (see
       // PcwAsic.syncTickBefore); only the instruction after a tick pays this.
       if (asic.tickSync === TickSync.Raised) asic.syncTickBefore(this.m1CyclesAtPc());
       cpu.step();
       if (asic.tickSync === TickSync.Latched) asic.syncTickAfter();
-      const stopped = this.afterInsn();
+      const stopped = debugStep && this.afterInsn();
 
       // /NMI is edge triggered, so it fires once per rising edge of the FDC's
       // interrupt line however long that line stays up.

@@ -179,36 +179,47 @@ function RubberKey(props: { placed: PlacedRubberKey<KeyDef>; kbd: KeyboardContro
   );
 }
 
-/** Case above the keys, and where in it the step down to the keyboard panel is. */
+/** Case above the keys, and where in it the slope down to the keyboard starts. */
 const CASE_TOP = 58;
-const LEDGE_TOP = 56;
-/** Case showing round the sides and foot of the panel. */
-const PANEL_INSET = 3;
+const SLOPE_TOP = 56;
+/** How far down the slope runs, and the lip of the lower case that shows at the foot. */
+const SLOPE = 9;
+const FOOT = 4;
 /** Each stripe's width along a row of keys, and how far they lean for each unit down. */
 const STRIPE = 8.5;
 const LEAN = 0.38;
 
-/** The four stripes, from the panel's edge beside the number keys down behind
- *  the corner of ENTER and the middle of SPACE. */
-function Stripes() {
+/** Everything below the raised top: the slope, the keyboard's own surface and
+ *  the lip at the foot. All of it runs the full width of the case. */
+function RubberLowerCase() {
   const width = RUBBER_SCENE.width;
   const height = CASE_TOP + RUBBER_SCENE.height;
+  const face = height - SLOPE_TOP - SLOPE - FOOT;
+  /** Left edge of the red stripe at the foot, behind the middle of SPACE. */
   const foot = width - 78.5;
-  const top = height - (width - foot) / LEAN;
-  const clip = `M0 0H${width - PANEL_INSET}V${height - PANEL_INSET}H0Z`;
+  // The stripes carry on past the scene both ways, and the surface cuts them off
+  // at its own edge, which is the edge of the case however wide the pane is.
+  const beyond = 1000;
   return (
-    <SceneElement box={{ x: 0, y: 0, width, height }} class="kbd-rainbow">
-      <svg viewBox={`0 0 ${width} ${height}`}>
-        <clipPath id="kbd-rainbow-case"><path d={clip} /></clipPath>
-        <g clip-path="url(#kbd-rainbow-case)">
+    <SceneElement box={{ x: 0, y: 0, width, height }} class="rubber-lower">
+      <div class="rubber-slope" style={{ '--top': SLOPE_TOP }} />
+      <div class="rubber-face" style={{ '--top': SLOPE_TOP + SLOPE, '--foot': FOOT }}>
+        <svg viewBox={`0 0 ${width} ${face}`} style={{ '--w': width, '--h': face }}>
           <For each={['#d8322a', '#f2cb30', '#3fae49', '#35a9d6']}>
             {(colour, i) => {
               const x = foot + i() * STRIPE;
-              return <path fill={colour} d={`M${x} ${height}L${x + width - foot} ${top}h${STRIPE}L${x + STRIPE} ${height}Z`} />;
+              const shift = beyond * LEAN;
+              return (
+                <path
+                  fill={colour}
+                  d={`M${x - shift} ${face + beyond}L${x + shift} ${face - beyond}h${STRIPE}L${x + STRIPE - shift} ${face + beyond}Z`}
+                />
+              );
             }}
           </For>
-        </g>
-      </svg>
+        </svg>
+      </div>
+      <div class="rubber-roll" style={{ '--top': SLOPE_TOP }} />
     </SceneElement>
   );
 }
@@ -224,15 +235,12 @@ function KeyboardRubber() {
         height={RUBBER_SCENE.height}
         unit={RUBBER_SCENE.unit}
         class="kbd-bezel"
+        fill
         surround={{
           top: CASE_TOP,
           trim: (
             <>
-              <SceneElement
-                box={{ x: 0, y: LEDGE_TOP, width: RUBBER_SCENE.width, height: CASE_TOP + RUBBER_SCENE.height - LEDGE_TOP }}
-                class="rubber-panel"
-              />
-              <Stripes />
+              <RubberLowerCase />
               <SceneElement box={{ x: 15, y: 5, width: 240, height: 31.5 }} class="case-badge rubber-badge">
                 <SinclairWordmark colour="#26292d" moulded />
               </SceneElement>

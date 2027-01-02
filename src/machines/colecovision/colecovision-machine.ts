@@ -294,6 +294,7 @@ export class ColecovisionMachine extends Z80MachineBase implements Machine {
    * which (with R1 interrupt-enable set) pulls INT low and takes the Z80 NMI.
    */
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const skipAudio = this.speedMultiplier !== 1;
     const lines = this.timing.lines;
     // A frame a stop left part-way carries on from the line it was in.
@@ -317,11 +318,11 @@ export class ColecovisionMachine extends Z80MachineBase implements Machine {
       const lineEnd = this.frameStartT + (line + 1) * CV_T_PER_LINE;
 
       while (this.cpu.tStates < lineEnd) {
-        if (this.checkStops(this.cpu.pc)) return this.leaveFrameOpen();
+        if (debugStep && this.checkStops(this.cpu.pc)) return this.leaveFrameOpen();
 
-        this.beforeInsn(this.cpu.pc);
+        if (debugStep) this.beforeInsn(this.cpu.pc);
         this.cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
         this.sampleNmi();
         if (controllers.irq && this.cpu.iff1 && !this.cpu.eiDelay && this.cpu.interrupt() > 0) controllers.acknowledge();
 

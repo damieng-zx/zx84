@@ -398,6 +398,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
    * port 0x80) on the Einstein 256.
    */
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const skipAudio = this.speedMultiplier !== 1;
     const vdp = this.vdp;
     const raster = this.raster;
@@ -436,7 +437,7 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
       resumed = false;
 
       while (this.cpu.tStates < lineEnd) {
-        if (this.checkStops(this.cpu.pc)) {
+        if (debugStep && this.checkStops(this.cpu.pc)) {
           // The frame stays open; the next call carries on in this line.
           this.midFrame = true;
           this.needsDisplay = true;
@@ -446,9 +447,9 @@ export class EinsteinMachine extends Z80MachineBase implements Machine {
         // EI suppresses interrupts for one instruction; step() itself resets
         // and re-arms eiDelay per-instruction (see core.ts), so a plain
         // post-step check is enough here.
-        this.beforeInsn(this.cpu.pc);
+        if (debugStep) this.beforeInsn(this.cpu.pc);
         this.cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
 
         // Advance CTC timers by the elapsed T-states.
         const dt = this.cpu.tStates - lastCtcT;

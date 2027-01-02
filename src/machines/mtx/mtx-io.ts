@@ -17,9 +17,6 @@ export function installMtxMemoryHooks(m: MtxMachine): void {
     memory.writeByte(addr, value);
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, value & 0xFF, 'write');
   };
-
-  cpu._contendAccurate = () => {};
-  cpu.contend = () => {};
 }
 
 /**

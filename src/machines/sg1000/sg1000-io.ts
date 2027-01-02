@@ -46,9 +46,6 @@ export function installSg1000MemoryHooks(m: Sg1000Machine): void {
     memory.writeByte(addr, val);
     if (m.memWatchpoints.length > 0 && m.memWatchHit === null) m.recordMemWatch(addr, val & 0xFF, 'write');
   };
-
-  cpu._contendAccurate = () => {};
-  cpu.contend = () => {};
 }
 
 /** Wire the CPU's port-in/out to the model's devices. */

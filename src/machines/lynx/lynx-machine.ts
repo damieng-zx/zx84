@@ -549,6 +549,7 @@ ${text}`;
   protected inTurbo(): boolean { return this.turbo || this._tapeTurboActive; }
 
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const skipAudio = this.speedMultiplier !== 1 || this._tapeTurboActive;
     // A frame a stop left part-way carries on from the line it was in.
     if (!this.openFrame(this.tPerFrame)) {
@@ -583,15 +584,15 @@ ${text}`;
         // interrupt at every instruction boundary where it has them enabled.
         // The frame interrupt holds it the same way for its 40 µs.
         if (keyboard.breakDown || this.cpu.tStates < this.intEndT) this.cpu.interrupt();
-        if (this.checkStops(this.cpu.pc)) {
+        if (debugStep && this.checkStops(this.cpu.pc)) {
           // The frame stays open; the next call carries on in this line.
           this.midFrame = true;
           this.needsDisplay = true;
           return;
         }
-        this.beforeInsn(this.cpu.pc);
+        if (debugStep) this.beforeInsn(this.cpu.pc);
         this.cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
 
         if (!skipAudio) {
           const elapsed = this.cpu.tStates - lastAudioT;

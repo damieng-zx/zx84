@@ -19,6 +19,8 @@
 
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
+const noContention = () => {};
+
 export class Z80 {
   portOutHandler: ((port: number, val: number) => void) | null;
   portInHandler: ((port: number) => number) | null;
@@ -98,15 +100,22 @@ export class Z80 {
    *  timing without opting in. */
   accurateTiming = true;
 
+  /** True only if the board can rule out waits for the entire group of
+   *  internal cycles at this address, regardless of the current T-state. */
+  canSkipContention(_addr: number): boolean {
+    // A board or test installing a hook must see each cycle by default.
+    return this.contend === noContention;
+  }
+
   /** Internal bus contention (no MREQ). Overridden by io-ports for Spectrum models.
    *  Swapped between `_contendAccurate` and a no-op when turbo toggles, so the
    *  hundreds of bare `this.contend(addr); this.tStates += 1` sites in exec-*
    *  collapse to an inlinable empty function in Firefox (which can't inline
    *  through an internal `accurateTiming` branch on an assigned closure). */
-  contend: (addr: number) => void = () => {};
+  contend: (addr: number) => void = noContention;
   /** Cycle-exact contend installed by io-ports. Held here so turbo can swap
    *  `contend` to a no-op and back without losing the accurate impl. */
-  _contendAccurate: (addr: number) => void = () => {};
+  _contendAccurate: (addr: number) => void = noContention;
 
   /** I/R register pair, as LD A,I and LD A,R would read it. */
   get ir(): number { return (this.i << 8) | this.r; }

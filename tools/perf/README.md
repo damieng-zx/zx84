@@ -79,6 +79,56 @@ frame time on the same pass, then compare the two ratios. Times are in
 The after ratios are within 2% of ordinary execution. This change applies
 to MCP sessions without an armed PC or reset trap.
 
+### Idle Z80 debugger checks
+
+Decide once when a frame starts or resumes whether the debugger needs to see
+every instruction. All 16 affected Z80 machine families share the guard.
+Breakpoints, traps, beam stops, watchpoints, tracing, interrupt logging and
+pending resume or interrupt state keep the hooks active.
+
+The CPU, display, audio and cassette logic still run in their original order.
+Spectrum keeps its existing implementation and serves as the control.
+
+[Paired results](z80-instruction-checks-results.json) compare the change with
+`cb89b819`, which includes the Z80 internal cycle optimisation from #253.
+
+| Workload | Before µs/frame | After µs/frame | Paired time saved | Faster rounds |
+| --- | ---: | ---: | ---: | ---: |
+| CPC 6128 | 385.97 | 377.35 | 4.056% | 18/24 |
+| MSX HX-10 | 333.47 | 300.75 | 10.514% | 24/24 |
+| ColecoVision | 318.44 | 284.81 | 12.669% | 24/24 |
+| SG-1000 | 247.98 | 240.77 | 6.543% | 18/24 |
+| Four loops above | 325.73 | 300.97 | 8.754% | 24/24 |
+| All 16 RAM loops | 393.18 | 356.62 | 8.715% | 23/24 |
+| Three firmware boots | 1064.06 | 1020.37 | 3.588% | 23/24 |
+| Spectrum 48K loop (control) | 314.96 | 311.38 | 0.471% | 14/24 |
+
+The CPC 6128 firmware boot took **4.20% longer** and improved in only 6 of 24
+rounds, even though its RAM loop improved. The HX-10 and Einstein boots saved
+10.43% and 20.51% respectively. The SAM Coupé and Osborne 1 loop results were
+inconclusive, with only 12 and 13 faster rounds.
+
+A local harness ran the `pnpm run perf --z80` RAM workloads and separate CPC
+6128, MSX HX-10 and Einstein TC-01 firmware boots. Four fresh pairs of Node
+processes alternated execution order on one logical core. Each case ran three
+warm-ups and six measured batches of 100 frames per pair.
+
+Before and after are separate medians. The paired saving is the median
+percentage reduction within matching rounds, weighting models equally in each
+group. Spectrum is excluded from the groups. The numbers measure headless
+emulation time. Game FPS depends on the workload and browser.
+
+The earlier run on `b190d45c` saved 6.62% across the 16 loops and 4.96%
+across the three boots. The JSON retains these measurements under
+`beforeContentionChange`, including the single-machine follow-up. Both
+comparisons measure the debugger change alone on their respective baselines.
+
+CPU state, opcode fetch counts, pixels and Float32 stereo samples matched
+across 3,480 frames, 399,360,000 pixels and 2,983,230 stereo pairs. The
+replay ran 120 frames per RAM loop and 360 per boot, including the Spectrum
+controls. The four individually listed loops had changing colours and nonzero
+audio. Some other loops had static screens or silence.
+
 ### Hidden debugger panes
 
 Compared with `c7053283`, the median time spent in the ZX128K frame
@@ -534,3 +584,102 @@ though the margin varied across runs.
 All 1,013,760,000 pixels in 10,000 completed frames matched, as did the 302
 partial pictures, CPU state, timing, fetch counts and attribute write counts.
 The four demos showed active multicolour effects in 5,895 frames.
+
+### Repeated Z80 internal cycles
+
+The Spectrum checks its live paging map before a group of internal cycles
+at one address. If the slot is uncontended, the CPU adds all the T-states
+at once. A potentially contended slot still needs a check at each cycle.
+The ULA can start fetching during the group even if the first cycle is
+free. Boards without the optional check keep the per-cycle path.
+
+[Paired timings](internal-contention-results.json) compare `ea7bd831` with
+this change at 48 kHz, high scanline accuracy and normal contention.
+Four fresh process pairs ran on one logical core. The first workload
+rotated each round and the builds alternated going first. Each game started from the same local SZX
+snapshot on both builds. After two warm-up batches, each build ran
+five measured batches of 100 frames. The four demos started from tape,
+ran 1,200 frames, then three warm-ups and nine measured batches of 150
+frames. Verification ran separately from timing.
+
+The 40 games were selected by World of Spectrum vote count in the local
+ZXDB catalog. Of the first 40, ten had distribution restrictions and
+eight did not reach a usable scene. Substitutions extended to rank 62.
+Back to Skool used demo mode and Match Point used exhibition mode.
+The JSON lists media checksums and replay inputs. Setup tokens hold
+keys for six frames and release them for six. A suffix like `:80`
+changes the hold duration and a standalone `:80` waits 80 frames.
+`_`, `!` and `^` mean Space, Enter and Caps Shift. Each heldKeys entry
+covers one batch, including warm-ups.
+
+| Workload | Before µs/frame | After µs/frame | Paired saving | Faster rounds |
+| --- | ---: | ---: | ---: | ---: |
+| 40 games | 760.22 | 718.83 | 3.79% | 16/20 |
+| 4 demos | 901.02 | 840.42 | 7.41% | 25/36 |
+| BIFROST\* | 821.01 | 839.63 | -0.11% | 18/36 |
+| BIFROST\*2 | 919.12 | 875.65 | 11.50% | 23/36 |
+| NIRVANA | 793.26 | 756.38 | -0.84% | 18/36 |
+| NIRVANA+ | 813.97 | 769.63 | 3.88% | 22/36 |
+
+Group rows average the individual frame times within each round, weighting
+each title equally. Before and after are separate medians. Paired saving
+is the median percentage reduction across matching rounds. A negative
+value means slower. 32 of 40 games had positive median paired savings.
+The game savings by process pair were 3.60%, 5.92%, 4.42%, 3.23%.
+For demos they were 1.49%, 14.36%, 9.59%, 1.09%.
+Timing varied across runs, so treat the sizes of the gains as estimates.
+
+Across 28,000 game frames and 12,000 demo frames, all 4,055,040,000 pixels
+and 38,338,593 Float32 stereo pairs matched byte for byte. The demos also
+matched at 384 mid-frame beam stops. The comparison included Z80 state,
+T-states, fetch counts and attribute write counts at each checkpoint.
+
+## Z80 boards without internal waits
+
+```sh
+pnpm run perf --z80 --save tools/out/z80-before.json
+pnpm run perf --z80 --compare tools/out/z80-before.json
+```
+
+Use the same benchmark code on both revisions. This opt-in set runs one
+model from each Z80 family, including the 48K Spectrum as a control. It
+loads a small program into writable RAM without firmware. The loop mixes
+register work with ordinary memory accesses, an indexed read and DJNZ.
+The last two exercise groups of five internal cycles. This measures a
+workload rich in internal cycles. Real games vary in instruction mix and
+time spent on graphics and sound.
+
+The core now recognises its own empty contention handler. With that handler
+it advances all the internal cycles together. Installing a custom handler
+restores individual calls, and the Spectrum keeps its address-based check.
+The memory and port hooks still handle their own waits.
+
+[Paired measurements](z80-contention-results.json) compare this change with
+`b190d45c`. A local runner used four fresh process pairs on one logical
+core, rotating the starting title and alternating which build ran first.
+Each process ran three warm-ups and six measured batches of 100 frames per
+case. The runner also booted the CPC 6128, Toshiba HX-10, Einstein TC-01
+and Spectrum 48K from local firmware. These extra boot cases are separate
+from the ROM-free command above.
+
+| Group excluding Spectrum | Before µs/frame | After µs/frame | Paired saving | Faster rounds |
+| --- | ---: | ---: | ---: | ---: |
+| 16 RAM loops | 515.22 | 480.25 | 5.84% | 23/24 |
+| 3 firmware boots | 1,284.29 | 1,229.06 | 1.33% | 15/24 |
+
+Before and after are medians of the per-round means, weighting each model
+equally. Paired saving is the median percentage reduction between matching
+rounds. Fifteen loops improved. The Osborne 1 was essentially flat (−0.08%).
+Boot results varied in direction across process pairs.
+
+The Spectrum boot control was 2.49% slower in the mixed run. In separate
+single-model runs it was 2.11% faster and the MSX boot was 0.39% faster.
+Those checks used three process pairs with four warm-ups and nine measured
+batches of 120 frames. Small boot differences were inconclusive.
+
+A separate replay compared CPU state, fetch counts, frame pixels and
+Float32 stereo output using SHA-256 digests. All matched across 120 frames
+per RAM loop and 360 per boot, totalling 3,480 frames, 399,360,000 pixels
+and 2,983,232 stereo pairs. Most RAM loops displayed a static picture.
+The verification run drove sound chips and beepers on selected models,
+producing 870,769 nonzero stereo pairs.

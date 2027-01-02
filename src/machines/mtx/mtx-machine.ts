@@ -418,6 +418,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
   }
 
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const skipAudio = this.speedMultiplier !== 1;
     // A frame a stop left part-way carries on from the line it was in.
     if (!this.openFrame(MTX_TSTATES_PER_FRAME)) {
@@ -439,7 +440,7 @@ export class MtxMachine extends Z80MachineBase implements Machine {
       const line = this.fLine;
       const lineEnd = this.frameStartT + (line + 1) * tPerLine;
       while (this.cpu.tStates < lineEnd) {
-        if (this.checkStops(this.cpu.pc)) {
+        if (debugStep && this.checkStops(this.cpu.pc)) {
           // The frame stays open; the next call carries on in this line.
           this.midFrame = true;
           this.needsDisplay = true;
@@ -450,9 +451,9 @@ export class MtxMachine extends Z80MachineBase implements Machine {
         // EI suppresses interrupts for one instruction; step() itself resets
         // and re-arms eiDelay per-instruction (see core.ts), so a plain
         // post-step check is enough here.
-        this.beforeInsn(this.cpu.pc);
+        if (debugStep) this.beforeInsn(this.cpu.pc);
         this.cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
 
         const elapsed = this.cpu.tStates - lastCtcT;
         if (elapsed > 0) {

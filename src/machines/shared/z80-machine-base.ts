@@ -30,6 +30,14 @@ export abstract class Z80MachineBase extends BaseMachine {
   /** What the Z80 sees: its 64K address space, a view of the machine's banks. */
   abstract memory: IMachineMemory;
 
+  /** Sample once each time the frame loop starts or resumes. A removed
+   *  breakpoint or trap can still have a pending one-instruction skip,
+   *  and an open interrupt still needs tracking until its return. */
+  protected needsInstructionChecks(): boolean {
+    return this.mayStop() || this.resumeSkipPc >= 0 || this.tracer.active ||
+           this.interruptLogging || this.intOpen > 0;
+  }
+
   override supportsBeamStops(): boolean { return true; }
   override supportsInterruptLog(): boolean { return true; }
 

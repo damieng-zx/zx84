@@ -376,6 +376,7 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
   /** Run one 60 Hz frame, line by line: 240 visible lines, then the vertical
    *  blank, whose start interrupts through the video PIA's CA1. */
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const resumed = this.openFrame(OSB_T_PER_FRAME);
     if (!resumed) {
       this.startHiddenDisk();
@@ -400,11 +401,11 @@ export class OsborneMachine extends Z80MachineBase implements Machine {
       const tone = (line % OSB_CELL_HEIGHT & 4) !== 0;
       if (line === OSB_ACTIVE_HEIGHT) this.videoPia.setCA1(true);
       while (cpu.tStates < lineEnd) {
-        if (this.checkStops(cpu.pc)) { this.pauseFrame(); return; }
-        this.beforeInsn(cpu.pc);
+        if (debugStep && this.checkStops(cpu.pc)) { this.pauseFrame(); return; }
+        if (debugStep) this.beforeInsn(cpu.pc);
         const before = cpu.tStates;
         cpu.step();
-        const stopped = this.afterInsn();
+        const stopped = debugStep && this.afterInsn();
         if (!stopped) this.serveInterrupts();
         if (this.bell) this.activity.bell = true;
         if (!skipAudio) {

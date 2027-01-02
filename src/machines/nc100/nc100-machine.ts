@@ -681,6 +681,7 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
   protected inTurbo(): boolean { return this.turbo; }
 
   protected runFrame(): void {
+    const debugStep = this.needsInstructionChecks();
     const skipAudio = this.speedMultiplier !== 1;
     // A frame a stop left part-way carries on where it was.
     if (!this.openFrame(this.tPerFrame)) {
@@ -707,14 +708,14 @@ export class Nc100Machine extends Z80MachineBase implements Machine {
       }
       // /INT is a level: held low until the program clears the source.
       if (asic.irqLine) cpu.interrupt();
-      if (this.checkStops(cpu.pc)) {
+      if (debugStep && this.checkStops(cpu.pc)) {
         this.midFrame = true;
         this.needsDisplay = true;
         return;
       }
-      this.beforeInsn(cpu.pc);
+      if (debugStep) this.beforeInsn(cpu.pc);
       cpu.step();
-      const stopped = this.afterInsn();
+      const stopped = debugStep && this.afterInsn();
 
       if (cpu.tStates >= asic.nextScanT) {
         asic.scan(cpu.tStates);
