@@ -86,7 +86,6 @@ export function withShots<T extends { id: string }>(name: string, titles: readon
 export const internetArchive = (page: string): LibraryProvider => ({
   name: 'the Internet Archive',
   url: `https://archive.org/${page}`,
-  removal: 'https://help.archive.org/help/how-do-i-request-to-remove-something-from-archive-org/',
 });
 
 /** Write the document, unless one of its `files` is not with its provider: the

@@ -41,8 +41,6 @@ export interface LibraryProvider {
   name: string;
   /** A page of theirs with these files. */
   url: string;
-  /** Their page on having a file removed. */
-  removal: string;
 }
 
 /** What every library document has besides its titles. */

@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { HiOutlineFunnel, HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
-import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
+import { HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
+import type { MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
+import { LibrarySearch } from '@/ui/components/LibrarySearch.tsx';
 import { basename, fileUrls, parseLibraryQuery } from '@/library/catalog.ts';
 import { nameMatches } from '@/library/name-match.ts';
 import {
@@ -99,7 +100,7 @@ export function Zx8xLibraryBrowser() {
       : [];
   });
 
-  const filtered = createMemo(() => {
+  const matching = createMemo(() => {
     const parsed = parseLibraryQuery(query());
     const selectedGraphics = graphicsFilter();
     const selectedMemory = memoryFilter();
@@ -114,8 +115,9 @@ export function Zx8xLibraryBrowser() {
         && (parsed.yearMax === null || (game.year !== null && game.year <= parsed.yearMax))
         && matchesZx8xHardwareFilters(game, selectedGraphics, selectedMemory)
         && matchesZx8xGenreFilter(game, selectedGenres);
-    }).slice(0, RESULT_LIMIT);
+    });
   });
+  const filtered = createMemo(() => matching().slice(0, RESULT_LIMIT));
 
   const isActive = createMemo(() => {
     const parsed = parseLibraryQuery(query());
@@ -369,23 +371,12 @@ export function Zx8xLibraryBrowser() {
 
   return (
     <div class="library-browser">
-      <div class="library-search">
-        <div class="library-search-field">
-          <input class="library-search-input" type="search" placeholder={`Search ${currentModel().toUpperCase()} software…`} value={query()} onInput={event => setQuery(event.currentTarget.value)} />
-          <Show when={query()}><button class="library-search-clear" onClick={() => setQuery('')} aria-label="Clear search">×</button></Show>
-        </div>
-        <Show when={catalog()}>
-          <div class="library-search-menu" classList={{ active: graphicsFilter().size > 0 || memoryFilter().size > 0 || genreFilter().size > 0 }}>
-            <DropDownMenuButton
-              size="sm"
-              icon={<HiOutlineFunnel />}
-              title="Filter software"
-              items={filterItems()}
-              onSelect={toggleFilter}
-            />
-          </div>
-        </Show>
-      </div>
+      <LibrarySearch
+        placeholder={`Search ${currentModel().toUpperCase()} software…`}
+        query={query()} onQuery={setQuery}
+        total={catalog() ? games().length : undefined} count={isActive() ? matching().length : games().length}
+        filters={catalog() ? filterItems() : undefined} filtering={graphicsFilter().size > 0 || memoryFilter().size > 0 || genreFilter().size > 0} onFilter={toggleFilter}
+      />
       <Show when={error()}><div class="library-status library-error">{error()}</div></Show>
       <Show when={catalog() && isActive()}>
         <div class="library-list">

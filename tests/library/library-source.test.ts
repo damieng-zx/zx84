@@ -124,7 +124,7 @@ describe('fetchLibrary', () => {
 });
 
 describe('saying who hosts a library', () => {
-  const provider = { name: 'Site one', url: 'https://one.example/about', removal: 'https://help.one.example/' };
+  const provider = { name: 'Site one', url: 'https://one.example/about' };
 
   it('finds nothing amiss when every link goes to the provider', () => {
     expect(linksElsewhere([file('one:a.zip', 'https://one.example/b.zip')], SOURCES, provider)).toEqual([]);

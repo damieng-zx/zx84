@@ -1,6 +1,7 @@
 import { createMemo, createSignal, createEffect, onMount, onCleanup, Show, For } from 'solid-js';
-import { HiOutlineFunnel, HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
-import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
+import { HiOutlinePlay, HiOutlineXMark } from 'solid-icons/hi';
+import type { MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
+import { LibrarySearch } from '@/ui/components/LibrarySearch.tsx';
 import { loadFile, ejectDisk, ejectCartridge } from '@/shell/media.ts';
 import { switchModel, autoBootLoad } from '@/shell/lifecycle.ts';
 import { setStatus } from '@/shell/context.ts';
@@ -213,8 +214,8 @@ export function LibraryBrowser() {
   });
 
   // Positive title text + `-word` exclusions + year:/publisher: tokens + genre +
-  // the menu's other filters, capped for render perf.
-  const filtered = createMemo<Game[]>(() => {
+  // the menu's other filters.
+  const matching = createMemo<Game[]>(() => {
     const { text, negTerms, yearMin, yearMax, publisher } = parseLibraryQuery(query());
     const genres = genreFilter();
     const menuFilters = filters();
@@ -229,10 +230,11 @@ export function LibraryBrowser() {
       if (genres.size > 0 && !genres.has(g.genre)) continue;
       if (!applyFilters(g, menuFilters)) continue;
       out.push(g);
-      if (out.length >= RESULT_LIMIT) break;
     }
     return out;
   });
+  // Capped for render perf.
+  const filtered = createMemo(() => matching().slice(0, RESULT_LIMIT));
 
   // Language filter: the common languages, then an "Other" flyout of the rest.
   function languageItems(): MenuItem[] {
@@ -517,38 +519,14 @@ export function LibraryBrowser() {
 
   return (
     <div class="library-browser">
-      <div class="library-search">
-        <div class="library-search-field">
-          <input
-            type="search"
-            class="library-search-input"
-            placeholder="Search software…"
-            title="Search by title. Also: -word (exclude), year:1987, year:1983-1989, publisher:ocean"
-            value={query()}
-            onInput={(e) => setQuery(e.currentTarget.value)}
-          />
-          <Show when={query()}>
-            <button
-              type="button"
-              class="library-search-clear"
-              title="Clear search"
-              aria-label="Clear search"
-              onClick={() => setQuery('')}
-            >
-              {'×'}
-            </button>
-          </Show>
-        </div>
-        <div class="library-search-menu" classList={{ active: filtersActive() }}>
-          <DropDownMenuButton
-            size="sm"
-            icon={<HiOutlineFunnel />}
-            title="Filter by media format, compatible machine, language, peripheral, or genre"
-            items={filterItems()}
-            onSelect={onFilterSelect}
-          />
-        </div>
-      </div>
+      <LibrarySearch
+        placeholder="Search software…"
+        title="Search by title. Also: -word (exclude), year:1987, year:1983-1989, publisher:ocean"
+        query={query()} onQuery={setQuery}
+        total={catalog() ? games().length : undefined} count={isActive() ? matching().length : games().length}
+        filters={filterItems()} filtering={filtersActive()} onFilter={onFilterSelect}
+        filterTitle="Filter by media format, compatible machine, language, peripheral, or genre"
+      />
 
       <Show when={libraryError()}>
         <div class="library-status library-error">{libraryError()}</div>
