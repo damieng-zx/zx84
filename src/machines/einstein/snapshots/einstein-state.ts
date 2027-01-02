@@ -12,7 +12,9 @@
  *   MACH  f64 frame start, f64 frame end, f64 frame number (the beam grid);
  *         u8 2 MHz CLK/TRG phase; bool V9938 interrupt enable (port 0x80);
  *         u8 keyboard/ADC/fire interrupt requests, u8 their enable mask;
- *         f64 cycle the ADC conversion completes (-1 = none)
+ *         f64 cycle the ADC conversion completes (-1 = none); u8 ADC0844 MUX
+ *         address, u8 its last result, u8 the 256's pseudo-ADC selection; bool
+ *         a second joystick is plugged in (absent from older files)
  *   MEM   bool ROM overlay paged in, 64K RAM
  *   VDP   the TMS9929A (TC-01) or V9938 (256) — the model fixes which
  *   PSG   the AY-3-8910 (`AY3891x.saveState`)
