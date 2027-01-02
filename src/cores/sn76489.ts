@@ -263,6 +263,15 @@ export class Sn76489 {
     return a[0] === 15 && a[1] === 15 && a[2] === 15 && a[3] === 15 && !this.channels.on;
   }
 
+  /** Between divider edges every tick has the same level. Step the filter
+   *  at the first tick's age so writes since the last sample still take
+   *  effect there. Noise rate 3 follows tone 2 instead of its own divider. */
+  private bandlimitedStep(ticks: number): number {
+    const tone = this.toneCounter;
+    return ticks < tone[0] && ticks < tone[1] && ticks < tone[2] &&
+      (ticks < this.noiseCounter || (this.noiseControl & 3) === 3) ? ticks : 1;
+  }
+
   /** Advance the chip by one host audio sample and return mono output. */
   generateSample(): number {
     // The SN76489AN divides its input clock by 16 before the programmable
@@ -280,8 +289,9 @@ export class Sn76489 {
         this.out.stepMonoTo(0, age);
         return this.out.finishMono();
       }
-      for (let left = ticks - 1; left >= 0; left--) {
-        this.advanceTicks(1);
+      const step = this.bandlimitedStep(ticks);
+      for (let left = ticks - 1; left >= 0; left -= step) {
+        this.advanceTicks(step);
         const age = (left + this.cycleFraction) / ticksPerSample;
         this.out.stepMonoTo(this.rawSample(), age);
         this.stepChannels(age);
@@ -336,8 +346,9 @@ export class Sn76489 {
         this.out.stepStereoTo(0, 0, age);
         return this.out.finishStereo();
       }
-      for (let left = ticks - 1; left >= 0; left--) {
-        this.advanceTicks(1);
+      const step = this.bandlimitedStep(ticks);
+      for (let left = ticks - 1; left >= 0; left -= step) {
+        this.advanceTicks(step);
         this.rawStereo(mix);
         const age = (left + this.cycleFraction) / ticksPerSample;
         this.out.stepStereoTo(mix.left, mix.right, age);

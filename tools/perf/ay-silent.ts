@@ -1,4 +1,4 @@
-/** Full-machine AY benchmarks. All images are supplied locally, see README.md. */
+/** Full-machine AY and SN76489 benchmarks. All images are supplied locally, see README.md. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -73,7 +73,8 @@ export function measure(m: Machine) {
 
 // This is a separate replay. Include sample boundaries and the complete AY
 // state after each frame so a silent but out-of-phase chip also fails.
-function verify(m: Machine, name: string) {
+function verify(m: Machine, name: string, checkSN: boolean) {
+  const sn = checkSN && 'psg' in m ? { chip: m.psg, hash: createHash('sha256') } : null;
   const video = createHash('sha256'), audio = createHash('sha256'), state = createHash('sha256');
   const pcm = new Float64Array(4096);
   const last = Buffer.alloc(m.pixels.length);
@@ -107,13 +108,19 @@ function verify(m: Machine, name: string) {
     w.u32(n);
     m.ay.saveState(w);
     state.update(w.finish());
+    if (sn) {
+      const writer = new StateWriter();
+      sn.chip.saveState(writer);
+      sn.hash.update(writer.finish());
+    }
   }
   const expectAY = m instanceof EinsteinMachine;
   if (!changed || !audible || aySamples !== pairs || (active > 0) !== expectAY || (ayNonzero > 0) !== expectAY) {
     throw Error(name + ' missed expected playback ' + JSON.stringify({ changed, audible, active, ayNonzero, aySamples, pairs }));
   }
   return { frames, pixels: frames * m.pixels.length / 4, pairs, changed, audible, active, ayNonzero,
-    video: video.digest('hex'), audio: audio.digest('hex'), state: state.digest('hex') };
+    video: video.digest('hex'), audio: audio.digest('hex'), state: state.digest('hex'),
+    ...(sn && { sn: sn.hash.digest('hex') }) };
 }
 
 function median(times: number[]) {
@@ -123,12 +130,13 @@ function median(times: number[]) {
 async function main() {
   const { values } = parseArgs({ options: {
     games: { type: 'string' }, save: { type: 'string' }, compare: { type: 'string' },
-    'verify-only': { type: 'boolean' },
+    'verify-only': { type: 'boolean' }, sn76489: { type: 'boolean' },
   } });
   if (!values.games) throw Error('Supply --games <directory>');
   const ref = values.compare && JSON.parse(readFileSync(values.compare, 'utf8'));
   const results: Record<string, unknown> = {};
-  for (const mode of modes) for (const name of titles) {
+  const selected = values.sn76489 ? Object.keys(colecoGames) : titles;
+  for (const mode of modes) for (const name of selected) {
     const key = mode + '/' + name;
     const times: number[] = [];
     if (!values['verify-only']) {
@@ -140,7 +148,7 @@ async function main() {
       m.destroy();
     }
     const m = await boot(values.games, name, mode);
-    const output = verify(m, name);
+    const output = verify(m, name, !!values.sn76489);
     m.destroy();
     if (ref && !isDeepStrictEqual(ref[key]?.output, output)) throw Error(key + ' replay differs');
     results[key] = { times, output };
