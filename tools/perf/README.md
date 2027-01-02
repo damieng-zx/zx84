@@ -860,3 +860,48 @@ samples, sample counts and saved AY and SN76489 states on every frame.
 Both modes matched across 4,800 frames, 368,640,000 pixels and 3,532,550
 stereo pairs. Of the 2,539,316 samples with an active SN76489, 1,846,206
 had no divider edge. Only the bandlimited path uses the shortcut.
+
+## TMS9918A sprite rendering
+
+The renderer skips empty pattern bits and clears the priority and
+collision buffer only when the first sprite reaches a scanline. Sprite
+selection still counts transparent and empty sprites toward the limit
+of four. Set bits in transparent sprites still count for coincidence.
+
+[Paired measurements](tms9918a-sprites-results.json) compare full headless
+ColecoVision frames against `e5f4b27a` with the SN76489 change. Use the
+four cartridges and both audio modes from the SN76489 benchmark above.
+The same paired method uses four fresh process groups with three warm-up
+and nine measured batches of 50 frames each. Each round weights the four
+games equally. The times are separate medians and the savings are medians
+of paired percentages. Cumulative savings compare directly to `b190d45c`.
+
+| Audio | Before µs/frame | After µs/frame | Paired saving | Faster rounds | Cumulative saving |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bandlimited (default) | 299.16 | 289.44 | 2.85% | 31/36 | 27.59% |
+| Unfiltered | 255.07 | 248.25 | 2.90% | 29/36 | 29.67% |
+
+A separate local replay checked 600 frames per game and audio mode.
+All 368,640,000 pixels, 3,532,550 stereo sample pairs, sample counts
+and saved AY and SN76489 states matched across 4,800 frames. The VDP
+status byte also matched after every active scanline (921,600 checks),
+including coincidence and fifth-sprite flags.
+
+To measure just the video chip, use the same runner on both revisions.
+These synthetic scenes need no cartridges or BIOS.
+
+```sh
+pnpm exec tsx tools/perf/tms9918a.ts --sprites --save tools/out/sprites-before.json
+pnpm exec tsx tools/perf/tms9918a.ts --sprites --compare tools/out/sprites-before.json
+```
+
+The paired video timings include the Graphics II background and use
+200 frames per batch. All seven synthetic scenes matched on pixels and
+status over 32 frames each.
+
+| Graphics II scene | Before µs/frame | After µs/frame | Paired saving |
+| --- | ---: | ---: | ---: |
+| No sprites | 35.68 | 33.20 | 7.15% |
+| 8×8 | 46.36 | 44.31 | 4.28% |
+| 16×16 | 55.90 | 52.82 | 5.42% |
+| 16×16 magnified | 71.61 | 67.29 | 5.87% |
