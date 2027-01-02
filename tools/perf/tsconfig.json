@@ -1,4 +1,4 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["bench.ts", "beam.ts", "renderer.ts", "audio.ts", "tms9918a.ts", "../../src/**/*.d.ts"]
+  "include": ["bench.ts", "beam.ts", "renderer.ts", "audio.ts", "tms9918a.ts", "ay-silent.ts", "../../src/**/*.d.ts"]
 }
