@@ -9,6 +9,7 @@
  * - The ULAplus 64-colour palette, when one is fitted and on (see ulaplus.ts)
  */
 
+import { expandByte } from '@/utils/expand-byte.ts';
 import { ARTIST_PALETTES } from '@/machines/spectrum/artist-palettes.ts';
 
 /** The key-matrix source the ULA reads on a port-0xFE `IN`. A real ULA drives
@@ -135,20 +136,6 @@ for (let attr = 0; attr < 256; attr++) {
   // ULAplus uses BRIGHT and FLASH to select a group of 8 inks and 8 papers.
   const group = (attr >> 6) * 16;
   PLUS_PAIRS[attr] = (group + ink) | ((group + 8 + paper) << 8);
-}
-
-/** Expand a bitmap byte MSB first. Shift each bit into the sign position,
- *  then extend it to a mask of zero (paper) or all ones (ink). */
-function expandByte(pixels: Uint32Array, at: number, bits: number, ink: number, paper: number): void {
-  const diff = ink ^ paper;
-  pixels[at] = paper ^ (diff & ((bits << 24) >> 31));
-  pixels[at + 1] = paper ^ (diff & ((bits << 25) >> 31));
-  pixels[at + 2] = paper ^ (diff & ((bits << 26) >> 31));
-  pixels[at + 3] = paper ^ (diff & ((bits << 27) >> 31));
-  pixels[at + 4] = paper ^ (diff & ((bits << 28) >> 31));
-  pixels[at + 5] = paper ^ (diff & ((bits << 29) >> 31));
-  pixels[at + 6] = paper ^ (diff & ((bits << 30) >> 31));
-  pixels[at + 7] = paper ^ (diff & ((bits << 31) >> 31));
 }
 
 export class ULA {
