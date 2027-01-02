@@ -20,6 +20,7 @@
  * "TMS9918.txt"; the standard MSX SCREEN 0/1/2 addressing.
  */
 
+import { expandByte } from '@/utils/expand-byte.ts';
 import type { StateSink, StateSource } from '@/utils/state-stream.ts';
 
 /** Active display geometry (border is a host/display concern). */
@@ -377,24 +378,21 @@ export class Tms9918a {
 
   /**
    * Render one active scanline (y = 0..191) as 256 RGBA pixels starting at
-   * `rowStart` in `px`. Fills the whole 256-wide span with the backdrop first
-   * (so a blanked display, text-mode side margins, and transparent pixels all
-   * show through), then draws the mode's pattern data, then overlays sprites.
+   * `rowStart` in `px`. Graphics modes resolve colour zero to the backdrop
+   * before writing each cell, so they cover the whole span in one pass.
    */
   renderScanline(px: Uint32Array, rowStart: number, y: number): void {
-    const backdrop = this.backdrop();
-    px.fill(backdrop, rowStart, rowStart + VDP_WIDTH);
-    if (!this.displayEnabled || y < 0 || y >= VDP_HEIGHT) return;
-
+    if (!this.displayEnabled || y < 0 || y >= VDP_HEIGHT) {
+      px.fill(this.backdrop(), rowStart, rowStart + VDP_WIDTH);
+      return;
+    }
     switch (this.mode()) {
-      case 'text': this.renderText(px, rowStart, y); break;
+      case 'text': this.renderText(px, rowStart, y); return; // No sprites in text mode.
       case 'graphics1': this.renderGraphics1(px, rowStart, y); break;
       case 'graphics2': this.renderGraphics2(px, rowStart, y); break;
       case 'multicolor': this.renderMulticolor(px, rowStart, y); break;
     }
-
-    // Sprites are not displayed in Text mode.
-    if (this.mode() !== 'text') this.renderSprites(px, rowStart, y);
+    this.renderSprites(px, rowStart, y);
   }
 
   private nameBase(): number { return (this.regs[2] & 0x0F) << 10; }
@@ -406,17 +404,17 @@ export class Tms9918a {
     const line = y & 7;
     const nameAddr = this.nameBase() + row * 40;
     const patBase = (this.regs[4] & 0x07) << 11;
-    const fg = this.palette[(this.regs[7] >> 4) & 0x0F];
-    const fgIsTransparent = ((this.regs[7] >> 4) & 0x0F) === 0;
-    let x = 8; // left margin
+    const bg = this.backdrop();
+    const fg = this.regs[7] >> 4;
+    const diff = bg ^ (fg ? this.palette[fg] : bg);
+    px.fill(bg, rowStart, rowStart + 8);
+    px.fill(bg, rowStart + VDP_WIDTH - 8, rowStart + VDP_WIDTH);
+    let x = rowStart + 8;
     for (let col = 0; col < 40; col++) {
       const name = this.vram[(nameAddr + col) & VRAM_MASK];
       const bits = this.vram[(patBase + name * 8 + line) & VRAM_MASK];
-      for (let b = 0; b < 6; b++) {
-        if (bits & (0x80 >> b)) { if (!fgIsTransparent) px[rowStart + x] = fg; }
-        // background bit: leave the backdrop already filled.
-        x++;
-      }
+      // Only the six high bits of each glyph row are visible.
+      for (let b = 0; b < 6; b++) px[x++] = bg ^ (diff & ((bits << (24 + b)) >> 31));
     }
   }
 
@@ -427,18 +425,15 @@ export class Tms9918a {
     const nameAddr = this.nameBase() + row * 32;
     const patBase = (this.regs[4] & 0x07) << 11;
     const colBase = this.regs[3] << 6;
-    let x = 0;
+    const palette = this.palette;
+    const backdrop = this.regs[7] & 0x0F;
     for (let col = 0; col < 32; col++) {
       const name = this.vram[(nameAddr + col) & VRAM_MASK];
       const bits = this.vram[(patBase + name * 8 + line) & VRAM_MASK];
       const colByte = this.vram[(colBase + (name >> 3)) & VRAM_MASK];
-      const fg = colByte >> 4;
-      const bg = colByte & 0x0F;
-      for (let b = 0; b < 8; b++) {
-        const ci = (bits & (0x80 >> b)) ? fg : bg;
-        if (ci !== 0) px[rowStart + x] = this.palette[ci];
-        x++;
-      }
+      const fg = palette[(colByte >> 4) || backdrop];
+      const bg = palette[(colByte & 0x0F) || backdrop];
+      expandByte(px, rowStart + col * 8, bits, fg, bg);
     }
   }
 
@@ -454,19 +449,16 @@ export class Tms9918a {
     const patMask = ((this.regs[4] & 0x03) << 8) | 0xFF;
     const colMask = ((this.regs[3] & 0x7F) << 3) | 0x07;
     const third = (row >> 3) & 3;                    // 0..2
-    let x = 0;
+    const palette = this.palette;
+    const backdrop = this.regs[7] & 0x0F;
     for (let col = 0; col < 32; col++) {
       const name = this.vram[(nameAddr + col) & VRAM_MASK];
       const patternNum = name + (third << 8);        // 0..767
       const bits = this.vram[(patBase + ((patternNum & patMask) << 3) + line) & VRAM_MASK];
       const colByte = this.vram[(colBase + ((patternNum & colMask) << 3) + line) & VRAM_MASK];
-      const fg = colByte >> 4;
-      const bg = colByte & 0x0F;
-      for (let b = 0; b < 8; b++) {
-        const ci = (bits & (0x80 >> b)) ? fg : bg;
-        if (ci !== 0) px[rowStart + x] = this.palette[ci];
-        x++;
-      }
+      const fg = palette[(colByte >> 4) || backdrop];
+      const bg = palette[(colByte & 0x0F) || backdrop];
+      expandByte(px, rowStart + col * 8, bits, fg, bg);
     }
   }
 
@@ -475,17 +467,18 @@ export class Tms9918a {
     const row = y >> 3;
     const nameAddr = this.nameBase() + row * 32;
     const patBase = (this.regs[4] & 0x07) << 11;
-    // Which of the two 4-pixel-tall colour nibbles this scanline uses.
-    const half = (y >> 2) & 1;
-    let x = 0;
+    // One byte per four scanlines, wrapping within the eight-byte pattern.
+    const seg = (y >> 2) & 7;
+    const palette = this.palette;
+    const backdrop = this.regs[7] & 0x0F;
     for (let col = 0; col < 32; col++) {
       const name = this.vram[(nameAddr + col) & VRAM_MASK];
-      const seg = (row & 3) * 2 + half;
       const colByte = this.vram[(patBase + name * 8 + seg) & VRAM_MASK];
-      const left = colByte >> 4;
-      const right = colByte & 0x0F;
-      for (let b = 0; b < 4; b++) { if (left !== 0) px[rowStart + x] = this.palette[left]; x++; }
-      for (let b = 0; b < 4; b++) { if (right !== 0) px[rowStart + x] = this.palette[right]; x++; }
+      const left = palette[(colByte >> 4) || backdrop];
+      const right = palette[(colByte & 0x0F) || backdrop];
+      const x = rowStart + col * 8;
+      px[x] = px[x + 1] = px[x + 2] = px[x + 3] = left;
+      px[x + 4] = px[x + 5] = px[x + 6] = px[x + 7] = right;
     }
   }
 

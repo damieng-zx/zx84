@@ -683,3 +683,59 @@ per RAM loop and 360 per boot, totalling 3,480 frames, 399,360,000 pixels
 and 2,983,232 stereo pairs. Most RAM loops displayed a static picture.
 The verification run drove sound chips and beepers on selected models,
 producing 870,769 nonzero stereo pairs.
+
+## TMS9918A pixel expansion
+
+Run the same benchmark file on both revisions. The default run needs no
+firmware. It draws all 192 active scanlines with seeded VRAM, separate
+tables, a changing backdrop and no sprites in each of the four modes.
+
+```sh
+pnpm exec tsx tools/perf/tms9918a.ts --save tools/out/tms-before.json
+pnpm exec tsx tools/perf/tms9918a.ts --compare tools/out/tms-before.json
+```
+
+For full ColecoVision frames add `--games <directory>` on both runs. Supply
+the NTSC BIOS as `ntsc-bios.rom` and the following local cartridge images.
+The runner checks cartridge CRCs and never downloads media.
+
+| Game | File | Before µs/frame | After µs/frame | Saved vs dev | Saved vs pre-#253 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Antarctic Adventure | `275c800e.col` | 284.96 | 244.63 | 14.61% | 21.28% |
+| Frogger | `20502339.col` | 297.51 | 254.68 | 13.12% | 20.15% |
+| Galaxian | `987bc7ac.col` | 296.61 | 281.55 | 4.39% | 8.07% |
+| Donkey Kong | `3c77198c.col` | 345.35 | 324.77 | 6.14% | 10.89% |
+| Four games | | 306.45 | 276.69 | 9.46% | 15.02% |
+
+[Paired measurements](tms9918a-results.json) compare the final renderer with
+`dev` at `e6de6f30` and the cumulative result with `b190d45c` before #253
+and #254. The games run the full headless machine with scripted controls
+after 1,328 startup frames. All four use Graphics II in this replay.
+The individual mode timings below isolate the video chip.
+
+| Scene | dev µs/frame | Byte expansion | Skip extra fill | Text and multicolour | Saved vs dev |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Graphics I | 152.51 | 37.66 | 32.20 | 32.53 | 78.49% |
+| Graphics II | 178.95 | 40.60 | 34.38 | 34.45 | 80.74% |
+| Text | 112.60 | 110.02 | 110.47 | 39.58 | 64.72% |
+| Multicolour | 51.93 | 51.62 | 51.71 | 20.21 | 61.03% |
+
+In successive stages, the games saved 7.71% from expanding a pattern byte
+at a time and 2.90% from removing the redundant backdrop fill. The final
+stage saved 64.16% in text and 60.94% in multicolour. The games took 0.89%
+longer in that stage alone. A games-only repeat of the last two builds
+showed a 0.27% slowdown, with the direction varying between process pairs.
+
+The CLI runs three warm-ups and nine measured batches per case, rotating
+the case order. A batch is 200 scene frames or 50 game frames. For this
+report a local driver ran four fresh groups of processes on one logical
+core, rotating the order of the five builds. The table times are medians.
+Savings are the median percentage reduction within 36 matching rounds,
+using the mean time across games in each round for the group. The group
+improved in every round against both baselines. These timings exclude the
+browser and do not predict display FPS.
+
+The separate untimed replay hashes every pixel buffer and VDP status byte.
+All five builds matched across 32 frames per scene and 600 per game,
+totalling 2,528 frames and 190,611,456 pixels. Comparison fails if the
+digests differ or a replay has no picture changes.

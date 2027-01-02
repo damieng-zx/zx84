@@ -325,3 +325,62 @@ describe('TMS9918A Text mode rendering', () => {
     expect(px[9]).toBe(vdp.palette[1]);    // background pixel -> backdrop
   });
 });
+
+// TMS9918A display modes. Colour zero selects the live R7 backdrop for
+// background patterns. Prefill with a sentinel to expose any unwritten pixels.
+describe('TMS9918A pattern coverage', () => {
+  const start = 5;
+  let vdp: Tms9918a;
+  let px: Uint32Array;
+
+  beforeEach(() => {
+    vdp = new Tms9918a();
+    px = new Uint32Array(VDP_WIDTH + 10).fill(0x12345678);
+    vdp.regs.set([0, 0x40, 6, 0x80, 0, 0x3e, 0, 4]);
+    vdp.vram[0x1f00] = 0xd0; // Sprite list terminator.
+  });
+
+  it.each([0, 2])('resolves transparent ink and paper after a backdrop change (R0=%i)', r0 => {
+    vdp.regs[0] = r0;
+    vdp.vram[0] = 0x81;
+    vdp.vram[0x2000] = 0x02;
+    vdp.renderScanline(px, start, 0);
+    const p = vdp.palette;
+    expect([...px.slice(start, start + 8)]).toEqual([p[4], p[2], p[2], p[2], p[2], p[2], p[2], p[4]]);
+
+    vdp.regs[7] = 7;
+    vdp.vram[0x2000] = 0x30;
+    vdp.renderScanline(px, start, 0);
+    const end = start + VDP_WIDTH;
+    expect([...px.slice(end - 8, end + 1)]).toEqual([p[3], p[7], p[7], p[7], p[7], p[7], p[7], p[3], 0x12345678]);
+  });
+
+  it('uses only six glyph bits and finishes the right margin of the last text cell', () => {
+    vdp.regs[1] = 0x50;
+    vdp.regs[7] = 0xf4;
+    vdp.vram[0] = 0x07; // Bit 2 is the last dot. Bits 1 and 0 are unused.
+    vdp.renderScanline(px, start, 0);
+    const p = vdp.palette;
+    expect([...px.slice(start + 246, start + 257)]).toEqual([
+      p[4], p[15], p[4], p[4], p[4], p[4], p[4], p[4], p[4], p[4], 0x12345678,
+    ]);
+  });
+
+  it('overwrites the entire row with the backdrop when text ink is transparent', () => {
+    vdp.regs[1] = 0x50;
+    vdp.vram[0] = 0xff;
+    vdp.renderScanline(px, start, 0);
+    expect(px.slice(start, start + VDP_WIDTH)).toEqual(new Uint32Array(VDP_WIDTH).fill(vdp.palette[4]));
+  });
+
+  it('wraps the multicolour pattern after eight rows of four-pixel blocks', () => {
+    vdp.regs[1] = 0x48;
+    vdp.vram[7] = 0x20;
+    vdp.vram[0] = 0x03;
+    const p = vdp.palette;
+    vdp.renderScanline(px, start, 31);
+    expect([...px.slice(start, start + 8)]).toEqual([p[2], p[2], p[2], p[2], p[4], p[4], p[4], p[4]]);
+    vdp.renderScanline(px, start, 32);
+    expect([...px.slice(start, start + 8)]).toEqual([p[4], p[4], p[4], p[4], p[3], p[3], p[3], p[3]]);
+  });
+});
