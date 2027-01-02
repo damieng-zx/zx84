@@ -196,6 +196,7 @@ export const SETTINGS = {
   'tape-collapse-blocks': { def: 'on', pane: 'tape', kind: 'bool' },
   'tape-instant-rom': { def: 'on', pane: 'tape', kind: 'bool' },
   'tape-turbo-load': { def: 'on', pane: 'tape', kind: 'bool' },
+  'tape-edge-load': { def: 'on', pane: 'tape', kind: 'bool' },
   'tape-sound': { def: 'on', pane: 'tape', kind: 'bool' },
 
   // ── hardware
@@ -629,6 +630,8 @@ export const [tapeCollapseBlocks, setTapeCollapseBlocks] = setting('tape-collaps
 // Fast ROM loading / Turbo while loading.
 export const [tapeFastRom, setTapeFastRom] = setting('tape-instant-rom', savedFlag('tape-instant-rom'));
 export const [tapeTurbo, setTapeTurbo] = setting('tape-turbo-load', savedFlag('tape-turbo-load'));
+/** Edge loading: works within turbo, so it does nothing while that is off. */
+export const [tapeEdgeLoad, setTapeEdgeLoad] = setting('tape-edge-load', savedFlag('tape-edge-load'));
 export const [tapeSoundEnabled, setTapeSoundEnabled] = setting('tape-sound', savedFlag('tape-sound'));
 
 // ── Multiface ────────────────────────────────────────────────────────

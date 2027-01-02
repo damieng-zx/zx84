@@ -2809,6 +2809,13 @@ input[type="range"]::-moz-range-thumb {
 
 .ddmenu-item:hover { background: #eef; }
 
+.ddmenu-item-disabled,
+.ddmenu-item-disabled:hover {
+  background: none;
+  color: #999;
+  cursor: default;
+}
+
 .ddmenu-item-flags {
   padding-right: 8px;
 }

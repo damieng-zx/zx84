@@ -137,6 +137,10 @@ export class LoaderDetector {
   private edgeWindows = 0;
   private doubt = 0;
 
+  /** When the window in progress ends: until a read at or after this, in
+   *  T-states, `onULARead` only gathers evidence and cannot stop the deck. */
+  get windowEndT(): number { return this.windowT + WINDOW_T; }
+
   /** Called on every IN from the ULA port. Returns 'start' / 'stop' to ask the
    *  caller to change tape playback state, or null. */
   onULARead(cpu: LoaderDetectorCpu, playing: boolean): 'start' | 'stop' | null {

@@ -280,7 +280,10 @@ export function wirePortIO(s: Spectrum): void {
       }
     }
     const val = s.ula.readPort((port >> 8) & 0xFF);
-    if (s.ula.tapeActive) return val;
+    if (s.ula.tapeActive) {
+      if (s.edgeLoader.watching) s.edgeLoader.noteRead(port, (val >> 6) & 1);
+      return val;
+    }
     if (wiring === 'pen-ear') {
       const light = s.sensorSeesLight();
       if (light) s.activity.mouseReads++;

@@ -8,7 +8,7 @@ import type { SoundDeviceInfo, StatusLedId } from '@/machines/machine.ts';
 import type { MachineModel } from '@/models.ts';
 import { isCpcModel } from '@/models.ts';
 import type { SpectrumModel } from './models.ts';
-import { is128kClass, isUspeechCapable, isSaaCardCapable, isPlus2AClass, isScorpionClass, isTimexClass, isTimex2068Class, isPlus3, isInterface2Capable, romPageSlotCount } from './models.ts';
+import { canEdgeLoad, is128kClass, isUspeechCapable, isSaaCardCapable, isPlus2AClass, isScorpionClass, isTimexClass, isTimex2068Class, isPlus3, isInterface2Capable, romPageSlotCount } from './models.ts';
 import { TIMEX_JOY_LEFT, TIMEX_JOY_RIGHT } from './peripherals/joysticks.ts';
 import { spectrumAddOns } from './add-ons.ts';
 import { lightSensorTypesFor } from './peripherals/light-sensor.ts';
@@ -124,6 +124,7 @@ function spectrumUi(model: MachineModel): MachineUiCapabilities {
     tape: 'deck',
     // LD-BYTES is trapped at LD-START when the 48K BASIC owns slot 0.
     fastRomLoading: true,
+    edgeLoading: canEdgeLoad(model),
     tapeSound: true,
     // `.cdt` is a TZX container with a different name, and mount() routes it
     // exactly like `.tzx` — the picker must accept what the service does.

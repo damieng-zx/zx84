@@ -33,6 +33,12 @@ export function is128kClass(m: MachineModel): boolean {
     || isPentagonClass(m) || isScorpionClass(m);
 }
 
+/** Models that offer edge loading (edge-loader.ts). The others have not been
+ *  compared with a normal load yet. */
+export function canEdgeLoad(m: MachineModel): boolean {
+  return m === 'zx48k' || m === 'zx128k';
+}
+
 /** Returns true for Sinclair's and Amstrad's own 128K machines, not the clones.
  *  They make the pixels and the colour subcarrier from one 17.7345 MHz crystal. */
 export function isSingleCrystal(m: MachineModel): boolean {

@@ -11,6 +11,10 @@ export interface MenuItem {
   checked?: boolean;
   /** Tri-state: some-but-not-all of a group selected → shows a dash. */
   indeterminate?: boolean;
+  /** Shown greyed out, and a click on it does nothing. */
+  disabled?: boolean;
+  /** Tooltip for the row. */
+  title?: string;
   /** Sub-menu items — renders as a flyout on hover. */
   children?: MenuItem[];
   /** Renders a horizontal separator instead of a clickable item. */
@@ -103,7 +107,7 @@ export function DropDownMenuButton(props: Props) {
   }
 
   function handleClick(item: MenuItem) {
-    if (item.children && item.checked === undefined) return;
+    if (item.disabled || (item.children && item.checked === undefined)) return;
     props.onSelect(item.value);
     if (item.checked === undefined) close();
   }
@@ -151,7 +155,13 @@ export function DropDownMenuButton(props: Props) {
       );
     }
     return (
-      <div class="ddmenu-item ddmenu-item-flags" onClick={() => handleClick(item)}>
+      <div
+        class="ddmenu-item ddmenu-item-flags"
+        classList={{ 'ddmenu-item-disabled': item.disabled }}
+        aria-disabled={item.disabled}
+        title={item.title}
+        onClick={() => handleClick(item)}
+      >
         {check(item)}
         <span class="ddmenu-label">{item.label}</span>
         {item.flags && (

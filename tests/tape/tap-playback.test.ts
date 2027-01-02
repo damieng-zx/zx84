@@ -1584,3 +1584,53 @@ describe('TapeDeck — overshoot carried across block boundaries', () => {
     expect(deck.tStatesToNextEdge()).toBe(1000);
   });
 });
+
+describe('TapeDeck — levelHoldsFor', () => {
+  function playing(...blocks: TapeBlock[]): TapeDeck {
+    const deck = new TapeDeck(3_500_000);
+    deck.blocks = blocks;
+    deck.startPlayback();
+    return deck;
+  }
+
+  it('is the rest of the pulse, to the T-state', () => {
+    const deck = playing({ kind: 'tone', pulseLen: 1000, count: 4 } as ToneBlock);
+    deck.advance(300);
+    const level = deck.earBit;
+    expect(deck.levelHoldsFor()).toBe(700);
+    deck.advance(699);
+    expect(deck.earBit).toBe(level);
+    expect(deck.levelHoldsFor()).toBe(1);
+    deck.advance(1);
+    expect(deck.earBit).not.toBe(level);
+    expect(deck.levelHoldsFor()).toBe(1000);
+  });
+
+  it('stops at the fall 1 ms into a pause, then runs to the pause\'s end', () => {
+    const deck = playing(
+      { kind: 'set-level', level: 1 } as SetLevelBlock,
+      { kind: 'pause', duration: 10 } as PauseBlock,
+      { kind: 'tone', pulseLen: 1000, count: 4 } as ToneBlock,
+    );
+    deck.advance(500);
+    expect(deck.levelHoldsFor()).toBe(3000);
+    deck.advance(3000);
+    expect(deck.levelHoldsFor()).toBe(31_500);
+  });
+
+  it('goes no further than the sample in progress of a direct recording', () => {
+    const deck = playing({
+      kind: 'direct', tStatesPerSample: 80, pause: 0, usedBits: 8, data: Uint8Array.from([0xFF, 0x00]),
+    } as DirectBlock);
+    deck.advance(100);
+    expect(deck.levelHoldsFor()).toBe(60);
+  });
+
+  it('is nothing while the deck is stopped or paused', () => {
+    const deck = playing({ kind: 'tone', pulseLen: 1000, count: 4 } as ToneBlock);
+    deck.advance(300);
+    deck.paused = true;
+    expect(deck.levelHoldsFor()).toBe(0);
+    expect(new TapeDeck(3_500_000).levelHoldsFor()).toBe(0);
+  });
+});

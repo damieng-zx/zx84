@@ -779,6 +779,9 @@ export interface MachineUiCapabilities {
    *  toggle does something). Omitted when there is no trap — the Tape pane
    *  then hides the toggle instead of offering a dead control. */
   readonly fastRomLoading?: boolean;
+  /** The machine can jump over a loader's waits for the next edge while turbo
+   *  runs the tape (the "Edge loading" toggle). Omitted when it cannot. */
+  readonly edgeLoading?: boolean;
   /** Loading-sound toggle applies (AY-audible tape loading). */
   readonly tapeSound: boolean;
   /** Extensions the tape loader accepts (Load picker). */

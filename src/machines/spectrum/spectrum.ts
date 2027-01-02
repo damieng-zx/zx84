@@ -28,6 +28,7 @@ import { COLOUR_CARRIER_128K, Contention } from '@/machines/spectrum/contention.
 import { ScreenText, OCR_GRIDS, HIRES_GRID_KEYS, detectGrid } from '@/ocr/spectrum.ts';
 import type { FontSource, OcrResult, OcrGridName, SpectrumOcrGrid } from '@/ocr/ocr.ts';
 import { tapeBytesRead, trapTapeLoad } from '@/machines/spectrum/tape-loader.ts';
+import { EdgeLoader } from '@/machines/spectrum/edge-loader.ts';
 import { LoaderDetector } from '@/media/tape/loader-detector.ts';
 import { PulseRecorder } from '@/media/tape/pulse-recorder.ts';
 import { installMemoryHooks, wirePortIO } from '@/machines/spectrum/io.ts';
@@ -83,7 +84,7 @@ const UNVERIFIED_DISPLAY_START: ReadonlySet<string> = new Set([
 ]);
 
 import type { SpectrumModel } from '@/models.ts';
-import { betaRomInSystemRom, hasBoardIssueOption, isPentagonClass, isPlus2AClass, isSaaCardCapable, isScorpionClass, isSingleCrystal, isTimex2068Class, isTimexClass, timex2068IsNtsc } from '@/machines/spectrum/models.ts';
+import { betaRomInSystemRom, canEdgeLoad, hasBoardIssueOption, isPentagonClass, isPlus2AClass, isSaaCardCapable, isScorpionClass, isSingleCrystal, isTimex2068Class, isTimexClass, timex2068IsNtsc } from '@/machines/spectrum/models.ts';
 import { withTrdosMenuEntry } from '@/machines/spectrum/pentagon-menu.ts';
 import { ScorpionBoard } from '@/machines/spectrum/scorpion.ts';
 import { Scld } from '@/machines/spectrum/scld.ts';
@@ -370,6 +371,8 @@ export class Spectrum extends Z80MachineBase implements Machine {
   /** Tape auto play/stop detector — decides when the tape runs and exposes
    *  `loaderActive` to engage tape turbo. Never touches CPU/tape data. */
   loaderDetector = new LoaderDetector();
+  /** Jumps over a loader's waits for the next edge while turbo runs the tape. */
+  readonly edgeLoader = new EdgeLoader(this);
   /** Times the MIC line (port 0xFE bit 3) — what SAVE writes to tape. Read
    *  back as a .tzx by the tape service (see tape-save.ts). */
   readonly micRecorder = new PulseRecorder();
@@ -641,6 +644,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     this.setUlaPlusFitted(view.get('ulaplus', false));
     this.tapeFastRom = view.get('tape-instant-rom', true);
     this.tapeTurbo = view.get('tape-turbo-load', true);
+    this.edgeLoader.enabled = view.get('tape-edge-load', true) && canEdgeLoad(this.model);
     this.tapeSoundEnabled = view.get('tape-sound', true);
     this.tapeAutoRewind = view.get('tape-auto-rewind', false);
     this.scanlineAccuracy = view.get('scanline-accuracy', 'high') as 'high' | 'mid' | 'low';
@@ -934,6 +938,7 @@ export class Spectrum extends Z80MachineBase implements Machine {
     // interrupt (the M1 fetch at 0x0038).
     this.currah.reset();
     this.loaderDetector.reset();
+    this.edgeLoader.reset();
     this.contention.frameStartTStates = 0;
     this.contention.clearCpuByte();
     this.resumeSkipPc = -1;
@@ -1285,6 +1290,15 @@ export class Spectrum extends Z80MachineBase implements Machine {
       || this.interruptLogging || this.intOpen > 0;
     const extraAudio = this.currah.enabled || this.specdrum.enabled || this.saaCard.fitted || hasTrap;
 
+    // Edge loading needs a pass of a loop to be the same length every time, and
+    // nothing but the CPU to be at work between instructions: no contention, no
+    // drawing or sound, and nobody looking on.
+    const edge = this.edgeLoader.enabled && this._turboActive && skipAudio && this._scanAcc === 0
+      && !this.cpu.accurateTiming && rzx === null && amx === null && !debugStep
+      && this.bootTrapPc < 0 && !this.currah.enabled ? this.edgeLoader : null;
+    this.edgeLoader.watching = edge !== null;
+    if (edge !== null) edge.beginFrame();
+
     // Init scanline rendering state for this frame
     // High and mid modes advance flash here (they render scanlines individually).
     // Low mode skips this — renderFrame() handles flash internally.
@@ -1511,7 +1525,10 @@ export class Spectrum extends Z80MachineBase implements Machine {
       // T-states not already advanced by the port-in handler mid-instruction).
       // Hoist the playing/paused check inline — saves the method-call frame
       // on every instruction in the common no-tape case.
-      if (this.tape.playing && !this.tape.paused) this.advanceTapeTo();
+      if (this.tape.playing && !this.tape.paused) {
+        this.advanceTapeTo();
+        if (edge !== null) edge.step(frameEnd);
+      }
 
       // Accumulate beeper duty and generate audio samples.
       // In any turbo mode (manual turbo or tape turbo) skip audio entirely:
