@@ -664,8 +664,7 @@ export class BbcMachine extends AcornMachineBase implements Machine {
         if (!skipAudio) {
           const audioElapsed = this.cpu.tStates - lastAudioT;
           if (audioElapsed > 0) {
-            this.mixer.accumulate(0, audioElapsed);
-            this.mixer.generateSamples(this.audio, this.psg, true);
+            this.mixer.generateChipSamples(audioElapsed, this.audio, this.psg);
             lastAudioT = this.cpu.tStates;
           }
         }

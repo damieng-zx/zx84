@@ -407,8 +407,7 @@ export class Ti99Machine extends Tms9900MachineBase implements Machine {
           const elapsed = this.stepCpu();
           stopped = this.afterInsn();
           if (!skipAudio) {
-            this.mixer.accumulate(0, elapsed);
-            this.mixer.generateSamples(this.audio, this.psg, true, speech);
+            this.mixer.generateChipSamples(elapsed, this.audio, this.psg, speech);
             speech?.settle();
           }
         }

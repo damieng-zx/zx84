@@ -413,8 +413,7 @@ export class OricMachine extends M6502MachineBase implements Machine {
       this.clockChips(elapsed);
       const stopped = this.afterInsn();
       if (!skipAudio) {
-        this.mixer.accumulate(0, elapsed);
-        this.mixer.generateSamples(this.audio, this.psg.ay, true);
+        this.mixer.generateChipSamples(elapsed, this.audio, this.psg.ay);
       }
       if (stopped) {
         this.midFrame = true;

@@ -325,8 +325,7 @@ export class Atari2600Machine extends M6502MachineBase implements Machine {
     const { cpu, mixer, tia } = this;
     tia.sound.advanceTo(cpu.tStates * CLOCKS_PER_CYCLE);
     if (tia.sound.audible) {
-      mixer.accumulate(0, this.unheard);
-      mixer.generateSamples(this.audio, tia.sound, true);
+      mixer.generateChipSamples(this.unheard, this.audio, tia.sound);
     }
     this.unheard = 0;
   }

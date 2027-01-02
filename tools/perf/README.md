@@ -905,3 +905,48 @@ status over 32 frames each.
 | 8×8 | 46.36 | 44.31 | 4.28% |
 | 16×16 | 55.90 | 52.82 | 5.42% |
 | 16×16 magnified | 71.61 | 67.29 | 5.87% |
+
+## Audio mixing on machines without a beeper
+
+Machines that always fed zero into the beeper and have a sound chip
+can advance the sample clock directly with `generateChipSamples`. They
+skip the beeper duty calculation and DC filter. The clock still carries
+fractional cycles across instructions. The mixer still handles speech,
+a second sound chip, channel splitting, clipping and output as before.
+Machines with a beeper or sampled DAC keep the duty calculation even
+when muted.
+
+[Paired timings and replay digests](chip-mixer-results.json) compare
+against `38eff658`. Use the four ColecoVision cartridges and two Einstein
+disks listed under Silent AY advancement. Run the first two commands
+on the baseline and the last two on the candidate. The second replay
+also checks the ColecoVision SN76489 state.
+
+```sh
+pnpm exec tsx tools/perf/ay-silent.ts --games tools/out --save tools/out/mixer-before.json
+pnpm exec tsx tools/perf/ay-silent.ts --games tools/out --sn76489 --verify-only --save tools/out/mixer-sn-before.json
+pnpm exec tsx tools/perf/ay-silent.ts --games tools/out --compare tools/out/mixer-before.json
+pnpm exec tsx tools/perf/ay-silent.ts --games tools/out --sn76489 --verify-only --compare tools/out/mixer-sn-before.json
+```
+
+| Games | Audio | Before µs/frame | After µs/frame | Paired saving | Faster rounds |
+| --- | --- | ---: | ---: | ---: | ---: |
+| ColecoVision (4) | Bandlimited | 304.01 | 300.63 | 2.20% | 25/36 |
+| Einstein (2) | Bandlimited | 588.91 | 573.47 | 2.66% | 29/36 |
+| All six | Bandlimited | 404.46 | 394.26 | 2.10% | 31/36 |
+| ColecoVision (4) | Unfiltered | 269.40 | 259.92 | 3.61% | 31/36 |
+| Einstein (2) | Unfiltered | 554.22 | 541.37 | 1.63% | 27/36 |
+| All six | Unfiltered | 363.78 | 357.26 | 2.00% | 25/36 |
+
+For the table a local driver alternated baseline and candidate batches
+in separate processes and rotated the game order. Each of four fresh
+process pairs ran three warm-up and nine measured batches of 50 frames
+per case. Times are separate medians of mean headless frame times,
+weighting games equally. Savings are median percentage reductions within
+paired rounds. The other eight machines using this path were not timed.
+
+Across the 600-frame replays for each game in both modes, all 552,960,000
+pixels, 5,649,350 stereo pairs, per-frame sample counts and saved AY and
+SN76489 chip states matched. Galaxoids and Manic Miner both produced
+nonzero AY output. The separate `audio.ts` control with Spectrum beeper
+and sound chip workloads matched all 93,625 stereo pairs.

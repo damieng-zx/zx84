@@ -329,8 +329,7 @@ export class ColecovisionMachine extends Z80MachineBase implements Machine {
         if (!skipAudio) {
           const elapsed = this.cpu.tStates - lastAudioT;
           if (elapsed > 0) {
-            this.mixer.accumulate(0, elapsed);
-            this.mixer.generateSamples(this.audio, this.psg, true, null, ay);
+            this.mixer.generateChipSamples(elapsed, this.audio, this.psg, null, ay);
             lastAudioT = this.cpu.tStates;
           }
         }

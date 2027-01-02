@@ -254,13 +254,45 @@ export class AudioMixer {
     // Called at instruction rate. Keep the common incomplete window small
     // enough to inline and enter the mixer only at sample rate.
     if (this.beeperTStatesAccum >= this.tStatesPerSample) {
-      this.mixPending(audio, psg, psgEnabled, aux, board);
+      this.mixPending(audio, psg, psgEnabled, aux, board, true);
     }
+  }
+
+  /** For machines with sound chips but no beeper or sampled DAC. Keep the
+   *  same sample clock without accumulating or filtering a silent speaker. */
+  generateChipSamples(
+    elapsed: number, audio: Audio | null, psg: StereoAudioSource,
+    aux: MonoAudioSource | null = null, board: StereoAudioSource | null = null,
+  ): void {
+    this.beeperTStatesAccum += elapsed;
+    if (this.beeperTStatesAccum >= this.tStatesPerSample) {
+      this.mixPending(audio, psg, true, aux, board, false);
+    }
+  }
+
+  private sampleBeeper(total: number, extra: number, tps: number): number {
+    // Time-weighted duty of the window. The common case — an instruction that
+    // straddles the sample boundary — is cut exactly at the boundary. When more
+    // is pending than one call can explain (catch-up: snapshot restore,
+    // step-frame, deferred drain) the duty is spread proportionally across the
+    // windows rather than dumped into the first sample, leaving silence after.
+    let duty: number;
+    if (this.beeperLastElapsed > extra) {
+      const carry = this.beeperLastLevel * extra;
+      duty = (this.beeperAccum - carry) / tps;
+      this.beeperAccum = carry;
+      this.beeperLastElapsed = extra;
+    } else {
+      duty = this.beeperAccum / total;
+      this.beeperAccum -= duty * tps;
+      this.beeperLastElapsed = 0;
+    }
+    return this.beeperDC.process(duty * BEEPER_SCALE);
   }
 
   private mixPending(
     audio: Audio | null, psg: StereoAudioSource | null, psgEnabled: boolean,
-    aux: MonoAudioSource | null, board: StereoAudioSource | null,
+    aux: MonoAudioSource | null, board: StereoAudioSource | null, beeper: boolean,
   ): void {
     const tps = this.tStatesPerSample;
     const lanes = this.lanes;
@@ -272,27 +304,10 @@ export class AudioMixer {
         lanes.follow(this.heardChip, this.heardExtra, this.auxActive, this.heardBoard);
         audio?.openChannels(lanes.count);
       }
-      // Time-weighted duty of the window. The common case — an instruction that
-      // straddles the sample boundary — is cut exactly at the boundary. When more
-      // is pending than one call can explain (catch-up: snapshot restore,
-      // step-frame, deferred drain) the duty is spread proportionally across the
-      // windows rather than dumped into the first sample, leaving silence after.
       const total = this.beeperTStatesAccum;
       const extra = total - tps;
-      let duty: number;
-      if (this.beeperLastElapsed > extra) {
-        const carry = this.beeperLastLevel * extra;
-        duty = (this.beeperAccum - carry) / tps;
-        this.beeperAccum = carry;
-        this.beeperLastElapsed = extra;
-      } else {
-        duty = this.beeperAccum / total;
-        this.beeperAccum -= duty * tps;
-        this.beeperLastElapsed = 0;
-      }
       this.beeperTStatesAccum = extra;
-
-      const beeperOut = this.beeperDC.process(duty * BEEPER_SCALE);
+      const beeperOut = beeper ? this.sampleBeeper(total, extra, tps) : 0;
 
       let left: number, right: number;
       if (psgEnabled && psg) {

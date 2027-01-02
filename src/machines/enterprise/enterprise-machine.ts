@@ -395,8 +395,7 @@ export class EnterpriseMachine extends Z80MachineBase implements Machine {
     this.audioT = now;
     this.dave.advance(dt, !this.skipAudio);
     if (!this.skipAudio) {
-      this.mixer.accumulate(0, dt);
-      this.mixer.generateSamples(this.audio, this.dave, true);
+      this.mixer.generateChipSamples(dt, this.audio, this.dave);
     }
   }
 

@@ -817,3 +817,33 @@ describe('AudioMixer - DC blocking per sound device', () => {
     expect(audio.samples[505]).toEqual({ left: 0, right: 0 });
   });
 });
+
+describe('AudioMixer.generateChipSamples', () => {
+  it('keeps fractional sample boundaries across short instructions and catch-up', () => {
+    const m = new AudioMixer(110_250); // 2.5 cycles per sample at 44.1 kHz.
+    const audio = fakeAudio();
+    const chip = fakeAY(0.5, -0.25);
+    m.psgGain = 0.5;
+    const counts = [2, 1, 6, 1].map(elapsed => {
+      m.generateChipSamples(elapsed, audio, chip);
+      return audio.samples.length;
+    });
+    // At cycles 2, 3, 9 and 10 the completed boundaries are 0, 1, 3 and 4.
+    expect(counts).toEqual([0, 1, 3, 4]);
+    expect(audio.samples[3]).toEqual({ left: 0.25, right: -0.125 });
+  });
+
+  it('advances speech and both stereo sources while the output sink is disconnected', () => {
+    const m = new AudioMixer(441_000);
+    const audio = fakeAudio();
+    let ticks = 0;
+    const chip = { ownsDcCoupling: true, generateSampleStereo: () => ({ left: ++ticks / 8, right: 0 }) };
+    const speech = { generateSampleMono: () => ticks / 16 };
+    const board = { generateSampleStereo: () => ({ left: 0, right: -ticks / 8 }) };
+    m.generateChipSamples(19, null, chip, speech, board);
+    m.generateChipSamples(1, audio, chip, speech, board);
+    // The first window primes both add-on filters. The second passes their steps.
+    const alpha = 1 - 2 * Math.PI * 20 / 44_100;
+    expect(audio.samples).toEqual([{ left: 0.25 + alpha / 16, right: -alpha / 16 }]);
+  });
+});
