@@ -1,7 +1,8 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
-import { HiOutlineFunnel, HiOutlinePlay } from 'solid-icons/hi';
-import { DropDownMenuButton, type MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
+import { HiOutlinePlay } from 'solid-icons/hi';
+import type { MenuItem } from '@/ui/components/DropDownMenuButton.tsx';
 import { LibraryProviderNotice } from '@/ui/components/LibraryProviderNotice.tsx';
+import { LibrarySearch } from '@/ui/components/LibrarySearch.tsx';
 import { LibraryShots } from '@/ui/components/LibraryShots.tsx';
 import { parseLibraryQuery } from '@/library/catalog.ts';
 import { downloadLibraryFile, fetchLibrary } from '@/library/library-source.ts';
@@ -175,21 +176,15 @@ export function VectrexLibraryBrowser() {
 
   return (
     <div class="library-browser">
-      <div class="library-search">
-        <div class="library-search-field">
-          <input class="library-search-input" type="search" placeholder="Search Vectrex software…" value={query()} onInput={event => setQuery(event.currentTarget.value)} />
-          <Show when={query()}><button class="library-search-clear" onClick={() => setQuery('')} aria-label="Clear search">×</button></Show>
-        </div>
-        <Show when={library()}>
-          <div class="library-search-menu" classList={{ active: filterCount() > 0 }}>
-            <DropDownMenuButton size="sm" icon={<HiOutlineFunnel />} title="Filter software" items={filterItems()} onSelect={toggleFilter} />
-          </div>
-        </Show>
-      </div>
+      <LibrarySearch
+        placeholder="Search Vectrex software…"
+        query={query()} onQuery={setQuery}
+        total={library() ? games().length : undefined} count={filtered().length}
+        filters={library() ? filterItems() : undefined} filtering={filterCount() > 0} onFilter={toggleFilter}
+      />
       <Show when={error()}><div class="library-status library-error">{error()}</div></Show>
       <Show when={library()} fallback={<Show when={!error()}><div class="library-status">Loading the library…</div></Show>}>
         <Show when={!query() && filterCount() === 0}><LibraryProviderNotice provider={library()?.provider} /></Show>
-        <div class="library-status">{filtered().length === games().length ? `${games().length} titles` : `${filtered().length} of ${games().length} titles`}</div>
         <div class="library-list">
           <For each={filtered()} fallback={<div class="library-status">No matches.</div>}>
             {game => (

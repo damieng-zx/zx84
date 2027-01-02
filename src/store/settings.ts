@@ -295,6 +295,7 @@ export const SETTINGS = {
   // ── misc (not reset by any pane)
   'renderer': { def: 'webgl', pane: 'misc', kind: 'string' },
   'pause-on-blur': { def: 'on', pane: 'misc', kind: 'bool' },
+  'library-notice': { def: 'on', pane: 'misc', kind: 'bool' },
 } satisfies Record<string, SettingDef>;
 
 type SettingKey = keyof typeof SETTINGS;
@@ -888,6 +889,8 @@ export const [einsteinSpeech, setEinsteinSpeech] = setting('einstein-speech', sa
 // ── Behaviour settings ──────────────────────────────────────────────────
 
 export const [pauseOnFocusLost, setPauseOnFocusLost] = setting('pause-on-blur', savedFlag('pause-on-blur'));
+/** The libraries say who provides their titles; off once that is dismissed. */
+export const [libraryNotice, setLibraryNotice] = setting('library-notice', savedFlag('library-notice'));
 
 // ── Derived ─────────────────────────────────────────────────────────────
 

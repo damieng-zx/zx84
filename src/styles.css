@@ -2340,40 +2340,48 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Software library — embedded in the Load/Save pane below the button row. */
-.library-search { display: flex; align-items: center; gap: 2px; padding: 0 3px 6px; }
+.library-search { display: flex; gap: 4px; padding-bottom: 6px; }
 
-/* Wraps the input so our own clear "×" can overlay its right edge. */
-.library-search-field { position: relative; flex: 1; min-width: 0; display: flex; }
+/* Draws the box, so that the clear "×" and the count sit inside it beside the
+   input. */
+.library-search-field {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 24px;
+  border: 1px solid #aab;
+  border-radius: 3px;
+  background: #fff;
+}
+.library-search-field:focus-within { border-color: #66c; box-shadow: 0 0 0 1px #66c; }
 
 .library-search-input {
   flex: 1;
   min-width: 0;
-  box-sizing: border-box;
-  /* Right padding leaves room for our clear "×". */
-  padding: 3px 20px 3px 6px;
+  padding: 0 6px;
+  border: none;
+  outline: none;
+  background: none;
   font: inherit;
   font-size: 0.75rem;
-  border: 1px solid #aab;
-  border-radius: 3px;
-  background: #fff;
 }
 
 /* Suppress the browser's own search "×" — its presence and position vary by
    browser (Firefox never shows one); our own button below is consistent. */
 .library-search-input::-webkit-search-cancel-button { display: none; }
 
-/* Our clear "×", overlaid at the input's right edge, shown only when non-empty.
-   Scoped under .library-search to beat the generic `.pane button` rule (which
-   would otherwise force width:100% and its own chrome onto it). */
+/* Our clear "×", shown only when non-empty. Scoped under .library-search to beat
+   the generic `.pane button` rule (which would otherwise force width:100% and
+   its own chrome onto it). */
 .library-search .library-search-clear {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
+  flex: none;
+  width: 18px;
+  height: 100%;
   padding: 0 0 1px;
   border: none;
   background: none;
@@ -2385,14 +2393,22 @@ input[type="range"]::-moz-range-thumb {
 
 .library-search .library-search-clear:hover { color: #223; background: none; }
 
-/* The filter funnel is a flex sibling after the input (not an overlay) so the
-   native type=search clear "×" keeps its room at the input's right edge. It
-   keeps the standard bordered grey .btn look, matching the pane's other buttons. */
-.library-search-menu {
-  display: flex;
-  align-items: center;
+/* How many titles the list holds. */
+.library-search-count {
   flex: none;
+  margin: 0 4px 0 2px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #e4e4ee;
+  color: #556;
+  font-size: 0.65rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
 }
+
+/* The filter funnel stands beside the box at its height. It keeps the standard
+   bordered grey .btn look, matching the pane's other buttons. */
+.library-search-menu { display: flex; flex: none; }
 
 /* Engaged filter → the standard .btn active highlight. */
 .library-search-menu.active .ddmenu-btn { background: #ddf; border-color: #66c; color: #00c; }
@@ -2413,15 +2429,33 @@ input[type="range"]::-moz-range-thumb {
 
 /* Who hosts a library's files, above its list until something is searched for. */
 .library-provider {
-  margin: 0 3px;
-  padding: 6px 8px;
+  position: relative;
+  margin-bottom: 6px;
+  padding: 6px 22px 6px 8px;
   background: #eef;
   color: #446;
   font-size: 0.7rem;
   line-height: 1.35;
 }
-.library-provider p { margin: 4px 0 0; }
-.library-provider a { color: #22c; }
+.library-provider a { color: #22c; text-transform: capitalize; }
+.library-provider .library-provider-dismiss {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0 0 1px;
+  border: none;
+  background: none;
+  color: #88a;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.library-provider .library-provider-dismiss:hover { color: #223; background: none; }
 
 .library-list {
   max-height: 320px;
