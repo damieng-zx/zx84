@@ -50,6 +50,21 @@ function scene(mode: VdpMode): Workload {
   };
 }
 
+// Pairs overlap horizontally and start every 12 lines. Magnified 16×16
+// patterns also exercise the four-sprite limit and fifth-sprite status.
+function spriteScene(size: 8 | 16, magnified = false): Workload {
+  const c = scene('graphics2');
+  const { regs, vram } = c.vdp;
+  regs[1] |= (size === 16 ? 2 : 0) | (magnified ? 1 : 0);
+  regs[6] = 7; // Sprite patterns at 0x3800, beyond the Graphics II colours.
+  for (let s = 0; s < 32; s++) {
+    const pair = s >> 1;
+    const x = pair * 37 + (s & 1) * 5;
+    vram.set([pair * 12 - 1, x, s * 4, (s % 15) + 1], 0x1f00 + s * 4);
+  }
+  return { ...c, name: 'sprites-' + size + (magnified ? '-double' : '') };
+}
+
 export async function bootCartridge(dir: string, name: string, checksum: string, mode: 'none' | 'bandlimited') {
   const data = readFileSync(join(dir, checksum + '.col'));
   if (crc32(data) !== parseInt(checksum, 16)) throw Error('Wrong cartridge for ' + name);
@@ -82,8 +97,9 @@ async function cartridge(dir: string, name: string, checksum: string): Promise<W
   return { name, batch: 50, replay: 600, vdp: m.vdp, pixels: m.pixels, run, destroy: () => m.destroy() };
 }
 
-export async function workloads(dir?: string) {
+export async function workloads(dir?: string, sprites = false) {
   const cases = [scene('graphics1'), scene('graphics2'), scene('text'), scene('multicolor')];
+  if (sprites) cases.push(spriteScene(8), spriteScene(16), spriteScene(16, true));
   if (dir) for (const [name, checksum] of Object.entries(colecoGames)) cases.push(await cartridge(dir, name, checksum));
   return cases;
 }
@@ -99,12 +115,12 @@ const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floo
 
 async function main() {
   const { values } = parseArgs({ options: {
-    games: { type: 'string' }, save: { type: 'string' }, compare: { type: 'string' },
+    sprites: { type: 'boolean' }, games: { type: 'string' }, save: { type: 'string' }, compare: { type: 'string' },
   } });
   const before: Record<string, Result> | undefined = values.compare
     ? JSON.parse(readFileSync(values.compare, 'utf8')) : undefined;
   const results: Record<string, Result> = {};
-  const cases = await workloads(values.games);
+  const cases = await workloads(values.games, values.sprites);
   for (const c of cases) results[c.name] = { samples: [], frames: c.replay, changedFrames: 0, digest: '' };
   if (before && Object.keys(before).join() !== Object.keys(results).join()) throw Error('Different workloads');
 
@@ -120,7 +136,7 @@ async function main() {
   for (const c of cases) c.destroy();
 
   // Replay from the same initial state. Hashing and the activity check are untimed.
-  for (const c of await workloads(values.games)) {
+  for (const c of await workloads(values.games, values.sprites)) {
     const result = results[c.name];
     const hash = createHash('sha256');
     const previous = Buffer.alloc(c.pixels.length);

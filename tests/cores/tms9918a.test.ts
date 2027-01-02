@@ -211,6 +211,44 @@ describe('TMS9918A sprites', () => {
     expect(px[19]).toBe(vdp.palette[0]); // backdrop just outside the sprite
   });
 
+  it('draws both halves of a sparse 16×16 sprite at the end of VRAM', () => {
+    vdp.regs[1] = 0x42;
+    vdp.regs[6] = 7; // Pattern table at 0x3800.
+    setSprite(0, 40, 2);
+    vdp.vram[ATTR_BASE + 2] = 0xff; // Low two bits ignored. Group starts at 0x3FE0.
+    terminate(1);
+    vdp.vram[0x3fef] = 0x81; // Last row, left half.
+    vdp.vram[0x3fff] = 0x41; // Last row, right half.
+    vdp.renderScanline(px, 0, 15);
+    const dots = Array.from(px, (colour, x) => colour === vdp.palette[2] ? x : -1);
+    expect(dots.filter(x => x >= 0)).toEqual([40, 47, 49, 55]);
+  });
+
+  it('clips a doubled sprite wrapping above the screen and shifted left by early clock', () => {
+    vdp.regs[1] = 0x43;
+    setSprite(0, 1, 0x82); // X = 1 - 32. Only the second copy of dot 15 is visible.
+    vdp.vram[ATTR_BASE] = 0xe0; // Top at -31, only the last scanline reaches row zero.
+    terminate(1);
+    vdp.vram[31] = 1;
+    vdp.renderScanline(px, 0, 0);
+    expect(px[0]).toBe(vdp.palette[2]);
+    expect(px[1]).toBe(vdp.palette[0]);
+    vdp.renderScanline(px, 0, 1);
+    expect(px[0]).toBe(vdp.palette[0]);
+  });
+
+  it('clears stale collision bits after an empty line', () => {
+    setSprite(0, 255, 0); // Transparent dots still count for coincidence.
+    terminate(1);
+    vdp.renderScanline(px, 0, 0);
+    vdp.renderScanline(px, 0, 8);
+    setSprite(0, 255, 8);
+    vdp.vram[ATTR_BASE] = 8;
+    vdp.renderScanline(px, 0, 9);
+    expect(px[255]).toBe(vdp.palette[8]);
+    expect(vdp.readStatus() & 0x20).toBe(0);
+  });
+
   it('sprite 0 has display priority over higher-numbered, overlapping sprites', () => {
     setSprite(0, 10, 2 /* green */);
     setSprite(1, 10, 8 /* red — fully overlaps sprite 0 */);

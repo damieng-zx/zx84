@@ -247,7 +247,7 @@ export class Tms9918a {
   /** Per-scanline sprite scratch buffer, reused across renderSprites() calls
    *  to avoid a per-line allocation. Bit 0 = an earlier (lower-numbered,
    *  higher-priority) sprite already drew this pixel; bit 1 = some sprite
-   *  has already put an opaque pixel here (see renderSprites). */
+   *  has already set a pattern bit here (see renderSprites). */
   private readonly spriteLine = new Uint8Array(VDP_WIDTH);
 
   // ── CPU interface ─────────────────────────────────────────────────────
@@ -489,57 +489,57 @@ export class Tms9918a {
    * shifts a sprite 32px left.
    *
    * Sprite 0 has display priority over higher-numbered sprites (hardware:
-   * lower sprite number wins), and any two opaque sprite pixels overlapping
+   * lower sprite number wins), and overlapping set pattern bits (even for colour zero)
    * set the coincidence (C) status flag — both tracked per-pixel via
    * {@link spriteLine} since sprites are walked low-to-high but a later,
    * lower-priority sprite must not overwrite an earlier one's pixel.
    */
   private renderSprites(px: Uint32Array, rowStart: number, y: number): void {
+    const vram = this.vram;
     const attrBase = (this.regs[5] & 0x7F) << 7;
     const patBase = (this.regs[6] & 0x07) << 11;
     const size16 = (this.regs[1] & R1_SPRITE_SIZE) !== 0;
-    const mag = (this.regs[1] & R1_SPRITE_MAG) !== 0 ? 2 : 1;
+    const shift = this.regs[1] & R1_SPRITE_MAG;
+    const mag = 1 << shift;
     const dim = size16 ? 16 : 8;      // logical pixel size
     const height = dim * mag;         // on-screen size
 
     const line = this.spriteLine;
-    line.fill(0);
 
     let visible = 0;
     let lastChecked = 31;             // no terminator: all 32 were checked
     for (let s = 0; s < 32; s++) {
-      const a = (attrBase + s * 4) & VRAM_MASK;
-      let sy = this.vram[a];
-      if (sy === 0xD0) { lastChecked = s; break; } // terminator: no more sprites
-      // Sprite Y is "one less than the top row"; 0xE0..0xFF wraps above the top.
-      sy = (sy + 1) & 0xFF;
-      if (sy >= 0xE1) sy -= 256;
-      const dy = y - sy;
-      if (dy < 0 || dy >= height) continue;
+      const a = attrBase + s * 4;
+      const sy = vram[a];
+      if (sy === 0xD0) { lastChecked = s; break; }
+      // Y stores the top row minus one. Eight-bit subtraction wraps
+      // sprites starting above row zero (0xE0..0xFF).
+      const dy = (y - sy - 1) & 0xFF;
+      if (dy >= height) continue;
 
       if (++visible > 4) { this.setFifthSprite(s); return; }
 
-      const sx0 = this.vram[a + 1];
-      const patternIdx = this.vram[a + 2];
-      const colByte = this.vram[a + 3];
+      if (visible === 1) line.fill(0); // No scratch work on empty lines.
+
+      const sx0 = vram[a + 1];
+      const patternIdx = vram[a + 2];
+      const colByte = vram[a + 3];
       const ci = colByte & 0x0F;
       const ec = (colByte & 0x80) !== 0 ? -32 : 0;
       // Colour zero suppresses drawing, but still participates in coincidence (TI manual 2.3.2).
       const colour = this.palette[ci];
 
-      const patRow = (dy / mag) | 0;  // 0..dim-1
+      const patRow = dy >> shift;  // 0..dim-1
       // 16×16 sprites are 4 quadrants: pattern index masked to a multiple of 4.
       const baseIdx = size16 ? (patternIdx & 0xFC) : patternIdx;
-      const rowBits0 = this.vram[(patBase + baseIdx * 8 + patRow) & VRAM_MASK];
-      const rowBits1 = size16 ? this.vram[(patBase + baseIdx * 8 + patRow + 16) & VRAM_MASK] : 0;
-
-      for (let px16 = 0; px16 < dim; px16++) {
-        const bitSet = px16 < 8
-          ? (rowBits0 & (0x80 >> px16)) !== 0
-          : (rowBits1 & (0x80 >> (px16 - 8))) !== 0;
-        if (!bitSet) continue;
+      const addr = patBase + baseIdx * 8 + patRow;
+      let bits = (vram[addr] << 8) | (size16 ? vram[addr + 16] : 0);
+      // The leftmost pixel is bit 15 in either size. Skip the clear bits.
+      while (bits) {
+        const col = Math.clz32(bits) - 16;
+        bits ^= 0x8000 >>> col;
         for (let m = 0; m < mag; m++) {
-          const x = sx0 + ec + px16 * mag + m;
+          const x = sx0 + ec + col * mag + m;
           if (x < 0 || x >= VDP_WIDTH) continue;
           if (line[x] & 0x02) this.status |= ST_COINC;
           line[x] |= 0x02;
